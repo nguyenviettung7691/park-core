@@ -4,6 +4,7 @@ import type { PhysicsSnapshot, WheelEdgeContact } from '../runtime-types';
 import { createDrivingSounds } from './driving';
 import type { DrivingEvent } from './driving-events';
 import { DUCK_ATTACK_S, DUCK_FACTOR, IMPACT_PEAK_GAIN, THUMP_PEAK_GAIN } from './mix';
+import { ENGINE_IDLE_RPM } from './engine-model';
 import { RecordingContext } from '../test/fake-audio';
 
 const pose: BodyPose = { positionM: [0, 0, 0], rotation: [0, 0, 0, 1] };
@@ -128,6 +129,31 @@ describe('driving sounds', () => {
     expect(context.sources).toHaveLength(sources + 1);
     sounds.update({ snapshot: snapshot(1 / 120), events: [] });
     expect(context.gains[1]!.gain.value).toBeGreaterThanOrEqual(0);
+    sounds.dispose();
+  });
+
+  it('keeps the summed engine oscillators at or under the engine voice peak', () => {
+    const { context, sounds } = setup();
+    const [low, high] = context.oscillators;
+    const branches = [low!, high!].map((osc) => osc.connect.mock.calls[0]![0] as { gain: { value: number } });
+    // Both oscillators are full scale and drift into phase, so their branch gains sum to <= 1.
+    expect(branches.every((branch) => 'gain' in branch)).toBe(true);
+    expect(branches.reduce((sum, branch) => sum + branch.gain.value, 0)).toBeLessThanOrEqual(1);
+    sounds.dispose();
+  });
+
+  it('starts the engine oscillators at idle pitch, not the 440 Hz default', () => {
+    const { context, sounds } = setup();
+    for (const osc of context.oscillators.slice(0, 2)) {
+      expect(osc.frequency.setValueAtTime.mock.calls[0]![0]).toBeCloseTo(ENGINE_IDLE_RPM / 30, 0);
+    }
+    sounds.dispose();
+  });
+
+  it('loops at least two seconds of scrub noise so the repeat is not audible', () => {
+    const { context, sounds } = setup();
+    const scrub = context.sources.find((source) => source.loop)!;
+    expect((scrub.buffer as { length: number }).length).toBeGreaterThanOrEqual(2 * context.sampleRate);
     sounds.dispose();
   });
 });

@@ -1,7 +1,8 @@
 import type { PhysicsSnapshot } from '../runtime-types';
 import type { DrivingEvent } from './driving-events';
 import {
-  engineTargets, initialEngineState, scrubLevel, stepEngine, type EngineInput, type EngineTargets,
+  ENGINE_IDLE_RPM, engineTargets, initialEngineState, scrubLevel, stepEngine, type EngineInput,
+  type EngineTargets,
 } from './engine-model';
 import type { Gear } from '../contracts';
 import {
@@ -37,9 +38,14 @@ const SILENT = 0.0001;
 /** Noise and sine body each reach full scale, so each branch gets half of the burst peak. */
 const BURST_BRANCH_GAIN = 0.5;
 
+/** Long enough that a looped scrub does not audibly repeat. */
+const NOISE_SECONDS = 2.5;
+/** Two full-scale oscillators drift into phase, so each gets half of the engine peak. */
+const ENGINE_BRANCH_GAIN = 0.5;
+
 /** Deterministic white noise (a small LCG) so the buffer is identical every run. */
 function noiseBuffer(context: AudioContext): AudioBuffer {
-  const length = Math.max(1, Math.round(context.sampleRate));
+  const length = Math.max(1, Math.round(context.sampleRate * NOISE_SECONDS));
   const buffer = context.createBuffer(1, length, context.sampleRate);
   const data = buffer.getChannelData(0);
   let seed = 0x2545f491;
@@ -63,12 +69,22 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   const engineLow = context.createOscillator();
   const engineHigh = context.createOscillator();
   const engineFilter = context.createBiquadFilter();
+  const engineLowBranch = context.createGain();
+  const engineHighBranch = context.createGain();
   engineLow.type = 'sawtooth';
   engineHigh.type = 'triangle';
+  // Start at idle pitch so the first update does not glide down from the 440 Hz default.
+  const idleHz = ENGINE_IDLE_RPM / 30;
+  engineLow.frequency.setValueAtTime(idleHz, now());
+  engineHigh.frequency.setValueAtTime(idleHz * 1.005, now());
+  engineLowBranch.gain.setValueAtTime(ENGINE_BRANCH_GAIN, now());
+  engineHighBranch.gain.setValueAtTime(ENGINE_BRANCH_GAIN, now());
   engineFilter.type = 'lowpass';
   engineFilter.frequency.setValueAtTime(300, now());
-  engineLow.connect(engineFilter);
-  engineHigh.connect(engineFilter);
+  engineLow.connect(engineLowBranch);
+  engineHigh.connect(engineHighBranch);
+  engineLowBranch.connect(engineFilter);
+  engineHighBranch.connect(engineFilter);
   engineFilter.connect(engineGain);
   engineGain.connect(bus);
 
@@ -247,7 +263,9 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         node.stop();
         node.disconnect();
       }
-      for (const node of [engineFilter, scrubFilter, engineGain, scrubGain, bus]) node.disconnect();
+      for (const node of [
+        engineLowBranch, engineHighBranch, engineFilter, scrubFilter, engineGain, scrubGain, bus,
+      ]) node.disconnect();
     },
   };
 }

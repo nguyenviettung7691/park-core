@@ -582,6 +582,45 @@ describe('preview lifecycle', () => {
       p.dispose();
     });
 
+    it('plays the impact that ends a lesson attempt before audio suspends', async () => {
+      const contexts: RecordingContext[] = [];
+      vi.stubGlobal('AudioContext', class extends RecordingContext {
+        constructor() { super(); contexts.push(this); }
+      });
+      try {
+        const f = fixture();
+        const p = startPreview(
+          f.canvas, f.container, f.events, options(), f.deps,
+          { kind: 'lesson', scenario: scenarios[1]! },
+        );
+        p.unlockAudio();
+        await vi.waitFor(() => expect(contexts[0]?.state).toBe('running'));
+        const context = contexts[0]!;
+        f.canvas.focus();
+        void p.requestPointerLock();
+        expect(p.resume()).toBe(true);
+        vi.useFakeTimers();
+        const sources = context.sources.length;
+        // Drive into the stage 1 parked car (front face at z = -2.8): a collision ends the attempt.
+        const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+        body.position.set(-3.4, body.position.y, -0.5);
+        body.quaternion.set(0, 0, 0, 1);
+        body.velocity.set(0, 0, -4);
+        for (let i = 0; i < 60 && !f.events.onAttemptOutcome.mock.calls.length; i++) f.frame();
+        expect(f.events.onAttemptOutcome.mock.lastCall?.[0]).toMatchObject({
+          outcome: 'fail', failureReason: 'collision',
+        });
+        expect(context.sources.length).toBeGreaterThan(sources);
+        expect(context.suspend).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(700);
+        expect(context.suspend).toHaveBeenCalledOnce();
+        p.dispose();
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('reports the curb touch in the attempt summary', () => {
       const f = fixture();
       const p = touchCurb(f, { kind: 'lesson', scenario: scenarios[3]! });

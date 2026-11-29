@@ -209,6 +209,10 @@ describe('accessible warning audio', () => {
     expect(sounds.setDucked).toHaveBeenLastCalledWith(true);
     output.update(snapshot([]), 0, 0.1);
     expect(sounds.setDucked).toHaveBeenLastCalledWith(false);
+    // A final impact rings out at the ducked level: suspend leaves the duck alone.
+    output.update(audioForBand('stop', 0.2), 0, 0.2);
+    output.suspend();
+    expect(sounds.setDucked).toHaveBeenLastCalledWith(true);
     output.dispose();
   });
 

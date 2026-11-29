@@ -195,8 +195,9 @@ export function createAudio(
     suspend() {
       active = false;
       silence();
+      // The duck stays as it is, so a final impact rings out at the level it started at;
+      // the next sensor update after resume sets it again.
       driving?.silenceContinuous();
-      driving?.setDucked(false);
       cancelDelayedSuspend();
       const tailS = driving
         ? Math.max(MIN_SUSPEND_FADE_S, Math.min(MAX_SUSPEND_TAIL_S, driving.tailS()))
