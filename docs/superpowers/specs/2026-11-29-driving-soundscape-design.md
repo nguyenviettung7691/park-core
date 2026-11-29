@@ -93,6 +93,10 @@ engine/tyres/indicator/impact -> drivingBus ------> masterGain -> destination
 masterGain = muted ? 0 : volume
 ```
 
+- *Implementation note:* the master is applied per bus rather than as a shared node. The
+  beep gain stays `volume x TONE_GAIN` exactly as before, and the driving bus gain is
+  `(muted ? 0 : volume x drivingVolume) x duck`. The output is equivalent to the diagram,
+  and the beep path and its tests are untouched.
 - `masterGain` replaces today's direct `volume * TONE_GAIN` multiplication; the beep voice
   keeps its own `TONE_GAIN` envelope, so the beep's absolute level is unchanged.
 - `drivingBus` gain = `drivingVolume x duck`. **Ducking:** while the sensor voice is
