@@ -46,7 +46,10 @@ interface Seg {
   readonly cockpit?: boolean;
 }
 
-/** 0.4 s on each pose (dwell 0.3 s after the jump step), then back to forward. */
+/**
+ * 0.4 s on each pose, then back to forward. Each pose is a jump, which the 0.1 s look-speed
+ * window reads as fast for 12 steps; dwell then runs 0.3 s and completes on the pose's last step.
+ */
 function looks(...poses: LookPose[]): Seg[] {
   return [...poses.map((look) => ({ s: 0.4, look })), { s: 0.05, look: FWD }];
 }

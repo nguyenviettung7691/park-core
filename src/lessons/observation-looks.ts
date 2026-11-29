@@ -7,6 +7,11 @@ export const DWELL_S = 0.3;
 export const MAX_LOOK_SPEED_RAD_S = (90 * Math.PI) / 180;
 export const SHOULDER_YAW_RAD = (90 * Math.PI) / 180;
 export const REAR_WINDOW_YAW_RAD = (135 * Math.PI) / 180;
+/**
+ * Look speed is measured over this many fixed steps (0.1 s at 120 Hz), not step to step, so a
+ * whole render frame of mouse movement landing on one fixed step does not read as a fast spin.
+ */
+export const LOOK_SPEED_WINDOW_STEPS = 12;
 
 const DWELL_EPSILON_S = 1e-9;
 
@@ -53,7 +58,13 @@ export interface LookTargetState {
   readonly mirrors: MirrorCentres;
   readonly dwellS: Readonly<Record<ObservationTarget, number>>;
   readonly lastCompletedS: Readonly<Record<ObservationTarget, number | null>>;
-  readonly previousDirection: Vec3Data | null;
+  /** View directions of up to the last LOOK_SPEED_WINDOW_STEPS steps, oldest first. */
+  readonly recentDirections: readonly TimedDirection[];
+}
+
+interface TimedDirection {
+  readonly direction: Vec3Data;
+  readonly timeS: number;
 }
 
 function record<T>(value: T): Record<ObservationTarget, T> {
@@ -68,7 +79,7 @@ function record<T>(value: T): Record<ObservationTarget, T> {
 }
 
 export function createLookTargets(mirrors: MirrorCentres): LookTargetState {
-  return { mirrors, dwellS: record(0), lastCompletedS: record<number | null>(null), previousDirection: null };
+  return { mirrors, dwellS: record(0), lastCompletedS: record<number | null>(null), recentDirections: [] };
 }
 
 export function stepLookTargets(
@@ -78,7 +89,10 @@ export function stepLookTargets(
   dtS: number,
 ): LookTargetState {
   const dir = viewDirection(sample.lookPose);
-  const speed = state.previousDirection === null ? 0 : angleBetween(state.previousDirection, dir) / dtS;
+  // Angle from the oldest remembered direction (up to 0.1 s ago) over the time since then.
+  const oldest = state.recentDirections[0];
+  const elapsedS = oldest === undefined ? 0 : timeS - oldest.timeS;
+  const speed = oldest === undefined || elapsedS <= 0 ? 0 : angleBetween(oldest.direction, dir) / elapsedS;
   const counting = sample.cockpitView && speed <= MAX_LOOK_SPEED_RAD_S;
   const on = counting ? targetsOn(sample.lookPose, sample.eyeLocal, state.mirrors) : new Set<ObservationTarget>();
   const dwellS = record(0);
@@ -87,7 +101,9 @@ export function stepLookTargets(
     dwellS[t] = on.has(t) ? state.dwellS[t] + dtS : 0;
     if (dwellS[t] >= DWELL_S - DWELL_EPSILON_S) completed[t] = timeS;
   }
-  return { mirrors: state.mirrors, dwellS, lastCompletedS: completed, previousDirection: dir };
+  const recentDirections = [...state.recentDirections, { direction: dir, timeS }]
+    .slice(-LOOK_SPEED_WINDOW_STEPS);
+  return { mirrors: state.mirrors, dwellS, lastCompletedS: completed, recentDirections };
 }
 
 export function lastCompletedS(state: LookTargetState, target: ObservationTarget): number | null {

@@ -134,8 +134,11 @@ the overhead inset being on does not matter, the cockpit view is still shown).
 - **Rear window:** yaw ≤ −135°.
 - **Dwell:** a target completes when it has been "on" for
   `DWELL_S` (0.3 s) of consecutive fixed steps, with the look angular speed
-  (from consecutive stepped poses) ≤ `MAX_LOOK_SPEED_RAD_S` (90°/s) on each
-  counted step. A step that is off-target, too fast, or not in the cockpit view
+  ≤ `MAX_LOOK_SPEED_RAD_S` (90°/s) on each counted step. The speed is the
+  angle between the current view direction and the one 12 fixed steps
+  (0.1 s) earlier, over the time between them (fewer steps while fewer
+  exist), so a render frame's mouse movement landing on one fixed step
+  does not depend on frame rate. A step that is off-target, too fast, or not in the cockpit view
   resets that target's dwell. This is the anti-spin rule: a sweep through a
   ~36° cone at more than 90°/s never accumulates 0.3 s.
 - On completion the module records the **completion time** for that target
