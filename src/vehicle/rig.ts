@@ -662,7 +662,8 @@ export function createVehicleRig(
           else shifter = Object.freeze(next);
         } else if (action.type === 'request-gear') {
           const path = pathTo(shifter, action.gear);
-          if (path.length === 0) continue;
+          // A new request replaces any queue, even when the stick is already there.
+          if (path.length === 0) { travel = []; continue; }
           if (!allowed()) { reject(); travel = []; } else {
             travel = path;
             travelClockS = SHIFT_STEP_S;

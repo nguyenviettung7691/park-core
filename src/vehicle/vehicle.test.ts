@@ -438,6 +438,16 @@ describe.each(IDS)('real Cannon rig: %s', (id) => {
     expect(end.telemetry.gear).toBe('P');
   });
 
+  it('lets an empty-path request in the same batch replace queued travel', () => {
+    const f = setup(id);
+    const r = step(f, frame({ brake: 0.2 }), [
+      { type: 'request-gear', gear: 'D' }, { type: 'request-gear', gear: 'P' }]);
+    expect(r.notices).toEqual([]);
+    const end = run(f, frame({ brake: 0.2 }), 1);
+    expect(end.telemetry.shifter).toEqual(PARKED_SHIFTER);
+    expect(end.telemetry.gear).toBe('P');
+  });
+
   it('settles back to P seated with no travel pending', () => {
     const spawn = prototypeSpawn(profile);
     const f = setup(id, spawn);
