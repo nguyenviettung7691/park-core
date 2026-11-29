@@ -601,6 +601,7 @@ describe('preview lifecycle', () => {
         expect(p.resume()).toBe(true);
         vi.useFakeTimers();
         const sources = context.sources.length;
+        const filters = context.filters.length;
         // Drive into the stage 1 parked car (front face at z = -2.8): a collision ends the attempt.
         const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
         body.position.set(-3.4, body.position.y, -0.5);
@@ -611,6 +612,9 @@ describe('preview lifecycle', () => {
           outcome: 'fail', failureReason: 'collision',
         });
         expect(context.sources.length).toBeGreaterThan(sources);
+        // The impact burst is the only lowpass one-shot with a cutoff of 400 Hz or more.
+        expect(context.filters.slice(filters).some((filter) => filter.type === 'lowpass' &&
+          filter.frequency.setValueAtTime.mock.calls.some(([hz]) => hz >= 400))).toBe(true);
         expect(context.suspend).not.toHaveBeenCalled();
         vi.advanceTimersByTime(700);
         expect(context.suspend).toHaveBeenCalledOnce();
