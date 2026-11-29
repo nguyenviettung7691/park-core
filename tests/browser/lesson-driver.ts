@@ -8,6 +8,8 @@ import { profiles } from '../../src/vehicle/profiles';
 import { rearAxleCenter } from '../../src/vehicle/geometry';
 import { wheelStops, wheelStopTouchingPose } from '../../src/test/wheel-stop-pose';
 import { vi } from '../../src/messages';
+import { SHIFT_STEP_S } from '../../src/vehicle/rig';
+import { pathTo, shifterOf, type ShiftMove, type ShifterState } from '../../src/vehicle/shifter';
 
 // 90 s plus 20 s for yielding to scripted actors (the driver brakes while any is active).
 export const STAGE_DRIVE_DEADLINE_MS = 110_000;
@@ -36,6 +38,13 @@ const ROUTE_SPACING_M = 0.04;
 const LOOKAHEAD_SAMPLES = 30;
 const STEERING_DEAD_ZONE = 0.02;
 const PAD_BUTTON_COUNT = 16;
+const SHIFT_KEYS: Readonly<Record<ShiftMove, string>> = {
+  up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
+};
+// Each gate move needs at least this brake (rig GEAR_BRAKE is 0.2).
+const SHIFT_BRAKE = 0.5;
+// A move that has not shown up in telemetry by then (rejected or still in flight) is pressed again.
+const SHIFT_RETRY_MS = 700;
 
 // Look buttons bound in calibration's optional look steps; 0, 4, 5, 6 and 7 are taken.
 export const LOOK_LEFT_BUTTON = 14;
@@ -422,12 +431,13 @@ export async function driveLesson(
   const route = rearAxleRoute(stageId, profile);
   const lastStep = scenario.steps.length - 1;
   const gear = stageId === 1 ? 'D' : 'R';
-  const gearKey = gear === 'D' ? 'Digit4' : 'Digit2';
   const started = Date.now();
   let phase: 'prepare' | 'drive' | 'stop' | 'secure' = 'prepare';
   let near = 0;
   let input: PollInput = { steering: 0, throttle: 0, brake: 1 };
   let lastKeyAt = 0;
+  let lastShift: { readonly at: number; readonly from: ShifterState } | null = null;
+  let polledBrake = 0;
   let stoppedSinceSimS: number | null = null;
   let actorRestSinceSimS: number | null = null;
   let lastLogAt = 0;
@@ -447,6 +457,23 @@ export async function driveLesson(
     await bounded(page.keyboard.press(code), `keyboard ${code}`);
   };
 
+  // One arrow toward `target` per SHIFT_STEP_S of wall time, only while the brake is held, and
+  // only once telemetry shows the previous move (or it is overdue), so stale samples cannot overshoot.
+  const shiftToward = async (tel: VehicleTelemetry, target: VehicleTelemetry['gear'], now: number) => {
+    input = { ...input, brake: Math.max(input.brake, SHIFT_BRAKE) };
+    const stick = shifterOf(tel);
+    const move = pathTo(stick, target)[0];
+    if (move === undefined || polledBrake < SHIFT_BRAKE) return;
+    if (lastShift) {
+      if (now - lastShift.at < SHIFT_STEP_S * 1000) return;
+      const moved = lastShift.from.row !== stick.row || lastShift.from.seated !== stick.seated;
+      if (!moved && now - lastShift.at < SHIFT_RETRY_MS) return;
+    }
+    lastShift = { at: now, from: stick };
+    const key = SHIFT_KEYS[move];
+    await bounded(page.keyboard.press(key), `keyboard ${key}`);
+  };
+
   const poll = pollPage(page);
   const observeBounded = async () => {
     if (options.skipObservation) return;
@@ -463,6 +490,7 @@ export async function driveLesson(
   for (;;) {
     const now = Date.now();
     const snap = await bounded(poll(input), 'observation poll');
+    polledBrake = input.brake;
     const where = (extra = '') => describe(stageId, vehicleId, phase, snap, extra);
     lastKnown = where();
     if (now - started > STAGE_DRIVE_DEADLINE_MS) throw new Error(`${STAGE_DRIVE_DEADLINE_MS / 1000}s drive deadline exceeded: ${where()}`);
@@ -506,7 +534,7 @@ export async function driveLesson(
       else if (step?.required.some((c) => c.kind === 'indicator' && c.value === 'right')
         && tel.indicator !== 'right') await press('KeyE', now);
       else if (snap.lesson.stepIndex >= lastStep - 1 && speed < 0.05) {
-        if (tel.gear !== gear) await press(gearKey, now);
+        if (tel.gear !== gear) await shiftToward(tel, gear, now);
         else if (tel.parkingBrake) await press('Space', now);
         else if (snap.lesson.stepIndex === lastStep) {
           await observeBounded();
@@ -566,7 +594,7 @@ export async function driveLesson(
       continue;
     }
     input = { steering: 0, throttle: 0, brake: 0.5 };
-    if (tel.gear !== 'P') await press('Digit1', now);
+    if (tel.gear !== 'P') await shiftToward(tel, 'P', now);
     else if (!tel.parkingBrake) await press('Space', now);
   }
 }
