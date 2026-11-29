@@ -184,12 +184,12 @@ const targets: HTMLElement[] = [];
 let controllers: InputController[] = [];
 
 function makePad(over: { id?: string; connected?: boolean; axes?: number[];
-  buttons?: number[]; index?: number } = {}): Gamepad {
+  buttons?: number[]; index?: number; mapping?: GamepadMappingType } = {}): Gamepad {
   const axes = over.axes ?? [0.1, 1, 0, 0];
   const buttons = (over.buttons ?? [0, 0, 0, 0, 0, 0, 0, 0]).map((value) =>
     ({ value, pressed: value > 0.5, touched: value > 0 }));
   return { ...testGamepad(), id: over.id ?? 'w', index: over.index ?? 0,
-    connected: over.connected ?? true, axes, buttons, mapping: '' };
+    connected: over.connected ?? true, axes, buttons, mapping: over.mapping ?? '' };
 }
 
 function setup(pad: Gamepad | null = makePad()) {
@@ -238,21 +238,76 @@ describe('keyboard source', () => {
       actions: [], issue: null });
     key(target, 'keyup', 'KeyD');
     key(target, 'keyup', 'KeyW');
-    key(target, 'keydown', 'ArrowDown');
+    key(target, 'keydown', 'KeyS');
     expect(controller.poll().frame).toEqual(
       { source: 'keyboard', throttle: 0, brake: 1, steering: 1 });
     expect(getGamepads).not.toHaveBeenCalled();
   });
 
-  it('emits one toggle for held Space, gear requests and prevents default only for driving keys', () => {
+  it('emits one toggle for held Space, shift moves and prevents default only for driving keys', () => {
     const { target, controller } = setup();
     expect(key(target, 'keydown', 'Space').defaultPrevented).toBe(true);
     key(target, 'keydown', 'Space', { repeat: true });
-    key(target, 'keydown', 'Digit2');
+    expect(key(target, 'keydown', 'ArrowRight').defaultPrevented).toBe(true);
     expect(key(target, 'keydown', 'KeyZ').defaultPrevented).toBe(false);
     expect(key(target, 'keydown', 'Escape').defaultPrevented).toBe(false);
     expect(controller.poll().actions).toEqual([
-      { type: 'toggle-parking-brake' }, { type: 'request-gear', gear: 'R' }]);
+      { type: 'toggle-parking-brake' }, { type: 'shift', move: 'right' }]);
+    expect(controller.poll().actions).toEqual([]);
+  });
+
+  it('maps arrows to shift moves and never to driving', () => {
+    const { target, controller } = setup();
+    const moves = [['ArrowRight', 'right'], ['ArrowDown', 'down'], ['ArrowUp', 'up'],
+      ['ArrowLeft', 'left']] as const;
+    for (const [code, move] of moves) {
+      expect(key(target, 'keydown', code).defaultPrevented).toBe(true);
+      expect(controller.poll()).toEqual({
+        frame: { source: 'keyboard', throttle: 0, brake: 0, steering: 0 },
+        actions: [{ type: 'shift', move }], issue: null });
+    }
+    // All four still held: still no driving and no further shifts.
+    expect(controller.poll()).toEqual({
+      frame: { source: 'keyboard', throttle: 0, brake: 0, steering: 0 },
+      actions: [], issue: null });
+  });
+
+  it('drives only with WASD', () => {
+    const { target, controller } = setup();
+    key(target, 'keydown', 'KeyW');
+    expect(controller.poll().frame).toEqual(
+      { source: 'keyboard', throttle: 1, brake: 0, steering: 0 });
+    key(target, 'keyup', 'KeyW');
+    key(target, 'keydown', 'KeyS');
+    expect(controller.poll().frame).toEqual(
+      { source: 'keyboard', throttle: 0, brake: 1, steering: 0 });
+    key(target, 'keyup', 'KeyS');
+    key(target, 'keydown', 'KeyA');
+    expect(controller.poll().frame).toEqual(
+      { source: 'keyboard', throttle: 0, brake: 0, steering: 1 });
+    key(target, 'keyup', 'KeyA');
+    key(target, 'keydown', 'KeyD');
+    expect(controller.poll().frame).toEqual(
+      { source: 'keyboard', throttle: 0, brake: 0, steering: -1 });
+  });
+
+  it('emits one shift per physical press', () => {
+    const { target, controller } = setup();
+    key(target, 'keydown', 'ArrowDown');
+    expect(key(target, 'keydown', 'ArrowDown', { repeat: true }).defaultPrevented).toBe(true);
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'down' }]);
+    key(target, 'keydown', 'ArrowDown', { repeat: true });
+    expect(controller.poll().actions).toEqual([]);
+    key(target, 'keyup', 'ArrowDown');
+    key(target, 'keydown', 'ArrowDown');
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'down' }]);
+  });
+
+  it('leaves Digit1-4 inert', () => {
+    const { target, controller } = setup();
+    for (const code of ['Digit1', 'Digit2', 'Digit3', 'Digit4']) {
+      expect(key(target, 'keydown', code).defaultPrevented).toBe(false);
+    }
     expect(controller.poll().actions).toEqual([]);
   });
 
@@ -294,7 +349,7 @@ describe('keyboard source', () => {
     target.append(editable);
     key(editable, 'keydown', 'KeyW');
     expect(key(target, 'keydown', 'KeyW', { ctrlKey: true }).defaultPrevented).toBe(false);
-    key(target, 'keydown', 'Digit4', { metaKey: true });
+    key(target, 'keydown', 'ArrowRight', { metaKey: true });
     key(target, 'keydown', 'KeyQ', { altKey: true });
     expect(controller.poll()).toEqual({
       frame: { source: 'keyboard', throttle: 0, brake: 0, steering: 0 },
@@ -433,32 +488,46 @@ describe('shared discrete learner controls', () => {
     expect(controller.poll().actions).toEqual([]);
   });
 
-  it('accepts F, Digit1, Space and E in calibrated gamepad mode without keyboard movement', () => {
+  it('accepts F, ArrowUp, Space and E in calibrated gamepad mode without keyboard movement', () => {
     const { target, controller, world } = gamepadController();
     world.pads = [makePad({ axes: [-0.25, 0, 0, 0] })];
     key(target, 'keydown', 'KeyW');
     key(target, 'keydown', 'KeyF');
-    key(target, 'keydown', 'Digit1');
+    key(target, 'keydown', 'ArrowUp');
     key(target, 'keydown', 'Space');
     key(target, 'keydown', 'KeyE');
     const poll = controller.poll();
     expect(poll.actions).toEqual([
-      { type: 'acknowledge-step' }, { type: 'request-gear', gear: 'P' },
+      { type: 'acknowledge-step' }, { type: 'shift', move: 'up' },
       { type: 'toggle-parking-brake' }, { type: 'set-indicator', indicator: 'right' }]);
     expect(poll.frame.source).toBe('gamepad');
     expect(poll.frame.throttle).toBeCloseTo(0.5, 6);
     expect(poll.frame.steering).toBeCloseTo(0.4898, 3);
   });
 
+  it('shifts from arrows in calibrated gamepad mode too', () => {
+    const { target, controller } = gamepadController();
+    expect(key(target, 'keydown', 'ArrowRight').defaultPrevented).toBe(true);
+    key(target, 'keydown', 'ArrowRight', { repeat: true });
+    key(target, 'keydown', 'ArrowLeft');
+    const poll = controller.poll();
+    expect(poll.actions).toEqual([
+      { type: 'shift', move: 'right' }, { type: 'shift', move: 'left' }]);
+    expect(poll.frame).toEqual({ source: 'gamepad', throttle: 0, brake: 0, steering: 0 });
+  });
+
   it.each(['keyboard', 'gamepad'] as const)(
     'ignores modified, repeated, editable and unfocused discrete keys in %s mode', (mode) => {
       const { target, field, controller } = mode === 'keyboard' ? setup() : gamepadController();
       key(target, 'keydown', 'KeyF', { ctrlKey: true });
-      key(target, 'keydown', 'Digit1', { repeat: true });
+      key(target, 'keydown', 'ArrowUp', { ctrlKey: true });
+      key(target, 'keydown', 'ArrowRight', { repeat: true });
       key(field, 'keydown', 'KeyF');
       key(field, 'keydown', 'KeyE');
+      key(field, 'keydown', 'ArrowDown');
       field.focus();
       key(target, 'keydown', 'KeyF');
+      key(target, 'keydown', 'ArrowLeft');
       key(target, 'keydown', 'Space');
       target.focus();
       expect(controller.poll().actions).toEqual([]);
@@ -617,6 +686,66 @@ describe('gamepad source', () => {
     expect(controller.poll().actions).toEqual([{ type: 'request-gear', gear: 'D' }]);
   });
 
+  const dpadPad = (pressed: number[] = [], over: { mapping?: GamepadMappingType } = {}) => {
+    const buttons = new Array<number>(16).fill(0);
+    pressed.forEach((index) => { buttons[index] = 1; });
+    return makePad({ buttons, mapping: over.mapping ?? 'standard' });
+  };
+
+  it('maps standard D-pad edges to shift moves', () => {
+    expect(testGamepad().buttons).toHaveLength(16);
+    const { controller, world } = gamepadController(dpadPad());
+    expect(controller.poll().actions).toEqual([]);
+    world.pads = [dpadPad([15])];
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'right' }]);
+    expect(controller.poll().actions).toEqual([]);
+    world.pads = [dpadPad()];
+    expect(controller.poll().actions).toEqual([]);
+    world.pads = [dpadPad([15])];
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'right' }]);
+    for (const [index, move] of [[12, 'up'], [13, 'down'], [14, 'left']] as const) {
+      world.pads = [dpadPad()];
+      controller.poll();
+      world.pads = [dpadPad([index])];
+      expect(controller.poll().actions).toEqual([{ type: 'shift', move }]);
+    }
+  });
+
+  it('does not shift from a D-pad button held through a fault or clear', () => {
+    const { controller, world } = gamepadController(dpadPad([13]));
+    expect(controller.poll().actions).toEqual([]);
+    controller.clear();
+    expect(controller.poll().actions).toEqual([]);
+    world.pads = [];
+    controller.poll();
+    world.pads = [dpadPad([13])];
+    expect(controller.poll().actions).toEqual([]);
+  });
+
+  it('ignores the D-pad on non-standard mappings and on indices claimed by calibration', () => {
+    const { controller, world } = gamepadController(dpadPad([], { mapping: '' }));
+    controller.poll();
+    world.pads = [dpadPad([15], { mapping: '' })];
+    expect(controller.poll().actions).toEqual([]);
+
+    const claimed: ControllerCalibration = { ...wheel, lookLeftButton: 14 };
+    controller.setCalibration(claimed);
+    world.pads = [dpadPad()];
+    controller.poll();
+    world.pads = [dpadPad([14])];
+    expect(controller.poll().actions).toEqual([]);
+    expect(controller.lookInput().glance).toBe('left');
+
+    controller.setCalibration({ ...wheel, reverseButton: 12, driveButton: 13,
+      brake: { kind: 'button', index: 15, released: 0, pressed: 1 }, recenterButton: 14 });
+    world.pads = [dpadPad()];
+    controller.poll();
+    world.pads = [dpadPad([12])];
+    expect(controller.poll().actions).toEqual([{ type: 'request-gear', gear: 'R' }]);
+    world.pads = [dpadPad([12, 13, 14, 15])];
+    expect(controller.poll().actions).toEqual([{ type: 'request-gear', gear: 'D' }]);
+  });
+
   it('selectSource clears queued actions and switching back to keyboard suppresses held keys', () => {
     const { target, controller } = setup();
     controller.enqueue({ type: 'toggle-parking-brake' });
@@ -701,21 +830,36 @@ describe('mirror adjustment mode', () => {
       { selected: null, intent: { yaw: 0, pitch: 0 }, blocked: true });
     expect(controller.mirrorInput().blocked).toBe(false);
     key(target, 'keydown', 'ArrowLeft');
-    expect(controller.poll().frame.steering).toBe(1);
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'left' }]);
   });
 
-  it('deselects when disallowed and a still-held arrow does not steer until re-pressed', () => {
+  it('deselects when disallowed and a still-held arrow does not shift until re-pressed', () => {
     const { target, controller } = allowed();
     key(target, 'keydown', 'KeyM');
     key(target, 'keydown', 'ArrowLeft');
     controller.setMirrorAdjustAllowed(false);
     expect(controller.mirrorInput().selected).toBeNull();
     key(target, 'keydown', 'ArrowLeft', { repeat: true });
-    expect(controller.poll().frame.steering).toBe(0);
+    expect(controller.poll().actions).toEqual([]);
     expect(controller.checkNeutral()).toBe('keysNotReleased');
     key(target, 'keyup', 'ArrowLeft');
     key(target, 'keydown', 'ArrowLeft');
-    expect(controller.poll().frame.steering).toBe(1);
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'left' }]);
+  });
+
+  it('gives arrows to the selected mirror, and a held arrow does not shift after leaving mirror mode', () => {
+    const { target, controller } = allowed();
+    key(target, 'keydown', 'KeyM');
+    expect(key(target, 'keydown', 'ArrowLeft').defaultPrevented).toBe(true);
+    expect(controller.poll().actions).toEqual([]);
+    expect(controller.mirrorInput().intent).toEqual({ yaw: -1, pitch: 0 });
+    while (controller.mirrorInput().selected !== null) key(target, 'keydown', 'KeyM');
+    key(target, 'keydown', 'ArrowLeft', { repeat: true });
+    key(target, 'keydown', 'ArrowLeft');
+    expect(controller.poll().actions).toEqual([]);
+    key(target, 'keyup', 'ArrowLeft');
+    key(target, 'keydown', 'ArrowLeft');
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'left' }]);
   });
 
   it('stops steering from an arrow already held when a mirror is selected', () => {

@@ -99,6 +99,15 @@ function travelGate(f: { frame(t: number): void }, start: number): number {
   return start + n * 1000 / 60;
 }
 
+/** Arrow presses that walk the gated stick from P, one keydown/keyup pair per gate move. */
+const GATE_KEYS = {
+  R: ['ArrowRight', 'ArrowDown', 'ArrowLeft'],
+  D: ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft'],
+} as const;
+function shiftTo(f: { key(code: string, type?: string): void }, gear: keyof typeof GATE_KEYS): void {
+  for (const code of GATE_KEYS[gear]) { f.key(code); f.key(code, 'keyup'); }
+}
+
 function fixture() {
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   const canvas = document.createElement('canvas');
@@ -214,7 +223,7 @@ describe('driving soundscape in the preview', () => {
     const context = await unlock(p);
     // Beep: first gain and oscillator. Driving: bus, engine, scrub gains and two engine oscillators.
     expect(context.oscillators.length).toBeGreaterThanOrEqual(3);
-    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'D'); f.key('Space');
     f.frame(20);
     const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup'); f.key('KeyW');
@@ -344,7 +353,7 @@ describe('preview lifecycle', () => {
   it('moves the real rig only from focused input and publishes actual telemetry', () => {
     const f = fixture();
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
-    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'D'); f.key('Space');
     f.frame(20);
     const t0 = travelGate(f, 20);
     const published = f.events.onTelemetry.mock.calls.length;
@@ -477,9 +486,8 @@ describe('preview lifecycle', () => {
   it('retains gear actions through a zero-step frame and consumes them once', () => {
     const f = fixture();
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
-    f.key('KeyS'); f.key('Digit2');
+    f.key('KeyS'); shiftTo(f, 'R');
     f.frame(1);
-    f.key('Digit2', 'keyup');
     f.frame(20);
     const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup');
@@ -492,14 +500,14 @@ describe('preview lifecycle', () => {
   it('clears pending actions and blocks held keyboard controls on resume', () => {
     const f = fixture();
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
-    f.key('KeyS'); f.key('Digit2'); f.frame(1);
+    f.key('KeyS'); shiftTo(f, 'R'); f.frame(1);
     p.pause();
     f.setPointerLock(f.canvas);
     expect(p.resume()).toBe(false);
     expect(f.events.onNotice).toHaveBeenLastCalledWith('keysNotReleased');
     expect(f.deps.exitPointerLock).toHaveBeenCalledTimes(2);
     expect(document.pointerLockElement).toBe(null);
-    f.key('KeyS', 'keyup'); f.key('Digit2', 'keyup');
+    f.key('KeyS', 'keyup');
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
     f.frame(60);
@@ -1407,7 +1415,7 @@ describe('preview mirror adjustment', () => {
   it('refuses to select a mirror while the car can move', () => {
     const f = fixture();
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
-    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'D'); f.key('Space');
     f.frame(20);
     f.key('KeyS', 'keyup');
     f.frame();
@@ -1453,7 +1461,7 @@ describe('preview mirror adjustment while rolling', () => {
   it('refuses mirror selection until the car has stopped, even with the parking brake on', () => {
     const f = fixture();
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
-    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'D'); f.key('Space');
     f.frame(20);
     const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup'); f.key('KeyW');
@@ -1498,7 +1506,7 @@ describe('preview actors', () => {
    * Returns the time of the last frame, once the stick has reached D.
    */
   function driveOff(f: ReturnType<typeof fixture>): number {
-    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'D'); f.key('Space');
     f.frame(20);
     const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup'); f.key('KeyW');
@@ -1717,7 +1725,7 @@ describe('preview look and seat wiring', () => {
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
     f.frame(20);
     expect(p.seatAdjustAllowed()).toBe(true);
-    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'D'); f.key('Space');
     f.frame();
     f.frame();
     expect(p.seatAdjustAllowed()).toBe(false);
@@ -1729,7 +1737,7 @@ describe('preview look and seat wiring', () => {
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
     f.frame(20);
     expect(p.seatAdjustAllowed()).toBe(true);
-    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'D'); f.key('Space');
     f.frame();
     expect(p.seatAdjustAllowed()).toBe(false);
     p.pause();
@@ -1790,7 +1798,7 @@ describe('preview observation checks', () => {
    * Returns the time of the last frame, once the stick has reached R.
    */
   function selectReverse(f: ReturnType<typeof fixture>, t: number): number {
-    f.key('KeyS'); f.key('Digit2'); f.key('Space');
+    f.key('KeyS'); shiftTo(f, 'R'); f.key('Space');
     f.frame(t);
     const end = travelGate(f, t);
     f.key('KeyS', 'keyup');
@@ -1850,7 +1858,7 @@ describe('preview observation checks', () => {
     f.frame(20);
     expect(onObservationPrompt.mock.lastCall?.[0]).toMatchObject({ moment: 'moving-off' });
     const before = onObservationPrompt.mock.calls.length;
-    f.key('KeyS'); f.key('Digit2');
+    f.key('KeyS'); shiftTo(f, 'R');
     f.frame(40);
     travelGate(f, 40);
 
@@ -1885,7 +1893,7 @@ describe('preview observation checks', () => {
     const onObservationPrompt = vi.fn();
     const p = createPreview(f.canvas, f.container, { ...f.events, onObservationPrompt }, f.deps);
     f.frame(20);
-    f.key('KeyS'); f.key('Digit2');
+    f.key('KeyS'); shiftTo(f, 'R');
     f.frame(40);
     travelGate(f, 40);
     expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('R');
