@@ -142,7 +142,7 @@ it.each([
   const summary: AttemptSummary = {
     stageId: 1, vehicleId: 'sedan', outcome: 'fail', failureReason, obstacleId,
     elapsedSimulationS: 1, closestSampledClearanceM: null, peakSpeedMps: 0.2,
-    directionChanges: 0, curbTouches: 0, nearMisses: [], acknowledgedStepIds: [], usedAids: [],
+    directionChanges: 0, curbTouches: 0, nearMisses: [], observations: [], acknowledgedStepIds: [], usedAids: [],
   };
   mountScreen(element, {
     kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary },
@@ -166,6 +166,7 @@ it('localizes acknowledged steps and obstacle labels in history details', () => 
     directionChanges: 0,
     curbTouches: 4,
     nearMisses: [],
+    observations: [],
     acknowledgedStepIds: ['survey-space'],
     usedAids: [],
   };
@@ -188,7 +189,7 @@ it('localizes acknowledged steps and obstacle labels in history details', () => 
 const recap: AttemptSummary = {
   stageId: 5, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
   elapsedSimulationS: 40, closestSampledClearanceM: null, peakSpeedMps: 0.4,
-  directionChanges: 2, curbTouches: 3, nearMisses: [], acknowledgedStepIds: [], usedAids: [],
+  directionChanges: 2, curbTouches: 3, nearMisses: [], observations: [], acknowledgedStepIds: [], usedAids: [],
 };
 
 it.each([
@@ -1486,4 +1487,95 @@ it('suggests setting up look buttons for a calibration that has none', () => {
   unmount();
   mountScreen(element, view.state, settings, vi.fn(), view, { ...setup, lookButtonsMissing: false });
   expect(element.querySelector('#look-buttons-notice')).toBeNull();
+});
+
+describe('observation checklist', () => {
+  const prompt = {
+    moment: 'reverse', side: null,
+    required: ['mirror-rear', 'mirror-left', 'shoulder-left'],
+    done: ['mirror-rear', 'mirror-left'],
+  } as const;
+  function checklist(run: (hud: ReturnType<typeof mountHud>) => void) {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    run(hud);
+    const node = element.querySelector<HTMLElement>('#observation-checklist')!;
+    const result = { hidden: node.hidden, text: node.textContent, role: node.getAttribute('role'),
+      live: node.getAttribute('aria-live'), previous: node.previousElementSibling?.id };
+    hud.dispose();
+    return result;
+  }
+  it('lists the targets with a tick on those done under full guidance', () => {
+    const r = checklist((hud) => hud.updateObservation(prompt, 'full'));
+    expect(r).toEqual({
+      hidden: false, role: 'status', live: 'polite', previous: 'lesson-strip',
+      text: 'Quan sát trước khi lùi: ✓ Gương chiếu hậu trong · ✓ Gương trái · Ngoái qua vai trái',
+    });
+  });
+  it('shows only the short line under reduced guidance', () => {
+    const r = checklist((hud) => hud.updateObservation(prompt, 'reduced'));
+    expect(r.hidden).toBe(false);
+    expect(r.text).toBe('Quan sát xung quanh');
+  });
+  it.each([['on-request', prompt], ['full', null]] as const)('is hidden for %s / %s', (guidance, value) => {
+    const r = checklist((hud) => {
+      hud.updateObservation(prompt, 'full');
+      hud.updateObservation(value, guidance);
+    });
+    expect(r.hidden).toBe(true);
+    expect(r.text).toBe('');
+  });
+});
+
+describe('observation recap', () => {
+  const summary: AttemptSummary = {
+    ...recap, outcome: 'fail', failureReason: 'missed-observation',
+    observations: [
+      { moment: 'moving-off', atS: 1, side: 'left', performed: ['mirror-rear', 'shoulder-left'], missed: [] },
+      { moment: 'reverse', atS: 5, side: null, performed: ['mirror-rear'], missed: ['rear-window'] },
+      { moment: 'reverse', atS: 9, side: null, performed: ['mirror-left'], missed: ['rear-window', 'mirror-rear'] },
+      { moment: 'signal-right', atS: 12, side: 'right', performed: ['mirror-right'], missed: [] },
+    ],
+  };
+  it('renders one row per record and names the missed targets in the failure row', () => {
+    const element = root();
+    mountScreen(element, {
+      kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary },
+      status: 'persistent', resetRequested: false,
+    }, context, vi.fn());
+    const text = element.textContent!;
+    expect(text).toContain('Xuất phát✓ Gương chiếu hậu trong · ✓ Ngoái qua vai trái');
+    expect(text).toContain('Lùi xe lần 1✓ Gương chiếu hậu trong · ✗ Nhìn kính sau');
+    expect(text).toContain('Lùi xe lần 2✗ Gương chiếu hậu trong · ✓ Gương trái · ✗ Nhìn kính sau');
+    expect(text).toContain('Xi-nhan phải✓ Gương phải');
+    expect(text).toContain('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu trong, Nhìn kính sau');
+  });
+  it('puts the Quan sát heading before the first observation row', () => {
+    const element = root();
+    mountScreen(element, {
+      kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary },
+      status: 'persistent', resetRequested: false,
+    }, context, vi.fn());
+    const heading = [...element.querySelectorAll('h3')].find((node) => node.textContent === 'Quan sát')!;
+    const first = [...element.querySelectorAll('dt')].find((node) => node.textContent === 'Xuất phát')!;
+    expect(heading).toBeDefined();
+    expect(heading.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const failure = [...element.querySelectorAll('dt')].find((node) => node.textContent === messages.historyFailure)!;
+    expect(failure.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it('names the missed targets in the fail screen headline and gives the observation tip', () => {
+    const element = root();
+    mountScreen(element, { kind: 'fail', summary, historyStatus: 'persistent' }, context, vi.fn());
+    expect(element.querySelector('[data-recap-outcome]')?.textContent)
+      .toBe('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu trong, Nhìn kính sau');
+    expect(element.querySelector('[data-practice-tip] p')?.textContent).toBe(messages.practiceMissedObservation);
+  });
+  it('adds no rows without observations', () => {
+    const element = root();
+    mountScreen(element, {
+      kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary: recap },
+      status: 'persistent', resetRequested: false,
+    }, context, vi.fn());
+    expect(element.textContent).not.toContain('Quan sát');
+  });
 });

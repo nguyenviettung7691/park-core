@@ -1,13 +1,17 @@
 import type {
-  InputAction, InputSource, LessonRuntime, SensorBand, SensorId, SensorSnapshot, VehicleTelemetry,
+  InputAction, InputSource, LessonRuntime, ScenarioDefinition, SensorBand, SensorId,
+  SensorSnapshot, VehicleTelemetry,
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
 import { selectMostSevereWarning } from '../sensors/warnings';
+import type { ObservationPrompt } from '../lessons/observation';
+import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
 
 export interface Hud {
   updateLesson(lesson: LessonRuntime | null): void;
+  updateObservation(prompt: ObservationPrompt | null, guidance: ScenarioDefinition['guidance']): void;
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
   updateSensors(sensors: SensorSnapshot | null): void;
   updateSettings(settings: SettingsSaveV1): void;
@@ -22,7 +26,7 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
   const nodes = new Map<string, HTMLDivElement>();
   const listeners = new AbortController();
   for (const id of [
-    'lesson-strip', 'proximity-front', 'proximity-rear', 'telemetry',
+    'lesson-strip', 'observation-checklist', 'proximity-front', 'proximity-rear', 'telemetry',
     'overhead-frame', 'status-message', 'driving-controls',
   ]) {
     const element = document.createElement('div');
@@ -50,6 +54,9 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
   const coach = nodes.get('lesson-strip')!;
   coach.setAttribute('aria-live', 'polite');
   coach.setAttribute('role', 'status');
+  const checklist = nodes.get('observation-checklist')!;
+  checklist.setAttribute('aria-live', 'polite');
+  checklist.setAttribute('role', 'status');
   const frontSensorNode = nodes.get('proximity-front')!;
   const rearSensorNode = nodes.get('proximity-rear')!;
   const sensorPanels = [frontSensorNode, rearSensorNode].map((node) => {
@@ -140,6 +147,15 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
       setText(coach, step ? `${vi.taskLabel} ${lesson.stepIndex + 1} / ${scenario.steps.length}\n` +
         vi[step.instructionKey] + (acknowledgement ? `\n${vi.acknowledgeHint}` : '') +
         `\n${vi.pauseHint}` : '');
+    },
+    updateObservation(prompt, guidance) {
+      checklist.hidden = prompt === null || guidance === 'on-request';
+      if (checklist.hidden || prompt === null) { setText(checklist, ''); return; }
+      if (guidance === 'reduced') { setText(checklist, vi.observationPromptShort); return; }
+      const title = prompt.moment === 'reverse' ? vi.observationPromptReverse
+        : prompt.moment === 'moving-off' ? vi.observationPromptMoveOff : vi.observationPromptSignal;
+      setText(checklist, `${title}: ` + prompt.required.map((target) =>
+        (prompt.done.includes(target) ? '✓ ' : '') + vi[OBSERVATION_TARGET_MESSAGES[target]]).join(' · '));
     },
     update(telemetry, source) {
       latest = telemetry;

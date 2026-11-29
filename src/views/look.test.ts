@@ -149,3 +149,67 @@ describe('look controller', () => {
     expect(() => c.step(idle, NaN)).toThrow(RangeError);
   });
 });
+
+describe('staged glances', () => {
+  const mirrors = {
+    rear: { yawRad: -30 * DEG, pitchRad: 12 * DEG },
+    left: { yawRad: 37 * DEG, pitchRad: -8 * DEG },
+    right: { yawRad: -59 * DEG, pitchRad: -5 * DEG },
+  };
+  const near = (c: ReturnType<typeof createLookController>, yawRad: number, pitchRad?: number) => {
+    expect(Math.abs(c.pose().yawRad - yawRad)).toBeLessThan(2 * DEG);
+    if (pitchRad !== undefined) expect(Math.abs(c.pose().pitchRad - pitchRad)).toBeLessThan(2 * DEG);
+  };
+
+  it('staged right glance visits rear mirror, right mirror, shoulder', () => {
+    const c = createLookController(mirrors);
+    run(c, { glance: 'right' }, 84);
+    near(c, mirrors.rear.yawRad, mirrors.rear.pitchRad);
+    run(c, { glance: 'right' }, 96);
+    near(c, mirrors.right.yawRad, mirrors.right.pitchRad);
+    run(c, { glance: 'right' }, 108);
+    near(c, -110 * DEG, 0);
+  });
+
+  it('staged left glance visits left mirror then shoulder', () => {
+    const c = createLookController(mirrors);
+    run(c, { glance: 'left' }, 84);
+    near(c, mirrors.left.yawRad, mirrors.left.pitchRad);
+    run(c, { glance: 'left' }, 108);
+    near(c, 110 * DEG, 0);
+  });
+
+  it('releasing mid-stage returns to the free pose', () => {
+    const c = createLookController(mirrors);
+    run(c, { glance: 'right' }, 60);
+    run(c, {}, 240);
+    expect(c.pose().yawRad).toBe(0);
+    expect(c.pose().pitchRad).toBe(0);
+  });
+
+  it('switching glance restarts the stage clock', () => {
+    const c = createLookController(mirrors);
+    run(c, { glance: 'left' }, 150);
+    run(c, { glance: 'right' }, 84);
+    near(c, mirrors.rear.yawRad, mirrors.rear.pitchRad);
+  });
+
+  it('back glance is unchanged with mirrors', () => {
+    const a = createLookController(mirrors);
+    const b = createLookController();
+    run(a, { glance: 'back' }, 300);
+    run(b, { glance: 'back' }, 300);
+    expect(a.pose()).toEqual(b.pose());
+  });
+
+  it('unstaged glances (chase view) go straight to the shoulder', () => {
+    const c = createLookController(mirrors);
+    run(c, { glance: 'right', staged: false }, 30);
+    expect(c.pose().yawRad).toBeLessThan(0);
+    run(c, { glance: 'right', staged: false }, 150);
+    near(c, -110 * DEG, 0);
+    run(c, {}, 240);
+    run(c, { glance: 'left', staged: false }, 180);
+    near(c, 110 * DEG, 0);
+  });
+});

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { driveLesson, type ObservationSnapshot } from './lesson-driver';
+import {
+  driveLesson, LOOK_BACK_BUTTON, LOOK_LEFT_BUTTON, LOOK_RIGHT_BUTTON, observe, OBSERVATION_LOOKS, OBSERVATION_RELEASE_S,
+  type ObservationSnapshot,
+} from './lesson-driver';
 
 const snapshot: ObservationSnapshot = {
   session: { generation: 1, stageId: 3, vehicleId: 'cuv' },
@@ -61,7 +64,7 @@ for (const stageId of [3, 4] as const) {
       },
       keyboard: { press: () => Promise.resolve() },
     } as unknown as Page;
-    await driveLesson(page, stageId, 'sedan', undefined, 100).catch(() => undefined);
+    await driveLesson(page, stageId, 'sedan', undefined, 100, { skipObservation: true }).catch(() => undefined);
     expect(sent[2].brake).toBe(0);
     expect(sent[3].throttle).toBe(0);
     if (stageId === 4) expect(sent[3].brake).toBeGreaterThan(0);
@@ -91,8 +94,122 @@ test('the drive phase waits on the brake while scripted actors are active', asyn
     },
     keyboard: { press: () => Promise.resolve() },
   } as unknown as Page;
-  await driveLesson(page, 3, 'sedan', undefined, 100).catch(() => undefined);
+  await driveLesson(page, 3, 'sedan', undefined, 100, { skipObservation: true }).catch(() => undefined);
   expect(sent[2]).toEqual({ steering: 0, throttle: 0, brake: 1 });
   expect(sent[3].throttle).toBeGreaterThan(0);
   expect(sent[3].brake).toBe(0);
+});
+
+type SentInput = { steering: number; throttle: number; brake: number; buttons?: Record<number, number> };
+
+// Test double driven by a script: each poll advances simulation time by 0.1 s.
+function scriptedPage(frame: (simS: number, call: number) => ObservationSnapshot | null) {
+  const sent: SentInput[] = [];
+  let calls = 0;
+  const page = {
+    evaluate: (_fn: unknown, input?: SentInput) => {
+      if (!input) return Promise.resolve(undefined); // releasePad
+      sent.push(input);
+      const next = frame(Number((calls * 0.1).toFixed(1)), calls++);
+      return next ? Promise.resolve(next) : new Promise(() => undefined);
+    },
+    keyboard: { press: () => Promise.resolve() },
+  } as unknown as Page;
+  return { page, sent };
+}
+
+const stage3At = (simS: number, speed: number, actorsActive = 0): ObservationSnapshot => ({
+  ...snapshot,
+  session: { generation: 1, stageId: 3, vehicleId: 'sedan' },
+  telemetry: {
+    ...snapshot.telemetry!, simulationTimeS: simS, vehicleId: 'sedan', gear: 'R', parkingBrake: false, indicator: 'off',
+    pose: { positionM: [2.9, 0.52, -7], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: -speed, totalSpeedMps: speed,
+  },
+  lesson: { stageId: 3, stepIndex: 3, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] },
+  actorsActive,
+});
+
+/** The held look button per poll, with run lengths in polls (0.1 s each). */
+function heldRuns(sent: readonly SentInput[]): { held: number | null; polls: number }[] {
+  const runs: { held: number | null; polls: number }[] = [];
+  for (const input of sent) {
+    if (!input.buttons) continue;
+    const pressed = Object.entries(input.buttons).filter(([, value]) => value > 0).map(([index]) => Number(index));
+    expect(pressed.length).toBeLessThanOrEqual(1);
+    const held = pressed[0] ?? null;
+    if (runs.at(-1)?.held === held) runs.at(-1)!.polls++;
+    else runs.push({ held, polls: 1 });
+  }
+  return runs;
+}
+
+test('observe holds look-back, look-left then look-right on the brake for simulation seconds', async () => {
+  const { page, sent } = scriptedPage((simS) => stage3At(simS, 0));
+  await observe(page);
+  expect(sent.every((input) => input.throttle === 0 && input.brake === 1 && input.steering === 0)).toBe(true);
+  // Each run lasts its hold plus the poll that first sees the hold elapsed.
+  expect(heldRuns(sent)).toEqual([
+    { held: LOOK_BACK_BUTTON, polls: 11 }, { held: null, polls: 4 },
+    { held: LOOK_LEFT_BUTTON, polls: 17 }, { held: null, polls: 4 },
+    { held: LOOK_RIGHT_BUTTON, polls: 27 }, { held: null, polls: 5 },
+  ]);
+  expect(OBSERVATION_LOOKS.reduce((sum, look) => sum + look.holdS + OBSERVATION_RELEASE_S, 0)).toBeLessThan(6.5);
+});
+
+test('observe stops with the look buttons released once the attempt has an outcome', async () => {
+  const failed = { ...stage3At(0, 0), outcome: { outcome: 'fail' } as ObservationSnapshot['outcome'] };
+  const { page, sent } = scriptedPage((simS, call) => (call < 5 ? stage3At(simS, 0) : failed));
+  await observe(page);
+  expect(sent.at(-1)?.buttons).toEqual({ [LOOK_LEFT_BUTTON]: 0, [LOOK_RIGHT_BUTTON]: 0, [LOOK_BACK_BUTTON]: 0 });
+  expect(heldRuns(sent)[0]).toEqual({ held: LOOK_BACK_BUTTON, polls: 6 });
+});
+
+test('the driver observes before the first reverse and moves off straight after', async () => {
+  const { page, sent } = scriptedPage((simS, call) => (call < 200 ? stage3At(simS, 0) : null));
+  await driveLesson(page, 3, 'sedan', undefined, 100).catch(() => undefined);
+  const firstThrottle = sent.findIndex((input) => input.throttle > 0);
+  const looking = sent.map((input) => Object.values(input.buttons ?? {}).some((value) => value > 0));
+  const lastLook = looking.lastIndexOf(true);
+  expect(heldRuns(sent.slice(0, firstThrottle)).map((run) => run.held))
+    .toEqual([LOOK_BACK_BUTTON, null, LOOK_LEFT_BUTTON, null, LOOK_RIGHT_BUTTON, null]);
+  expect(lastLook).toBeLessThan(firstThrottle);
+  // Only the final release (its polls plus the one that sees it elapse), the reset poll and one
+  // braking poll that reads the new state separate the last look from moving off.
+  expect(firstThrottle - lastLook).toBe(OBSERVATION_RELEASE_S * 10 + 4);
+});
+
+for (const [waitS, observes] of [[1.5, true], [0.5, false]] as const) {
+  test(`a ${waitS} s stop for actors ${observes ? 'is' : 'is not'} followed by another observation`, async () => {
+    // Observation ends at poll ~68; then the car reverses, stops for an actor, and the actor leaves.
+    const waitPolls = waitS * 10;
+    const { page, sent } = scriptedPage((simS, call) => {
+      if (call < 75) return stage3At(simS, 0);
+      if (call < 80) return stage3At(simS, 0.6);
+      if (call < 80 + waitPolls) return stage3At(simS, 0, 1);
+      return call < 260 ? stage3At(simS, 0) : null;
+    });
+    await driveLesson(page, 3, 'sedan', undefined, 100).catch(() => undefined);
+    const looks = heldRuns(sent).filter((run) => run.held !== null).map((run) => run.held);
+    const once = [LOOK_BACK_BUTTON, LOOK_LEFT_BUTTON, LOOK_RIGHT_BUTTON];
+    expect(looks).toEqual(observes ? [...once, ...once] : once);
+    const resumed = sent.findIndex((input, index) => index >= 80 + waitPolls && input.throttle > 0);
+    expect(resumed).toBeGreaterThan(-1);
+  });
+}
+
+test('skipObservation drives without looking and returns the failed attempt', async () => {
+  const failed = {
+    ...stage3At(0, 0.3),
+    outcome: { stageId: 3, vehicleId: 'sedan', outcome: 'fail', failureReason: 'missed-observation' } as ObservationSnapshot['outcome'],
+  };
+  const script = (simS: number, call: number) => (call < 10 ? stage3At(simS, 0) : failed);
+  const skipped = scriptedPage(script);
+  const result = await driveLesson(skipped.page, 3, 'sedan', undefined, 100, { skipObservation: true });
+  expect(result.summary).toMatchObject({ outcome: 'fail', failureReason: 'missed-observation' });
+  expect(skipped.sent.some((input) => input.buttons)).toBe(false);
+  expect(skipped.sent.some((input) => input.throttle > 0)).toBe(true);
+
+  const strict = scriptedPage(script);
+  await expect(driveLesson(strict.page, 3, 'sedan', undefined, 100)).rejects.toThrow(/lesson failed \(missed-observation/);
 });

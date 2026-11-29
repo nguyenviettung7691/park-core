@@ -1,4 +1,5 @@
 import { LOOK_LEFT_LIMIT_RAD, LOOK_RIGHT_LIMIT_RAD } from './head-pose';
+import type { MirrorLookPoses } from './look-targets';
 
 export type Glance = 'left' | 'right' | 'back';
 
@@ -17,6 +18,8 @@ export interface LookStepInput {
   readonly glance: Glance | null;
   /** While true the pose eases to 0/0 and wins over mouse/stick input. Pass it as a one-shot. */
   readonly recenter: boolean;
+  /** Stage held side glances through the mirrors. Defaults to true; false goes straight to the shoulder (chase view). */
+  readonly staged?: boolean;
 }
 
 const DEG = Math.PI / 180;
@@ -29,6 +32,9 @@ const STICK_PITCH_RATE_RAD_S = 120 * DEG;
 const SPRING_OMEGA = 16;
 const SNAP_ANGLE_RAD = 0.05 * DEG;
 const SNAP_SPEED_RAD_S = 0.5 * DEG;
+
+/** Seconds a held glance dwells on each mirror stage before moving on. */
+export const GLANCE_MIRROR_STAGE_S = 0.8;
 
 const GLANCE_TARGETS: Record<Glance, LookPose> = {
   left: { yawRad: 110 * DEG, pitchRad: 0 },
@@ -57,8 +63,14 @@ function clampPitch(pitch: number): number {
 /**
  * Fixed-step look controller. The free pose (mouse/stick) is frozen while a glance is held,
  * and the displayed pose follows its target with a critically damped spring.
+ *
+ * With `mirrors` (the vehicle's mirror look poses), held side glances are staged so they cover
+ * the mirror checks: look-left holds the left mirror for GLANCE_MIRROR_STAGE_S, then turns to
+ * the left shoulder; look-right holds the rear-view mirror, then the right mirror (each for
+ * GLANCE_MIRROR_STAGE_S), then turns to the right shoulder. Look-back is never staged. Without
+ * `mirrors`, every glance goes straight to its shoulder / rear-window pose.
  */
-export function createLookController(): {
+export function createLookController(mirrors?: MirrorLookPoses): {
   step(input: LookStepInput, dtS: number): void;
   pose(): LookPose;
   reset(): void;
@@ -71,6 +83,18 @@ export function createLookController(): {
   let pitchVel = 0;
   /** True while the displayed pose equals the free pose and follows it directly. */
   let tracking = true;
+  let heldGlance: Glance | null = null;
+  let heldS = 0;
+
+  function glanceTarget(glance: Glance, staged: boolean): LookPose {
+    if (!staged) return GLANCE_TARGETS[glance];
+    if (mirrors && glance === 'left') return heldS < GLANCE_MIRROR_STAGE_S ? mirrors.left : GLANCE_TARGETS.left;
+    if (mirrors && glance === 'right') {
+      if (heldS < GLANCE_MIRROR_STAGE_S) return mirrors.rear;
+      if (heldS < 2 * GLANCE_MIRROR_STAGE_S) return mirrors.right;
+    }
+    return GLANCE_TARGETS[glance];
+  }
 
   function spring(x: number, v: number, target: number, dt: number): [number, number] {
     const acc = SPRING_OMEGA * SPRING_OMEGA * (target - x) - 2 * SPRING_OMEGA * v;
@@ -85,6 +109,11 @@ export function createLookController(): {
       if (dtS <= 0) throw new RangeError('dtS must be positive');
 
       const glance = input.glance;
+      if (glance !== heldGlance) {
+        heldGlance = glance;
+        heldS = 0;
+      }
+      if (glance !== null) heldS += dtS;
       if (input.recenter) {
         freeYaw = 0;
         freePitch = 0;
@@ -108,7 +137,7 @@ export function createLookController(): {
         return;
       }
 
-      const target = glance !== null ? GLANCE_TARGETS[glance] : { yawRad: freeYaw, pitchRad: freePitch };
+      const target = glance !== null ? glanceTarget(glance, input.staged ?? true) : { yawRad: freeYaw, pitchRad: freePitch };
       [yaw, yawVel] = spring(yaw, yawVel, target.yawRad, dtS);
       [pitch, pitchVel] = spring(pitch, pitchVel, target.pitchRad, dtS);
 
@@ -132,6 +161,8 @@ export function createLookController(): {
     reset() {
       freeYaw = freePitch = yaw = pitch = yawVel = pitchVel = 0;
       tracking = true;
+      heldGlance = null;
+      heldS = 0;
     },
   };
 }
