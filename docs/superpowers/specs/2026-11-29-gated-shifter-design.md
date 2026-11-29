@@ -243,11 +243,17 @@ dùng phím mũi tên để gạt cần số theo rãnh"), `controlsHelp` and `g
 - D-pad indices already claimed by the R/D or look calibration are skipped.
 - Row axis: P lies toward the dashboard (-Z), D toward the driver.
 
-## Open
+## Delivery (developer's decision)
 
-- Delivery: either one PR with the controls and the cockpit candidate, promoted
-  after approval, or two PRs (controls with a HUD-only readout first). Pending the
-  developer's decision.
+One PR (#33) carries both the controls and the cockpit candidate. The order is:
+
+1. Behaviour and tests, with the cockpit parts behind the candidate option.
+2. Candidate captures sent to the developer.
+3. On approval, the option becomes the default, the public GLBs are regenerated, and
+   the new SHA-256s are recorded in `docs/asset-pipeline.md` in the same PR.
+
+Nothing reaches `main` with the controls and the cockpit out of step. "Done" means the
+candidate is promoted and the full suites are green.
 
 ## Left to the builder
 
