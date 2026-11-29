@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SensorBand, SensorId, SensorReading, SensorSnapshot } from '../contracts';
+import type { DrivingSounds } from '../audio/driving';
 import { createAudio } from './audio';
 import { selectMostSevereWarning } from './warnings';
 
@@ -162,5 +163,116 @@ describe('accessible warning audio', () => {
     output.update(sensors, 0, 0);
     expect(sensors.readings[0]?.band).toBe('red');
     output.dispose();
+  });
+
+  function drivingSpy(tail = 0) {
+    const sounds = {
+      tail,
+      setLevel: vi.fn(),
+      setDucked: vi.fn(),
+      update: vi.fn(),
+      silenceContinuous: vi.fn(),
+      tailS: vi.fn(() => sounds.tail),
+      dispose: vi.fn(),
+    };
+    const factory = vi.fn((): DrivingSounds => sounds);
+    return { sounds, factory };
+  }
+
+  it('mute and driving volume act on the right buses', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const { sounds, factory } = drivingSpy();
+    const output = createAudio(undefined, factory);
+    expect(factory).not.toHaveBeenCalled();
+    expect(await output.unlock()).toBe('ready');
+    expect(factory).toHaveBeenCalledOnce();
+    const context = audioContexts[0]!;
+    expect(sounds.setLevel).toHaveBeenLastCalledWith(0.5 * 0.6);
+    output.setMuted(true);
+    expect(sounds.setLevel).toHaveBeenLastCalledWith(0);
+    output.setMuted(false);
+    output.setDrivingVolume(0);
+    expect(sounds.setLevel).toHaveBeenLastCalledWith(0);
+    output.update(audioForBand('red', 0.5), 0, 0);
+    expect(context.gain.value).toBeGreaterThan(0);
+    expect(() => output.setDrivingVolume(1.5)).toThrow(RangeError);
+    output.dispose();
+    expect(sounds.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('ducks driving sounds during a warning', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const { sounds, factory } = drivingSpy();
+    const output = createAudio(undefined, factory);
+    await output.unlock();
+    output.update(audioForBand('red', 0.5), 0, 0);
+    expect(sounds.setDucked).toHaveBeenLastCalledWith(true);
+    output.update(snapshot([]), 0, 0.1);
+    expect(sounds.setDucked).toHaveBeenLastCalledWith(false);
+    output.dispose();
+  });
+
+  it('forwards driving frames only while active', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const { sounds, factory } = drivingSpy();
+    const output = createAudio(undefined, factory);
+    const frame = { snapshot: {} as never, events: [] };
+    output.drive(frame);
+    await output.unlock();
+    output.drive(frame);
+    output.suspend();
+    output.drive(frame);
+    expect(sounds.update).toHaveBeenCalledOnce();
+    output.dispose();
+  });
+
+  it('delays suspend for a pending tail', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.useFakeTimers();
+    try {
+      const { sounds, factory } = drivingSpy(0.4);
+      const output = createAudio(undefined, factory);
+      await output.unlock();
+      const context = audioContexts[0]!;
+      output.update(audioForBand('stop', 0.2), 0, 0);
+      output.suspend();
+      expect(sounds.silenceContinuous).toHaveBeenCalledOnce();
+      expect(context.gain.value).toBe(0);
+      expect(context.suspend).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(460);
+      expect(context.suspend).toHaveBeenCalledOnce();
+
+      sounds.tail = 0;
+      await output.unlock();
+      output.suspend();
+      expect(context.suspend).toHaveBeenCalledTimes(2);
+      output.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels the delayed suspend on unlock and dispose', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.useFakeTimers();
+    try {
+      const { factory } = drivingSpy(0.5);
+      const output = createAudio(undefined, factory);
+      await output.unlock();
+      const context = audioContexts[0]!;
+      output.suspend();
+      expect(await output.unlock()).toBe('ready');
+      vi.advanceTimersByTime(1000);
+      expect(context.suspend).not.toHaveBeenCalled();
+      expect(context.state).toBe('running');
+
+      output.suspend();
+      output.dispose();
+      vi.advanceTimersByTime(1000);
+      expect(context.suspend).not.toHaveBeenCalled();
+      expect(context.close).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

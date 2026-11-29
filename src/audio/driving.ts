@@ -1,0 +1,214 @@
+import type { PhysicsSnapshot } from '../runtime-types';
+import type { DrivingEvent } from './driving-events';
+import {
+  engineTargets, initialEngineState, scrubLevel, stepEngine, type EngineState,
+} from './engine-model';
+import {
+  DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
+  THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
+} from './mix';
+
+export interface DrivingFrame {
+  /** Latest fixed-step snapshot: drives the continuous voices. */
+  readonly snapshot: PhysicsSnapshot;
+  /** One-shots collected since the previous frame, each played once. */
+  readonly events: readonly DrivingEvent[];
+}
+
+export interface DrivingSounds {
+  /** Bus gain before ducking: master volume x driving volume (0 when muted). */
+  setLevel(gain: number): void;
+  setDucked(ducked: boolean): void;
+  update(frame: DrivingFrame): void;
+  /** Silences engine and scrub at once; one-shots already playing ring out. */
+  silenceContinuous(): void;
+  /** Seconds until the last scheduled one-shot has finished. */
+  tailS(): number;
+  dispose(): void;
+}
+
+export type DrivingSoundsFactory = (context: AudioContext, destination: AudioNode) => DrivingSounds;
+
+const PARAM_TIME_CONSTANT_S = 0.05;
+const SILENCE_TIME_CONSTANT_S = 0.01;
+const MAX_STEP_S = 0.1;
+const SILENT = 0.0001;
+
+/** Deterministic white noise (a small LCG) so the buffer is identical every run. */
+function noiseBuffer(context: AudioContext): AudioBuffer {
+  const length = Math.max(1, Math.round(context.sampleRate));
+  const buffer = context.createBuffer(1, length, context.sampleRate);
+  const data = buffer.getChannelData(0);
+  let seed = 0x2545f491;
+  for (let i = 0; i < length; i += 1) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    data[i] = seed / 0x80000000 - 1;
+  }
+  return buffer;
+}
+
+export function createDrivingSounds(context: AudioContext, destination: AudioNode): DrivingSounds {
+  const now = () => context.currentTime;
+  const bus = context.createGain();
+  const engineGain = context.createGain();
+  const scrubGain = context.createGain();
+  bus.gain.setValueAtTime(0, now());
+  engineGain.gain.setValueAtTime(0, now());
+  scrubGain.gain.setValueAtTime(0, now());
+  bus.connect(destination);
+
+  const engineLow = context.createOscillator();
+  const engineHigh = context.createOscillator();
+  const engineFilter = context.createBiquadFilter();
+  engineLow.type = 'sawtooth';
+  engineHigh.type = 'triangle';
+  engineFilter.type = 'lowpass';
+  engineFilter.frequency.setValueAtTime(300, now());
+  engineLow.connect(engineFilter);
+  engineHigh.connect(engineFilter);
+  engineFilter.connect(engineGain);
+  engineGain.connect(bus);
+
+  const noise = noiseBuffer(context);
+  const scrubSource = context.createBufferSource();
+  const scrubFilter = context.createBiquadFilter();
+  scrubSource.buffer = noise;
+  scrubSource.loop = true;
+  scrubFilter.type = 'bandpass';
+  scrubFilter.frequency.setValueAtTime(1200, now());
+  scrubFilter.Q.setValueAtTime(0.8, now());
+  scrubSource.connect(scrubFilter);
+  scrubFilter.connect(scrubGain);
+  scrubGain.connect(bus);
+
+  engineLow.start();
+  engineHigh.start();
+  scrubSource.start();
+
+  let level = 0;
+  let ducked = false;
+  let engine: EngineState = initialEngineState();
+  let lastTimeS: number | null = null;
+  let oneShotEndS = -Infinity;
+  let disposed = false;
+
+  function applyBus(timeConstantS: number) {
+    bus.gain.cancelScheduledValues(now());
+    bus.gain.setTargetAtTime(level * (ducked ? DUCK_FACTOR : 1), now(), timeConstantS);
+  }
+
+  /** A filtered noise burst, optionally with a decaying sine body. */
+  function burst(options: {
+    durationS: number; peak: number; filter: BiquadFilterType; cutoffHz: number; bodyHz?: number;
+  }) {
+    const start = now();
+    const end = start + options.durationS;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(options.peak, start);
+    gain.gain.exponentialRampToValueAtTime(SILENT, end);
+    gain.connect(bus);
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    source.buffer = noise;
+    filter.type = options.filter;
+    filter.frequency.setValueAtTime(options.cutoffHz, start);
+    source.connect(filter);
+    filter.connect(gain);
+    const body = options.bodyHz === undefined ? null : context.createOscillator();
+    if (body) {
+      body.type = 'sine';
+      body.frequency.setValueAtTime(options.bodyHz!, start);
+      body.frequency.exponentialRampToValueAtTime(options.bodyHz! * 0.6, end);
+      body.connect(gain);
+      body.start(start);
+      body.stop(end);
+    }
+    source.onended = () => {
+      source.disconnect();
+      filter.disconnect();
+      body?.disconnect();
+      gain.disconnect();
+    };
+    source.start(start);
+    source.stop(end);
+    oneShotEndS = Math.max(oneShotEndS, end);
+  }
+
+  function play(event: DrivingEvent) {
+    if (event.kind === 'tick') {
+      burst({
+        durationS: 0.015, peak: TICK_PEAK_GAIN * (event.on ? 1 : 0.6),
+        filter: 'highpass', cutoffHz: event.on ? 2500 : 1500,
+      });
+    } else if (event.kind === 'thump') {
+      burst({
+        durationS: 0.12, peak: THUMP_PEAK_GAIN * event.strength,
+        filter: 'lowpass', cutoffHz: 200, bodyHz: 70,
+      });
+    } else {
+      burst({
+        durationS: 0.3 + 0.2 * event.strength, peak: IMPACT_PEAK_GAIN * event.strength,
+        filter: 'lowpass', cutoffHz: 400 + 3600 * event.strength, bodyHz: 55,
+      });
+    }
+  }
+
+  return {
+    setLevel(gain) {
+      if (!Number.isFinite(gain) || gain < 0) throw new RangeError('Driving level must be >= 0');
+      level = gain;
+      applyBus(0.02);
+    },
+    setDucked(value) {
+      if (value === ducked) return;
+      ducked = value;
+      // setTargetAtTime reaches ~95% after three time constants.
+      applyBus((value ? DUCK_ATTACK_S : DUCK_RELEASE_S) / 3);
+    },
+    update({ snapshot, events }) {
+      if (disposed) return;
+      const telemetry = snapshot.telemetry;
+      const timeS = telemetry.simulationTimeS;
+      const dtS = lastTimeS === null ? 0 : Math.min(MAX_STEP_S, Math.max(0, timeS - lastTimeS));
+      lastTimeS = timeS;
+      const speedMps = Math.abs(telemetry.signedSpeedMps);
+      engine = stepEngine(engine, {
+        throttle: telemetry.throttle ?? 0,
+        speedMps,
+        gear: telemetry.gear,
+        parkingBrake: telemetry.parkingBrake,
+      }, dtS);
+      const targets = engineTargets(engine);
+      const t = now();
+      engineLow.frequency.setTargetAtTime(targets.frequencyHz, t, PARAM_TIME_CONSTANT_S);
+      engineHigh.frequency.setTargetAtTime(targets.frequencyHz * 1.005, t, PARAM_TIME_CONSTANT_S);
+      engineFilter.frequency.setTargetAtTime(targets.cutoffHz, t, PARAM_TIME_CONSTANT_S);
+      engineGain.gain.setTargetAtTime(targets.gain, t, PARAM_TIME_CONSTANT_S);
+      scrubGain.gain.setTargetAtTime(
+        scrubLevel(snapshot.wheelEdges, speedMps) * SCRUB_PEAK_GAIN, t, PARAM_TIME_CONSTANT_S,
+      );
+      for (const event of events) play(event);
+    },
+    silenceContinuous() {
+      const t = now();
+      for (const gain of [engineGain.gain, scrubGain.gain]) {
+        gain.cancelScheduledValues(t);
+        gain.setTargetAtTime(0, t, SILENCE_TIME_CONSTANT_S);
+      }
+      // The next drive starts its engine step from zero instead of a stale gap.
+      lastTimeS = null;
+    },
+    tailS() {
+      return Math.max(0, oneShotEndS - now());
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const node of [engineLow, engineHigh, scrubSource]) {
+        node.stop();
+        node.disconnect();
+      }
+      for (const node of [engineFilter, scrubFilter, engineGain, scrubGain, bus]) node.disconnect();
+    },
+  };
+}

@@ -6,7 +6,7 @@ import {
   collectStepEvents, createDrivingEventState, impactStrength, queueImpact, type DrivingEvent,
 } from './driving-events';
 
-const pose: BodyPose = { positionM: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
+const pose: BodyPose = { positionM: [0, 0, 0], rotation: [0, 0, 0, 1] };
 const none: WheelEdgeContact = { colliderId: null, kind: null, state: 'none' };
 
 function edge(state: TyreEdgeState): WheelEdgeContact {
