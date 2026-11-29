@@ -1,6 +1,6 @@
 # Observation Checks Design (issue #24)
 
-Status: draft for approval. Source: GitHub issue
+Status: draft for approval (builder check done). Source: GitHub issue
 nguyenviettung7691/park-core#24 (part of #5), refined in a brainstorming
 conversation on 2026-11-29.
 
@@ -37,6 +37,15 @@ driving test.
    approved as proposed):** see Design below.
 6. **Approach (decided, A):** a pure observation module integrated in the
    fixed-step loop.
+7. **What makes a reverse "new" (decided after the builder check, option a):**
+   only a reverse after a real stop (at rest for at least 1.5 s) or after
+   driving forward needs fresh checks. Speed dips while reversing do not.
+   Waiting for a #25 actor (held ≈ 3 s) does need a fresh check before
+   rolling back again.
+8. **Mirror checks without a mouse (decided after the builder check,
+   option a):** held glances pause at the mirrors on the way to the
+   shoulder, so wheel and gamepad users can do every check with the existing
+   look buttons. No new bindings.
 
 ## Goals
 
@@ -54,6 +63,8 @@ driving test.
 - Eye or webcam tracking.
 - Changing target boxes, stage layouts, spawns, actor schedules, or parking
   pass criteria other than the new check rule.
+- New controller bindings or calibration steps (decision 8 reuses #23's look
+  buttons). Keyboard players keep mouse look only; Q/E stay the indicators.
 - Observation checks in free drive (sandbox). Lessons only.
 - Checks during motion (continuous observation while reversing).
 
@@ -142,9 +153,15 @@ the overhead inset being on does not matter, the cockpit view is still shown).
 The module tracks the car with the same 0.2 m/s threshold as the actor
 triggers. "At rest" = `|signedSpeed| ≤ 0.2 m/s`.
 
-- **Reverse:** every transition from at rest to `signedSpeed < −0.2 m/s`
-  (rearward motion) is a commit point. Required: `mirror-rear`,
-  `mirror-left`, `mirror-right`, `rear-window`.
+- **Reverse:** a commit point is the step where `signedSpeed` drops below
+  −0.2 m/s (rearward motion) **and** a new reverse is due. A new reverse is
+  due for the attempt's first rearward motion, after the car has moved
+  forward (`signedSpeed > +0.2 m/s`) since the last reverse commit, or after
+  it has been fully at rest (`|signedSpeed| < 0.1 m/s`, the checkpoint
+  "stopped" threshold) for `REVERSE_REST_S` (1.5 s) of consecutive steps
+  since the last reverse commit. A dip below 0.2 m/s while reversing, or a
+  shorter pause, is the same manoeuvre and needs no new checks. Required:
+  `mirror-rear`, `mirror-left`, `mirror-right`, `rear-window`.
 - **First move-off:** the first transition of the attempt from at rest to
   `signedSpeed > +0.2 m/s`. Side = the indicator side if an indicator is on at
   the commit point, else left. Required: `mirror-rear`, the mirror on that
@@ -171,10 +188,35 @@ triggers. "At rest" = `|signedSpeed| ≤ 0.2 m/s`.
   previous commit)` so mirrors checked just before signalling count
   (mirror–signal–manoeuvre). Using the previous commit as a floor means each
   manoeuvre needs fresh looks.
-- The coach prompt (below) opens when the moment becomes **pending**: the car
-  comes to rest (pending reverse/move-off), R is selected, or an indicator
-  goes on. A pending reverse is shown whenever the car is at rest in R; a
-  pending first move-off is shown at rest before the first start.
+- The coach prompt (below) opens when the moment becomes **pending**: R is
+  selected, an indicator goes on, or the car is at rest before the first
+  start. A pending reverse is shown while the car is in R and a new reverse
+  is due (so after a 1.5 s stop in R the checklist reappears, cleared of
+  looks from before the last commit).
+
+### Staged glances (`src/views/look.ts`, decision 8)
+
+Held glances become a short sequence of targets instead of one:
+
+- **look-left:** left mirror → left shoulder (+110°).
+- **look-right:** rear-view mirror → right mirror → right shoulder (−110°).
+- **look-back:** unchanged (−160° / −5°).
+
+Each mirror stage aims the view at that mirror's glass centre seen from the
+**default** eye (yaw/pitch derived once per vehicle from the asset contract
+and passed to `createLookController`; seat and lean shift the true direction
+by a few degrees, well inside the 18° cone). The controller stays on each
+mirror stage for `GLANCE_MIRROR_STAGE_S` (≈ 0.8 s from entering the stage:
+spring travel plus a ≥ 0.5 s settled hold), then moves on; the final
+shoulder target holds for as long as the button is held. Releasing at any
+stage returns to the free pose as today. The spring, limits and free-look
+behaviour are unchanged. Head lean (`headOffsetLocal`) still depends only on
+yaw, so it starts only past 60°, after the mirror stages.
+
+This is a behaviour change to #23: reaching the shoulder takes about 0.8 s
+(left) or 1.6 s (right) longer. A glance must still satisfy the observation
+dwell rule with margin on every stage; a unit test drives the real
+controller and the real observation module together for both vehicles.
 
 ### Verdict and strictness
 
@@ -258,12 +300,15 @@ Scaled by the stage's existing `guidance` value (my call, see "Calls made"):
     and seat extremes);
   - dwell: 0.3 s passes, 0.25 s doesn't; a 120°/s sweep through every target
     never completes any (anti-spin);
-  - no false fail with latency: a held controller glance driven through the
-    real `createLookController` (spring) completes shoulder/rear-window
-    targets; a mouse turn to each mirror at a moderate speed then a 0.4 s
+  - no false fail with latency: holding look-left, look-right and look-back
+    through the real `createLookController` (spring, staged glances)
+    completes every mirror, shoulder and rear-window target for both
+    vehicles; a mouse turn to each mirror at a moderate speed then a 0.4 s
     hold completes it;
+  - reverse moments: a speed dip and a 1 s pause while reversing are one
+    manoeuvre; a 1.5 s stop or a forward move makes the next reverse new;
   - cockpit-only: the same poses in chase mode complete nothing;
-  - moments: first move-off once, every reverse start, signal while moving
+  - moments: first move-off once, signal while moving
     (3 s grace) and at rest (merged with move-off / replaced by reverse),
     indicator cancelled before commit drops the moment;
   - window: looks 9 s before commit, or before the previous commit, don't
@@ -272,9 +317,11 @@ Scaled by the stage's existing `guidance` value (my call, see "Calls made"):
     → `missed-observation` failure; stage 3 missed move-off → warning only.
 - **Storage/UI:** observations persist and render; old records load; the
   failure message renders.
+- **Look tests (`look.test.ts`):** staged glance order and timing; release
+  mid-sequence returns to the free pose; look-back unchanged.
 - **Browser:** the lesson-completion driver performs the required checks
-  before each reverse (via the look glance buttons of its gamepad
-  calibration, or mouse look), and all lesson-completion specs still pass. A
+  before each new reverse with the gamepad look buttons (hold look-right,
+  look-left; look-back), and all lesson-completion specs still pass. A
   stage 3 spec that reverses without checks ends in `missed-observation`.
 - Software tests do not show performance or training readiness (as in the
   existing docs).
@@ -298,4 +345,4 @@ Scaled by the stage's existing `guidance` value (my call, see "Calls made"):
 - Exact constant values within the stated ranges, tuned so the unit tests
   pass with margin.
 - File split inside the module, message wording, HUD layout of the checklist.
-- How the lesson driver performs looks (glance buttons vs. mouse).
+- Exact `GLANCE_MIRROR_STAGE_S`, within the dwell-margin test.
