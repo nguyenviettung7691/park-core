@@ -1536,6 +1536,17 @@ describe('observation recap', () => {
     expect(text).toContain('Xi-nhan phải✓ Gương phải');
     expect(text).toContain('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu, Nhìn kính sau');
   });
+  it('puts the Quan sát heading before the first observation row', () => {
+    const element = root();
+    mountScreen(element, {
+      kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary },
+      status: 'persistent', resetRequested: false,
+    }, context, vi.fn());
+    const heading = [...element.querySelectorAll('h3')].find((node) => node.textContent === 'Quan sát')!;
+    const first = [...element.querySelectorAll('dt')].find((node) => node.textContent === 'Xuất phát')!;
+    expect(heading).toBeDefined();
+    expect(heading.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
   it('adds no rows without observations', () => {
     const element = root();
     mountScreen(element, {

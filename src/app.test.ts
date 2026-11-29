@@ -1552,3 +1552,21 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
   expect(checklist().hidden).toBe(true);
   app.dispose();
 });
+
+it('applies the stage guidance: reduced stages show only the short observation line', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 3], lastVehicle: 'sedan' }),
+  });
+  const app = f.app({ createPersistence: () => persistence.store });
+  f.root.querySelector<HTMLButtonElement>('[data-stage-id="4"]')!.click();
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  f.events.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear', 'mirror-left'], done: ['mirror-rear'],
+  });
+  expect(f.root.querySelector('#observation-checklist')?.textContent).toBe('Quan sát xung quanh');
+  app.dispose();
+});

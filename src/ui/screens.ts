@@ -6,6 +6,7 @@ import { vi } from '../messages';
 import type {
   AttemptHistoryStatus, PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
+import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { requiredTargets } from '../lessons/observation';
 import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
@@ -71,15 +72,6 @@ function historyStatusText(status: AttemptHistoryStatus): string {
   return vi.historySessionOnly;
 }
 
-const TARGET_MESSAGES: Readonly<Record<ObservationTarget, keyof typeof vi>> = {
-  'mirror-rear': 'observationMirrorRear',
-  'mirror-left': 'observationMirrorLeft',
-  'mirror-right': 'observationMirrorRight',
-  'shoulder-left': 'observationShoulderLeft',
-  'shoulder-right': 'observationShoulderRight',
-  'rear-window': 'observationRearWindow',
-};
-
 function momentLabel(record: ObservationRecord, reverseNumber: number): string {
   if (record.moment === 'reverse') return `${vi.observationMomentReverse} ${reverseNumber}`;
   if (record.moment === 'moving-off') return vi.observationMomentMoveOff;
@@ -93,14 +85,19 @@ function recordTargets(record: ObservationRecord): readonly ObservationTarget[] 
   return requiredTargets(record.moment, record.side).filter((target) => all.has(target));
 }
 
-function observationRows(summary: AttemptSummary): readonly (readonly [string, string])[] {
+/** A [label, value] row, or a bare string for a section heading. */
+type SummaryRow = readonly [string, string] | string;
+
+function observationRows(summary: AttemptSummary): readonly SummaryRow[] {
   let reverses = 0;
-  return summary.observations.map((record) => {
+  if (!summary.observations.length) return [];
+  const records = summary.observations.map((record) => {
     const label = momentLabel(record, record.moment === 'reverse' ? ++reverses : 0);
     const value = recordTargets(record).map((target) =>
-      `${record.performed.includes(target) ? '✓' : '✗'} ${vi[TARGET_MESSAGES[target]]}`).join(' · ');
+      `${record.performed.includes(target) ? '✓' : '✗'} ${vi[OBSERVATION_TARGET_MESSAGES[target]]}`).join(' · ');
     return [label, value] as const;
   });
+  return [vi.historyObservation, ...records];
 }
 
 function failureText(summary: AttemptSummary): string {
@@ -109,10 +106,10 @@ function failureText(summary: AttemptSummary): string {
   const last = [...summary.observations].reverse().find((record) => record.moment === 'reverse');
   if (!last?.missed.length) return message;
   const missed = recordTargets(last).filter((target) => last.missed.includes(target));
-  return `${message}: ${missed.map((target) => vi[TARGET_MESSAGES[target]]).join(', ')}`;
+  return `${message}: ${missed.map((target) => vi[OBSERVATION_TARGET_MESSAGES[target]]).join(', ')}`;
 }
 
-function summaryRows(summary: AttemptSummary): readonly (readonly [string, string])[] {
+function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
   const clearances = summary.closestSampledClearanceM === null
     ? vi.noRecordedValue
     : `${summary.closestSampledClearanceM.toFixed(2)} m`;
@@ -129,7 +126,7 @@ function summaryRows(summary: AttemptSummary): readonly (readonly [string, strin
   const nearMisses = summary.nearMisses.length
     ? `${summary.nearMisses.length} (${kinds.join(', ')})`
     : vi.noRecordedValue;
-  const rows: (readonly [string, string])[] = [
+  const rows: SummaryRow[] = [
     [vi.historyElapsed, `${summary.elapsedSimulationS.toFixed(1)} giây`],
     [vi.historyClosestClearance, clearances],
     [vi.historyPeakSpeed, `${(summary.peakSpeedMps * 3.6).toFixed(1)} km/h`],
@@ -245,15 +242,24 @@ export function mountScreen(
     const details = document.createElement('details');
     const heading = document.createElement('summary');
     heading.textContent = vi.metricDetails;
-    const list = document.createElement('dl');
-    for (const [label, value] of summaryRows(summary)) {
+    let list = document.createElement('dl');
+    details.append(heading, list);
+    for (const row of summaryRows(summary)) {
+      if (typeof row === 'string') {
+        const sectionHeading = document.createElement('h3');
+        sectionHeading.textContent = row;
+        details.append(sectionHeading);
+        list = document.createElement('dl');
+        details.append(list);
+        continue;
+      }
+      const [label, value] = row;
       const term = document.createElement('dt');
       term.textContent = label;
       const description = document.createElement('dd');
       description.textContent = value;
       list.append(term, description);
     }
-    details.append(heading, list);
     screen.append(details);
   }
 

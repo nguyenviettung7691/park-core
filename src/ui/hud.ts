@@ -1,11 +1,12 @@
 import type {
-  InputAction, InputSource, LessonRuntime, ObservationTarget, ScenarioDefinition, SensorBand, SensorId,
+  InputAction, InputSource, LessonRuntime, ScenarioDefinition, SensorBand, SensorId,
   SensorSnapshot, VehicleTelemetry,
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
 import { selectMostSevereWarning } from '../sensors/warnings';
 import type { ObservationPrompt } from '../lessons/observation';
+import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
 
 export interface Hud {
@@ -135,14 +136,6 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
     red: vi.sensorBandRed,
     stop: vi.sensorBandStop,
   };
-  const observationNames: Readonly<Record<ObservationTarget, keyof typeof vi>> = {
-    'mirror-rear': 'observationMirrorRear',
-    'mirror-left': 'observationMirrorLeft',
-    'mirror-right': 'observationMirrorRight',
-    'shoulder-left': 'observationShoulderLeft',
-    'shoulder-right': 'observationShoulderRight',
-    'rear-window': 'observationRearWindow',
-  };
   return {
     updateLesson(lesson) {
       coach.hidden = lesson === null && hud.dataset.session !== 'running';
@@ -162,7 +155,7 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
       const title = prompt.moment === 'reverse' ? vi.observationPromptReverse
         : prompt.moment === 'moving-off' ? vi.observationPromptMoveOff : vi.observationPromptSignal;
       setText(checklist, `${title}: ` + prompt.required.map((target) =>
-        (prompt.done.includes(target) ? '✓ ' : '') + vi[observationNames[target]]).join(' · '));
+        (prompt.done.includes(target) ? '✓ ' : '') + vi[OBSERVATION_TARGET_MESSAGES[target]]).join(' · '));
     },
     update(telemetry, source) {
       latest = telemetry;
