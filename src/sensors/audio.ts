@@ -1,7 +1,14 @@
+import type { DrivingFrame, DrivingSounds, DrivingSoundsFactory } from '../audio/driving';
+import { DEFAULT_DRIVING_VOLUME, drivingBusGain, TONE_GAIN } from '../audio/mix';
 import type { SensorBand, SensorSnapshot } from '../contracts';
 import { selectMostSevereWarning } from './warnings';
 
-const TONE_GAIN = 0.15;
+export { TONE_GAIN };
+/** Longest a suspend waits for a final one-shot (impact or thump) to ring out. */
+const MAX_SUSPEND_TAIL_S = 0.6;
+const SUSPEND_MARGIN_S = 0.05;
+/** With driving sounds, always let the 10 ms engine/scrub fade finish before suspending. */
+const MIN_SUSPEND_FADE_S = 0.04;
 const TONE_INTERVAL_S: Readonly<Partial<Record<SensorBand, number>>> = {
   green: 1,
   yellow: 0.5,
@@ -11,8 +18,12 @@ const TONE_INTERVAL_S: Readonly<Partial<Record<SensorBand, number>>> = {
 export interface AudioOutput {
   unlock(): Promise<'ready' | 'unavailable'>;
   update(sensors: SensorSnapshot, signedSpeedMps: number, simulationTimeS: number): void;
+  /** Driving sounds (engine, tyres, indicator, impacts); ignored until unlocked. */
+  drive(frame: DrivingFrame): void;
   setVolume(value: number): void;
   setMuted(value: boolean): void;
+  setDrivingVolume(value: number): void;
+  /** Silences at once; a pending one-shot tail delays the context suspend by up to 0.6 s. */
   suspend(): void;
   dispose(): void;
 }
@@ -23,8 +34,14 @@ function isExpectedUnavailable(error: unknown): boolean {
     error.name === 'SecurityError' || error.name === 'InvalidStateError';
 }
 
-export function createAudio(onError?: (error: unknown) => void): AudioOutput {
+export function createAudio(
+  onError?: (error: unknown) => void,
+  createDriving?: DrivingSoundsFactory,
+): AudioOutput {
   let context: AudioContext | null = null;
+  let driving: DrivingSounds | null = null;
+  let drivingVolume = DEFAULT_DRIVING_VOLUME;
+  let suspendTimer: ReturnType<typeof setTimeout> | null = null;
   let oscillator: OscillatorNode | null = null;
   let gainNode: GainNode | null = null;
   let unlockPromise: Promise<'ready' | 'unavailable'> | null = null;
@@ -55,6 +72,16 @@ export function createAudio(onError?: (error: unknown) => void): AudioOutput {
     setGain(active && !muted && toneRequested ? volume * TONE_GAIN : 0);
   }
 
+  function applyDrivingLevel() {
+    driving?.setLevel(drivingBusGain(volume, muted, drivingVolume, false));
+  }
+
+  function cancelDelayedSuspend() {
+    if (suspendTimer === null) return;
+    clearTimeout(suspendTimer);
+    suspendTimer = null;
+  }
+
   function silence() {
     toneRequested = false;
     currentBand = null;
@@ -73,6 +100,10 @@ export function createAudio(onError?: (error: unknown) => void): AudioOutput {
     oscillator.connect(gainNode);
     gainNode.connect(context.destination);
     oscillator.start();
+    if (createDriving) {
+      driving = createDriving(context, context.destination);
+      applyDrivingLevel();
+    }
     return true;
   }
 
@@ -82,6 +113,7 @@ export function createAudio(onError?: (error: unknown) => void): AudioOutput {
       if (unlockPromise) return unlockPromise;
       const AudioContextConstructor = globalThis.AudioContext;
       if (typeof AudioContextConstructor !== 'function') return Promise.resolve('unavailable');
+      cancelDelayedSuspend();
       try {
         initialize(AudioContextConstructor);
         const resume = context!.resume();
@@ -109,6 +141,7 @@ export function createAudio(onError?: (error: unknown) => void): AudioOutput {
       }
       if (disposed || !active) return;
       const warning = selectMostSevereWarning(sensors.readings, signedSpeedMps);
+      driving?.setDucked(warning !== null);
       if (!warning) {
         silence();
         applyGain();
@@ -135,27 +168,59 @@ export function createAudio(onError?: (error: unknown) => void): AudioOutput {
       if (toneRequested) nextBeepAtS = simulationTimeS + interval;
       applyGain();
     },
+    drive(frame) {
+      if (disposed || !active || !driving) return;
+      driving.update(frame);
+    },
     setVolume(value) {
       if (!Number.isFinite(value) || value < 0 || value > 1) {
         throw new RangeError('Audio volume must be between 0 and 1');
       }
       volume = value;
       applyGain();
+      applyDrivingLevel();
     },
     setMuted(value) {
       muted = value;
       applyGain();
+      applyDrivingLevel();
+    },
+    setDrivingVolume(value) {
+      if (!Number.isFinite(value) || value < 0 || value > 1) {
+        throw new RangeError('Driving volume must be between 0 and 1');
+      }
+      drivingVolume = value;
+      applyDrivingLevel();
     },
     suspend() {
       active = false;
       silence();
+      // The duck stays as it is, so a final impact rings out at the level it started at;
+      // the next sensor update after resume sets it again.
+      driving?.silenceContinuous();
+      cancelDelayedSuspend();
+      const tailS = driving
+        ? Math.max(MIN_SUSPEND_FADE_S, Math.min(MAX_SUSPEND_TAIL_S, driving.tailS()))
+        : 0;
+      if (tailS > 0) {
+        suspendTimer = setTimeout(() => {
+          suspendTimer = null;
+          if (!active && !disposed && context?.state === 'running') {
+            reportAsyncFailure(context.suspend());
+          }
+        }, (tailS + SUSPEND_MARGIN_S) * 1000);
+        return;
+      }
       if (context?.state === 'running') reportAsyncFailure(context.suspend());
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       active = false;
+      cancelDelayedSuspend();
       silence();
+      driving?.dispose();
+      driving = null;
       oscillator?.stop();
       oscillator?.disconnect();
       gainNode?.disconnect();

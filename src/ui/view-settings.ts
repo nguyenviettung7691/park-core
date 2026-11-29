@@ -1,5 +1,6 @@
 import type { VehicleId } from '../contracts';
 import { vi } from '../messages';
+import { DEFAULT_DRIVING_VOLUME } from '../audio/mix';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
 import { profiles } from '../vehicle/profiles';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
@@ -279,8 +280,10 @@ export function mountViewSettings(
     group.append(resetMirrors);
     if (options.seat) seatControls(options.seat.vehicleId, options.seat.adjustable);
   } else {
-    range('volume', vi.warningVolume, settings.volume, 0, 1, 0.05, (volume) => change({ volume }));
-    checkbox('mute-audio', vi.muteWarnings, settings.muted, (muted) => change({ muted }));
+    range('volume', vi.masterVolume, settings.volume, 0, 1, 0.05, (volume) => change({ volume }));
+    checkbox('mute-audio', vi.muteAll, settings.muted, (muted) => change({ muted }));
+    range('driving-volume', vi.drivingSoundsVolume, settings.drivingVolume ?? DEFAULT_DRIVING_VOLUME,
+      0, 1, 0.05, (drivingVolume) => change({ drivingVolume }));
   }
   root.append(group);
   const graphics = tab === 'view'

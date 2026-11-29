@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { WheelEdgeContact } from '../runtime-types';
+import {
+  ENGINE_IDLE_RPM, engineHeld, engineTargets, initialEngineState, scrubLevel, stepEngine,
+  type EngineInput, type EngineState,
+} from './engine-model';
+import {
+  drivingBusGain, ENGINE_PEAK_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN, THUMP_PEAK_GAIN,
+  TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN,
+} from './mix';
+
+const DT = 1 / 120;
+
+function run(input: EngineInput, seconds: number, from: EngineState = initialEngineState()) {
+  let state = from;
+  for (let i = 0; i < Math.round(seconds / DT); i += 1) state = stepEngine(state, input, DT);
+  return state;
+}
+
+const drive = (overrides: Partial<EngineInput> = {}): EngineInput => ({
+  throttle: 0, speedMps: 0, gear: 'D', parkingBrake: false, ...overrides,
+});
+
+const none: WheelEdgeContact = { colliderId: null, kind: null, state: 'none' };
+const curbTouch: WheelEdgeContact = { colliderId: 'curb', kind: 'curb', state: 'touching' };
+const stopTouch: WheelEdgeContact = { colliderId: 'stop', kind: 'wheel-stop', state: 'touching' };
+
+describe('engine model', () => {
+  it('idles quietly and revs with throttle', () => {
+    const idle = run(drive(), 2);
+    expect(Math.abs(idle.rpm - ENGINE_IDLE_RPM) / ENGINE_IDLE_RPM).toBeLessThan(0.05);
+    expect(idle.level).toBeGreaterThan(0.99);
+    const revved = run(drive({ throttle: 1 }), 2, idle);
+    expect(revved.rpm).toBeGreaterThan(2500);
+    expect(revved.load).toBeGreaterThan(0.8);
+  });
+
+  it('revs with speed in D and higher per speed in R', () => {
+    const forward = run(drive({ throttle: 0.2, speedMps: 2 }), 3);
+    const reverse = run(drive({ throttle: 0.2, speedMps: 2, gear: 'R' }), 3);
+    expect(forward.rpm).toBeGreaterThan(run(drive({ throttle: 0.2 }), 3).rpm);
+    expect(reverse.rpm).toBeGreaterThan(forward.rpm);
+  });
+
+  it('falls silent when held', () => {
+    const idle = run(drive(), 2);
+    expect(engineHeld(drive({ gear: 'P' }))).toBe(true);
+    expect(engineHeld(drive({ parkingBrake: true }))).toBe(true);
+    expect(engineHeld(drive({ parkingBrake: true, throttle: 0.5 }))).toBe(false);
+    expect(engineTargets(run(drive({ gear: 'P' }), 1, idle)).gain).toBeLessThan(0.001);
+    expect(engineTargets(run(drive({ parkingBrake: true }), 1, idle)).gain).toBeLessThan(0.001);
+    const braked = run(drive(), 1, idle);
+    expect(engineTargets(braked).gain).toBeGreaterThanOrEqual(0.9 * ENGINE_IDLE_GAIN * braked.level);
+  });
+
+  it('smooths rpm', () => {
+    const idle = run(drive(), 2);
+    expect(stepEngine(idle, drive({ throttle: 1 }), DT).rpm).toBeLessThan(1000);
+  });
+
+  it('revs faster in N/P than in gear', () => {
+    const progress = (gear: EngineInput['gear'], target: number) =>
+      (run(drive({ gear, throttle: 1 }), 0.25, run(drive({ gear }), 2)).rpm - ENGINE_IDLE_RPM) /
+      (target - ENGINE_IDLE_RPM);
+    expect(progress('N', 4000)).toBeGreaterThan(progress('D', 2800) + 0.1);
+  });
+
+  it('writes into a reused state object', () => {
+    const state = { ...initialEngineState() };
+    const fresh = stepEngine(initialEngineState(), drive({ throttle: 0.5 }), DT);
+    expect(stepEngine(state, drive({ throttle: 0.5 }), DT, state)).toBe(state);
+    expect(state).toEqual(fresh);
+  });
+
+  it('rejects non-finite input', () => {
+    expect(() => stepEngine(initialEngineState(), drive({ throttle: Number.NaN }), DT))
+      .toThrow(RangeError);
+  });
+
+  it('maps load to a brighter, louder tone', () => {
+    const quiet = engineTargets({ rpm: 800, level: 1, load: 0 });
+    const loud = engineTargets({ rpm: 800, level: 1, load: 1 });
+    expect(quiet.frequencyHz).toBeCloseTo(800 / 60 * 2);
+    expect(quiet.cutoffHz).toBeCloseTo(300);
+    expect(loud.cutoffHz).toBeCloseTo(1800);
+    expect(quiet.gain).toBeCloseTo(ENGINE_IDLE_GAIN);
+    expect(loud.gain).toBeCloseTo(ENGINE_PEAK_GAIN);
+  });
+});
+
+describe('scrub model', () => {
+  it('scrubs only on moving curb touches', () => {
+    const one = scrubLevel([curbTouch, none, none, none], 1);
+    expect(one).toBeGreaterThan(0);
+    expect(scrubLevel([stopTouch, none, none, none], 1)).toBe(0);
+    expect(scrubLevel([curbTouch, none, none, none], 0.01)).toBe(0);
+    expect(scrubLevel([curbTouch, curbTouch, none, none], 1)).toBeGreaterThan(one);
+    expect(scrubLevel([curbTouch, curbTouch, curbTouch, curbTouch], 10)).toBeLessThanOrEqual(1);
+    expect(scrubLevel([none, none, none, none], 1)).toBe(0);
+  });
+});
+
+describe('driving mix', () => {
+  it('driving voices stay 6 dB under the beep while ducked', () => {
+    const bus = drivingBusGain(1, false, 1, true);
+    for (const peak of [
+      ENGINE_PEAK_GAIN, SCRUB_PEAK_GAIN, THUMP_PEAK_GAIN, TICK_PEAK_GAIN, IMPACT_PEAK_GAIN,
+      ENGINE_PEAK_GAIN + SCRUB_PEAK_GAIN,
+    ]) {
+      expect(peak * bus).toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    }
+  });
+
+  it('combines master volume, mute, driving volume and ducking', () => {
+    expect(drivingBusGain(0.5, true, 0.6, false)).toBe(0);
+    expect(drivingBusGain(0.5, false, 0, false)).toBe(0);
+    expect(drivingBusGain(0.5, false, 0.6, false)).toBeCloseTo(0.3);
+    expect(drivingBusGain(0.5, false, 0.6, true)).toBeCloseTo(0.3 * 0.35);
+  });
+});

@@ -136,6 +136,8 @@ describe('versioned persistence', () => {
       JSON.stringify({ ...initialSettings, version: 2 })],
     ['invalid settings fields', 'settings', keys.settings,
       JSON.stringify({ ...initialSettings, volume: 2 })],
+    ['an out-of-range driving volume', 'settings', keys.settings,
+      JSON.stringify({ ...initialSettings, drivingVolume: 2 })],
     ['unsupported calibration version', 'calibration', keys.calibration,
       JSON.stringify({ version: 2, entries: [calibration] })],
     ['invalid calibration entry', 'calibration', keys.calibration,
@@ -259,6 +261,31 @@ describe('mirror adjustments in settings', () => {
       sedan: { rear: { yawDeg: 0, pitchDeg: 12 }, left: { yawDeg: -12, pitchDeg: 0 },
         right: { yawDeg: 0, pitchDeg: 0 } },
     });
+  });
+});
+
+describe('driving sounds volume in settings', () => {
+  it('loads older saves without a driving volume unchanged', () => {
+    const storage = memoryStorage([[keys.settings, JSON.stringify(initialSettings)]]);
+    const snapshot = createPersistence(() => storage).snapshot();
+    expect(snapshot.recordStatus.settings).toBe('persistent');
+    expect(snapshot.settings).toEqual(initialSettings);
+    expect(snapshot.settings.drivingVolume).toBeUndefined();
+  });
+
+  it('round-trips the driving volume', () => {
+    const storage = memoryStorage();
+    const store = createPersistence(() => storage);
+    store.saveSettings({ ...initialSettings, drivingVolume: 0.25 });
+    const reloaded = createPersistence(() => storage).snapshot();
+    expect(reloaded.recordStatus.settings).toBe('persistent');
+    expect(reloaded.settings.drivingVolume).toBe(0.25);
+  });
+
+  it('rejects an out-of-range driving volume write', () => {
+    const storage = memoryStorage();
+    const store = createPersistence(() => storage);
+    expect(() => store.saveSettings({ ...initialSettings, drivingVolume: -0.1 })).toThrow(RangeError);
   });
 });
 

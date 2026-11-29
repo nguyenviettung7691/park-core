@@ -4,7 +4,9 @@ import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
   MessageKey, ObservationRecord, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
 } from '../contracts';
-import type { PreviewPauseReason, SceneAssets, SettingsSaveV1 } from '../runtime-types';
+import type {
+  PhysicsSnapshot, PreviewPauseReason, SceneAssets, SettingsSaveV1,
+} from '../runtime-types';
 import { createClock } from '../clock';
 import { createInputController } from '../input/controller';
 import { advanceLesson } from '../lessons/checkpoints';
@@ -15,6 +17,11 @@ import { updateParking } from '../lessons/parking';
 import {
   createObservationState, stepObservation, type ObservationPrompt, type ObservationState,
 } from '../lessons/observation';
+import { createDrivingSounds } from '../audio/driving';
+import {
+  collectStepEvents, createDrivingEventState, queueImpact, type DrivingEvent,
+} from '../audio/driving-events';
+import { DEFAULT_DRIVING_VOLUME } from '../audio/mix';
 import { createAudio, type AudioOutput } from '../sensors/audio';
 import { createSensors, wheelStopBodies } from '../sensors/proximity';
 import { profiles } from '../vehicle/profiles';
@@ -383,6 +390,18 @@ export function createPreview(
     let lastTelemetry = -Infinity;
     let latestSensors: SensorSnapshot | null = null;
     let audio: AudioOutput | null = null;
+    const drivingEventState = createDrivingEventState();
+    /** One-shots collected by fixed steps since the last flush; reused every frame. */
+    const drivingEvents: DrivingEvent[] = [];
+    const drivingFrame: { snapshot: PhysicsSnapshot; events: readonly DrivingEvent[] } = {
+      snapshot: current, events: drivingEvents,
+    };
+    /** Hands the latest stepped state and queued one-shots to the soundscape once. */
+    function flushDrivingAudio() {
+      drivingFrame.snapshot = current;
+      audio?.drive(drivingFrame);
+      drivingEvents.length = 0;
+    }
 
     function completeAttempt(summary: AttemptSummary) {
       if (!lessonEvents) return;
@@ -390,6 +409,7 @@ export function createPreview(
       stop();
       input.clear();
       syncMirror(0);
+      flushDrivingAudio();
       audio?.suspend();
       releasePointerLock();
       events.onObservationPrompt?.(null);
@@ -401,6 +421,7 @@ export function createPreview(
       stop();
       input.clear();
       syncMirror(0);
+      flushDrivingAudio();
       audio?.suspend();
       releasePointerLock();
       events.onPaused(reason);
@@ -484,7 +505,14 @@ export function createPreview(
           previous = current;
           current = rig.snapshot(simulationTime);
           learner = learnerOf(current.telemetry);
+          // A contact pause inside world.step has already flushed this drive's audio.
+          if (running) collectStepEvents(drivingEventState, previous, current, drivingEvents);
           const actorStep = stepActors(actorState, learner, 1 / 120);
+          if (actorStep.contactId !== null && mode.kind === 'lesson') {
+            // Actor contacts end a lesson attempt; `previous` holds the pre-contact speed.
+            queueImpact(drivingEventState, previous.telemetry.totalSpeedMps, simulationTime,
+              drivingEvents);
+          }
           actorState = actorStep.state;
           previousPoses = currentPoses;
           currentPoses = actorPoses(actorState);
@@ -628,6 +656,7 @@ export function createPreview(
         if (audioUpdate && running) {
           audio?.update(audioUpdate.sensors, audioUpdate.speedMps, audioUpdate.simulationTimeS);
         }
+        if (running) flushDrivingAudio();
         lastTime = time;
         if (!running || disposed || faulted) return;
         const frameRateCap = currentSettings.frameRateCap;
@@ -689,9 +718,10 @@ export function createPreview(
       lost = true;
       fault('context-lost');
     }
-    audio = createAudio((error) => fault('runtime-error', error));
+    audio = createAudio((error) => fault('runtime-error', error), createDrivingSounds);
     audio.setVolume(currentSettings.volume);
     audio.setMuted(currentSettings.muted);
+    audio.setDrivingVolume(currentSettings.drivingVolume ?? DEFAULT_DRIVING_VOLUME);
     cleanups.push(() => audio?.dispose());
     window.addEventListener('resize', onResize);
     window.addEventListener('blur', onBlur);
@@ -721,6 +751,9 @@ export function createPreview(
     observer?.observe(container);
     cleanups.push(rig.onContact((colliderId) => {
       if (!running || disposed || faulted) return;
+      // `current` is still the pre-contact step: its speed is the closing speed.
+      queueImpact(drivingEventState, current.telemetry.totalSpeedMps, simulationTime,
+        drivingEvents);
       if (mode.kind === 'lesson') {
         if (pendingContactId === null) pendingContactId = colliderId;
         return;
@@ -816,6 +849,7 @@ export function createPreview(
           applySettings(value);
           audio?.setVolume(value.volume);
           audio?.setMuted(value.muted);
+          audio?.setDrivingVolume(value.drivingVolume ?? DEFAULT_DRIVING_VOLUME);
           resize();
         } catch (error) { fault('runtime-error', error); }
       },
