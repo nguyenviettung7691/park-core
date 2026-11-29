@@ -6,6 +6,7 @@ import * as clockModule from '../clock';
 import { collidersForEnvironment, createWorld } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { deriveGeometry } from '../vehicle/geometry';
+import { SHIFT_STEP_S } from '../vehicle/rig';
 import { buildPrototypeScene } from './prototype';
 import { testGamepad } from '../test/gamepad';
 import { wheelStopTemplate } from '../test/vehicle-template';
@@ -86,6 +87,16 @@ function createPreview(
   void preview.requestPointerLock();
   preview.resume();
   return preview;
+}
+
+/**
+ * 60 fps frames from `start` ms with the current keys held, long enough for the stick to travel
+ * any gear request (at most five gate moves). Returns the time of the last frame.
+ */
+function travelGate(f: { frame(t: number): void }, start: number): number {
+  const n = Math.ceil(5 * SHIFT_STEP_S * 60);
+  for (let i = 1; i <= n; i++) f.frame(start + i * 1000 / 60);
+  return start + n * 1000 / 60;
 }
 
 function fixture() {
@@ -205,8 +216,9 @@ describe('driving soundscape in the preview', () => {
     expect(context.oscillators.length).toBeGreaterThanOrEqual(3);
     f.key('KeyS'); f.key('Digit4'); f.key('Space');
     f.frame(20);
+    const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup'); f.key('KeyW');
-    for (let i = 1; i <= 60; i++) f.frame(20 + i * 1000 / 60);
+    for (let i = 1; i <= 60; i++) f.frame(t0 + i * 1000 / 60);
     expect(context.gains[1]!.gain.value).toBeGreaterThan(0);
     expect(context.gains[2]!.gain.value).toBeGreaterThan(0);
     p.dispose();
@@ -334,14 +346,16 @@ describe('preview lifecycle', () => {
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
     f.key('KeyS'); f.key('Digit4'); f.key('Space');
     f.frame(20);
+    const t0 = travelGate(f, 20);
+    const published = f.events.onTelemetry.mock.calls.length;
     f.key('KeyS', 'keyup'); f.key('KeyW');
-    for (let i = 1; i <= 120; i++) f.frame(20 + i * 1000 / 60);
+    for (let i = 1; i <= 120; i++) f.frame(t0 + i * 1000 / 60);
     const telemetry = f.events.onTelemetry.mock.lastCall?.[0];
     expect(telemetry.gear).toBe('D');
     expect(telemetry.parkingBrake).toBe(false);
     expect(telemetry.signedSpeedMps).toBeGreaterThan(0.1);
     expect(telemetry.pose.positionM[2]).toBeLessThan(3.9);
-    expect(f.events.onTelemetry.mock.calls.length).toBeLessThanOrEqual(41);
+    expect(f.events.onTelemetry.mock.calls.length - published).toBeLessThanOrEqual(41);
     p.dispose();
   });
 
@@ -467,8 +481,9 @@ describe('preview lifecycle', () => {
     f.frame(1);
     f.key('Digit2', 'keyup');
     f.frame(20);
+    const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup');
-    f.frame(70);
+    f.frame(t0 + 50);
     expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('R');
     expect(f.events.onNotice).not.toHaveBeenCalledWith('gearRejected');
     p.dispose();
@@ -956,6 +971,7 @@ describe('preview lifecycle', () => {
     button.focus();
     p.enqueue({ type: 'request-gear', gear: 'D' });
     f.frame(60);
+    travelGate(f, 60);
     expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('D');
     expect(f.events.onPaused).not.toHaveBeenCalled();
     p.dispose();
@@ -1439,8 +1455,9 @@ describe('preview mirror adjustment while rolling', () => {
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
     f.key('KeyS'); f.key('Digit4'); f.key('Space');
     f.frame(20);
+    const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup'); f.key('KeyW');
-    for (let i = 1; i <= 120; i++) f.frame(20 + i * 1000 / 60);
+    for (let i = 1; i <= 120; i++) f.frame(t0 + i * 1000 / 60);
     f.key('KeyW', 'keyup');
     expect(f.events.onTelemetry.mock.lastCall?.[0].totalSpeedMps).toBeGreaterThan(0.3);
     f.key('Space');
@@ -1476,20 +1493,25 @@ describe('preview actors', () => {
     expect(p.resume()).toBe(true);
     return { p, scene: config.sceneAssets.vehicle.parent! };
   }
-  /** Shifts to D, releases the parking brake and holds the throttle (fires 'moving-off'). */
-  function driveOff(f: ReturnType<typeof fixture>) {
+  /**
+   * Shifts to D, releases the parking brake and holds the throttle (fires 'moving-off').
+   * Returns the time of the last frame, once the stick has reached D.
+   */
+  function driveOff(f: ReturnType<typeof fixture>): number {
     f.key('KeyS'); f.key('Digit4'); f.key('Space');
     f.frame(20);
+    const t0 = travelGate(f, 20);
     f.key('KeyS', 'keyup'); f.key('KeyW');
+    return t0;
   }
 
   it('a lesson actor contact fails the attempt as collision with the actor id', () => {
     const f = fixture();
     // Stationary pedestrian 2 m ahead of the stage 1 spawn (0, 9), heading -z.
     const { p } = startLesson(f, actorLesson('ped-test-blocker', [[0, 4], [0, 3]], 0));
-    driveOff(f);
+    const t0 = driveOff(f);
     for (let i = 1; i <= 600 && !f.events.onAttemptOutcome.mock.calls.length; i++) {
-      f.frame(20 + i * 1000 / 120);
+      f.frame(t0 + i * 1000 / 120);
     }
 
     expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
@@ -1503,8 +1525,8 @@ describe('preview actors', () => {
   it('actors do not advance while paused', () => {
     const f = fixture();
     const { p, scene } = startLesson(f, actorLesson('ped-test-walker', [[-9, -12], [9, -12]]));
-    driveOff(f);
-    for (let i = 1; i <= 60; i++) f.frame(20 + i * 1000 / 120);
+    const t0 = driveOff(f);
+    for (let i = 1; i <= 60; i++) f.frame(t0 + i * 1000 / 120);
     f.key('KeyW', 'keyup');
     const walker = scene.getObjectByName('ped-test-walker')!;
     expect(walker.visible).toBe(true);
@@ -1527,8 +1549,8 @@ describe('preview actors', () => {
     const { p } = startLesson(f, actorLesson('ped-test-short', [[-9, -12], [-8, -12]]));
     f.frame(10);
     expect(f.events.onActors).not.toHaveBeenCalled();
-    driveOff(f);
-    for (let i = 1; i <= 360; i++) f.frame(20 + i * 1000 / 120);
+    const t0 = driveOff(f);
+    for (let i = 1; i <= 360; i++) f.frame(t0 + i * 1000 / 120);
 
     expect(f.events.onActors.mock.calls).toEqual([[1], [0]]);
     p.dispose();
@@ -1763,11 +1785,16 @@ describe('preview observation checks', () => {
     expect(p.resume()).toBe(true);
     return p;
   }
-  /** Keyboard: brake, select R and release the parking brake at rest; the car then creeps back. */
-  function selectReverse(f: ReturnType<typeof fixture>, t: number) {
+  /**
+   * Keyboard: brake, select R and release the parking brake at rest; the car then creeps back.
+   * Returns the time of the last frame, once the stick has reached R.
+   */
+  function selectReverse(f: ReturnType<typeof fixture>, t: number): number {
     f.key('KeyS'); f.key('Digit2'); f.key('Space');
     f.frame(t);
+    const end = travelGate(f, t);
     f.key('KeyS', 'keyup');
+    return end;
   }
   function runUntilOutcome(f: ReturnType<typeof fixture>, from: number, steps: number) {
     let t = from;
@@ -1782,8 +1809,7 @@ describe('preview observation checks', () => {
     const f = fixture();
     const p = startStage(f, 3);
     f.frame(20);
-    selectReverse(f, 40);
-    runUntilOutcome(f, 40, 600);
+    runUntilOutcome(f, selectReverse(f, 40), 600);
 
     expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
     expect(lastOutcome(f)).toMatchObject({
@@ -1798,10 +1824,10 @@ describe('preview observation checks', () => {
     const f = fixture();
     const p = startStage(f, 2);
     f.frame(20);
-    selectReverse(f, 40);
+    const reversing = selectReverse(f, 40);
     // Keep reversing on the throttle until the attempt ends some other way.
     f.key('KeyW');
-    runUntilOutcome(f, 40, 120 * 30);
+    runUntilOutcome(f, reversing, 120 * 30);
 
     expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
     const summary = lastOutcome(f)!;
@@ -1826,7 +1852,7 @@ describe('preview observation checks', () => {
     const before = onObservationPrompt.mock.calls.length;
     f.key('KeyS'); f.key('Digit2');
     f.frame(40);
-    f.frame(60);
+    travelGate(f, 40);
 
     expect(onObservationPrompt.mock.calls.length).toBe(before + 1);
     expect(onObservationPrompt.mock.lastCall?.[0]).toMatchObject({
@@ -1847,8 +1873,7 @@ describe('preview observation checks', () => {
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
     f.frame(20);
-    selectReverse(f, 40);
-    runUntilOutcome(f, 40, 600);
+    runUntilOutcome(f, selectReverse(f, 40), 600);
 
     expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
     expect(onObservationPrompt.mock.lastCall).toEqual([null]);
@@ -1862,6 +1887,8 @@ describe('preview observation checks', () => {
     f.frame(20);
     f.key('KeyS'); f.key('Digit2');
     f.frame(40);
+    travelGate(f, 40);
+    expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('R');
     expect(onObservationPrompt).not.toHaveBeenCalled();
     p.dispose();
   });
@@ -1906,7 +1933,7 @@ describe('preview observation checks', () => {
     press(pad, 6, true);
     t = hold(f, t, 0.1);
     press(pad, 4, true); press(pad, 0, true);
-    t = hold(f, t, 0.1);
+    t = hold(f, t, 5 * SHIFT_STEP_S);
     press(pad, 4, false); press(pad, 0, false);
     t = hold(f, t, 0.1);
     press(pad, 6, false);

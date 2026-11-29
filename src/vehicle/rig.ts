@@ -24,7 +24,7 @@
  */
 import * as CANNON from 'cannon-es';
 import type {
-  BodyPose, Gear, Indicator, InputAction, InputFrame, SpawnPose, Vec3Data, VehicleProfile,
+  BodyPose, Indicator, InputAction, InputFrame, SpawnPose, Vec3Data, VehicleProfile,
 } from '../contracts';
 import type {
   ColliderBox, ControlNotice, PhysicsSnapshot, WheelEdgeContact,
@@ -33,6 +33,12 @@ import type { ColliderEdge } from '../world/colliders';
 import { GRAVITY_MPS2, deriveGeometry } from './geometry';
 import { ackermann, stepKeyboardSteering } from './steering';
 import { tyreEdge, type TyreEdgeResult } from './tyre-edges';
+import {
+  PARKED_SHIFTER, engagedGear, pathTo, stepShifter, type ShiftMove, type ShifterState,
+} from './shifter';
+
+/** Time the stick takes for one gate move while travelling a gear request. */
+export const SHIFT_STEP_S = 0.12;
 
 export type SimulationStateReason = 'non-finite' | 'settle-failed' | 'settle-contact';
 
@@ -524,7 +530,9 @@ export function createVehicleRig(
   });
   vehicle.addToWorld(world);
 
-  let gear: Gear = 'P';
+  let shifter: ShifterState = PARKED_SHIFTER;
+  let travel: ShiftMove[] = [];
+  let travelClockS = 0;
   let parkingBrake = true;
   let indicator: Indicator = 'off';
   let steering = 0;
@@ -551,7 +559,7 @@ export function createVehicleRig(
   function applyBrakes(brake: number, h: number) {
     const service = mass * SERVICE_DECEL_MPS2 * brake;
     const front = service * FRONT_BRAKE_SHARE / 2, rear = service * (1 - FRONT_BRAKE_SHARE) / 2;
-    const park = gear === 'P' ? mass * GRAVITY_MPS2 / 4 : 0;
+    const park = engagedGear(shifter) === 'P' ? mass * GRAVITY_MPS2 / 4 : 0;
     const handbrake = parkingBrake ? mass * GRAVITY_MPS2 / 2 : 0;
     vehicle.setBrake(Math.max(front, park) * h, 0);
     vehicle.setBrake(Math.max(front, park) * h, 1);
@@ -606,7 +614,8 @@ export function createVehicleRig(
     settle(spawn) {
       if (disposed) throw new Error('Vehicle rig is disposed');
       armed = false;
-      gear = 'P'; parkingBrake = true; indicator = 'off'; steering = 0; serviceBrake = 0;
+      shifter = PARKED_SHIFTER; travel = []; travelClockS = 0;
+      parkingBrake = true; indicator = 'off'; steering = 0; serviceBrake = 0;
       pedalThrottle = 0;
       const [x, y, z] = spawn.positionM;
       body.position.set(x, y, z);
@@ -642,16 +651,38 @@ export function createVehicleRig(
       const totalSpeed = body.velocity.length();
       const brake = clamp(frame.brake, 0, 1);
       const throttle = clamp(frame.throttle, 0, 1);
+      const allowed = () => totalSpeed < GEAR_SPEED_MPS && brake >= GEAR_BRAKE;
+      const reject = () => notices.push(Object.freeze({ messageKey: 'gearRejected' }));
       for (const action of actions) {
-        if (action.type === 'request-gear') {
-          if (totalSpeed < GEAR_SPEED_MPS && brake >= GEAR_BRAKE) gear = action.gear;
-          else notices.push(Object.freeze({ messageKey: 'gearRejected' }));
+        if (action.type === 'shift') {
+          travel = [];
+          const next = stepShifter(shifter, action.move);
+          if (next === null) continue;
+          if (!allowed()) reject();
+          else shifter = Object.freeze(next);
+        } else if (action.type === 'request-gear') {
+          const path = pathTo(shifter, action.gear);
+          if (path.length === 0) continue;
+          if (!allowed()) { reject(); travel = []; } else {
+            travel = path;
+            travelClockS = SHIFT_STEP_S;
+          }
         } else if (action.type === 'toggle-parking-brake') {
           parkingBrake = !parkingBrake;
         } else if (action.type === 'set-indicator') {
           indicator = action.indicator;
         }
       }
+      if (travel.length > 0) {
+        travelClockS += h;
+        if (travelClockS >= SHIFT_STEP_S) {
+          travelClockS -= SHIFT_STEP_S;
+          // Paths from pathTo are legal by construction, so the step is never null.
+          if (allowed()) shifter = Object.freeze(stepShifter(shifter, travel.shift()!) ?? shifter);
+          else { reject(); travel = []; }
+        }
+      }
+      const gear = engagedGear(shifter);
       const rawSteer = frame.steering;
       steering = frame.source === 'keyboard'
         ? stepKeyboardSteering(steering, Math.sign(rawSteer), h)
@@ -710,7 +741,8 @@ export function createVehicleRig(
           angularSpeedRadps: body.angularVelocity.length(),
           steeringWheelRad: steering * profile.steeringWheelLockRad,
           frontWheelAnglesRad: Object.freeze([...ackermann(steering, profile)] as [number, number]),
-          gear,
+          gear: engagedGear(shifter),
+          shifter,
           parkingBrake,
           indicator,
           brake: serviceBrake,

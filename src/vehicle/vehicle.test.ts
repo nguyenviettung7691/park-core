@@ -6,7 +6,8 @@ import type { PhysicsSnapshot } from '../runtime-types';
 import { profiles } from './profiles';
 import { deriveGeometry, rearAxleCenter, vehicleFootprint } from './geometry';
 import { ackermann, stepKeyboardSteering } from './steering';
-import { SimulationStateError, createVehicleRig, type VehicleRig } from './rig';
+import { SHIFT_STEP_S, SimulationStateError, createVehicleRig, type VehicleRig } from './rig';
+import { PARKED_SHIFTER, pathTo, type ShiftMove } from './shifter';
 import {
   addColliderBoxes,
   createWorld,
@@ -57,8 +58,18 @@ function shift(f: Fixture, gear: 'P' | 'R' | 'N' | 'D', toggleParking: boolean) 
   const before = f.rig.snapshot(f.t).telemetry.parkingBrake;
   const actions: InputAction[] = [{ type: 'request-gear', gear }];
   if (toggleParking) actions.push({ type: 'toggle-parking-brake' });
-  const { notices, snap } = step(f, frame({ brake: 0.2 }), actions);
+  const path = pathTo(f.rig.snapshot(f.t).telemetry.shifter!, gear);
+  const first = step(f, frame({ brake: 0.2 }), actions);
+  const notices = [...first.notices];
+  let snap = first.snap;
+  const n = Math.round((path.length * SHIFT_STEP_S + H) / H) - 1;
+  for (let i = 0; i < n; i++) {
+    const next = step(f, frame({ brake: 0.2 }));
+    notices.push(...next.notices);
+    snap = next.snap;
+  }
   expect(notices).toEqual([]);
+  expect(snap.telemetry.shifter).toEqual({ row: ['P', 'R', 'N', 'D'].indexOf(gear), seated: true });
   expect(snap.telemetry.gear).toBe(gear);
   expect(snap.telemetry.parkingBrake).toBe(toggleParking ? !before : before);
 }
@@ -325,6 +336,117 @@ describe.each(IDS)('real Cannon rig: %s', (id) => {
     shift(f, 'R', false);
     step(f, idle, [{ type: 'set-indicator', indicator: 'left' }]);
     expect(f.rig.snapshot(f.t).telemetry.indicator).toBe('left');
+  });
+
+  it('moves the stick one gate step per shift action', () => {
+    const f = setup(id);
+    const move = (m: ShiftMove) => step(f, frame({ brake: 0.2 }), [{ type: 'shift', move: m }]);
+    let r = move('right');
+    expect(r.notices).toEqual([]);
+    expect(r.snap.telemetry.shifter).toEqual({ row: 0, seated: false });
+    expect(r.snap.telemetry.gear).toBe('N');
+    for (let i = 0; i < 3; i++) {
+      r = move('down');
+      expect(r.notices).toEqual([]);
+      expect(r.snap.telemetry.gear).toBe('N');
+    }
+    expect(r.snap.telemetry.shifter).toEqual({ row: 3, seated: false });
+    r = move('left');
+    expect(r.notices).toEqual([]);
+    expect(r.snap.telemetry.gear).toBe('D');
+    expect(r.snap.telemetry.shifter).toEqual({ row: 3, seated: true });
+  });
+
+  it('rejects a shift without brake or while moving and leaves the stick', () => {
+    const f = setup(id);
+    const low = step(f, frame({ brake: 0.1 }), [{ type: 'shift', move: 'right' }]);
+    expect(low.notices).toEqual([{ messageKey: 'gearRejected' }]);
+    expect(low.snap.telemetry.shifter).toEqual(PARKED_SHIFTER);
+    const m = setup(id);
+    m.rig.body.velocity.set(0, 0, -0.5);
+    const fast = step(m, frame({ brake: 1 }), [{ type: 'shift', move: 'right' }]);
+    expect(fast.notices).toEqual([{ messageKey: 'gearRejected' }]);
+    expect(fast.snap.telemetry.shifter).toEqual(PARKED_SHIFTER);
+  });
+
+  it('ignores illegal gate moves silently', () => {
+    const f = setup(id);
+    const r = step(f, frame({ brake: 0.2 }), [{ type: 'shift', move: 'up' }]);
+    expect(r.notices).toEqual([]);
+    expect(r.snap.telemetry.shifter).toEqual(PARKED_SHIFTER);
+    expect(r.snap.telemetry.gear).toBe('P');
+  });
+
+  it('does not propel or hold with the pawl while in the channel', () => {
+    const f = setup(id);
+    step(f, idle, [{ type: 'toggle-parking-brake' }]);
+    for (const m of ['right', 'down', 'down', 'down'] as const) {
+      expect(step(f, frame({ brake: 0.2 }), [{ type: 'shift', move: m }]).notices).toEqual([]);
+    }
+    expect(f.rig.snapshot(f.t).telemetry.shifter).toEqual({ row: 3, seated: false });
+    const pushed = run(f, frame({ throttle: 1 }), 2);
+    expect(pushed.telemetry.parkingBrake).toBe(false);
+    expect(pushed.telemetry.totalSpeedMps).toBeLessThan(0.01);
+    f.rig.body.velocity.set(0, 0, -0.3);
+    const rolling = run(f, idle, 0.1);
+    expect(rolling.telemetry.totalSpeedMps).toBeGreaterThan(0.2);
+  });
+
+  it('travels a gear request one step per SHIFT_STEP_S', () => {
+    const f = setup(id);
+    const first = step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]);
+    expect(first.notices).toEqual([]);
+    expect(first.snap.telemetry.shifter).toEqual({ row: 0, seated: false });
+    const seen: string[] = [];
+    const end = run(f, frame({ brake: 0.2 }), 4 * SHIFT_STEP_S + H, (s) => { seen.push(s.telemetry.gear); });
+    expect(seen).not.toContain('R');
+    expect(end.telemetry.gear).toBe('D');
+    expect(end.telemetry.shifter).toEqual({ row: 3, seated: true });
+  });
+
+  it('stops travel when the brake drops mid-path', () => {
+    const f = setup(id);
+    const notices = [...step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]).notices];
+    for (let i = 0; i < Math.round(0.15 / H); i++) notices.push(...step(f, frame({ brake: 0.2 })).notices);
+    const reached = f.rig.snapshot(f.t).telemetry.shifter;
+    expect(reached?.seated).toBe(false);
+    let snap = f.rig.snapshot(f.t);
+    for (let i = 0; i < Math.round(0.3 / H); i++) {
+      const r = step(f, frame({ brake: 0 }));
+      notices.push(...r.notices);
+      snap = r.snap;
+    }
+    expect(notices).toEqual([{ messageKey: 'gearRejected' }]);
+    expect(snap.telemetry.shifter).toEqual(reached);
+    expect(snap.telemetry.gear).toBe('N');
+  });
+
+  it('lets a manual shift cancel travel and a new request replace it', () => {
+    const f = setup(id);
+    step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]);
+    const seated = step(f, frame({ brake: 0.2 }), [{ type: 'shift', move: 'left' }]);
+    expect(seated.notices).toEqual([]);
+    expect(seated.snap.telemetry.shifter).toEqual({ row: 0, seated: true });
+    const later = run(f, frame({ brake: 0.2 }), 1);
+    expect(later.telemetry.shifter).toEqual({ row: 0, seated: true });
+    expect(later.telemetry.gear).toBe('P');
+    const g = setup(id);
+    step(g, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]);
+    step(g, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'P' }]);
+    const end = run(g, frame({ brake: 0.2 }), 1);
+    expect(end.telemetry.shifter).toEqual(PARKED_SHIFTER);
+    expect(end.telemetry.gear).toBe('P');
+  });
+
+  it('settles back to P seated with no travel pending', () => {
+    const spawn = prototypeSpawn(profile);
+    const f = setup(id, spawn);
+    step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]);
+    f.rig.settle(spawn);
+    expect(f.rig.snapshot(f.t).telemetry.shifter).toEqual(PARKED_SHIFTER);
+    const later = run(f, frame({ brake: 0.2 }), 1);
+    expect(later.telemetry.shifter).toEqual(PARKED_SHIFTER);
+    expect(later.telemetry.gear).toBe('P');
   });
 
   it('spins wheels in the rolling direction for D and R', () => {
