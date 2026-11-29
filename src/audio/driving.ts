@@ -33,6 +33,8 @@ const PARAM_TIME_CONSTANT_S = 0.05;
 const SILENCE_TIME_CONSTANT_S = 0.01;
 const MAX_STEP_S = 0.1;
 const SILENT = 0.0001;
+/** Noise and sine body each reach full scale, so each branch gets half of the burst peak. */
+const BURST_BRANCH_GAIN = 0.5;
 
 /** Deterministic white noise (a small LCG) so the buffer is identical every run. */
 function noiseBuffer(context: AudioContext): AudioBuffer {
@@ -107,26 +109,35 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     gain.gain.setValueAtTime(options.peak, start);
     gain.gain.exponentialRampToValueAtTime(SILENT, end);
     gain.connect(bus);
+    const hasBody = options.bodyHz !== undefined;
+    const noiseBranch = context.createGain();
+    noiseBranch.gain.setValueAtTime(hasBody ? BURST_BRANCH_GAIN : 1, start);
+    noiseBranch.connect(gain);
     const source = context.createBufferSource();
     const filter = context.createBiquadFilter();
     source.buffer = noise;
     filter.type = options.filter;
     filter.frequency.setValueAtTime(options.cutoffHz, start);
     source.connect(filter);
-    filter.connect(gain);
-    const body = options.bodyHz === undefined ? null : context.createOscillator();
-    if (body) {
+    filter.connect(noiseBranch);
+    const body = hasBody ? context.createOscillator() : null;
+    const bodyBranch = hasBody ? context.createGain() : null;
+    if (body && bodyBranch) {
+      bodyBranch.gain.setValueAtTime(BURST_BRANCH_GAIN, start);
+      bodyBranch.connect(gain);
       body.type = 'sine';
       body.frequency.setValueAtTime(options.bodyHz!, start);
       body.frequency.exponentialRampToValueAtTime(options.bodyHz! * 0.6, end);
-      body.connect(gain);
+      body.connect(bodyBranch);
       body.start(start);
       body.stop(end);
     }
     source.onended = () => {
       source.disconnect();
       filter.disconnect();
+      noiseBranch.disconnect();
       body?.disconnect();
+      bodyBranch?.disconnect();
       gain.disconnect();
     };
     source.start(start);
@@ -187,7 +198,17 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       scrubGain.gain.setTargetAtTime(
         scrubLevel(snapshot.wheelEdges, speedMps) * SCRUB_PEAK_GAIN, t, PARAM_TIME_CONSTANT_S,
       );
-      for (const event of events) play(event);
+      // Same-kind one-shots in one frame (e.g. both rear wheels meeting a wheel stop) would
+      // add in phase; play one per kind at the strongest strength instead.
+      let thump = 0;
+      let impact = 0;
+      for (const event of events) {
+        if (event.kind === 'tick') play(event);
+        else if (event.kind === 'thump') thump = Math.max(thump, event.strength);
+        else impact = Math.max(impact, event.strength);
+      }
+      if (thump > 0) play({ kind: 'thump', strength: thump });
+      if (impact > 0) play({ kind: 'impact', strength: impact });
     },
     silenceContinuous() {
       const t = now();

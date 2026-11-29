@@ -3,7 +3,7 @@ import type { BodyPose, VehicleTelemetry } from '../contracts';
 import type { PhysicsSnapshot, WheelEdgeContact } from '../runtime-types';
 import { createDrivingSounds } from './driving';
 import type { DrivingEvent } from './driving-events';
-import { DUCK_FACTOR } from './mix';
+import { DUCK_FACTOR, IMPACT_PEAK_GAIN, THUMP_PEAK_GAIN } from './mix';
 import { RecordingContext } from '../test/fake-audio';
 
 const pose: BodyPose = { positionM: [0, 0, 0], rotation: [0, 0, 0, 1] };
@@ -81,5 +81,30 @@ describe('driving sounds', () => {
     expect(voiceGains.every((gain) => gain.gain.value === 0)).toBe(true);
     sounds.dispose();
     expect(context.oscillators.slice(0, 2).every((osc) => osc.stop.mock.calls.length === 1)).toBe(true);
+  });
+
+  it('coalesces same-frame thumps into one burst at the strongest strength', () => {
+    const { context, sounds } = setup();
+    const sources = context.sources.length;
+    const gains = context.gains.length;
+    sounds.update({ snapshot: snapshot(0), events: [
+      { kind: 'thump', strength: 0.4 }, { kind: 'thump', strength: 0.9 },
+    ] });
+    expect(context.sources).toHaveLength(sources + 1);
+    const envelope = context.gains[gains]!;
+    expect(envelope.gain.setValueAtTime).toHaveBeenCalledWith(THUMP_PEAK_GAIN * 0.9, 0);
+    sounds.dispose();
+  });
+
+  it('keeps each burst at or under its voice peak', () => {
+    const { context, sounds } = setup();
+    const gains = context.gains.length;
+    sounds.update({ snapshot: snapshot(0), events: [{ kind: 'impact', strength: 1 }] });
+    const [envelope, ...branches] = context.gains.slice(gains);
+    expect(envelope!.gain.setValueAtTime).toHaveBeenCalledWith(IMPACT_PEAK_GAIN, 0);
+    // Noise and sine body each reach full scale; their branch gains must sum to at most 1.
+    expect(branches).toHaveLength(2);
+    expect(branches.reduce((sum, branch) => sum + branch.gain.value, 0)).toBeLessThanOrEqual(1);
+    sounds.dispose();
   });
 });

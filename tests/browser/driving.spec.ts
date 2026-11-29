@@ -31,32 +31,49 @@ async function installAudioMock(page: Page, unavailable = false) {
   await page.addInitScript((isUnavailable) => {
     const stats = { contexts: 0, resumes: 0, suspends: 0, closes: 0, gainValues: [] as number[] };
     window.testAudioStats = stats;
+    const param = () => ({
+      value: 0,
+      setValueAtTime: () => undefined,
+      setTargetAtTime: () => undefined,
+      linearRampToValueAtTime: () => undefined,
+      exponentialRampToValueAtTime: () => undefined,
+      cancelScheduledValues: () => undefined,
+    });
+    const node = () => ({ connect: () => undefined, disconnect: () => undefined });
+    const source = () => ({
+      ...node(), start: () => undefined, stop: () => undefined, onended: null,
+      buffer: null as unknown, loop: false,
+    });
     class TestAudioContext {
       state: AudioContextState = 'suspended';
       currentTime = 0;
+      sampleRate = 8000;
       destination = {};
+      private gains = 0;
       constructor() { stats.contexts++; }
       createOscillator() {
-        return {
-          type: 'sine',
-          frequency: { setValueAtTime: () => undefined },
-          connect: () => undefined,
-          start: () => undefined,
-          stop: () => undefined,
-          disconnect: () => undefined,
-        };
+        return { ...source(), type: 'sine', frequency: param() };
       }
+      /** The first gain is the sensor beep: only its values are recorded in gainValues. */
       createGain() {
+        if (this.gains++ > 0) return { ...node(), gain: param() };
         const gain = {
-          value: 0,
-          cancelScheduledValues: () => undefined,
+          ...param(),
           setValueAtTime(value: number) {
             gain.value = value;
             stats.gainValues.push(value);
           },
         };
-        return { gain, connect: () => undefined, disconnect: () => undefined };
+        return { gain, ...node() };
       }
+      createBiquadFilter() {
+        return { ...node(), type: 'lowpass', frequency: param(), Q: param() };
+      }
+      createBuffer(_channels: number, length: number) {
+        const data = new Float32Array(length);
+        return { length, getChannelData: () => data };
+      }
+      createBufferSource() { return source(); }
       resume() {
         stats.resumes++;
         if (isUnavailable) return Promise.reject(new DOMException('Denied', 'NotAllowedError'));
