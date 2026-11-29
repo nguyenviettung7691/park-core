@@ -173,9 +173,22 @@ describe('reverse moments', () => {
 
   it('rolling forward makes the next reverse new', () => {
     const r = run([
-      { s: 0.2, gear: 'R' }, { s: 1, v: -0.5 }, { s: 0.3, v: 0 }, { s: 0.5, v: 0.3 }, { s: 0.2, v: 0 }, { s: 1, v: -0.5 },
+      { s: 0.2, gear: 'R' }, { s: 1, v: -0.5 }, { s: 0.3, v: 0, gear: 'D' }, { s: 0.5, v: 0.3 },
+      { s: 0.2, v: 0, gear: 'R' }, { s: 1, v: -0.5 },
     ]);
     expect(r.records.map((x) => x.moment)).toEqual(['reverse', 'reverse']);
+  });
+
+  it('a forward rebound while still in R is the same reverse', () => {
+    const r = run([
+      { s: 0.2, gear: 'R' }, { s: 1, v: -0.5 }, { s: 0.1, v: 0.3 }, { s: 1, v: -0.5 },
+    ]);
+    expect(r.records.map((x) => x.moment)).toEqual(['reverse']);
+    // the same rebound out of R is a forward manoeuvre
+    const outOfR = run([
+      { s: 0.2, gear: 'R' }, { s: 1, v: -0.5 }, { s: 0.1, v: 0.3, gear: 'D' }, { s: 1, v: -0.5, gear: 'R' },
+    ]);
+    expect(outOfR.records.map((x) => x.moment)).toEqual(['reverse', 'reverse']);
   });
 });
 

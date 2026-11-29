@@ -159,7 +159,8 @@ triggers. "At rest" = `|signedSpeed| ≤ 0.2 m/s`.
 - **Reverse:** a commit point is the step where `signedSpeed` drops below
   −0.2 m/s (rearward motion) **and** a new reverse is due. A new reverse is
   due for the attempt's first rearward motion, after the car has moved
-  forward (`signedSpeed > +0.2 m/s`) since the last reverse commit, or after
+  forward (`signedSpeed > +0.2 m/s` in a gear other than R) since the last
+  reverse commit, or after
   it has been fully at rest (`|signedSpeed| < 0.1 m/s`, the checkpoint
   "stopped" threshold) for `REVERSE_REST_S` (1.5 s) of consecutive steps
   since the last reverse commit. A dip below 0.2 m/s while reversing, or a

@@ -144,8 +144,10 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
   const lastCommitS = state.lastCommitS;
 
   // Reverse-due latch: forward motion or a long enough full stop since the last reverse record.
+  // Forward motion counts only out of R: a rebound while still in reverse gear is the same reverse.
   const restS = Math.abs(v) < REST_SPEED_MPS ? state.restS + dtS : 0;
-  let reverseDue = state.reverseDue || v > MOVING_SPEED_MPS || restS >= REVERSE_REST_S - TIME_EPSILON_S;
+  const forwardManoeuvre = v > MOVING_SPEED_MPS && sample.gear !== 'R';
+  let reverseDue = state.reverseDue || forwardManoeuvre || restS >= REVERSE_REST_S - TIME_EPSILON_S;
 
   // Indicator: a change to left/right replaces any pending signal; off drops it. The signal is a
   // moving one only if the car was moving on the step before, so switching on while crossing
