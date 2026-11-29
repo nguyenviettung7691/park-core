@@ -3,7 +3,7 @@ import type { BodyPose, VehicleTelemetry } from '../contracts';
 import type { PhysicsSnapshot, WheelEdgeContact } from '../runtime-types';
 import { createDrivingSounds } from './driving';
 import type { DrivingEvent } from './driving-events';
-import { DUCK_FACTOR, IMPACT_PEAK_GAIN, THUMP_PEAK_GAIN } from './mix';
+import { DUCK_ATTACK_S, DUCK_FACTOR, IMPACT_PEAK_GAIN, THUMP_PEAK_GAIN } from './mix';
 import { RecordingContext } from '../test/fake-audio';
 
 const pose: BodyPose = { positionM: [0, 0, 0], rotation: [0, 0, 0, 1] };
@@ -105,6 +105,29 @@ describe('driving sounds', () => {
     // Noise and sine body each reach full scale; their branch gains must sum to at most 1.
     expect(branches).toHaveLength(2);
     expect(branches.reduce((sum, branch) => sum + branch.gain.value, 0)).toBeLessThanOrEqual(1);
+    sounds.dispose();
+  });
+
+  it('ducks in within a few milliseconds so a same-frame thump is already lowered', () => {
+    const { sounds, bus } = setup();
+    sounds.setLevel(0.3);
+    sounds.setDucked(true);
+    expect(DUCK_ATTACK_S).toBeLessThanOrEqual(0.005);
+    expect(bus.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(
+      expect.closeTo(0.3 * DUCK_FACTOR), DUCK_ATTACK_S);
+    sounds.dispose();
+  });
+
+  it('ignores non-finite telemetry without throwing and still plays queued one-shots', () => {
+    const { context, sounds } = setup();
+    const sources = context.sources.length;
+    expect(() => sounds.update({
+      snapshot: snapshot(0, { signedSpeedMps: Number.NaN, throttle: Number.POSITIVE_INFINITY }),
+      events: [{ kind: 'impact', strength: 1 }],
+    })).not.toThrow();
+    expect(context.sources).toHaveLength(sources + 1);
+    sounds.update({ snapshot: snapshot(1 / 120), events: [] });
+    expect(context.gains[1]!.gain.value).toBeGreaterThanOrEqual(0);
     sounds.dispose();
   });
 });

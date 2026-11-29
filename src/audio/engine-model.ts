@@ -12,10 +12,10 @@ export interface EngineInput {
 }
 
 export interface EngineState {
-  readonly rpm: number;
+  rpm: number;
   /** 0 when silent (held), 1 when running. */
-  readonly level: number;
-  readonly load: number;
+  level: number;
+  load: number;
 }
 
 export const ENGINE_IDLE_RPM = 800;
@@ -23,6 +23,9 @@ export const ENGINE_MAX_RPM = 4000;
 
 const RPM_RISE_S = 0.25;
 const RPM_FALL_S = 0.5;
+/** Out of gear the engine is unloaded, so it revs up and down faster. */
+const RPM_RISE_FREE_S = 0.12;
+const RPM_FALL_FREE_S = 0.25;
 const LOAD_S = 0.15;
 const LEVEL_DOWN_S = 0.2;
 const LEVEL_UP_S = 0.15;
@@ -43,7 +46,7 @@ function approach(value: number, target: number, dtS: number, tauS: number): num
   return value + (target - value) * (1 - Math.exp(-dtS / tauS));
 }
 
-function targetRpm({ throttle, speedMps, gear }: EngineInput): number {
+function targetRpm(throttle: number, speedMps: number, gear: Gear): number {
   let rpm: number;
   if (gear === 'D') rpm = ENGINE_IDLE_RPM + 400 * speedMps + 2000 * throttle;
   else if (gear === 'R') rpm = ENGINE_IDLE_RPM + 650 * speedMps + 1400 * throttle;
@@ -51,31 +54,47 @@ function targetRpm({ throttle, speedMps, gear }: EngineInput): number {
   return Math.min(ENGINE_MAX_RPM, rpm);
 }
 
-export function stepEngine(state: EngineState, input: EngineInput, dtS: number): EngineState {
-  if (![input.throttle, input.speedMps, dtS, state.rpm, state.level, state.load]
-    .every(Number.isFinite) || dtS < 0) {
+/**
+ * Advances the sound-only engine by `dtS`. Writes into `out` (which may be `state` itself, so
+ * the per-frame caller allocates nothing) and returns it.
+ */
+export function stepEngine(
+  state: EngineState, input: EngineInput, dtS: number, out: EngineState = initialEngineState(),
+): EngineState {
+  if (!Number.isFinite(input.throttle) || !Number.isFinite(input.speedMps) ||
+      !Number.isFinite(dtS) || dtS < 0 || !Number.isFinite(state.rpm) ||
+      !Number.isFinite(state.level) || !Number.isFinite(state.load)) {
     throw new RangeError('Engine sound input must be finite');
   }
   const throttle = Math.min(1, Math.max(0, input.throttle));
-  const target = targetRpm({ ...input, throttle, speedMps: Math.abs(input.speedMps) });
+  const target = targetRpm(throttle, Math.abs(input.speedMps), input.gear);
+  const inGear = input.gear === 'D' || input.gear === 'R';
+  const rising = target > state.rpm;
+  const tau = inGear ? (rising ? RPM_RISE_S : RPM_FALL_S)
+    : (rising ? RPM_RISE_FREE_S : RPM_FALL_FREE_S);
   const levelTarget = engineHeld(input) ? 0 : 1;
-  return {
-    rpm: approach(state.rpm, target, dtS, target > state.rpm ? RPM_RISE_S : RPM_FALL_S),
-    load: approach(state.load, throttle, dtS, LOAD_S),
-    level: approach(state.level, levelTarget, dtS,
-      levelTarget < state.level ? LEVEL_DOWN_S : LEVEL_UP_S),
-  };
+  const levelTau = levelTarget < state.level ? LEVEL_DOWN_S : LEVEL_UP_S;
+  const rpm = approach(state.rpm, target, dtS, tau);
+  const load = approach(state.load, throttle, dtS, LOAD_S);
+  const level = approach(state.level, levelTarget, dtS, levelTau);
+  out.rpm = rpm;
+  out.load = load;
+  out.level = level;
+  return out;
 }
 
-export function engineTargets(state: EngineState):
-{ frequencyHz: number; cutoffHz: number; gain: number } {
+export interface EngineTargets { frequencyHz: number; cutoffHz: number; gain: number }
+
+/** Maps engine state to oscillator, filter and gain targets; writes into `out` when given. */
+export function engineTargets(
+  state: EngineState, out: EngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0 },
+): EngineTargets {
   const load = Math.min(1, Math.max(0, state.load));
-  return {
-    // Four-cylinder firing frequency: two pulses per revolution.
-    frequencyHz: state.rpm / 60 * 2,
-    cutoffHz: 300 + 1500 * load,
-    gain: state.level * (ENGINE_IDLE_GAIN + (ENGINE_PEAK_GAIN - ENGINE_IDLE_GAIN) * load),
-  };
+  // Four-cylinder firing frequency: two pulses per revolution.
+  out.frequencyHz = state.rpm / 60 * 2;
+  out.cutoffHz = 300 + 1500 * load;
+  out.gain = state.level * (ENGINE_IDLE_GAIN + (ENGINE_PEAK_GAIN - ENGINE_IDLE_GAIN) * load);
+  return out;
 }
 
 /** 0-1 scrub level: moving tyres touching a curb (wheel stops do not scrub). */

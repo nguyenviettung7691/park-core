@@ -7,6 +7,8 @@ export { TONE_GAIN };
 /** Longest a suspend waits for a final one-shot (impact or thump) to ring out. */
 const MAX_SUSPEND_TAIL_S = 0.6;
 const SUSPEND_MARGIN_S = 0.05;
+/** With driving sounds, always let the 10 ms engine/scrub fade finish before suspending. */
+const MIN_SUSPEND_FADE_S = 0.04;
 const TONE_INTERVAL_S: Readonly<Partial<Record<SensorBand, number>>> = {
   green: 1,
   yellow: 0.5,
@@ -196,7 +198,9 @@ export function createAudio(
       driving?.silenceContinuous();
       driving?.setDucked(false);
       cancelDelayedSuspend();
-      const tailS = Math.min(MAX_SUSPEND_TAIL_S, driving?.tailS() ?? 0);
+      const tailS = driving
+        ? Math.max(MIN_SUSPEND_FADE_S, Math.min(MAX_SUSPEND_TAIL_S, driving.tailS()))
+        : 0;
       if (tailS > 0) {
         suspendTimer = setTimeout(() => {
           suspendTimer = null;

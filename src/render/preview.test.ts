@@ -409,7 +409,8 @@ describe('preview lifecycle', () => {
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
     p.pause();
-    expect(contexts[0]!.suspend).toHaveBeenCalledOnce();
+    // Driving sounds fade for a few tens of milliseconds before the context suspends.
+    await vi.waitFor(() => expect(contexts[0]!.suspend).toHaveBeenCalledOnce());
     p.dispose();
     expect(contexts[0]!.close).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();

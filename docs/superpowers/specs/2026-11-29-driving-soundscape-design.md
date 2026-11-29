@@ -101,7 +101,8 @@ masterGain = muted ? 0 : volume
   keeps its own `TONE_GAIN` envelope, so the beep's absolute level is unchanged.
 - `drivingBus` gain = `drivingVolume x duck`. **Ducking:** while the sensor voice is
   requesting tone or a warning band is active (green and above), `duck` ramps to about 0.35
-  within ~30 ms and recovers over ~300 ms after it clears. Level targets are the
+  within ~5 ms (a short linear ramp, so a one-shot starting in the same frame is already
+  lowered) and recovers over ~300 ms after it clears. Level targets are the
   builder's to tune, but the margin rule is fixed and unit-tested: **with ducking applied
   and `drivingVolume = 1`, every driving sound, one-shots (impact, thump, tick) included,
   peaks at least 6 dB below the beep's peak.** Because the beep only sounds while the duck
@@ -188,7 +189,8 @@ Input: `previous.wheelEdges` and `current.wheelEdges` per fixed step, plus
   impacts: the continuous voices (engine, scrub) and the beep go silent immediately, the
   one-shots from the final step are triggered, and the context is suspended only after the
   longest of those tails has finished (plus a small margin, at most ~0.6 s). With no pending
-  one-shot, suspend is immediate as today. A later `unlock()`/resume or `dispose()` during
+  one-shot, suspend still waits ~40 ms (plus margin) so the engine/scrub fade finishes
+  without a click. A later `unlock()`/resume or `dispose()` during
   that window cancels the delayed suspend cleanly; `dispose()` still closes immediately.
   *(Builder-check call.)*
 

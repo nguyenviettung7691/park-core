@@ -1,8 +1,9 @@
 import type { PhysicsSnapshot } from '../runtime-types';
 import type { DrivingEvent } from './driving-events';
 import {
-  engineTargets, initialEngineState, scrubLevel, stepEngine, type EngineState,
+  engineTargets, initialEngineState, scrubLevel, stepEngine, type EngineInput, type EngineTargets,
 } from './engine-model';
+import type { Gear } from '../contracts';
 import {
   DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
@@ -89,14 +90,20 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
 
   let level = 0;
   let ducked = false;
-  let engine: EngineState = initialEngineState();
+  const engine = initialEngineState();
+  // Reused every frame so the driving update allocates nothing.
+  const engineInput: { -readonly [K in keyof EngineInput]: EngineInput[K] } = {
+    throttle: 0, speedMps: 0, gear: 'P' as Gear, parkingBrake: false,
+  };
+  const targets: EngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0 };
   let lastTimeS: number | null = null;
   let oneShotEndS = -Infinity;
   let disposed = false;
 
+  const busTarget = () => level * (ducked ? DUCK_FACTOR : 1);
   function applyBus(timeConstantS: number) {
     bus.gain.cancelScheduledValues(now());
-    bus.gain.setTargetAtTime(level * (ducked ? DUCK_FACTOR : 1), now(), timeConstantS);
+    bus.gain.setTargetAtTime(busTarget(), now(), timeConstantS);
   }
 
   /** A filtered noise burst, optionally with a decaying sine body. */
@@ -173,31 +180,42 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     setDucked(value) {
       if (value === ducked) return;
       ducked = value;
-      // setTargetAtTime reaches ~95% after three time constants.
-      applyBus((value ? DUCK_ATTACK_S : DUCK_RELEASE_S) / 3);
+      if (value) {
+        // Duck in almost at once (a short ramp avoids a click), then recover slowly.
+        const t = now();
+        bus.gain.cancelScheduledValues(t);
+        bus.gain.setValueAtTime(bus.gain.value, t);
+        bus.gain.linearRampToValueAtTime(busTarget(), t + DUCK_ATTACK_S);
+      } else {
+        // setTargetAtTime reaches ~95% after three time constants.
+        applyBus(DUCK_RELEASE_S / 3);
+      }
     },
     update({ snapshot, events }) {
       if (disposed) return;
       const telemetry = snapshot.telemetry;
       const timeS = telemetry.simulationTimeS;
-      const dtS = lastTimeS === null ? 0 : Math.min(MAX_STEP_S, Math.max(0, timeS - lastTimeS));
-      lastTimeS = timeS;
       const speedMps = Math.abs(telemetry.signedSpeedMps);
-      engine = stepEngine(engine, {
-        throttle: telemetry.throttle ?? 0,
-        speedMps,
-        gear: telemetry.gear,
-        parkingBrake: telemetry.parkingBrake,
-      }, dtS);
-      const targets = engineTargets(engine);
-      const t = now();
-      engineLow.frequency.setTargetAtTime(targets.frequencyHz, t, PARAM_TIME_CONSTANT_S);
-      engineHigh.frequency.setTargetAtTime(targets.frequencyHz * 1.005, t, PARAM_TIME_CONSTANT_S);
-      engineFilter.frequency.setTargetAtTime(targets.cutoffHz, t, PARAM_TIME_CONSTANT_S);
-      engineGain.gain.setTargetAtTime(targets.gain, t, PARAM_TIME_CONSTANT_S);
-      scrubGain.gain.setTargetAtTime(
-        scrubLevel(snapshot.wheelEdges, speedMps) * SCRUB_PEAK_GAIN, t, PARAM_TIME_CONSTANT_S,
-      );
+      const throttle = telemetry.throttle ?? 0;
+      // Bad telemetry must never end the drive through audio: keep the last continuous targets.
+      if (Number.isFinite(timeS) && Number.isFinite(speedMps) && Number.isFinite(throttle)) {
+        const dtS = lastTimeS === null ? 0 : Math.min(MAX_STEP_S, Math.max(0, timeS - lastTimeS));
+        lastTimeS = timeS;
+        engineInput.throttle = throttle;
+        engineInput.speedMps = speedMps;
+        engineInput.gear = telemetry.gear;
+        engineInput.parkingBrake = telemetry.parkingBrake;
+        stepEngine(engine, engineInput, dtS, engine);
+        engineTargets(engine, targets);
+        const t = now();
+        engineLow.frequency.setTargetAtTime(targets.frequencyHz, t, PARAM_TIME_CONSTANT_S);
+        engineHigh.frequency.setTargetAtTime(targets.frequencyHz * 1.005, t, PARAM_TIME_CONSTANT_S);
+        engineFilter.frequency.setTargetAtTime(targets.cutoffHz, t, PARAM_TIME_CONSTANT_S);
+        engineGain.gain.setTargetAtTime(targets.gain, t, PARAM_TIME_CONSTANT_S);
+        scrubGain.gain.setTargetAtTime(
+          scrubLevel(snapshot.wheelEdges, speedMps) * SCRUB_PEAK_GAIN, t, PARAM_TIME_CONSTANT_S,
+        );
+      }
       // Same-kind one-shots in one frame (e.g. both rear wheels meeting a wheel stop) would
       // add in phase; play one per kind at the strongest strength instead.
       let thump = 0;

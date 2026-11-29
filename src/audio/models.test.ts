@@ -58,6 +58,20 @@ describe('engine model', () => {
     expect(stepEngine(idle, drive({ throttle: 1 }), DT).rpm).toBeLessThan(1000);
   });
 
+  it('revs faster in N/P than in gear', () => {
+    const progress = (gear: EngineInput['gear'], target: number) =>
+      (run(drive({ gear, throttle: 1 }), 0.25, run(drive({ gear }), 2)).rpm - ENGINE_IDLE_RPM) /
+      (target - ENGINE_IDLE_RPM);
+    expect(progress('N', 4000)).toBeGreaterThan(progress('D', 2800) + 0.1);
+  });
+
+  it('writes into a reused state object', () => {
+    const state = { ...initialEngineState() };
+    const fresh = stepEngine(initialEngineState(), drive({ throttle: 0.5 }), DT);
+    expect(stepEngine(state, drive({ throttle: 0.5 }), DT, state)).toBe(state);
+    expect(state).toEqual(fresh);
+  });
+
   it('rejects non-finite input', () => {
     expect(() => stepEngine(initialEngineState(), drive({ throttle: Number.NaN }), DT))
       .toThrow(RangeError);

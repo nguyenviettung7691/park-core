@@ -15,6 +15,7 @@ export interface DrivingEventState {
 export const THUMP_DEBOUNCE_S = 0.08;
 export const IMPACT_DEBOUNCE_S = 0.2;
 const THUMP_MIN_SPEED_MPS = 0.05;
+const SIDES = ['left', 'right'] as const;
 
 export function createDrivingEventState(): DrivingEventState {
   return { lastThumpS: [-Infinity, -Infinity, -Infinity, -Infinity], lastImpactS: -Infinity };
@@ -42,7 +43,7 @@ export function collectStepEvents(
   current: PhysicsSnapshot,
   out: DrivingEvent[],
 ): void {
-  for (const side of ['left', 'right'] as const) {
+  for (const side of SIDES) {
     const before = indicatorLit(previous.telemetry, side);
     const after = indicatorLit(current.telemetry, side);
     if (before !== after) out.push({ kind: 'tick', on: after });

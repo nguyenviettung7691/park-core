@@ -596,6 +596,8 @@ it('keeps moved settings labeled and preserves edits across view and audio tabs'
       driverFovDeg: 75, volume: 0.25, muted: true },
   });
 
+  expect(element.querySelector('label[for="volume"]')?.textContent).toBe(messages.masterVolume);
+  expect(element.querySelector('label[for="mute-audio"]')?.textContent).toBe(messages.muteAll);
   const driving = element.querySelector<HTMLInputElement>('#driving-volume')!;
   expect(driving.valueAsNumber).toBe(0.6);
   expect(element.querySelector('label[for="driving-volume"]')?.textContent)

@@ -245,6 +245,9 @@ describe('accessible warning audio', () => {
       sounds.tail = 0;
       await output.unlock();
       output.suspend();
+      // With no tail, a short fade still runs so the engine is not cut mid-waveform.
+      expect(context.suspend).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(100);
       expect(context.suspend).toHaveBeenCalledTimes(2);
       output.dispose();
     } finally {

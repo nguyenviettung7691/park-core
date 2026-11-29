@@ -9,7 +9,8 @@ export const DEFAULT_DRIVING_VOLUME = 0.6;
 
 /** Driving bus factor while a sensor warning is active, so the beep is never masked. */
 export const DUCK_FACTOR = 0.35;
-export const DUCK_ATTACK_S = 0.03;
+/** Short linear duck-in, so a one-shot starting in the same frame as a warning is lowered. */
+export const DUCK_ATTACK_S = 0.005;
 export const DUCK_RELEASE_S = 0.3;
 
 /** Voice peaks at bus gain 1. Ducked, each stays at least 6 dB under TONE_GAIN. */

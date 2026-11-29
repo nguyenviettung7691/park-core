@@ -4,7 +4,9 @@ import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
   MessageKey, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
 } from '../contracts';
-import type { PreviewPauseReason, SceneAssets, SettingsSaveV1 } from '../runtime-types';
+import type {
+  PhysicsSnapshot, PreviewPauseReason, SceneAssets, SettingsSaveV1,
+} from '../runtime-types';
 import { createClock } from '../clock';
 import { createInputController } from '../input/controller';
 import { advanceLesson } from '../lessons/checkpoints';
@@ -378,9 +380,13 @@ export function createPreview(
     const drivingEventState = createDrivingEventState();
     /** One-shots collected by fixed steps since the last flush; reused every frame. */
     const drivingEvents: DrivingEvent[] = [];
+    const drivingFrame: { snapshot: PhysicsSnapshot; events: readonly DrivingEvent[] } = {
+      snapshot: current, events: drivingEvents,
+    };
     /** Hands the latest stepped state and queued one-shots to the soundscape once. */
     function flushDrivingAudio() {
-      audio?.drive({ snapshot: current, events: drivingEvents });
+      drivingFrame.snapshot = current;
+      audio?.drive(drivingFrame);
       drivingEvents.length = 0;
     }
 
@@ -484,7 +490,8 @@ export function createPreview(
           previous = current;
           current = rig.snapshot(simulationTime);
           learner = learnerOf(current.telemetry);
-          collectStepEvents(drivingEventState, previous, current, drivingEvents);
+          // A contact pause inside world.step has already flushed this drive's audio.
+          if (running) collectStepEvents(drivingEventState, previous, current, drivingEvents);
           const actorStep = stepActors(actorState, learner, 1 / 120);
           if (actorStep.contactId !== null && mode.kind === 'lesson') {
             // Actor contacts end a lesson attempt; `previous` holds the pre-contact speed.
