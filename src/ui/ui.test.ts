@@ -1546,6 +1546,8 @@ describe('observation recap', () => {
     const first = [...element.querySelectorAll('dt')].find((node) => node.textContent === 'Xuất phát')!;
     expect(heading).toBeDefined();
     expect(heading.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const failure = [...element.querySelectorAll('dt')].find((node) => node.textContent === messages.historyFailure)!;
+    expect(failure.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it('adds no rows without observations', () => {
     const element = root();

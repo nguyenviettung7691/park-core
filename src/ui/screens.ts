@@ -135,7 +135,6 @@ function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
     [vi.historyNearMisses, nearMisses],
     [vi.historyAcknowledged, steps],
     [vi.historyAids, aids],
-    ...observationRows(summary),
   ];
   if (summary.failureReason) {
     rows.push([vi.historyFailure, failureText(summary)]);
@@ -147,6 +146,7 @@ function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
           : 'historyObstacleGeneric');
     rows.push([vi.historyObstacle, vi[message]]);
   }
+  rows.push(...observationRows(summary));
   return rows;
 }
 
