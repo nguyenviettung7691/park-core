@@ -37,7 +37,11 @@ class FakeSource extends FakeNode {
 
 /** Records every node so tests can inspect the graph. */
 export class RecordingContext {
+  state: AudioContextState = 'suspended';
   currentTime = 0;
+  readonly resume = vi.fn(async () => { this.state = 'running'; });
+  readonly suspend = vi.fn(async () => { this.state = 'suspended'; });
+  readonly close = vi.fn(async () => { this.state = 'closed'; });
   readonly sampleRate = 8000;
   readonly destination = new FakeNode();
   readonly gains: FakeGain[] = [];
@@ -52,4 +56,23 @@ export class RecordingContext {
     const data = new Float32Array(length);
     return { length, getChannelData: () => data };
   }
+}
+
+/**
+ * Node factories the driving layer needs, for hand-written beep fakes: the first gain and
+ * oscillator stay the fake's own beep nodes, later ones are recorded in `driving`.
+ */
+export function drivingNodes(beep: { gainNode: unknown; oscillator: unknown }) {
+  const driving = new RecordingContext();
+  let gains = 0;
+  let oscillators = 0;
+  return {
+    driving,
+    sampleRate: driving.sampleRate,
+    createGain: () => (gains++ === 0 ? beep.gainNode : driving.createGain()),
+    createOscillator: () => (oscillators++ === 0 ? beep.oscillator : driving.createOscillator()),
+    createBiquadFilter: () => driving.createBiquadFilter(),
+    createBuffer: (channels: number, length: number) => driving.createBuffer(channels, length),
+    createBufferSource: () => driving.createBufferSource(),
+  };
 }

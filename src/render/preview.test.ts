@@ -11,6 +11,7 @@ import { testGamepad } from '../test/gamepad';
 import { wheelStopTemplate } from '../test/vehicle-template';
 import type { SensorReading } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
+import { drivingNodes, RecordingContext } from '../test/fake-audio';
 import { pedestrian, turnBackDetour } from '../world/actor-schedules';
 import {
   createPreview as startPreview,
@@ -178,6 +179,70 @@ function fixture() {
   };
 }
 
+describe('driving soundscape in the preview', () => {
+  const contexts: RecordingContext[] = [];
+  class SoundscapeContext extends RecordingContext {
+    constructor() { super(); contexts.push(this); }
+  }
+  afterEach(() => {
+    contexts.length = 0;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  async function unlock(p: { unlockAudio(): void }) {
+    vi.stubGlobal('AudioContext', SoundscapeContext);
+    p.unlockAudio();
+    await vi.waitFor(() => expect(contexts[0]?.state).toBe('running'));
+    return contexts[0]!;
+  }
+
+  it('plays driving sounds once audio is unlocked', async () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    const context = await unlock(p);
+    // Beep: first gain and oscillator. Driving: bus, engine, scrub gains and two engine oscillators.
+    expect(context.oscillators.length).toBeGreaterThanOrEqual(3);
+    f.key('KeyS'); f.key('Digit4'); f.key('Space');
+    f.frame(20);
+    f.key('KeyS', 'keyup'); f.key('KeyW');
+    for (let i = 1; i <= 60; i++) f.frame(20 + i * 1000 / 60);
+    expect(context.gains[1]!.gain.value).toBeGreaterThan(0);
+    expect(context.gains[2]!.gain.value).toBeGreaterThan(0);
+    p.dispose();
+  });
+
+  it('applies the driving volume setting without touching the beep', async () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    const context = await unlock(p);
+    expect(context.gains[1]!.gain.value).toBeCloseTo(0.5 * 0.6);
+    const beep = context.gains[0]!.gain.value;
+    p.updateSettings({ ...settings, drivingVolume: 0 } as Parameters<typeof p.updateSettings>[0]);
+    expect(context.gains[1]!.gain.value).toBe(0);
+    expect(context.gains[0]!.gain.value).toBe(beep);
+    p.dispose();
+  });
+
+  it('plays an impact before a contact pause', async () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    const context = await unlock(p);
+    vi.useFakeTimers();
+    const sources = context.sources.length;
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    body.position.z = -12.415;
+    body.velocity.z = -15 / 3.6;
+    f.frame(100);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    expect(context.sources.length).toBeGreaterThan(sources);
+    expect(context.suspend).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(700);
+    expect(context.suspend).toHaveBeenCalledOnce();
+    p.dispose();
+  });
+});
+
 describe('preview lifecycle', () => {
   it('uses the selected anti-aliasing setting for context and renderer creation', () => {
     const f = fixture();
@@ -217,8 +282,13 @@ describe('preview lifecycle', () => {
         type: 'sine',
         connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn(),
       };
-      createGain = vi.fn(() => this.gainNode);
-      createOscillator = vi.fn(() => this.oscillator);
+      nodes = drivingNodes(this);
+      sampleRate = this.nodes.sampleRate;
+      createGain = vi.fn(this.nodes.createGain);
+      createOscillator = vi.fn(this.nodes.createOscillator);
+      createBiquadFilter = this.nodes.createBiquadFilter;
+      createBuffer = this.nodes.createBuffer;
+      createBufferSource = this.nodes.createBufferSource;
       resume = vi.fn(async () => { this.state = 'running'; });
       suspend = vi.fn(async () => { this.state = 'suspended'; });
       close = vi.fn(async () => { this.state = 'closed'; });
@@ -319,8 +389,13 @@ describe('preview lifecycle', () => {
       suspend = vi.fn(async () => { this.state = 'suspended'; });
       close = vi.fn(async () => { this.state = 'closed'; });
       constructor() { contexts.push(this); }
-      createOscillator() { return this.oscillator; }
-      createGain() { return this.gainNode; }
+      nodes = drivingNodes(this);
+      sampleRate = this.nodes.sampleRate;
+      createOscillator = this.nodes.createOscillator;
+      createGain = this.nodes.createGain;
+      createBiquadFilter = this.nodes.createBiquadFilter;
+      createBuffer = this.nodes.createBuffer;
+      createBufferSource = this.nodes.createBufferSource;
       resume = vi.fn(async () => { this.state = 'running'; });
     }
     vi.stubGlobal('AudioContext', TestAudioContext);
@@ -356,6 +431,11 @@ describe('preview lifecycle', () => {
       state = 'suspended';
       currentTime = 0;
       destination = {};
+      private readonly driving = new RecordingContext();
+      sampleRate = this.driving.sampleRate;
+      createBiquadFilter() { return this.driving.createBiquadFilter(); }
+      createBuffer(channels: number, length: number) { return this.driving.createBuffer(channels, length); }
+      createBufferSource() { return this.driving.createBufferSource(); }
       createOscillator() {
         return {
           type: 'sine',
@@ -364,10 +444,7 @@ describe('preview lifecycle', () => {
         };
       }
       createGain() {
-        return {
-          gain: { value: 0, setValueAtTime: vi.fn(), cancelScheduledValues: vi.fn() },
-          connect: vi.fn(), disconnect: vi.fn(),
-        };
+        return this.driving.createGain();
       }
       resume() { return Promise.reject(failure); }
       suspend() { return Promise.resolve(); }
