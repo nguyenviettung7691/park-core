@@ -1474,3 +1474,74 @@ it('suggests setting up look buttons for a calibration that has none', () => {
   mountScreen(element, view.state, settings, vi.fn(), view, { ...setup, lookButtonsMissing: false });
   expect(element.querySelector('#look-buttons-notice')).toBeNull();
 });
+
+describe('observation checklist', () => {
+  const prompt = {
+    moment: 'reverse', side: null,
+    required: ['mirror-rear', 'mirror-left', 'shoulder-left'],
+    done: ['mirror-rear', 'mirror-left'],
+  } as const;
+  function checklist(run: (hud: ReturnType<typeof mountHud>) => void) {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    run(hud);
+    const node = element.querySelector<HTMLElement>('#observation-checklist')!;
+    const result = { hidden: node.hidden, text: node.textContent, role: node.getAttribute('role'),
+      live: node.getAttribute('aria-live'), previous: node.previousElementSibling?.id };
+    hud.dispose();
+    return result;
+  }
+  it('lists the targets with a tick on those done under full guidance', () => {
+    const r = checklist((hud) => hud.updateObservation(prompt, 'full'));
+    expect(r).toEqual({
+      hidden: false, role: 'status', live: 'polite', previous: 'lesson-strip',
+      text: 'Quan sát trước khi lùi: ✓ Gương chiếu hậu · ✓ Gương trái · Ngoái vai trái',
+    });
+  });
+  it('shows only the short line under reduced guidance', () => {
+    const r = checklist((hud) => hud.updateObservation(prompt, 'reduced'));
+    expect(r.hidden).toBe(false);
+    expect(r.text).toBe('Quan sát xung quanh');
+  });
+  it.each([['on-request', prompt], ['full', null]] as const)('is hidden for %s / %s', (guidance, value) => {
+    const r = checklist((hud) => {
+      hud.updateObservation(prompt, 'full');
+      hud.updateObservation(value, guidance);
+    });
+    expect(r.hidden).toBe(true);
+    expect(r.text).toBe('');
+  });
+});
+
+describe('observation recap', () => {
+  const summary: AttemptSummary = {
+    ...recap, outcome: 'fail', failureReason: 'missed-observation',
+    observations: [
+      { moment: 'moving-off', atS: 1, side: null, performed: ['mirror-rear', 'shoulder-left'], missed: [] },
+      { moment: 'reverse', atS: 5, side: null, performed: ['mirror-rear'], missed: ['rear-window'] },
+      { moment: 'reverse', atS: 9, side: null, performed: ['mirror-left'], missed: ['rear-window', 'mirror-rear'] },
+      { moment: 'signal-right', atS: 12, side: 'right', performed: ['mirror-right'], missed: [] },
+    ],
+  };
+  it('renders one row per record and names the missed targets in the failure row', () => {
+    const element = root();
+    mountScreen(element, {
+      kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary },
+      status: 'persistent', resetRequested: false,
+    }, context, vi.fn());
+    const text = element.textContent!;
+    expect(text).toContain('Xuất phát✓ Gương chiếu hậu · ✓ Ngoái vai trái');
+    expect(text).toContain('Lùi xe lần 1✓ Gương chiếu hậu · ✗ Nhìn kính sau');
+    expect(text).toContain('Lùi xe lần 2✗ Gương chiếu hậu · ✓ Gương trái · ✗ Nhìn kính sau');
+    expect(text).toContain('Xi-nhan phải✓ Gương phải');
+    expect(text).toContain('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu, Nhìn kính sau');
+  });
+  it('adds no rows without observations', () => {
+    const element = root();
+    mountScreen(element, {
+      kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary: recap },
+      status: 'persistent', resetRequested: false,
+    }, context, vi.fn());
+    expect(element.textContent).not.toContain('Quan sát');
+  });
+});

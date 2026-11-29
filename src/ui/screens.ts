@@ -1,10 +1,12 @@
 import type {
-  AppState, AttemptSummary, CompletedAttemptRecord, FailureReason, InputSource,
+  AppState, AttemptSummary, CompletedAttemptRecord, FailureReason, InputSource, ObservationRecord,
+  ObservationTarget,
 } from '../contracts';
 import { vi } from '../messages';
 import type {
   AttemptHistoryStatus, PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
+import { requiredTargets } from '../lessons/observation';
 import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
 import { mountViewSettings, type MountedViewSettings } from './view-settings';
@@ -69,6 +71,47 @@ function historyStatusText(status: AttemptHistoryStatus): string {
   return vi.historySessionOnly;
 }
 
+const TARGET_MESSAGES: Readonly<Record<ObservationTarget, keyof typeof vi>> = {
+  'mirror-rear': 'observationMirrorRear',
+  'mirror-left': 'observationMirrorLeft',
+  'mirror-right': 'observationMirrorRight',
+  'shoulder-left': 'observationShoulderLeft',
+  'shoulder-right': 'observationShoulderRight',
+  'rear-window': 'observationRearWindow',
+};
+
+function momentLabel(record: ObservationRecord, reverseNumber: number): string {
+  if (record.moment === 'reverse') return `${vi.observationMomentReverse} ${reverseNumber}`;
+  if (record.moment === 'moving-off') return vi.observationMomentMoveOff;
+  return record.moment === 'signal-left'
+    ? vi.observationMomentSignalLeft : vi.observationMomentSignalRight;
+}
+
+/** Required targets of a record, in the order the check lists them. */
+function recordTargets(record: ObservationRecord): readonly ObservationTarget[] {
+  const all = new Set([...record.performed, ...record.missed]);
+  return requiredTargets(record.moment, record.side).filter((target) => all.has(target));
+}
+
+function observationRows(summary: AttemptSummary): readonly (readonly [string, string])[] {
+  let reverses = 0;
+  return summary.observations.map((record) => {
+    const label = momentLabel(record, record.moment === 'reverse' ? ++reverses : 0);
+    const value = recordTargets(record).map((target) =>
+      `${record.performed.includes(target) ? '✓' : '✗'} ${vi[TARGET_MESSAGES[target]]}`).join(' · ');
+    return [label, value] as const;
+  });
+}
+
+function failureText(summary: AttemptSummary): string {
+  const message = vi[FAILURE_MESSAGES[summary.failureReason!]];
+  if (summary.failureReason !== 'missed-observation') return message;
+  const last = [...summary.observations].reverse().find((record) => record.moment === 'reverse');
+  if (!last?.missed.length) return message;
+  const missed = recordTargets(last).filter((target) => last.missed.includes(target));
+  return `${message}: ${missed.map((target) => vi[TARGET_MESSAGES[target]]).join(', ')}`;
+}
+
 function summaryRows(summary: AttemptSummary): readonly (readonly [string, string])[] {
   const clearances = summary.closestSampledClearanceM === null
     ? vi.noRecordedValue
@@ -95,9 +138,10 @@ function summaryRows(summary: AttemptSummary): readonly (readonly [string, strin
     [vi.historyNearMisses, nearMisses],
     [vi.historyAcknowledged, steps],
     [vi.historyAids, aids],
+    ...observationRows(summary),
   ];
   if (summary.failureReason) {
-    rows.push([vi.historyFailure, vi[FAILURE_MESSAGES[summary.failureReason]]]);
+    rows.push([vi.historyFailure, failureText(summary)]);
   }
   if (summary.obstacleId) {
     const message = OBSTACLE_MESSAGES[summary.obstacleId]

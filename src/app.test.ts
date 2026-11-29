@@ -1524,3 +1524,31 @@ it('saves the selected vehicle seat from the main menu settings', () => {
   expect(saved.seatPositions).toEqual({ sedan: { foreAftCm: -4, heightCm: 0 } });
   app.dispose();
 });
+
+it('routes observation prompts to the HUD using the stage guidance and clears them on close', async () => {
+  const f = fixture();
+  const app = f.app();
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  const old = f.events;
+  const checklist = () => f.root.querySelector<HTMLElement>('#observation-checklist')!;
+  old.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear', 'shoulder-left'], done: ['mirror-rear'],
+  });
+  expect(checklist().hidden).toBe(false);
+  expect(checklist().textContent).toBe('Quan sát trước khi lùi: ✓ Gương chiếu hậu · Ngoái vai trái');
+  old.onObservationPrompt!(null);
+  expect(checklist().hidden).toBe(true);
+  old.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear'], done: [],
+  });
+  f.click('Quay lại menu');
+  expect(checklist().hidden).toBe(true);
+  old.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear'], done: [],
+  });
+  expect(checklist().hidden).toBe(true);
+  app.dispose();
+});

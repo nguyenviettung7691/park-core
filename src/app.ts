@@ -316,6 +316,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     canvas = null;
     hud.update(null, context.settings.inputSource);
     hud.updateSensors(null);
+    hud.updateObservation(null, 'full');
     audioUnavailable = false;
     if (closedEvent) deps.onObservation!(closedEvent);
   }
@@ -458,6 +459,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           view = { ...view, state: { kind: 'playing', lesson: runtime } };
           observe(token, { kind: 'lesson', lesson: runtime });
           hud.updateLesson(runtime);
+        },
+        onObservationPrompt(prompt) {
+          if (disposed || token !== generation || mode.kind !== 'lesson') return;
+          hud.updateObservation(prompt, mode.scenario.guidance);
         },
         onActors(active) {
           if (disposed || token !== generation) return;
