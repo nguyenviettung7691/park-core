@@ -13,6 +13,7 @@ import { profiles } from '../../../src/vehicle/profiles';
 import { deriveVehicleAssetContract, type MirrorId } from '../../../src/vehicle/asset-contract';
 import { deriveGeometry, vehicleFootprint } from '../../../src/vehicle/geometry';
 import { createVehicleRig } from '../../../src/vehicle/rig';
+import { engagedGear, type ShifterState } from '../../../src/vehicle/shifter';
 import { TYRE_HALF_WIDTH_M } from '../../../src/vehicle/tyre-edges';
 import { createViews } from '../../../src/views/cameras';
 import { loadSceneAssets } from '../../../src/world/assets';
@@ -28,10 +29,19 @@ import {
 export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
   'driver-left' | 'driver-right' | 'overhead' | 'environment' | 'props' | 'alignment' |
   'mirror-rear' | 'mirror-left' | 'mirror-right' | 'steering' | 'chase' | 'stop-closeup' |
-  'lamps-rear' | 'lamps-front' | 'curb-closeup';
+  'lamps-rear' | 'lamps-front' | 'curb-closeup' | 'console';
 /** Exterior lamp states for review: telemetry-driven except all-lit, which shows every lit node. */
 export type LampState = 'unlit' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
 export const LAMP_NODES = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
+export const GEAR_LAMP_NODES = ['GearLampP', 'GearLampR', 'GearLampN', 'GearLampD'] as const;
+/** What `setShifter` applied: null fields mean the served GLB lacks that optional node. */
+export interface ShifterReport {
+  /** `ShifterPivot` position in its parent (Cockpit) frame. */
+  pivot: number[] | null;
+  lamps: Record<(typeof GEAR_LAMP_NODES)[number], boolean | null>;
+  /** `ParkingBrakeLever` X rotation (radians). */
+  leverRad: number | null;
+}
 interface Pass {
   name: string;
   calls: number;
@@ -62,6 +72,8 @@ declare global {
       setOcclusionFault(enabled: boolean): void;
       /** Applies overridden telemetry for a lamp state; returns each lit node's visibility (null if absent). */
       setLamps(state: LampState): Record<(typeof LAMP_NODES)[number], boolean | null>;
+      /** Applies overridden telemetry for a stick position and parking brake (gear follows the stick). */
+      setShifter(state: ShifterState, parkingBrake: boolean): ShifterReport;
       report(): CaptureReport;
       /** Driver camera at a seat offset and look pose; returns the eye and that frame's main pass. */
       setDriverPose(pose: DriverPose): { eyeLocalM: number[]; main: Pass };
@@ -305,6 +317,8 @@ async function setup() {
   content.scene.add(studioFloor);
   const camera = new PerspectiveCamera(40, width / height, 0.05, 200);
   camera.layers.enable(1);
+  const consoleCamera = new PerspectiveCamera(55, width / height, 0.02, 50);
+  consoleCamera.layers.enable(1);
   const overhead = new OrthographicCamera(-5.4 * width / height, 5.4 * width / height, 5.4, -5.4, 0.1, 100);
   let time = 150;
   window.phase8Capture = {
@@ -349,6 +363,29 @@ async function setup() {
       const nodes = lampNodes();
       return Object.fromEntries(LAMP_NODES.map((name, i) => [name, nodes[i]?.visible ?? null])) as
         Record<(typeof LAMP_NODES)[number], boolean | null>;
+    },
+    setShifter(state, parkingBrake) {
+      const telemetry = {
+        ...current.telemetry,
+        // t = 0 is inside the lit half-period, so the blinking channel lamp reads lit.
+        simulationTimeS: 0,
+        brake: 1,
+        gear: engagedGear(state),
+        shifter: state,
+        parkingBrake,
+      };
+      const set = { ...current, telemetry };
+      studioFrame = { previous: set, current: set, alpha: 1 };
+      allLamps = false;
+      applyStudio();
+      const pivot = assets.vehicle.getObjectByName('ShifterPivot');
+      const lever = assets.vehicle.getObjectByName('ParkingBrakeLever');
+      return {
+        pivot: pivot ? pivot.position.toArray() : null,
+        lamps: Object.fromEntries(GEAR_LAMP_NODES.map((name) =>
+          [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as ShifterReport['lamps'],
+        leverRad: lever ? lever.rotation.x : null,
+      };
     },
     checkMirror(id, flipFault = false) {
       const markers = new Group();
@@ -422,6 +459,18 @@ async function setup() {
         const yawRad = shot === 'driver-left' ? -1.1 : shot === 'driver-right' ? 1.1 : 0;
         views.setLookPose({ yawRad, pitchRad: shot === 'driver' ? -0.16 : 0 });
         views.render(frame, time += 100);
+        return;
+      }
+      if (shot === 'console') {
+        // Look-down from above and behind the console: parking lever in front, gate plate ahead
+        // and the dashboard beyond. Cockpit-frame points, so old GLBs (static stick) frame alike.
+        const cockpit = assets.vehicle.getObjectByName('Cockpit');
+        if (!cockpit) throw new Error('Missing Cockpit node');
+        assets.vehicle.updateMatrixWorld(true);
+        consoleCamera.position.copy(cockpit.localToWorld(new Vector3(0.16, 1.0, -0.5)));
+        consoleCamera.up.set(0, 1, 0).applyQuaternion(assets.vehicle.quaternion);
+        consoleCamera.lookAt(cockpit.localToWorld(new Vector3(0.03, 0.43, -1.0)));
+        renderer.render(content.scene, consoleCamera);
         return;
       }
       const origin = assets.vehicle.position;
