@@ -2,6 +2,8 @@
 import { boxGeometry, cylinderXGeometry, facesGeometry, mergeGeometry,
   torusGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { palette } from './palette.mjs';
+import { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M } from '../../src/vehicle/asset-contract.ts';
+import { GATE_GEARS } from '../../src/vehicle/shifter.ts';
 
 export function authorVehicle({ root, addNode, addMesh }, assetId, data) {
   const cuv = assetId === 'cuv';
@@ -65,10 +67,32 @@ function cuvCabin(data, roofY) {
     pillarTrims: [-0.66, 0.15, 1.08].map(local) };
 }
 
+// Box-built capitals for the gated shifter (issue #32): strokes [u0, v0, u1, v1] on a unit cell
+// (u across, v up), one box per stroke. `plane` 'face' lies in XY facing +Z (cluster glyphs);
+// 'top' lies in XZ facing +Y with v toward -Z, so it reads upright from the driver seat.
+const GLYPH_STROKES = {
+  P: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0.5], [1, 0.5, 0, 0.5]],
+  R: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0.5], [1, 0.5, 0, 0.5], [0.35, 0.5, 1, 0]],
+  N: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 1, 1, 0]],
+  D: [[0, 0, 0, 1], [0, 1, 0.6, 1], [0.6, 1, 1, 0.7], [1, 0.7, 1, 0.3], [1, 0.3, 0.6, 0], [0.6, 0, 0, 0]],
+};
+
+function glyphParts(part, letter, color, { center, width, height, stroke, depth, plane }) {
+  return GLYPH_STROKES[letter].map(([u0, v0, u1, v1]) => {
+    const du = (u1 - u0) * width, dv = (v1 - v0) * height;
+    const length = Math.hypot(du, dv) + stroke, angle = Math.atan2(dv, du);
+    const mu = ((u0 + u1) / 2 - 0.5) * width, mv = ((v0 + v1) / 2 - 0.5) * height;
+    return plane === 'face'
+      ? part([length, stroke, depth], [center[0] + mu, center[1] + mv, center[2]], color, [0, 0, angle])
+      : part([length, depth, stroke], [center[0] + mu, center[1], center[2] - mv], color, [0, angle, 0]);
+  });
+}
+
 // Seats and wheel follow the driver eye; the dashboard, console and pedal depths are fixed
 // cabin coordinates (pedal X follows the eye). The windshield, wheel wells and roof come
 // from the exterior. Named controls (SteeringWheelPivot,
-// SpeedometerNeedle, *Lamp, *Pedal, ParkingBrakeLever) are driven by asset-scene.ts.
+// SpeedometerNeedle, *Lamp, *Pedal, ParkingBrakeLever, and with data.shifter ShifterPivot and
+// GearLampP/R/N/D) are driven by asset-scene.ts.
 function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, part }, layout) {
   const cuv = layout.variant === 'cuv';
   const [dy, dz] = layout.offset;
@@ -120,6 +144,15 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
       part([0.006, 0.016, 0.002], [x + 0.007, y + 0.0045, z], color)]);
   };
   const dimZ = cluster[2] + 0.006, litZ = cluster[2] + 0.008;
+  // With data.shifter (issue #32 candidate, SHIFTER_DEFAULT in tools/generate-assets.mjs): a P R N D
+  // row right of the speedometer, between the right arrow and the lower lamp (sedan) or below
+  // the right arrow (CUV), where the neutral eye sees it over the wheel rim. Dim glyphs are part
+  // of the dashboard; asset-scene shows the lit `GearLamp*` glyph of the engaged gear.
+  const gearRow = cuv ? [cluster[0] + 0.15, cluster[1] - 0.019] : [cluster[0] + 0.115, cluster[1] - 0.0025];
+  const gearGlyph = (gear, color, z) => mergeGeometry(glyphParts(part, gear, color, {
+    center: [gearRow[0] + (GATE_GEARS.indexOf(gear) - 1.5) * 0.013, gearRow[1], z],
+    width: 0.008, height: 0.011, stroke: 0.002, depth: 0.002, plane: 'face' }));
+  const gearDim = [0.22, 0.2, 0.17], gearLit = [1, 0.72, 0.22];
   const dashParts = [facesGeometry(dashFaces),
     part([0.44, 0.05, 0.13], [eyeX, 0.955, -1.445], dashDark),
     part([0.38, 0.11, 0.01], cluster, face),
@@ -136,7 +169,8 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
     ...[-0.07, 0.07].map((x) => transformGeometry(cylinderXGeometry(0.022, 0.02, panel, 10),
       [x, 0.63, -1.35], [0, Math.PI / 2, 0])),
     part([0.36, 0.13, 0.01], [0.42, 0.72, -1.397], panel),
-    part([0.1, 0.018, 0.012], [0.42, 0.765, -1.392], light)];
+    part([0.1, 0.018, 0.012], [0.42, 0.765, -1.392], light),
+    ...(data.shifter ? GATE_GEARS.map((gear) => gearGlyph(gear, gearDim, dimZ)) : [])];
   for (const x of [-0.68, -0.07, 0.07, 0.68]) {
     dashParts.push(part([x === -0.68 || x === 0.68 ? 0.12 : 0.11, 0.06, 0.01], [x, 0.865, -1.397], face));
     for (const dy of [-0.015, 0, 0.015]) {
@@ -149,6 +183,9 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   addMesh('IndicatorLeftLamp', cockpit, arrow(-1, [0.3, 1, 0.42], litZ), [0.3, 1, 0.42]);
   addMesh('IndicatorRightLamp', cockpit, arrow(1, [0.3, 1, 0.42], litZ), [0.3, 1, 0.42]);
   addMesh('ParkingBrakeLamp', cockpit, parkLamp([1, 0.22, 0.16], litZ), [1, 0.22, 0.16]);
+  if (data.shifter) {
+    for (const gear of GATE_GEARS) addMesh(`GearLamp${gear}`, cockpit, gearGlyph(gear, gearLit, litZ), gearLit);
+  }
 
   // Steering: raked column; the pivot turns about the column axis.
   // Center height/distance keep the eye's 0.35-down sightline on the rim and the dial
@@ -171,13 +208,34 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   addMesh('AcceleratorPedal', cockpit, mergeGeometry([part([0.02, 0.22, 0.02], [0, -0.11, 0], panel),
     part([0.06, 0.13, 0.018], [0, -0.23, 0.01], light), ...ribs(0.045, -0.23, [-0.044, -0.022, 0, 0.022, 0.044])]),
   panel, [eyeX + 0.16, 0.6, -1.62]);
-  if (cuv) {
+  // With data.shifter the sedan gets the same lever beside the gate (x = 0.08), base included.
+  const sedanLeverX = 0.08;
+  if (cuv || data.shifter) {
     // Console hand lever hinged at its rear end; asset-scene raises it while the parking
     // brake is applied. Positive X rotation lifts the grip.
     addMesh('ParkingBrakeLever', cockpit, mergeGeometry([part([0.03, 0.025, 0.22], [0, 0.012, -0.11], dashDark),
       part([0.036, 0.036, 0.08], [0, 0.014, -0.18], panel), part([0.016, 0.012, 0.012], [0, 0.016, -0.225], light)]),
-    dashDark, [0, 0.43, -0.64]);
+    dashDark, [cuv ? 0 : sedanLeverX, 0.43, -0.64]);
   }
+  // Gated shifter (data.shifter): the stick leaves the static cabin for `ShifterPivot`, whose
+  // origin is the P notch on the gate plate top; asset-scene offsets it by shifterOffset().
+  const plateTopY = 0.428 + 0.0075, gateZ = -1.12, notchZ = (row) => gateZ + (row - 1.5) * GATE_ROW_PITCH_M;
+  if (data.shifter) {
+    addMesh('ShifterPivot', cockpit, mergeGeometry([part([0.02, 0.11, 0.02], [0, 0.055, 0], light),
+      part([0.045, 0.055, 0.06], [0, 0.13, 0], dashDark)]), light, [GATE_NOTCH_X, plateTopY, notchZ(0)]);
+  }
+  const gateY = plateTopY + 0.00075, gateDepth = 0.0015;
+  const gate = data.shifter ? [
+    // Dark notch slots from each notch to the channel, the channel slot, and light P R N D glyphs.
+    ...GATE_GEARS.map((_, row) => part([GATE_CHANNEL_X - GATE_NOTCH_X + 0.016, gateDepth, 0.014],
+      [(GATE_NOTCH_X + GATE_CHANNEL_X) / 2, gateY, notchZ(row)], face)),
+    part([0.016, gateDepth, 3 * GATE_ROW_PITCH_M + 0.014], [GATE_CHANNEL_X, gateY, gateZ], face),
+    ...GATE_GEARS.flatMap((gear, row) => glyphParts(part, gear, mark, {
+      center: [GATE_NOTCH_X - 0.03, gateY, notchZ(row)], width: 0.01, height: 0.014, stroke: 0.0022,
+      depth: gateDepth, plane: 'top' })),
+    // The sedan lever base (the CUV's is authored below with its cargo parts).
+    ...(cuv ? [] : [part([0.07, 0.02, 0.09], [sedanLeverX, 0.43, -0.66], dashDark)]),
+  ] : [];
 
   // Static cabin: floor, firewall, console/storage, seats, rear bench, door trims, headliner.
   const floorEnd = cuv ? rearEnd + 0.15 : 1.55;
@@ -195,9 +253,9 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
     transformGeometry(boxGeometry([0.08, 0.08, 0.24], dashDark), [eyeX, wheelCenter[1] - 0.14 * Math.sin(-rake),
       wheelCenter[2] - 0.14 * Math.cos(rake)], [rake, 0, 0]),
     part([0.24, 0.18, 0.77], [0, 0.33, -0.995], dashDark),
-    part([0.14, 0.015, 0.18], [0, 0.428, -1.12], panel),
-    part([0.02, 0.11, 0.02], [0, 0.49, -1.12], light),
-    part([0.045, 0.055, 0.06], [0, 0.565, -1.12], dashDark),
+    part([0.14, 0.015, 0.18], [0, 0.428, gateZ], panel),
+    ...(data.shifter ? gate : [part([0.02, 0.11, 0.02], [0, 0.49, -1.12], light),
+      part([0.045, 0.055, 0.06], [0, 0.565, -1.12], dashDark)]),
     ...[-0.05, 0.05].map((x) => transformGeometry(cylinderXGeometry(0.03, 0.012, face, 10),
       [x, 0.43, -0.93], [0, 0, Math.PI / 2])),
     part([0.22, 0.16, 0.32], [0, 0.5, -0.45], dash),
@@ -206,9 +264,11 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
     ...[-1, 1].map((s) => part([0.34, 0.015, 0.15], [s * 0.38, headliner - 0.01, -1.12], panel)),
     // Sedan: parcel shelf and trunk bulkhead. CUV: open cargo bay under a cover just below
     // the belt that ends at the hatch-glass foot (clear of the exterior tailgate deck),
-    // a boot around the shifter and a base for the parking-brake lever.
+    // a boot around the shifter (left out with data.shifter, whose stick travels the open gate)
+    // and a base for the parking-brake lever.
     ...(cuv ? [part([1.42, 0.02, rearEnd - 0.02 - 0.85], [0, 0.79, (rearEnd - 0.02 + 0.85) / 2], dashDark),
-      part([0.09, 0.03, 0.09], [0, 0.445, -1.12], dashDark), part([0.07, 0.02, 0.09], [0, 0.43, -0.66], dashDark)]
+      ...(data.shifter ? [] : [part([0.09, 0.03, 0.09], [0, 0.445, -1.12], dashDark)]),
+      part([0.07, 0.02, 0.09], [0, 0.43, -0.66], dashDark)]
       : [part([1.42, 0.03, 0.75], [0, 0.95, 1.125], dashDark),
         part([1.42, 0.71, 0.02], [0, floorY + 0.355, 0.76], floorColor)]),
   ];

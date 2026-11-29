@@ -1,7 +1,11 @@
 import { Color, Quaternion, Scene, Vector3, type Object3D } from 'three';
-import type { BodyPose, VehicleTelemetry } from '../contracts';
+import type { BodyPose, Gear, VehicleTelemetry } from '../contracts';
 import type { RenderFrame, SceneAssets } from '../runtime-types';
 import type { SeatOffset } from '../views/head-pose';
+import { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M } from '../vehicle/asset-contract';
+import { GATE_GEARS, shifterOf, type ShifterState } from '../vehicle/shifter';
+
+export { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M };
 
 export const SPEEDOMETER_MAX_KMH = 120;
 const SPEEDOMETER_ZERO_RAD = 120 * Math.PI / 180;
@@ -21,6 +25,21 @@ export function speedometerAngleRad(speedMps: number): number {
 export function indicatorLit(telemetry: VehicleTelemetry, side: 'left' | 'right'): boolean {
   return telemetry.indicator === side &&
     Math.floor(telemetry.simulationTimeS * INDICATOR_FLASH_HZ * 2) % 2 === 0;
+}
+
+/** `ShifterPivot` offset [x, z] from its authored P notch: notch or channel column, row rearward. */
+export function shifterOffset(s: ShifterState): [x: number, z: number] {
+  return [s.seated ? GATE_NOTCH_X : GATE_CHANNEL_X, s.row * GATE_ROW_PITCH_M];
+}
+
+/**
+ * The cluster lights the engaged gear. In the channel nothing is engaged, so the stick's row
+ * blinks at the indicator rate instead.
+ */
+export function gearLampLit(t: VehicleTelemetry, gear: Gear): boolean {
+  const s = shifterOf(t);
+  if (GATE_GEARS[s.row] !== gear) return false;
+  return s.seated || Math.floor(t.simulationTimeS * INDICATOR_FLASH_HZ * 2) % 2 === 0;
 }
 
 /** Brake lamps light once the brake telemetry exceeds this (above pedal noise). */
@@ -53,9 +72,13 @@ function cockpitControls(vehicle: Object3D) {
     leftLit: find('TurnSignalLeftLit'),
     rightLit: find('TurnSignalRightLit'),
     driverSeat: find('DriverSeat'),
+    shifter: find('ShifterPivot'),
+    gearLamps: GATE_GEARS.map((gear) => [gear, find(`GearLamp${gear}`)] as const),
   };
   for (const lamp of [controls.left, controls.right, controls.parking, controls.brakeLit,
-    controls.reverseLit, controls.leftLit, controls.rightLit]) if (lamp) lamp.visible = false;
+    controls.reverseLit, controls.leftLit, controls.rightLit, ...controls.gearLamps.map(([, node]) => node)]) {
+    if (lamp) lamp.visible = false;
+  }
   return controls;
 }
 
@@ -78,6 +101,7 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
   const parentRotation = new Quaternion();
   const controls = cockpitControls(assets.vehicle);
   const authoredSeat = controls.driverSeat?.position.clone() ?? null;
+  const authoredShifter = controls.shifter?.position.clone() ?? null;
   let disposed = false;
 
   function interpolate(node: { position: Vector3; quaternion: Quaternion },
@@ -123,6 +147,14 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
       if (controls.leftLit) controls.leftLit.visible = lamps.left;
       if (controls.rightLit) controls.rightLit.visible = lamps.right;
       controls.lever?.rotation.set(now.parkingBrake ? PARKING_LEVER_RAD : 0, 0, 0);
+      for (const [gear, lamp] of controls.gearLamps) if (lamp) lamp.visible = gearLampLit(now, gear);
+      if (controls.shifter && authoredShifter) {
+        // The pivot moves in its (unrotated) parent frame: +X toward the channel, +Z rearward.
+        const [wasX, wasZ] = shifterOffset(shifterOf(was));
+        const [nowX, nowZ] = shifterOffset(shifterOf(now));
+        controls.shifter.position.set(authoredShifter.x + mix(wasX, nowX), authoredShifter.y,
+          authoredShifter.z + mix(wasZ, nowZ));
+      }
       controls.brake?.rotation.set(PEDAL_TRAVEL_RAD * mix(was.brake, now.brake), 0, 0);
       controls.accelerator?.rotation.set(
         PEDAL_TRAVEL_RAD * mix(was.throttle ?? 0, now.throttle ?? 0), 0, 0);

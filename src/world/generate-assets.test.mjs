@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
-import { DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, buildGlb } from '../../tools/generate-assets.mjs';
+import { DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -253,6 +253,67 @@ describe('phase 5 original GLB generator', () => {
       { encoding: 'utf8' });
     expect(result.status).not.toBe(0);
     expect(existsSync(assetPath(root, 'sedan'))).toBe(false);
+  });
+
+  const shifterNodes = ['ShifterPivot', 'GearLampP', 'GearLampR', 'GearLampN', 'GearLampD', 'ParkingBrakeLever'];
+
+  it.each(['sedan', 'cuv'])('authors the gated shifter, gear lamps and lever for %s only with shifter: true', (id) => {
+    // The gated shifter cockpit (issue #32) awaits developer approval, so it stays opt-in.
+    expect(SHIFTER_DEFAULT).toBe(false);
+    expect(buildGlb(id, { shifter: false })).toEqual(buildGlb(id));
+    const plainNames = readGlbBytes(buildGlb(id)).nodes.map((node) => node.name);
+    for (const name of shifterNodes.slice(0, 5)) expect(plainNames).not.toContain(name);
+    const glb = readGlbBytes(buildGlb(id, { shifter: true }));
+    const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
+    const cockpit = node('Cockpit');
+    for (const name of shifterNodes) {
+      expect(glb.nodes.filter((candidate) => candidate.name === name), name).toHaveLength(1);
+      expect(cockpit.children, name).toContain(glb.nodes.indexOf(node(name)));
+      expect(node(name).mesh, name).toBeTypeOf('number');
+      // asset-scene sets the pivot position and the lever rotation outright.
+      expect(node(name).rotation, name).toBeUndefined();
+      expect(node(name).scale, name).toBeUndefined();
+    }
+    // The pivot rests in the P notch on the console gate plate; the stalk rises above it.
+    const pivot = node('ShifterPivot');
+    expect(pivot.translation[0]).toBeCloseTo(0, 6);
+    expect(pivot.translation[2]).toBeCloseTo(-1.12 - 1.5 * 0.035, 6);
+    const stalk = glb.accessors[glb.meshes[pivot.mesh].primitives[0].attributes.POSITION];
+    expect(stalk.min[1]).toBeGreaterThanOrEqual(-0.001);
+    expect(stalk.max[1]).toBeGreaterThan(0.1);
+    // Lit lamps sit inside the instrument cluster face, in front of it.
+    for (const gear of ['P', 'R', 'N', 'D']) {
+      const lamp = node(`GearLamp${gear}`);
+      const bounds = glb.accessors[glb.meshes[lamp.mesh].primitives[0].attributes.POSITION];
+      const eyeX = node('DriverEye').translation[0];
+      expect(lamp.translation).toEqual([0, 0, 0]);
+      expect(bounds.min[0]).toBeGreaterThan(eyeX - 0.19);
+      expect(bounds.max[0]).toBeLessThan(eyeX + 0.19);
+      expect(bounds.min[1]).toBeGreaterThan(0.885 - 0.055);
+      expect(bounds.max[1]).toBeLessThan(0.885 + 0.055);
+      expect(bounds.min[2]).toBeGreaterThan(-1.395);
+    }
+    if (id === 'sedan') {
+      const lever = node('ParkingBrakeLever');
+      expect(lever.translation[0]).toBeCloseTo(0.08, 6);
+      expect(lever.translation[2]).toBeCloseTo(-0.64, 6);
+    } else {
+      // The CUV lever keeps its place with the option.
+      expect(node('ParkingBrakeLever').translation).toEqual(readGlbBytes(buildGlb(id)).nodes
+        .find((candidate) => candidate.name === 'ParkingBrakeLever').translation);
+    }
+    expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
+  });
+
+  it('accepts the --shifter candidate flag for a selected vehicle', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-shifter-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--shifter', '--vehicle', 'sedan', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(assetPath(root, 'sedan'))).toEqual(Buffer.from(buildGlb('sedan', { shifter: true })));
+    expect(checkAssets(root, ['sedan'], { shifter: true })[0].id).toBe('sedan');
+    expect(() => checkAssets(root, ['sedan'])).toThrow('stale or foreign');
   });
 
   it.each(['sedan', 'cuv'])('keeps the hood below the driver eye for %s', (assetId) => {

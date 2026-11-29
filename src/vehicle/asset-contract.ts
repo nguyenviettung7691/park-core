@@ -72,6 +72,16 @@ export const vehicleViews: Readonly<Record<VehicleId, VehicleViewProfile>> = {
   cuv: cuvCabinView,
 };
 
+/**
+ * Gated shifter geometry (issue #32), shared by the generator art and asset-scene.ts: offsets of
+ * `ShifterPivot` from its authored P notch in the Cockpit frame. Notches sit at x = GATE_NOTCH_X,
+ * the right-hand channel at x = GATE_CHANNEL_X, and row r (P, R, N, D) at z = r * GATE_ROW_PITCH_M
+ * (row 0 is most forward, toward -Z).
+ */
+export const GATE_NOTCH_X = 0;
+export const GATE_CHANNEL_X = 0.03;
+export const GATE_ROW_PITCH_M = 0.035;
+
 export const vehicleNodeNames = [
   'Exterior', 'ParkedGlazing', 'ExteriorGlazing',
   'Body', 'WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DriverEye',

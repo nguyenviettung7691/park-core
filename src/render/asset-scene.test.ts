@@ -3,9 +3,11 @@ import { expect, it, vi } from 'vitest';
 import type { BodyPose, VehicleTelemetry } from '../contracts';
 import type { PhysicsSnapshot, SceneAssets } from '../runtime-types';
 import {
-  INDICATOR_FLASH_HZ, PARKING_LEVER_RAD, PEDAL_TRAVEL_RAD, SPEEDOMETER_MAX_KMH, createAssetScene,
-  exteriorLampState, indicatorLit, speedometerAngleRad,
+  GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M, INDICATOR_FLASH_HZ, PARKING_LEVER_RAD, PEDAL_TRAVEL_RAD,
+  SPEEDOMETER_MAX_KMH, createAssetScene, exteriorLampState, gearLampLit, indicatorLit, shifterOffset,
+  speedometerAngleRad,
 } from './asset-scene';
+import { GATE_GEARS } from '../vehicle/shifter';
 
 const identity: BodyPose = {
   positionM: [0, 0, 0],
@@ -204,4 +206,76 @@ it('places DriverSeat at its authored position plus the seat offset and tolerate
   expect(node('DriverSeat').position.toArray()).toEqual([-0.31, 0.5, -0.6]);
   const bare = createAssetScene(cockpitAssets().assets);
   expect(() => bare.setSeatOffset({ foreAftM: 0.1, heightM: 0.05 })).not.toThrow();
+});
+
+const gearLamps = GATE_GEARS.map((gear) => `GearLamp${gear}`);
+
+function shifterAssets() {
+  const kit = cockpitAssets();
+  const pivot = new Object3D();
+  pivot.name = 'ShifterPivot';
+  pivot.position.set(0.01, 0.43, -1.12);
+  kit.assets.vehicle.add(pivot);
+  for (const name of gearLamps) {
+    const lamp = new Object3D();
+    lamp.name = name;
+    kit.assets.vehicle.add(lamp);
+  }
+  return kit;
+}
+
+it('places ShifterPivot from the shifter state and tolerates its absence', () => {
+  expect([GATE_NOTCH_X, GATE_CHANNEL_X, GATE_ROW_PITCH_M]).toEqual([0, 0.03, 0.035]);
+  expect(shifterOffset({ row: 0, seated: true })).toEqual([GATE_NOTCH_X, 0]);
+  expect(shifterOffset({ row: 2, seated: false })).toEqual([GATE_CHANNEL_X, 2 * GATE_ROW_PITCH_M]);
+  const { assets, node } = shifterAssets();
+  const sceneContent = createAssetScene(assets);
+  const at = () => node('ShifterPivot').position.toArray().map((v) => Number(v.toFixed(9)));
+  const parked = telemetryFrame({ gear: 'P', shifter: { row: 0, seated: true } });
+  sceneContent.apply({ previous: parked, current: parked, alpha: 1 });
+  expect(at()).toEqual([0.01, 0.43, -1.12]);
+  const channelD = telemetryFrame({ gear: 'N', shifter: { row: 3, seated: false } });
+  sceneContent.apply({ previous: channelD, current: channelD, alpha: 1 });
+  expect(at()).toEqual([Number((0.01 + GATE_CHANNEL_X).toFixed(9)), 0.43,
+    Number((-1.12 + 3 * GATE_ROW_PITCH_M).toFixed(9))]);
+  // Without telemetry.shifter the stick sits in the engaged gear's notch.
+  sceneContent.apply({ previous: telemetryFrame({ gear: 'D' }), current: telemetryFrame({ gear: 'D' }), alpha: 1 });
+  expect(at()).toEqual([0.01, 0.43, Number((-1.12 + 3 * GATE_ROW_PITCH_M).toFixed(9))]);
+  const leaving = telemetryFrame({ gear: 'N', shifter: { row: 0, seated: false } });
+  sceneContent.apply({ previous: parked, current: leaving, alpha: 0.5 });
+  expect(at()).toEqual([Number((0.01 + GATE_CHANNEL_X / 2).toFixed(9)), 0.43, -1.12]);
+  const bare = createAssetScene(cockpitAssets().assets);
+  expect(() => bare.apply({ previous: parked, current: leaving, alpha: 0.5 })).not.toThrow();
+});
+
+it('lights the engaged gear lamp and blinks the stick row in transit', () => {
+  const { assets, node } = shifterAssets();
+  const sceneContent = createAssetScene(assets);
+  for (const name of gearLamps) expect(node(name).visible, name).toBe(false);
+  const drive = telemetryFrame({ gear: 'D', shifter: { row: 3, seated: true } });
+  sceneContent.apply({ previous: drive, current: drive, alpha: 1 });
+  expect(gearLamps.filter((name) => node(name).visible)).toEqual(['GearLampD']);
+  for (const simulationTimeS of [0, 0.2, 0.34, 0.5, 0.67]) {
+    const transit = telemetryFrame({ gear: 'N', shifter: { row: 1, seated: false }, simulationTimeS });
+    sceneContent.apply({ previous: drive, current: transit, alpha: 1 });
+    const blink = Math.floor(simulationTimeS * INDICATOR_FLASH_HZ * 2) % 2 === 0;
+    expect(node('GearLampR').visible, String(simulationTimeS)).toBe(blink);
+    expect(gearLampLit(transit.telemetry, 'R')).toBe(blink);
+    for (const name of ['GearLampP', 'GearLampN', 'GearLampD']) expect(node(name).visible, name).toBe(false);
+  }
+  // Legacy telemetry without a shifter lights the engaged gear.
+  expect(gearLampLit(telemetryFrame({ gear: 'R' }).telemetry, 'R')).toBe(true);
+  expect(gearLampLit(telemetryFrame({ gear: 'R' }).telemetry, 'N')).toBe(false);
+});
+
+it('lifts any ParkingBrakeLever', () => {
+  // The sedan candidate (shifter) also authors a console lever; it is driven like the CUV's.
+  const { assets, node } = shifterAssets();
+  const sceneContent = createAssetScene(assets);
+  const applied = telemetryFrame({ vehicleId: 'sedan', parkingBrake: true });
+  sceneContent.apply({ previous: applied, current: applied, alpha: 1 });
+  expect(node('ParkingBrakeLever').rotation.x).toBeCloseTo(PARKING_LEVER_RAD);
+  const released = telemetryFrame({ vehicleId: 'sedan', parkingBrake: false });
+  sceneContent.apply({ previous: applied, current: released, alpha: 1 });
+  expect(node('ParkingBrakeLever').rotation.x).toBe(0);
 });
