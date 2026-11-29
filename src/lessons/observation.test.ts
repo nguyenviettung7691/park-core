@@ -215,6 +215,35 @@ describe('signal moments', () => {
     expect(notDue.records.map((x) => [x.moment, x.side])).toEqual([['reverse', null], ['signal-right', 'right']]);
   });
 
+  it('an indicator switched on during the crossing step is an at-rest signal', () => {
+    const r = run([{ s: 0.5 }, { s: 5, v: 0.5, ind: 'left' }]);
+    expect(r.records.map((x) => [x.moment, x.side])).toEqual([['moving-off', 'left']]);
+    const later = run([{ s: 0.5 }, { s: 1, v: 0.5 }, { s: 5, ind: 'left' }]);
+    expect(later.records.map((x) => x.moment)).toEqual(['moving-off', 'signal-left']);
+  });
+
+  it('a moving signal committing mid-looks does not discard looks for the next reverse', () => {
+    const r = run([
+      { s: 0.2, v: 0.5 }, { s: 1 }, { s: 0.4, ind: 'left' }, { s: 0.2, v: 0, gear: 'R' },
+      ...looks(REAR, LEFT), { s: 2 }, ...looks(RIGHT, BACK), { s: 1, v: -0.5 },
+    ], 3);
+    expect(r.records.map((x) => x.moment)).toEqual(['moving-off', 'signal-left', 'reverse']);
+    expect(r.records[2]!.missed).toEqual([]);
+    expect(r.failures).toEqual([]);
+  });
+
+  it('a moving signal deferred behind a start record keeps its pre-signal mirrors', () => {
+    // steps 1-144 moving with mirrors; indicator on at step 145; rearward start exactly at step 145 + 360.
+    const r = run([
+      { s: 0.2, v: 0.5 }, ...looks(REAR, LEFT), { s: 0.15 }, { s: 0.5, ind: 'left' },
+      { s: 0, v: 0, gear: 'R' }, ...looks(SH_LEFT), { s: 246 / 120 }, { s: 0.5, v: -0.5 },
+    ], 2);
+    expect(r.records.map((x) => x.moment)).toEqual(['moving-off', 'reverse', 'signal-left']);
+    expect(r.records[1]!.atS).toBeCloseTo(505 * DT, 9);
+    expect(r.records[2]!.atS).toBeCloseTo(506 * DT, 9);
+    expect(r.records[2]!.performed).toEqual(['mirror-rear', 'mirror-left', 'shoulder-left']);
+  });
+
   it('cancelled and switched indicators leave no stray records', () => {
     const cancelled = run([{ s: 0.2, v: 0.5 }, { s: 1, ind: 'left' }, { s: 5, ind: 'off' }]);
     expect(cancelled.records.map((x) => x.moment)).toEqual(['moving-off']);
@@ -307,7 +336,7 @@ describe('prompt', () => {
     expect(promptAt(r, 10)).toEqual({ moment: 'reverse', side: null, required: ALL_REVERSE, done: [] });
     // moving rearward: nothing pending; after a short stop the reverse is not due again
     expect(promptAt(r, 11)).toBeNull();
-    expect(promptAt(r, 11.6)).toBeNull();
+    expect(promptAt(r, 12)).toBeNull();
   });
 
   it('a moving signal shows its own moment and ticks mirrors checked before it', () => {
