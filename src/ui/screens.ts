@@ -228,7 +228,7 @@ export function mountScreen(
 
   function renderSummary(summary: AttemptSummary) {
     const outcome = text('p', summary.outcome === 'success' ? vi.recapSuccess
-      : summary.failureReason ? vi[FAILURE_MESSAGES[summary.failureReason]] : vi.outcomeFail);
+      : summary.failureReason ? failureText(summary) : vi.outcomeFail);
     outcome.dataset.recapOutcome = summary.outcome;
     outcome.className = 'lead';
     if (summary.failureReason) {

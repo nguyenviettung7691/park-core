@@ -1549,6 +1549,13 @@ describe('observation recap', () => {
     const failure = [...element.querySelectorAll('dt')].find((node) => node.textContent === messages.historyFailure)!;
     expect(failure.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+  it('names the missed targets in the fail screen headline and gives the observation tip', () => {
+    const element = root();
+    mountScreen(element, { kind: 'fail', summary, historyStatus: 'persistent' }, context, vi.fn());
+    expect(element.querySelector('[data-recap-outcome]')?.textContent)
+      .toBe('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu, Nhìn kính sau');
+    expect(element.querySelector('[data-practice-tip] p')?.textContent).toBe(messages.practiceMissedObservation);
+  });
   it('adds no rows without observations', () => {
     const element = root();
     mountScreen(element, {
