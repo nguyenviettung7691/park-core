@@ -30,6 +30,7 @@ const FAILURE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   tipped: 'failureTipped',
   'speed-envelope': 'failureSpeedEnvelope',
   'wheel-stop-mounted': 'failureWheelStopMounted',
+  'missed-observation': 'failureMissedObservation',
 };
 const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   collision: 'practiceCollision',
@@ -38,6 +39,7 @@ const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   tipped: 'practiceTipped',
   'speed-envelope': 'practiceSpeedEnvelope',
   'wheel-stop-mounted': 'practiceWheelStopMounted',
+  'missed-observation': 'practiceMissedObservation',
 };
 const STEP_LABELS = new Map(
   Object.values(scenarios).flatMap(({ steps }) =>

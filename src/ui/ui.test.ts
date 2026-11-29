@@ -142,7 +142,7 @@ it.each([
   const summary: AttemptSummary = {
     stageId: 1, vehicleId: 'sedan', outcome: 'fail', failureReason, obstacleId,
     elapsedSimulationS: 1, closestSampledClearanceM: null, peakSpeedMps: 0.2,
-    directionChanges: 0, curbTouches: 0, nearMisses: [], acknowledgedStepIds: [], usedAids: [],
+    directionChanges: 0, curbTouches: 0, nearMisses: [], observations: [], acknowledgedStepIds: [], usedAids: [],
   };
   mountScreen(element, {
     kind: 'history-detail', record: { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary },
@@ -166,6 +166,7 @@ it('localizes acknowledged steps and obstacle labels in history details', () => 
     directionChanges: 0,
     curbTouches: 4,
     nearMisses: [],
+    observations: [],
     acknowledgedStepIds: ['survey-space'],
     usedAids: [],
   };
@@ -188,7 +189,7 @@ it('localizes acknowledged steps and obstacle labels in history details', () => 
 const recap: AttemptSummary = {
   stageId: 5, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
   elapsedSimulationS: 40, closestSampledClearanceM: null, peakSpeedMps: 0.4,
-  directionChanges: 2, curbTouches: 3, nearMisses: [], acknowledgedStepIds: [], usedAids: [],
+  directionChanges: 2, curbTouches: 3, nearMisses: [], observations: [], acknowledgedStepIds: [], usedAids: [],
 };
 
 it.each([

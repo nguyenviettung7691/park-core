@@ -17,6 +17,7 @@ const summary: AttemptSummary = {
   directionChanges: 0,
   curbTouches: 0,
   nearMisses: [],
+  observations: [],
   acknowledgedStepIds: [],
   usedAids: [],
 };
@@ -70,8 +71,9 @@ async function seedRecord(factory: IDBFactory, record: unknown): Promise<void> {
 
 afterEach(() => vi.restoreAllMocks());
 
-const { curbTouches: _omitted, nearMisses: _omittedMisses, ...v1Summary } = summary;
-const { nearMisses: _omittedNearMisses, ...preNearMissSummary } = summary;
+const { curbTouches: _omitted, nearMisses: _omittedMisses, observations: _o0, ...v1Summary } = summary;
+const { nearMisses: _omittedNearMisses, observations: _o1, ...preNearMissSummary } = summary;
+const { observations: _o2, ...preObservationSummary } = summary;
 
 describe('completed attempt history', () => {
   it('migrates v1 records to v2 with curbTouches 0 and keeps them listed', async () => {
@@ -82,7 +84,7 @@ describe('completed attempt history', () => {
     const listed = await createStore(factory, ['new']).list();
 
     expect(listed.status).toBe('persistent');
-    expect(listed.records).toEqual([{ ...record, summary: { ...v1Summary, curbTouches: 0, nearMisses: [] } }]);
+    expect(listed.records).toEqual([{ ...record, summary: { ...v1Summary, curbTouches: 0, nearMisses: [], observations: [] } }]);
   });
 
   it('loads a record without nearMisses as an empty list', async () => {
@@ -115,6 +117,53 @@ describe('completed attempt history', () => {
     const listed = await createStore(factory, ['new']).list();
     expect(listed.records.map((r) => r.id)).toEqual(['good']);
     expect(listed.status).toBe('reset-required');
+  });
+
+  it('loads records without observations as []', async () => {
+    for (const legacy of [preNearMissSummary, preObservationSummary]) {
+      const factory = new IDBFactory();
+      await seedRecord(factory, { id: 'old', completedAt: '2026-11-04T10:00:00.000Z', summary: legacy });
+      const listed = await createStore(factory, ['new']).list();
+      expect(listed.status).toBe('persistent');
+      expect(listed.records[0]?.summary.observations).toEqual([]);
+    }
+  });
+
+  it('round-trips observations', async () => {
+    const store = createStore(new IDBFactory(), ['obs']);
+    const observations: AttemptSummary['observations'] = [
+      { moment: 'reverse', atS: 1, side: null, performed: ['mirror-rear'], missed: ['mirror-left', 'mirror-right', 'rear-window'] },
+      { moment: 'moving-off', atS: 2.5, side: 'left', performed: ['mirror-left', 'shoulder-left'], missed: [] },
+    ];
+    await store.append({ ...summary, observations });
+    expect((await store.list()).records[0]?.summary.observations).toEqual(observations);
+  });
+
+  const okObs = { moment: 'moving-off', atS: 1, side: 'left', performed: ['mirror-left'], missed: [] };
+  it.each([
+    ['unknown moment', { ...okObs, moment: 'parking' }],
+    ['unknown target', { ...okObs, performed: ['mirror-up'] }],
+    ['duplicate target', { ...okObs, performed: ['mirror-left', 'mirror-left'] }],
+    ['target in both lists', { ...okObs, missed: ['mirror-left'] }],
+    ['null side on non-reverse', { ...okObs, side: null }],
+    ['side on reverse', { ...okObs, moment: 'reverse', side: 'left' }],
+    ['negative atS', { ...okObs, atS: -1 }],
+  ])('rejects invalid observations: %s', async (_name, bad) => {
+    const factory = new IDBFactory();
+    await seedRecord(factory, { id: 'good', completedAt: '2026-11-04T10:00:00.000Z', summary });
+    await seedRecord(factory, {
+      id: 'bad', completedAt: '2026-11-04T11:00:00.000Z',
+      summary: { ...summary, observations: [bad] },
+    });
+    const listed = await createStore(factory, ['new']).list();
+    expect(listed.records.map((r) => r.id)).toEqual(['good']);
+    expect(listed.status).toBe('reset-required');
+  });
+
+  it('accepts missed-observation failure reason', async () => {
+    const store = createStore(new IDBFactory(), ['miss']);
+    await store.append({ ...summary, outcome: 'fail', failureReason: 'missed-observation' });
+    expect((await store.list()).records[0]?.summary.failureReason).toBe('missed-observation');
   });
 
   it('closes its connection on versionchange so a newer schema is not blocked', async () => {
