@@ -101,9 +101,15 @@ export function updateAttemptTracker(
     ? [...tracker.nearMisses, ...nearMissIds.map((actorId) => ({ actorId, atS: elapsedSimulationS }))]
     : tracker.nearMisses;
 
-  const observations = observationRecord && tracker.observations.length < MAX_OBSERVATION_RECORDS
-    ? [...tracker.observations, observationRecord]
-    : tracker.observations;
+  // At the cap, a reverse record with missed targets (the one that fails the attempt) replaces
+  // the last stored record so the summary's last reverse is always the failing one.
+  const observations = !observationRecord
+    ? tracker.observations
+    : tracker.observations.length < MAX_OBSERVATION_RECORDS
+      ? [...tracker.observations, observationRecord]
+      : observationRecord.moment === 'reverse' && observationRecord.missed.length
+        ? [...tracker.observations.slice(0, -1), observationRecord]
+        : tracker.observations;
 
   return {
     ...tracker,

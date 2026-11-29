@@ -211,4 +211,21 @@ describe('attempt tracking', () => {
     expect(summary.observations).toHaveLength(32);
     expect(summary.observations).toEqual(records.slice(0, 32));
   });
+
+  it('keeps the failing reverse record when the cap is full', () => {
+    let tracker = createAttemptTracker(3, 'sedan');
+    for (let i = 0; i < MAX_OBSERVATION_RECORDS; i += 1) {
+      const record: ObservationRecord = {
+        moment: 'reverse', atS: i, side: null, performed: ['mirror-rear'], missed: [],
+      };
+      tracker = updateAttemptTracker(tracker, telemetry(), null, [], [], runtime(), 0.1, false, [], record);
+    }
+    const failing: ObservationRecord = {
+      moment: 'reverse', atS: 99, side: null, performed: [], missed: ['rear-window'],
+    };
+    tracker = updateAttemptTracker(tracker, telemetry(), null, [], [], runtime(), 0.1, false, [], failing);
+    const summary = finishAttempt(tracker, { outcome: 'success' });
+    expect(summary.observations).toHaveLength(MAX_OBSERVATION_RECORDS);
+    expect(summary.observations.at(-1)).toEqual(failing);
+  });
 });

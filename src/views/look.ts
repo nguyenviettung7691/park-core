@@ -18,6 +18,8 @@ export interface LookStepInput {
   readonly glance: Glance | null;
   /** While true the pose eases to 0/0 and wins over mouse/stick input. Pass it as a one-shot. */
   readonly recenter: boolean;
+  /** Stage held side glances through the mirrors. Defaults to true; false goes straight to the shoulder (chase view). */
+  readonly staged?: boolean;
 }
 
 const DEG = Math.PI / 180;
@@ -84,7 +86,8 @@ export function createLookController(mirrors?: MirrorLookPoses): {
   let heldGlance: Glance | null = null;
   let heldS = 0;
 
-  function glanceTarget(glance: Glance): LookPose {
+  function glanceTarget(glance: Glance, staged: boolean): LookPose {
+    if (!staged) return GLANCE_TARGETS[glance];
     if (mirrors && glance === 'left') return heldS < GLANCE_MIRROR_STAGE_S ? mirrors.left : GLANCE_TARGETS.left;
     if (mirrors && glance === 'right') {
       if (heldS < GLANCE_MIRROR_STAGE_S) return mirrors.rear;
@@ -134,7 +137,7 @@ export function createLookController(mirrors?: MirrorLookPoses): {
         return;
       }
 
-      const target = glance !== null ? glanceTarget(glance) : { yawRad: freeYaw, pitchRad: freePitch };
+      const target = glance !== null ? glanceTarget(glance, input.staged ?? true) : { yawRad: freeYaw, pitchRad: freePitch };
       [yaw, yawVel] = spring(yaw, yawVel, target.yawRad, dtS);
       [pitch, pitchVel] = spring(pitch, pitchVel, target.pitchRad, dtS);
 

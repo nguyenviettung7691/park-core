@@ -201,4 +201,15 @@ describe('staged glances', () => {
     run(b, { glance: 'back' }, 300);
     expect(a.pose()).toEqual(b.pose());
   });
+
+  it('unstaged glances (chase view) go straight to the shoulder', () => {
+    const c = createLookController(mirrors);
+    run(c, { glance: 'right', staged: false }, 30);
+    expect(c.pose().yawRad).toBeLessThan(0);
+    run(c, { glance: 'right', staged: false }, 150);
+    near(c, -110 * DEG, 0);
+    run(c, {}, 240);
+    run(c, { glance: 'left', staged: false }, 180);
+    near(c, 110 * DEG, 0);
+  });
 });

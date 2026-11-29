@@ -143,6 +143,22 @@ body {
     'lesson . .' 'checklist . .' '. . .' 'front . .' 'rear . .' 'telemetry driving-controls .';
 }
 
+/* A hidden checklist leaves no empty grid row (and no extra gap) behind. */
+#hud:has(#observation-checklist[hidden]) {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'lesson . .'
+    '. . .'
+    'front . rear'
+    'telemetry status driving-controls';
+}
+
+#hud[data-overhead='true']:has(#observation-checklist[hidden]) {
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas:
+    'lesson . .' '. . .' 'front . .' 'rear . .' 'telemetry driving-controls .';
+}
+
 #hud[data-overhead='true'] #status-message {
   position: absolute;
   left: 16px;
@@ -247,6 +263,12 @@ meter::-webkit-meter-optimum-value {
     grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto auto;
     grid-template-areas:
       'lesson' 'checklist' '.' 'status' 'front' 'rear' 'telemetry' 'driving-controls';
+  }
+  #hud:has(#observation-checklist[hidden]),
+  #hud[data-overhead='true']:has(#observation-checklist[hidden]) {
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto auto;
+    grid-template-areas:
+      'lesson' '.' 'status' 'front' 'rear' 'telemetry' 'driving-controls';
   }
   #hud[data-overhead='true'] { padding-bottom: calc(var(--overhead-inset-size, 320px) + 32px); }
   #hud[data-overhead='true'] #status-message { position: static; }
@@ -583,6 +605,12 @@ input {
   font-size: 0.9rem;
   color: var(--color-accent-light);
   margin-bottom: 8px;
+}
+
+.screen > details h3 {
+  font-size: 0.9rem;
+  color: var(--color-accent-light);
+  margin: 16px 0 8px;
 }
 
 .screen > details {

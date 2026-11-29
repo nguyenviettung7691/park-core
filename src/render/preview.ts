@@ -468,6 +468,7 @@ export function createPreview(
           look.step({
             mouseDx, mouseDy, stickX: lookInput.stickX, stickY: lookInput.stickY,
             glance: lookInput.glance, recenter: recenterPending,
+            staged: currentSettings.cameraMode === 'driver',
           }, 1 / 120);
           lookCurrent = look.pose();
           mouseDx = 0;

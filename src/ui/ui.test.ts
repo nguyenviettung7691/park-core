@@ -1495,7 +1495,7 @@ describe('observation checklist', () => {
     const r = checklist((hud) => hud.updateObservation(prompt, 'full'));
     expect(r).toEqual({
       hidden: false, role: 'status', live: 'polite', previous: 'lesson-strip',
-      text: 'Quan sát trước khi lùi: ✓ Gương chiếu hậu · ✓ Gương trái · Ngoái vai trái',
+      text: 'Quan sát trước khi lùi: ✓ Gương chiếu hậu trong · ✓ Gương trái · Ngoái qua vai trái',
     });
   });
   it('shows only the short line under reduced guidance', () => {
@@ -1517,7 +1517,7 @@ describe('observation recap', () => {
   const summary: AttemptSummary = {
     ...recap, outcome: 'fail', failureReason: 'missed-observation',
     observations: [
-      { moment: 'moving-off', atS: 1, side: null, performed: ['mirror-rear', 'shoulder-left'], missed: [] },
+      { moment: 'moving-off', atS: 1, side: 'left', performed: ['mirror-rear', 'shoulder-left'], missed: [] },
       { moment: 'reverse', atS: 5, side: null, performed: ['mirror-rear'], missed: ['rear-window'] },
       { moment: 'reverse', atS: 9, side: null, performed: ['mirror-left'], missed: ['rear-window', 'mirror-rear'] },
       { moment: 'signal-right', atS: 12, side: 'right', performed: ['mirror-right'], missed: [] },
@@ -1530,11 +1530,11 @@ describe('observation recap', () => {
       status: 'persistent', resetRequested: false,
     }, context, vi.fn());
     const text = element.textContent!;
-    expect(text).toContain('Xuất phát✓ Gương chiếu hậu · ✓ Ngoái vai trái');
-    expect(text).toContain('Lùi xe lần 1✓ Gương chiếu hậu · ✗ Nhìn kính sau');
-    expect(text).toContain('Lùi xe lần 2✗ Gương chiếu hậu · ✓ Gương trái · ✗ Nhìn kính sau');
+    expect(text).toContain('Xuất phát✓ Gương chiếu hậu trong · ✓ Ngoái qua vai trái');
+    expect(text).toContain('Lùi xe lần 1✓ Gương chiếu hậu trong · ✗ Nhìn kính sau');
+    expect(text).toContain('Lùi xe lần 2✗ Gương chiếu hậu trong · ✓ Gương trái · ✗ Nhìn kính sau');
     expect(text).toContain('Xi-nhan phải✓ Gương phải');
-    expect(text).toContain('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu, Nhìn kính sau');
+    expect(text).toContain('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu trong, Nhìn kính sau');
   });
   it('puts the Quan sát heading before the first observation row', () => {
     const element = root();
@@ -1553,7 +1553,7 @@ describe('observation recap', () => {
     const element = root();
     mountScreen(element, { kind: 'fail', summary, historyStatus: 'persistent' }, context, vi.fn());
     expect(element.querySelector('[data-recap-outcome]')?.textContent)
-      .toBe('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu, Nhìn kính sau');
+      .toBe('Không quan sát đủ trước khi lùi xe: Gương chiếu hậu trong, Nhìn kính sau');
     expect(element.querySelector('[data-practice-tip] p')?.textContent).toBe(messages.practiceMissedObservation);
   });
   it('adds no rows without observations', () => {

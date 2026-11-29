@@ -1538,7 +1538,7 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
     moment: 'reverse', side: null, required: ['mirror-rear', 'shoulder-left'], done: ['mirror-rear'],
   });
   expect(checklist().hidden).toBe(false);
-  expect(checklist().textContent).toBe('Quan sát trước khi lùi: ✓ Gương chiếu hậu · Ngoái vai trái');
+  expect(checklist().textContent).toBe('Quan sát trước khi lùi: ✓ Gương chiếu hậu trong · Ngoái qua vai trái');
   old.onObservationPrompt!(null);
   expect(checklist().hidden).toBe(true);
   old.onObservationPrompt!({
