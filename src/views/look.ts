@@ -61,6 +61,12 @@ function clampPitch(pitch: number): number {
 /**
  * Fixed-step look controller. The free pose (mouse/stick) is frozen while a glance is held,
  * and the displayed pose follows its target with a critically damped spring.
+ *
+ * With `mirrors` (the vehicle's mirror look poses), held side glances are staged so they cover
+ * the mirror checks: look-left holds the left mirror for GLANCE_MIRROR_STAGE_S, then turns to
+ * the left shoulder; look-right holds the rear-view mirror, then the right mirror (each for
+ * GLANCE_MIRROR_STAGE_S), then turns to the right shoulder. Look-back is never staged. Without
+ * `mirrors`, every glance goes straight to its shoulder / rear-window pose.
  */
 export function createLookController(mirrors?: MirrorLookPoses): {
   step(input: LookStepInput, dtS: number): void;

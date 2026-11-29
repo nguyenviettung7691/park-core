@@ -10,7 +10,7 @@ import { createInputController } from '../input/controller';
 import { advanceLesson } from '../lessons/checkpoints';
 import { createAttemptTracker, finishAttempt, updateAttemptTracker } from '../lessons/attempt';
 import { curbTouchBegan } from '../lessons/edge-warnings';
-import { updateFailure } from '../lessons/failure';
+import { updateFailure, type FailureEvent } from '../lessons/failure';
 import { updateParking } from '../lessons/parking';
 import {
   createObservationState, stepObservation, type ObservationPrompt, type ObservationState,
@@ -520,22 +520,26 @@ export function createPreview(
               1 / 120,
             );
             speedEnvelopeDwellS = failure.speedEnvelopeDwellS;
-            if (failure.event) {
+            const tracker = attemptTracker;
+            const runtime = lessonRuntime;
+            /** Records this step into the attempt and ends it as a fail. */
+            const failAttempt = (event: FailureEvent, observationRecord: ObservationRecord | null) => {
               attemptTracker = updateAttemptTracker(
-                attemptTracker,
+                tracker,
                 current.telemetry,
                 sample,
                 actions,
                 activeAids(currentSettings),
-                lessonRuntime,
+                runtime,
                 1 / 120,
                 curbBegan,
                 actorStep.nearMissIds,
+                observationRecord,
               );
-              completeAttempt(finishAttempt(attemptTracker, {
-                outcome: 'fail',
-                failure: failure.event,
-              }));
+              completeAttempt(finishAttempt(attemptTracker, { outcome: 'fail', failure: event }));
+            };
+            if (failure.event) {
+              failAttempt(failure.event, null);
               return;
             }
 
@@ -557,22 +561,7 @@ export function createPreview(
               observation = checked.state;
               observationRecord = checked.record;
               if (checked.failure) {
-                attemptTracker = updateAttemptTracker(
-                  attemptTracker,
-                  current.telemetry,
-                  sample,
-                  actions,
-                  activeAids(currentSettings),
-                  lessonRuntime,
-                  1 / 120,
-                  curbBegan,
-                  actorStep.nearMissIds,
-                  observationRecord,
-                );
-                completeAttempt(finishAttempt(attemptTracker, {
-                  outcome: 'fail',
-                  failure: checked.failure,
-                }));
+                failAttempt(checked.failure, observationRecord);
                 return;
               }
               promptChanged = checked.promptChanged;
