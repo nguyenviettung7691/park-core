@@ -7,6 +7,7 @@ import { scenarios } from '../../src/lessons/scenarios';
 import { profiles } from '../../src/vehicle/profiles';
 import { rearAxleCenter } from '../../src/vehicle/geometry';
 import { wheelStops, wheelStopTouchingPose } from '../../src/test/wheel-stop-pose';
+import { vi } from '../../src/messages';
 
 // 90 s plus 20 s for yielding to scripted actors (the driver brakes while any is active).
 export const STAGE_DRIVE_DEADLINE_MS = 110_000;
@@ -34,6 +35,37 @@ const ROUTE_RADIUS_M = 5;
 const ROUTE_SPACING_M = 0.04;
 const LOOKAHEAD_SAMPLES = 30;
 const STEERING_DEAD_ZONE = 0.02;
+const PAD_BUTTON_COUNT = 16;
+
+// Look buttons bound in calibration's optional look steps; 0, 4, 5, 6 and 7 are taken.
+export const LOOK_LEFT_BUTTON = 14;
+export const LOOK_RIGHT_BUTTON = 15;
+export const LOOK_BACK_BUTTON = 13;
+const LOOK_BUTTONS = [LOOK_LEFT_BUTTON, LOOK_RIGHT_BUTTON, LOOK_BACK_BUTTON] as const;
+
+/**
+ * Pre-reverse observation (issue #24): the rear window, then left mirror and shoulder, then the
+ * rear-view and right mirrors and right shoulder (src/views/look.ts stages each mirror for 0.8 s).
+ * Holds are simulation seconds, so the ~6.1 s sequence keeps the oldest look inside the 8 s
+ * window even when the fixed-step clock falls behind wall time.
+ */
+export const OBSERVATION_LOOKS: readonly { readonly button: number; readonly holdS: number }[] = [
+  { button: LOOK_BACK_BUTTON, holdS: 1.0 },
+  { button: LOOK_LEFT_BUTTON, holdS: 1.6 },
+  { button: LOOK_RIGHT_BUTTON, holdS: 2.6 },
+];
+export const OBSERVATION_RELEASE_S = 0.3;
+/** At rest this long while yielding to actors and the next reverse may be due again (rule: 1.5 s). */
+const ACTOR_WAIT_OBSERVE_S = 1.0;
+const ACTOR_WAIT_REST_MPS = 0.1;
+
+export interface PollInput {
+  readonly steering: number;
+  readonly throttle: number;
+  readonly brake: number;
+  /** Extra pad buttons set for this poll (index -> value); omitted buttons keep their value. */
+  readonly buttons?: Readonly<Record<number, number>>;
+}
 
 interface PadState { axes: number[]; buttons: { value: number; pressed: boolean; touched: boolean }[] }
 
@@ -56,16 +88,16 @@ declare global {
   interface Window {
     lessonPad: PadState & { id: string; index: number; connected: boolean; mapping: string; timestamp: number };
     parkObs: {
-      poll(input: { steering: number; throttle: number; brake: number }): Promise<ObservationSnapshot>;
+      poll(input: PollInput): Promise<ObservationSnapshot>;
     };
   }
 }
 
 export async function installObservationAndPad(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+  await page.addInitScript((buttonCount) => {
     window.lessonPad = {
       id: 'Lesson journey wheel', index: 0, connected: true, mapping: 'standard', timestamp: 0,
-      axes: [0], buttons: Array.from({ length: 8 }, () => ({ value: 0, pressed: false, touched: false })),
+      axes: [0], buttons: Array.from({ length: buttonCount }, () => ({ value: 0, pressed: false, touched: false })),
     };
     Object.defineProperty(navigator, 'getGamepads', { value: () => [window.lessonPad] });
 
@@ -114,7 +146,7 @@ export async function installObservationAndPad(page: Page): Promise<void> {
     });
 
     window.parkObs = {
-      async poll({ steering, throttle, brake }) {
+      async poll({ steering, throttle, brake, buttons }) {
         const pad = window.lessonPad;
         const set = (index: number, value: number) => {
           pad.buttons[index] = { value, pressed: value > 0.5, touched: value > 0 };
@@ -122,6 +154,7 @@ export async function installObservationAndPad(page: Page): Promise<void> {
         pad.axes[0] = steering;
         set(7, throttle);
         set(6, brake);
+        for (const [index, value] of Object.entries(buttons ?? {})) set(Number(index), value);
         await new Promise<void>((resolve) => {
           waiter = resolve;
           setTimeout(resolve, 150);
@@ -135,7 +168,7 @@ export async function installObservationAndPad(page: Page): Promise<void> {
         };
       },
     };
-  });
+  }, PAD_BUTTON_COUNT);
 }
 
 export async function setPad(page: Page, steering: number, throttle: number, brake: number): Promise<void> {
@@ -177,6 +210,23 @@ async function setAxis(page: Page, value: number) {
   await page.evaluate((value) => { window.lessonPad.axes[0] = value; }, value);
 }
 
+// Optional look steps after the drive steps (src/ui/calibration.ts LOOK_BUTTON_STEPS, then the
+// manual-only stick step): bind the three glances, skip recenter and the stick.
+const LOOK_CALIBRATION_STEPS: readonly { prompt: string; button: number | null }[] = [
+  { prompt: vi.lookLeftStep, button: LOOK_LEFT_BUTTON },
+  { prompt: vi.lookRightStep, button: LOOK_RIGHT_BUTTON },
+  { prompt: vi.lookBackStep, button: LOOK_BACK_BUTTON },
+  { prompt: vi.recenterStep, button: null },
+  { prompt: vi.lookStickHorizontal, button: null },
+];
+
+/** Lets the calibration screen's animation-frame poll see the current pad state. */
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
 export async function calibrateThroughUi(page: Page): Promise<void> {
   await selectGamepadDevice(page);
   await page.getByRole('button', { name: 'Hiệu chuẩn thiết bị', exact: true }).click();
@@ -192,9 +242,36 @@ export async function calibrateThroughUi(page: Page): Promise<void> {
     await expect(progress).toContainText(`${index + 1} / ${CALIBRATION_STEPS.length}`, { timeout: 5000 });
   }
   await releasePad(page);
+  const instruction = dialog.locator('[data-calibration-step]');
+  const skip = dialog.locator('[data-look-skip]');
+  for (const step of LOOK_CALIBRATION_STEPS) {
+    await expect(instruction).toHaveText(step.prompt, { timeout: 5000 });
+    if (step.button === null) {
+      await skip.click();
+    } else {
+      // A look press is only taken once every button has been seen at rest.
+      await nextFrames(page);
+      await setButton(page, step.button, 1);
+      await expect(instruction).not.toHaveText(step.prompt, { timeout: 5000 });
+      await setButton(page, step.button, 0);
+      await nextFrames(page);
+    }
+  }
+  await expect(instruction).toHaveText(vi.lookSetupComplete, { timeout: 5000 });
   const save = page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true });
   await expect(save).toBeEnabled({ timeout: 5000 });
   await save.click();
+  const saved = await page.evaluate(() => localStorage.getItem('park-core.calibration.v1'));
+  const record = JSON.parse(saved ?? 'null') as { entries?: Record<string, unknown>[] } | null;
+  expect(record?.entries).toHaveLength(1);
+  const calibrations = record?.entries ?? [];
+  expect(calibrations[0]).toMatchObject({
+    lookLeftButton: LOOK_LEFT_BUTTON, lookRightButton: LOOK_RIGHT_BUTTON, lookBackButton: LOOK_BACK_BUTTON,
+  });
+  for (const calibration of calibrations) {
+    expect(calibration).not.toHaveProperty('recenterButton');
+    expect(calibration).not.toHaveProperty('lookStick');
+  }
 }
 
 export async function releasePad(page: Page): Promise<void> {
@@ -281,6 +358,54 @@ function describe(stageId: StageId, vehicleId: VehicleId, phase: string, snap: O
     ` actors=${snap.actorsActive} age=${snap.telemetryAgeMs?.toFixed(0) ?? 'n/a'}ms ${extra}`;
 }
 
+type Poll = (input: PollInput) => Promise<ObservationSnapshot>;
+
+const pollPage = (page: Page): Poll => (input) => page.evaluate((value) => window.parkObs.poll(value), input);
+
+function lookButtons(held: number | null): Record<number, number> {
+  return Object.fromEntries(LOOK_BUTTONS.map((button) => [button, button === held ? 1 : 0]));
+}
+
+/**
+ * Performs the pre-reverse observation with the calibrated look buttons while holding the brake
+ * (OBSERVATION_LOOKS). Each hold and release is timed in simulation seconds. Stops early, with
+ * the look buttons released, once the attempt has an outcome or the session is no longer live.
+ */
+export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<void> {
+  const brake = { steering: 0, throttle: 0, brake: 1 };
+  const hold = async (button: number | null, durationS: number): Promise<boolean> => {
+    const input = { ...brake, buttons: lookButtons(button) };
+    const startedAt = Date.now();
+    let fromS: number | null = null;
+    for (;;) {
+      const snap = await poll(input);
+      if (snap.outcome || snap.closed || snap.paused || !snap.session) return false;
+      const nowS = snap.telemetry?.simulationTimeS ?? null;
+      if (nowS !== null) {
+        fromS ??= nowS;
+        if (nowS - fromS >= durationS - 1e-6) return true;
+      }
+      // The simulation must advance: allow four times the hold in wall time before giving up.
+      if (Date.now() - startedAt > durationS * 4000 + STALE_MS) {
+        throw new Error(`simulation did not advance ${durationS}s while observing (simT=${nowS ?? 'none'})`);
+      }
+    }
+  };
+  try {
+    for (const look of OBSERVATION_LOOKS) {
+      if (!await hold(look.button, look.holdS)) return;
+      if (!await hold(null, OBSERVATION_RELEASE_S)) return;
+    }
+  } finally {
+    await poll({ ...brake, buttons: lookButtons(null) }).catch(() => undefined);
+  }
+}
+
+export interface DriveOptions {
+  /** Reverse without the observation checks; a failed attempt is then returned instead of thrown. */
+  readonly skipObservation?: boolean;
+}
+
 export interface DriveResult {
   readonly summary: AttemptSummary; readonly wallMs: number; readonly simulationS: number; readonly finalPositionM: Vec3Data | null;
 }
@@ -290,6 +415,7 @@ export async function driveLesson(
   page: Page, stageId: StageId, vehicleId: VehicleId,
   log: (line: string) => void = () => undefined,
   operationTimeoutMs = BROWSER_OPERATION_TIMEOUT_MS,
+  options: DriveOptions = {},
 ): Promise<DriveResult> {
   const profile = profiles[vehicleId];
   const scenario = scenarios[stageId];
@@ -300,9 +426,10 @@ export async function driveLesson(
   const started = Date.now();
   let phase: 'prepare' | 'drive' | 'stop' | 'secure' = 'prepare';
   let near = 0;
-  let input = { steering: 0, throttle: 0, brake: 1 };
+  let input: PollInput = { steering: 0, throttle: 0, brake: 1 };
   let lastKeyAt = 0;
   let stoppedSinceSimS: number | null = null;
+  let actorRestSinceSimS: number | null = null;
   let lastLogAt = 0;
   let firstSimS: number | null = null;
   let lastKnown = `stage=${stageId} vehicle=${vehicleId} phase=prepare telemetry=none (no observation yet)`;
@@ -320,15 +447,28 @@ export async function driveLesson(
     await bounded(page.keyboard.press(code), `keyboard ${code}`);
   };
 
+  const poll = pollPage(page);
+  const observeBounded = async () => {
+    if (options.skipObservation) return;
+    await observe(page, async (lookInput) => {
+      const snap = await bounded(poll(lookInput), 'observation poll');
+      lastKnown = describe(stageId, vehicleId, `${phase}/observe`, snap);
+      if (Date.now() - started > STAGE_DRIVE_DEADLINE_MS) {
+        throw new Error(`${STAGE_DRIVE_DEADLINE_MS / 1000}s drive deadline exceeded: ${lastKnown}`);
+      }
+      return snap;
+    });
+  };
+
   for (;;) {
     const now = Date.now();
-    const snap = await bounded(page.evaluate((value) => window.parkObs.poll(value), input), 'observation poll');
+    const snap = await bounded(poll(input), 'observation poll');
     const where = (extra = '') => describe(stageId, vehicleId, phase, snap, extra);
     lastKnown = where();
     if (now - started > STAGE_DRIVE_DEADLINE_MS) throw new Error(`${STAGE_DRIVE_DEADLINE_MS / 1000}s drive deadline exceeded: ${where()}`);
     if (snap.outcome) {
-      if (snap.outcome.outcome === 'success') {
-        await releasePad(page);
+      if (snap.outcome.outcome === 'success' || options.skipObservation) {
+        await bounded(releasePad(page), 'pad release');
         return { summary: snap.outcome, wallMs: Date.now() - started,
           simulationS: (snap.telemetry?.simulationTimeS ?? 0) - (firstSimS ?? 0),
           finalPositionM: snap.telemetry?.pose.positionM ?? null };
@@ -368,7 +508,10 @@ export async function driveLesson(
       else if (snap.lesson.stepIndex >= lastStep - 1 && speed < 0.05) {
         if (tel.gear !== gear) await press(gearKey, now);
         else if (tel.parkingBrake) await press('Space', now);
-        else if (snap.lesson.stepIndex === lastStep) phase = 'drive';
+        else if (snap.lesson.stepIndex === lastStep) {
+          await observeBounded();
+          phase = 'drive';
+        }
       }
       continue;
     }
@@ -387,7 +530,18 @@ export async function driveLesson(
     if (phase === 'drive' && snap.actorsActive > 0) {
       // Yield to scripted actors: wait on the brake until every one has gone.
       input = { steering: 0, throttle: 0, brake: 1 };
+      if (speed < ACTOR_WAIT_REST_MPS) actorRestSinceSimS ??= tel.simulationTimeS;
+      else actorRestSinceSimS = null;
       continue;
+    }
+    if (phase === 'drive' && actorRestSinceSimS !== null) {
+      // A long enough stop makes the next reverse a new one: look again before moving off.
+      const restedS = tel.simulationTimeS - actorRestSinceSimS;
+      actorRestSinceSimS = null;
+      if (restedS >= ACTOR_WAIT_OBSERVE_S) {
+        await observeBounded();
+        continue;
+      }
     }
     if (phase === 'drive') {
       if (near >= route.length - 3) phase = 'stop';
