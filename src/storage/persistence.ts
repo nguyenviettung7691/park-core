@@ -80,6 +80,7 @@ function validateSettings(value: unknown): SettingsSaveV1 | null {
   if (!isObject(value) || value.version !== 1 ||
       !isFiniteInRange(value.volume, 0, 1) ||
       typeof value.muted !== 'boolean' ||
+      (value.drivingVolume !== undefined && !isFiniteInRange(value.drivingVolume, 0, 1)) ||
       typeof value.driverFovDeg !== 'number' || !Number.isInteger(value.driverFovDeg) ||
       value.driverFovDeg < 50 || value.driverFovDeg > 80 ||
       (value.cameraMode !== 'driver' && value.cameraMode !== 'chase') ||
@@ -92,6 +93,7 @@ function validateSettings(value: unknown): SettingsSaveV1 | null {
     version: 1,
     volume: value.volume,
     muted: value.muted,
+    ...(value.drivingVolume !== undefined ? { drivingVolume: value.drivingVolume } : {}),
     driverFovDeg: value.driverFovDeg,
     cameraMode: value.cameraMode,
     overhead: value.overhead,

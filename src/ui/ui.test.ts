@@ -595,6 +595,18 @@ it('keeps moved settings labeled and preserves edits across view and audio tabs'
     settings: { ...context.settings, cameraMode: 'chase', overhead: true, trajectory: true,
       driverFovDeg: 75, volume: 0.25, muted: true },
   });
+
+  const driving = element.querySelector<HTMLInputElement>('#driving-volume')!;
+  expect(driving.valueAsNumber).toBe(0.6);
+  expect(element.querySelector('label[for="driving-volume"]')?.textContent)
+    .toBe(messages.drivingSoundsVolume);
+  driving.value = '0.3';
+  driving.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({
+    type: 'update-settings',
+    settings: { ...context.settings, cameraMode: 'chase', overhead: true, trajectory: true,
+      driverFovDeg: 75, volume: 0.25, muted: true, drivingVolume: 0.3 },
+  });
   unmountAudio.dispose();
   expect(element.children.length).toBe(0);
 });

@@ -280,7 +280,7 @@ test('keeps front and rear distance labels visible while warnings are muted', as
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toBeVisible();
   await openSettings(page, 'audio');
-  await page.getByLabel('Tắt âm thanh cảnh báo', { exact: true }).check();
+  await page.getByLabel('Tắt toàn bộ âm thanh', { exact: true }).check();
   await expect(page.locator('#mute-audio')).toBeChecked();
   await closeSettings(page);
   await page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true }).click();

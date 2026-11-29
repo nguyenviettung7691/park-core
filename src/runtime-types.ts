@@ -92,6 +92,8 @@ export interface SettingsSaveV1 extends GraphicsSettings {
   readonly version: 1;
   readonly volume: number;
   readonly muted: boolean;
+  /** Driving sounds level (0-1) under the master volume; absent means the default (0.6). */
+  readonly drivingVolume?: number;
   readonly driverFovDeg: number;
   readonly cameraMode: CameraMode;
   readonly overhead: boolean;
