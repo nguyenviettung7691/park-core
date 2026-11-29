@@ -187,7 +187,12 @@ triggers. "At rest" = `|signedSpeed| ≤ 0.2 m/s`.
   moment with a moving car, `windowStart = max(indicatorOn − 8 s,
   previous commit)` so mirrors checked just before signalling count
   (mirror–signal–manoeuvre). Using the previous commit as a floor means each
-  manoeuvre needs fresh looks.
+  manoeuvre needs fresh looks. Only commits made at a motion start (move-off,
+  reverse, at-rest signal) raise the floor; a moving signal's timed commit
+  does not, so it never discards looks made for the next reverse. A moving
+  signal's own floor is the floor as it stood when its indicator went on.
+  A signal counts as moving only if the car was above 0.2 m/s on the step
+  before the indicator went on (ruling during implementation).
 - The coach prompt (below) opens when the moment becomes **pending**: R is
   selected, an indicator goes on, or the car is at rest before the first
   start. A pending reverse is shown while the car is in R and a new reverse
