@@ -1507,7 +1507,10 @@ describe('preview look and seat wiring', () => {
     expect(p.resume()).toBe(true);
     f.frame(20);
     gamepad.pad.buttons[3] = { value: 1, pressed: true, touched: true };
-    for (let i = 1; i <= 60; i++) f.frame(20 + i * 1000 / 60);
+    // A held left glance stages the left mirror first, then settles at the shoulder.
+    for (let i = 1; i <= 48; i++) f.frame(20 + i * 1000 / 60);
+    expect(driverYaw(f)).toBeLessThan(90 * DEG);
+    for (let i = 49; i <= 96; i++) f.frame(20 + i * 1000 / 60);
     expect(driverYaw(f)).toBeCloseTo(110 * DEG, 1);
 
     f.key('Escape');
@@ -1617,6 +1620,211 @@ describe('preview look and seat wiring', () => {
     const leftAfter = mirrorCalls().filter(([, camera]) =>
       camera.name === 'mirror-left-camera').at(-1)![1].position;
     expect(leftAfter.distanceTo(leftBefore)).toBeGreaterThan(0.01);
+    p.dispose();
+  });
+});
+
+describe('preview observation checks', () => {
+  type Settings = PrototypeOptions['settings'];
+  const LOOK_LEFT = 1;
+  const LOOK_RIGHT = 2;
+  const LOOK_BACK = 3;
+  const STEP_MS = 1000 / 120;
+
+  function startStage(
+    f: ReturnType<typeof fixture>, stageId: 2 | 3, config: PrototypeOptions = options(),
+  ) {
+    const scenario = scenarios[stageId]!;
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...config, environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    return p;
+  }
+  /** Keyboard: brake, select R and release the parking brake at rest; the car then creeps back. */
+  function selectReverse(f: ReturnType<typeof fixture>, t: number) {
+    f.key('KeyS'); f.key('Digit2'); f.key('Space');
+    f.frame(t);
+    f.key('KeyS', 'keyup');
+  }
+  function runUntilOutcome(f: ReturnType<typeof fixture>, from: number, steps: number) {
+    let t = from;
+    for (let i = 0; i < steps && !f.events.onAttemptOutcome.mock.calls.length; i++) f.frame(t += STEP_MS);
+    return t;
+  }
+  function lastOutcome(f: ReturnType<typeof fixture>) {
+    return f.events.onAttemptOutcome.mock.lastCall?.[0];
+  }
+
+  it('fails a stage 3 reverse without observation', () => {
+    const f = fixture();
+    const p = startStage(f, 3);
+    f.frame(20);
+    selectReverse(f, 40);
+    runUntilOutcome(f, 40, 600);
+
+    expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
+    expect(lastOutcome(f)).toMatchObject({
+      stageId: 3, outcome: 'fail', failureReason: 'missed-observation',
+    });
+    expect(lastOutcome(f)!.observations[0]).toMatchObject({ moment: 'reverse' });
+    expect(f.frames.size).toBe(0);
+    p.dispose();
+  });
+
+  it('stage 2 reverse without observation is recorded, not failed', () => {
+    const f = fixture();
+    const p = startStage(f, 2);
+    f.frame(20);
+    selectReverse(f, 40);
+    // Keep reversing on the throttle until the attempt ends some other way.
+    f.key('KeyW');
+    runUntilOutcome(f, 40, 120 * 30);
+
+    expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
+    const summary = lastOutcome(f)!;
+    expect(summary.failureReason).not.toBe('missed-observation');
+    expect(summary.observations[0]).toMatchObject({ moment: 'reverse' });
+    expect(summary.observations[0]!.missed.length).toBeGreaterThan(0);
+    p.dispose();
+  });
+
+  it('reports observation prompts', () => {
+    const f = fixture();
+    const onObservationPrompt = vi.fn();
+    const events = { ...f.events, onObservationPrompt };
+    const scenario = scenarios[3]!;
+    const p = startPreview(f.canvas, f.container, events,
+      { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.frame(20);
+    expect(onObservationPrompt.mock.lastCall?.[0]).toMatchObject({ moment: 'moving-off' });
+    const before = onObservationPrompt.mock.calls.length;
+    f.key('KeyS'); f.key('Digit2');
+    f.frame(40);
+    f.frame(60);
+
+    expect(onObservationPrompt.mock.calls.length).toBe(before + 1);
+    expect(onObservationPrompt.mock.lastCall?.[0]).toMatchObject({
+      moment: 'reverse', side: null,
+      required: ['mirror-rear', 'mirror-left', 'mirror-right', 'rear-window'], done: [],
+    });
+    p.dispose();
+  });
+
+  it('clears the observation prompt when the attempt ends', () => {
+    const f = fixture();
+    const onObservationPrompt = vi.fn();
+    const events = { ...f.events, onObservationPrompt };
+    const scenario = scenarios[3]!;
+    const p = startPreview(f.canvas, f.container, events,
+      { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.frame(20);
+    selectReverse(f, 40);
+    runUntilOutcome(f, 40, 600);
+
+    expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
+    expect(onObservationPrompt.mock.lastCall).toEqual([null]);
+    p.dispose();
+  });
+
+  it('does not report observation prompts in the sandbox', () => {
+    const f = fixture();
+    const onObservationPrompt = vi.fn();
+    const p = createPreview(f.canvas, f.container, { ...f.events, onObservationPrompt }, f.deps);
+    f.frame(20);
+    f.key('KeyS'); f.key('Digit2');
+    f.frame(40);
+    expect(onObservationPrompt).not.toHaveBeenCalled();
+    p.dispose();
+  });
+
+  /** Gamepad session with all three glance buttons, in the given camera mode. */
+  function glanceOptions(cameraMode: Settings['cameraMode']) {
+    const gamepad = gamepadOptions();
+    return {
+      pad: gamepad.pad,
+      options: {
+        ...gamepad.options,
+        settings: { ...settings, cameraMode },
+        calibration: {
+          ...gamepad.options.calibration,
+          lookLeftButton: LOOK_LEFT, lookRightButton: LOOK_RIGHT, lookBackButton: LOOK_BACK,
+        },
+      },
+    };
+  }
+  type Pad = ReturnType<typeof testGamepad>;
+  function press(pad: Pad, index: number, down: boolean) {
+    pad.buttons[index] = { value: down ? 1 : 0, pressed: down, touched: down };
+  }
+  function hold(f: ReturnType<typeof fixture>, t: number, seconds: number) {
+    for (let i = 0; i < seconds * 120; i++) f.frame(t += STEP_MS);
+    return t;
+  }
+  /**
+   * Holding right stages the rear then the right mirror, left stages the left mirror and back
+   * reaches the rear window: every reverse target, the way a driver checks before reversing.
+   */
+  function glanceAround(f: ReturnType<typeof fixture>, pad: Pad, t: number) {
+    for (const [button, seconds] of [[LOOK_RIGHT, 1.8], [LOOK_LEFT, 1], [LOOK_BACK, 1]] as const) {
+      press(pad, button, true);
+      t = hold(f, t, seconds);
+      press(pad, button, false);
+    }
+    return hold(f, t, 0.5);
+  }
+  /** Gamepad: brake, R and parking-brake release at rest, then the brake comes off. */
+  function padReverse(f: ReturnType<typeof fixture>, pad: Pad, t: number) {
+    press(pad, 6, true);
+    t = hold(f, t, 0.1);
+    press(pad, 4, true); press(pad, 0, true);
+    t = hold(f, t, 0.1);
+    press(pad, 4, false); press(pad, 0, false);
+    t = hold(f, t, 0.1);
+    press(pad, 6, false);
+    return t;
+  }
+
+  it.each(['driver', 'chase'] as const)('judges held glances in the %s camera', async (cameraMode) => {
+    const f = fixture();
+    const onObservationPrompt = vi.fn();
+    const gamepad = glanceOptions(cameraMode);
+    const scenario = scenarios[3]!;
+    const p = startPreview(f.canvas, f.container, { ...f.events, onObservationPrompt },
+      { ...gamepad.options, environmentId: scenario.environmentId }, f.deps,
+      { kind: 'lesson', scenario });
+    f.canvas.focus();
+    await p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    let t = 20;
+    f.frame(t);
+    t = glanceAround(f, gamepad.pad, t);
+    t = padReverse(f, gamepad.pad, t);
+
+    const reversePrompt = onObservationPrompt.mock.calls.map(([prompt]) => prompt)
+      .filter((prompt) => prompt?.moment === 'reverse').at(-1);
+    if (cameraMode === 'driver') {
+      expect(reversePrompt?.done).toEqual(['mirror-rear', 'mirror-left', 'mirror-right', 'rear-window']);
+    } else {
+      expect(reversePrompt?.done).toEqual([]);
+    }
+    runUntilOutcome(f, t, 240);
+    if (cameraMode === 'driver') {
+      expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
+      // The reverse really started and was judged.
+      expect(f.events.onTelemetry.mock.lastCall?.[0].signedSpeedMps).toBeLessThan(-0.2);
+    } else {
+      // Chase camera looks do not count.
+      expect(lastOutcome(f)).toMatchObject({ outcome: 'fail', failureReason: 'missed-observation' });
+    }
+    expect(f.events.onFault).not.toHaveBeenCalled();
     p.dispose();
   });
 });
