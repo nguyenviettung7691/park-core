@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountCalibration, mountScreen } from './screens';
-import { mountHud } from './hud';
+import { gearLabel, mountHud } from './hud';
 import { mountViewSettings } from './view-settings';
 import type { ScreenContext, ShellView } from '../runtime-types';
 import type {
@@ -530,6 +530,32 @@ it('shows only real telemetry and sends semantic driving actions from the gamepa
     expect(element.querySelector<HTMLElement>(`#${id}`)?.hidden).toBe(true);
     expect(element.querySelector(`#${id}`)?.textContent).toBe('');
   }
+  hud.dispose();
+});
+
+it('labels the gear by stick position', () => {
+  const base = { gear: 'D' } as VehicleTelemetry;
+  expect(gearLabel({ ...base, shifter: { row: 3, seated: true } })).toBe('D');
+  expect(gearLabel({ ...base, gear: 'N', shifter: { row: 1, seated: false } })).toBe('R…');
+  expect(gearLabel(base)).toBe('D');
+});
+
+it('shows the transit label and pressed state from engaged gear', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  hud.update({
+    simulationTimeS: 1, vehicleId: 'sedan',
+    pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'N',
+    shifter: { row: 3, seated: false },
+    parkingBrake: false, indicator: 'off', brake: 0.5,
+  }, 'keyboard');
+  hud.setDriveControls(true);
+  expect(element.querySelector('[data-telemetry="gear"]')?.textContent).toBe('D…');
+  const pressed = [...element.querySelectorAll('button[aria-pressed="true"]')]
+    .map((b) => b.textContent);
+  expect(pressed).toEqual(['N']);
   hud.dispose();
 });
 

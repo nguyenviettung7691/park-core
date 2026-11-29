@@ -116,15 +116,20 @@ bundle. Use `npm run preview` to preview a build locally.
 
 Keyboard is selected by default:
 
-- `W` / `Up`: throttle; `S` / `Down`: brake.
-- `A` / `D` or `Left` / `Right`: steer; mouse: look around.
-- Hold the brake and press `1` / `2` / `3` / `4` to select `P` / `R` / `N` /
-  `D`.
+- `W`: throttle; `S`: brake; `A` / `D`: steer; mouse: look around.
+- Hold the brake and use the arrow keys to move the gear stick through the
+  gate (`P`, `R`, `N`, `D` top to bottom, with a channel on the right):
+  `P` to `D` is right, down, down, down, left. The stick moves only when the
+  car is stopped and the brake is at least 20%. After `M` selects a mirror,
+  the arrows tilt that mirror instead.
 - `Space`: parking brake; `Q` / `E`: indicators; `F`: acknowledge the current
   lesson step (only accepted while stopped); `Escape`: pause.
-- `1`-`4`, `Space`, `Q` / `E` and `F` work in both Keyboard and Gamepad input
-  modes while the simulation canvas is focused. Throttle, brake, and steering
-  stay source-specific.
+- Gamepad: hold the brake and use the D-pad (standard mapping) to move the
+  stick; the calibrated `R` / `D` buttons move it to that gear automatically;
+  button 0 toggles the parking brake.
+- `Space`, `Q` / `E` and `F` work in both Keyboard and Gamepad input modes
+  while the simulation canvas is focused. Throttle, brake, and steering stay
+  source-specific.
 
 For a gamepad or simulation wheel, select the Gamepad input source, then choose
 a suggested or other controller profile and complete its movement checks.
