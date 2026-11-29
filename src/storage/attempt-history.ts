@@ -1,4 +1,7 @@
-import type { AttemptSummary, CompletedAttemptRecord, FailureReason } from '../contracts';
+import type {
+  AttemptSummary, CheckMoment, CompletedAttemptRecord, FailureReason, ObservationRecord,
+  ObservationTarget,
+} from '../contracts';
 import type {
   AttemptHistorySnapshot,
   AttemptHistoryStatus,
@@ -12,8 +15,13 @@ const COMPLETED_AT_INDEX = 'completedAt';
 const STAGE_IDS = new Set([1, 2, 3, 4, 5]);
 const FAILURE_REASONS = new Set<FailureReason>([
   'collision', 'curb-contact', 'out-of-bounds', 'tipped', 'speed-envelope',
-  'wheel-stop-mounted',
+  'wheel-stop-mounted', 'missed-observation',
 ]);
+const CHECK_MOMENTS = new Set<CheckMoment>(['moving-off', 'reverse', 'signal-left', 'signal-right']);
+const OBSERVATION_TARGETS = new Set<ObservationTarget>([
+  'mirror-rear', 'mirror-left', 'mirror-right', 'shoulder-left', 'shoulder-right', 'rear-window',
+]);
+const OBSERVATION_KEYS = ['moment', 'atS', 'side', 'performed', 'missed'];
 const AIDS = new Set<AttemptSummary['usedAids'][number]>([
   'chase', '360', 'trajectory', 'help',
 ]);
@@ -23,6 +31,7 @@ const SUMMARY_KEYS = [
   'directionChanges', 'curbTouches', 'acknowledgedStepIds', 'usedAids',
 ];
 const SUMMARY_KEYS_WITH_NEAR_MISSES = [...SUMMARY_KEYS, 'nearMisses'];
+const SUMMARY_KEYS_WITH_OBSERVATIONS = [...SUMMARY_KEYS_WITH_NEAR_MISSES, 'observations'];
 const RECORD_KEYS = ['id', 'completedAt', 'summary'];
 const STORAGE_ERROR_NAMES = new Set([
   'AbortError', 'ConstraintError', 'DataError', 'InvalidStateError',
@@ -79,13 +88,43 @@ function validateNearMisses(value: unknown): AttemptSummary['nearMisses'] | null
   return misses;
 }
 
+function validateTargets(value: unknown): ObservationTarget[] | null {
+  if (!Array.isArray(value)
+    || !value.every((target) => OBSERVATION_TARGETS.has(target as ObservationTarget))
+    || new Set(value).size !== value.length) return null;
+  return [...value] as ObservationTarget[];
+}
+
+function validateObservations(value: unknown): ObservationRecord[] | null {
+  if (!Array.isArray(value)) return null;
+  const records: ObservationRecord[] = [];
+  for (const entry of value) {
+    if (!isObject(entry) || !hasExactKeys(entry, OBSERVATION_KEYS)
+      || !CHECK_MOMENTS.has(entry.moment as CheckMoment)
+      || !isFiniteAtLeast(entry.atS, 0)) return null;
+    const moment = entry.moment as CheckMoment;
+    const side = entry.side;
+    if (moment === 'reverse' ? side !== null : side !== 'left' && side !== 'right') return null;
+    const performed = validateTargets(entry.performed);
+    const missed = validateTargets(entry.missed);
+    if (!performed || !missed || performed.some((target) => missed.includes(target))) return null;
+    records.push({ moment, atS: entry.atS, side: side as 'left' | 'right' | null, performed, missed });
+  }
+  return records;
+}
+
 function validateSummary(value: unknown): AttemptSummary | null {
   if (!isObject(value)
-    || !(hasExactKeys(value, SUMMARY_KEYS) || hasExactKeys(value, SUMMARY_KEYS_WITH_NEAR_MISSES))) {
+    || !(hasExactKeys(value, SUMMARY_KEYS) || hasExactKeys(value, SUMMARY_KEYS_WITH_NEAR_MISSES)
+      || hasExactKeys(value, SUMMARY_KEYS_WITH_OBSERVATIONS))) {
     return null;
   }
   const nearMisses = Object.hasOwn(value, 'nearMisses') ? validateNearMisses(value.nearMisses) : [];
   if (!nearMisses) return null;
+  const observations = Object.hasOwn(value, 'observations')
+    ? validateObservations(value.observations)
+    : [];
+  if (!observations) return null;
   if (!STAGE_IDS.has(value.stageId as number)
     || (value.vehicleId !== 'sedan' && value.vehicleId !== 'cuv')
     || (value.outcome !== 'success' && value.outcome !== 'fail')) return null;
@@ -120,6 +159,7 @@ function validateSummary(value: unknown): AttemptSummary | null {
     directionChanges: value.directionChanges,
     curbTouches: value.curbTouches as number,
     nearMisses,
+    observations,
     acknowledgedStepIds: [...value.acknowledgedStepIds],
     usedAids: [...value.usedAids] as AttemptSummary['usedAids'],
   };

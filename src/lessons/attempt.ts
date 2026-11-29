@@ -3,6 +3,7 @@ import type {
   FailureReason,
   InputAction,
   LessonRuntime,
+  ObservationRecord,
   SensorSnapshot,
   StageId,
   VehicleId,
@@ -10,6 +11,7 @@ import type {
 } from '../contracts';
 import type { FailureEvent } from './failure';
 
+export const MAX_OBSERVATION_RECORDS = 32;
 const DIRECTION_THRESHOLD_MPS = 0.2;
 const AID_ORDER: AttemptSummary['usedAids'][number][] = [
   'chase',
@@ -27,6 +29,7 @@ export interface AttemptTracker {
   readonly directionChanges: number;
   readonly curbTouches: number;
   readonly nearMisses: AttemptSummary['nearMisses'];
+  readonly observations: readonly ObservationRecord[];
   readonly acknowledgedStepIds: readonly string[];
   readonly usedAids: AttemptSummary['usedAids'];
   readonly previousDirectionSign: -1 | 0 | 1;
@@ -49,6 +52,7 @@ export function createAttemptTracker(
     directionChanges: 0,
     curbTouches: 0,
     nearMisses: [],
+    observations: [],
     acknowledgedStepIds: [],
     usedAids: [],
     previousDirectionSign: 0,
@@ -71,6 +75,7 @@ export function updateAttemptTracker(
   deltaS: number,
   curbTouchBegan = false,
   nearMissIds: readonly string[] = [],
+  observationRecord: ObservationRecord | null = null,
 ): AttemptTracker {
   let closestSampledClearanceM = tracker.closestSampledClearanceM;
   for (const reading of sensors?.readings ?? []) {
@@ -96,10 +101,21 @@ export function updateAttemptTracker(
     ? [...tracker.nearMisses, ...nearMissIds.map((actorId) => ({ actorId, atS: elapsedSimulationS }))]
     : tracker.nearMisses;
 
+  // At the cap, a reverse record with missed targets (the one that fails the attempt) replaces
+  // the last stored record so the summary's last reverse is always the failing one.
+  const observations = !observationRecord
+    ? tracker.observations
+    : tracker.observations.length < MAX_OBSERVATION_RECORDS
+      ? [...tracker.observations, observationRecord]
+      : observationRecord.moment === 'reverse' && observationRecord.missed.length
+        ? [...tracker.observations.slice(0, -1), observationRecord]
+        : tracker.observations;
+
   return {
     ...tracker,
     elapsedSimulationS,
     nearMisses,
+    observations,
     closestSampledClearanceM,
     peakSpeedMps: Math.max(tracker.peakSpeedMps, Math.abs(telemetry.signedSpeedMps)),
     directionChanges: tracker.directionChanges + Number(directionChanged),
@@ -129,6 +145,11 @@ export function finishAttempt(
     directionChanges: tracker.directionChanges,
     curbTouches: tracker.curbTouches,
     nearMisses: tracker.nearMisses.map((miss) => ({ ...miss })),
+    observations: tracker.observations.map((record) => ({
+      ...record,
+      performed: [...record.performed],
+      missed: [...record.missed],
+    })),
     acknowledgedStepIds: [...tracker.acknowledgedStepIds],
     usedAids: [...tracker.usedAids],
   };

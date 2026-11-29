@@ -117,7 +117,7 @@ const attemptSummary: AttemptSummary = {
   elapsedSimulationS: 4,
   closestSampledClearanceM: null,
   peakSpeedMps: 0.5,
-  directionChanges: 0, curbTouches: 0, nearMisses: [],
+  directionChanges: 0, curbTouches: 0, nearMisses: [], observations: [],
   acknowledgedStepIds: ['survey-space'],
   usedAids: [],
 };
@@ -1522,5 +1522,51 @@ it('saves the selected vehicle seat from the main menu settings', () => {
   changeSlider(f.root, 'seat-fore-aft', '-4');
   const saved = JSON.parse(localStorage.getItem('park-core.settings.v1')!);
   expect(saved.seatPositions).toEqual({ sedan: { foreAftCm: -4, heightCm: 0 } });
+  app.dispose();
+});
+
+it('routes observation prompts to the HUD using the stage guidance and clears them on close', async () => {
+  const f = fixture();
+  const app = f.app();
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  const old = f.events;
+  const checklist = () => f.root.querySelector<HTMLElement>('#observation-checklist')!;
+  old.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear', 'shoulder-left'], done: ['mirror-rear'],
+  });
+  expect(checklist().hidden).toBe(false);
+  expect(checklist().textContent).toBe('Quan sát trước khi lùi: ✓ Gương chiếu hậu trong · Ngoái qua vai trái');
+  old.onObservationPrompt!(null);
+  expect(checklist().hidden).toBe(true);
+  old.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear'], done: [],
+  });
+  f.click('Quay lại menu');
+  expect(checklist().hidden).toBe(true);
+  old.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear'], done: [],
+  });
+  expect(checklist().hidden).toBe(true);
+  app.dispose();
+});
+
+it('applies the stage guidance: reduced stages show only the short observation line', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 3], lastVehicle: 'sedan' }),
+  });
+  const app = f.app({ createPersistence: () => persistence.store });
+  f.root.querySelector<HTMLButtonElement>('[data-stage-id="4"]')!.click();
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  f.events.onObservationPrompt!({
+    moment: 'reverse', side: null, required: ['mirror-rear', 'mirror-left'], done: ['mirror-rear'],
+  });
+  expect(f.root.querySelector('#observation-checklist')?.textContent).toBe('Quan sát xung quanh');
   app.dispose();
 });

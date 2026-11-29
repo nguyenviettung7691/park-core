@@ -15,9 +15,8 @@ async function openMenuAfterReload(page: Page) {
   await ensureGamepadReady(page);
 }
 
-async function completeStage(
-  page: Page, vehicleId: VehicleId, stageId: StageId, log: (line: string) => void,
-  capture?: (name: string) => Promise<void>,
+async function startStage(
+  page: Page, vehicleId: VehicleId, stageId: StageId, capture?: (name: string) => Promise<void>,
 ) {
   await page.locator('#vehicle').selectOption(vehicleId);
   for (const other of stages) {
@@ -37,9 +36,19 @@ async function completeStage(
   await expect(page.locator('#telemetry')).toBeVisible();
   await expect(page.locator('.proximity-warning')).toHaveCount(2);
   await capture?.('lesson-hud.png');
+}
 
+async function completeStage(
+  page: Page, vehicleId: VehicleId, stageId: StageId, log: (line: string) => void,
+  capture?: (name: string) => Promise<void>,
+) {
+  await startStage(page, vehicleId, stageId, capture);
   const result = await driveLesson(page, stageId, vehicleId, log);
   expect(result.summary).toMatchObject({ stageId, vehicleId, outcome: 'success', failureReason: null });
+  // The driver looks before every reverse, so each recorded reverse check is complete.
+  const reverses = result.summary.observations.filter((record) => record.moment === 'reverse');
+  if (stageId > 1) expect(reverses.length).toBeGreaterThan(0);
+  for (const record of reverses) expect(record, JSON.stringify(record)).toMatchObject({ missed: [] });
 
   await expect(page.getByRole('heading', { name: vi.successTitle, exact: true })).toBeVisible({ timeout: 15000 });
   await capture?.('lesson-recap.png');
@@ -107,6 +116,7 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
           const result = await completeStage(page, vehicleId, stageId, log, capture);
           const line = `RESULT stage=${stageId} vehicle=${vehicleId} wallMs=${result.wallMs}` +
             ` simS=${result.simulationS.toFixed(1)} elapsedS=${result.summary.elapsedSimulationS.toFixed(1)}` +
+            ` observations=${JSON.stringify(result.summary.observations)}` +
             ` finalPos=${result.finalPositionM?.map((v) => v.toFixed(2)).join(',') ?? 'n/a'}`;
           log(line);
           console.log(line);
@@ -119,3 +129,34 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
     }
   });
 }
+
+test('stage 3 reverse without observation fails', async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // Stages 1 and 2 already completed, so stage 3 is open without driving them first.
+  await page.addInitScript(() => localStorage.setItem('park-core.progress.v1',
+    JSON.stringify({ version: 1, completedStages: [1, 2], lastVehicle: 'sedan' })));
+  await installObservationAndPad(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await calibrateThroughUi(page);
+  await expect(page.locator('#start-stage')).toBeEnabled();
+  await startStage(page, 'sedan', 3);
+
+  const result = await driveLesson(page, 3, 'sedan', undefined, undefined, { skipObservation: true });
+  expect(result.summary).toMatchObject({
+    stageId: 3, vehicleId: 'sedan', outcome: 'fail', failureReason: 'missed-observation', obstacleId: null,
+  });
+  const reverses = result.summary.observations.filter((record) => record.moment === 'reverse');
+  expect(reverses).toHaveLength(1);
+  expect(reverses[0]).toMatchObject({
+    performed: [], missed: ['mirror-rear', 'mirror-left', 'mirror-right', 'rear-window'],
+  });
+  await releasePad(page);
+  await expect(page.getByRole('heading', { name: vi.failTitle, exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#screen-layer')).toContainText(vi.failureMissedObservation);
+  await expect(page.locator('#screen-layer')).not.toContainText(vi.successTitle);
+  expect(errors).toEqual([]);
+});

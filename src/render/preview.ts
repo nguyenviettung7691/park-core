@@ -2,7 +2,7 @@ import { WebGLRenderer } from 'three';
 import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
-  MessageKey, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
+  MessageKey, ObservationRecord, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
 } from '../contracts';
 import type { PreviewPauseReason, SceneAssets, SettingsSaveV1 } from '../runtime-types';
 import { createClock } from '../clock';
@@ -10,8 +10,11 @@ import { createInputController } from '../input/controller';
 import { advanceLesson } from '../lessons/checkpoints';
 import { createAttemptTracker, finishAttempt, updateAttemptTracker } from '../lessons/attempt';
 import { curbTouchBegan } from '../lessons/edge-warnings';
-import { updateFailure } from '../lessons/failure';
+import { updateFailure, type FailureEvent } from '../lessons/failure';
 import { updateParking } from '../lessons/parking';
+import {
+  createObservationState, stepObservation, type ObservationPrompt, type ObservationState,
+} from '../lessons/observation';
 import { createAudio, type AudioOutput } from '../sensors/audio';
 import { createSensors, wheelStopBodies } from '../sensors/proximity';
 import { profiles } from '../vehicle/profiles';
@@ -30,8 +33,9 @@ import {
 import { scheduleForMode } from '../world/actor-schedules';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { createViews, type ViewSystem } from '../views/cameras';
-import type { SeatOffset } from '../views/head-pose';
+import { headEyeLocal, ZERO_SEAT, type SeatOffset } from '../views/head-pose';
 import { createLookController, type LookPose } from '../views/look';
+import { mirrorCentres, mirrorLookPoses } from '../views/look-targets';
 import {
   clampMirrorOffsets, stepMirrorOffsets, ZERO_MIRROR_OFFSETS, type MirrorOffsets,
 } from '../views/mirror-adjust';
@@ -90,6 +94,8 @@ export interface PreviewEvents {
   onMirrorOffsets?(vehicleId: VehicleId, offsets: MirrorOffsets): void;
   /** The number of visible scripted actors changed (starts at 0, not reported). */
   onActors?(activeCount: number): void;
+  /** Lessons only: the pending observation check changed; null when none (or the attempt ended). */
+  onObservationPrompt?(prompt: ObservationPrompt | null): void;
 }
 export type PreviewSessionMode =
   | { readonly kind: 'sandbox' }
@@ -306,7 +312,14 @@ export function createPreview(
     cleanups.push(() => views.dispose());
     let currentSettings = prototype.settings;
     const seatRange = deriveVehicleAssetContract(profile).seatRangeM;
-    const look = createLookController();
+    const anchors = prototype.sceneAssets.anchors;
+    const mirrors = mirrorCentres(anchors.mirrors);
+    // Glances stage the mirrors everywhere; only lessons judge them.
+    const look = createLookController(mirrorLookPoses(anchors.driverEyeLocalM, mirrors));
+    let seatOffset: SeatOffset = ZERO_SEAT;
+    let observation: ObservationState | null = mode.kind === 'lesson'
+      ? createObservationState(mode.scenario.stageId, mirrors)
+      : null;
     /**
      * Stepped look poses before and after the latest fixed step. The look controller holds the
      * authoritative stepped pose; only the render interpolates between these with `alpha`.
@@ -379,6 +392,7 @@ export function createPreview(
       syncMirror(0);
       audio?.suspend();
       releasePointerLock();
+      events.onObservationPrompt?.(null);
       lessonEvents.onAttemptOutcome(summary);
     }
 
@@ -454,6 +468,7 @@ export function createPreview(
           look.step({
             mouseDx, mouseDy, stickX: lookInput.stickX, stickY: lookInput.stickY,
             glance: lookInput.glance, recenter: recenterPending,
+            staged: currentSettings.cameraMode === 'driver',
           }, 1 / 120);
           lookCurrent = look.pose();
           mouseDx = 0;
@@ -506,24 +521,57 @@ export function createPreview(
               1 / 120,
             );
             speedEnvelopeDwellS = failure.speedEnvelopeDwellS;
-            if (curbBegan && !failure.event) events.onNotice('curbTouchWarning');
-            if (failure.event) {
+            const tracker = attemptTracker;
+            const runtime = lessonRuntime;
+            /** Records this step into the attempt and ends it as a fail. */
+            const failAttempt = (event: FailureEvent, observationRecord: ObservationRecord | null) => {
               attemptTracker = updateAttemptTracker(
-                attemptTracker,
+                tracker,
                 current.telemetry,
                 sample,
                 actions,
                 activeAids(currentSettings),
-                lessonRuntime,
+                runtime,
                 1 / 120,
                 curbBegan,
                 actorStep.nearMissIds,
+                observationRecord,
               );
-              completeAttempt(finishAttempt(attemptTracker, {
-                outcome: 'fail',
-                failure: failure.event,
-              }));
+              completeAttempt(finishAttempt(attemptTracker, { outcome: 'fail', failure: event }));
+            };
+            if (failure.event) {
+              failAttempt(failure.event, null);
               return;
+            }
+
+            // Observation checks run only once no collision, curb or bounds failure took the step.
+            let observationRecord: ObservationRecord | null = null;
+            let promptChanged = false;
+            let prompt: ObservationPrompt | null = null;
+            if (observation) {
+              const checked = stepObservation(observation, {
+                lookPose: lookCurrent,
+                eyeLocal: headEyeLocal(anchors.driverEyeLocalM, seatOffset, lookCurrent.yawRad,
+                  anchors.headClearance),
+                cockpitView: currentSettings.cameraMode === 'driver',
+                timeS: simulationTime,
+                signedSpeedMps: current.telemetry.signedSpeedMps,
+                gear: current.telemetry.gear,
+                indicator: current.telemetry.indicator,
+              }, 1 / 120);
+              observation = checked.state;
+              observationRecord = checked.record;
+              if (checked.failure) {
+                failAttempt(checked.failure, observationRecord);
+                return;
+              }
+              promptChanged = checked.promptChanged;
+              prompt = checked.prompt;
+            }
+            if (curbBegan) events.onNotice('curbTouchWarning');
+            if (promptChanged) {
+              events.onObservationPrompt?.(prompt);
+              if (!running || disposed || faulted) return;
             }
 
             const previousRuntime = lessonRuntime;
@@ -568,6 +616,7 @@ export function createPreview(
               1 / 120,
               curbBegan,
               actorStep.nearMissIds,
+              observationRecord,
             );
             if (parking.complete) {
               completeAttempt(finishAttempt(attemptTracker, { outcome: 'success' }));
@@ -781,6 +830,7 @@ export function createPreview(
             foreAftM: Math.max(seatRange.foreAft[0], Math.min(seatRange.foreAft[1], seat.foreAftM)),
             heightM: Math.max(seatRange.height[0], Math.min(seatRange.height[1], seat.heightM)),
           };
+          seatOffset = clamped;
           views.setSeatOffset(clamped);
           sceneContent.setSeatOffset(clamped);
           if (!running) {

@@ -207,7 +207,18 @@ export interface ScenarioDefinition {
 }
 
 export type FailureReason = 'collision' | 'curb-contact' | 'out-of-bounds'
-  | 'tipped' | 'speed-envelope' | 'wheel-stop-mounted';
+  | 'tipped' | 'speed-envelope' | 'wheel-stop-mounted' | 'missed-observation';
+
+export type ObservationTarget = 'mirror-rear' | 'mirror-left' | 'mirror-right'
+  | 'shoulder-left' | 'shoulder-right' | 'rear-window';
+
+export interface ObservationRecord {
+  readonly moment: CheckMoment;
+  readonly atS: number;
+  readonly side: 'left' | 'right' | null; // null iff moment === 'reverse'
+  readonly performed: readonly ObservationTarget[];
+  readonly missed: readonly ObservationTarget[];
+}
 
 export interface AttemptSummary {
   readonly stageId: StageId;
@@ -221,6 +232,7 @@ export interface AttemptSummary {
   readonly directionChanges: number;
   readonly curbTouches: number;
   readonly nearMisses: readonly { readonly actorId: string; readonly atS: number }[];
+  readonly observations: readonly ObservationRecord[];
   readonly acknowledgedStepIds: readonly string[];
   readonly usedAids: readonly ('chase' | '360' | 'trajectory' | 'help')[];
 }

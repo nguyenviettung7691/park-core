@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type {
   FailureReason,
   InputAction,
+  ObservationRecord,
   LessonRuntime,
   SensorSnapshot,
   VehicleTelemetry,
 } from '../contracts';
-import { createAttemptTracker, finishAttempt, updateAttemptTracker } from './attempt';
+import {
+  MAX_OBSERVATION_RECORDS, createAttemptTracker, finishAttempt, updateAttemptTracker,
+} from './attempt';
 
 function telemetry(signedSpeedMps = 0): VehicleTelemetry {
   return {
@@ -59,6 +62,7 @@ describe('attempt tracking', () => {
       directionChanges: 0,
       curbTouches: 0,
       nearMisses: [],
+      observations: [],
       acknowledgedStepIds: [],
       usedAids: [],
       previousDirectionSign: 0,
@@ -139,6 +143,7 @@ describe('attempt tracking', () => {
       directionChanges: 0,
       curbTouches: 0,
       nearMisses: [],
+      observations: [],
       acknowledgedStepIds: ['reverse'],
       usedAids: ['360'],
     });
@@ -189,5 +194,38 @@ describe('attempt tracking', () => {
       { actorId: 'ped-x', atS: 1.5 },
     ]);
     expect(finishAttempt(tracker, { outcome: 'success' }).nearMisses).toEqual(tracker.nearMisses);
+  });
+
+  it('records observation records up to the cap', () => {
+    let tracker = createAttemptTracker(2, 'sedan');
+    const records: ObservationRecord[] = [];
+    for (let i = 0; i < MAX_OBSERVATION_RECORDS + 1; i += 1) {
+      const record: ObservationRecord = {
+        moment: 'moving-off', atS: i, side: 'left', performed: ['shoulder-left'], missed: [],
+      };
+      records.push(record);
+      tracker = updateAttemptTracker(tracker, telemetry(), null, [], [], runtime(), 0.1, false, [], record);
+    }
+    const summary = finishAttempt(tracker, { outcome: 'success' });
+    expect(MAX_OBSERVATION_RECORDS).toBe(32);
+    expect(summary.observations).toHaveLength(32);
+    expect(summary.observations).toEqual(records.slice(0, 32));
+  });
+
+  it('keeps the failing reverse record when the cap is full', () => {
+    let tracker = createAttemptTracker(3, 'sedan');
+    for (let i = 0; i < MAX_OBSERVATION_RECORDS; i += 1) {
+      const record: ObservationRecord = {
+        moment: 'reverse', atS: i, side: null, performed: ['mirror-rear'], missed: [],
+      };
+      tracker = updateAttemptTracker(tracker, telemetry(), null, [], [], runtime(), 0.1, false, [], record);
+    }
+    const failing: ObservationRecord = {
+      moment: 'reverse', atS: 99, side: null, performed: [], missed: ['rear-window'],
+    };
+    tracker = updateAttemptTracker(tracker, telemetry(), null, [], [], runtime(), 0.1, false, [], failing);
+    const summary = finishAttempt(tracker, { outcome: 'success' });
+    expect(summary.observations).toHaveLength(MAX_OBSERVATION_RECORDS);
+    expect(summary.observations.at(-1)).toEqual(failing);
   });
 });
