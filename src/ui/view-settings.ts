@@ -1,6 +1,7 @@
 import type { VehicleId } from '../contracts';
 import { vi } from '../messages';
 import { DEFAULT_DRIVING_VOLUME } from '../audio/mix';
+import { DEFAULT_RUMBLE_INTENSITY } from '../haptics/rumble-model';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
 import { profiles } from '../vehicle/profiles';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
@@ -207,6 +208,7 @@ export function mountViewSettings(
     input.checked = checked;
     input.addEventListener('change', () => update(input.checked), { signal: listeners.signal });
     field(id, text, input);
+    return input;
   }
   function range(id: string, text: string, value: number, min: number, max: number, step: number,
     update: (value: number) => void) {
@@ -215,6 +217,7 @@ export function mountViewSettings(
     input.min = String(min); input.max = String(max); input.step = String(step); input.value = String(value);
     input.addEventListener('change', () => update(input.valueAsNumber), { signal: listeners.signal });
     field(id, text, input);
+    return input;
   }
   function seatControls(vehicleId: VehicleId, adjustable: boolean) {
     const rangeM = deriveVehicleAssetContract(profiles[vehicleId]).seatRangeM;
@@ -284,6 +287,20 @@ export function mountViewSettings(
     checkbox('mute-audio', vi.muteAll, settings.muted, (muted) => change({ muted }));
     range('driving-volume', vi.drivingSoundsVolume, settings.drivingVolume ?? DEFAULT_DRIVING_VOLUME,
       0, 1, 0.05, (drivingVolume) => change({ drivingVolume }));
+    const rumbleOn = settings.rumbleEnabled ?? true;
+    let intensity: HTMLInputElement | null = null;
+    checkbox('rumble-enabled', vi.controllerRumble, rumbleOn, (rumbleEnabled) => {
+      if (intensity) intensity.disabled = !rumbleEnabled;
+      change({ rumbleEnabled });
+    });
+    intensity = range('rumble-intensity', vi.rumbleIntensity,
+      settings.rumbleIntensity ?? DEFAULT_RUMBLE_INTENSITY, 0, 1, 0.05,
+      (rumbleIntensity) => change({ rumbleIntensity }));
+    intensity.disabled = !rumbleOn;
+    const note = document.createElement('p');
+    note.id = 'rumble-note';
+    note.textContent = vi.rumbleNote;
+    group.append(note);
   }
   root.append(group);
   const graphics = tab === 'view'

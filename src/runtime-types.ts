@@ -94,6 +94,10 @@ export interface SettingsSaveV1 extends GraphicsSettings {
   readonly muted: boolean;
   /** Driving sounds level (0-1) under the master volume; absent means the default (0.6). */
   readonly drivingVolume?: number;
+  /** Controller rumble on/off; absent means on. */
+  readonly rumbleEnabled?: boolean;
+  /** Controller rumble intensity (0-1); absent means the default (0.7). */
+  readonly rumbleIntensity?: number;
   readonly driverFovDeg: number;
   readonly cameraMode: CameraMode;
   readonly overhead: boolean;

@@ -636,7 +636,34 @@ it('keeps moved settings labeled and preserves edits across view and audio tabs'
     settings: { ...context.settings, cameraMode: 'chase', overhead: true, trajectory: true,
       driverFovDeg: 75, volume: 0.25, muted: true, drivingVolume: 0.3 },
   });
+  const rumble = element.querySelector<HTMLInputElement>('#rumble-enabled')!;
+  const intensity = element.querySelector<HTMLInputElement>('#rumble-intensity')!;
+  expect(rumble.checked).toBe(true);
+  expect(intensity.valueAsNumber).toBe(0.7);
+  expect(intensity.disabled).toBe(false);
+  expect(element.querySelector('label[for="rumble-enabled"]')?.textContent).toBe(messages.controllerRumble);
+  expect(element.querySelector('label[for="rumble-intensity"]')?.textContent).toBe(messages.rumbleIntensity);
+  expect(element.querySelector('#rumble-note')?.textContent).toBe(messages.rumbleNote);
+  intensity.value = '0.4';
+  intensity.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({
+    type: 'update-settings',
+    settings: expect.objectContaining({ drivingVolume: 0.3, rumbleIntensity: 0.4 }),
+  });
+  rumble.checked = false;
+  rumble.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({
+    type: 'update-settings',
+    settings: expect.objectContaining({ rumbleIntensity: 0.4, rumbleEnabled: false }),
+  });
+  expect(intensity.disabled).toBe(true);
+  rumble.checked = true;
+  rumble.dispatchEvent(new Event('change'));
+  expect(intensity.disabled).toBe(false);
   unmountAudio.dispose();
+  const offAudio = mountViewSettings(element, { ...context.settings, rumbleEnabled: false }, 'audio', action);
+  expect(element.querySelector<HTMLInputElement>('#rumble-intensity')!.disabled).toBe(true);
+  offAudio.dispose();
   expect(element.children.length).toBe(0);
 });
 

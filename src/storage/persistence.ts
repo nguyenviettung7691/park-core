@@ -81,6 +81,8 @@ function validateSettings(value: unknown): SettingsSaveV1 | null {
       !isFiniteInRange(value.volume, 0, 1) ||
       typeof value.muted !== 'boolean' ||
       (value.drivingVolume !== undefined && !isFiniteInRange(value.drivingVolume, 0, 1)) ||
+      (value.rumbleEnabled !== undefined && typeof value.rumbleEnabled !== 'boolean') ||
+      (value.rumbleIntensity !== undefined && !isFiniteInRange(value.rumbleIntensity, 0, 1)) ||
       typeof value.driverFovDeg !== 'number' || !Number.isInteger(value.driverFovDeg) ||
       value.driverFovDeg < 50 || value.driverFovDeg > 80 ||
       (value.cameraMode !== 'driver' && value.cameraMode !== 'chase') ||
@@ -94,6 +96,8 @@ function validateSettings(value: unknown): SettingsSaveV1 | null {
     volume: value.volume,
     muted: value.muted,
     ...(value.drivingVolume !== undefined ? { drivingVolume: value.drivingVolume } : {}),
+    ...(value.rumbleEnabled !== undefined ? { rumbleEnabled: value.rumbleEnabled } : {}),
+    ...(value.rumbleIntensity !== undefined ? { rumbleIntensity: value.rumbleIntensity } : {}),
     driverFovDeg: value.driverFovDeg,
     cameraMode: value.cameraMode,
     overhead: value.overhead,
