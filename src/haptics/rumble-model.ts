@@ -136,7 +136,12 @@ export function rumbleFrame(
     state.oneShotInLastFrame = true;
     return { type: 'play', effect };
   }
-  if (oneShotRunning) return null;
+  if (oneShotRunning) {
+    // A weaker hit from this frame was absorbed by the stronger one still running; on a stop,
+    // that one rings out in its place so the final event is still felt.
+    if (best) state.oneShotInLastFrame = true;
+    return null;
+  }
   if (scrub > 0) {
     // Refreshing every 80 ms with 120 ms pieces leaves 40 ms of overlap, so the rub stays
     // continuous without re-sending on every frame.

@@ -179,4 +179,11 @@ describe('rumble model', () => {
     played(rumbleFrame(final, { snapshot: quiet, events: [impact(1)] }, 0, on));
     expect(rumbleStop(final, 0)).toBe('none');
   });
+
+  it('lets a stronger running hit ring when the final frame queued a weaker one', () => {
+    const state = createRumbleState();
+    played(rumbleFrame(state, { snapshot: quiet, events: [climb] }, 0, on));
+    expect(rumbleFrame(state, { snapshot: quiet, events: [impact(0)] }, 50, on)).toBeNull();
+    expect(rumbleStop(state, 50)).toBe('none');
+  });
 });
