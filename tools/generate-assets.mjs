@@ -29,11 +29,22 @@ export const DRIVER_SEAT_DEFAULT = true;
  */
 export const PEDESTRIAN_TEMPLATE_DEFAULT = true;
 
-function authoringProfile(id, { lamps, driverSeat }) {
+/**
+ * The gated-shifter cockpit (issue #32: console gate plate with a movable `ShifterPivot`,
+ * `GearLampP/R/N/D` cluster glyphs, the circled (P) `ParkingBrakeLamp` and a shortened console
+ * `ParkingBrakeLever` on both vehicles) was approved by the developer (2026-11-30, PR #33) and is
+ * authored by default, so default generation reproduces the promoted public vehicle GLBs; the
+ * former opt-in `--shifter` flag is retired. `buildGlb(id, { shifter: false })` remains as a
+ * programmatic opt-out.
+ */
+export const SHIFTER_DEFAULT = true;
+
+function authoringProfile(id, { lamps, driverSeat, shifter }) {
   const profile = profiles[id];
   return { ...profile, clearanceM: profile.groundClearanceM,
     comHeightM: profile.centerOfMassHeightM,
-    contract: deriveVehicleAssetContract(profile), mirrorHousing: MIRROR_HOUSING, lamps, driverSeat };
+    contract: deriveVehicleAssetContract(profile), mirrorHousing: MIRROR_HOUSING, lamps, driverSeat,
+    shifter };
 }
 
 const vehicleNames = new Set(['sedan', 'cuv']);
@@ -173,24 +184,26 @@ function createGltf(assetId, dimensionsM, origin, options) {
 
 /**
  * @param {'sedan' | 'cuv' | 'roadside' | 'garage'} assetId
- * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean }} [options] lamps: author
- *   the exterior lit-lamp nodes; driverSeat: author the movable DriverSeat node (vehicles only);
- *   pedestrians: add the hidden `PedestrianTemplate` (environments only)
+ * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options]
+ *   lamps: author the exterior lit-lamp nodes; driverSeat: author the movable DriverSeat node;
+ *   shifter: author the gated-shifter cockpit parts (vehicles only); pedestrians: add the hidden
+ *   `PedestrianTemplate` (environments only)
  * @returns {Uint8Array}
  */
 export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat = DRIVER_SEAT_DEFAULT,
-  pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT } = {}) {
+  pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT } = {}) {
   if (!allAssetIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
     : assetId === 'garage' ? [30, 6, 30] : [50, 3, 32];
   return createGltf(assetId, dimensionsM,
-    vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground', { lamps, driverSeat, pedestrians });
+    vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
+    { lamps, driverSeat, pedestrians, shifter });
 }
 
 /** @param {string} outputRoot
  * @param {readonly string[]} assetIds
- * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean }} [options] */
+ * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options] */
 export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
   for (const assetId of assetIds) {
     if (!allAssetIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);

@@ -1,5 +1,5 @@
 import type {
-  ControllerCalibration, Gear, InputAction, InputFrame, InputSource, Indicator, MessageKey,
+  ControllerCalibration, InputAction, InputFrame, InputSource, Indicator, MessageKey, ShiftMove,
 } from '../contracts';
 import type { InputPoll } from '../runtime-types';
 import { normalizePedal, normalizeSteering, validateCalibration } from './calibration';
@@ -50,12 +50,16 @@ const MAX_GAMEPAD_INDEX = 63;
 
 type Movement = 'throttle' | 'brake' | 'left' | 'right';
 const movementKeys: Readonly<Record<string, Movement>> = {
-  KeyW: 'throttle', ArrowUp: 'throttle', KeyS: 'brake', ArrowDown: 'brake',
-  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  KeyW: 'throttle', KeyS: 'brake', KeyA: 'left', KeyD: 'right',
 };
-const gearKeys: Readonly<Record<string, Gear>> = {
-  Digit1: 'P', Digit2: 'R', Digit3: 'N', Digit4: 'D',
+const shiftArrows: Readonly<Record<string, ShiftMove>> = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 };
+/** Standard-mapping D-pad buttons 12-15. */
+const DPAD: readonly { readonly index: number; readonly move: ShiftMove }[] = [
+  { index: 12, move: 'up' }, { index: 13, move: 'down' },
+  { index: 14, move: 'left' }, { index: 15, move: 'right' },
+];
 const indicatorKeys: Readonly<Record<string, Exclude<Indicator, 'off'>>> = {
   KeyQ: 'left', KeyE: 'right',
 };
@@ -65,7 +69,9 @@ type GamepadRead =
   | { readonly issue: null; readonly frame: InputFrame;
       readonly reverse: boolean; readonly drive: boolean; readonly parkingBrake: boolean;
       readonly glances: readonly Glance[]; readonly recenter: boolean;
-      readonly stickX: number; readonly stickY: number };
+      readonly stickX: number; readonly stickY: number;
+      /** Pressed state of D-pad buttons 12-15; false when non-standard or claimed. */
+      readonly dpad: readonly boolean[] };
 
 function isEditable(target: EventTarget | null): boolean {
   if (typeof Element === 'undefined' || !(target instanceof Element)) return false;
@@ -89,7 +95,9 @@ export function createInputController(
   let pendingIssue: MessageKey | null = null;
   const held = new Set<string>();
   const suppressed = new Set<string>();
-  let gamepadEdges: { reverse: boolean; drive: boolean; parkingBrake: boolean } | null = null;
+  let gamepadEdges: {
+    reverse: boolean; drive: boolean; parkingBrake: boolean; dpad: readonly boolean[];
+  } | null = null;
   let look: LookInput = NEUTRAL_LOOK;
   let lookOrder: Glance[] = [];
   let recenterHeld: boolean | null = null;
@@ -112,15 +120,6 @@ export function createInputController(
     if (next === null) {
       deselectMirror();
       return;
-    }
-    if (mirrorSelected === null) {
-      // Arrows held for steering stop steering and must be re-pressed to tilt.
-      for (const code of held) {
-        if (mirrorArrows[code] !== undefined) {
-          held.delete(code);
-          suppressed.add(code);
-        }
-      }
     }
     mirrorSelected = next;
   }
@@ -178,10 +177,14 @@ export function createInputController(
       return;
     }
     if (target.ownerDocument.activeElement !== target) return;
-    const gear = gearKeys[code];
+    const move = shiftArrows[code];
+    if (move !== undefined) {
+      event.preventDefault();
+      if (!event.repeat && !suppressed.has(code)) enqueue({ type: 'shift', move });
+      return;
+    }
     const indicator = indicatorKeys[code];
-    if (code !== 'Space' && code !== 'KeyF' && code !== 'KeyM' &&
-        gear === undefined && indicator === undefined) return;
+    if (code !== 'Space' && code !== 'KeyF' && code !== 'KeyM' && indicator === undefined) return;
     event.preventDefault();
     if (event.repeat) return;
     if (code === 'KeyM') {
@@ -191,8 +194,6 @@ export function createInputController(
       enqueue({ type: 'acknowledge-step' });
     } else if (code === 'Space') {
       enqueue({ type: 'toggle-parking-brake' });
-    } else if (gear !== undefined) {
-      enqueue({ type: 'request-gear', gear });
     } else if (indicator !== undefined) {
       enqueue({ type: 'set-indicator', indicator: indicatorIntent === indicator ? 'off' : indicator });
     }
@@ -271,6 +272,13 @@ export function createInputController(
     if (pressedAt(cal.lookLeftButton)) glances.push('left');
     if (pressedAt(cal.lookRightButton)) glances.push('right');
     if (pressedAt(cal.lookBackButton)) glances.push('back');
+    const claimed = new Set<number | undefined>([0, cal.reverseButton, cal.driveButton,
+      cal.recenterButton, cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton]);
+    for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);
+    // All-or-nothing: if calibration claims any D-pad button, a partial D-pad could push the
+    // stick into the channel but never seat it, so D-pad shifting is disabled entirely.
+    const dpadEnabled = pad.mapping === 'standard' && !DPAD.some(({ index }) => claimed.has(index));
+    const dpad = DPAD.map(({ index }) => dpadEnabled && pressedAt(index));
     try {
       const frame: InputFrame = {
         source: 'gamepad',
@@ -288,6 +296,7 @@ export function createInputController(
         recenter: pressedAt(cal.recenterButton),
         stickX: axisAt(cal.lookStick?.xAxis),
         stickY: axisAt(cal.lookStick?.yAxis),
+        dpad,
       };
     } catch (error) {
       if (error instanceof RangeError) return { issue: 'controllerInvalid' };
@@ -321,9 +330,13 @@ export function createInputController(
       if (read.parkingBrake && !gamepadEdges.parkingBrake) {
         actions.push({ type: 'toggle-parking-brake' });
       }
+      const was = gamepadEdges.dpad;
+      DPAD.forEach(({ move }, i) => {
+        if (read.dpad[i] === true && was[i] !== true) actions.push({ type: 'shift', move });
+      });
     }
     gamepadEdges = {
-      reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake,
+      reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake, dpad: read.dpad,
     };
     // Like recenter, a glance button already held at a reset stays inert until released.
     if (glanceBlocked === null) glanceBlocked = new Set(read.glances);

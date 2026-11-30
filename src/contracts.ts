@@ -1,4 +1,8 @@
+// Type-only: shifter.ts imports Gear from here, so a value import would be a runtime cycle.
+import type { ShiftMove, ShifterState } from './vehicle/shifter';
 import type { vi } from './messages';
+
+export type { ShiftMove, ShifterState };
 
 export type VehicleId = 'sedan' | 'cuv';
 export type EnvironmentId = 'roadside' | 'garage';
@@ -31,7 +35,10 @@ export interface InputFrame {
 }
 
 export type InputAction =
+  /** Travel the gate to this gear, one move per SHIFT_STEP_S. */
   | { readonly type: 'request-gear'; readonly gear: Gear }
+  /** One manual gate move of the stick; cancels any pending travel. */
+  | { readonly type: 'shift'; readonly move: ShiftMove }
   | { readonly type: 'toggle-parking-brake' }
   | { readonly type: 'set-indicator'; readonly indicator: Indicator }
   | { readonly type: 'set-camera'; readonly mode: CameraMode }
@@ -86,6 +93,8 @@ export interface VehicleTelemetry {
   readonly steeringWheelRad: number;
   readonly frontWheelAnglesRad: readonly [number, number];
   readonly gear: Gear;
+  /** Stick position in the gate; the rig always sets it. */
+  readonly shifter?: ShifterState;
   readonly parkingBrake: boolean;
   readonly indicator: Indicator;
   readonly brake: number;

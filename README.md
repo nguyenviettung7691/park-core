@@ -116,15 +116,27 @@ bundle. Use `npm run preview` to preview a build locally.
 
 Keyboard is selected by default:
 
-- `W` / `Up`: throttle; `S` / `Down`: brake.
-- `A` / `D` or `Left` / `Right`: steer; mouse: look around.
-- Hold the brake and press `1` / `2` / `3` / `4` to select `P` / `R` / `N` /
-  `D`.
+- `W`: throttle; `S`: brake; `A` / `D`: steer; mouse: look around.
+- Hold the brake and use the arrow keys to move the gear stick through the
+  gate (`P`, `R`, `N`, `D` top to bottom, with a channel on the right):
+  `P` to `D` is right, down, down, down, left. The stick moves only when the
+  car is stopped and the brake is at least 20%. After `M` selects a mirror,
+  the arrows tilt that mirror instead.
 - `Space`: parking brake; `Q` / `E`: indicators; `F`: acknowledge the current
   lesson step (only accepted while stopped); `Escape`: pause.
-- `1`-`4`, `Space`, `Q` / `E` and `F` work in both Keyboard and Gamepad input
-  modes while the simulation canvas is focused. Throttle, brake, and steering
-  stay source-specific.
+- Gamepad: hold the brake and use the D-pad to move the stick, only on
+  standard-layout controllers (`mapping === 'standard'`); the calibrated `R` /
+  `D` buttons move it to that gear automatically; button 0 toggles the parking
+  brake. If the controller is not standard-layout, or calibration assigns any
+  D-pad button (12-15) to any control (reverse, drive, recenter, look, a
+  button-bound pedal or button 0), the D-pad does not shift at all: use the
+  on-screen `P` / `R` / `N` / `D` buttons (they reach every gear, including
+  `P`), the calibrated `R` / `D` buttons or the keyboard arrows instead. The
+  reverse, drive, look and recenter calibration steps note that D-pad buttons
+  are reserved for the gear stick.
+- `Space`, `Q` / `E` and `F` work in both Keyboard and Gamepad input modes
+  while the simulation canvas is focused. Throttle, brake, and steering stay
+  source-specific.
 
 For a gamepad or simulation wheel, select the Gamepad input source, then choose
 a suggested or other controller profile and complete its movement checks.

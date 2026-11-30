@@ -1,4 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import type { AppObservation } from '../../src/app-observation';
+import type { VehicleTelemetry } from '../../src/contracts';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
 
 interface TestPad {
@@ -11,7 +13,7 @@ interface TestAudioStats {
   contexts: number; resumes: number; suspends: number; closes: number; gainValues: number[];
 }
 declare global {
-  interface Window { testPad: TestPad; testAudioStats: TestAudioStats }
+  interface Window { testPad: TestPad; testAudioStats: TestAudioStats; gateTelemetry: VehicleTelemetry | null }
 }
 
 async function open(page: Page) {
@@ -121,11 +123,27 @@ async function checkFreshViewport(browser: Browser, url: string, width: number, 
   }
 }
 
-async function keyboardDrive(page: Page) {
+type GateMoves = readonly (readonly [key: string, label: string])[];
+// Each arrow is one gate move; the HUD shows the row with '…' while the stick is in the channel.
+const PARK_TO_DRIVE: GateMoves = [
+  ['ArrowRight', 'P…'], ['ArrowDown', 'R…'], ['ArrowDown', 'N…'], ['ArrowDown', 'D…'], ['ArrowLeft', 'D'],
+];
+
+/** Moves the stick through the gate with S held, checking the gear label after every move. */
+async function shiftThroughGate(page: Page, moves: GateMoves) {
+  await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
+  for (const [key, label] of moves) {
+    await page.keyboard.press(key);
+    await expect(page.locator('[data-telemetry="gear"]')).toHaveText(label);
+  }
+}
+
+/** Shifts P→D (unless already in D), releases the parking brake and checks D, all with S held. */
+async function keyboardDrive(page: Page, { fromPark = true } = {}) {
   await page.keyboard.down('s');
-  await page.keyboard.press('Digit4');
+  if (fromPark) await shiftThroughGate(page, PARK_TO_DRIVE);
   await page.keyboard.press('Space');
-  await expect(page.locator('#telemetry')).toContainText('D');
+  await expect(page.locator('[data-telemetry="gear"]')).toHaveText('D');
   await page.keyboard.up('s');
 }
 
@@ -145,8 +163,10 @@ test('real keyboard drivetrain, brake, invalid shift, pause, stale key and reset
   await expect(page.locator('#telemetry')).toContainText('D');
   await expect(page.locator('#telemetry')).toContainText('3 km/h', { timeout: 10000 });
   expect((await canvas.screenshot()).equals(before)).toBe(false);
-  await page.keyboard.press('Digit2');
-  await expect(page.locator('#status-message')).toContainText('Chỉ đổi số');
+  // Rolling with no brake: the stick may not leave D.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#status-message')).toContainText('Chỉ gạt cần số');
+  await expect(page.locator('[data-telemetry="gear"]')).toHaveText('D');
   await page.keyboard.down('s');
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
   await page.keyboard.up('s');
@@ -172,6 +192,46 @@ test('real keyboard drivetrain, brake, invalid shift, pause, stale key and reset
   await expect(resume).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   await expect(canvas).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('arrow keys shift P→D and D→P→R through the gate', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.gateTelemetry = null;
+    window.addEventListener('park-core:observation', (raw) => {
+      const event = (raw as CustomEvent<AppObservation>).detail;
+      if (event.kind === 'session' || event.kind === 'closed') window.gateTelemetry = null;
+      else if (event.kind === 'telemetry') window.gateTelemetry = event.telemetry;
+    });
+  });
+  await open(page);
+  await waitForPointerLock(page);
+  const stick = () => page.evaluate(() => {
+    const t = window.gateTelemetry;
+    return t && { gear: t.gear, row: t.shifter?.row, seated: t.shifter?.seated };
+  });
+  const channel = (row: number) => ({ gear: 'N', row, seated: false });
+  await page.keyboard.down('s');
+  await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
+  await expect.poll(stick).toEqual({ gear: 'P', row: 0, seated: true });
+  const presses: readonly (readonly [string, { gear: string; row: number; seated: boolean }])[] = [
+    // P→D
+    ['ArrowRight', channel(0)], ['ArrowDown', channel(1)], ['ArrowDown', channel(2)], ['ArrowDown', channel(3)],
+    ['ArrowLeft', { gear: 'D', row: 3, seated: true }],
+    // D→P
+    ['ArrowRight', channel(3)], ['ArrowUp', channel(2)], ['ArrowUp', channel(1)], ['ArrowUp', channel(0)],
+    ['ArrowLeft', { gear: 'P', row: 0, seated: true }],
+    // P→R
+    ['ArrowRight', channel(0)], ['ArrowDown', channel(1)], ['ArrowLeft', { gear: 'R', row: 1, seated: true }],
+  ];
+  for (const [key, expected] of presses) {
+    await page.keyboard.press(key);
+    await expect.poll(stick, { message: `after ${key}` }).toEqual(expected);
+  }
+  await expect(page.locator('[data-telemetry="gear"]')).toHaveText('R');
+  await page.keyboard.up('s');
   expect(errors).toEqual([]);
 });
 
@@ -476,7 +536,7 @@ test('renders camera modes, bounded look, resized overhead, trajectory and mirro
   await expect(canvas).toHaveAttribute('data-engine', /three\.js/i);
   const driverView = await canvas.screenshot();
   await page.keyboard.down('s');
-  await page.keyboard.press('Digit4');
+  await shiftThroughGate(page, PARK_TO_DRIVE);
   await expect(page.locator('#telemetry')).toContainText('D');
   await page.keyboard.up('s');
   const resume = page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true });
@@ -548,7 +608,8 @@ test('renders camera modes, bounded look, resized overhead, trajectory and mirro
   const beforeDrive = await canvas.screenshot();
   await resume.click();
   await waitForPointerLock(page);
-  await keyboardDrive(page);
+  // Already in D from the start of this test; only the parking brake is released here.
+  await keyboardDrive(page, { fromPark: false });
   await page.keyboard.down('w');
   await expect(page.locator('#telemetry')).toContainText(/[1-9]\d* km\/h/, { timeout: 10000 });
   await page.keyboard.up('w');
@@ -595,7 +656,7 @@ test('adjusts, saves and resets a side mirror from the cockpit', async ({ page }
   await waitForPointerLock(page);
 
   await page.keyboard.down('s');
-  await page.keyboard.press('Digit4');
+  await shiftThroughGate(page, PARK_TO_DRIVE);
   await page.keyboard.press('Space');
   await page.keyboard.up('s');
   await page.keyboard.press('m');

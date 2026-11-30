@@ -86,6 +86,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     'tools/asset-designs/vehicles.mjs', 'tools/asset-designs/palette.mjs',
     'tools/asset-geometry.mjs', 'tools/generate-assets.mjs', 'tools/asset-workflow.mjs',
     'src/world/assets.ts', 'src/views/cameras.ts', 'src/views/head-pose.ts', 'src/render/asset-scene.ts',
+    'src/vehicle/shifter.ts',
     'src/vehicle/geometry.ts', 'src/vehicle/rig.ts', 'src/contracts.ts', 'tests/browser/fixtures/phase-8.ts',
     'tests/browser/asset-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
   const report = { version: 1, vehicle, automated: 'running', visualApproval: 'pending',
@@ -126,7 +127,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     writeFileSync(join(output, 'index.html'), `<!doctype html><meta charset="utf-8">
 <title>${vehicle} asset review</title><h1>${vehicle} asset review</h1>
 <p>Automated: ${report.automated}. Developer visual approval: pending. Hardware and optical validation: unverified.</p>
-<ul>${['garage', 'roadside', 'view-limits', 'seat', 'lamps'].map((view) =>
+<ul>${['garage', 'roadside', 'view-limits', 'seat', 'lamps', 'shifter'].map((view) =>
     `<li><a href="${vehicle}-${view}/review.html">${view}</a></li>`).join('')}</ul>
 <p>Links may be unavailable when validation failed; see report.json and browser artifacts.</p><pre>${text}</pre>`);
   }

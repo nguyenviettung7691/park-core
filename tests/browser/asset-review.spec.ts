@@ -5,7 +5,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { DriverPose, LampState, Shot } from './fixtures/phase-8';
-import { deriveVehicleAssetContract, type MirrorId } from '../../src/vehicle/asset-contract';
+import {
+  deriveVehicleAssetContract, GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M, type MirrorId,
+} from '../../src/vehicle/asset-contract';
+import type { ShifterState } from '../../src/vehicle/shifter';
 import { profiles } from '../../src/vehicle/profiles';
 
 const requested = process.env.PARK_CORE_REVIEW_VEHICLE;
@@ -316,5 +319,91 @@ for (const vehicle of vehicles) {
 ${lampStates.map((state) => `<h2>${state}</h2><section>${['rear', 'front'].map((view) =>
     `<figure><figcaption>${view}</figcaption><img src="${vehicle}-${view}-${state}.png" alt="${vehicle} ${view} ${state}"></figure>`).join('')}</section>`).join('')}`);
     await info.attach('lamp-review', { path: join(output, 'lamps.json'), contentType: 'application/json' });
+  });
+}
+
+// Gated-shifter review (issue #32): P with the parking brake on, the stick in the channel at
+// row 2 (nothing engaged; the N lamp blinks, captured lit), then R and D with the brake off.
+const shifterStates: { name: string; state: ShifterState; parkingBrake: boolean; lamp: string }[] = [
+  { name: 'P-brake-on', state: { row: 0, seated: true }, parkingBrake: true, lamp: 'GearLampP' },
+  { name: 'transit-row-2', state: { row: 2, seated: false }, parkingBrake: false, lamp: 'GearLampN' },
+  { name: 'R-brake-off', state: { row: 1, seated: true }, parkingBrake: false, lamp: 'GearLampR' },
+  { name: 'D-brake-off', state: { row: 3, seated: true }, parkingBrake: false, lamp: 'GearLampD' },
+];
+const shifterShots = ['console', 'driver-neutral'] as const;
+
+for (const vehicle of vehicles) {
+  test(`${vehicle} gated shifter states @assets`, async ({ page }, info) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const candidate = process.env.PARK_CORE_REVIEW_CANDIDATE;
+    const glb = (root: string) => readFileSync(join(root, 'public', 'assets', 'vehicles', `${vehicle}.glb`));
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const open = async (bytes: Buffer) => {
+      await page.unrouteAll();
+      await page.route(`**/assets/vehicles/${vehicle}.glb`, (route) =>
+        route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
+      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`);
+      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
+        ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
+    };
+    // The served (candidate, else public) GLB is reviewed first. The gated shifter was promoted
+    // (issue #32), so it must carry ShifterPivot. The public GLB is then captured as the "before".
+    const served = glb(candidate ? resolve(candidate) : process.cwd());
+    await open(served);
+    const probe = await page.evaluate(() => window.phase8Capture.setShifter({ row: 0, seated: true }, true));
+    expect(probe.pivot, 'served GLB has no ShifterPivot').not.toBeNull();
+    const output = process.env.PARK_CORE_REVIEW_OUTPUT
+      ? join(resolve(process.env.PARK_CORE_REVIEW_OUTPUT), `${vehicle}-shifter`)
+      : info.outputPath('shifter');
+    mkdirSync(output, { recursive: true });
+    const results: object[] = [];
+    for (const variant of ['candidate', 'baseline'] as const) {
+      const bytes = variant === 'candidate' ? served : glb(process.cwd());
+      if (variant === 'baseline') await open(bytes);
+      const captures: object[] = [];
+      let parked: number[] | null = null;
+      for (const { name, state, parkingBrake, lamp } of shifterStates) {
+        const applied = await page.evaluate(([value, brake]) =>
+          window.phase8Capture.setShifter(value, brake), [state, parkingBrake] as const);
+        if (variant === 'candidate') {
+          parked ??= applied.pivot!;
+          const expected = [parked[0]! + (state.seated ? GATE_NOTCH_X : GATE_CHANNEL_X), parked[1]!,
+            parked[2]! + state.row * GATE_ROW_PITCH_M];
+          applied.pivot!.forEach((value, i) => expect(value, `${name} pivot[${i}]`).toBeCloseTo(expected[i]!, 6));
+          expect(Object.entries(applied.lamps).filter(([, lit]) => lit).map(([node]) => node),
+            `${name} lit gear lamp`).toEqual([lamp]);
+          expect(applied.leverRad, `${name} parking lever`).not.toBeNull();
+          if (parkingBrake) expect(applied.leverRad!).toBeGreaterThan(0);
+          else expect(applied.leverRad).toBe(0);
+        }
+        const { main } = await page.evaluate(() =>
+          window.phase8Capture.setDriverPose({ foreAftM: 0, heightM: 0, yawRad: 0, pitchRad: 0 }));
+        expect(main.calls, `${variant} ${name} sandbox main-pass calls`).toBeLessThanOrEqual(100);
+        for (const shot of shifterShots) {
+          await page.evaluate((value) => window.phase8Capture.setShot(value), shot as Shot);
+          const file = `${variant}-${name}-${shot}.png`;
+          const screenshot = await page.screenshot({ path: join(output, file) });
+          captures.push({ state: name, shot, file, sha256: hash(screenshot), ...applied,
+            mainCalls: main.calls, mainTriangles: main.triangles });
+        }
+      }
+      results.push({ variant, glbSha256: hash(bytes), source: variant === 'candidate' && candidate
+        ? 'candidate' : 'public', captures });
+    }
+    expect(errors).toEqual([]);
+    const evidence = { vehicle, environment: 'garage', glbSha256: hash(served),
+      source: candidate ? 'candidate' : 'public', visualApproval: 'pending', results };
+    writeFileSync(join(output, 'shifter.json'), JSON.stringify(evidence, null, 2) + '\n');
+    writeFileSync(join(output, 'review.html'), `<!doctype html><meta charset="utf-8">
+<title>${vehicle} gated shifter</title>
+<style>body{font:16px sans-serif;background:#19161d;color:#eee;margin:24px}section{display:flex;gap:12px}figure{width:48%;margin:0}img{width:100%}pre{white-space:pre-wrap}h2{color:#c698d9}</style>
+<h1>${vehicle}: gated P/R/N/D shifter (garage)</h1><p>Candidate GLB sha256 ${evidence.glbSha256} (${evidence.source}); baseline is the public GLB (gated shifter promoted in issue #32). States come from overridden telemetry; the channel lamp blinks and is captured lit. Developer visual approval pending.</p>
+${shifterStates.flatMap(({ name }) => shifterShots.map((shot) => `<h2>${name} / ${shot}</h2><section>${
+    ['baseline', 'candidate'].map((variant) => `<figure><figcaption>${variant}</figcaption><img src="${variant}-${name}-${shot}.png" alt="${variant} ${name} ${shot}"></figure>`).join('')
+  }</section>`)).join('')}
+<pre>${escape(JSON.stringify(evidence, null, 2))}</pre>`);
+    await info.attach('shifter-review', { path: join(output, 'shifter.json'), contentType: 'application/json' });
   });
 }

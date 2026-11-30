@@ -5,7 +5,7 @@ import type { ColliderBox, PhysicsSnapshot } from '../runtime-types';
 import { addColliderBoxes, createWorld, type ColliderCleanup } from '../world/colliders';
 import { deriveGeometry } from './geometry';
 import { profiles } from './profiles';
-import { createVehicleRig, type VehicleRig } from './rig';
+import { SHIFT_STEP_S, createVehicleRig, type VehicleRig } from './rig';
 import { TYRE_HALF_WIDTH_M } from './tyre-edges';
 import type { StageId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
@@ -56,8 +56,14 @@ function step(f: Fixture, input: InputFrame, actions: readonly InputAction[] = [
   return f.rig.snapshot(f.t);
 }
 
+/** Hold the brake long enough for the stick to travel any gear request (at most five moves). */
+function travelGate(f: Fixture) {
+  for (let i = 0; i < Math.round(5 * SHIFT_STEP_S / H); i++) step(f, frame({ brake: 0.2 }));
+}
+
 function shift(f: Fixture, gear: 'R' | 'N' | 'D') {
   step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear }, { type: 'toggle-parking-brake' }]);
+  travelGate(f);
   const t = f.rig.snapshot(f.t).telemetry;
   expect(t.gear).toBe(gear);
   expect(t.parkingBrake).toBe(false);
@@ -834,6 +840,7 @@ describe('garage wheel stops in the lesson world', () => {
     const rest = f.rig.snapshot(f.t);
     expect(leadingWheels(f, rest).every((w) => w.state === 'touching')).toBe(true);
     step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]);
+    travelGate(f);
     expect(f.rig.snapshot(f.t).telemetry.gear).toBe('D');
     let snap = rest;
     for (let i = 0; i < Math.round(3 / H); i++) snap = lessonStep(f, idle);

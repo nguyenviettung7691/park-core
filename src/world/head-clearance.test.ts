@@ -43,8 +43,11 @@ function nearest(eye: Vector3, triangles: readonly Triangle[]): number {
 }
 
 describe('driver head clearance in the exported cockpit', () => {
-  it.each(['sedan', 'cuv'] as const)('keeps every %s eye >= 0.12 m from the vehicle at the seat corners', async (id: VehicleId) => {
-    const scene = await parse(buildGlb(id));
+  // The promoted gated-shifter cockpit (issue #32, SHIFTER_DEFAULT) and its { shifter: false }
+  // opt-out must both keep the guarantee.
+  it.each([['sedan', 'default'], ['cuv', 'default'], ['sedan', 'no-shifter'], ['cuv', 'no-shifter']] as const)(
+    'keeps every %s (%s) eye >= 0.12 m from the vehicle at the seat corners', async (id: VehicleId, variant) => {
+    const scene = await parse(buildGlb(id, variant === 'no-shifter' ? { shifter: false } : {}));
     const root = scene.children[0]!;
     expect(root.position.toArray()).toEqual([0, 0, 0]);
     const seatNode = root.getObjectByName('DriverSeat');

@@ -74,6 +74,28 @@ pre-seat baseline (34 and 32). The lesson main pass, including the widest looks 
 the maximum seat, peaked at 67 (sedan, Stage 1) and 65 (CUV, Stage 1). All are
 within the 100 sandbox / 140 lesson gates.
 
+### Gated shifter (issue #32): approved and promoted
+
+Both cockpits carry a console gate plate with four notches (P, R, N, D, top to
+bottom) and a channel on the right. The stick is its own mesh under
+`Cockpit/ShifterPivot`, whose origin is the P notch on the plate top (unrotated);
+`src/render/asset-scene.ts` offsets it to the current notch or channel row. The
+cluster has one gear readout: the four `GearLampP/R/N/D` glyphs share one place
+and nothing is drawn while unlit, so the engaged gear's letter shows (the stick
+row's letter blinks in the channel). The parking-brake lamp is the ISO circled (P)
+symbol. Both vehicles have a shortened (0.17 m) console `ParkingBrakeLever`
+centred between the front seats; the sedan's is new and is original artwork
+derived from the CUV lever (no external reference), and the CUV hinge is
+unchanged. The CUV shifter boot is removed so the stick travels the open gate.
+Stored triangles: 6,176 (sedan) and 6,766 (CUV), within the 10,000 gate.
+
+The cockpit was **approved by the developer** by hash and appearance (2026-11-30,
+PR #33) and is promoted: default generation authors it and the public GLBs carry
+it. Promoted SHA-256 (superseding the seat hashes above): sedan
+`dfa9bb905ddd5eeb194b7e82c557009716b5135c2c7df11109f91e7c44df2deb`, CUV
+`51331713c89bd204013d73bff1bfdaf941187162346c56f736d287fd29aeafd8`.
+`buildGlb(id, { shifter: false })` remains as a programmatic opt-out.
+
 ### Sedan: front and rear
 
 Sedan exterior redesigned for issue #12 (captured 2026-11-25). The windshield foot
@@ -382,7 +404,10 @@ sampled frame stayed at or below the 100 sandbox / 140 lesson main-pass gates.
 Parked clones are 2,790 (sedan) and 2,996 (CUV) triangles, below the 4,000 gate.
 The hidden lit-lamp meshes add no draw calls; each is one batched mesh, so a lit node adds one call where it is in view.
 The table predates the issue #23 `DriverSeat` split, which adds at most one
-main-pass call where the seat is in view (see "Driver seat (issue #23)" above).
+main-pass call where the seat is in view (see "Driver seat (issue #23)" above). It also predates the issue #32 gated shifter, which adds
+the visible new meshes (`ShifterPivot`, one lit `GearLamp` and the new sedan lever, about 2-3
+main-pass calls where the cockpit is in view; measured peaks with the shifter were 36/100 in
+sandbox and 68/140 in lessons; see "Gated shifter (issue #32)" above).
 
 The gates are <=100 **main-pass** calls in sandbox and <=140 in lessons,
 not limits on the sum of all camera passes. These sampled poses pass; their
@@ -409,7 +434,7 @@ npx playwright test phase-8-assets.spec.ts
 ```
 
 Plain generation reproduces the approved public GLBs, including the promoted
-issue #11 exterior lamps and the issue #23 `DriverSeat`.
+issue #11 exterior lamps, the issue #23 `DriverSeat` and the issue #32 gated shifter.
 
 Exterior lamp captures (unlit, brake, reverse, left, right and all-lit, from the
 rear and front quarter) come from `asset-review.spec.ts`. It loads the public GLB,

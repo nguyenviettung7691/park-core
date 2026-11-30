@@ -151,6 +151,23 @@ no external reference. Promoted environment GLB SHA-256: garage
 `dde9f7489ae433dd00cc1644d0fe011a0cafa2aaae638c50b063d5f630eb93cc`, roadside
 `9811f1e7c5d9a36a543d2597b984e6e87bd2186033fb00d3b90815f8950a6eed`.
 
+The issue #32 gated-shifter cockpit went through the same gate and is promoted: the
+developer approved both candidates by hash and appearance on 2026-11-30 (PR #33), so
+`SHIFTER_DEFAULT` in `tools\generate-assets.mjs` is on and the former opt-in `--shifter`
+flag is retired from the generator and the asset workflow. `buildGlb(id, { shifter: false })`
+remains as a programmatic opt-out. Both vehicles carry a console gate plate (four notches
+P/R/N/D plus the right-hand channel) with the stick in its own mesh node, `ShifterPivot`
+(origin at the P notch on the plate top, unrotated, moved along the gate by asset-scene); a
+single co-located gear readout in the cluster, `GearLampP/R/N/D` (one letter at one place,
+nothing drawn while unlit); the ISO circled (P) `ParkingBrakeLamp`; and a shortened (0.17 m)
+console `ParkingBrakeLever` centred between the front seats (the CUV hinge is unchanged). The
+sedan lever is original artwork derived from the CUV lever, with no external reference. Promoted
+vehicle GLB SHA-256 (these supersede the #23 vehicle hashes above, which remain the
+seat-promotion record): sedan
+`dfa9bb905ddd5eeb194b7e82c557009716b5135c2c7df11109f91e7c44df2deb`, CUV
+`51331713c89bd204013d73bff1bfdaf941187162346c56f736d287fd29aeafd8`. The environment GLBs are
+unchanged.
+
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with
 another run. The review output must be outside the repository or inside

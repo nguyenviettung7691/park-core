@@ -437,7 +437,7 @@ describe('invalidation', () => {
     ['pointer lock loss', () => document.dispatchEvent(new Event('pointerlockchange'))],
     ['mouse look', mouse],
     ['steering key', () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }))],
-    ['gear key', () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit4' }))],
+    ['shift key', () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }))],
     ['preview pause', (h) => h.live().events.onPaused('contact')],
     ['preview fault', (h) => h.live().events.onFault('context-lost')],
     ['preview notice', (h) => h.live().events.onNotice('contactStop')],

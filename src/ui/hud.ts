@@ -4,6 +4,7 @@ import type {
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
+import { GATE_GEARS, shifterOf } from '../vehicle/shifter';
 import { selectMostSevereWarning } from '../sensors/warnings';
 import type { ObservationPrompt } from '../lessons/observation';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
@@ -18,6 +19,11 @@ export interface Hud {
   setDriveControls(visible: boolean): void;
   setSession(phase: PreviewPhase): void;
   dispose(): void;
+}
+
+export function gearLabel(t: VehicleTelemetry): string {
+  const stick = shifterOf(t);
+  return stick.seated ? t.gear : `${GATE_GEARS[stick.row]}…`;
 }
 
 export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => void): Hud {
@@ -167,7 +173,7 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
         return;
       }
       setText(telemetryFields.get('speed')!, `${Math.round(Math.abs(telemetry.signedSpeedMps) * 3.6)} km/h`);
-      setText(telemetryFields.get('gear')!, telemetry.gear);
+      setText(telemetryFields.get('gear')!, gearLabel(telemetry));
       setText(telemetryFields.get('parking-brake')!, `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`);
       setText(telemetryFields.get('indicator')!, telemetry.indicator === 'off' ? '' :
         telemetry.indicator === 'left' ? vi.indicatorLeft : vi.indicatorRight);
