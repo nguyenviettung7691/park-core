@@ -33,6 +33,8 @@ reported analog position. Keyboard movement remains binary.
 - No change to vehicle physics or to the existing proportional gamepad input
   response.
 - No wheel motor force-feedback, vibration, or other output-device feature.
+  *(2026-11-30: controller rumble was added later by #27; see
+  `2026-11-30-controller-rumble-design.md`. Wheel force feedback remains out of scope.)*
 - No claim that a profile works on every browser, driver, firmware, or
   connection mode; no unverified automatic profile application.
 - No exhaustive device catalog, third-party mapping dependency, account/cloud
