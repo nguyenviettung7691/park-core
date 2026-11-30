@@ -735,6 +735,17 @@ describe('gamepad source', () => {
     world.pads = [dpadPad([14])];
     expect(controller.poll().actions).toEqual([]);
     expect(controller.lookInput().glance).toBe('left');
+  });
+
+  it('disables all D-pad shifting when any D-pad button is claimed by calibration', () => {
+    const { controller, world } = gamepadController(dpadPad());
+    controller.setCalibration({ ...wheel, lookLeftButton: 14 });
+    for (const index of [12, 13, 15]) {
+      world.pads = [dpadPad()];
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [dpadPad([index])];
+      expect(controller.poll().actions).toEqual([]);
+    }
 
     controller.setCalibration({ ...wheel, reverseButton: 12, driveButton: 13,
       brake: { kind: 'button', index: 15, released: 0, pressed: 1 }, recenterButton: 14 });
@@ -862,11 +873,11 @@ describe('mirror adjustment mode', () => {
     expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'left' }]);
   });
 
-  it('stops steering from an arrow already held when a mirror is selected', () => {
+  it('keeps an arrow pressed before a mirror is selected as a shift, not a mirror tilt', () => {
     const { target, controller } = allowed();
     key(target, 'keydown', 'ArrowLeft');
     key(target, 'keydown', 'KeyM');
-    expect(controller.poll().frame.steering).toBe(0);
+    expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'left' }]);
     expect(controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
   });
 

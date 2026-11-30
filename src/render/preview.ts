@@ -407,6 +407,7 @@ export function createPreview(
       if (!lessonEvents) return;
       contactStopped = true;
       stop();
+      rig.cancelTravel();
       input.clear();
       syncMirror(0);
       flushDrivingAudio();
@@ -419,6 +420,8 @@ export function createPreview(
     function pause(reason: PreviewPauseReason) {
       if (!running || disposed || faulted) return;
       stop();
+      // Stale travel would resume with the brake released and reject; leave the stick where it is.
+      rig.cancelTravel();
       input.clear();
       syncMirror(0);
       flushDrivingAudio();

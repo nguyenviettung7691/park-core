@@ -55,6 +55,8 @@ export interface VehicleRig {
   readonly body: CANNON.Body; readonly vehicle: CANNON.RaycastVehicle;
   settle(spawn: SpawnPose): void;
   applyInput(frame: InputFrame, actions: readonly InputAction[], h: number): readonly ControlNotice[];
+  /** Drop any queued gear travel silently (no notice); the stick stays where it is. */
+  cancelTravel(): void;
   snapshot(simulationTimeS: number): PhysicsSnapshot;
   supports(): readonly [boolean, boolean, boolean, boolean];
   onContact(listener: (colliderId: string | null) => void): () => void;
@@ -655,9 +657,10 @@ export function createVehicleRig(
       const reject = () => notices.push(Object.freeze({ messageKey: 'gearRejected' }));
       for (const action of actions) {
         if (action.type === 'shift') {
-          travel = [];
           const next = stepShifter(shifter, action.move);
+          // An illegal move is a true no-op: it neither moves the stick nor cancels travel.
           if (next === null) continue;
+          travel = [];
           if (!allowed()) reject();
           else shifter = Object.freeze(next);
         } else if (action.type === 'request-gear') {
@@ -715,6 +718,11 @@ export function createVehicleRig(
       applyBrakes(brake, h);
       vehicle.applyEdgeForces();
       return Object.freeze(notices);
+    },
+
+    cancelTravel() {
+      travel = [];
+      travelClockS = 0;
     },
 
     snapshot(simulationTimeS) {

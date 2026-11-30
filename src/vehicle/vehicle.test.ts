@@ -438,6 +438,33 @@ describe.each(IDS)('real Cannon rig: %s', (id) => {
     expect(end.telemetry.gear).toBe('P');
   });
 
+  it('treats an illegal manual shift during travel as a no-op', () => {
+    const f = setup(id);
+    step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]);
+    const illegal = step(f, frame({ brake: 0.2 }), [{ type: 'shift', move: 'right' }]);
+    expect(illegal.notices).toEqual([]);
+    const end = run(f, frame({ brake: 0.2 }), 4 * SHIFT_STEP_S + H);
+    expect(end.telemetry.shifter).toEqual({ row: 3, seated: true });
+    expect(end.telemetry.gear).toBe('D');
+  });
+
+  it('cancelTravel clears queued travel silently and leaves the stick in place', () => {
+    const f = setup(id);
+    step(f, frame({ brake: 0.2 }), [{ type: 'request-gear', gear: 'D' }]);
+    const reached = f.rig.snapshot(f.t).telemetry.shifter;
+    expect(reached).toEqual({ row: 0, seated: false });
+    f.rig.cancelTravel();
+    const notices: unknown[] = [];
+    let snap = f.rig.snapshot(f.t);
+    for (let i = 0; i < Math.round(1 / H); i++) {
+      const r = step(f, frame({ brake: 0 }));
+      notices.push(...r.notices);
+      snap = r.snap;
+    }
+    expect(notices).toEqual([]);
+    expect(snap.telemetry.shifter).toEqual(reached);
+  });
+
   it('lets an empty-path request in the same batch replace queued travel', () => {
     const f = setup(id);
     const r = step(f, frame({ brake: 0.2 }), [

@@ -34,7 +34,6 @@ const PARK_TO_DRIVE: GateMoves = [
 const DRIVE_TO_PARK: GateMoves = [
   ['ArrowRight', 'D…'], ['ArrowUp', 'N…'], ['ArrowUp', 'R…'], ['ArrowUp', 'P…'], ['ArrowLeft', 'P'],
 ];
-const PARK_TO_REVERSE: GateMoves = [['ArrowRight', 'P…'], ['ArrowDown', 'R…'], ['ArrowLeft', 'R']];
 
 /** Moves the stick through the gate while the brake is held, checking the gear label after every move. */
 async function shiftThroughGate(page: Page, moves: GateMoves) {
@@ -60,15 +59,6 @@ async function secureVehicle(page: Page) {
     Math.abs(window.phase6Telemetry.signedSpeedMps) < 0.05, undefined, { timeout: 10000 });
   await shiftThroughGate(page, DRIVE_TO_PARK);
   await expect.poll(() => page.evaluate(() => window.phase6Telemetry?.gear)).toBe('P');
-  await page.keyboard.up('s');
-  await page.keyboard.press('Space');
-}
-
-async function shiftToReverse(page: Page) {
-  await page.keyboard.down('s');
-  await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
-  await shiftThroughGate(page, PARK_TO_REVERSE);
-  await expect(page.locator('#telemetry')).toContainText('R');
   await page.keyboard.up('s');
   await page.keyboard.press('Space');
 }

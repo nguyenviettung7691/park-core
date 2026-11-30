@@ -275,8 +275,10 @@ export function createInputController(
     const claimed = new Set<number | undefined>([0, cal.reverseButton, cal.driveButton,
       cal.recenterButton, cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton]);
     for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);
-    const standard = pad.mapping === 'standard';
-    const dpad = DPAD.map(({ index }) => standard && !claimed.has(index) && pressedAt(index));
+    // All-or-nothing: if calibration claims any D-pad button, a partial D-pad could push the
+    // stick into the channel but never seat it, so D-pad shifting is disabled entirely.
+    const dpadEnabled = pad.mapping === 'standard' && !DPAD.some(({ index }) => claimed.has(index));
+    const dpad = DPAD.map(({ index }) => dpadEnabled && pressedAt(index));
     try {
       const frame: InputFrame = {
         source: 'gamepad',

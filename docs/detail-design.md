@@ -297,8 +297,10 @@ only at total speed below 0.1 m/s with brake input at least 0.2. Reject invalid
 requests with Vietnamese feedback; never queue them for a surprise later shift.
 Selecting R/D does not release the parking brake.
 
-Keyboard gear commands select P, R, N and D explicitly. Controller shoulders
-request R and D explicitly rather than toggling unpredictably. The driver
+The keyboard arrows (and the standard D-pad) move the gated gear stick one
+gate step per press. The calibrated controller R / D buttons and the HUD gear
+buttons travel the gate to R or D step by step rather than toggling
+unpredictably. The driver
 manually applies/releases the parking brake. Holding a gear button emits one
 request until released.
 
@@ -310,11 +312,11 @@ validation and detailed driveline behavior are outside the first release.
 
 | Action | Keyboard/mouse | Default controller mapping |
 |---|---|---|
-| Throttle | W / ArrowUp | `buttons[7].value` |
-| Service brake | S / ArrowDown | `buttons[6].value` |
-| Steer | A/D / ArrowLeft/ArrowRight | calibrated `axes[0]` |
-| Select P / R / N / D | Digit1 / Digit2 / Digit3 / Digit4 | DOM gear selector; shoulders request R/D |
-| Request reverse / drive | Same explicit gear keys | `buttons[4]` / `buttons[5]` |
+| Throttle | W | `buttons[7].value` |
+| Service brake | S | `buttons[6].value` |
+| Steer | A / D | calibrated `axes[0]` |
+| Move the gated gear stick (P, R, N, D top to bottom, channel on the right) | ArrowUp / ArrowDown / ArrowLeft / ArrowRight, one gate step per press (brake ≥ 20%, stopped); arrows tilt the mirror instead while `M` has one selected | Standard-mapping D-pad (`buttons[12–15]`), unless calibration assigns any D-pad button, in which case the D-pad does not shift |
+| Travel the gate to R / D | HUD gear buttons travel the gate step by step | Calibrated R / D buttons (default `buttons[4]` / `buttons[5]`) and the HUD buttons |
 | Parking brake | Space, edge-triggered | DOM button, optionally remapped physical button |
 | Left / right indicator | Q / E, toggles | DOM buttons, optional remapping |
 | Driver / chase camera | C | DOM button |
@@ -326,7 +328,8 @@ validation and detailed driveline behavior are outside the first release.
 
 S is always brake, never an implicit reverse gear. Movement keys act only
 while the driving canvas owns input and no editable DOM control is focused.
-Discrete keys (Digit1–4, Space, Q/E, F) are shared by both input sources: they
+Digit keys do nothing. Discrete keys (Space, Q/E, F) are shared by both input
+sources: they
 require canvas focus, no modifier, no repeat and a non-editable target, while
 continuous throttle, brake and steering stay source-specific.
 Prevent page scrolling for relevant driving keys only. HUD controls remain

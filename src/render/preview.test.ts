@@ -497,6 +497,25 @@ describe('preview lifecycle', () => {
     p.dispose();
   });
 
+  it('cancels gear travel on pause so resuming does not reject a stale step', () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.key('KeyS');
+    p.enqueue({ type: 'request-gear', gear: 'D' });
+    f.frame(20);
+    const reached = f.events.onTelemetry.mock.lastCall?.[0].shifter;
+    expect(reached).toEqual({ row: 0, seated: false });
+    p.pause();
+    f.key('KeyS', 'keyup');
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    const t0 = travelGate(f, 40);
+    f.frame(t0 + 50);
+    expect(f.events.onNotice).not.toHaveBeenCalledWith('gearRejected');
+    expect(f.events.onTelemetry.mock.lastCall?.[0].shifter).toEqual(reached);
+    p.dispose();
+  });
+
   it('clears pending actions and blocks held keyboard controls on resume', () => {
     const f = fixture();
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
