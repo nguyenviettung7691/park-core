@@ -1,11 +1,20 @@
 import { indicatorLit } from '../render/asset-scene';
-import type { PhysicsSnapshot } from '../runtime-types';
+import type { PhysicsSnapshot, TyreEdgeState } from '../runtime-types';
 
-/** One-shot sounds derived from consecutive fixed-step snapshots. */
+/**
+ * One-shot feedback events derived from consecutive fixed-step snapshots. Audio plays ticks,
+ * thumps and impacts; controller rumble also uses the thump detail and the operation events.
+ */
 export type DrivingEvent =
   | { readonly kind: 'tick'; readonly on: boolean }
-  | { readonly kind: 'thump'; readonly strength: number }
-  | { readonly kind: 'impact'; readonly strength: number };
+  | {
+    readonly kind: 'thump'; readonly strength: number;
+    readonly edge: 'curb' | 'wheel-stop'; readonly to: TyreEdgeState;
+  }
+  | { readonly kind: 'impact'; readonly strength: number }
+  | { readonly kind: 'gear' }
+  | { readonly kind: 'parking-brake'; readonly on: boolean }
+  | { readonly kind: 'stalk' };
 
 export interface DrivingEventState {
   readonly lastThumpS: [number, number, number, number];
@@ -36,7 +45,7 @@ export function queueImpact(
   out.push({ kind: 'impact', strength });
 }
 
-/** Appends this step's indicator ticks and edge thumps to `out`. */
+/** Appends this step's indicator ticks, operation changes and edge thumps to `out`. */
 export function collectStepEvents(
   state: DrivingEventState,
   previous: PhysicsSnapshot,
@@ -48,18 +57,28 @@ export function collectStepEvents(
     const after = indicatorLit(current.telemetry, side);
     if (before !== after) out.push({ kind: 'tick', on: after });
   }
+  const was = previous.telemetry;
+  const now = current.telemetry;
+  if (was.gear !== now.gear) out.push({ kind: 'gear' });
+  if (was.parkingBrake !== now.parkingBrake) out.push({ kind: 'parking-brake', on: now.parkingBrake });
+  if (was.indicator !== now.indicator) out.push({ kind: 'stalk' });
   const timeS = current.telemetry.simulationTimeS;
   const speed = Math.abs(current.telemetry.signedSpeedMps);
   if (!(speed >= THUMP_MIN_SPEED_MPS)) return;
   for (let wheel = 0; wheel < 4; wheel += 1) {
-    const from = previous.wheelEdges[wheel]!.state;
-    const to = current.wheelEdges[wheel]!.state;
-    if (from === to || timeS - state.lastThumpS[wheel]! < THUMP_DEBOUNCE_S) continue;
+    const before = previous.wheelEdges[wheel]!;
+    const after = current.wheelEdges[wheel]!;
+    const from = before.state;
+    const to = after.state;
+    const edge = after.kind ?? before.kind;
+    if (from === to || edge === null || timeS - state.lastThumpS[wheel]! < THUMP_DEBOUNCE_S) continue;
     state.lastThumpS[wheel] = timeS;
     const strength = Math.min(1, 0.35 + speed / 1.5);
     out.push({
       kind: 'thump',
       strength: from === 'touching' && to === 'none' ? strength * 0.5 : strength,
+      edge,
+      to,
     });
   }
 }

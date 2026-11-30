@@ -34,7 +34,8 @@ Vietnamese.
 - **Graphics settings:** High, Balanced and Performance presets, plus render
   scale, frame-rate cap, anti-aliasing, mirror and overhead quality controls.
 - **Input:** Keyboard controls and calibrated Gamepad API / simulation-wheel
-  input.
+  input, with controller rumble for curbs, wheel stops, collisions and
+  operations where the device supports it.
 - **Parking sensors:** Front and rear proximity readings presented in the HUD.
 - **Local progress:** Settings, stage progress, and completed-attempt history
   persist in the browser.
@@ -144,6 +145,15 @@ Illustrated manual calibration remains available for unmatched devices and
 custom mappings. Profile names are suggestions only; compatibility with these
 hardware candidates has not been validated. Saved calibration is tied to the
 browser-reported device ID and must be verified again after reconnecting.
+
+The selected, calibrated controller rumbles when a tyre rubs or climbs a curb,
+meets or rolls over a wheel stop, on collisions (scaled by impact), and lightly
+for gear changes, the parking brake and the turn-signal stalk. Turn rumble off
+or change its intensity in Settings → Audio. This is rumble only: browsers
+cannot send steering-wheel force feedback (self-centring or resistance)
+through the Gamepad API, and devices for which Chromium exposes no
+`vibrationActuator`, including many sim wheels, get no rumble. Rumble never
+changes the simulation.
 
 ## Deployment
 

@@ -9,6 +9,7 @@ import { deriveGeometry } from '../vehicle/geometry';
 import { SHIFT_STEP_S } from '../vehicle/rig';
 import { buildPrototypeScene } from './prototype';
 import { testGamepad } from '../test/gamepad';
+import * as rumbleModule from '../haptics/rumble';
 import { wheelStopTemplate } from '../test/vehicle-template';
 import type { SensorReading } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
@@ -21,6 +22,11 @@ import {
   type PreviewDeps,
   type PreviewRenderer,
 } from './preview';
+
+vi.mock('../haptics/rumble', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../haptics/rumble')>();
+  return { ...real, createRumble: vi.fn(real.createRumble) };
+});
 
 const pointerLockDescriptor = Object.getOwnPropertyDescriptor(document, 'pointerLockElement');
 afterEach(() => {
@@ -2000,6 +2006,246 @@ describe('preview observation checks', () => {
       expect(lastOutcome(f)).toMatchObject({ outcome: 'fail', failureReason: 'missed-observation' });
     }
     expect(f.events.onFault).not.toHaveBeenCalled();
+    p.dispose();
+  });
+});
+
+describe('controller rumble in the preview', () => {
+  function startGamepad(
+    f: ReturnType<typeof fixture>,
+    pad: unknown = testGamepad(),
+    overrides: Partial<PrototypeOptions> = {},
+    mode?: Parameters<typeof startPreview>[5],
+  ) {
+    const gamepad = gamepadOptions();
+    const prototype = { ...gamepad.options, getGamepads: () => [pad as Gamepad], ...overrides };
+    const p = startPreview(f.canvas, f.container, f.events, prototype, f.deps, mode);
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    return p;
+  }
+  function spies(pad: ReturnType<typeof testGamepad>) {
+    return {
+      play: vi.spyOn(pad.vibrationActuator, 'playEffect'),
+      reset: vi.spyOn(pad.vibrationActuator, 'reset'),
+    };
+  }
+  /** Presses and releases the parking-brake button (0) over two frames: one 'parking-brake' tap. */
+  function tapParkingBrake(f: ReturnType<typeof fixture>, pad: ReturnType<typeof testGamepad>, t: number): number {
+    pad.buttons[0]!.pressed = true; pad.buttons[0]!.value = 1;
+    f.frame(t);
+    pad.buttons[0]!.pressed = false; pad.buttons[0]!.value = 0;
+    f.frame(t + 1000 / 60);
+    return t + 1000 / 60;
+  }
+  const lastRumble = () => vi.mocked(rumbleModule.createRumble).mock.results.at(-1)!.value as rumbleModule.Rumble;
+
+  it('taps the selected pad for a parking-brake change without unlocking audio', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { play } = spies(pad);
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    tapParkingBrake(f, pad, 40);
+    expect(play).toHaveBeenCalledWith('dual-rumble', {
+      startDelay: 0, duration: 70, strongMagnitude: expect.closeTo(0.14), weakMagnitude: expect.closeTo(0.14),
+    });
+    p.dispose();
+  });
+
+  it.each([
+    ['user pause', (p: ReturnType<typeof startPreview>) => p.pause()],
+    ['window blur', () => window.dispatchEvent(new Event('blur'))],
+    ['visibility hide', () => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+    }],
+    ['controller disconnect', (_p: ReturnType<typeof startPreview>, f: ReturnType<typeof fixture>,
+      pad: ReturnType<typeof testGamepad>) => { pad.connected = false; f.frame(500); }],
+  ])('stops rumble on %s', (_name, end) => {
+    const f = fixture();
+    const pad = testGamepad();
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    const stop = vi.spyOn(lastRumble(), 'stop');
+    end(p, f, pad);
+    expect(f.events.onPaused).toHaveBeenCalled();
+    expect(stop).toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('resets the pad on a user pause when the last tap was not from the final frame', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { reset } = spies(pad);
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    pad.buttons[0]!.pressed = true; pad.buttons[0]!.value = 1;
+    f.frame(40);
+    pad.buttons[0]!.pressed = false; pad.buttons[0]!.value = 0;
+    f.frame(56);
+    reset.mockClear();
+    p.pause();
+    expect(reset).toHaveBeenCalledOnce();
+    p.dispose();
+  });
+
+  it('stops rumble when a lesson attempt ends', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const scenario = scenarios[3]!;
+    const p = startGamepad(f, pad, { environmentId: scenario.environmentId }, { kind: 'lesson', scenario });
+    const stop = vi.spyOn(lastRumble(), 'stop');
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    const front = -deriveGeometry(profiles.sedan).frontAxleZ;
+    body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), -Math.PI / 2);
+    body.position.x = 4.05 - 0.1 - front;
+    body.position.z = 0;
+    body.velocity.setZero();
+    body.angularVelocity.setZero();
+    f.frame(20);
+    expect(f.events.onAttemptOutcome).toHaveBeenCalled();
+    expect(stop).toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('stops rumble on a fault', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    const stop = vi.spyOn(lastRumble(), 'stop');
+    f.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    expect(f.events.onFault).toHaveBeenCalledWith('context-lost');
+    expect(stop).toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('resets the pad on dispose', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { reset } = spies(pad);
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    tapParkingBrake(f, pad, 40);
+    reset.mockClear();
+    p.dispose();
+    expect(reset).toHaveBeenCalled();
+  });
+
+  it('lets the final impact ring on a contact pause', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { play, reset } = spies(pad);
+    startGamepad(f, pad);
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    body.position.z = -12.415;
+    body.velocity.z = -15 / 3.6;
+    f.frame(100);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    const last = (play.mock.calls.at(-1) as unknown[] | undefined)?.[1] as { duration: number } | undefined;
+    expect(last?.duration).toBeGreaterThanOrEqual(200);
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it('stops rumble on a source or calibration change', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    p.pause();
+    const stop = vi.spyOn(lastRumble(), 'stop');
+    p.setCalibration({ ...gamepadOptions().options.calibration, deviceId: 'other' });
+    expect(stop).toHaveBeenCalledTimes(1);
+    p.selectSource('keyboard');
+    expect(stop).toHaveBeenCalledTimes(2);
+    p.dispose();
+  });
+
+  it('resets the old pad when calibration changes after a contact stop', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { reset } = spies(pad);
+    const p = startGamepad(f, pad);
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    body.position.z = -12.415;
+    body.velocity.z = -15 / 3.6;
+    f.frame(100);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    // The impact from the final step rings out, so the contact pause sends no reset yet.
+    expect(reset).not.toHaveBeenCalled();
+    f.setTime(2000);
+    p.setCalibration({ ...gamepadOptions().options.calibration, deviceId: 'other' });
+    expect(reset).toHaveBeenCalledOnce();
+    p.dispose();
+  });
+
+  it('does not rumble with the keyboard source', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { play } = spies(pad);
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...options(), getGamepads: () => [pad as unknown as Gamepad] }, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.key('Space');
+    f.frame(20);
+    f.key('Space', 'keyup');
+    f.frame(40);
+    expect(f.events.onTelemetry.mock.lastCall?.[0].parkingBrake).toBe(false);
+    expect(play).not.toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('does not change the simulation', () => {
+    function run(pad: unknown, rumbleEnabled: boolean) {
+      const f = fixture();
+      const typed = pad as ReturnType<typeof testGamepad>;
+      const p = startGamepad(f, pad, { settings: { ...settings, rumbleEnabled } });
+      f.frame(20);
+      let t = tapParkingBrake(f, typed, 40);
+      typed.buttons[6]!.value = 1;
+      typed.buttons[5]!.pressed = true; typed.buttons[5]!.value = 1;
+      for (let i = 1; i <= 60; i++) f.frame(t += 1000 / 60);
+      typed.buttons[5]!.pressed = false; typed.buttons[5]!.value = 0;
+      typed.buttons[6]!.value = 0;
+      typed.buttons[7]!.value = 1;
+      for (let i = 1; i <= 120; i++) f.frame(t += 1000 / 60);
+      const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+      const telemetry = f.events.onTelemetry.mock.lastCall?.[0];
+      const result = {
+        position: body.position.toArray(), velocity: body.velocity.toArray(),
+        gear: telemetry.gear, parkingBrake: telemetry.parkingBrake, speed: telemetry.signedSpeedMps,
+      };
+      p.dispose();
+      return result;
+    }
+    const rumbling = testGamepad();
+    const play = vi.spyOn(rumbling.vibrationActuator, 'playEffect');
+    const withRumble = run(rumbling, true);
+    const without = run({ ...testGamepad(), vibrationActuator: null }, false);
+    expect(play).toHaveBeenCalled();
+    expect(withRumble.speed).toBeGreaterThan(0.1);
+    expect(withRumble).toEqual(without);
+  });
+
+  it('turns rumble off through updateSettings', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { play, reset } = spies(pad);
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    pad.buttons[0]!.pressed = true; pad.buttons[0]!.value = 1;
+    f.frame(40);
+    reset.mockClear();
+    p.updateSettings({ ...settings, rumbleEnabled: false });
+    expect(reset).toHaveBeenCalled();
+    const calls = play.mock.calls.length;
+    pad.buttons[0]!.pressed = false; pad.buttons[0]!.value = 0;
+    f.frame(60);
+    tapParkingBrake(f, pad, 80);
+    expect(play.mock.calls.length).toBe(calls);
     p.dispose();
   });
 });

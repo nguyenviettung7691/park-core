@@ -23,6 +23,8 @@ import {
 } from '../audio/driving-events';
 import { DEFAULT_DRIVING_VOLUME } from '../audio/mix';
 import { createAudio, type AudioOutput } from '../sensors/audio';
+import { createRumble } from '../haptics/rumble';
+import { DEFAULT_RUMBLE_INTENSITY, type RumbleSettings } from '../haptics/rumble-model';
 import { createSensors, wheelStopBodies } from '../sensors/proximity';
 import { profiles } from '../vehicle/profiles';
 import { createVehicleRig, GEAR_SPEED_MPS, SimulationStateError } from '../vehicle/rig';
@@ -155,6 +157,13 @@ function activeAids(settings: SettingsSaveV1): AttemptSummary['usedAids'] {
   if (settings.overhead) aids.push('360');
   if (settings.trajectory) aids.push('trajectory');
   return aids;
+}
+
+function rumbleSettingsOf(settings: SettingsSaveV1): RumbleSettings {
+  return {
+    enabled: settings.rumbleEnabled ?? true,
+    intensity: settings.rumbleIntensity ?? DEFAULT_RUMBLE_INTENSITY,
+  };
 }
 
 function requireLessonEvents(events: PreviewEvents): LessonEvents {
@@ -383,6 +392,10 @@ export function createPreview(
     }
     const input = createInputController(canvas, prototype.getGamepads);
     cleanups.push(() => input.dispose());
+    const rumble = createRumble(() => input.activePad(), deps.now);
+    rumble.setSettings(rumbleSettingsOf(currentSettings));
+    // The rumble keeps its last actuator, so this cleanup does not depend on input order.
+    cleanups.push(() => rumble.dispose());
     if (prototype.calibration) input.setCalibration(prototype.calibration);
     input.selectSource(prototype.source, prototype.gamepadIndex ?? undefined);
     let lastTime = deps.now();
@@ -396,10 +409,11 @@ export function createPreview(
     const drivingFrame: { snapshot: PhysicsSnapshot; events: readonly DrivingEvent[] } = {
       snapshot: current, events: drivingEvents,
     };
-    /** Hands the latest stepped state and queued one-shots to the soundscape once. */
-    function flushDrivingAudio() {
+    /** Hands the latest stepped state and queued one-shots to the soundscape and rumble once. */
+    function flushDrivingFeedback() {
       drivingFrame.snapshot = current;
       audio?.drive(drivingFrame);
+      rumble.drive(drivingFrame);
       drivingEvents.length = 0;
     }
 
@@ -410,8 +424,9 @@ export function createPreview(
       rig.cancelTravel();
       input.clear();
       syncMirror(0);
-      flushDrivingAudio();
+      flushDrivingFeedback();
       audio?.suspend();
+      rumble.stop();
       releasePointerLock();
       events.onObservationPrompt?.(null);
       lessonEvents.onAttemptOutcome(summary);
@@ -424,8 +439,9 @@ export function createPreview(
       rig.cancelTravel();
       input.clear();
       syncMirror(0);
-      flushDrivingAudio();
+      flushDrivingFeedback();
       audio?.suspend();
+      rumble.stop();
       releasePointerLock();
       events.onPaused(reason);
     }
@@ -435,6 +451,7 @@ export function createPreview(
       stop();
       input.clear();
       audio?.suspend();
+      rumble.stop();
       releasePointerLock();
       if (kind === 'context-lost') events.onFault(kind);
       else events.onFault(kind, error);
@@ -659,7 +676,7 @@ export function createPreview(
         if (audioUpdate && running) {
           audio?.update(audioUpdate.sensors, audioUpdate.speedMps, audioUpdate.simulationTimeS);
         }
-        if (running) flushDrivingAudio();
+        if (running) flushDrivingFeedback();
         lastTime = time;
         if (!running || disposed || faulted) return;
         const frameRateCap = currentSettings.frameRateCap;
@@ -809,11 +826,16 @@ export function createPreview(
       enqueue: (action) => { if (running && !disposed && !faulted) input.enqueue(action); },
       selectSource(value, index) {
         if (running) throw new Error('Input source can only change while paused');
+        // Stop first: once the source changes, the old pad is no longer the active one.
+        rumble.stop();
         input.selectSource(value, index);
         prototype = { ...prototype, source: value };
         pending = [];
       },
-      setCalibration: (value) => input.setCalibration(value),
+      setCalibration(value) {
+        rumble.stop();
+        input.setCalibration(value);
+      },
       requestPointerLock() {
         if (disposed || faulted) return Promise.resolve(false);
         if (document.pointerLockElement === canvas) return Promise.resolve(true);
@@ -853,6 +875,7 @@ export function createPreview(
           audio?.setVolume(value.volume);
           audio?.setMuted(value.muted);
           audio?.setDrivingVolume(value.drivingVolume ?? DEFAULT_DRIVING_VOLUME);
+          rumble.setSettings(rumbleSettingsOf(value));
           resize();
         } catch (error) { fault('runtime-error', error); }
       },

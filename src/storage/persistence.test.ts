@@ -138,6 +138,10 @@ describe('versioned persistence', () => {
       JSON.stringify({ ...initialSettings, volume: 2 })],
     ['an out-of-range driving volume', 'settings', keys.settings,
       JSON.stringify({ ...initialSettings, drivingVolume: 2 })],
+    ['an out-of-range rumble intensity', 'settings', keys.settings,
+      JSON.stringify({ ...initialSettings, rumbleIntensity: 1.5 })],
+    ['a non-boolean rumble switch', 'settings', keys.settings,
+      JSON.stringify({ ...initialSettings, rumbleEnabled: 'yes' })],
     ['unsupported calibration version', 'calibration', keys.calibration,
       JSON.stringify({ version: 2, entries: [calibration] })],
     ['invalid calibration entry', 'calibration', keys.calibration,
@@ -286,6 +290,35 @@ describe('driving sounds volume in settings', () => {
     const storage = memoryStorage();
     const store = createPersistence(() => storage);
     expect(() => store.saveSettings({ ...initialSettings, drivingVolume: -0.1 })).toThrow(RangeError);
+  });
+});
+
+describe('controller rumble in settings', () => {
+  it('loads older saves without rumble fields unchanged', () => {
+    const storage = memoryStorage([[keys.settings, JSON.stringify(initialSettings)]]);
+    const snapshot = createPersistence(() => storage).snapshot();
+    expect(snapshot.recordStatus.settings).toBe('persistent');
+    expect(snapshot.settings.rumbleEnabled).toBeUndefined();
+    expect(snapshot.settings.rumbleIntensity).toBeUndefined();
+  });
+
+  it('round-trips the rumble switch and intensity', () => {
+    const storage = memoryStorage();
+    createPersistence(() => storage).saveSettings({ ...initialSettings, rumbleEnabled: false, rumbleIntensity: 0.25 });
+    const reloaded = createPersistence(() => storage).snapshot();
+    expect(reloaded.recordStatus.settings).toBe('persistent');
+    expect(reloaded.settings.rumbleEnabled).toBe(false);
+    expect(reloaded.settings.rumbleIntensity).toBe(0.25);
+  });
+
+  it.each([
+    ['above range', { rumbleIntensity: 1.5 }],
+    ['below range', { rumbleIntensity: -0.1 }],
+    ['not finite', { rumbleIntensity: Number.NaN }],
+    ['non-boolean switch', { rumbleEnabled: 'yes' as unknown as boolean }],
+  ])('rejects a rumble setting %s', (_name, patch) => {
+    const store = createPersistence(() => memoryStorage());
+    expect(() => store.saveSettings({ ...initialSettings, ...patch })).toThrow(RangeError);
   });
 });
 
