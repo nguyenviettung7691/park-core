@@ -405,7 +405,9 @@ Parked clones are 2,790 (sedan) and 2,996 (CUV) triangles, below the 4,000 gate.
 The hidden lit-lamp meshes add no draw calls; each is one batched mesh, so a lit node adds one call where it is in view.
 The table predates the issue #23 `DriverSeat` split, which adds at most one
 main-pass call where the seat is in view (see "Driver seat (issue #23)" above). It also predates the issue #32 gated shifter, which adds
-about one main-pass call where the cockpit is in view (see "Gated shifter (issue #32)" above).
+the visible new meshes (`ShifterPivot`, one lit `GearLamp` and the new sedan lever, about 2-3
+main-pass calls where the cockpit is in view; measured peaks with the shifter were 36/100 in
+sandbox and 68/140 in lessons; see "Gated shifter (issue #32)" above).
 
 The gates are <=100 **main-pass** calls in sandbox and <=140 in lessons,
 not limits on the sum of all camera passes. These sampled poses pass; their

@@ -124,12 +124,16 @@ Keyboard is selected by default:
   the arrows tilt that mirror instead.
 - `Space`: parking brake; `Q` / `E`: indicators; `F`: acknowledge the current
   lesson step (only accepted while stopped); `Escape`: pause.
-- Gamepad: hold the brake and use the D-pad (standard mapping) to move the
-  stick; the calibrated `R` / `D` buttons move it to that gear automatically;
-  button 0 toggles the parking brake. If any D-pad button is assigned to a
-  look or recenter control, the D-pad does not shift at all: use the `R` / `D`
-  buttons or the keyboard arrows instead. The look and recenter calibration
-  steps note that D-pad buttons are reserved for the gear stick.
+- Gamepad: hold the brake and use the D-pad to move the stick, only on
+  standard-layout controllers (`mapping === 'standard'`); the calibrated `R` /
+  `D` buttons move it to that gear automatically; button 0 toggles the parking
+  brake. If the controller is not standard-layout, or calibration assigns any
+  D-pad button (12-15) to any control (reverse, drive, recenter, look, a
+  button-bound pedal or button 0), the D-pad does not shift at all: use the
+  on-screen `P` / `R` / `N` / `D` buttons (they reach every gear, including
+  `P`), the calibrated `R` / `D` buttons or the keyboard arrows instead. The
+  reverse, drive, look and recenter calibration steps note that D-pad buttons
+  are reserved for the gear stick.
 - `Space`, `Q` / `E` and `F` work in both Keyboard and Gamepad input modes
   while the simulation canvas is focused. Throttle, brake, and steering stay
   source-specific.
