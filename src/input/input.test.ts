@@ -1024,3 +1024,35 @@ describe('controller look input', () => {
     expect(controller.lookInput()).toEqual(neutral);
   });
 });
+
+describe('active pad for output', () => {
+  it('exposes the active pad only when selected, calibrated and matching', () => {
+    const canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    const pad = { ...testGamepad(), id: 'w' };
+    let pads: readonly (Gamepad | null)[] = [pad as unknown as Gamepad];
+    let throws = false;
+    const input = createInputController(canvas, () => {
+      if (throws) throw new Error('blocked');
+      return pads;
+    });
+    expect(input.activePad()).toBeNull();
+    input.selectSource('gamepad', 0);
+    expect(input.activePad()).toBeNull();
+    input.setCalibration(wheel);
+    expect(input.activePad()).toBe(pad);
+    pad.connected = false;
+    expect(input.activePad()).toBeNull();
+    pad.connected = true;
+    pads = [{ ...pad, id: 'other' } as unknown as Gamepad];
+    expect(input.activePad()).toBeNull();
+    pads = [pad as unknown as Gamepad];
+    throws = true;
+    expect(input.activePad()).toBeNull();
+    throws = false;
+    input.selectSource('keyboard');
+    expect(input.activePad()).toBeNull();
+    input.dispose();
+    canvas.remove();
+  });
+});

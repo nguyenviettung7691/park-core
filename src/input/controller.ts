@@ -35,6 +35,11 @@ export interface InputController {
   mirrorInput(): MirrorInput;
   /** Look state from the most recent poll; neutral for keyboard or after any reset. */
   lookInput(): LookInput;
+  /**
+   * The selected pad for output (rumble): only when the source is gamepad, the calibration is
+   * valid and the pad is connected with the calibrated id. Never throws.
+   */
+  activePad(): Gamepad | null;
   dispose(): void;
 }
 
@@ -232,7 +237,10 @@ export function createInputController(
     queue.push(action);
   }
 
-  function readGamepad(): GamepadRead {
+  /** The selected, connected pad that matches the calibration, or why there is none. */
+  function lookupPad():
+    | { readonly pad: Gamepad; readonly cal: ControllerCalibration; readonly issue: null }
+    | { readonly issue: MessageKey } {
     if (calibrationInvalid) return { issue: 'invalidCalibration' };
     if (calibration === null) return { issue: 'controllerNeedsSetup' };
     if (!Number.isInteger(gamepadIndex) || gamepadIndex < 0 || gamepadIndex > MAX_GAMEPAD_INDEX) {
@@ -247,7 +255,13 @@ export function createInputController(
     const pad = pads[gamepadIndex];
     if (!pad || !pad.connected) return { issue: 'controllerDisconnected' };
     if (pad.id !== calibration.deviceId) return { issue: 'controllerReplaced' };
-    const cal = calibration;
+    return { pad, cal: calibration, issue: null };
+  }
+
+  function readGamepad(): GamepadRead {
+    const found = lookupPad();
+    if (found.issue !== null) return { issue: found.issue };
+    const { pad, cal } = found;
     const axes = pad.axes;
     const padButtons = pad.buttons;
     const pedalRaw = (binding: ControllerCalibration['throttle']): number | undefined =>
@@ -410,6 +424,15 @@ export function createInputController(
     },
     lookInput() {
       return look;
+    },
+    activePad() {
+      if (disposed || source !== 'gamepad') return null;
+      try {
+        const found = lookupPad();
+        return found.issue === null ? found.pad : null;
+      } catch {
+        return null;
+      }
     },
     dispose() {
       if (disposed) return;
