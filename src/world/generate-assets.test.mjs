@@ -281,7 +281,23 @@ describe('phase 5 original GLB generator', () => {
     const stalk = glb.accessors[glb.meshes[pivot.mesh].primitives[0].attributes.POSITION];
     expect(stalk.min[1]).toBeGreaterThanOrEqual(-0.001);
     expect(stalk.max[1]).toBeGreaterThan(0.1);
-    // Lit lamps sit inside the instrument cluster face, in front of it.
+    // One gear letter at one place (digital readout): the four lit glyphs share a centre, at
+    // least 12 x 16.5 mm, and sit inside the instrument cluster face, in front of it.
+    const centres = ['P', 'R', 'N', 'D'].map((gear) => {
+      const bounds = glb.accessors[glb.meshes[node(`GearLamp${gear}`).mesh].primitives[0].attributes.POSITION];
+      expect(bounds.max[0] - bounds.min[0], gear).toBeGreaterThanOrEqual(0.012);
+      expect(bounds.max[1] - bounds.min[1], gear).toBeGreaterThanOrEqual(0.0165);
+      return [0, 1].map((axis) => (bounds.min[axis] + bounds.max[axis]) / 2);
+    });
+    for (const centre of centres) {
+      expect(Math.abs(centre[0] - centres[0][0])).toBeLessThan(0.002);
+      expect(Math.abs(centre[1] - centres[0][1])).toBeLessThan(0.002);
+    }
+    // The candidate parking-brake lamp is the circled (P) symbol: a ring about 3 cm across,
+    // flanked by bracket arcs, so it is wider than tall.
+    const park = glb.accessors[glb.meshes[node('ParkingBrakeLamp').mesh].primitives[0].attributes.POSITION];
+    expect(park.max[1] - park.min[1]).toBeGreaterThan(0.028);
+    expect(park.max[0] - park.min[0]).toBeGreaterThan(park.max[1] - park.min[1]);
     for (const gear of ['P', 'R', 'N', 'D']) {
       const lamp = node(`GearLamp${gear}`);
       const bounds = glb.accessors[glb.meshes[lamp.mesh].primitives[0].attributes.POSITION];
@@ -293,19 +309,22 @@ describe('phase 5 original GLB generator', () => {
       expect(bounds.max[1]).toBeLessThan(0.885 + 0.055);
       expect(bounds.min[2]).toBeGreaterThan(-1.395);
     }
-    if (id === 'sedan') {
-      const lever = node('ParkingBrakeLever');
-      // Centred between the seats, hinged ahead of the storage box (front z -0.61); the grip
-      // ends behind the cup holders (x +/-0.05, r 0.03, rear edge z -0.90) lowered or raised.
-      expect(lever.translation[0]).toBeCloseTo(0, 6);
-      expect(lever.translation[2]).toBeCloseTo(-0.635, 6);
-      const bounds = glb.accessors[glb.meshes[lever.mesh].primitives[0].attributes.POSITION];
-      expect(lever.translation[2] + bounds.min[2]).toBeGreaterThan(-0.9);
-      expect(lever.translation[2] + bounds.max[2]).toBeLessThan(-0.61);
-    } else {
-      // The CUV lever keeps its place with the option.
-      expect(node('ParkingBrakeLever').translation).toEqual(readGlbBytes(buildGlb(id)).nodes
-        .find((candidate) => candidate.name === 'ParkingBrakeLever').translation);
+    // Both levers are centred between the seats, hinged ahead of the storage box (front z -0.61),
+    // and 0.17 m long, so lowered or raised the grip stays well behind the cup holders (x +/-0.05,
+    // r 0.03, rear edge z -0.90): it ends at z > -0.83 (the default CUV lever reaches -0.871).
+    const lever = node('ParkingBrakeLever');
+    expect(lever.translation[0]).toBeCloseTo(0, 6);
+    expect(lever.translation[2]).toBeCloseTo(id === 'sedan' ? -0.635 : -0.64, 6);
+    const lowered = glb.accessors[glb.meshes[lever.mesh].primitives[0].attributes.POSITION];
+    expect(lever.translation[2] + lowered.min[2]).toBeGreaterThan(-0.83);
+    expect(lever.translation[2] + lowered.max[2]).toBeLessThan(-0.61);
+    if (id === 'cuv') {
+      // The CUV hinge keeps its place; only the lever is shorter with the option.
+      const plain = readGlbBytes(buildGlb(id));
+      const plainLever = plain.nodes.find((candidate) => candidate.name === 'ParkingBrakeLever');
+      expect(lever.translation).toEqual(plainLever.translation);
+      expect(plainLever.translation[2] + plain.accessors[plain.meshes[plainLever.mesh].primitives[0]
+        .attributes.POSITION].min[2]).toBeLessThan(-0.86);
     }
     expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
   });

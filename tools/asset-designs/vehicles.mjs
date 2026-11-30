@@ -137,23 +137,38 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
       [x + side * 0.012, y - 0.016, z], [x + side * 0.012, y + 0.016, z]] }]),
     part([0.022, 0.012, 0.002], [x + side * 0.001, y, z], color)]);
   };
-  const parkLamp = (color, z) => {
+  // With data.shifter the parking-brake lamp is the ISO circled (P): a ring round a small P,
+  // flanked by bracket arcs, at the same spot (about 4.4 x 3.5 cm; the sedan's 9 mm higher so the
+  // wheel rim does not clip its lower edge from the neutral eye).
+  const circledParkLamp = (color, z) => {
+    const x = cluster[0] - (cuv ? 0 : 0.115), y = cluster[1] + (cuv ? 0.018 : -0.013);
+    const bracketR = 0.0205, step = 50 / 1.5 * Math.PI / 180;
+    const brackets = [-1, 1].flatMap((side) => [-1, 0, 1].map((i) => {
+      const angle = i * step;
+      return part([2 * bracketR * Math.sin(step / 2) + 0.001, 0.0025, 0.002],
+        [x + side * bracketR * Math.cos(angle), y + bracketR * Math.sin(angle), z], color,
+        [0, 0, side * angle + Math.PI / 2]);
+    }));
+    return mergeGeometry([transformGeometry(torusGeometry(0.0145, 0.0015, color, 24, 4), [x, y, z]),
+      ...glyphParts(part, 'P', color, { center: [x + 0.0005, y, z], width: 0.0085, height: 0.0135,
+        stroke: 0.0025, depth: 0.002, plane: 'face' }), ...brackets]);
+  };
+  const parkLamp = data.shifter ? circledParkLamp : (color, z) => {
     const x = cluster[0] - (cuv ? 0 : 0.115), y = cluster[1] + (cuv ? 0.018 : -0.022);
     return mergeGeometry([part([0.006, 0.026, 0.002], [x - 0.007, y, z], color),
       part([0.016, 0.006, 0.002], [x, y + 0.01, z], color), part([0.016, 0.006, 0.002], [x, y - 0.001, z], color),
       part([0.006, 0.016, 0.002], [x + 0.007, y + 0.0045, z], color)]);
   };
   const dimZ = cluster[2] + 0.006, litZ = cluster[2] + 0.008;
-  // With data.shifter (issue #32 candidate, SHIFTER_DEFAULT in tools/generate-assets.mjs): a P R N D
-  // row right of the speedometer, between the right arrow and the lower lamp (sedan) or below
-  // the right arrow (CUV), where the neutral eye sees it over the wheel rim. Glyphs are 12 x 16.5 mm
-  // on a 19.5 mm pitch (enlarged 1.5x after review). Dim glyphs are part of the dashboard;
-  // asset-scene shows the lit `GearLamp*` glyph of the engaged gear.
-  const gearRow = cuv ? [cluster[0] + 0.148, cluster[1] - 0.019] : [cluster[0] + 0.115, cluster[1] - 0.0025];
+  // With data.shifter (issue #32 candidate, SHIFTER_DEFAULT in tools/generate-assets.mjs): a
+  // digital-style gear readout, one 16 x 24 mm letter at one place, right of the right arrow
+  // (sedan) or below it (CUV), where the neutral eye sees it over the wheel rim. The four
+  // `GearLamp*` glyphs share that place and nothing is drawn while unlit; asset-scene shows the
+  // engaged gear's letter (the stick row's letter blinks in the channel).
+  const gearAt = cuv ? [cluster[0] + 0.148, cluster[1] - 0.023] : [cluster[0] + 0.167, cluster[1]];
   const gearGlyph = (gear, color, z) => mergeGeometry(glyphParts(part, gear, color, {
-    center: [gearRow[0] + (GATE_GEARS.indexOf(gear) - 1.5) * 0.0195, gearRow[1], z],
-    width: 0.012, height: 0.0165, stroke: 0.003, depth: 0.002, plane: 'face' }));
-  const gearDim = [0.22, 0.2, 0.17], gearLit = [1, 0.72, 0.22];
+    center: [gearAt[0], gearAt[1], z], width: 0.016, height: 0.024, stroke: 0.0035, depth: 0.002, plane: 'face' }));
+  const gearLit = [1, 0.72, 0.22];
   const dashParts = [facesGeometry(dashFaces),
     part([0.44, 0.05, 0.13], [eyeX, 0.955, -1.445], dashDark),
     part([0.38, 0.11, 0.01], cluster, face),
@@ -170,8 +185,7 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
     ...[-0.07, 0.07].map((x) => transformGeometry(cylinderXGeometry(0.022, 0.02, panel, 10),
       [x, 0.63, -1.35], [0, Math.PI / 2, 0])),
     part([0.36, 0.13, 0.01], [0.42, 0.72, -1.397], panel),
-    part([0.1, 0.018, 0.012], [0.42, 0.765, -1.392], light),
-    ...(data.shifter ? GATE_GEARS.map((gear) => gearGlyph(gear, gearDim, dimZ)) : [])];
+    part([0.1, 0.018, 0.012], [0.42, 0.765, -1.392], light)];
   for (const x of [-0.68, -0.07, 0.07, 0.68]) {
     dashParts.push(part([x === -0.68 || x === 0.68 ? 0.12 : 0.11, 0.06, 0.01], [x, 0.865, -1.397], face));
     for (const dy of [-0.015, 0, 0.015]) {
@@ -211,13 +225,15 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   panel, [eyeX + 0.16, 0.6, -1.62]);
   // With data.shifter the sedan gets a shorter (0.17 m) lever on the console centre line between
   // the seats, hinged at z = -0.635 just ahead of the storage box (front z = -0.61): lowered or
-  // raised, its grip ends behind the cup holders (rear edge z = -0.90). Base included.
+  // raised, its grip ends behind the cup holders (rear edge z = -0.90). Base included. The CUV
+  // lever (hinge z = -0.64) gets the same 0.17 m parts.
   const sedanLever = { x: 0, z: -0.635, length: 0.17 };
   if (cuv || data.shifter) {
     // Console hand lever hinged at its rear end; asset-scene raises it while the parking
     // brake is applied. Positive X rotation lifts the grip.
     // [rod length, rod centre z, grip length, grip centre z, button centre z]; the sedan's is shorter.
-    const [rod, rodZ, grip, gripZ, buttonZ] = cuv ? [0.22, -0.11, 0.08, -0.18, -0.225]
+    // With data.shifter the CUV lever is shortened like the sedan's (hinge unchanged).
+    const [rod, rodZ, grip, gripZ, buttonZ] = cuv && !data.shifter ? [0.22, -0.11, 0.08, -0.18, -0.225]
       : [sedanLever.length, -0.085, 0.07, -0.135, -0.175];
     addMesh('ParkingBrakeLever', cockpit, mergeGeometry([part([0.03, 0.025, rod], [0, 0.012, rodZ], dashDark),
       part([0.036, 0.036, grip], [0, 0.014, gripZ], panel), part([0.016, 0.012, 0.012], [0, 0.016, buttonZ], light)]),
