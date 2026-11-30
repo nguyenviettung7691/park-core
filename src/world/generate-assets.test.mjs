@@ -295,8 +295,13 @@ describe('phase 5 original GLB generator', () => {
     }
     if (id === 'sedan') {
       const lever = node('ParkingBrakeLever');
-      expect(lever.translation[0]).toBeCloseTo(0.08, 6);
-      expect(lever.translation[2]).toBeCloseTo(-0.64, 6);
+      // Centred between the seats, hinged ahead of the storage box (front z -0.61); the grip
+      // ends behind the cup holders (x +/-0.05, r 0.03, rear edge z -0.90) lowered or raised.
+      expect(lever.translation[0]).toBeCloseTo(0, 6);
+      expect(lever.translation[2]).toBeCloseTo(-0.635, 6);
+      const bounds = glb.accessors[glb.meshes[lever.mesh].primitives[0].attributes.POSITION];
+      expect(lever.translation[2] + bounds.min[2]).toBeGreaterThan(-0.9);
+      expect(lever.translation[2] + bounds.max[2]).toBeLessThan(-0.61);
     } else {
       // The CUV lever keeps its place with the option.
       expect(node('ParkingBrakeLever').translation).toEqual(readGlbBytes(buildGlb(id)).nodes

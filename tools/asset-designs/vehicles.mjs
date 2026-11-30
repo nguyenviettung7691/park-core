@@ -146,12 +146,13 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   const dimZ = cluster[2] + 0.006, litZ = cluster[2] + 0.008;
   // With data.shifter (issue #32 candidate, SHIFTER_DEFAULT in tools/generate-assets.mjs): a P R N D
   // row right of the speedometer, between the right arrow and the lower lamp (sedan) or below
-  // the right arrow (CUV), where the neutral eye sees it over the wheel rim. Dim glyphs are part
-  // of the dashboard; asset-scene shows the lit `GearLamp*` glyph of the engaged gear.
-  const gearRow = cuv ? [cluster[0] + 0.15, cluster[1] - 0.019] : [cluster[0] + 0.115, cluster[1] - 0.0025];
+  // the right arrow (CUV), where the neutral eye sees it over the wheel rim. Glyphs are 12 x 16.5 mm
+  // on a 19.5 mm pitch (enlarged 1.5x after review). Dim glyphs are part of the dashboard;
+  // asset-scene shows the lit `GearLamp*` glyph of the engaged gear.
+  const gearRow = cuv ? [cluster[0] + 0.148, cluster[1] - 0.019] : [cluster[0] + 0.115, cluster[1] - 0.0025];
   const gearGlyph = (gear, color, z) => mergeGeometry(glyphParts(part, gear, color, {
-    center: [gearRow[0] + (GATE_GEARS.indexOf(gear) - 1.5) * 0.013, gearRow[1], z],
-    width: 0.008, height: 0.011, stroke: 0.002, depth: 0.002, plane: 'face' }));
+    center: [gearRow[0] + (GATE_GEARS.indexOf(gear) - 1.5) * 0.0195, gearRow[1], z],
+    width: 0.012, height: 0.0165, stroke: 0.003, depth: 0.002, plane: 'face' }));
   const gearDim = [0.22, 0.2, 0.17], gearLit = [1, 0.72, 0.22];
   const dashParts = [facesGeometry(dashFaces),
     part([0.44, 0.05, 0.13], [eyeX, 0.955, -1.445], dashDark),
@@ -208,14 +209,19 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   addMesh('AcceleratorPedal', cockpit, mergeGeometry([part([0.02, 0.22, 0.02], [0, -0.11, 0], panel),
     part([0.06, 0.13, 0.018], [0, -0.23, 0.01], light), ...ribs(0.045, -0.23, [-0.044, -0.022, 0, 0.022, 0.044])]),
   panel, [eyeX + 0.16, 0.6, -1.62]);
-  // With data.shifter the sedan gets the same lever beside the gate (x = 0.08), base included.
-  const sedanLeverX = 0.08;
+  // With data.shifter the sedan gets a shorter (0.17 m) lever on the console centre line between
+  // the seats, hinged at z = -0.635 just ahead of the storage box (front z = -0.61): lowered or
+  // raised, its grip ends behind the cup holders (rear edge z = -0.90). Base included.
+  const sedanLever = { x: 0, z: -0.635, length: 0.17 };
   if (cuv || data.shifter) {
     // Console hand lever hinged at its rear end; asset-scene raises it while the parking
     // brake is applied. Positive X rotation lifts the grip.
-    addMesh('ParkingBrakeLever', cockpit, mergeGeometry([part([0.03, 0.025, 0.22], [0, 0.012, -0.11], dashDark),
-      part([0.036, 0.036, 0.08], [0, 0.014, -0.18], panel), part([0.016, 0.012, 0.012], [0, 0.016, -0.225], light)]),
-    dashDark, [cuv ? 0 : sedanLeverX, 0.43, -0.64]);
+    // [rod length, rod centre z, grip length, grip centre z, button centre z]; the sedan's is shorter.
+    const [rod, rodZ, grip, gripZ, buttonZ] = cuv ? [0.22, -0.11, 0.08, -0.18, -0.225]
+      : [sedanLever.length, -0.085, 0.07, -0.135, -0.175];
+    addMesh('ParkingBrakeLever', cockpit, mergeGeometry([part([0.03, 0.025, rod], [0, 0.012, rodZ], dashDark),
+      part([0.036, 0.036, grip], [0, 0.014, gripZ], panel), part([0.016, 0.012, 0.012], [0, 0.016, buttonZ], light)]),
+    dashDark, cuv ? [0, 0.43, -0.64] : [sedanLever.x, 0.43, sedanLever.z]);
   }
   // Gated shifter (data.shifter): the stick leaves the static cabin for `ShifterPivot`, whose
   // origin is the P notch on the gate plate top; asset-scene offsets it by shifterOffset().
@@ -234,7 +240,7 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
       center: [GATE_NOTCH_X - 0.03, gateY, notchZ(row)], width: 0.01, height: 0.014, stroke: 0.0022,
       depth: gateDepth, plane: 'top' })),
     // The sedan lever base (the CUV's is authored below with its cargo parts).
-    ...(cuv ? [] : [part([0.07, 0.02, 0.09], [sedanLeverX, 0.43, -0.66], dashDark)]),
+    ...(cuv ? [] : [part([0.07, 0.02, 0.07], [sedanLever.x, 0.43, sedanLever.z - 0.02], dashDark)]),
   ] : [];
 
   // Static cabin: floor, firewall, console/storage, seats, rear bench, door trims, headliner.
