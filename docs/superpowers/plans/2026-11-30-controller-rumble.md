@@ -95,7 +95,7 @@
   |---|---|---|---|
   | scrub (any wheel `kind:'curb'`, `state:'touching'`, `|signedSpeedMps| > 0.05`) | 0 | `min(0.35, 0.15 + 0.1·min(speed,1.5) + 0.03·(touching−1))` | 120 |
   | thump, `edge:'curb'` and `to:'climbing'` (climb) | 0.8 | 0.5 | 160 |
-  | other thump (bump) | 0.6·strength | 0.5·strength | 90 |
+  | other thump (bump) | 0.35+0.25·strength | 0.3 | 90 |
   | impact | 0.4+0.6·s | 0.3+0.5·s | 200+200·s |
   | gear | 0 | 0.25 | 50 |
   | parking-brake | 0.2 | 0.2 | 70 |
@@ -107,7 +107,7 @@
   - `scrubs only on curbs while moving`: a curb touching at 1 m/s gives `play` with `strong 0` and weak within [0.15, 0.35]×0.7. A wheel stop touching gives null. A curb at 0.02 m/s gives null.
   - `refreshes scrub at most every 80 ms`: feeding frames every 16 ms for 2000 ms of steady rub gives a play count between 20 and 26, and every `durationMs` is 120.
   - `resets once when scrub ends`: after rubbing, a frame with no touching gives `reset`, and the next frame gives null.
-  - `climb is stronger than bump, impact scales`: a climb gives strong 0.56 (0.8×0.7). A bump with strength 1 gives strong 0.42. An impact with s=1 gives strong 0.7, `durationMs` 400. An impact with s=0 gives strong 0.28, 200 ms.
+  - `climb is stronger than bump, impact scales`: a climb gives strong 0.56 (0.8×0.7). A bump with strength 1 gives strong 0.42, weak 0.21; strength 0.2 still gives strong 0.28. An impact with s=1 gives strong 0.7, `durationMs` 400. An impact with s=0 gives strong 0.28, 200 ms.
   - `operation taps`: gear gives `{strong:0, weak:0.175, durationMs:50}`. Parking brake gives 0.14/0.14/70. Stalk gives 0/0.105/35. A `tick` gives null.
   - `picks the strongest of many queued events`: [stalk, bump, impact s=0.5, gear] in one frame gives a single impact play.
   - `weaker one-shot does not preempt; scrub waits for a one-shot`: an impact with s=0.5 at t=0, then a bump at t=50 gives null, and a rubbing frame at t=100 gives null. At t=330 (after the 300 ms impact) scrub resumes.

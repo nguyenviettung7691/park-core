@@ -78,11 +78,17 @@ describe('rumble model', () => {
     expect(played(rumbleFrame(createRumbleState(), { snapshot: quiet, events: [climb] }, 0, on)))
       .toEqual({ strong: expect.closeTo(0.56), weak: expect.closeTo(0.35), durationMs: 160 });
     expect(played(rumbleFrame(createRumbleState(), { snapshot: quiet, events: [bump(1)] }, 0, on)))
-      .toEqual({ strong: expect.closeTo(0.42), weak: expect.closeTo(0.35), durationMs: 90 });
+      .toEqual({ strong: expect.closeTo(0.42), weak: expect.closeTo(0.21), durationMs: 90 });
     expect(played(rumbleFrame(createRumbleState(), { snapshot: quiet, events: [impact(1)] }, 0, on)))
       .toEqual({ strong: expect.closeTo(0.7), weak: expect.closeTo(0.56), durationMs: 400 });
     expect(played(rumbleFrame(createRumbleState(), { snapshot: quiet, events: [impact(0)] }, 0, on)))
       .toEqual({ strong: expect.closeTo(0.28), weak: expect.closeTo(0.21), durationMs: 200 });
+  });
+
+  it('keeps a slow bump strong enough to feel', () => {
+    // A tyre backing off a wheel stop at creep speed: thump strength about 0.2.
+    expect(played(rumbleFrame(createRumbleState(), { snapshot: quiet, events: [bump(0.2)] }, 0, on)))
+      .toEqual({ strong: expect.closeTo(0.4 * 0.7), weak: expect.closeTo(0.21), durationMs: 90 });
   });
 
   it('taps lightly for operations and ignores relay ticks', () => {

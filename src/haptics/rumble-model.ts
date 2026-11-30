@@ -61,8 +61,9 @@ function levelOf(event: DrivingEvent): Candidate | null {
       if (event.edge === 'curb' && event.to === 'climbing') {
         return { strong: 0.8, weak: 0.5, durationMs: 160, priority: PRIORITY.climb! };
       }
+      // Floored so a creep-speed wheel-stop or curb touch is still felt (spec: strong 0.35-0.6).
       const s = clamp01(event.strength);
-      return { strong: 0.6 * s, weak: 0.5 * s, durationMs: 90, priority: PRIORITY.bump! };
+      return { strong: 0.35 + 0.25 * s, weak: 0.3, durationMs: 90, priority: PRIORITY.bump! };
     }
     case 'gear': return { strong: 0, weak: 0.25, durationMs: 50, priority: PRIORITY.gear! };
     case 'parking-brake': return { strong: 0.2, weak: 0.2, durationMs: 70, priority: PRIORITY['parking-brake']! };
