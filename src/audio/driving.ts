@@ -10,6 +10,11 @@ import {
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
 } from './mix';
 
+/** The one-shots that make a sound; thump detail and operation events are for rumble. */
+type VoicedEvent =
+  | { readonly kind: 'tick'; readonly on: boolean }
+  | { readonly kind: 'thump' | 'impact'; readonly strength: number };
+
 export interface DrivingFrame {
   /** Latest fixed-step snapshot: drives the continuous voices. */
   readonly snapshot: PhysicsSnapshot;
@@ -168,7 +173,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     oneShotEndS = Math.max(oneShotEndS, end);
   }
 
-  function play(event: DrivingEvent) {
+  function play(event: VoicedEvent) {
     if (event.kind === 'tick') {
       burst({
         durationS: 0.015, peak: TICK_PEAK_GAIN * (event.on ? 1 : 0.6),
@@ -239,7 +244,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       for (const event of events) {
         if (event.kind === 'tick') play(event);
         else if (event.kind === 'thump') thump = Math.max(thump, event.strength);
-        else impact = Math.max(impact, event.strength);
+        else if (event.kind === 'impact') impact = Math.max(impact, event.strength);
       }
       if (thump > 0) play({ kind: 'thump', strength: thump });
       if (impact > 0) play({ kind: 'impact', strength: impact });

@@ -9,25 +9,28 @@ import {
 const pose: BodyPose = { positionM: [0, 0, 0], rotation: [0, 0, 0, 1] };
 const none: WheelEdgeContact = { colliderId: null, kind: null, state: 'none' };
 
-function edge(state: TyreEdgeState): WheelEdgeContact {
-  return state === 'none' ? none : { colliderId: 'curb', kind: 'curb', state };
+function edge(state: TyreEdgeState, kind: 'curb' | 'wheel-stop' = 'curb'): WheelEdgeContact {
+  return state === 'none' ? none : { colliderId: kind, kind, state };
 }
 
 function snapshot(
   t: number,
-  options: { speed?: number; indicator?: Indicator; wheel0?: TyreEdgeState; wheel1?: TyreEdgeState } = {},
+  options: {
+    speed?: number; indicator?: Indicator; wheel0?: TyreEdgeState; wheel1?: TyreEdgeState;
+    wheel1Kind?: 'curb' | 'wheel-stop'; gear?: VehicleTelemetry['gear']; parkingBrake?: boolean;
+  } = {},
 ): PhysicsSnapshot {
   const speed = options.speed ?? 1;
   const telemetry: VehicleTelemetry = {
     simulationTimeS: t, vehicleId: 'sedan', pose, headingRad: 0,
     signedSpeedMps: speed, totalSpeedMps: Math.abs(speed), angularSpeedRadps: 0,
-    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D', parkingBrake: false,
-    indicator: options.indicator ?? 'off', brake: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: options.gear ?? 'D',
+    parkingBrake: options.parkingBrake ?? false, indicator: options.indicator ?? 'off', brake: 0,
   };
   return {
     telemetry,
     wheelPoses: [pose, pose, pose, pose],
-    wheelEdges: [edge(options.wheel0 ?? 'none'), edge(options.wheel1 ?? 'none'), none, none],
+    wheelEdges: [edge(options.wheel0 ?? 'none'), edge(options.wheel1 ?? 'none', options.wheel1Kind), none, none],
   };
 }
 
@@ -112,5 +115,49 @@ describe('driving step events', () => {
     expect(events).toHaveLength(2);
     queueImpact(createDrivingEventState(), 0.05, 1, events);
     expect(events).toHaveLength(2);
+  });
+
+  it('tags thumps with edge kind and target state', () => {
+    const mount: DrivingEvent[] = [];
+    collectStepEvents(createDrivingEventState(), snapshot(1), snapshot(1.01, { wheel0: 'touching' }), mount);
+    expect(thumps(mount)).toEqual([{ kind: 'thump', strength: Math.min(1, 0.35 + 1 / 1.5), edge: 'curb', to: 'touching' }]);
+    const leave: DrivingEvent[] = [];
+    collectStepEvents(createDrivingEventState(),
+      snapshot(1, { wheel1: 'touching', wheel1Kind: 'wheel-stop' }), snapshot(1.01), leave);
+    expect(thumps(leave)).toEqual([
+      { kind: 'thump', strength: Math.min(1, 0.35 + 1 / 1.5) * 0.5, edge: 'wheel-stop', to: 'none' },
+    ]);
+    const climb: DrivingEvent[] = [];
+    collectStepEvents(createDrivingEventState(), snapshot(1, { wheel0: 'touching' }),
+      snapshot(1.01, { wheel0: 'climbing' }), climb);
+    expect(thumps(climb)[0]).toMatchObject({ edge: 'curb', to: 'climbing' });
+  });
+
+  it('emits gear, parking-brake and stalk events on change only', () => {
+    const events: DrivingEvent[] = [];
+    const state = createDrivingEventState();
+    const before = snapshot(1, { speed: 0, gear: 'P', parkingBrake: true });
+    const after = snapshot(1.01, { speed: 0, gear: 'R', parkingBrake: false, indicator: 'left' });
+    collectStepEvents(state, before, after, events);
+    const operations = events.filter((event) => event.kind !== 'tick');
+    expect(operations).toEqual([
+      { kind: 'gear' }, { kind: 'parking-brake', on: false }, { kind: 'stalk' },
+    ]);
+    const repeat: DrivingEvent[] = [];
+    collectStepEvents(state, after, snapshot(1.02, { speed: 0, gear: 'R', indicator: 'left' }), repeat);
+    expect(repeat.filter((event) => event.kind !== 'tick')).toEqual([]);
+  });
+
+  it('keeps relay ticks separate from the stalk', () => {
+    const state = createDrivingEventState();
+    const events: DrivingEvent[] = [];
+    let previous = snapshot(0, { indicator: 'left' });
+    for (let i = 1; i <= 120; i += 1) {
+      const current = snapshot(i / 120, { indicator: 'left' });
+      collectStepEvents(state, previous, current, events);
+      previous = current;
+    }
+    expect(events.some((event) => event.kind === 'tick')).toBe(true);
+    expect(events.some((event) => event.kind === 'stalk')).toBe(false);
   });
 });

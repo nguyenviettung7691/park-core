@@ -55,7 +55,7 @@ describe('driving sounds', () => {
     expect(sounds.tailS()).toBeLessThanOrEqual(0.6);
     context.currentTime = 1;
     expect(sounds.tailS()).toBe(0);
-    sounds.update({ snapshot: snapshot(1), events: [{ kind: 'tick', on: true }, { kind: 'thump', strength: 0.5 }] });
+    sounds.update({ snapshot: snapshot(1), events: [{ kind: 'tick', on: true }, { kind: 'thump', strength: 0.5, edge: 'curb', to: 'touching' }] });
     expect(context.sources).toHaveLength(before + 3);
     sounds.dispose();
   });
@@ -89,7 +89,7 @@ describe('driving sounds', () => {
     const sources = context.sources.length;
     const gains = context.gains.length;
     sounds.update({ snapshot: snapshot(0), events: [
-      { kind: 'thump', strength: 0.4 }, { kind: 'thump', strength: 0.9 },
+      { kind: 'thump', strength: 0.4, edge: 'curb', to: 'touching' }, { kind: 'thump', strength: 0.9, edge: 'curb', to: 'touching' },
     ] });
     expect(context.sources).toHaveLength(sources + 1);
     const envelope = context.gains[gains]!;
@@ -154,6 +154,22 @@ describe('driving sounds', () => {
     const { context, sounds } = setup();
     const scrub = context.sources.find((source) => source.loop)!;
     expect((scrub.buffer as { length: number }).length).toBeGreaterThanOrEqual(2 * context.sampleRate);
+    sounds.dispose();
+  });
+
+  it('plays nothing for operation events and still plays a same-frame impact', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    sounds.update({
+      snapshot: snapshot(0),
+      events: [{ kind: 'gear' }, { kind: 'parking-brake', on: true }, { kind: 'stalk' }],
+    });
+    expect(context.sources).toHaveLength(before);
+    sounds.update({
+      snapshot: snapshot(0.01),
+      events: [{ kind: 'impact', strength: 0.5 }, { kind: 'gear' }],
+    });
+    expect(context.sources).toHaveLength(before + 1);
     sounds.dispose();
   });
 });
