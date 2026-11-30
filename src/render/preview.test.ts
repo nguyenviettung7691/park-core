@@ -2015,10 +2015,11 @@ describe('controller rumble in the preview', () => {
     f: ReturnType<typeof fixture>,
     pad: unknown = testGamepad(),
     overrides: Partial<PrototypeOptions> = {},
+    mode?: Parameters<typeof startPreview>[5],
   ) {
     const gamepad = gamepadOptions();
     const prototype = { ...gamepad.options, getGamepads: () => [pad as Gamepad], ...overrides };
-    const p = startPreview(f.canvas, f.container, f.events, prototype, f.deps);
+    const p = startPreview(f.canvas, f.container, f.events, prototype, f.deps, mode);
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
     return p;
@@ -2073,6 +2074,53 @@ describe('controller rumble in the preview', () => {
     p.dispose();
   });
 
+  it('resets the pad on a user pause when the last tap was not from the final frame', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const { reset } = spies(pad);
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    pad.buttons[0]!.pressed = true; pad.buttons[0]!.value = 1;
+    f.frame(40);
+    pad.buttons[0]!.pressed = false; pad.buttons[0]!.value = 0;
+    f.frame(56);
+    reset.mockClear();
+    p.pause();
+    expect(reset).toHaveBeenCalledOnce();
+    p.dispose();
+  });
+
+  it('stops rumble when a lesson attempt ends', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const scenario = scenarios[3]!;
+    const p = startGamepad(f, pad, { environmentId: scenario.environmentId }, { kind: 'lesson', scenario });
+    const stop = vi.spyOn(lastRumble(), 'stop');
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    const front = -deriveGeometry(profiles.sedan).frontAxleZ;
+    body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), -Math.PI / 2);
+    body.position.x = 4.05 - 0.1 - front;
+    body.position.z = 0;
+    body.velocity.setZero();
+    body.angularVelocity.setZero();
+    f.frame(20);
+    expect(f.events.onAttemptOutcome).toHaveBeenCalled();
+    expect(stop).toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('stops rumble on a fault', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const p = startGamepad(f, pad);
+    f.frame(20);
+    const stop = vi.spyOn(lastRumble(), 'stop');
+    f.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    expect(f.events.onFault).toHaveBeenCalledWith('context-lost');
+    expect(stop).toHaveBeenCalled();
+    p.dispose();
+  });
+
   it('resets the pad on dispose', () => {
     const f = fixture();
     const pad = testGamepad();
@@ -2114,21 +2162,20 @@ describe('controller rumble in the preview', () => {
     p.dispose();
   });
 
-  it('resets the old pad when calibration changes while paused', () => {
+  it('resets the old pad when calibration changes after a contact stop', () => {
     const f = fixture();
     const pad = testGamepad();
     const { reset } = spies(pad);
     const p = startGamepad(f, pad);
-    f.frame(20);
-    // Hold the parking-brake tap's one-shot ringing so the pause owes no reset yet.
-    pad.buttons[0]!.pressed = true; pad.buttons[0]!.value = 1;
-    f.frame(40);
-    p.pause();
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    body.position.z = -12.415;
+    body.velocity.z = -15 / 3.6;
+    f.frame(100);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    // The impact from the final step rings out, so the contact pause sends no reset yet.
     expect(reset).not.toHaveBeenCalled();
-    // After the tap has rung out, a calibration change must still reach the old pad.
-    f.setTime(1000);
-    const calibration = gamepadOptions().options.calibration;
-    p.setCalibration({ ...calibration, deviceId: 'other' });
+    f.setTime(2000);
+    p.setCalibration({ ...gamepadOptions().options.calibration, deviceId: 'other' });
     expect(reset).toHaveBeenCalledOnce();
     p.dispose();
   });

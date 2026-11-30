@@ -39,46 +39,62 @@ function actuatorOf(pad: Gamepad | null): Actuator | null {
   }
 }
 
+/** Stable identity of a pad across `getGamepads()` snapshots, or null. */
+function padKey(pad: Gamepad | null): string | null {
+  try {
+    return pad ? `${pad.index}:${pad.id}` : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createRumble(getPad: () => Gamepad | null, now: () => number): Rumble {
   const state = createRumbleState();
   let settings: RumbleSettings = { enabled: true, intensity: DEFAULT_RUMBLE_INTENSITY };
-  /** The actuator last sent an effect; stop paths reset this one even after the pad is gone. */
-  let last: Actuator | null = null;
+  /** The device last sent an effect; stop paths reset it even after the pad is gone. */
+  let last: { readonly key: string | null; actuator: Actuator } | null = null;
   let disposed = false;
 
   function resetLast() {
-    const actuator = last;
+    const target = last?.actuator;
     last = null;
-    if (actuator && typeof actuator.reset === 'function') safely(() => actuator.reset!());
+    // Property reads stay inside `safely`: a hostile or broken getter must not throw.
+    if (target) safely(() => (typeof target.reset === 'function' ? target.reset() : undefined));
   }
 
   function currentPad(): Gamepad | null {
     try { return getPad(); } catch { return null; }
   }
 
-  function apply(action: RumbleAction, actuator: Actuator | null) {
+  function apply(action: RumbleAction, pad: Gamepad | null, actuator: Actuator | null) {
     if (action === null) return;
     if (action.type === 'reset') { resetLast(); return; }
-    if (!actuator || typeof actuator.playEffect !== 'function') return;
-    if (last !== null && last !== actuator) resetLast();
-    last = actuator;
+    if (!actuator) return;
+    const key = padKey(pad);
+    // Chromium may hand out a new actuator object per snapshot: compare devices, not objects.
+    if (last !== null && last.key !== key) resetLast();
+    if (last === null) last = { key, actuator };
+    else last.actuator = actuator;
     const { effect } = action;
-    safely(() => actuator.playEffect!('dual-rumble', {
-      startDelay: 0, duration: effect.durationMs,
-      strongMagnitude: effect.strong, weakMagnitude: effect.weak,
-    }));
+    safely(() => (typeof actuator.playEffect === 'function'
+      ? actuator.playEffect('dual-rumble', {
+        startDelay: 0, duration: effect.durationMs,
+        strongMagnitude: effect.strong, weakMagnitude: effect.weak,
+      })
+      : undefined));
   }
 
   return {
     drive(frame) {
       if (disposed) return;
-      const actuator = actuatorOf(currentPad());
+      const pad = currentPad();
+      const actuator = actuatorOf(pad);
       if (!actuator) {
         // The pad went away (unplugged, replaced, source changed): stop whatever it was doing.
         if (last) { resetLast(); Object.assign(state, createRumbleState()); }
         return;
       }
-      apply(rumbleFrame(state, frame, now(), settings), actuator);
+      apply(rumbleFrame(state, frame, now(), settings), pad, actuator);
     },
     stop() {
       if (disposed) return;

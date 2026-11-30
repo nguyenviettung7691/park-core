@@ -161,4 +161,22 @@ describe('rumble model', () => {
     expect(played(rumbleFrame(scrub, { snapshot: rubbing, events: [] }, 20, on)).durationMs).toBe(120);
     expect(rumbleStop(createRumbleState(), 0)).toBe('none');
   });
+
+  it('keeps the curb rub under a light operation tap', () => {
+    const state = createRumbleState();
+    const rub = played(rumbleFrame(state, { snapshot: rubbing, events: [] }, 0, on));
+    const tap = played(rumbleFrame(state, { snapshot: rubbing, events: [{ kind: 'stalk' }] }, 20, on));
+    expect(tap.weak).toBeGreaterThanOrEqual(rub.weak);
+    expect(tap.durationMs).toBeGreaterThanOrEqual(SCRUB_PIECE_MS);
+  });
+
+  it('cuts a one-shot on stop unless it came from the final frame', () => {
+    const earlier = createRumbleState();
+    played(rumbleFrame(earlier, { snapshot: quiet, events: [impact(1)] }, 0, on));
+    expect(rumbleFrame(earlier, { snapshot: quiet, events: [] }, 50, on)).toBeNull();
+    expect(rumbleStop(earlier, 50)).toBe('reset');
+    const final = createRumbleState();
+    played(rumbleFrame(final, { snapshot: quiet, events: [impact(1)] }, 0, on));
+    expect(rumbleStop(final, 0)).toBe('none');
+  });
 });

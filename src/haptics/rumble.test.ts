@@ -132,4 +132,37 @@ describe('rumble actuator', () => {
     expect(play).toHaveBeenCalledOnce();
     expect(reset).toHaveBeenCalledOnce();
   });
+
+  it('survives actuator getters that throw', () => {
+    const hostile = {
+      id: 'x', connected: true,
+      vibrationActuator: {
+        get playEffect(): never { throw new Error('getter'); },
+        get reset(): never { throw new Error('getter'); },
+      },
+    };
+    const { rumble, at } = setup(hostile);
+    expect(() => {
+      rumble.drive({ snapshot: snapshot(), events: [climb] });
+      at(1000);
+      rumble.drive(rub);
+      rumble.stop();
+      rumble.setSettings({ enabled: false, intensity: 0.7 });
+      rumble.dispose();
+    }).not.toThrow();
+  });
+
+  it('treats a fresh actuator object for the same pad as the same device', () => {
+    const pad = testGamepad();
+    const reset = vi.fn(async () => 'complete' as const);
+    const play = vi.fn(async () => 'complete' as const);
+    const { rumble, at, setPad } = setup(pad);
+    for (let t = 0; t <= 400; t += 16) {
+      setPad({ ...pad, vibrationActuator: { playEffect: play, reset } });
+      at(t);
+      rumble.drive(rub);
+    }
+    expect(play.mock.calls.length).toBeGreaterThan(3);
+    expect(reset).not.toHaveBeenCalled();
+  });
 });

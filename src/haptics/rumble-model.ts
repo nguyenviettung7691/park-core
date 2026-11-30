@@ -35,10 +35,15 @@ export interface RumbleState {
   lastScrubMs: number;
   /** True while something may still be playing and a reset is owed when it should stop. */
   active: boolean;
+  /** True when the latest frame started a one-shot: only that one may ring out on a stop. */
+  oneShotInLastFrame: boolean;
 }
 
 export function createRumbleState(): RumbleState {
-  return { oneShotEndMs: -Infinity, oneShotRank: 0, lastScrubMs: -Infinity, active: false };
+  return {
+    oneShotEndMs: -Infinity, oneShotRank: 0, lastScrubMs: -Infinity, active: false,
+    oneShotInLastFrame: false,
+  };
 }
 
 const clamp01 = (value: number) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
@@ -101,6 +106,7 @@ function effectOf(strong: number, weak: number, durationMs: number, intensity: n
 export function rumbleFrame(
   state: RumbleState, frame: DrivingFrame, nowMs: number, settings: RumbleSettings,
 ): RumbleAction {
+  state.oneShotInLastFrame = false;
   const intensity = clamp01(settings.intensity);
   if (!settings.enabled || intensity === 0) {
     if (!state.active) return null;
@@ -115,16 +121,25 @@ export function rumbleFrame(
       || (rankOf(candidate) === rankOf(best) && candidate.priority > best.priority)) best = candidate;
   }
   const oneShotRunning = nowMs < state.oneShotEndMs;
+  const scrub = scrubLevel(frame);
   if (best && (!oneShotRunning || rankOf(best) >= state.oneShotRank)) {
-    const effect = effectOf(best.strong, best.weak, best.durationMs, intensity);
+    // The one-shot replaces the running effect, so carry the curb rub on its weak motor and keep
+    // it at least one scrub piece long; otherwise a light tap would make the rub drop out.
+    const effect = effectOf(
+      best.strong, Math.max(best.weak, scrub),
+      scrub > 0 ? Math.max(best.durationMs, SCRUB_PIECE_MS) : best.durationMs, intensity,
+    );
+    if (scrub > 0) state.lastScrubMs = nowMs;
     state.oneShotEndMs = nowMs + effect.durationMs;
     state.oneShotRank = rankOf(best);
     state.active = true;
+    state.oneShotInLastFrame = true;
     return { type: 'play', effect };
   }
   if (oneShotRunning) return null;
-  const scrub = scrubLevel(frame);
   if (scrub > 0) {
+    // Refreshing every 80 ms with 120 ms pieces leaves 40 ms of overlap, so the rub stays
+    // continuous without re-sending on every frame.
     if (nowMs - state.lastScrubMs < SCRUB_REFRESH_MS) return null;
     state.lastScrubMs = nowMs;
     state.active = true;
@@ -137,12 +152,13 @@ export function rumbleFrame(
 }
 
 /**
- * Call on a stop path after the final flush. Returns 'none' while a one-shot from that flush
- * is still running (it is bounded and rings out); otherwise 'reset' if anything was active.
- * Scrub state is cleared either way.
+ * Call on a stop path after the final flush. Returns 'none' when the final flush started a
+ * one-shot that is still running (it is bounded and rings out, e.g. the curb climb that failed
+ * a lesson); otherwise 'reset' if anything was active. Scrub state is cleared either way.
  */
 export function rumbleStop(state: RumbleState, nowMs: number): 'reset' | 'none' {
-  const ringing = nowMs < state.oneShotEndMs;
+  const ringing = state.oneShotInLastFrame && nowMs < state.oneShotEndMs;
+  state.oneShotInLastFrame = false;
   const owed = state.active && !ringing;
   state.lastScrubMs = -Infinity;
   state.active = ringing;
