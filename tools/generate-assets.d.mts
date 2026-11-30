@@ -8,7 +8,7 @@ export interface BuildGlbOptions {
   readonly lamps?: boolean;
   /** Author the movable `DriverSeat` node (vehicles only). */
   readonly driverSeat?: boolean;
-  /** Author the gated-shifter candidate parts: `ShifterPivot`, `GearLamp*`, sedan lever (vehicles only). */
+  /** Author the gated-shifter cockpit parts: `ShifterPivot`, `GearLamp*`, short console levers (vehicles only). */
   readonly shifter?: boolean;
 }
 

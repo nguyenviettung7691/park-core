@@ -160,7 +160,7 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
       part([0.006, 0.016, 0.002], [x + 0.007, y + 0.0045, z], color)]);
   };
   const dimZ = cluster[2] + 0.006, litZ = cluster[2] + 0.008;
-  // With data.shifter (issue #32 candidate, SHIFTER_DEFAULT in tools/generate-assets.mjs): a
+  // With data.shifter (issue #32, approved; SHIFTER_DEFAULT in tools/generate-assets.mjs): a
   // digital-style gear readout, one 16 x 24 mm letter at one place, right of the right arrow
   // (sedan) or below it (CUV), where the neutral eye sees it over the wheel rim. The four
   // `GearLamp*` glyphs share that place and nothing is drawn while unlit; asset-scene shows the

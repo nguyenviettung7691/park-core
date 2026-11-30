@@ -195,6 +195,10 @@ It is not a brake violation; the stick just meets the gate wall.
 - The parts are authored behind a `--shifter` candidate option, off by default.
   Promotion follows the pipeline after the developer approves the hash and the
   captures.
+- As built: the developer approved the candidates on 2026-11-30 (PR #33) and they
+  are promoted (`SHIFTER_DEFAULT` on, `--shifter` retired). The readout became one
+  co-located letter (no dim glyph row), the parking-brake lamp the circled (P) symbol,
+  and the CUV lever is shortened like the sedan's. See `docs/asset-pipeline.md`.
 
 ### Lessons and test driver
 

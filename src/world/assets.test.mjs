@@ -131,8 +131,11 @@ describe('phase 5 scene asset loading', () => {
       .rejects.toMatchObject({ reason: 'invalid-contract', cause: { message: expect.stringContaining('DriverSeat') } });
   });
 
-  it.each(['sedan', 'cuv'])('loads the %s shifter candidate with its optional gate and lamp nodes', async (id) => {
-    mockedFetch({ ...assetBytes, [`/assets/vehicles/${id}.glb`]: buildGlb(id, { shifter: true }) });
+  it.each(['sedan', 'cuv'])('loads %s with or without the optional gate and lamp nodes', async (id) => {
+    mockedFetch({ ...assetBytes, [`/assets/vehicles/${id}.glb`]: buildGlb(id, { shifter: false }) });
+    const plain = await loadSceneAssets('garage', id, new AbortController().signal);
+    try { expect(plain.vehicle.getObjectByName('ShifterPivot')).toBeUndefined(); } finally { plain.dispose(); }
+    mockedFetch();
     const assets = await loadSceneAssets('garage', id, new AbortController().signal);
     try {
       for (const name of ['ShifterPivot', 'GearLampP', 'GearLampR', 'GearLampN', 'GearLampD', 'ParkingBrakeLever']) {
@@ -142,7 +145,7 @@ describe('phase 5 scene asset loading', () => {
   });
 
   it('rejects more than one ShifterPivot or a scaled one', async () => {
-    const duplicate = rewriteJson(buildGlb('sedan', { shifter: true }), (json) => {
+    const duplicate = rewriteJson(buildGlb('sedan'), (json) => {
       const index = json.nodes.findIndex((node) => node.name === 'ShifterPivot');
       const copy = json.nodes.push({ ...json.nodes[index], children: undefined }) - 1;
       json.nodes.find((node) => node.name === 'Cockpit').children.push(copy);
@@ -152,7 +155,7 @@ describe('phase 5 scene asset loading', () => {
       .rejects.toMatchObject({ reason: 'invalid-contract', cause: { message: expect.stringContaining('ShifterPivot') } });
     for (const mutate of [(node) => { node.scale = [1.2, 1, 1]; },
       (node) => { node.rotation = [0, Math.SQRT1_2, 0, Math.SQRT1_2]; }]) {
-      const bytes = rewriteJson(buildGlb('sedan', { shifter: true }), (json) =>
+      const bytes = rewriteJson(buildGlb('sedan'), (json) =>
         mutate(json.nodes.find((node) => node.name === 'ShifterPivot')));
       mockedFetch({ ...assetBytes, '/assets/vehicles/sedan.glb': bytes });
       await expect(loadSceneAssets('garage', 'sedan', new AbortController().signal))

@@ -31,12 +31,13 @@ export const PEDESTRIAN_TEMPLATE_DEFAULT = true;
 
 /**
  * The gated-shifter cockpit (issue #32: console gate plate with a movable `ShifterPivot`,
- * `GearLampP/R/N/D` cluster glyphs and a sedan `ParkingBrakeLever`) is a candidate awaiting
- * developer visual approval, so default generation leaves it out and reproduces the public GLBs.
- * Candidates are generated with `--shifter` (or `{ shifter: true }`); promotion after approval
- * flips this default to true and regenerates public/ (see docs/asset-pipeline.md).
+ * `GearLampP/R/N/D` cluster glyphs, the circled (P) `ParkingBrakeLamp` and a shortened console
+ * `ParkingBrakeLever` on both vehicles) was approved by the developer (2026-11-30, PR #33) and is
+ * authored by default, so default generation reproduces the promoted public vehicle GLBs; the
+ * former opt-in `--shifter` flag is retired. `buildGlb(id, { shifter: false })` remains as a
+ * programmatic opt-out.
  */
-export const SHIFTER_DEFAULT = false;
+export const SHIFTER_DEFAULT = true;
 
 function authoringProfile(id, { lamps, driverSeat, shifter }) {
   const profile = profiles[id];
@@ -216,7 +217,7 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, out: { type: 'string' }, shifter: { type: 'boolean' } },
+    options: { vehicle: { type: 'string' }, out: { type: 'string' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -225,6 +226,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     throw new RangeError('--vehicle must be sedan or cuv');
   }
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
-  writeAssets(outputRoot, values.vehicle ? [values.vehicle] : allAssetIds,
-    values.shifter === undefined ? {} : { shifter: values.shifter });
+  writeAssets(outputRoot, values.vehicle ? [values.vehicle] : allAssetIds);
 }

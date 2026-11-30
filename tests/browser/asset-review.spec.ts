@@ -348,12 +348,12 @@ for (const vehicle of vehicles) {
       await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
         ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
     };
-    // The served (candidate, else public) GLB is reviewed first; without ShifterPivot there is
-    // nothing to review. The public GLB is then captured as the "before" (static stick).
+    // The served (candidate, else public) GLB is reviewed first. The gated shifter was promoted
+    // (issue #32), so it must carry ShifterPivot. The public GLB is then captured as the "before".
     const served = glb(candidate ? resolve(candidate) : process.cwd());
     await open(served);
     const probe = await page.evaluate(() => window.phase8Capture.setShifter({ row: 0, seated: true }, true));
-    test.skip(probe.pivot === null, 'served GLB has no ShifterPivot (generate the candidate with --shifter)');
+    expect(probe.pivot, 'served GLB has no ShifterPivot').not.toBeNull();
     const output = process.env.PARK_CORE_REVIEW_OUTPUT
       ? join(resolve(process.env.PARK_CORE_REVIEW_OUTPUT), `${vehicle}-shifter`)
       : info.outputPath('shifter');
@@ -399,7 +399,7 @@ for (const vehicle of vehicles) {
     writeFileSync(join(output, 'review.html'), `<!doctype html><meta charset="utf-8">
 <title>${vehicle} gated shifter</title>
 <style>body{font:16px sans-serif;background:#19161d;color:#eee;margin:24px}section{display:flex;gap:12px}figure{width:48%;margin:0}img{width:100%}pre{white-space:pre-wrap}h2{color:#c698d9}</style>
-<h1>${vehicle}: gated P/R/N/D shifter (garage)</h1><p>Candidate GLB sha256 ${evidence.glbSha256} (${evidence.source}); baseline is the public GLB (static stick, no gear lamps). States come from overridden telemetry; the channel lamp blinks and is captured lit. Developer visual approval pending.</p>
+<h1>${vehicle}: gated P/R/N/D shifter (garage)</h1><p>Candidate GLB sha256 ${evidence.glbSha256} (${evidence.source}); baseline is the public GLB (gated shifter promoted in issue #32). States come from overridden telemetry; the channel lamp blinks and is captured lit. Developer visual approval pending.</p>
 ${shifterStates.flatMap(({ name }) => shifterShots.map((shot) => `<h2>${name} / ${shot}</h2><section>${
     ['baseline', 'candidate'].map((variant) => `<figure><figcaption>${variant}</figcaption><img src="${variant}-${name}-${shot}.png" alt="${variant} ${name} ${shot}"></figure>`).join('')
   }</section>`)).join('')}

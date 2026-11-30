@@ -269,7 +269,7 @@ it('lights the engaged gear lamp and blinks the stick row in transit', () => {
 });
 
 it('lifts any ParkingBrakeLever', () => {
-  // The sedan candidate (shifter) also authors a console lever; it is driven like the CUV's.
+  // The sedan (gated shifter, issue #32) also authors a console lever; it is driven like the CUV's.
   const { assets, node } = shifterAssets();
   const sceneContent = createAssetScene(assets);
   const applied = telemetryFrame({ vehicleId: 'sedan', parkingBrake: true });

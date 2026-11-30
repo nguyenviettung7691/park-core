@@ -71,9 +71,7 @@ function run(script, args, env = process.env) {
   if (result.status !== 0) throw new Error(`${script} failed (exit ${result.status}, signal ${result.signal})`);
 }
 
-/** `shifter` reviews a candidate generated with `--shifter` (see SHIFTER_DEFAULT). */
-export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, shifter }) {
-  const buildOptions = shifter === undefined ? {} : { shifter };
+export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }) {
   const output = resolve(out);
   const outputRelative = relative(projectRoot, output);
   const outputParent = outputRelative.split(/[\\/]/)[0];
@@ -91,13 +89,13 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, 
     'src/vehicle/shifter.ts',
     'src/vehicle/geometry.ts', 'src/vehicle/rig.ts', 'src/contracts.ts', 'tests/browser/fixtures/phase-8.ts',
     'tests/browser/asset-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
-  const report = { version: 1, vehicle, shifter: shifter ?? null, automated: 'running', visualApproval: 'pending',
+  const report = { version: 1, vehicle, automated: 'running', visualApproval: 'pending',
     performance: 'unverified', opticalCalibration: 'unverified',
     sourceHashes: Object.fromEntries(sourceFiles.map((path) =>
       [path, sha256(readFileSync(join(projectRoot, ...path.split('/'))))])),
     assets: [], error: null };
   try {
-    report.assets = checkAssets(resolve(candidate), [vehicle], buildOptions);
+    report.assets = checkAssets(resolve(candidate), [vehicle]);
     // An unapproved feature must stay an opt-in generator option, so the checked-in sync test
     // (public GLBs vs default generation) holds before and after promotion.
     run('node_modules/vitest/vitest.mjs', ['run', 'src/world/generate-assets.test.mjs',
@@ -114,7 +112,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, 
         throw new Error(`Source changed during review: ${path}; rerun before approval`);
       }
     }
-    if (checkAssets(resolve(candidate), [vehicle], buildOptions)[0].sha256 !== report.assets[0].sha256) {
+    if (checkAssets(resolve(candidate), [vehicle])[0].sha256 !== report.assets[0].sha256) {
       throw new Error('Candidate changed during review; rerun before approval');
     }
     report.automated = 'passed';
@@ -138,21 +136,20 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({ allowPositionals: true,
     options: { vehicle: { type: 'string' }, candidate: { type: 'string' }, out: { type: 'string' },
-      baseline: { type: 'string' }, shifter: { type: 'boolean' } } });
+      baseline: { type: 'string' } } });
   const [command] = positionals;
   if (positionals.length !== 1 || !['check', 'review'].includes(command)) {
-    throw new Error('Usage: asset-workflow.mjs check|review [--vehicle sedan|cuv] [--candidate root] [--out directory] [--shifter]');
+    throw new Error('Usage: asset-workflow.mjs check|review [--vehicle sedan|cuv] [--candidate root] [--out directory]');
   }
   if (values.vehicle && !['sedan', 'cuv'].includes(values.vehicle)) {
     throw new RangeError('--vehicle must be sedan or cuv');
   }
-  const { shifter } = values;
   if (command === 'check') {
     console.log(JSON.stringify(checkAssets(resolve(values.candidate ?? projectRoot),
-      values.vehicle ? [values.vehicle] : ids, shifter === undefined ? {} : { shifter }), null, 2));
+      values.vehicle ? [values.vehicle] : ids), null, 2));
   } else {
     if (!values.vehicle || !values.out) throw new Error('review requires --vehicle and --out');
     reviewAssets({ vehicle: values.vehicle, candidate: values.candidate, out: values.out,
-      baseline: values.baseline, shifter });
+      baseline: values.baseline });
   }
 }

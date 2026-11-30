@@ -153,28 +153,29 @@ describe('phase 5 original GLB generator', () => {
     const glb = readGlbBytes(buildGlb(id));
     const names = glb.nodes.map((node) => node.name);
     for (const name of controls) expect(names).toContain(name);
-    // Only the CUV console has a hand lever (issue #12 CUV interior subtask).
-    expect(names.includes('ParkingBrakeLever')).toBe(id === 'cuv');
+    // Both consoles have a hand lever since the issue #32 promotion; with { shifter: false } only
+    // the CUV keeps one (issue #12 CUV interior subtask).
+    expect(names).toContain('ParkingBrakeLever');
+    expect(readGlbBytes(buildGlb(id, { shifter: false })).nodes.map((n) => n.name).includes('ParkingBrakeLever'))
+      .toBe(id === 'cuv');
     const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
     const pivot = glb.nodes.indexOf(node('SteeringWheelPivot'));
     expect(node('SteeringColumn').children).toContain(pivot);
     expect(node('SteeringWheelPivot').children.map((index) => glb.nodes[index].name)).toEqual(['SteeringWheel']);
     expect(node('SteeringColumn').rotation[0]).toBeLessThan(0);
-    for (const name of [...controls.slice(2), ...(id === 'cuv' ? ['ParkingBrakeLever'] : [])]) {
+    for (const name of [...controls.slice(2), 'ParkingBrakeLever']) {
       expect(node(name).mesh, name).toBeTypeOf('number');
     }
     // asset-scene sets driven rotations outright, so every driven node must rest at identity.
     for (const name of ['SteeringWheelPivot', 'SpeedometerNeedle', 'BrakePedal', 'AcceleratorPedal',
-      ...(id === 'cuv' ? ['ParkingBrakeLever'] : [])]) {
+      'ParkingBrakeLever']) {
       expect(node(name).rotation, name).toBeUndefined();
     }
-    if (id === 'cuv') {
-      // The lever grip extends forward (-Z) from its rear hinge, so +X rotation lifts it.
-      const lever = node('ParkingBrakeLever');
-      const accessor = glb.accessors[glb.meshes[lever.mesh].primitives[0].attributes.POSITION];
-      expect(accessor.min[2]).toBeLessThan(-0.2);
-      expect(accessor.max[2]).toBeLessThan(0.01);
-    }
+    // The lever grip extends forward (-Z) from its rear hinge, so +X rotation lifts it.
+    const lever = node('ParkingBrakeLever');
+    const accessor = glb.accessors[glb.meshes[lever.mesh].primitives[0].attributes.POSITION];
+    expect(accessor.min[2]).toBeLessThan(-0.15);
+    expect(accessor.max[2]).toBeLessThan(0.01);
   });
 
   it.each(['sedan', 'cuv'])('adds batched exterior lit-lamp nodes under Exterior for %s by default', (id) => {
@@ -257,13 +258,13 @@ describe('phase 5 original GLB generator', () => {
 
   const shifterNodes = ['ShifterPivot', 'GearLampP', 'GearLampR', 'GearLampN', 'GearLampD', 'ParkingBrakeLever'];
 
-  it.each(['sedan', 'cuv'])('authors the gated shifter, gear lamps and lever for %s only with shifter: true', (id) => {
-    // The gated shifter cockpit (issue #32) awaits developer approval, so it stays opt-in.
-    expect(SHIFTER_DEFAULT).toBe(false);
-    expect(buildGlb(id, { shifter: false })).toEqual(buildGlb(id));
-    const plainNames = readGlbBytes(buildGlb(id)).nodes.map((node) => node.name);
+  it.each(['sedan', 'cuv'])('authors the gated shifter, gear lamps and lever for %s by default', (id) => {
+    // The gated shifter cockpit was approved and promoted (issue #32), so default generation authors it.
+    expect(SHIFTER_DEFAULT).toBe(true);
+    expect(buildGlb(id, { shifter: true })).toEqual(buildGlb(id));
+    const plainNames = readGlbBytes(buildGlb(id, { shifter: false })).nodes.map((node) => node.name);
     for (const name of shifterNodes.slice(0, 5)) expect(plainNames).not.toContain(name);
-    const glb = readGlbBytes(buildGlb(id, { shifter: true }));
+    const glb = readGlbBytes(buildGlb(id));
     const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
     const cockpit = node('Cockpit');
     for (const name of shifterNodes) {
@@ -293,7 +294,7 @@ describe('phase 5 original GLB generator', () => {
       expect(Math.abs(centre[0] - centres[0][0])).toBeLessThan(0.002);
       expect(Math.abs(centre[1] - centres[0][1])).toBeLessThan(0.002);
     }
-    // The candidate parking-brake lamp is the circled (P) symbol: a ring about 3 cm across,
+    // The parking-brake lamp is the circled (P) symbol: a ring about 3 cm across,
     // flanked by bracket arcs, so it is wider than tall.
     const park = glb.accessors[glb.meshes[node('ParkingBrakeLamp').mesh].primitives[0].attributes.POSITION];
     expect(park.max[1] - park.min[1]).toBeGreaterThan(0.028);
@@ -311,7 +312,7 @@ describe('phase 5 original GLB generator', () => {
     }
     // Both levers are centred between the seats, hinged ahead of the storage box (front z -0.61),
     // and 0.17 m long, so lowered or raised the grip stays well behind the cup holders (x +/-0.05,
-    // r 0.03, rear edge z -0.90): it ends at z > -0.83 (the default CUV lever reaches -0.871).
+    // r 0.03, rear edge z -0.90): it ends at z > -0.83 (the { shifter: false } CUV lever reaches -0.871).
     const lever = node('ParkingBrakeLever');
     expect(lever.translation[0]).toBeCloseTo(0, 6);
     expect(lever.translation[2]).toBeCloseTo(id === 'sedan' ? -0.635 : -0.64, 6);
@@ -319,8 +320,8 @@ describe('phase 5 original GLB generator', () => {
     expect(lever.translation[2] + lowered.min[2]).toBeGreaterThan(-0.83);
     expect(lever.translation[2] + lowered.max[2]).toBeLessThan(-0.61);
     if (id === 'cuv') {
-      // The CUV hinge keeps its place; only the lever is shorter with the option.
-      const plain = readGlbBytes(buildGlb(id));
+      // The CUV hinge keeps its place; only the lever is shorter than the { shifter: false } one.
+      const plain = readGlbBytes(buildGlb(id, { shifter: false }));
       const plainLever = plain.nodes.find((candidate) => candidate.name === 'ParkingBrakeLever');
       expect(lever.translation).toEqual(plainLever.translation);
       expect(plainLever.translation[2] + plain.accessors[plain.meshes[plainLever.mesh].primitives[0]
@@ -329,15 +330,13 @@ describe('phase 5 original GLB generator', () => {
     expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
   });
 
-  it('accepts the --shifter candidate flag for a selected vehicle', () => {
+  it('no longer accepts the retired --shifter candidate flag', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-shifter-'));
     temporaryRoots.push(root);
     const result = spawnSync(process.execPath, [generator, '--shifter', '--vehicle', 'sedan', '--out', root],
       { encoding: 'utf8' });
-    expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(assetPath(root, 'sedan'))).toEqual(Buffer.from(buildGlb('sedan', { shifter: true })));
-    expect(checkAssets(root, ['sedan'], { shifter: true })[0].id).toBe('sedan');
-    expect(() => checkAssets(root, ['sedan'])).toThrow('stale or foreign');
+    expect(result.status).not.toBe(0);
+    expect(existsSync(assetPath(root, 'sedan'))).toBe(false);
   });
 
   it.each(['sedan', 'cuv'])('keeps the hood below the driver eye for %s', (assetId) => {
