@@ -1,23 +1,3 @@
-:root {
-  --color-bg: #151318;
-  --color-panel: #211d25;
-  --color-text: #f5f3f6;
-  --color-text-secondary: #d0c8d6;
-  --color-accent: #9b59b6;
-  --color-accent-light: #d5b1e3;
-  --color-border: #4a4252;
-  accent-color: var(--color-accent);
-  --color-sensor-green: #66cc88;
-  --color-sensor-yellow: #ffe066;
-  --color-sensor-red: #ff6b6b;
-  --radius: 8px;
-  --space-1: 8px;
-  --space-2: 16px;
-  --space-3: 24px;
-  --control-min: 44px;
-  color-scheme: dark;
-}
-
 *,
 *::before,
 *::after {
@@ -46,7 +26,6 @@ body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   overflow: hidden;
@@ -58,7 +37,6 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(ellipse at 18% 0%, #38243f 0, transparent 55%);
 }
 
 #simulation {
@@ -493,24 +471,6 @@ summary {
   height: auto;
 }
 
-.primary-action {
-  background: #75408c;
-  border-color: var(--color-accent-light);
-  color: #fff;
-  font-weight: 700;
-}
-
-.primary-action:hover {
-  background: #86499f;
-  border-color: #fff;
-}
-
-.quiet-action {
-  background: transparent;
-  border-color: transparent;
-  color: var(--color-text-secondary);
-}
-
 .control-card {
   padding: 12px 16px;
   border: 1px solid var(--color-border);
@@ -658,17 +618,6 @@ input {
 #screen-layer:has([data-screen='paused']),
 #screen-layer:has([role='dialog']) {
   background: rgb(10 8 12 / 65%);
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-width: 100%;
-  padding: var(--space-3);
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
 }
 
 h1,
@@ -823,11 +772,6 @@ select {
 
 .calibration [data-manual-controls] {
   min-width: 0;
-}
-
-:focus-visible {
-  outline: 3px solid var(--color-accent-light);
-  outline-offset: 2px;
 }
 
 .preview-controls {
