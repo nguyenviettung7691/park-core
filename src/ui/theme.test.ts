@@ -40,3 +40,12 @@ it('turns motion off for reduced-motion users', () => {
   expect(block).toContain('animation: none');
   expect(block).toContain('transition: none');
 });
+
+it('logo is the violet P emblem', () => {
+  const svg = read('public/park-core-mark.svg');
+  expect(svg).toContain('viewBox="0 0 64 64"');
+  expect(svg).toMatch(/#8b5cf6|#a855f7/i);
+  expect(svg).not.toMatch(/#9b59b6/i);
+  expect(svg).not.toContain('<text');
+  expect(svg).not.toMatch(/href=["']https?:/);
+});
