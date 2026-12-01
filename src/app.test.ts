@@ -136,6 +136,8 @@ it('shows fresh onboarding without loading a simulation and remembers explicit s
   again.dispose();
 });
 
+it.todo('tutorial-go jumps between onboarding steps and ignores other overlays');
+
 it('returns from replay and device setup to pause without resuming or changing progress', async () => {
   const f = fixture();
   const app = f.app();

@@ -657,6 +657,15 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         drawScreen();
         break;
       }
+      case 'tutorial-go': {
+        const overlay = view.overlay;
+        if (overlay?.kind !== 'onboarding') return;
+        const step = action.step;
+        if (step !== 0 && step !== 1 && step !== 2) return;
+        view = { ...view, overlay: { ...overlay, step } };
+        drawScreen();
+        break;
+      }
       case 'dismiss-tutorial': {
         if (view.overlay?.kind !== 'onboarding') return;
         context = { ...context, onboarding: onboarding.dismiss() };
