@@ -180,3 +180,10 @@ it('focuses the primary action on mount', () => {
   mount(0);
   expect(document.activeElement).toBe(document.querySelector('.primary-action'));
 });
+
+it('is the page main landmark carrying the screen hooks', () => {
+  mount(1);
+  const main = document.querySelector('main[data-screen="onboarding"]');
+  expect(main?.getAttribute('data-onboarding-step')).toBe('1');
+  expect(main?.querySelector('[role="dialog"]')).not.toBeNull();
+});

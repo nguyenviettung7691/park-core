@@ -53,9 +53,10 @@ Vietnamese.
 
 ## Learning Experience
 
-![Illustrated Vietnamese introduction explaining the parking goal](docs/images/phase-7/onboarding.png)
+![Game-style Vietnamese onboarding popup showing the parking goal and its three completion conditions](docs/images/ui-batch-01/onboarding.png)
 
-*A skippable, replayable introduction teaches the goal before the first drive.
+*A skippable, replayable three-step popup teaches the goal, the real controls
+for keyboard or wheel/gamepad, and how pacing works before the first drive.
 The driving capture above shows the original CUV and garage artwork with
 chase and overhead views enabled. Settings stay outside the driving HUD.*
 

@@ -90,12 +90,12 @@ export function mountOnboarding(
   const keyboard = context.settings.inputSource === 'keyboard';
   const stepNames = [vi.tutorialStepGoal, vi.tutorialStepControls, vi.tutorialStepReady] as const;
 
-  const wrapper = el('div', 'onboarding-overlay');
+  const wrapper = el('main', 'onboarding-overlay');
+  wrapper.dataset.screen = 'onboarding';
+  wrapper.dataset.onboardingStep = String(step);
   wrapper.append(backdrop(overlay.origin));
 
   const screen = el('section', 'screen panel game-popup onboarding', wrapper);
-  screen.dataset.screen = 'onboarding';
-  screen.dataset.onboardingStep = String(step);
   screen.setAttribute('role', 'dialog');
   screen.setAttribute('aria-modal', 'true');
   screen.setAttribute('aria-labelledby', 'onboarding-headline');

@@ -427,7 +427,7 @@ summary {
 
 .briefing .parking-illustration {
   max-height: 240px;
-  background: radial-gradient(ellipse, #50345b, transparent 70%);
+  background: radial-gradient(ellipse, rgb(139 92 246 / 0.24), transparent 70%);
 }
 
 .intro-copy {
@@ -452,7 +452,8 @@ summary {
   margin: 0;
   min-width: 0;
   border-radius: 16px;
-  background: radial-gradient(ellipse, #50345b, #211d25 75%);
+  background: radial-gradient(ellipse, rgb(139 92 246 / 0.2), var(--obsidian-850) 75%);
+  border: 1px solid var(--line);
 }
 
 .parking-illustration {
@@ -517,7 +518,7 @@ input {
   padding: 16px 20px;
   border-left: 3px solid var(--color-accent);
   border-radius: var(--radius);
-  background: rgb(155 89 182 / 10%);
+  background: rgb(139 92 246 / 10%);
 }
 
 .practice-tip h2 {
@@ -698,7 +699,7 @@ select {
   padding: var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: radial-gradient(ellipse, #38243f, var(--color-panel) 75%);
+  background: radial-gradient(ellipse, rgb(139 92 246 / 0.16), var(--color-panel) 75%);
 }
 
 .controller-illustration {
