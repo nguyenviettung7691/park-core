@@ -2,7 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountOnboarding } from './onboarding';
 import type { ScreenContext } from '../runtime-types';
+import type { InputSetup } from './screens';
 import { controllerProfiles } from '../input/profiles';
+import { vi as messages } from '../messages';
 
 afterEach(() => document.body.replaceChildren());
 const context: ScreenContext = {
@@ -51,4 +53,130 @@ it('explains braking rather than reversing and does not claim an unverified game
       profiles: controllerProfiles, matchedProfileId: null,
     }, vi.fn());
   expect(document.body.textContent).toContain('chưa được hiệu chỉnh');
+});
+
+const keyboardInput: InputSetup = {
+  source: 'keyboard', index: null, devices: [], ready: false,
+  savedCalibrationAvailable: false, lookButtonsMissing: false, profiles: controllerProfiles, matchedProfileId: null,
+};
+const gamepadContext = { ...context, settings: { ...context.settings, inputSource: 'gamepad' as const } };
+function mount(step: 0 | 1 | 2, options: {
+  ctx?: ScreenContext; input?: InputSetup; origin?: 'menu' | 'paused';
+} = {}) {
+  const action = vi.fn();
+  const unmount = mountOnboarding(document.body, { kind: 'onboarding', step, origin: options.origin ?? 'menu' },
+    options.ctx ?? context, options.input, action);
+  return { action, unmount };
+}
+const buttonTexts = () => [...document.querySelectorAll('button')].map((node) => node.textContent);
+const key = (code: string, init: KeyboardEventInit = {}) =>
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: code, code, bubbles: true, ...init }));
+
+it('is a labelled dialog with the P emblem header', () => {
+  const { action } = mount(0);
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(dialog.getAttribute('aria-modal')).toBe('true');
+  const label = document.getElementById(dialog.getAttribute('aria-labelledby')!);
+  expect(label?.textContent).toBe(messages.tutorialGoal);
+  const emblem = dialog.querySelector('header img')!;
+  expect(emblem.getAttribute('src')).toBe('/park-core-mark.svg');
+  expect(emblem.getAttribute('alt')).toBe('');
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${messages.tutorialClose}"]`)!.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'dismiss-tutorial' });
+});
+
+it('button text equals vi labels', () => {
+  const { unmount } = mount(1);
+  for (const label of [messages.tutorialBack, messages.tutorialNext, messages.inputSetup, messages.skipTutorial]) {
+    expect(buttonTexts()).toContain(label);
+  }
+  unmount();
+  mount(2);
+  expect(buttonTexts()).toContain(messages.finishTutorial);
+});
+
+it('stepper marks done, current and upcoming steps', () => {
+  const { action } = mount(1);
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tablist"] [data-step-tab]')];
+  expect(tabs).toHaveLength(3);
+  expect(tabs[0]!.textContent).toContain(messages.tutorialStepDone);
+  expect(tabs[1]!.getAttribute('aria-selected')).toBe('true');
+  expect(tabs[1]!.textContent).toContain(messages.tutorialStepCurrent);
+  expect(tabs[2]!.getAttribute('aria-selected')).toBe('false');
+  expect(tabs[2]!.textContent).not.toContain(messages.tutorialStepCurrent);
+  tabs[2]!.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'tutorial-go', step: 2 });
+});
+
+it('arrow keys are bounded and ignore modifiers', () => {
+  let { action, unmount } = mount(1);
+  key('ArrowRight');
+  expect(action).toHaveBeenLastCalledWith({ type: 'tutorial-next' });
+  key('ArrowLeft');
+  expect(action).toHaveBeenLastCalledWith({ type: 'tutorial-back' });
+  action.mockClear();
+  key('ArrowLeft', { altKey: true });
+  expect(action).not.toHaveBeenCalled();
+  unmount();
+  key('ArrowRight');
+  expect(action).not.toHaveBeenCalled();
+  ({ action, unmount } = mount(0));
+  key('ArrowLeft');
+  expect(action).not.toHaveBeenCalled();
+  unmount();
+  ({ action } = mount(2));
+  key('ArrowRight');
+  expect(action).not.toHaveBeenCalled();
+});
+
+it('device switch selects the real input', () => {
+  const { action } = mount(1, { input: { ...keyboardInput, devices: [{ index: 3, id: 'x' }] } });
+  expect(document.querySelector('[data-input-source="keyboard"]')?.getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('[data-input-source="gamepad"]')?.getAttribute('aria-pressed')).toBe('false');
+  document.querySelector<HTMLButtonElement>('[data-input-source="gamepad"]')!.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'select-input', source: 'gamepad', gamepadIndex: 3 });
+});
+
+it('device switch with no devices', () => {
+  const { action } = mount(1, { input: keyboardInput });
+  document.querySelector<HTMLButtonElement>('[data-input-source="gamepad"]')!.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'select-input', source: 'gamepad', gamepadIndex: null });
+});
+
+it('controller banner reflects calibration', () => {
+  let { unmount } = mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
+  expect(document.querySelector('[data-controller-status="ready"]')?.textContent).toContain(messages.tutorialControllerReady);
+  unmount();
+  ({ unmount } = mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad' } }));
+  expect(document.querySelector('[data-controller-status="needs-setup"]')?.textContent).toContain(messages.controllerNeedsSetup);
+  unmount();
+  mount(1);
+  expect(document.querySelector('[data-controller-status]')).toBeNull();
+});
+
+it('keyboard step teaches the real extras', () => {
+  mount(1);
+  expect(document.body.textContent).toContain(messages.keyboardExtra);
+});
+
+it('backdrop follows origin', () => {
+  const { unmount } = mount(0);
+  expect(document.querySelector('.sim-floor')).not.toBeNull();
+  expect(document.querySelector('.onboarding-scrim')).toBeNull();
+  unmount();
+  expect(document.querySelector('.sim-floor')).toBeNull();
+  mount(0, { origin: 'paused' });
+  expect(document.querySelector('.sim-floor')).toBeNull();
+  expect(document.querySelector('.onboarding-scrim')).not.toBeNull();
+});
+
+it('ready step keeps the experimental notice', () => {
+  mount(2);
+  expect(document.body.textContent).toContain(messages.menuNotice);
+  expect(document.body.textContent).toContain(messages.tutorialNoticeTitle);
+});
+
+it('focuses the primary action on mount', () => {
+  mount(0);
+  expect(document.activeElement).toBe(document.querySelector('.primary-action'));
 });

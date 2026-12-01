@@ -136,7 +136,16 @@ it('shows fresh onboarding without loading a simulation and remembers explicit s
   again.dispose();
 });
 
-it.todo('tutorial-go jumps between onboarding steps and ignores other overlays');
+it('tutorial-go jumps between onboarding steps from the stepper', () => {
+  const f = fixture();
+  const app = f.app({ createOnboarding: () => createOnboarding(() => localStorage) });
+  expect(f.root.querySelector('[data-onboarding-step="0"]')).not.toBeNull();
+  f.root.querySelector<HTMLButtonElement>('[data-step-tab="2"]')!.click();
+  expect(f.root.querySelector('[data-onboarding-step="2"]')).not.toBeNull();
+  f.root.querySelector<HTMLButtonElement>('[data-step-tab="0"]')!.click();
+  expect(f.root.querySelector('[data-onboarding-step="0"]')).not.toBeNull();
+  app.dispose();
+});
 
 it('returns from replay and device setup to pause without resuming or changing progress', async () => {
   const f = fixture();

@@ -211,10 +211,10 @@ export function createKeyboardIllustration(): SVGSVGElement {
       <rect width="448" height="72" rx="12" fill="#13101f" stroke="#fff" stroke-opacity=".08"/>
       ${text(14, 20, LABELS.quickKeys, mono(9.5, '#9ca3af'))}
       <g transform="translate(14 30)">
-        ${chip(0, 106, 'SPACE', 50, LABELS.parkingBrake, true)}
-        ${chip(112, 102, 'Q / E', 42, LABELS.indicators)}
-        ${chip(220, 102, 'F', 26, LABELS.acknowledge)}
-        ${chip(328, 92, 'M', 26, LABELS.mirrors)}
+        ${chip(0, 116, 'SPACE', 44, LABELS.parkingBrake, true)}
+        ${chip(122, 104, 'Q / E', 38, LABELS.indicators)}
+        ${chip(232, 100, 'F', 22, LABELS.acknowledge)}
+        ${chip(338, 82, 'M', 22, LABELS.mirrors)}
       </g>
     </g>
   `);
@@ -233,19 +233,19 @@ export function createGamepadIllustration(): SVGSVGElement {
     <g transform="translate(16 16)">
       <rect width="246" height="218" rx="14" fill="#13101f" stroke="#8b5cf6" stroke-opacity=".32"/>
       ${text(14, 21, LABELS.wheelCard, mono(10, '#a78bfa'))}
-      <g transform="translate(123 116)">
-        <circle r="70" stroke="#2d2547" stroke-width="16"/>
-        <circle r="70" stroke="#6d5d99" stroke-width="1.5"/>
-        <rect x="-4" y="-78" width="8" height="16" rx="2" fill="#a855f7"/>
-        <path d="M-62 -6 L-24 -12 L24 -12 L62 -6 L58 14 L22 10 L-22 10 L-58 14 Z" fill="#1d1730" stroke="#5b4d82" stroke-width="1.2"/>
-        <path d="M-14 14 L14 14 L10 62 L-10 62 Z" fill="#1d1730" stroke="#5b4d82" stroke-width="1.2"/>
-        <circle r="22" fill="#120f1d" stroke="#a855f7" stroke-width="1.8"/>
+      <g transform="translate(123 106) scale(.86)">
+        <circle r="76" stroke="#2d2547" stroke-width="16"/>
+        <circle r="76" stroke="#6d5d99" stroke-width="1.5"/>
+        <rect x="-4" y="-84" width="8" height="16" rx="2" fill="#a855f7"/>
+        <path d="M-68 -6 L-24 -12 L24 -12 L68 -6 L64 14 L22 10 L-22 10 L-64 14 Z" fill="#1d1730" stroke="#5b4d82" stroke-width="1.2"/>
+        <path d="M-14 14 L14 14 L10 68 L-10 68 Z" fill="#1d1730" stroke="#5b4d82" stroke-width="1.2"/>
+        <circle r="24" fill="#120f1d" stroke="#a855f7" stroke-width="1.8"/>
         ${text(0, 4, 'PARK', mono(9, '#c084fc', 700, 'middle'))}
-        <g transform="translate(-42 0)">
-          <circle r="14" fill="#2a1f47" stroke="#c084fc" stroke-width="1.5"/>
-          <path d="M0 -8 V8 M-8 0 H8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        <g transform="translate(-44 0)">
+          <circle r="15" fill="#2a1f47" stroke="#c084fc" stroke-width="1.5"/>
+          <path d="M0 -9 V9 M-9 0 H9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
         </g>
-        <g transform="translate(41 -2)">
+        <g transform="translate(46 -2)">
           <circle cx="-6" cy="-5" r="7.5" fill="#4c1d95" stroke="#fb7185" stroke-width="1.2"/>
           ${text(-6, -2, 'R', mono(8, '#fecdd3', 700, 'middle'))}
           <circle cx="9" cy="-5" r="7.5" fill="#6d28d9" stroke="#c084fc" stroke-width="1.2"/>
