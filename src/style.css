@@ -797,6 +797,8 @@ svg {
 .onboarding-overlay {
   position: relative;
   display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 1 0 auto;
   min-height: 100%;
 }
@@ -839,13 +841,25 @@ svg {
   position: relative;
   z-index: 1;
   width: min(100%, 1080px);
+  max-height: calc(100dvh - 2 * var(--space-2));
   padding: 0;
   gap: 0;
+}
+
+/* Header and stepper stay on screen; only the body scrolls on short viewports. */
+.onboarding > .popup-hairline,
+.onboarding > .popup-header,
+.onboarding > .stepper {
+  flex: 0 0 auto;
 }
 
 .onboarding-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .illustration-stage {
@@ -1168,12 +1182,20 @@ svg {
 }
 
 .stepper-tabs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(10px, 2vw, 20px);
 }
 
+.stepper-item {
+  min-width: 0;
+}
+
 .stepper .stepper-tab {
+  width: 100%;
   display: grid;
   gap: 8px;
   min-width: 0;
@@ -1223,7 +1245,7 @@ svg {
   overflow: hidden;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--text-faint);
+  color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1254,7 +1276,6 @@ svg {
 @media (min-width: 1024px) {
   .onboarding-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    min-height: 470px;
   }
 
   .illustration-stage {
@@ -1269,8 +1290,13 @@ svg {
 
 @media (max-width: 639px) {
   .stepper-status,
+  .stepper-number,
   .popup-context {
     display: none;
+  }
+
+  .stepper-label {
+    font-size: 0.75rem;
   }
 }
 

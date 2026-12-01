@@ -122,7 +122,7 @@ export function mountOnboarding(
   const emblem = el('img', 'popup-emblem', brand);
   emblem.src = '/park-core-mark.svg';
   emblem.alt = '';
-  el('p', 'popup-wordmark', brand, vi.appTitle);
+  el('h1', 'popup-wordmark', brand, vi.appTitle);
   const headerEnd = el('div', 'popup-brand', header);
   el('span', 'popup-context', headerEnd, vi.tutorialLabel);
   const close = el('button', 'popup-close', headerEnd);
@@ -243,15 +243,14 @@ export function mountOnboarding(
   button(footer, vi.skipTutorial, { type: 'dismiss-tutorial' }, 'ghost-action');
 
   // Stepper
-  const stepper = el('footer', 'stepper', screen);
-  const tablist = el('div', 'stepper-tabs', stepper);
-  tablist.setAttribute('role', 'tablist');
-  tablist.setAttribute('aria-label', vi.tutorialStepsLabel);
+  const stepper = el('nav', 'stepper', screen);
+  stepper.setAttribute('aria-label', vi.tutorialStepsLabel);
+  const tablist = el('ol', 'stepper-tabs', stepper);
   stepNames.forEach((name, index) => {
-    const tab = el('button', 'stepper-tab', tablist);
+    const item = el('li', 'stepper-item', tablist);
+    const tab = el('button', 'stepper-tab', item);
     tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', String(index === step));
+    if (index === step) tab.setAttribute('aria-current', 'step');
     tab.dataset.stepTab = String(index);
     tab.dataset.action = 'tutorial-go';
     tab.dataset.state = index < step ? 'done' : index === step ? 'current' : 'upcoming';
@@ -259,7 +258,9 @@ export function mountOnboarding(
     bar.setAttribute('aria-hidden', 'true');
     el('span', 'stepper-fill', bar);
     const row = el('span', 'stepper-row', tab);
-    el('span', 'stepper-label', row, `0${index + 1} · ${name}`);
+    const label = el('span', 'stepper-label', row);
+    el('span', 'stepper-number', label, `0${index + 1} · `);
+    label.append(name);
     el('span', 'stepper-status', row,
       index < step ? vi.tutorialStepDone : index === step ? vi.tutorialStepCurrent : '');
     tab.addEventListener('click', () => {

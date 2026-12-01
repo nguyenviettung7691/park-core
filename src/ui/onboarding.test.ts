@@ -97,15 +97,24 @@ it('button text equals vi labels', () => {
 
 it('stepper marks done, current and upcoming steps', () => {
   const { action } = mount(1);
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tablist"] [data-step-tab]')];
+  const nav = document.querySelector<HTMLElement>(`nav[aria-label="${messages.tutorialStepsLabel}"]`)!;
+  expect(nav.querySelector('[role="tab"], [role="tablist"]')).toBeNull();
+  const tabs = [...nav.querySelectorAll<HTMLButtonElement>('button[data-step-tab]')];
   expect(tabs).toHaveLength(3);
   expect(tabs[0]!.textContent).toContain(messages.tutorialStepDone);
-  expect(tabs[1]!.getAttribute('aria-selected')).toBe('true');
+  expect(tabs[1]!.getAttribute('aria-current')).toBe('step');
   expect(tabs[1]!.textContent).toContain(messages.tutorialStepCurrent);
-  expect(tabs[2]!.getAttribute('aria-selected')).toBe('false');
-  expect(tabs[2]!.textContent).not.toContain(messages.tutorialStepCurrent);
+  expect(tabs[0]!.hasAttribute('aria-current')).toBe(false);
+  expect(tabs[2]!.hasAttribute('aria-current')).toBe(false);
+  expect(tabs[2]!.textContent).toContain(messages.tutorialStepReady);
+  expect(tabs[2]!.querySelector('.stepper-number')?.textContent).toBe('03 · ');
   tabs[2]!.click();
   expect(action).toHaveBeenLastCalledWith({ type: 'tutorial-go', step: 2 });
+});
+
+it('gives the first-visit page a top-level heading', () => {
+  mount(0);
+  expect(document.querySelector('h1')?.textContent).toBe(messages.appTitle);
 });
 
 it('arrow keys are bounded and ignore modifiers', () => {
