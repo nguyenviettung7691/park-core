@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Park-Core — Làm quen trước khi lái (UI/UX Prototype)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#07050C',
+              900: '#0B0912',
+              850: '#100D1A',
+              800: '#13101E',
+              700: '#1B162B',
+              600: '#251E3B',
+            },
+            accent: {
+              400: '#C084FC',
+              500: '#A855F7',
+              600: '#8B5CF6',
+              700: '#7C3AED',
+              800: '#6D28D9',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #07050c;
+      color: #f4f2f8;
+      overflow-x: hidden;
+    }
+
+    /* 3D Simulator Perspective Floor Grid */
+    .sim-perspective-floor {
+      background-image:
+        linear-gradient(to right, rgba(139, 92, 246, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(139, 92, 246, 0.14) 1px, transparent 1px);
+      background-size: 56px 56px;
+      transform: perspective(680px) rotateX(62deg) scale(1.75);
+      transform-origin: center 75%;
+      mask-image: radial-gradient(ellipse 68% 58% at 50% 52%, #000 18%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 68% 58% at 50% 52%, #000 18%, transparent 80%);
+    }
+
+    /* Tactile Game Button Sweep */
+    .btn-game-primary {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
+      box-shadow:
+        0 0 0 1px rgba(192, 132, 252, 0.45),
+        0 10px 26px -6px rgba(124, 58, 237, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn-game-primary::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 70%;
+      height: 100%;
+      background: linear-gradient(
+        105deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.28) 50%,
+        transparent 80%
+      );
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .btn-game-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      box-shadow:
+        0 0 0 1px rgba(216, 180, 254, 0.7),
+        0 14px 32px -4px rgba(139, 92, 246, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    }
+
+    .btn-game-primary:hover::after {
+      left: 140%;
+    }
+
+    .btn-game-primary:active {
+      transform: translateY(1px) scale(0.985);
+    }
+
+    /* Stage Fade-In Animation */
+    @keyframes stageEnter {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.992);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-stage {
+      animation: stageEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes pulseBay {
+      0%, 100% {
+        opacity: 0.72;
+      }
+      50% {
+        opacity: 1;
+      }
+    }
+
+    .animate-bay-glow {
+      animation: pulseBay 2.8s ease-in-out infinite;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+
+    .animate-dash {
+      animation: dashFlow 1.4s linear infinite;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0912;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2c2345;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative selection:bg-accent-600/40 selection:text-white">
+
+  <!-- ==================== 3D SIMULATOR BACKGROUND CONTEXT ==================== -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
+    <!-- Deep ambient radial glow -->
+    <div
+      class="absolute inset-0"
+      style="
+        background:
+          radial-gradient(circle at 22% 28%, rgba(124, 58, 237, 0.16), transparent 46%),
+          radial-gradient(circle at 82% 76%, rgba(168, 85, 247, 0.11), transparent 48%),
+          linear-gradient(180deg, #090710 0%, #0d0a16 55%, #07050c 100%);
+      "
+    ></div>
+
+    <!-- 3D Parking Lot Perspective Grid -->
+    <div class="sim-perspective-floor absolute inset-0 opacity-65"></div>
+
+    <!-- Faint In-Game Parking Lot Ground Markings in Background -->
+    <svg class="absolute inset-0 w-full h-full opacity-20" viewBox="0 0 1440 900" fill="none" preserveAspectRatio="xMidYMid slice">
+      <g stroke="#8B5CF6" stroke-width="1.5">
+        <polygon points="240,680 390,520 510,520 380,680" fill="rgba(139,92,246,0.04)" />
+        <polygon points="410,680 540,520 660,520 550,680" fill="rgba(139,92,246,0.04)" />
+        <polygon points="880,680 790,520 910,520 1020,680" fill="rgba(139,92,246,0.04)" />
+        <polygon points="1050,680 940,520 1060,520 1190,680" fill="rgba(139,92,246,0.04)" />
+      </g>
+    </svg>
+
+    <!-- Faint Preview of In-Game Top-Right Quick-Settings HUD Bar -->
+    <div class="hidden lg:flex items-center gap-2 fixed top-4 right-5 opacity-45 backdrop-blur-md bg-obsidian-800/70 border border-white/10 rounded-xl px-3 py-2 text-[11px] font-mono text-zinc-300 shadow-lg">
+      <span class="text-[10px] uppercase tracking-wider text-accent-400 mr-1">HUD · NHANH</span>
+      <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent-400"></span>Camera [C]
+      </span>
+      <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Gương chiếu hậu
+      </span>
+      <span class="px-2 py-1 rounded-lg bg-accent-600/25 border border-accent-500/40 text-accent-200 flex items-center gap-1.5">
+        Hỗ trợ đỗ: BẬT
+      </span>
+      <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10">
+        Âm thanh 85%
+      </span>
+    </div>
+
+    <!-- Faint Preview of Bottom-Right In-Game Gear & Telemetry Cluster -->
+    <div class="hidden lg:flex items-center gap-3 fixed bottom-4 right-5 opacity-35 backdrop-blur-md bg-obsidian-800/60 border border-white/10 rounded-xl px-3.5 py-2 font-mono text-xs text-zinc-400">
+      <div class="flex items-center gap-1">
+        <span class="px-1.5 py-0.5 rounded bg-accent-600/40 text-white font-bold">P</span>
+        <span class="px-1.5 py-0.5 rounded bg-white/5">R</span>
+        <span class="px-1.5 py-0.5 rounded bg-white/5">N</span>
+        <span class="px-1.5 py-0.5 rounded bg-white/5">D</span>
+      </div>
+      <span class="h-4 w-px bg-white/10"></span>
+      <span>00 <small class="text-[10px]">KM/H</small></span>
+    </div>
+  </div>
+
+  <!-- ==================== DEVELOPER PREVIEW TOOLBAR (TOP-LEFT) ==================== -->
+  <div class="relative z-30 px-3 pt-3 sm:px-5 sm:pt-4 flex flex-wrap items-center justify-between gap-2">
+    <div class="inline-flex flex-wrap items-center gap-1.5 bg-obsidian-900/90 backdrop-blur-md border border-accent-500/30 rounded-xl p-1.5 shadow-xl shadow-black/50">
+      <span class="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-accent-400 font-semibold flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent-400 animate-ping"></span>
+        UI PREVIEW
+      </span>
+      <div class="h-4 w-px bg-white/10"></div>
+      <button
+        type="button"
+        data-preview-step="0"
+        class="preview-step-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-colors bg-accent-600 text-white font-semibold"
+      >
+        01 Mục tiêu
+      </button>
+      <button
+        type="button"
+        data-preview-step="1"
+        class="preview-step-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-colors text-zinc-400 hover:text-white hover:bg-white/5"
+      >
+        02 Điều khiển
+      </button>
+      <button
+        type="button"
+        data-preview-step="2"
+        class="preview-step-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-colors text-zinc-400 hover:text-white hover:bg-white/5"
+      >
+        03 Sẵn sàng
+      </button>
+      <div class="h-4 w-px bg-white/10 mx-0.5"></div>
+      <button
+        type="button"
+        id="dev-mode-toggle"
+        class="px-2.5 py-1 rounded-lg text-xs font-mono bg-white/5 hover:bg-accent-600/25 border border-white/10 hover:border-accent-500/40 text-zinc-200 transition-all flex items-center gap-1.5"
+        title="Chuyển nhanh chế độ Bàn phím / Tay lái"
+      >
+        <span id="dev-mode-label">⌨️ Bàn phím</span>
+      </button>
+    </div>
+
+    <div class="hidden sm:flex items-center gap-2 text-[11px] font-mono text-zinc-500 bg-obsidian-900/75 border border-white/5 rounded-lg px-2.5 py-1">
+      <span>Phím tắt:</span>
+      <kbd class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-300">←</kbd>
+      <kbd class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-300">→</kbd>
+      <span>chuyển bước</span>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN ONBOARDING MODAL CONTAINER ==================== -->
+  <main class="relative z-20 flex-1 flex items-center justify-center p-3 sm:p-6">
+    <section
+      id="onboarding-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-headline"
+      class="relative w-full max-w-[1080px] rounded-2xl bg-obsidian-800/90 backdrop-blur-xl border border-white/12 shadow-[0_28px_90px_-15px_rgba(0,0,0,0.85),0_0_50px_-12px_rgba(139,92,246,0.22)] overflow-hidden"
+    >
+      <!-- Corner Telemetry Ticks (Motorsport HUD Frame Accents) -->
+      <span class="pointer-events-none absolute top-0 left-0 w-3.5 h-3.5 border-t-2 border-l-2 border-accent-400 rounded-tl-2xl"></span>
+      <span class="pointer-events-none absolute top-0 right-0 w-3.5 h-3.5 border-t-2 border-r-2 border-accent-400 rounded-tr-2xl"></span>
+      <span class="pointer-events-none absolute bottom-0 left-0 w-3.5 h-3.5 border-b-2 border-l-2 border-accent-400/60 rounded-bl-2xl"></span>
+      <span class="pointer-events-none absolute bottom-0 right-0 w-3.5 h-3.5 border-b-2 border-r-2 border-accent-400/60 rounded-br-2xl"></span>
+
+      <!-- Top Ambient Purple Hairline Glow -->
+      <div class="h-[2px] w-full bg-gradient-to-r from-transparent via-accent-500/80 to-transparent"></div>
+
+      <!-- ==================== MODAL HEADER BAR ==================== -->
+      <header class="flex items-center justify-between px-5 sm:px-8 py-4 border-b border-white/[0.08] bg-obsidian-900/45">
+        <div class="flex items-center gap-3">
+          <!-- Geometric Purple Emblem -->
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-accent-500/25 to-accent-800/30 border border-accent-400/40 flex items-center justify-center shadow-[0_0_16px_rgba(139,92,246,0.3)]">
+            <svg class="w-5 h-5 text-accent-400" viewBox="0 0 24 24" fill="none">
+              <path d="M5 4H14C17.3137 4 20 6.68629 20 10C20 13.3137 17.3137 16 14 16H9V20H5V4Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+              <path d="M9 8H13.5C14.8807 8 16 9.11929 16 10.5C16 11.8807 14.8807 13 13.5 13H9V8Z" fill="currentColor" fill-opacity="0.35" />
+            </svg>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-display font-extrabold tracking-wider text-base sm:text-lg text-white">
+              PARK-CORE
+            </span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-accent-500/12 border border-accent-500/30 font-mono text-[10px] font-semibold tracking-wider text-accent-300 uppercase">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent-400"></span>
+              SIM v0.9
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs sm:text-[13px] font-medium text-accent-300/90 tracking-wide">
+            Làm quen trước khi lái
+          </span>
+          <button
+            type="button"
+            id="btn-close-modal"
+            aria-label="Đóng hướng dẫn"
+            title="Bỏ qua hướng dẫn"
+            class="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== SPLIT 2-COLUMN BODY ==================== -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[470px]">
+        <!-- LEFT COLUMN: DYNAMIC TECHNICAL / GAME ILLUSTRATION STAGE -->
+        <div class="lg:col-span-6 relative flex flex-col justify-between p-5 sm:p-7 bg-gradient-to-b from-obsidian-900/70 via-obsidian-850/60 to-obsidian-900/80 border-b lg:border-b-0 lg:border-r border-white/[0.08] overflow-hidden">
+          <!-- Radial stage spotlight -->
+          <div
+            class="pointer-events-none absolute inset-0"
+            style="background: radial-gradient(circle at 50% 48%, rgba(139, 92, 246, 0.17), transparent 68%);"
+          ></div>
+
+          <!-- Top Stage Telemetry Strip -->
+          <div class="relative z-10 flex items-center justify-between text-[11px] font-mono text-zinc-400">
+            <span id="stage-telemetry-left" class="flex items-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-sm bg-accent-500"></span>
+              SƠ ĐỒ MỤC TIÊU Ô ĐỖ
+            </span>
+            <span id="stage-telemetry-right" class="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-zinc-300">
+              BAY-01 · CHUẨN
+            </span>
+          </div>
+
+          <!-- SVG Illustration Stage Container -->
+          <div id="illustration-stage" class="relative z-10 my-auto py-3 flex items-center justify-center">
+            <!-- Injected dynamically via JS per step & device mode -->
+          </div>
+
+          <!-- Bottom Stage Caption / Hint Pill -->
+          <div id="stage-footer-pill" class="relative z-10 flex items-center justify-center">
+            <!-- Injected dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: STEP CONTENT, CONTROLS & ACTIONS -->
+        <div class="lg:col-span-6 flex flex-col justify-between p-5 sm:p-8 bg-obsidian-800/40">
+          <div id="right-content-area" class="animate-stage">
+            <!-- Injected dynamically via JS -->
+          </div>
+
+          <!-- Action Buttons Row -->
+          <div id="action-buttons-area" class="pt-6 mt-4 border-t border-white/[0.07]">
+            <!-- Injected dynamically via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== BOTTOM 3-SEGMENT INTERACTIVE STEPPER ==================== -->
+      <footer class="px-5 sm:px-8 py-4 bg-obsidian-900/75 border-t border-white/[0.08]">
+        <div class="grid grid-cols-3 gap-3 sm:gap-5" role="tablist" aria-label="Các bước hướng dẫn">
+          <!-- Step 1 Tab -->
+          <button
+            type="button"
+            role="tab"
+            data-step-tab="0"
+            class="step-tab group text-left focus:outline-none py-1"
+          >
+            <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mb-2">
+              <div class="step-bar h-full rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="step-label font-mono text-xs sm:text-[13px] font-semibold text-white transition-colors">
+                01 · Mục tiêu
+              </span>
+              <span class="step-status hidden sm:inline font-mono text-[10px] text-accent-400">ĐANG XEM</span>
+            </div>
+          </button>
+
+          <!-- Step 2 Tab -->
+          <button
+            type="button"
+            role="tab"
+            data-step-tab="1"
+            class="step-tab group text-left focus:outline-none py-1"
+          >
+            <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mb-2">
+              <div class="step-bar h-full rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="step-label font-mono text-xs sm:text-[13px] font-medium text-zinc-400 group-hover:text-zinc-200 transition-colors">
+                02 · Điều khiển
+              </span>
+              <span class="step-status hidden sm:inline font-mono text-[10px] text-zinc-500"></span>
+            </div>
+          </button>
+
+          <!-- Step 3 Tab -->
+          <button
+            type="button"
+            role="tab"
+            data-step-tab="2"
+            class="step-tab group text-left focus:outline-none py-1"
+          >
+            <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mb-2">
+              <div class="step-bar h-full rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="step-label font-mono text-xs sm:text-[13px] font-medium text-zinc-400 group-hover:text-zinc-200 transition-colors">
+                03 · Sẵn sàng
+              </span>
+              <span class="step-status hidden sm:inline font-mono text-[10px] text-zinc-500"></span>
+            </div>
+          </button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <!-- ==================== TOAST / FEEDBACK BANNER (NO ALERT()) ==================== -->
+  <div
+    id="sim-toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300"
+  >
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-obsidian-800/95 backdrop-blur-xl border border-accent-500/45 shadow-[0_12px_35px_rgba(0,0,0,0.75)] text-sm text-white">
+      <span class="w-2 h-2 rounded-full bg-accent-400"></span>
+      <span id="sim-toast-text" class="font-medium">Đang mở danh sách bài học...</span>
+      <button
+        type="button"
+        id="sim-toast-reopen"
+        class="pointer-events-auto ml-1 px-2 py-0.5 rounded-md bg-accent-600/30 hover:bg-accent-600/50 border border-accent-400/40 font-mono text-xs text-accent-200 hidden"
+      >
+        Mở lại hướng dẫn
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== INTERACTIVE PROTOTYPE SCRIPT ==================== -->
+  <script>
+    (function () {
+      // Application state
+      const state = {
+        step: 0, // 0: Mục tiêu, 1: Điều khiển, 2: Sẵn sàng
+        controlMode: 'keyboard', // 'keyboard' | 'wheel'
+        wheelCalibrated: false, // false: warning banner, true: calibrated ready state
+      };
+
+      // DOM References
+      const illustrationStage = document.getElementById('illustration-stage');
+      const stageTelemetryLeft = document.getElementById('stage-telemetry-left');
+      const stageTelemetryRight = document.getElementById('stage-telemetry-right');
+      const stageFooterPill = document.getElementById('stage-footer-pill');
+      const rightContentArea = document.getElementById('right-content-area');
+      const actionButtonsArea = document.getElementById('action-buttons-area');
+      const modalEl = document.getElementById('onboarding-modal');
+      const toastEl = document.getElementById('sim-toast');
+      const toastText = document.getElementById('sim-toast-text');
+      const toastReopenBtn = document.getElementById('sim-toast-reopen');
+      const devModeToggle = document.getElementById('dev-mode-toggle');
+      const devModeLabel = document.getElementById('dev-mode-label');
+
+      let toastTimer = null;
+
+      function showToast(message, showReopen = false) {
+        toastText.textContent = message;
+        if (showReopen) {
+          toastReopenBtn.classList.remove('hidden');
+        } else {
+          toastReopenBtn.classList.add('hidden');
+        }
+        toastEl.classList.remove('opacity-0', 'translate-y-3');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        if (!showReopen) {
+          toastTimer = setTimeout(() => {
+            toastEl.classList.remove('opacity-100', 'translate-y-0');
+            toastEl.classList.add('opacity-0', 'translate-y-3');
+          }, 3200);
+        }
+      }
+
+      toastReopenBtn.addEventListener('click', () => {
+        modalEl.classList.remove('hidden');
+        toastEl.classList.remove('opacity-100', 'translate-y-0');
+        toastEl.classList.add('opacity-0', 'translate-y-3');
+      });
+
+      // ==================== CUSTOM SVG ILLUSTRATIONS ====================
+
+      // STEP 1: Top-down 3D-perspective parking bay diagram with 3 completion condition badges
+      function renderStep1SVG() {
+        return `
+          <svg class="w-full max-w-[460px] h-auto drop-shadow-[0_14px_30px_rgba(0,0,0,0.65)]" viewBox="0 0 480 330" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="bayFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.24" />
+                <stop offset="100%" stop-color="#6D28D9" stop-opacity="0.06" />
+              </linearGradient>
+              <linearGradient id="carBody" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#F8FAFC" />
+                <stop offset="100%" stop-color="#CBD5E1" />
+              </linearGradient>
+              <linearGradient id="carGlass" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#A855F7" />
+                <stop offset="100%" stop-color="#5B21B6" />
+              </linearGradient>
+              <filter id="purpleGlow" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Ground Perspective Grid Lines -->
+            <g stroke="#8B5CF6" stroke-opacity="0.16" stroke-width="1">
+              <line x1="25" y1="75" x2="310" y2="55" />
+              <line x1="15" y1="165" x2="320" y2="145" />
+              <line x1="25" y1="255" x2="310" y2="235" />
+              <line x1="65" y1="35" x2="45" y2="295" />
+              <line x1="175" y1="28" x2="165" y2="302" />
+              <line x1="285" y1="25" x2="285" y2="305" />
+            </g>
+
+            <!-- Ground Shadow Ellipse -->
+            <ellipse cx="170" cy="285" rx="125" ry="20" fill="#05040A" fill-opacity="0.75" />
+
+            <!-- Left Parked Ghost Car -->
+            <g opacity="0.32" transform="translate(46, 95) skewY(-4)">
+              <rect x="0" y="0" width="56" height="122" rx="14" fill="#3B3354" stroke="#6D5D99" stroke-width="1.2" />
+              <rect x="9" y="24" width="38" height="72" rx="8" fill="#1E192E" />
+            </g>
+
+            <!-- Right Faint Adjacent Bay -->
+            <g opacity="0.28" transform="translate(242, 82) skewY(-4)">
+              <rect x="0" y="0" width="56" height="122" rx="14" fill="#2A2340" stroke="#5B4D82" stroke-width="1" stroke-dasharray="4 4" />
+            </g>
+
+            <!-- Center Target Glowing Parking Bay -->
+            <g transform="translate(118, 66) skewY(-4)">
+              <!-- Outer glowing zone -->
+              <rect x="-4" y="-4" width="108" height="196" rx="10" stroke="#A855F7" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="5 4" class="animate-dash" />
+              <!-- Main Bay Box -->
+              <rect x="0" y="0" width="100" height="188" rx="8" fill="url(#bayFill)" stroke="#C084FC" stroke-width="2.2" filter="url(#purpleGlow)" class="animate-bay-glow" />
+              <!-- Stop Bar at Bottom of Bay -->
+              <rect x="12" y="172" width="76" height="5" rx="2.5" fill="#C084FC" />
+
+              <!-- Alignment Centerline -->
+              <line x1="50" y1="10" x2="50" y2="166" stroke="#C084FC" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="3 3" />
+
+              <!-- Corner Clearance Check Marks -->
+              <circle cx="10" cy="12" r="3" fill="#34D399" />
+              <circle cx="90" cy="12" r="3" fill="#34D399" />
+              <circle cx="10" cy="164" r="3" fill="#34D399" />
+              <circle cx="90" cy="164" r="3" fill="#34D399" />
+
+              <!-- Player Vehicle Centered Inside Bay -->
+              <g transform="translate(17, 20)">
+                <!-- Wheel Angle Indicators (Straight Aligned) -->
+                <rect x="-4" y="20" width="5" height="22" rx="2.5" fill="#1E1B2E" stroke="#34D399" stroke-width="1.2" />
+                <rect x="65" y="20" width="5" height="22" rx="2.5" fill="#1E1B2E" stroke="#34D399" stroke-width="1.2" />
+                <rect x="-4" y="102" width="5" height="22" rx="2.5" fill="#1E1B2E" stroke="#94A3B8" stroke-width="1" />
+                <rect x="65" y="102" width="5" height="22" rx="2.5" fill="#1E1B2E" stroke="#94A3B8" stroke-width="1" />
+
+                <!-- Side Mirrors -->
+                <path d="M0 38 L-7 42 L-6 47 L0 45 Z" fill="#E2E8F0" />
+                <path d="M66 38 L73 42 L72 47 L66 45 Z" fill="#E2E8F0" />
+
+                <!-- Car Chassis -->
+                <rect x="0" y="0" width="66" height="144" rx="18" fill="url(#carBody)" stroke="#FFFFFF" stroke-width="1.2" />
+
+                <!-- Headlights -->
+                <rect x="9" y="5" width="14" height="4" rx="2" fill="#38BDF8" />
+                <rect x="43" y="5" width="14" height="4" rx="2" fill="#38BDF8" />
+
+                <!-- Taillights (Brake/Parked Glow) -->
+                <rect x="10" y="136" width="15" height="3.5" rx="1.75" fill="#F43F5E" />
+                <rect x="41" y="136" width="15" height="3.5" rx="1.75" fill="#F43F5E" />
+
+                <!-- Cabin & Panoramic Roof -->
+                <rect x="9" y="26" width="48" height="92" rx="12" fill="#141122" />
+                <rect x="14" y="42" width="38" height="54" rx="8" fill="url(#carGlass)" fill-opacity="0.88" stroke="#D8B4FE" stroke-width="0.8" />
+              </g>
+            </g>
+
+            <!-- Floating Target Condition Callout Badges (Right Side of Diagram) -->
+            <!-- Badge 1: Thân xe gọn trong vạch -->
+            <g transform="translate(262, 48)">
+              <line x1="-42" y1="24" x2="0" y2="24" stroke="#C084FC" stroke-width="1.5" />
+              <circle cx="-42" cy="24" r="3.5" fill="#C084FC" />
+              <rect x="0" y="0" width="204" height="48" rx="10" fill="#161224" fill-opacity="0.94" stroke="#8B5CF6" stroke-opacity="0.55" stroke-width="1.2" />
+              <rect x="10" y="11" width="26" height="26" rx="7" fill="#10B981" fill-opacity="0.18" stroke="#34D399" stroke-width="1.2" />
+              <path d="M18 24.5L21.5 28L28.5 20.5" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="45" y="21" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Thân xe gọn trong vạch</text>
+              <text x="45" y="36" fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="9.5">100% TRONG Ô ĐỖ</text>
+            </g>
+
+            <!-- Badge 2: Cần số về P -->
+            <g transform="translate(262, 114)">
+              <line x1="-42" y1="24" x2="0" y2="24" stroke="#A855F7" stroke-width="1.5" />
+              <circle cx="-42" cy="24" r="3.5" fill="#A855F7" />
+              <rect x="0" y="0" width="204" height="48" rx="10" fill="#161224" fill-opacity="0.94" stroke="#8B5CF6" stroke-opacity="0.55" stroke-width="1.2" />
+              <rect x="10" y="11" width="26" height="26" rx="7" fill="#8B5CF6" fill-opacity="0.28" stroke="#C084FC" stroke-width="1.2" />
+              <text x="23" y="28.5" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">P</text>
+              <text x="45" y="21" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Cần số về P</text>
+              <text x="45" y="36" fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="9.5">DỪNG HẲN · 0 KM/H</text>
+            </g>
+
+            <!-- Badge 3: Kéo phanh tay (P) -->
+            <g transform="translate(262, 180)">
+              <line x1="-42" y1="24" x2="0" y2="24" stroke="#A855F7" stroke-width="1.5" />
+              <circle cx="-42" cy="24" r="3.5" fill="#A855F7" />
+              <rect x="0" y="0" width="204" height="48" rx="10" fill="#161224" fill-opacity="0.94" stroke="#8B5CF6" stroke-opacity="0.55" stroke-width="1.2" />
+              <rect x="10" y="11" width="26" height="26" rx="7" fill="#F43F5E" fill-opacity="0.18" stroke="#FB7185" stroke-width="1.2" />
+              <circle cx="23" cy="24" r="7" stroke="#FB7185" stroke-width="1.5" />
+              <text x="23" y="27.5" text-anchor="middle" fill="#FDA4AF" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">(!)</text>
+              <text x="45" y="21" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Kéo phanh tay (P)</text>
+              <text x="45" y="36" fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="9.5">KHÓA BÁNH HOÀN TẤT</text>
+            </g>
+          </svg>
+        `;
+      }
+
+      // STEP 2A: Keyboard Device Diagram (WASD + Arrow Keys connected to Gated P-R-N-D Shifter + Auxiliary Keys)
+      function renderStep2KeyboardSVG() {
+        return `
+          <svg class="w-full max-w-[470px] h-auto drop-shadow-[0_12px_26px_rgba(0,0,0,0.65)]" viewBox="0 0 480 335" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- LEFT ZONE: WASD Driving Cluster -->
+            <g transform="translate(16, 18)">
+              <rect x="0" y="0" width="198" height="214" rx="14" fill="#13101F" stroke="#FFFFFF" stroke-opacity="0.09" />
+              <text x="14" y="22" fill="#A78BFA" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">01 · GA / PHANH / LÁI</text>
+
+              <!-- Key W (Ga) -->
+              <g transform="translate(75, 38)">
+                <rect x="0" y="4" width="48" height="48" rx="10" fill="#4C1D95" />
+                <rect x="0" y="0" width="48" height="48" rx="10" fill="#231B38" stroke="#A855F7" stroke-width="1.5" />
+                <text x="24" y="23" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">W</text>
+                <text x="24" y="38" text-anchor="middle" fill="#C4B5FD" font-family="Inter, sans-serif" font-size="9.5" font-weight="600">Ga</text>
+              </g>
+
+              <!-- Key A (Trái) -->
+              <g transform="translate(20, 94)">
+                <rect x="0" y="4" width="48" height="48" rx="10" fill="#27203B" />
+                <rect x="0" y="0" width="48" height="48" rx="10" fill="#1B162B" stroke="#6D5D99" stroke-width="1.3" />
+                <text x="24" y="23" text-anchor="middle" fill="#F8FAFC" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">A</text>
+                <text x="24" y="38" text-anchor="middle" fill="#A1A1AA" font-family="Inter, sans-serif" font-size="9.5">Trái</text>
+              </g>
+
+              <!-- Key S (Phanh - Highlighted Amber/Purple) -->
+              <g transform="translate(75, 94)">
+                <rect x="0" y="4" width="48" height="48" rx="10" fill="#78350F" />
+                <rect x="0" y="0" width="48" height="48" rx="10" fill="#291D24" stroke="#F59E0B" stroke-width="1.6" />
+                <text x="24" y="23" text-anchor="middle" fill="#FDE68A" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">S</text>
+                <text x="24" y="38" text-anchor="middle" fill="#FBBF24" font-family="Inter, sans-serif" font-size="9.5" font-weight="600">Phanh</text>
+              </g>
+
+              <!-- Key D (Phải) -->
+              <g transform="translate(130, 94)">
+                <rect x="0" y="4" width="48" height="48" rx="10" fill="#27203B" />
+                <rect x="0" y="0" width="48" height="48" rx="10" fill="#1B162B" stroke="#6D5D99" stroke-width="1.3" />
+                <text x="24" y="23" text-anchor="middle" fill="#F8FAFC" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">D</text>
+                <text x="24" y="38" text-anchor="middle" fill="#A1A1AA" font-family="Inter, sans-serif" font-size="9.5">Phải</text>
+              </g>
+
+              <!-- Callout Pill under S -->
+              <rect x="16" y="158" width="166" height="42" rx="8" fill="#F59E0B" fill-opacity="0.12" stroke="#F59E0B" stroke-opacity="0.45" />
+              <text x="99" y="175" text-anchor="middle" fill="#FCD34D" font-family="Inter, sans-serif" font-size="10.5" font-weight="600">S = Phanh (không phải lùi)</text>
+              <text x="99" y="191" text-anchor="middle" fill="#D4D4D8" font-family="Inter, sans-serif" font-size="9.5">Giữ S khi gạt cần số</text>
+            </g>
+
+            <!-- RIGHT ZONE: Arrow Keys + Gated Shifter Track P-R-N-D -->
+            <g transform="translate(226, 18)">
+              <rect x="0" y="0" width="238" height="214" rx="14" fill="#13101F" stroke="#8B5CF6" stroke-opacity="0.35" />
+              <text x="14" y="22" fill="#A78BFA" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">02 · GẠT CẦN SỐ THEO RÃNH</text>
+
+              <!-- Arrow Keycaps Cluster -->
+              <g transform="translate(16, 46)">
+                <!-- Up -->
+                <rect x="34" y="0" width="30" height="30" rx="7" fill="#1E1930" stroke="#6D5D99" />
+                <text x="49" y="19" text-anchor="middle" fill="#E4E4E7" font-family="JetBrains Mono, monospace" font-size="12">↑</text>
+                <!-- Left -->
+                <rect x="0" y="34" width="30" height="30" rx="7" fill="#251C3D" stroke="#A855F7" stroke-width="1.3" />
+                <text x="15" y="53" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">←</text>
+                <!-- Down -->
+                <rect x="34" y="34" width="30" height="30" rx="7" fill="#251C3D" stroke="#A855F7" stroke-width="1.3" />
+                <text x="49" y="53" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">↓</text>
+                <!-- Right -->
+                <rect x="68" y="34" width="30" height="30" rx="7" fill="#251C3D" stroke="#A855F7" stroke-width="1.3" />
+                <text x="83" y="53" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">→</text>
+
+                <text x="49" y="82" text-anchor="middle" fill="#A1A1AA" font-family="Inter, sans-serif" font-size="9.5">Phím mũi tên</text>
+              </g>
+
+              <!-- Connector Arrow -->
+              <path d="M120 82 H140" stroke="#A855F7" stroke-width="1.6" stroke-dasharray="3 2" />
+              <polygon points="140,78 147,82 140,86" fill="#A855F7" />
+
+              <!-- Gated Automatic Shifter Track (P -> R -> N -> D) -->
+              <g transform="translate(152, 34)">
+                <rect x="0" y="0" width="72" height="130" rx="12" fill="#0B0914" stroke="#8B5CF6" stroke-opacity="0.55" stroke-width="1.3" />
+                <!-- Zig-zag gated slot path -->
+                <path
+                  d="M24 22 H44 V50 H32 V78 H44 V106 H24"
+                  stroke="#3F3463"
+                  stroke-width="6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <!-- Illuminated P -> D shift path -->
+                <path
+                  d="M24 22 H44 V50 H32 V78 H44 V106 H24"
+                  stroke="#A855F7"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-dasharray="4 3"
+                  class="animate-dash"
+                />
+
+                <!-- Gear P -->
+                <circle cx="24" cy="22" r="9" fill="#2B2147" stroke="#C084FC" stroke-width="1.3" />
+                <text x="24" y="26" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">P</text>
+
+                <!-- Gear R (Reverse highlighted) -->
+                <circle cx="44" cy="50" r="9" fill="#4C1D95" stroke="#F43F5E" stroke-width="1.4" />
+                <text x="44" y="54" text-anchor="middle" fill="#FDA4AF" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">R</text>
+
+                <!-- Gear N -->
+                <circle cx="32" cy="78" r="8" fill="#1C172E" stroke="#6D5D99" stroke-width="1.1" />
+                <text x="32" y="81.5" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="10">N</text>
+
+                <!-- Gear D (Target Drive) -->
+                <circle cx="24" cy="106" r="9.5" fill="#7C3AED" stroke="#E9D5FF" stroke-width="1.5" />
+                <text x="24" y="110" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">D</text>
+              </g>
+
+              <!-- Sequence Badge at Bottom -->
+              <rect x="14" y="172" width="210" height="28" rx="7" fill="#8B5CF6" fill-opacity="0.14" stroke="#8B5CF6" stroke-opacity="0.35" />
+              <text x="119" y="190" text-anchor="middle" fill="#E9D5FF" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">
+                P → D: → ↓ ↓ ↓ ←  ·  Lùi: R
+              </text>
+            </g>
+
+            <!-- BOTTOM AUXILIARY KEY BADGES -->
+            <g transform="translate(16, 244)">
+              <rect x="0" y="0" width="448" height="72" rx="12" fill="#13101F" stroke="#FFFFFF" stroke-opacity="0.08" />
+              <text x="14" y="20" fill="#9CA3AF" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">PHÍM CHỨC NĂNG NHANH</text>
+
+              <!-- [SPACE] Phanh tay -->
+              <g transform="translate(14, 30)">
+                <rect x="0" y="0" width="146" height="30" rx="7" fill="#1D1730" stroke="#8B5CF6" stroke-opacity="0.45" />
+                <rect x="6" y="5" width="54" height="20" rx="5" fill="#2E244D" stroke="#A855F7" stroke-width="0.9" />
+                <text x="33" y="18.5" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">SPACE</text>
+                <text x="103" y="19" text-anchor="middle" fill="#E4E4E7" font-family="Inter, sans-serif" font-size="10.5" font-weight="500">Phanh tay</text>
+              </g>
+
+              <!-- [Q / E] Camera -->
+              <g transform="translate(170, 30)">
+                <rect x="0" y="0" width="132" height="30" rx="7" fill="#1D1730" stroke="#FFFFFF" stroke-opacity="0.12" />
+                <rect x="6" y="5" width="44" height="20" rx="5" fill="#27203B" stroke="#6D5D99" stroke-width="0.9" />
+                <text x="28" y="18.5" text-anchor="middle" fill="#E4E4E7" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">Q / E</text>
+                <text x="90" y="19" text-anchor="middle" fill="#D4D4D8" font-family="Inter, sans-serif" font-size="10.5">Camera</text>
+              </g>
+
+              <!-- [F] Góc nhìn / Đèn -->
+              <g transform="translate(312, 30)">
+                <rect x="0" y="0" width="122" height="30" rx="7" fill="#1D1730" stroke="#FFFFFF" stroke-opacity="0.12" />
+                <rect x="6" y="5" width="28" height="20" rx="5" fill="#27203B" stroke="#6D5D99" stroke-width="0.9" />
+                <text x="20" y="18.5" text-anchor="middle" fill="#E4E4E7" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">F</text>
+                <text x="77" y="19" text-anchor="middle" fill="#D4D4D8" font-family="Inter, sans-serif" font-size="10.5">Góc nhìn</text>
+              </g>
+            </g>
+          </svg>
+        `;
+      }
+
+      // STEP 2B: Steering Wheel & Pedals Device Diagram
+      function renderStep2WheelSVG() {
+        return `
+          <svg class="w-full max-w-[470px] h-auto drop-shadow-[0_12px_26px_rgba(0,0,0,0.65)]" viewBox="0 0 480 335" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- LEFT: Racing / Sim Steering Wheel Illustration -->
+            <g transform="translate(16, 16)">
+              <rect x="0" y="0" width="246" height="218" rx="14" fill="#13101F" stroke="#8B5CF6" stroke-opacity="0.32" />
+              <text x="14" y="21" fill="#A78BFA" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">VÔ LĂNG · D-PAD &amp; NÚT SỐ</text>
+
+              <!-- Steering Wheel Rim -->
+              <g transform="translate(123, 122)">
+                <!-- Outer Wheel Ring -->
+                <circle cx="0" cy="0" r="76" stroke="#2D2547" stroke-width="16" />
+                <circle cx="0" cy="0" r="76" stroke="#6D5D99" stroke-width="1.5" />
+                <!-- Top Center Telemetry Marker Stripe -->
+                <rect x="-4" y="-84" width="8" height="16" rx="2" fill="#A855F7" />
+
+                <!-- Horizontal & Bottom Spokes -->
+                <path d="M-68 -6 L-24 -12 L24 -12 L68 -6 L64 14 L22 10 L-22 10 L-64 14 Z" fill="#1D1730" stroke="#5B4D82" stroke-width="1.2" />
+                <path d="M-14 14 L14 14 L10 68 L-10 68 Z" fill="#1D1730" stroke="#5B4D82" stroke-width="1.2" />
+
+                <!-- Center Hub -->
+                <circle cx="0" cy="0" r="24" fill="#120F1D" stroke="#A855F7" stroke-width="1.8" />
+                <text x="0" y="4" text-anchor="middle" fill="#C084FC" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700">PARK</text>
+
+                <!-- Highlighted D-Pad on Left Spoke -->
+                <g transform="translate(-44, 0)">
+                  <circle cx="0" cy="0" r="15" fill="#2A1F47" stroke="#C084FC" stroke-width="1.5" />
+                  <path d="M0 -9 V9 M-9 0 H9" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+                </g>
+
+                <!-- Right Spoke R / D / 0 Buttons -->
+                <g transform="translate(43, -2)">
+                  <circle cx="-6" cy="-5" r="7.5" fill="#4C1D95" stroke="#FB7185" stroke-width="1.2" />
+                  <text x="-6" y="-2" text-anchor="middle" fill="#FECDD3" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700">R</text>
+
+                  <circle cx="9" cy="-5" r="7.5" fill="#6D28D9" stroke="#C084FC" stroke-width="1.2" />
+                  <text x="9" y="-2" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700">D</text>
+
+                  <circle cx="1.5" cy="9" r="7.5" fill="#1E293B" stroke="#38BDF8" stroke-width="1.2" />
+                  <text x="1.5" y="12" text-anchor="middle" fill="#BAE6FD" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700">0</text>
+                </g>
+              </g>
+
+              <!-- Callout Labels Inside Wheel Card -->
+              <rect x="12" y="182" width="106" height="24" rx="6" fill="#8B5CF6" fill-opacity="0.16" stroke="#8B5CF6" stroke-opacity="0.4" />
+              <text x="65" y="197" text-anchor="middle" fill="#E9D5FF" font-family="Inter, sans-serif" font-size="9.5" font-weight="600">D-pad: Gạt số</text>
+
+              <rect x="126" y="182" width="108" height="24" rx="6" fill="#0EA5E9" fill-opacity="0.14" stroke="#38BDF8" stroke-opacity="0.4" />
+              <text x="180" y="197" text-anchor="middle" fill="#BAE6FD" font-family="Inter, sans-serif" font-size="9.5" font-weight="600">Nút 0: Phanh tay</text>
+            </g>
+
+            <!-- RIGHT: Two-Pedal Floor Unit + On-Screen Gear Fallback -->
+            <g transform="translate(274, 16)">
+              <!-- Top Card: Pedals -->
+              <rect x="0" y="0" width="190" height="122" rx="14" fill="#13101F" stroke="#FFFFFF" stroke-opacity="0.09" />
+              <text x="14" y="21" fill="#A78BFA" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">CỤM BÀN ĐẠP</text>
+
+              <!-- Brake Pedal (Left, Wider) -->
+              <g transform="translate(24, 34)">
+                <rect x="0" y="14" width="64" height="58" rx="9" fill="#291D24" stroke="#F59E0B" stroke-width="1.5" />
+                <line x1="12" y1="28" x2="52" y2="28" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="2" />
+                <line x1="12" y1="38" x2="52" y2="38" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="2" />
+                <line x1="12" y1="48" x2="52" y2="48" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="2" />
+                <text x="32" y="65" text-anchor="middle" fill="#FDE68A" font-family="Inter, sans-serif" font-size="10" font-weight="600">Phanh</text>
+              </g>
+
+              <!-- Throttle Pedal (Right, Taller) -->
+              <g transform="translate(106, 28)">
+                <rect x="0" y="6" width="54" height="72" rx="9" fill="#221938" stroke="#A855F7" stroke-width="1.5" />
+                <line x1="12" y1="22" x2="42" y2="22" stroke="#A855F7" stroke-opacity="0.45" stroke-width="2" />
+                <line x1="12" y1="34" x2="42" y2="34" stroke="#A855F7" stroke-opacity="0.45" stroke-width="2" />
+                <line x1="12" y1="46" x2="42" y2="46" stroke="#A855F7" stroke-opacity="0.45" stroke-width="2" />
+                <text x="27" y="70" text-anchor="middle" fill="#E9D5FF" font-family="Inter, sans-serif" font-size="10" font-weight="600">Ga</text>
+              </g>
+
+              <!-- Bottom Card: On-Screen P / R / N / D Fallback Bar -->
+              <rect x="0" y="132" width="190" height="102" rx="14" fill="#13101F" stroke="#FFFFFF" stroke-opacity="0.09" />
+              <text x="14" y="152" fill="#A78BFA" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">THANH SỐ MÀN HÌNH</text>
+              <text x="14" y="167" fill="#9CA3AF" font-family="Inter, sans-serif" font-size="9.5">Chạm trực tiếp tới mọi số:</text>
+
+              <g transform="translate(14, 178)">
+                <rect x="0" y="0" width="36" height="38" rx="8" fill="#7C3AED" stroke="#E9D5FF" stroke-width="1.3" />
+                <text x="18" y="24" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">P</text>
+
+                <rect x="42" y="0" width="36" height="38" rx="8" fill="#1E1930" stroke="#6D5D99" />
+                <text x="60" y="24" text-anchor="middle" fill="#FDA4AF" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">R</text>
+
+                <rect x="84" y="0" width="36" height="38" rx="8" fill="#1E1930" stroke="#6D5D99" />
+                <text x="102" y="24" text-anchor="middle" fill="#D4D4D8" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">N</text>
+
+                <rect x="126" y="0" width="36" height="38" rx="8" fill="#1E1930" stroke="#6D5D99" />
+                <text x="144" y="24" text-anchor="middle" fill="#C4B5FD" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">D</text>
+              </g>
+            </g>
+
+            <!-- BOTTOM SHARED KEYBOARD SHORTCUT BAR -->
+            <g transform="translate(16, 246)">
+              <rect x="0" y="0" width="448" height="70" rx="12" fill="#13101F" stroke="#FFFFFF" stroke-opacity="0.08" />
+              <text x="14" y="20" fill="#9CA3AF" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">PHÍM BÀN PHÍM LUÔN HOẠT ĐỘNG KHI CHỌN KHUNG LÁI</text>
+
+              <g transform="translate(14, 29)">
+                <rect x="0" y="0" width="114" height="29" rx="7" fill="#1D1730" stroke="#8B5CF6" stroke-opacity="0.4" />
+                <text x="57" y="18.5" text-anchor="middle" fill="#E9D5FF" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">[SPACE] Phanh tay</text>
+
+                <rect x="122" y="0" width="106" height="29" rx="7" fill="#1D1730" stroke="#FFFFFF" stroke-opacity="0.12" />
+                <text x="175" y="18.5" text-anchor="middle" fill="#D4D4D8" font-family="JetBrains Mono, monospace" font-size="10">[Q / E] Camera</text>
+
+                <rect x="236" y="0" width="90" height="29" rx="7" fill="#1D1730" stroke="#FFFFFF" stroke-opacity="0.12" />
+                <text x="281" y="18.5" text-anchor="middle" fill="#D4D4D8" font-family="JetBrains Mono, monospace" font-size="10">[F] Góc nhìn</text>
+
+                <rect x="334" y="0" width="100" height="29" rx="7" fill="#1D1730" stroke="#FFFFFF" stroke-opacity="0.12" />
+                <text x="384" y="18.5" text-anchor="middle" fill="#D4D4D8" font-family="JetBrains Mono, monospace" font-size="10">[↑↓←→] Số</text>
+              </g>
+            </g>
+          </svg>
+        `;
+      }
+
+      // STEP 3: Ready & Pacing Illustration ([ESC] Keycap -> Mini Pause/Settings Card + Glowing "Bắt đầu lái" Trigger)
+      function renderStep3SVG() {
+        return `
+          <svg class="w-full max-w-[465px] h-auto drop-shadow-[0_14px_30px_rgba(0,0,0,0.68)]" viewBox="0 0 480 330" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Top Sim Viewport Frame Preview -->
+            <g transform="translate(24, 16)">
+              <rect x="0" y="0" width="432" height="162" rx="14" fill="#120E1D" stroke="#8B5CF6" stroke-opacity="0.35" stroke-width="1.2" />
+
+              <!-- Faint 3D Parking Lanes Inside Preview -->
+              <g stroke="#8B5CF6" stroke-opacity="0.2" stroke-width="1">
+                <line x1="40" y1="145" x2="130" y2="55" />
+                <line x1="150" y1="145" x2="195" y2="55" />
+                <line x1="282" y1="145" x2="237" y2="55" />
+                <line x1="392" y1="145" x2="302" y2="55" />
+              </g>
+
+              <!-- Standby Timer Pill -->
+              <rect x="16" y="14" width="148" height="26" rx="7" fill="#1C162E" stroke="#FFFFFF" stroke-opacity="0.12" />
+              <circle cx="29" cy="27" r="4" fill="#FBBF24" />
+              <text x="40" y="31" fill="#FDE68A" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">CHỜ LỆNH · 00:00</text>
+
+              <!-- Glowing "Bắt đầu lái" Start Trigger Badge in Center -->
+              <g transform="translate(131, 62)">
+                <rect x="-4" y="-4" width="178" height="52" rx="14" stroke="#C084FC" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 3" class="animate-dash" />
+                <rect x="0" y="0" width="170" height="44" rx="11" fill="#7C3AED" stroke="#E9D5FF" stroke-width="1.4" />
+                <polygon points="24,15 24,29 36,22" fill="#FFFFFF" />
+                <text x="96" y="26.5" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="13" font-weight="700">Bắt đầu lái</text>
+              </g>
+
+              <text x="216" y="138" text-anchor="middle" fill="#A1A1AA" font-family="Inter, sans-serif" font-size="10.5">
+                Đồng hồ bài tập chỉ chạy khi bạn nhấn Bắt đầu lái
+              </text>
+            </g>
+
+            <!-- Bottom Row: Sculpted [ESC] Keycap linked to Mini Pause/Quick-Settings Menu -->
+            <g transform="translate(24, 196)">
+              <!-- Sculpted [ESC] 3D Keycap -->
+              <g transform="translate(0, 12)">
+                <rect x="0" y="6" width="96" height="84" rx="16" fill="#4C1D95" />
+                <rect x="0" y="0" width="96" height="84" rx="16" fill="#1E1733" stroke="#C084FC" stroke-width="1.8" />
+                <text x="48" y="38" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700">ESC</text>
+                <rect x="20" y="50" width="56" height="18" rx="5" fill="#8B5CF6" fill-opacity="0.25" />
+                <text x="48" y="62.5" text-anchor="middle" fill="#DDD6FE" font-family="Inter, sans-serif" font-size="9.5" font-weight="600">Tạm dừng</text>
+              </g>
+
+              <!-- Telemetry Connector Line -->
+              <path d="M104 54 H136" stroke="#A855F7" stroke-width="2" stroke-dasharray="4 3" class="animate-dash" />
+              <circle cx="104" cy="54" r="3.5" fill="#C084FC" />
+              <polygon points="136,49 144,54 136,59" fill="#C084FC" />
+
+              <!-- Mini Pause & Quick-Settings HUD Card -->
+              <g transform="translate(150, 0)">
+                <rect x="0" y="0" width="282" height="112" rx="14" fill="#151124" stroke="#8B5CF6" stroke-opacity="0.45" stroke-width="1.2" />
+                <text x="14" y="21" fill="#C084FC" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">MENU TẠM DỪNG &amp; CÀI ĐẶT NHANH</text>
+
+                <!-- Option 1 -->
+                <rect x="14" y="30" width="254" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.04" />
+                <circle cx="25" cy="41" r="3" fill="#34D399" />
+                <text x="35" y="44.5" fill="#F4F4F5" font-family="Inter, sans-serif" font-size="10.5" font-weight="500">Tạm dừng quan sát tình huống</text>
+
+                <!-- Option 2 -->
+                <rect x="14" y="56" width="254" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.04" />
+                <circle cx="25" cy="67" r="3" fill="#A855F7" />
+                <text x="35" y="70.5" fill="#F4F4F5" font-family="Inter, sans-serif" font-size="10.5" font-weight="500">Xem lại sơ đồ hướng dẫn &amp; phím bấm</text>
+
+                <!-- Option 3 -->
+                <rect x="14" y="82" width="254" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.04" />
+                <circle cx="25" cy="93" r="3" fill="#38BDF8" />
+                <text x="35" y="96.5" fill="#F4F4F5" font-family="Inter, sans-serif" font-size="10.5" font-weight="500">Tùy chỉnh Camera, Gương &amp; Thiết bị lái</text>
+              </g>
+            </g>
+          </svg>
+        `;
+      }
+
+      // ==================== RENDER FULL STEP UI ====================
+      function render() {
+        const { step, controlMode, wheelCalibrated } = state;
+
+        // Update top dev toolbar active states
+        document.querySelectorAll('.preview-step-btn').forEach((btn) => {
+          const s = Number(btn.dataset.previewStep);
+          if (s === step) {
+            btn.className =
+              'preview-step-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-colors bg-accent-600 text-white font-semibold';
+          } else {
+            btn.className =
+              'preview-step-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-colors text-zinc-400 hover:text-white hover:bg-white/5';
+          }
+        });
+        devModeLabel.textContent = controlMode === 'keyboard' ? '⌨️ Bàn phím' : '🎮 Tay lái & Bàn đạp';
+
+        // Update bottom 3-segment progress stepper
+        document.querySelectorAll('.step-tab').forEach((tab) => {
+          const idx = Number(tab.dataset.stepTab);
+          const bar = tab.querySelector('.step-bar');
+          const label = tab.querySelector('.step-label');
+          const status = tab.querySelector('.step-status');
+
+          if (idx < step) {
+            bar.style.width = '100%';
+            bar.className = 'step-bar h-full rounded-full bg-accent-500/75 transition-all duration-300';
+            label.className = 'step-label font-mono text-xs sm:text-[13px] font-medium text-zinc-200 transition-colors';
+            status.textContent = '✓ XONG';
+            status.className = 'step-status hidden sm:inline font-mono text-[10px] text-emerald-400';
+          } else if (idx === step) {
+            bar.style.width = '100%';
+            bar.className = 'step-bar h-full rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-all duration-300';
+            label.className = 'step-label font-mono text-xs sm:text-[13px] font-bold text-white transition-colors';
+            status.textContent = 'ĐANG XEM';
+            status.className = 'step-status hidden sm:inline font-mono text-[10px] text-accent-400';
+          } else {
+            bar.style.width = '0%';
+            label.className = 'step-label font-mono text-xs sm:text-[13px] font-medium text-zinc-500 group-hover:text-zinc-300 transition-colors';
+            status.textContent = '';
+          }
+        });
+
+        // Retrigger animation on right panel
+        rightContentArea.classList.remove('animate-stage');
+        void rightContentArea.offsetWidth;
+        rightContentArea.classList.add('animate-stage');
+
+        // ---------- STEP 01: MỤC TIÊU ----------
+        if (step === 0) {
+          stageTelemetryLeft.innerHTML = `<span class="inline-block w-2 h-2 rounded-sm bg-accent-500"></span> SƠ ĐỒ MỤC TIÊU Ô ĐỖ`;
+          stageTelemetryRight.textContent = 'BAY-01 · CHUẨN';
+          illustrationStage.innerHTML = renderStep1SVG();
+          stageFooterPill.innerHTML = `
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 font-mono text-[11px] text-zinc-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              3 điều kiện hoàn thành bài đỗ xe
+            </span>
+          `;
+
+          rightContentArea.innerHTML = `
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-accent-500/15 border border-accent-500/30 font-mono text-xs font-semibold text-accent-300 tracking-wider mb-4">
+              01 / 03 · MỤC TIÊU
+            </div>
+
+            <h1 id="modal-headline" class="font-display font-extrabold text-3xl sm:text-[38px] leading-[1.12] tracking-tight text-white mb-4">
+              Chậm một chút.<br />
+              <span class="text-transparent bg-clip-text bg-gradient-to-r from-white via-purple-100 to-accent-400">Tự tin hơn.</span>
+            </h1>
+
+            <p class="text-zinc-300 text-base sm:text-[17px] leading-relaxed mb-6">
+              Đưa toàn bộ xe vào ô đỗ. Dừng hẳn, về <span class="font-mono font-bold text-white px-1.5 py-0.5 rounded bg-accent-600/30 border border-accent-400/40">P</span> và kéo phanh tay để hoàn thành.
+            </p>
+
+            <!-- Scannable 3-step checklist cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-xl bg-obsidian-900/75 border border-white/10">
+                <div class="font-mono text-[11px] text-accent-400 font-semibold mb-1">BƯỚC 1</div>
+                <div class="text-xs font-semibold text-white">Căn gọn vào ô</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Không chạm vạch giới hạn</div>
+              </div>
+              <div class="p-3 rounded-xl bg-obsidian-900/75 border border-white/10">
+                <div class="font-mono text-[11px] text-accent-400 font-semibold mb-1">BƯỚC 2</div>
+                <div class="text-xs font-semibold text-white">Dừng hẳn &amp; về P</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Tốc độ về 0 km/h</div>
+              </div>
+              <div class="p-3 rounded-xl bg-obsidian-900/75 border border-white/10">
+                <div class="font-mono text-[11px] text-accent-400 font-semibold mb-1">BƯỚC 3</div>
+                <div class="text-xs font-semibold text-white">Kéo phanh tay</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Xác nhận kết thúc bài</div>
+              </div>
+            </div>
+          `;
+
+          actionButtonsArea.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                id="btn-next"
+                class="btn-game-primary px-6 py-3 rounded-xl font-display font-bold text-sm sm:text-base text-white inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>Tiếp theo</span>
+                <span aria-hidden="true">→</span>
+              </button>
+
+              <button
+                type="button"
+                id="btn-skip"
+                class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+              >
+                Bỏ qua hướng dẫn
+              </button>
+            </div>
+          `;
+        }
+
+        // ---------- STEP 02: ĐIỀU KHIỂN ----------
+        else if (step === 1) {
+          const isKeyboard = controlMode === 'keyboard';
+
+          stageTelemetryLeft.innerHTML = isKeyboard
+            ? `<span class="inline-block w-2 h-2 rounded-sm bg-accent-500"></span> SƠ ĐỒ PHÍM BÀN PHÍM`
+            : `<span class="inline-block w-2 h-2 rounded-sm bg-accent-500"></span> SƠ ĐỒ TAY LÁI &amp; BÀN ĐẠP`;
+          stageTelemetryRight.textContent = isKeyboard ? 'INPUT · KEYBOARD' : 'INPUT · WHEEL / PAD';
+          illustrationStage.innerHTML = isKeyboard ? renderStep2KeyboardSVG() : renderStep2WheelSVG();
+          stageFooterPill.innerHTML = isKeyboard
+            ? `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 font-mono text-[11px] text-zinc-300">Mẹo: Luôn giữ phanh <kbd class="px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded">S</kbd> trước khi gạt số</span>`
+            : `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 font-mono text-[11px] text-zinc-300">Hỗ trợ cả thanh gạt số P / R / N / D trên màn hình</span>`;
+
+          // Device Switcher Pill
+          const deviceSwitcherHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-accent-500/15 border border-accent-500/30 font-mono text-xs font-semibold text-accent-300 tracking-wider">
+                02 / 03 · ĐIỀU KHIỂN
+              </div>
+
+              <div class="inline-flex p-1 rounded-xl bg-obsidian-950/90 border border-white/12" role="group" aria-label="Chọn thiết bị điều khiển">
+                <button
+                  type="button"
+                  data-mode="keyboard"
+                  class="mode-switch-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    isKeyboard
+                      ? 'bg-accent-600 text-white shadow-[0_0_14px_rgba(139,92,246,0.5)]'
+                      : 'text-zinc-400 hover:text-white'
+                  }"
+                >
+                  ⌨️ Bàn phím
+                </button>
+                <button
+                  type="button"
+                  data-mode="wheel"
+                  class="mode-switch-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    !isKeyboard
+                      ? 'bg-accent-600 text-white shadow-[0_0_14px_rgba(139,92,246,0.5)]'
+                      : 'text-zinc-400 hover:text-white'
+                  }"
+                >
+                  🎮 Tay lái &amp; Bàn đạp
+                </button>
+              </div>
+            </div>
+          `;
+
+          if (isKeyboard) {
+            rightContentArea.innerHTML = `
+              ${deviceSwitcherHTML}
+              <h1 id="modal-headline" class="font-display font-extrabold text-3xl sm:text-[34px] leading-[1.15] tracking-tight text-white mb-4">
+                Làm quen từng thao tác.
+              </h1>
+
+              <div class="space-y-2.5">
+                <!-- Card 1 -->
+                <div class="flex items-center gap-3.5 p-3.5 rounded-xl bg-obsidian-900/80 border border-white/10 hover:border-accent-500/40 transition-colors">
+                  <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs font-bold">
+                    <kbd class="w-8 h-8 rounded-lg bg-accent-600/25 border border-accent-400/50 text-white flex items-center justify-center">W</kbd>
+                    <kbd class="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 flex items-center justify-center">S</kbd>
+                  </div>
+                  <div class="text-sm text-zinc-200">
+                    <span class="font-semibold text-white">W:</span> Ga · <span class="font-semibold text-amber-300">S:</span> Phanh <span class="text-zinc-400">(không phải số lùi)</span>
+                  </div>
+                </div>
+
+                <!-- Card 2 -->
+                <div class="flex items-center gap-3.5 p-3.5 rounded-xl bg-obsidian-900/80 border border-white/10 hover:border-accent-500/40 transition-colors">
+                  <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs font-bold">
+                    <kbd class="w-8 h-8 rounded-lg bg-white/5 border border-white/15 text-white flex items-center justify-center">A</kbd>
+                    <kbd class="w-8 h-8 rounded-lg bg-white/5 border border-white/15 text-white flex items-center justify-center">D</kbd>
+                  </div>
+                  <div class="text-sm text-zinc-200">
+                    <span class="font-semibold text-white">A / D:</span> Đánh lái trái / phải
+                  </div>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="p-3.5 rounded-xl bg-obsidian-900/80 border border-accent-500/30">
+                  <div class="flex items-start gap-3">
+                    <div class="shrink-0 mt-0.5 px-2 py-1 rounded-lg bg-accent-600/25 border border-accent-400/40 font-mono text-[11px] font-bold text-accent-200">
+                      ↑↓←→
+                    </div>
+                    <div class="text-sm text-zinc-200 leading-relaxed">
+                      Giữ phanh (<span class="font-mono font-semibold text-amber-300">S</span>) + Phím mũi tên để gạt cần số theo rãnh:
+                      <span class="inline-block mt-1 font-mono text-xs font-semibold text-white bg-white/[0.06] border border-white/10 px-2 py-0.5 rounded">
+                        P → D (→ ↓ ↓ ↓ ←)
+                      </span>
+                      · Chọn <span class="font-mono font-bold text-rose-300">R</span> để lùi.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            // Mode B: Tay lái & Bàn đạp
+            const statusBannerHTML = wheelCalibrated
+              ? `
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/12 border border-emerald-400/35 text-xs">
+                  <div class="flex items-center gap-2 text-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>Tay lái &amp; bàn đạp đã hiệu chỉnh sẵn sàng.</span>
+                  </div>
+                  <button type="button" id="toggle-calibration-state" class="font-mono text-[11px] underline text-emerald-300 hover:text-white cursor-pointer">
+                    Xem trạng thái chưa hiệu chỉnh
+                  </button>
+                </div>
+              `
+              : `
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/12 border border-amber-400/35 text-xs">
+                  <div class="flex items-center gap-2 text-amber-200">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span>Tay lái chưa được hiệu chỉnh. Hãy hiệu chỉnh hoặc chọn bàn phím.</span>
+                  </div>
+                  <button type="button" id="toggle-calibration-state" class="font-mono text-[11px] underline text-amber-300 hover:text-white cursor-pointer">
+                    Thử trạng thái đã hiệu chỉnh
+                  </button>
+                </div>
+              `;
+
+            rightContentArea.innerHTML = `
+              ${deviceSwitcherHTML}
+              <h1 id="modal-headline" class="font-display font-extrabold text-3xl sm:text-[34px] leading-[1.15] tracking-tight text-white mb-3.5">
+                Làm quen từng thao tác.
+              </h1>
+
+              <div class="space-y-2">
+                <!-- Row 1 -->
+                <div class="p-3 rounded-xl bg-obsidian-900/80 border border-white/10 text-xs sm:text-[13px] leading-relaxed text-zinc-200">
+                  <span class="font-semibold text-white">Trục lái &amp; Bàn đạp:</span> Điều khiển vô lăng, ga và phanh đã hiệu chỉnh.
+                </div>
+
+                <!-- Row 2 -->
+                <div class="p-3 rounded-xl bg-obsidian-900/80 border border-white/10 text-xs sm:text-[13px] leading-relaxed text-zinc-200">
+                  <span class="font-semibold text-white">Gạt số:</span> Giữ phanh + <span class="text-accent-300 font-medium">D-pad</span> (bố cục chuẩn), nút <span class="font-mono text-white">R/D</span> đã gán, phím mũi tên hoặc thanh <span class="font-mono text-accent-200">P / R / N / D</span> trên màn hình.
+                </div>
+
+                <!-- Row 3 -->
+                <div class="p-3 rounded-xl bg-obsidian-900/80 border border-white/10 text-xs sm:text-[13px] leading-relaxed text-zinc-200">
+                  <span class="font-semibold text-white">Phím nhanh:</span> Nút <span class="font-mono font-bold text-sky-300">0</span> kéo phanh tay · <span class="font-mono text-zinc-100">Space, Q / E</span> và <span class="font-mono text-zinc-100">F</span> luôn hoạt động khi chọn khung lái.
+                </div>
+              </div>
+
+              ${statusBannerHTML}
+            `;
+          }
+
+          actionButtonsArea.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  id="btn-prev"
+                  class="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/12 text-sm font-medium text-zinc-200 hover:text-white transition-colors cursor-pointer"
+                >
+                  ← Quay lại
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-next"
+                  class="btn-game-primary px-5 py-2.5 rounded-xl font-display font-bold text-sm text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Tiếp theo</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-calibrate"
+                  class="px-3.5 py-2.5 rounded-xl bg-accent-500/12 hover:bg-accent-500/22 border border-accent-400/40 text-xs sm:text-sm font-semibold text-accent-200 hover:text-white inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <svg class="w-4 h-4 text-accent-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <span>Thiết lập điều khiển</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="btn-skip"
+                class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+              >
+                Bỏ qua hướng dẫn
+              </button>
+            </div>
+          `;
+        }
+
+        // ---------- STEP 03: SẴN SÀNG ----------
+        else {
+          stageTelemetryLeft.innerHTML = `<span class="inline-block w-2 h-2 rounded-sm bg-accent-500"></span> NHỊP ĐỘ &amp; TẠM DỪNG`;
+          stageTelemetryRight.textContent = 'READY · STANDBY';
+          illustrationStage.innerHTML = renderStep3SVG();
+          stageFooterPill.innerHTML = `
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 font-mono text-[11px] text-zinc-300">
+              Nhấn <kbd class="px-1.5 py-0.2 bg-white/10 text-white rounded">ESC</kbd> bất cứ lúc nào để tạm dừng
+            </span>
+          `;
+
+          rightContentArea.innerHTML = `
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-accent-500/15 border border-accent-500/30 font-mono text-xs font-semibold text-accent-300 tracking-wider mb-4">
+              03 / 03 · SẴN SÀNG
+            </div>
+
+            <h1 id="modal-headline" class="font-display font-extrabold text-3xl sm:text-[38px] leading-[1.12] tracking-tight text-white mb-4">
+              Bạn quyết định nhịp tập.
+            </h1>
+
+            <p class="text-zinc-300 text-base sm:text-[16.5px] leading-relaxed mb-6">
+              Dừng lại để quan sát khi cần. Nhấn <kbd class="font-mono text-xs font-bold text-white px-1.5 py-0.5 rounded bg-white/10 border border-white/20">Escape</kbd> để tạm dừng, xem trợ giúp hoặc thay đổi cài đặt. Bài học chỉ bắt đầu khi bạn chọn <span class="text-white font-semibold">Bắt đầu lái</span>.
+            </p>
+
+            <!-- Refined Telemetry Notice Callout -->
+            <div class="p-4 rounded-xl bg-obsidian-950/75 border border-white/10 border-l-[3px] border-l-accent-500">
+              <div class="flex items-center gap-2 font-mono text-[11px] font-bold tracking-wider text-accent-300 uppercase mb-1">
+                <svg class="w-3.5 h-3.5 text-accent-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <path stroke-linecap="round" d="M12 8v4m0 4h.01" />
+                </svg>
+                <span>PHIÊN BẢN THỬ NGHIỆM</span>
+              </div>
+              <p class="text-xs sm:text-[13px] text-zinc-400 leading-relaxed">
+                Bài học đang ở giai đoạn thử nghiệm; chưa được xác nhận cho huấn luyện thực tế hoặc phần cứng tay lái.
+              </p>
+            </div>
+          `;
+
+          actionButtonsArea.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  id="btn-prev"
+                  class="px-4 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/12 text-sm font-medium text-zinc-200 hover:text-white transition-colors cursor-pointer"
+                >
+                  ← Quay lại
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-choose-lesson"
+                  class="btn-game-primary px-6 py-3 rounded-xl font-display font-bold text-sm sm:text-base text-white inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Chọn bài học</span>
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6" />
+                  </svg>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="btn-skip"
+                class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+              >
+                Bỏ qua hướng dẫn
+              </button>
+            </div>
+          `;
+        }
+
+        bindDynamicEvents();
+      }
+
+      // Bind listeners for dynamically rendered buttons
+      function bindDynamicEvents() {
+        const btnNext = document.getElementById('btn-next');
+        const btnPrev = document.getElementById('btn-prev');
+        const btnSkip = document.getElementById('btn-skip');
+        const btnCalibrate = document.getElementById('btn-calibrate');
+        const btnChooseLesson = document.getElementById('btn-choose-lesson');
+        const toggleCalState = document.getElementById('toggle-calibration-state');
+
+        if (btnNext) {
+          btnNext.addEventListener('click', () => {
+            if (state.step < 2) {
+              state.step += 1;
+              render();
+            }
+          });
+        }
+
+        if (btnPrev) {
+          btnPrev.addEventListener('click', () => {
+            if (state.step > 0) {
+              state.step -= 1;
+              render();
+            }
+          });
+        }
+
+        if (btnSkip) {
+          btnSkip.addEventListener('click', () => {
+            modalEl.classList.add('hidden');
+            showToast('Đã bỏ qua hướng dẫn làm quen.', true);
+          });
+        }
+
+        if (btnCalibrate) {
+          btnCalibrate.addEventListener('click', () => {
+            showToast('Đang mở bảng Thiết lập & Hiệu chỉnh điều khiển...');
+          });
+        }
+
+        if (btnChooseLesson) {
+          btnChooseLesson.addEventListener('click', () => {
+            showToast('Hoàn tất làm quen! Đang chuyển sang màn hình Chọn bài học...');
+          });
+        }
+
+        if (toggleCalState) {
+          toggleCalState.addEventListener('click', () => {
+            state.wheelCalibrated = !state.wheelCalibrated;
+            render();
+          });
+        }
+
+        document.querySelectorAll('.mode-switch-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.controlMode = btn.dataset.mode;
+            render();
+          });
+        });
+      }
+
+      // Static event bindings
+      document.querySelectorAll('.step-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          state.step = Number(tab.dataset.stepTab);
+          render();
+        });
+      });
+
+      document.querySelectorAll('.preview-step-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          modalEl.classList.remove('hidden');
+          state.step = Number(btn.dataset.previewStep);
+          render();
+        });
+      });
+
+      devModeToggle.addEventListener('click', () => {
+        modalEl.classList.remove('hidden');
+        state.controlMode = state.controlMode === 'keyboard' ? 'wheel' : 'keyboard';
+        if (state.step !== 1) {
+          state.step = 1;
+        }
+        render();
+      });
+
+      document.getElementById('btn-close-modal').addEventListener('click', () => {
+        modalEl.classList.add('hidden');
+        showToast('Đã đóng hướng dẫn làm quen.', true);
+      });
+
+      // Keyboard navigation (Left / Right arrow keys)
+      window.addEventListener('keydown', (e) => {
+        if (modalEl.classList.contains('hidden')) return;
+        if (e.key === 'ArrowRight' && state.step < 2) {
+          state.step += 1;
+          render();
+        } else if (e.key === 'ArrowLeft' && state.step > 0) {
+          state.step -= 1;
+          render();
+        }
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>

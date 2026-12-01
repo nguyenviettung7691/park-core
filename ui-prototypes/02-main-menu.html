@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Park-Core — Menu chính & Lộ trình luyện tập (Batch 02 Prototype)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            void: '#08070d',
+            panel: {
+              DEFAULT: '#120f1a',
+              elevated: '#161221',
+              inset: '#0d0b14',
+            },
+            brand: {
+              200: '#e9d5ff',
+              300: '#c084fc',
+              400: '#a855f7',
+              500: '#9333ea',
+              600: '#7e22ce',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-void: #08070d;
+      --surface-panel: #120f1a;
+      --surface-panel-elevated: #161221;
+      --surface-inset: #0d0b14;
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --border-purple: rgba(168, 85, 247, 0.48);
+      --purple-600: #7e22ce;
+      --purple-500: #9333ea;
+      --purple-400: #a855f7;
+      --purple-300: #c084fc;
+      --purple-200: #e9d5ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 50% 8%, rgba(147, 51, 234, 0.2), transparent 52%),
+        radial-gradient(circle at 85% 88%, rgba(126, 34, 206, 0.12), transparent 45%),
+        linear-gradient(rgba(168, 85, 247, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(168, 85, 247, 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Main HUD Panel Shell with Subtle Corner Reticles */
+    .hud-shell {
+      position: relative;
+      background: linear-gradient(168deg, #161221 0%, #110e19 52%, #0d0a13 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      box-shadow:
+        0 28px 85px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(168, 85, 247, 0.15),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    .hud-shell::before,
+    .hud-shell::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-shell::before {
+      top: 10px;
+      left: 10px;
+      border-top: 2px solid var(--purple-400);
+      border-left: 2px solid var(--purple-400);
+      border-top-left-radius: 4px;
+      opacity: 0.8;
+    }
+
+    .hud-shell::after {
+      bottom: 10px;
+      right: 10px;
+      border-bottom: 2px solid var(--purple-400);
+      border-right: 2px solid var(--purple-400);
+      border-bottom-right-radius: 4px;
+      opacity: 0.8;
+    }
+
+    /* Primary Glowing Game CTA Button */
+    .btn-game-cta {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%);
+      border: 1px solid #c084fc;
+      color: #ffffff;
+      box-shadow:
+        0 0 0 3px rgba(168, 85, 247, 0.24),
+        0 10px 26px rgba(126, 34, 206, 0.52);
+      transition: all 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .btn-game-cta::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 65%;
+      height: 100%;
+      background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.26) 50%, transparent 80%);
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .btn-game-cta:hover {
+      background: linear-gradient(135deg, #a855f7 0%, #9333ea 100%);
+      box-shadow:
+        0 0 0 4px rgba(192, 132, 252, 0.34),
+        0 14px 32px rgba(147, 51, 234, 0.65);
+      transform: translateY(-1px);
+    }
+
+    .btn-game-cta:hover::after {
+      left: 145%;
+    }
+
+    .btn-game-cta:active {
+      transform: translateY(1px);
+    }
+
+    /* Custom Dark Styled Select */
+    .hud-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-color: #0d0b14;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      color: #f8fafc;
+      padding: 10px 38px 10px 14px;
+      font-size: 13.5px;
+      font-weight: 500;
+      width: 100%;
+      cursor: pointer;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c084fc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 16px;
+    }
+
+    .hud-select:hover,
+    .hud-select:focus {
+      outline: none;
+      border-color: rgba(168, 85, 247, 0.65);
+      box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.2);
+    }
+
+    /* Keycap Badge Styling */
+    .kbd-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #e9d5ff;
+      background: rgba(147, 51, 234, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      vertical-align: middle;
+    }
+
+    /* Animated Trajectory Dash */
+    @keyframes trajectoryFlow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+    .animate-trajectory {
+      animation: trajectoryFlow 1.3s linear infinite;
+    }
+
+    @keyframes stageFade {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-stage-fade {
+      animation: stageFade 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Tactical Menu Row Button */
+    .menu-nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .menu-nav-btn:hover {
+      background: rgba(147, 51, 234, 0.14);
+      border-color: rgba(168, 85, 247, 0.55);
+      box-shadow: 0 6px 20px rgba(126, 34, 206, 0.22);
+      transform: translateX(2px);
+    }
+
+    .menu-nav-btn:active {
+      transform: translateX(1px) scale(0.996);
+    }
+  </style>
+</head>
+<body class="py-4 px-3 sm:py-6 sm:px-5 flex flex-col items-center">
+
+  <!-- ==================== PROTOTYPE STATE TOOLBAR ==================== -->
+  <div
+    class="w-full max-w-[1100px] mb-3.5 px-3.5 py-2.5 rounded-xl bg-panel/90 backdrop-blur-md border border-white/10 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-400 shadow-lg"
+    role="region"
+    aria-label="Prototype State Controls"
+  >
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="font-mono text-[11px] font-bold tracking-wider text-brand-300 bg-brand-500/15 border border-brand-400/45 px-2.5 py-0.5 rounded">
+        BATCH 02 · MAIN MENU PROTOTYPE
+      </span>
+      <span class="hidden md:inline text-slate-400">
+        Chọn trạng thái tiến độ để kiểm thử khóa/mở khóa các giai đoạn:
+      </span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5" id="progressionToolbar">
+      <button
+        type="button"
+        data-prog="stage1"
+        class="prog-btn px-2.5 py-1 rounded-md border text-xs font-medium transition-all cursor-pointer bg-brand-500/25 border-brand-400 text-white font-semibold"
+      >
+        Tiến độ: Bài 1 (Mặc định)
+      </button>
+      <button
+        type="button"
+        data-prog="stage3"
+        class="prog-btn px-2.5 py-1 rounded-md border text-xs font-medium transition-all cursor-pointer bg-white/[0.03] border-white/10 text-slate-300 hover:border-brand-400/50 hover:text-white"
+      >
+        Tiến độ: Bài 3 (Đang mở)
+      </button>
+      <button
+        type="button"
+        data-prog="all"
+        class="prog-btn px-2.5 py-1 rounded-md border text-xs font-medium transition-all cursor-pointer bg-white/[0.03] border-white/10 text-slate-300 hover:border-brand-400/50 hover:text-white"
+      >
+        Mở khóa tất cả (5/5)
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN MENU HUD SHELL ==================== -->
+  <main class="hud-shell w-full max-w-[1100px] overflow-hidden">
+    <!-- Top Subtle Purple Hairline -->
+    <div class="h-[2px] w-full bg-gradient-to-r from-transparent via-brand-400/80 to-transparent"></div>
+
+    <!-- 1. HEADER BAR -->
+    <header class="px-5 sm:px-8 py-4 sm:py-5 border-b border-white/[0.09] bg-white/[0.015] flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <!-- Custom Geometric Purple SVG Emblem: Overhead Parking Bay + Car Icon -->
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-brand-500/25 to-brand-600/15 border border-brand-400/50 flex items-center justify-center shadow-[0_0_20px_rgba(147,51,234,0.32)] shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <!-- Parking Bay U-Frame -->
+            <path d="M6 23V6.5C6 5.67157 6.67157 5 7.5 5H20.5C21.3284 5 22 5.67157 22 6.5V23" stroke="#C084FC" stroke-width="2" stroke-linecap="round" />
+            <!-- Bay Stop Line -->
+            <line x1="9" y1="8.5" x2="19" y2="8.5" stroke="#A855F7" stroke-width="1.5" stroke-linecap="round" />
+            <!-- Top-down Car Silhouette -->
+            <rect x="10" y="11" width="8" height="12" rx="2.5" fill="#F8FAFC" />
+            <rect x="11.5" y="13.5" width="5" height="6.5" rx="1.2" fill="#9333EA" />
+          </svg>
+        </div>
+
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-mono font-bold text-lg sm:text-xl tracking-tight text-white">Park-Core</span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-brand-500/15 border border-brand-400/35 font-mono text-[10px] font-semibold text-brand-300 uppercase tracking-wider">
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span>
+              MENU CHÍNH
+            </span>
+          </div>
+          <p class="text-xs sm:text-[13px] text-slate-400 mt-0.5">Luyện đỗ xe an toàn</p>
+        </div>
+      </div>
+
+      <!-- Right HUD Telemetry Badges -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-panel-inset border border-white/10 font-mono text-xs">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400">XE:</span>
+          <span id="headerVehicleBadge" class="text-brand-200 font-semibold">Sedan (xe 4 chỗ)</span>
+        </div>
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-panel-inset border border-white/10 font-mono text-xs">
+          <span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span>
+          <span class="text-[10px] uppercase tracking-wider text-slate-400">ĐIỀU KHIỂN:</span>
+          <span id="headerControlBadge" class="text-white font-semibold">Bàn phím</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT BODY -->
+    <div class="p-5 sm:p-8 space-y-8">
+
+      <!-- 2. HERO LESSON SPOTLIGHT (2-COLUMN SPLIT) -->
+      <section aria-label="Chi tiết bài tập đang chọn" class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+        <!-- Left: Dynamic Custom SVG Illustration Stage -->
+        <div class="lg:col-span-6 relative rounded-2xl border border-white/10 bg-panel-inset overflow-hidden min-h-[300px] sm:min-h-[330px] flex flex-col justify-between p-4"
+          style="background-image: radial-gradient(circle at 50% 48%, rgba(147, 51, 234, 0.22), rgba(13, 11, 20, 0.96) 72%);"
+        >
+          <!-- Top Telemetry Label Bar -->
+          <div class="relative z-10 flex items-center justify-between gap-2">
+            <span id="heroStageHudLabel" class="font-mono text-[10.5px] font-bold uppercase tracking-wider text-brand-300 bg-panel-inset/85 border border-brand-400/35 px-2.5 py-1 rounded">
+              GIAI ĐOẠN 01 // TIẾN VÀO Ô
+            </span>
+            <span id="heroVehicleSpecTag" class="font-mono text-[10.5px] text-slate-300 bg-white/[0.04] border border-white/10 px-2 py-0.5 rounded">
+              SEDAN · 4 CHỖ
+            </span>
+          </div>
+
+          <!-- SVG Viewport -->
+          <div id="heroIllustrationViewport" class="relative z-10 my-auto py-2 flex items-center justify-center animate-stage-fade">
+            <!-- Injected dynamically via JS -->
+          </div>
+
+          <!-- Bottom Trajectory Legend -->
+          <div id="heroStageFooterNote" class="relative z-10 flex items-center justify-center">
+            <!-- Injected dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Right: Lesson Briefing Content -->
+        <div id="heroBriefingPanel" class="lg:col-span-6 flex flex-col justify-center space-y-4 animate-stage-fade">
+          <!-- Injected dynamically via JS -->
+        </div>
+      </section>
+
+      <!-- 3. SECTION: LỘ TRÌNH LUYỆN TẬP (5 INTERACTIVE LESSON CARDS) -->
+      <section aria-labelledby="roadmap-heading" class="space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="roadmap-heading" class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2.5">
+            <span class="w-1.5 h-5 rounded-full bg-brand-400 shadow-[0_0_10px_#a855f7]"></span>
+            <span>Lộ trình luyện tập</span>
+          </h2>
+          <span id="roadmapProgressSummary" class="font-mono text-xs text-slate-400">
+            Tiến độ: 0 / 5 hoàn thành
+          </span>
+        </div>
+
+        <div id="lessonCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <!-- 5 Lesson Cards Injected Dynamically -->
+        </div>
+      </section>
+
+      <!-- 4. SECTION: XE VÀ ĐIỀU KHIỂN -->
+      <section aria-labelledby="vehicle-controls-heading" class="rounded-2xl bg-white/[0.02] border border-white/10 p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 id="vehicle-controls-heading" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-brand-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="2.5" />
+              <path d="M12 3v6.5M4.5 15.5l5.5-2.5M19.5 15.5L14 13" stroke-linecap="round" />
+            </svg>
+            <span>Xe và điều khiển</span>
+          </h2>
+          <span class="font-mono text-[11px] text-slate-400 hidden sm:inline">CẤU HÌNH PHƯƠNG TIỆN &amp; THIẾT BỊ</span>
+        </div>
+
+        <!-- Row 1: Chọn xe -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center">
+          <label for="selectVehicle" class="md:col-span-4 text-sm font-medium text-slate-200">
+            Chọn xe
+          </label>
+          <div class="md:col-span-8">
+            <select id="selectVehicle" class="hud-select">
+              <option value="sedan">Sedan (xe 4 chỗ)</option>
+              <option value="cuv">CUV (xe gầm cao)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Row 2: Nguồn điều khiển -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center">
+          <label for="selectControlSource" class="md:col-span-4 text-sm font-medium text-slate-200">
+            Nguồn điều khiển
+          </label>
+          <div class="md:col-span-8">
+            <select id="selectControlSource" class="hud-select">
+              <option value="keyboard">Bàn phím</option>
+              <option value="gamepad">Tay lái / gamepad</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Conditional Panel: Tay lái / gamepad -->
+        <div id="gamepadConfigPanel" class="hidden pt-3 border-t border-white/[0.08] space-y-3.5 animate-stage-fade">
+          <p class="text-xs sm:text-[13px] text-slate-400">
+            Bấm một nút trên thiết bị rồi tìm lại. Trình duyệt có thể không hỗ trợ tay lái; có thể chọn bàn phím.
+          </p>
+
+          <!-- Row: Thiết bị -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center">
+            <label for="selectDevice" class="md:col-span-4 text-sm font-medium text-slate-200">
+              Thiết bị
+            </label>
+            <div class="md:col-span-8">
+              <select id="selectDevice" class="hud-select">
+                <option value="disconnected">Tay lái đã bị ngắt kết nối. Hãy cắm lại thiết bị rồi xác minh lại.</option>
+                <option value="Xbox Wireless Controller (Series X)">Xbox Wireless Controller (Series X)</option>
+                <option value="8BitDo Ultimate 2C Wireless">8BitDo Ultimate 2C Wireless</option>
+                <option value="Logitech G29">Logitech G29</option>
+                <option value="Logitech G920">Logitech G920</option>
+                <option value="Logitech G923">Logitech G923</option>
+                <option value="Thrustmaster T300 RS GT">Thrustmaster T300 RS GT</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="text-xs sm:text-[13px] text-slate-400">
+            Chưa nhận diện chính xác thiết bị này. Có thể chọn hồ sơ hoặc hiệu chỉnh thủ công.
+          </p>
+
+          <!-- Interactive Profile Preset Chips -->
+          <div class="flex flex-wrap gap-2" id="deviceProfileChips" role="group" aria-label="Hồ sơ tay lái và tay cầm">
+            <!-- Injected via JS -->
+          </div>
+
+          <!-- Full-width Button: Tìm thiết bị -->
+          <button
+            type="button"
+            id="btnScanDevices"
+            class="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] hover:bg-brand-500/15 border border-white/15 hover:border-brand-400/55 text-sm font-semibold text-white transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-brand-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+            <span>Tìm thiết bị</span>
+          </button>
+
+          <!-- Calibration Status Banner -->
+          <div
+            id="calibrationStatusBanner"
+            class="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs sm:text-[13px] text-amber-200 flex items-center justify-between gap-2"
+          >
+            <span>Tay lái chưa được hiệu chỉnh. Hãy hiệu chỉnh hoặc chọn bàn phím.</span>
+          </div>
+
+          <!-- Full-width Button: Hiệu chỉnh thiết bị -->
+          <button
+            type="button"
+            id="btnCalibrateDevice"
+            class="w-full py-2.5 px-4 rounded-xl bg-brand-500/15 hover:bg-brand-500/25 border border-brand-400/45 hover:border-brand-300 text-sm font-semibold text-brand-100 hover:text-white transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-brand-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span>Hiệu chỉnh thiết bị</span>
+          </button>
+        </div>
+
+        <!-- Expandable Accordion: Xem đầy đủ điều khiển -->
+        <div class="pt-2 border-t border-white/[0.07]">
+          <button
+            type="button"
+            id="btnToggleFullControls"
+            aria-expanded="false"
+            class="inline-flex items-center gap-2 text-xs sm:text-[13px] font-semibold text-brand-300 hover:text-brand-200 transition-colors cursor-pointer py-1"
+          >
+            <span id="fullControlsArrow" class="font-mono text-[11px]">▶</span>
+            <span>Xem đầy đủ điều khiển</span>
+          </button>
+
+          <div
+            id="fullControlsContent"
+            class="hidden mt-3 p-4 rounded-xl bg-panel-inset border border-brand-400/25 text-xs sm:text-[13.5px] leading-relaxed text-slate-200 animate-stage-fade"
+          >
+            <span class="kbd-chip">W</span> : ga;
+            <span class="kbd-chip">S</span> : phanh (không phải lùi);
+            <span class="kbd-chip">A</span> / <span class="kbd-chip">D</span> : lái.
+            Giữ phanh, dùng phím mũi tên gạt cần số theo rãnh:
+            <strong class="font-mono text-white">P→D</strong> là
+            <span class="kbd-chip">→</span>
+            <span class="kbd-chip">↓</span>
+            <span class="kbd-chip">↓</span>
+            <span class="kbd-chip">↓</span>
+            <span class="kbd-chip">←</span>.
+            <span class="kbd-chip">Space</span> : phanh tay;
+            <span class="kbd-chip">Q</span> / <span class="kbd-chip">E</span> : xi-nhan;
+            <span class="kbd-chip">F</span> : xác nhận khi đã dừng hẳn;
+            <span class="kbd-chip">M</span> : chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số <strong class="font-mono text-white">P</strong> hoặc kéo phanh tay);
+            <span class="kbd-chip">Escape</span> : tạm dừng.
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. BOTTOM MENU NAVIGATION STACK & FOOTER CALLOUTS -->
+      <section aria-label="Điều hướng chức năng mở rộng" class="space-y-2.5">
+        <button type="button" class="menu-nav-btn" data-menu-action="Lái tự do">
+          <span class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-brand-500/15 border border-brand-400/30 flex items-center justify-center text-brand-300">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+            </span>
+            <span>Lái tự do</span>
+          </span>
+          <span class="font-mono text-xs text-slate-400">FREE ROAM →</span>
+        </button>
+
+        <button type="button" class="menu-nav-btn" data-menu-action="Lịch sử lượt lái">
+          <span class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-brand-500/15 border border-brand-400/30 flex items-center justify-center text-brand-300">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+              </svg>
+            </span>
+            <span>Lịch sử lượt lái</span>
+          </span>
+          <span class="font-mono text-xs text-slate-400">TELEMETRY LOG →</span>
+        </button>
+
+        <button type="button" class="menu-nav-btn" data-menu-action="Trợ giúp">
+          <span class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-brand-500/15 border border-brand-400/30 flex items-center justify-center text-brand-300">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9a2.5 2.5 0 014.9.8c0 1.7-2.4 2.2-2.4 3.7m.05 3h.01" />
+              </svg>
+            </span>
+            <span>Trợ giúp</span>
+          </span>
+          <span class="font-mono text-xs text-slate-400">GUIDE →</span>
+        </button>
+
+        <button type="button" class="menu-nav-btn" data-menu-action="Cài đặt">
+          <span class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-brand-500/15 border border-brand-400/30 flex items-center justify-center text-brand-300">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </span>
+            <span>Cài đặt</span>
+          </span>
+          <span class="font-mono text-xs text-slate-400">SETTINGS →</span>
+        </button>
+      </section>
+
+      <!-- Footer Callouts -->
+      <footer class="pt-2 space-y-2 text-xs sm:text-[13px] text-slate-400">
+        <div class="border-l-[3px] border-brand-400 pl-3.5 py-0.5">
+          Lái tự do không mở khóa bài học.
+        </div>
+        <div class="border-l-[3px] border-brand-400/70 pl-3.5 py-0.5">
+          Bài học đang ở giai đoạn thử nghiệm; chưa được xác nhận cho huấn luyện hoặc phần cứng tay lái.
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <!-- ==================== TOAST NOTIFICATION (NO ALERT()) ==================== -->
+  <div
+    id="hudToast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200"
+  >
+    <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-panel-elevated/95 backdrop-blur-xl border border-brand-400/50 shadow-[0_14px_34px_rgba(0,0,0,0.75)] text-xs sm:text-sm font-medium text-white">
+      <span class="w-2 h-2 rounded-full bg-brand-400"></span>
+      <span id="hudToastMessage">Đang khởi chạy bài học...</span>
+    </div>
+  </div>
+
+  <!-- ==================== INTERACTIVE PROTOTYPE SCRIPT ==================== -->
+  <script>
+    (function () {
+      /* ========================================================================
+         1. LESSON DEFINITIONS (EXACT VIETNAMESE COPY)
+         ======================================================================== */
+      const LESSONS = [
+        {
+          id: 1,
+          stageCode: '01',
+          hudTag: 'GIAI ĐOẠN 01 // TIẾN VÀO Ô',
+          footerCaption: 'Tiến thẳng (D) vào ô tiêu chuẩn · Căn đều hai bên vạch',
+          title: 'Giai đoạn 1 — Garage: khu thử xe',
+          description: 'Tiến chậm vào ô, giữ xe trong vạch rồi dừng và khóa xe an toàn.',
+        },
+        {
+          id: 2,
+          stageCode: '02',
+          hudTag: 'GIAI ĐOẠN 02 // LÙI VÀO Ô GARAGE',
+          footerCaption: 'Cài số lùi (R) · Đánh lái theo cung lùi 90° vào giữa ô',
+          title: 'Giai đoạn 2 — Garage: lùi vào ô',
+          description: 'Dừng để quan sát, chọn số R và lùi xe gọn vào ô đỗ.',
+        },
+        {
+          id: 3,
+          stageCode: '03',
+          hudTag: 'GIAI ĐOẠN 03 // ĐỖ SONG SONG LỀ ĐƯỜNG',
+          footerCaption: 'Quỹ đạo chữ S (R) áp sát lề · Cân đối khoảng trống trước & sau',
+          title: 'Giai đoạn 3 — Lề đường: đỗ song song',
+          description: 'Chọn vị trí bắt đầu, lùi xe song song với lề và kiểm tra khoảng trống hai đầu.',
+        },
+        {
+          id: 4,
+          stageCode: '04',
+          hudTag: 'GIAI ĐOẠN 04 // LÙI Ô HẸP & CHỈNH GÓC',
+          footerCaption: 'Ô hẹp giới hạn ngang · Tiến nhẹ (D) chỉnh thẳng thân xe rồi lùi (R)',
+          title: 'Giai đoạn 4 — Garage: lùi vào ô hẹp',
+          description: 'Lùi vào ô hẹp; dừng và chỉnh lại vị trí nếu góc vào chưa thuận lợi.',
+        },
+        {
+          id: 5,
+          stageCode: '05',
+          hudTag: 'GIAI ĐOẠN 05 // SONG SONG THÍCH ỨNG',
+          footerCaption: 'Điểm xuất phát lệch & khoảng trống gọn · Căn chỉnh tiến/lùi linh hoạt',
+          title: 'Giai đoạn 5 — Lề đường: đỗ song song thích ứng',
+          description: 'Vận dụng trình tự đỗ song song với khoảng trống và vị trí bắt đầu khác.',
+        },
+      ];
+
+      const DEVICE_PROFILES = [
+        'Xbox Wireless Controller (Series X)',
+        '8BitDo Ultimate 2C Wireless',
+        'Logitech G29',
+        'Logitech G920',
+        'Logitech G923',
+        'Thrustmaster T300 RS GT',
+      ];
+
+      /* ========================================================================
+         2. APPLICATION STATE
+         ======================================================================== */
+      const state = {
+        selectedLessonId: 1,
+        progressionMode: 'stage1', // 'stage1' | 'stage3' | 'all'
+        vehicle: 'sedan', // 'sedan' | 'cuv'
+        controlSource: 'keyboard', // 'keyboard' | 'gamepad'
+        selectedDevice: 'disconnected',
+        calibrated: false,
+        fullControlsOpen: false,
+      };
+
+      /* ========================================================================
+         3. VEHICLE SILHOUETTE HELPER (SEDAN VS CUV ADAPTATION FOR ALL 5 SVGs)
+         ======================================================================== */
+      function renderTopDownCar(options) {
+        const {
+          x = 0,
+          y = 0,
+          width = 50,
+          height = 108,
+          angle = 0,
+          isPlayer = true,
+          headlightsOn = false,
+          reverseLightsOn = false,
+          opacity = 1,
+        } = options;
+
+        const isCUV = isPlayer && state.vehicle === 'cuv';
+        const rx = isCUV ? Math.round(width * 0.22) : Math.round(width * 0.28);
+        const bodyFill = isPlayer ? 'url(#playerCarGrad)' : '#252036';
+        const bodyStroke = isPlayer ? '#ffffff' : '#5b507a';
+
+        // CUV has a broader, longer panoramic cabin + roof rails; Sedan has sleeker hood & trunk proportions
+        const cabinX = Math.round(width * 0.15);
+        const cabinW = Math.round(width * 0.7);
+        const cabinY = isCUV ? Math.round(height * 0.22) : Math.round(height * 0.25);
+        const cabinH = isCUV ? Math.round(height * 0.64) : Math.round(height * 0.56);
+
+        const roofX = Math.round(width * 0.21);
+        const roofW = Math.round(width * 0.58);
+        const roofY = isCUV ? Math.round(height * 0.34) : Math.round(height * 0.37);
+        const roofH = isCUV ? Math.round(height * 0.42) : Math.round(height * 0.33);
+
+        const cx = x + width / 2;
+        const cy = y + height / 2;
+
+        return `
+          <g transform="rotate(${angle} ${cx} ${cy})" opacity="${opacity}">
+            <!-- Tires -->
+            <rect x="${x - 3}" y="${y + Math.round(height * 0.16)}" width="4" height="${Math.round(height * 0.16)}" rx="2" fill="#09080f" />
+            <rect x="${x + width - 1}" y="${y + Math.round(height * 0.16)}" width="4" height="${Math.round(height * 0.16)}" rx="2" fill="#09080f" />
+            <rect x="${x - 3}" y="${y + Math.round(height * 0.68)}" width="4" height="${Math.round(height * 0.16)}" rx="2" fill="#09080f" />
+            <rect x="${x + width - 1}" y="${y + Math.round(height * 0.68)}" width="4" height="${Math.round(height * 0.16)}" rx="2" fill="#09080f" />
+
+            <!-- Side Mirrors for Player -->
+            ${
+              isPlayer
+                ? `<path d="M${x} ${y + Math.round(height * 0.29)} L${x - 5} ${y + Math.round(height * 0.32)} L${x - 4} ${y + Math.round(height * 0.36)} L${x} ${y + Math.round(height * 0.34)} Z" fill="#e2e8f0" />
+                   <path d="M${x + width} ${y + Math.round(height * 0.29)} L${x + width + 5} ${y + Math.round(height * 0.32)} L${x + width + 4} ${y + Math.round(height * 0.36)} L${x + width} ${y + Math.round(height * 0.34)} Z" fill="#e2e8f0" />`
+                : ''
+            }
+
+            <!-- Main Chassis -->
+            <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="${isPlayer ? 1.4 : 1}" />
+
+            <!-- Cabin Glass -->
+            <rect x="${x + cabinX}" y="${y + cabinY}" width="${cabinW}" height="${cabinH}" rx="${Math.round(rx * 0.65)}" fill="#141022" />
+
+            <!-- Purple Roof Panel -->
+            <rect x="${x + roofX}" y="${y + roofY}" width="${roofW}" height="${roofH}" rx="${Math.round(rx * 0.45)}" fill="${isPlayer ? '#9333ea' : '#3a3154'}" stroke="${isPlayer ? '#e9d5ff' : 'none'}" stroke-width="0.8" />
+
+            <!-- CUV Roof Rails -->
+            ${
+              isCUV
+                ? `<line x1="${x + roofX - 1.5}" y1="${y + roofY + 2}" x2="${x + roofX - 1.5}" y2="${y + roofY + roofH - 2}" stroke="#cbd5e1" stroke-width="1.3" stroke-linecap="round" />
+                   <line x1="${x + roofX + roofW + 1.5}" y1="${y + roofY + 2}" x2="${x + roofX + roofW + 1.5}" y2="${y + roofY + roofH - 2}" stroke="#cbd5e1" stroke-width="1.3" stroke-linecap="round" />`
+                : ''
+            }
+
+            <!-- Headlights -->
+            ${
+              isPlayer
+                ? `<rect x="${x + Math.round(width * 0.16)}" y="${y + 3}" width="${Math.round(width * 0.2)}" height="3.5" rx="1.5" fill="${headlightsOn ? '#38bdf8' : '#e9d5ff'}" />
+                   <rect x="${x + Math.round(width * 0.64)}" y="${y + 3}" width="${Math.round(width * 0.2)}" height="3.5" rx="1.5" fill="${headlightsOn ? '#38bdf8' : '#e9d5ff'}" />`
+                : ''
+            }
+
+            <!-- Headlight Beams when driving forward -->
+            ${
+              headlightsOn
+                ? `<polygon points="${x + 8},${y + 3} ${x - 4},${y - 24} ${x + 22},${y - 24}" fill="url(#beamGrad)" />
+                   <polygon points="${x + width - 8},${y + 3} ${x + width - 22},${y - 24} ${x + width + 4},${y - 24}" fill="url(#beamGrad)" />`
+                : ''
+            }
+
+            <!-- Reverse / Tail Lights -->
+            ${
+              isPlayer
+                ? `<rect x="${x + Math.round(width * 0.16)}" y="${y + height - 6}" width="${Math.round(width * 0.22)}" height="3.5" rx="1.5" fill="${reverseLightsOn ? '#ffffff' : '#f43f5e'}" />
+                   <rect x="${x + Math.round(width * 0.62)}" y="${y + height - 6}" width="${Math.round(width * 0.22)}" height="3.5" rx="1.5" fill="${reverseLightsOn ? '#ffffff' : '#f43f5e'}" />`
+                : ''
+            }
+          </g>
+        `;
+      }
+
+      /* ========================================================================
+         4. 5 UNIQUE TECHNICAL LESSON SVG ILLUSTRATIONS
+         ======================================================================== */
+      function getLessonSVG(lessonId) {
+        const isCUV = state.vehicle === 'cuv';
+        const pW = isCUV ? 52 : 46;
+        const pH = isCUV ? 106 : 100;
+
+        const sharedDefs = `
+          <defs>
+            <linearGradient id="bayGlowGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#a855f7" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#7e22ce" stop-opacity="0.06" />
+            </linearGradient>
+            <linearGradient id="playerCarGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#cbd5e1" />
+            </linearGradient>
+            <linearGradient id="beamGrad" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+            </linearGradient>
+            <pattern id="sidewalkHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="10" stroke="#a855f7" stroke-opacity="0.18" stroke-width="2" />
+            </pattern>
+            <pattern id="amberHazardHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="2" />
+            </pattern>
+          </defs>
+        `;
+
+        // LESSON 1: Garage: khu thử xe (Forward drive into target bay between two cars)
+        if (lessonId === 1) {
+          return `
+            <svg class="w-full max-w-[440px] h-auto" viewBox="0 0 460 270" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 1: Tiến thẳng vào ô đỗ">
+              ${sharedDefs}
+              <!-- Garage Floor Grid -->
+              <g stroke="#a855f7" stroke-opacity="0.12" stroke-width="1">
+                <line x1="30" y1="158" x2="430" y2="158" />
+                <line x1="30" y1="248" x2="430" y2="248" />
+                <line x1="90" y1="18" x2="90" y2="255" />
+                <line x1="370" y1="18" x2="370" y2="255" />
+              </g>
+
+              <!-- Left Parked Car -->
+              ${renderTopDownCar({ x: 112, y: 34, width: 46, height: 100, isPlayer: false, opacity: 0.72 })}
+              <!-- Right Parked Car -->
+              ${renderTopDownCar({ x: 302, y: 34, width: 46, height: 100, isPlayer: false, opacity: 0.72 })}
+
+              <!-- Center Glowing Target Bay -->
+              <rect x="188" y="24" width="84" height="124" rx="10" fill="url(#bayGlowGrad)" stroke="#c084fc" stroke-width="2.2" />
+              <!-- Front Wheel Stop Line -->
+              <line x1="200" y1="34" x2="260" y2="34" stroke="#e9d5ff" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Corner Reticles -->
+              <path d="M188 38V24H202M258 24H272V38M188 134V148H202M258 148H272V134" stroke="#ffffff" stroke-width="2" />
+
+              <!-- Straight Forward Trajectory Vector (D) -->
+              <line x1="230" y1="164" x2="230" y2="86" stroke="#c084fc" stroke-width="2.6" stroke-dasharray="6 4" class="animate-trajectory" />
+              <polygon points="230,76 223,89 237,89" fill="#c084fc" />
+
+              <!-- Player Vehicle Approaching Forward -->
+              ${renderTopDownCar({
+                x: 230 - pW / 2,
+                y: 156,
+                width: pW,
+                height: pH,
+                angle: 0,
+                isPlayer: true,
+                headlightsOn: true,
+              })}
+
+              <!-- HUD Callout Tags -->
+              <g transform="translate(294, 166)">
+                <rect x="0" y="0" width="136" height="44" rx="8" fill="#161221" stroke="#a855f7" stroke-opacity="0.5" />
+                <text x="12" y="18" fill="#c084fc" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">SỐ D · TIẾN THẲNG</text>
+                <text x="12" y="34" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11">Chạm vạch dừng &amp; về P</text>
+              </g>
+            </svg>
+          `;
+        }
+
+        // LESSON 2: Garage: lùi vào ô (90-degree Reverse Sweep Arc from aisle into bay)
+        if (lessonId === 2) {
+          return `
+            <svg class="w-full max-w-[440px] h-auto" viewBox="0 0 460 270" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 2: Lùi vuông góc vào ô garage">
+              ${sharedDefs}
+              <!-- Garage Aisle Lines -->
+              <line x1="24" y1="154" x2="436" y2="154" stroke="#a855f7" stroke-opacity="0.2" stroke-dasharray="6 6" />
+              <line x1="24" y1="246" x2="436" y2="246" stroke="#ffffff" stroke-opacity="0.12" />
+
+              <!-- Left & Right Parked Cars -->
+              ${renderTopDownCar({ x: 84, y: 28, width: 46, height: 100, isPlayer: false, opacity: 0.72 })}
+              ${renderTopDownCar({ x: 266, y: 28, width: 46, height: 100, isPlayer: false, opacity: 0.72 })}
+
+              <!-- Target Bay -->
+              <rect x="158" y="20" width="80" height="122" rx="10" fill="url(#bayGlowGrad)" stroke="#c084fc" stroke-width="2.2" />
+              <line x1="170" y1="30" x2="226" y2="30" stroke="#e9d5ff" stroke-width="3.5" stroke-linecap="round" />
+
+              <!-- Rear Ultrasonic Sensor Arcs inside Bay -->
+              <path d="M182 52 Q198 44 214 52" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M176 62 Q198 51 220 62" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round" />
+
+              <!-- Sweeping 90-Degree Reverse Trajectory Arc (R) -->
+              <path
+                d="M326 196 C252 196 198 164 198 92"
+                stroke="#f43f5e"
+                stroke-width="2.8"
+                stroke-dasharray="6 4"
+                class="animate-trajectory"
+              />
+              <polygon points="198,82 191,95 205,95" fill="#f43f5e" />
+
+              <!-- Staged Player Car in Aisle (facing right, backing left-up into bay) -->
+              ${renderTopDownCar({
+                x: 348 - pW / 2,
+                y: 196 - pH / 2,
+                width: pW,
+                height: pH,
+                angle: 76,
+                isPlayer: true,
+                reverseLightsOn: true,
+              })}
+
+              <!-- HUD Callout Badge -->
+              <g transform="translate(24, 174)">
+                <rect x="0" y="0" width="144" height="46" rx="8" fill="#161221" stroke="#f43f5e" stroke-opacity="0.55" />
+                <text x="12" y="18" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">SỐ R · CUNG LÙI 90°</text>
+                <text x="12" y="34" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11">Quan sát gương hai bên</text>
+              </g>
+            </svg>
+          `;
+        }
+
+        // LESSON 3: Lề đường: đỗ song song (Roadside curb + S-curve reverse + front/rear gap markers)
+        if (lessonId === 3) {
+          return `
+            <svg class="w-full max-w-[440px] h-auto" viewBox="0 0 460 270" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 3: Đỗ xe song song bên lề đường">
+              ${sharedDefs}
+              <!-- Road Lane Divider -->
+              <line x1="128" y1="16" x2="128" y2="254" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="10 10" />
+
+              <!-- Right Sidewalk & Curb -->
+              <rect x="366" y="12" width="76" height="246" rx="8" fill="url(#sidewalkHatch)" stroke="#a855f7" stroke-opacity="0.4" />
+              <line x1="366" y1="12" x2="366" y2="258" stroke="#c084fc" stroke-width="3" />
+              <text x="404" y="138" text-anchor="middle" fill="#c084fc" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" transform="rotate(90 404 138)">LỀ ĐƯỜNG / VỈA HÈ</text>
+
+              <!-- Lead Parked Car (Top) -->
+              ${renderTopDownCar({ x: 300, y: 16, width: 44, height: 64, isPlayer: false, opacity: 0.78 })}
+              <!-- Rear Parked Car (Bottom) -->
+              ${renderTopDownCar({ x: 300, y: 194, width: 44, height: 62, isPlayer: false, opacity: 0.78 })}
+
+              <!-- Parallel Parking Target Zone -->
+              <rect x="292" y="88" width="62" height="98" rx="9" fill="url(#bayGlowGrad)" stroke="#c084fc" stroke-width="2" stroke-dasharray="5 3" />
+
+              <!-- Front & Rear Gap Measurement Indicators ("Khoảng trống hai đầu") -->
+              <g stroke="#10b981" stroke-width="1.4">
+                <line x1="323" y1="81" x2="323" y2="91" />
+                <line x1="316" y1="81" x2="330" y2="81" />
+                <line x1="323" y1="183" x2="323" y2="193" />
+                <line x1="316" y1="193" x2="330" y2="193" />
+              </g>
+
+              <!-- S-Curve Reverse Trajectory Arc (R) -->
+              <path
+                d="M214 78 C214 114 323 106 323 142"
+                stroke="#f43f5e"
+                stroke-width="2.6"
+                stroke-dasharray="5 4"
+                class="animate-trajectory"
+              />
+              <polygon points="323,150 317,138 329,138" fill="#f43f5e" />
+
+              <!-- Staged Player Car Parallel to Lead Car -->
+              ${renderTopDownCar({
+                x: 214 - pW / 2,
+                y: 24,
+                width: pW,
+                height: pH * 0.92,
+                angle: 0,
+                isPlayer: true,
+                reverseLightsOn: true,
+              })}
+
+              <!-- Left HUD Telemetry Callout -->
+              <g transform="translate(22, 166)">
+                <rect x="0" y="0" width="166" height="58" rx="8" fill="#161221" stroke="#10b981" stroke-opacity="0.5" />
+                <text x="12" y="18" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">QUỸ ĐẠO CHỮ S (R)</text>
+                <text x="12" y="34" fill="#f8fafc" font-family="Inter, sans-serif" font-size="11">Song song lề đường</text>
+                <text x="12" y="49" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10">Kiểm tra khoảng trống 2 đầu</text>
+              </g>
+            </svg>
+          `;
+        }
+
+        // LESSON 4: Garage: lùi vào ô hẹp (Tight bay + lateral amber clearance + 2-step pull-up correction)
+        if (lessonId === 4) {
+          return `
+            <svg class="w-full max-w-[440px] h-auto" viewBox="0 0 460 270" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 4: Lùi vào ô hẹp và chỉnh góc">
+              ${sharedDefs}
+              <!-- Left & Right Close-Parked Cars (Tight Bay) -->
+              ${renderTopDownCar({ x: 118, y: 26, width: 46, height: 102, isPlayer: false, opacity: 0.82 })}
+              ${renderTopDownCar({ x: 256, y: 26, width: 46, height: 102, isPlayer: false, opacity: 0.82 })}
+
+              <!-- Tight Lateral Amber Proximity Zones -->
+              <rect x="166" y="26" width="12" height="102" fill="url(#amberHazardHatch)" />
+              <rect x="242" y="26" width="12" height="102" fill="url(#amberHazardHatch)" />
+
+              <!-- Narrow Target Bay ("Ô HẸP") -->
+              <rect x="178" y="20" width="64" height="122" rx="8" fill="url(#bayGlowGrad)" stroke="#f59e0b" stroke-width="2" />
+              <text x="210" y="14" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">Ô HẸP · CĂN GƯƠNG</text>
+
+              <!-- Step 1: Initial Angled Reverse Arc (R) -->
+              <path
+                d="M322 194 C264 194 228 168 216 118"
+                stroke="#f43f5e"
+                stroke-width="2.4"
+                stroke-dasharray="5 3"
+              />
+
+              <!-- Step 2: Forward Pull-Up Straightening Correction (D) -->
+              <path
+                d="M204 112 L196 154"
+                stroke="#38bdf8"
+                stroke-width="2.2"
+                stroke-dasharray="4 3"
+              />
+              <polygon points="195,160 191,150 201,152" fill="#38bdf8" />
+
+              <!-- Step 3: Final Straight Reverse into Tight Bay (R) -->
+              <path
+                d="M210 156 L210 86"
+                stroke="#c084fc"
+                stroke-width="2.6"
+                stroke-dasharray="5 3"
+                class="animate-trajectory"
+              />
+              <polygon points="210,77 204,88 216,88" fill="#c084fc" />
+
+              <!-- Staged Player Car -->
+              ${renderTopDownCar({
+                x: 342 - pW / 2,
+                y: 194 - pH / 2,
+                width: pW,
+                height: pH,
+                angle: 68,
+                isPlayer: true,
+                reverseLightsOn: true,
+              })}
+
+              <!-- 2-Step Correction Legend Card -->
+              <g transform="translate(20, 162)">
+                <rect x="0" y="0" width="154" height="66" rx="8" fill="#161221" stroke="#f59e0b" stroke-opacity="0.55" />
+                <text x="11" y="18" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">CHỈNH GÓC 2 NHỊP</text>
+                <text x="11" y="35" fill="#38bdf8" font-family="Inter, sans-serif" font-size="10.5" font-weight="600">1. Tiến nhẹ (D) sửa góc</text>
+                <text x="11" y="51" fill="#e9d5ff" font-family="Inter, sans-serif" font-size="10.5" font-weight="600">2. Lùi thẳng (R) vào tâm</text>
+              </g>
+            </svg>
+          `;
+        }
+
+        // LESSON 5: Lề đường: đỗ song song thích ứng (Offset starting position + compact gap + centering nudge)
+        return `
+          <svg class="w-full max-w-[440px] h-auto" viewBox="0 0 460 270" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 5: Đỗ song song thích ứng với khoảng trống khác">
+            ${sharedDefs}
+            <!-- Road Centerline -->
+            <line x1="124" y1="16" x2="124" y2="254" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="10 10" />
+
+            <!-- Right Curb & Sidewalk -->
+            <rect x="366" y="12" width="76" height="246" rx="8" fill="url(#sidewalkHatch)" stroke="#a855f7" stroke-opacity="0.4" />
+            <line x1="366" y1="12" x2="366" y2="258" stroke="#c084fc" stroke-width="3" />
+
+            <!-- Compact Lead & Rear Parked Cars (Tighter Adaptive Gap) -->
+            ${renderTopDownCar({ x: 300, y: 18, width: 44, height: 66, isPlayer: false, opacity: 0.8 })}
+            ${renderTopDownCar({ x: 300, y: 190, width: 44, height: 64, isPlayer: false, opacity: 0.8 })}
+
+            <!-- Adaptive Compact Bay -->
+            <rect x="292" y="90" width="62" height="94" rx="9" fill="url(#bayGlowGrad)" stroke="#c084fc" stroke-width="2" />
+
+            <!-- Offset Starting Zone Marker (Different Starting Position) -->
+            <rect x="172" y="14" width="64" height="92" rx="9" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.4" stroke-dasharray="4 3" />
+            <text x="204" y="120" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700">VỊ TRÍ BẮT ĐẦU KHÁC</text>
+
+            <!-- Adaptive S-Curve Entry (R) + Forward Centering Nudge (D) -->
+            <path
+              d="M204 94 C218 134 323 122 323 154"
+              stroke="#f43f5e"
+              stroke-width="2.5"
+              stroke-dasharray="5 3"
+              class="animate-trajectory"
+            />
+            <!-- Forward Centering Arrow (D) -->
+            <line x1="323" y1="154" x2="323" y2="122" stroke="#10b981" stroke-width="2.2" />
+            <polygon points="323,115 318,124 328,124" fill="#10b981" />
+
+            <!-- Player Vehicle in Angled/Offset Start -->
+            ${renderTopDownCar({
+              x: 204 - pW / 2,
+              y: 18,
+              width: pW,
+              height: pH * 0.9,
+              angle: -10,
+              isPlayer: true,
+              reverseLightsOn: true,
+            })}
+
+            <!-- Adaptive Telemetry Card -->
+            <g transform="translate(20, 162)">
+              <rect x="0" y="0" width="166" height="66" rx="8" fill="#161221" stroke="#a855f7" stroke-opacity="0.55" />
+              <text x="11" y="18" fill="#c084fc" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">ĐỖ SONG SONG THÍCH ỨNG</text>
+              <text x="11" y="35" fill="#f8fafc" font-family="Inter, sans-serif" font-size="10.5">Góc xuất phát lệch &amp; ô gọn</text>
+              <text x="11" y="51" fill="#6ee7b7" font-family="Inter, sans-serif" font-size="10.5" font-weight="600">Tiến/lùi (D/R) cân khoảng cách</text>
+            </g>
+          </svg>
+        `;
+      }
+
+      /* ========================================================================
+         5. PROGRESSION HELPERS
+         ======================================================================== */
+      function getLessonStatus(lessonId) {
+        if (state.progressionMode === 'all') {
+          return { unlocked: true, completed: lessonId <= 4 };
+        }
+        if (state.progressionMode === 'stage3') {
+          return {
+            unlocked: lessonId <= 3,
+            completed: lessonId <= 2,
+          };
+        }
+        // Default: 'stage1'
+        return {
+          unlocked: lessonId === 1,
+          completed: false,
+        };
+      }
+
+      /* ========================================================================
+         6. DOM REFERENCES & TOAST
+         ======================================================================== */
+      const heroStageHudLabel = document.getElementById('heroStageHudLabel');
+      const heroVehicleSpecTag = document.getElementById('heroVehicleSpecTag');
+      const heroIllustrationViewport = document.getElementById('heroIllustrationViewport');
+      const heroStageFooterNote = document.getElementById('heroStageFooterNote');
+      const heroBriefingPanel = document.getElementById('heroBriefingPanel');
+      const lessonCardsGrid = document.getElementById('lessonCardsGrid');
+      const roadmapProgressSummary = document.getElementById('roadmapProgressSummary');
+
+      const headerVehicleBadge = document.getElementById('headerVehicleBadge');
+      const headerControlBadge = document.getElementById('headerControlBadge');
+      const selectVehicle = document.getElementById('selectVehicle');
+      const selectControlSource = document.getElementById('selectControlSource');
+      const gamepadConfigPanel = document.getElementById('gamepadConfigPanel');
+      const selectDevice = document.getElementById('selectDevice');
+      const deviceProfileChips = document.getElementById('deviceProfileChips');
+      const calibrationStatusBanner = document.getElementById('calibrationStatusBanner');
+      const btnToggleFullControls = document.getElementById('btnToggleFullControls');
+      const fullControlsArrow = document.getElementById('fullControlsArrow');
+      const fullControlsContent = document.getElementById('fullControlsContent');
+
+      const hudToast = document.getElementById('hudToast');
+      const hudToastMessage = document.getElementById('hudToastMessage');
+      let toastTimeout = null;
+
+      function showToast(msg) {
+        hudToastMessage.textContent = msg;
+        hudToast.classList.remove('opacity-0', 'translate-y-2');
+        hudToast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          hudToast.classList.remove('opacity-100', 'translate-y-0');
+          hudToast.classList.add('opacity-0', 'translate-y-2');
+        }, 2800);
+      }
+
+      /* ========================================================================
+         7. MAIN RENDER FUNCTION
+         ======================================================================== */
+      function render() {
+        const currentLesson = LESSONS.find((l) => l.id === state.selectedLessonId) || LESSONS[0];
+        const status = getLessonStatus(currentLesson.id);
+
+        // Update Header Badges
+        headerVehicleBadge.textContent =
+          state.vehicle === 'cuv' ? 'CUV (xe gầm cao)' : 'Sedan (xe 4 chỗ)';
+        headerControlBadge.textContent =
+          state.controlSource === 'gamepad' ? 'Tay lái / gamepad' : 'Bàn phím';
+
+        // Update Progression Toolbar Buttons
+        document.querySelectorAll('.prog-btn').forEach((btn) => {
+          const active = btn.dataset.prog === state.progressionMode;
+          btn.className = active
+            ? 'prog-btn px-2.5 py-1 rounded-md border text-xs transition-all cursor-pointer bg-brand-500/25 border-brand-400 text-white font-semibold'
+            : 'prog-btn px-2.5 py-1 rounded-md border text-xs font-medium transition-all cursor-pointer bg-white/[0.03] border-white/10 text-slate-300 hover:border-brand-400/50 hover:text-white';
+        });
+
+        // Update Hero Left Illustration Stage
+        heroStageHudLabel.textContent = currentLesson.hudTag;
+        heroVehicleSpecTag.textContent = state.vehicle === 'cuv' ? 'CUV · GẦM CAO' : 'SEDAN · 4 CHỖ';
+        heroIllustrationViewport.classList.remove('animate-stage-fade');
+        void heroIllustrationViewport.offsetWidth;
+        heroIllustrationViewport.classList.add('animate-stage-fade');
+        heroIllustrationViewport.innerHTML = getLessonSVG(currentLesson.id);
+
+        heroStageFooterNote.innerHTML = `
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 font-mono text-[11px] text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span>
+            ${currentLesson.footerCaption}
+          </span>
+        `;
+
+        // Update Hero Right Briefing Panel
+        let statusPillHTML = '';
+        if (status.completed) {
+          statusPillHTML = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 font-mono text-[11px] font-semibold text-emerald-300">
+              <span>✓</span> Đã hoàn thành
+            </span>
+          `;
+        } else if (status.unlocked) {
+          statusPillHTML = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-500/20 border border-brand-400/45 font-mono text-[11px] font-semibold text-brand-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-300 animate-pulse"></span> Sẵn sàng
+            </span>
+          `;
+        } else {
+          statusPillHTML = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 font-mono text-[11px] font-semibold text-amber-300">
+              <span>🔒</span> Đã khóa
+            </span>
+          `;
+        }
+
+        heroBriefingPanel.classList.remove('animate-stage-fade');
+        void heroBriefingPanel.offsetWidth;
+        heroBriefingPanel.classList.add('animate-stage-fade');
+
+        heroBriefingPanel.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="font-mono text-xs font-bold tracking-wider uppercase text-brand-300">
+              Bài tập của bạn
+            </span>
+            ${statusPillHTML}
+          </div>
+
+          <h1 class="text-2xl sm:text-3xl lg:text-[34px] font-extrabold leading-[1.16] tracking-tight text-white">
+            ${currentLesson.title}
+          </h1>
+
+          <p class="text-sm sm:text-base leading-relaxed text-slate-300 max-w-[520px]">
+            ${currentLesson.description}
+          </p>
+
+          <div class="pt-2 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              id="btnStartLesson"
+              class="btn-game-cta px-6 py-3 rounded-xl text-sm sm:text-[15px] font-bold inline-flex items-center gap-2.5 cursor-pointer"
+            >
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="6,4 20,12 6,20" />
+              </svg>
+              <span>Bắt đầu bài học</span>
+            </button>
+
+            ${
+              !status.unlocked
+                ? `<span class="text-xs text-amber-300/90 font-medium">Hoàn thành giai đoạn trước để mở khóa bài này.</span>`
+                : ''
+            }
+          </div>
+        `;
+
+        document.getElementById('btnStartLesson').addEventListener('click', () => {
+          if (!status.unlocked) {
+            showToast(`Bài học đang khóa — Hãy hoàn thành giai đoạn trước!`);
+          } else {
+            const vehLabel = state.vehicle === 'cuv' ? 'CUV (xe gầm cao)' : 'Sedan (xe 4 chỗ)';
+            showToast(`Khởi chạy "${currentLesson.title}" với xe ${vehLabel}...`);
+          }
+        });
+
+        // Update 5 Lesson Cards Grid
+        let completedCount = 0;
+        lessonCardsGrid.innerHTML = LESSONS.map((lesson) => {
+          const st = getLessonStatus(lesson.id);
+          if (st.completed) completedCount += 1;
+          const isSelected = lesson.id === state.selectedLessonId;
+
+          let cardClasses =
+            'group text-left p-3.5 sm:p-4 rounded-xl border transition-all duration-150 flex flex-col justify-between gap-2.5 cursor-pointer ';
+          if (isSelected) {
+            cardClasses +=
+              'bg-gradient-to-br from-brand-500/35 to-brand-600/20 border-brand-300 shadow-[0_0_0_1px_rgba(192,132,252,0.45),0_10px_24px_rgba(126,34,206,0.32)]';
+          } else if (st.unlocked) {
+            cardClasses +=
+              'bg-white/[0.03] hover:bg-brand-500/10 border-white/12 hover:border-brand-400/50';
+          } else {
+            cardClasses +=
+              'bg-white/[0.015] hover:bg-white/[0.03] border-white/[0.07] hover:border-white/20 opacity-75 hover:opacity-95';
+          }
+
+          let statusFooter = '';
+          if (st.completed) {
+            statusFooter = `<span class="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-300">✓ Đã hoàn thành</span>`;
+          } else if (st.unlocked) {
+            statusFooter = `<span class="inline-flex items-center gap-1 font-mono text-[11px] font-semibold ${
+              isSelected ? 'text-brand-200' : 'text-slate-400'
+            }">● Đã mở khóa</span>`;
+          } else {
+            statusFooter = `<span class="text-[11.5px] leading-snug text-slate-400">🔒 Đã khóa — hoàn thành giai đoạn trước</span>`;
+          }
+
+          return `
+            <button
+              type="button"
+              data-lesson-id="${lesson.id}"
+              aria-pressed="${isSelected}"
+              class="${cardClasses}"
+            >
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono text-[10.5px] font-bold tracking-wider px-1.5 py-0.5 rounded ${
+                    isSelected
+                      ? 'bg-brand-400/30 text-white border border-brand-300/50'
+                      : 'bg-white/[0.05] text-slate-400'
+                  }">
+                    GIAI ĐOẠN ${lesson.stageCode}
+                  </span>
+                  ${
+                    isSelected
+                      ? '<span class="font-mono text-[10px] font-bold text-brand-200">ĐANG CHỌN</span>'
+                      : ''
+                  }
+                </div>
+                <div class="text-xs sm:text-[13px] font-semibold leading-snug ${
+                  isSelected ? 'text-white' : st.unlocked ? 'text-slate-100' : 'text-slate-300'
+                }">
+                  ${lesson.title}
+                </div>
+              </div>
+              <div class="pt-1 border-t border-white/[0.06]">
+                ${statusFooter}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        roadmapProgressSummary.textContent = `Tiến độ: ${completedCount} / 5 hoàn thành`;
+
+        // Bind Lesson Card Clicks
+        document.querySelectorAll('[data-lesson-id]').forEach((card) => {
+          card.addEventListener('click', () => {
+            state.selectedLessonId = Number(card.dataset.lessonId);
+            render();
+          });
+        });
+
+        // Update Vehicle & Controls Section
+        selectVehicle.value = state.vehicle;
+        selectControlSource.value = state.controlSource;
+
+        if (state.controlSource === 'gamepad') {
+          gamepadConfigPanel.classList.remove('hidden');
+        } else {
+          gamepadConfigPanel.classList.add('hidden');
+        }
+
+        selectDevice.value = state.selectedDevice;
+
+        // Render Device Profile Chips
+        deviceProfileChips.innerHTML = DEVICE_PROFILES.map((profile) => {
+          const active = state.selectedDevice === profile;
+          return `
+            <button
+              type="button"
+              data-profile="${profile}"
+              class="profile-chip px-3 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                active
+                  ? 'bg-brand-500/25 border-brand-300 text-white font-semibold shadow-[0_0_12px_rgba(147,51,234,0.3)]'
+                  : 'bg-panel-inset hover:bg-brand-500/10 border-white/12 hover:border-brand-400/50 text-slate-300 hover:text-white'
+              }"
+            >
+              ${profile}
+            </button>
+          `;
+        }).join('');
+
+        document.querySelectorAll('.profile-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            state.selectedDevice = chip.dataset.profile;
+            showToast(`Đã chọn hồ sơ thiết bị: ${state.selectedDevice}`);
+            render();
+          });
+        });
+
+        // Calibration Banner State
+        if (state.calibrated) {
+          calibrationStatusBanner.className =
+            'px-4 py-3 rounded-xl bg-emerald-500/12 border border-emerald-400/40 text-xs sm:text-[13px] text-emerald-200 flex items-center justify-between gap-2';
+          calibrationStatusBanner.innerHTML = `
+            <span>✓ Thiết bị đã được hiệu chỉnh chính xác và sẵn sàng lái.</span>
+          `;
+        } else {
+          calibrationStatusBanner.className =
+            'px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs sm:text-[13px] text-amber-200 flex items-center justify-between gap-2';
+          calibrationStatusBanner.innerHTML = `
+            <span>Tay lái chưa được hiệu chỉnh. Hãy hiệu chỉnh hoặc chọn bàn phím.</span>
+          `;
+        }
+
+        // Full Controls Accordion State
+        btnToggleFullControls.setAttribute('aria-expanded', String(state.fullControlsOpen));
+        fullControlsArrow.textContent = state.fullControlsOpen ? '▼' : '▶';
+        if (state.fullControlsOpen) {
+          fullControlsContent.classList.remove('hidden');
+        } else {
+          fullControlsContent.classList.add('hidden');
+        }
+      }
+
+      /* ========================================================================
+         8. STATIC EVENT LISTENERS
+         ======================================================================== */
+      document.querySelectorAll('.prog-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.progressionMode = btn.dataset.prog;
+          if (state.progressionMode === 'stage3' && state.selectedLessonId < 3) {
+            state.selectedLessonId = 3;
+          }
+          render();
+        });
+      });
+
+      selectVehicle.addEventListener('change', (e) => {
+        state.vehicle = e.target.value;
+        render();
+      });
+
+      selectControlSource.addEventListener('change', (e) => {
+        state.controlSource = e.target.value;
+        render();
+      });
+
+      selectDevice.addEventListener('change', (e) => {
+        state.selectedDevice = e.target.value;
+        render();
+      });
+
+      document.getElementById('btnScanDevices').addEventListener('click', () => {
+        if (state.selectedDevice === 'disconnected') {
+          state.selectedDevice = 'Logitech G29';
+          showToast('Đã tìm thấy thiết bị: Logitech G29');
+        } else {
+          showToast(`Đã xác minh kết nối: ${state.selectedDevice}`);
+        }
+        render();
+      });
+
+      document.getElementById('btnCalibrateDevice').addEventListener('click', () => {
+        state.calibrated = !state.calibrated;
+        if (state.calibrated && state.selectedDevice === 'disconnected') {
+          state.selectedDevice = 'Xbox Wireless Controller (Series X)';
+        }
+        showToast(
+          state.calibrated
+            ? 'Hoàn tất hiệu chỉnh trục lái và bàn đạp!'
+            : 'Đã đặt lại trạng thái hiệu chỉnh.'
+        );
+        render();
+      });
+
+      btnToggleFullControls.addEventListener('click', () => {
+        state.fullControlsOpen = !state.fullControlsOpen;
+        render();
+      });
+
+      document.querySelectorAll('[data-menu-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          showToast(`Đang mở mục "${btn.dataset.menuAction}"...`);
+        });
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>

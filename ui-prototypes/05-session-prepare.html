@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Park-Core — Batch 05: Session Prepare UI/UX Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ==========================================================================
+       PARK-CORE DESIGN TOKENS (GAME HUD / AMETHYST PURPLE THEME)
+       ========================================================================== */
+    :root {
+      --bg-void: #08070d;
+      --surface-panel: #120f1a;
+      --surface-panel-elevated: #181424;
+      --surface-inset: #0d0a13;
+      --surface-card: rgba(255, 255, 255, 0.03);
+      --surface-card-hover: rgba(168, 85, 247, 0.08);
+
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --border-purple: rgba(168, 85, 247, 0.48);
+      --border-purple-bright: #c084fc;
+
+      --purple-600: #7e22ce;
+      --purple-500: #9333ea;
+      --purple-400: #a855f7;
+      --purple-300: #c084fc;
+      --purple-200: #e9d5ff;
+      --purple-glow: rgba(147, 51, 234, 0.38);
+      --purple-glow-soft: rgba(168, 85, 247, 0.16);
+
+      --semantic-emerald: #10b981;
+      --semantic-emerald-bg: rgba(16, 185, 129, 0.12);
+      --semantic-emerald-border: rgba(16, 185, 129, 0.38);
+      --semantic-amber: #f59e0b;
+      --semantic-amber-bg: rgba(245, 158, 11, 0.12);
+      --semantic-amber-border: rgba(245, 158, 11, 0.38);
+      --semantic-rose: #f43f5e;
+      --semantic-rose-bg: rgba(244, 63, 94, 0.12);
+      --semantic-rose-border: rgba(244, 63, 94, 0.4);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #948ea6;
+      --text-dim: #645e78;
+
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-xl: 18px;
+
+      --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      --transition-med: 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 50% 10%, rgba(147, 51, 234, 0.18), transparent 54%),
+        radial-gradient(circle at 85% 88%, rgba(126, 34, 206, 0.12), transparent 46%),
+        linear-gradient(rgba(168, 85, 247, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(168, 85, 247, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       TOP PROTOTYPE NAVIGATION BAR (BATCH 05 · SESSION PREPARE)
+       ========================================================================== */
+    .proto-toolbar {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding: 10px 14px;
+      background: rgba(18, 15, 26, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      position: sticky;
+      top: 12px;
+      z-index: 40;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .proto-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--purple-300);
+      background: var(--purple-glow-soft);
+      border: 1px solid var(--border-purple);
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      letter-spacing: 0.05em;
+    }
+
+    .proto-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .proto-tab:hover {
+      border-color: var(--border-purple);
+      color: var(--text-primary);
+    }
+
+    .proto-tab.active {
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.34), rgba(126, 34, 206, 0.28));
+      border-color: var(--purple-400);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 0 14px rgba(147, 51, 234, 0.25);
+    }
+
+    .vehicle-toggle {
+      display: inline-flex;
+      background: var(--surface-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .vehicle-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .vehicle-btn.active {
+      background: rgba(168, 85, 247, 0.24);
+      border-color: var(--border-purple);
+      color: var(--purple-200);
+    }
+
+    /* ==========================================================================
+       SHARED GAME HUD PANEL SHELL & RETICLES
+       ========================================================================== */
+    .stage-wrapper {
+      width: 100%;
+      max-width: 1120px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hud-panel {
+      position: relative;
+      width: 100%;
+      background: linear-gradient(168deg, #161222 0%, #110e19 56%, #0d0a13 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.76),
+        0 0 0 1px rgba(168, 85, 247, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+      animation: panelFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes panelFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .hud-panel::before,
+    .hud-panel::after {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .hud-panel::before {
+      top: 10px;
+      left: 10px;
+      border-top: 2px solid var(--purple-400);
+      border-left: 2px solid var(--purple-400);
+      border-top-left-radius: 4px;
+      opacity: 0.8;
+    }
+
+    .hud-panel::after {
+      bottom: 10px;
+      right: 10px;
+      border-bottom: 2px solid var(--purple-400);
+      border-right: 2px solid var(--purple-400);
+      border-bottom-right-radius: 4px;
+      opacity: 0.8;
+    }
+
+    .hud-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 26px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.03em;
+      color: var(--text-primary);
+    }
+
+    .brand-diamond {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: var(--purple-400);
+      box-shadow: 0 0 12px var(--purple-400);
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .hud-telemetry-tag {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--purple-300);
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(168, 85, 247, 0.32);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* ==========================================================================
+       BUTTON SYSTEM
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      user-select: none;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none !important;
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--purple-500) 0%, var(--purple-600) 100%);
+      color: #ffffff;
+      border-color: var(--purple-300);
+      box-shadow:
+        0 0 0 2px rgba(168, 85, 247, 0.2),
+        0 8px 22px rgba(126, 34, 206, 0.48);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, var(--purple-400) 0%, var(--purple-500) 100%);
+      box-shadow:
+        0 0 0 3px rgba(192, 132, 252, 0.32),
+        0 10px 28px rgba(147, 51, 234, 0.62);
+      transform: translateY(-1px);
+    }
+
+    .btn-outline-purple {
+      background: rgba(147, 51, 234, 0.12);
+      color: var(--purple-200);
+      border-color: var(--purple-400);
+      box-shadow: 0 0 18px rgba(147, 51, 234, 0.2);
+    }
+
+    .btn-outline-purple:hover:not(:disabled) {
+      background: rgba(147, 51, 234, 0.24);
+      color: #ffffff;
+      border-color: var(--purple-300);
+      box-shadow: 0 0 24px rgba(168, 85, 247, 0.36);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(168, 85, 247, 0.12);
+      border-color: var(--border-purple);
+    }
+
+    .btn-danger-outline {
+      background: rgba(244, 63, 94, 0.12);
+      color: #fecdd3;
+      border-color: rgba(244, 63, 94, 0.45);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: #fb7185;
+    }
+
+    /* ==========================================================================
+       VARIANT 1 & 2: BENCHMARK SETTINGS & BENCHMARK START
+       ========================================================================== */
+    .benchmark-single-shell {
+      max-width: 620px;
+      margin: 0 auto;
+    }
+
+    .benchmark-body {
+      padding: 24px 28px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .bench-top-pill {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: center;
+      letter-spacing: 0.01em;
+    }
+
+    .bench-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .bench-lead {
+      font-size: 14px;
+      line-height: 1.62;
+      color: var(--text-secondary);
+    }
+
+    .bench-bullets {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 12px 14px;
+      background: rgba(147, 51, 234, 0.07);
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      border-radius: var(--radius-md);
+    }
+
+    .bench-bullets li {
+      position: relative;
+      padding-left: 16px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .bench-bullets li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--purple-400);
+    }
+
+    .hw-fieldset {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px 18px;
+      background: rgba(13, 10, 19, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hw-fieldset legend {
+      padding: 0 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--purple-200);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .hud-input {
+      width: 100%;
+      background: var(--surface-inset);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .hud-input:focus {
+      outline: none;
+      border-color: var(--purple-400);
+      box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
+    }
+
+    .hud-input:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .field-helper {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .zoom-confirm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+    }
+
+    .zoom-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-inset);
+      display: inline-grid;
+      place-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all var(--transition-fast);
+    }
+
+    .zoom-checkbox:checked {
+      background: var(--purple-500);
+      border-color: var(--purple-300);
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.45);
+    }
+
+    .zoom-checkbox:checked::after {
+      content: "✓";
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .zoom-checkbox:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .zoom-label-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    /* Variant 2: Split Benchmark Start & 3D Viewport Overlay */
+    .benchmark-start-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.95fr;
+      gap: 20px;
+      width: 100%;
+      align-items: start;
+    }
+
+    .sim-viewport-stage {
+      position: relative;
+      min-height: 560px;
+      border-radius: var(--radius-xl);
+      background:
+        radial-gradient(circle at 50% 35%, rgba(147, 51, 234, 0.22), rgba(8, 7, 13, 0.96) 72%),
+        #09070f;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+    }
+
+    /* Floating Top-Left Pointer Lock Prompt Card (matches Screenshot 204807) */
+    .pointer-lock-banner {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(18, 15, 26, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-purple);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 20px rgba(147, 51, 234, 0.2);
+    }
+
+    .pointer-lock-text {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text-primary);
+    }
+
+    .pointer-lock-banner .btn-cancel-sm {
+      padding: 7px 14px;
+      font-size: 13px;
+      border-radius: var(--radius-sm);
+      background: rgba(147, 51, 234, 0.14);
+      border: 1px solid var(--border-purple);
+      color: var(--purple-200);
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all var(--transition-fast);
+    }
+
+    .pointer-lock-banner .btn-cancel-sm:hover {
+      background: rgba(147, 51, 234, 0.28);
+      color: #ffffff;
+    }
+
+    /* Live Benchmark Measurement Overlay (when user clicks "Khóa con trỏ và bắt đầu đo") */
+    .live-bench-hud {
+      position: relative;
+      z-index: 4;
+      margin-top: auto;
+      padding: 16px 18px;
+      border-radius: var(--radius-lg);
+      background: rgba(14, 11, 22, 0.92);
+      border: 1px solid var(--semantic-emerald-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .live-bench-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .live-pulse-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #6ee7b7;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--semantic-emerald);
+      box-shadow: 0 0 10px var(--semantic-emerald);
+      animation: pulseDot 1.2s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .bench-split-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       VARIANT 3 & 4: LOADING & ERROR POPUPS
+       ========================================================================== */
+    .compact-modal-shell {
+      max-width: 600px;
+      margin: 24px auto;
+    }
+
+    .compact-modal-body {
+      padding: 32px 32px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .compact-brand-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .compact-status-text {
+      font-size: 15.5px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    /* Animated Purple Progress Track (matches Screenshot 205103) */
+    .hud-progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hud-progress-runner {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 34%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--purple-600), var(--purple-400), var(--purple-200));
+      box-shadow: 0 0 14px var(--purple-400);
+      animation: indeterminateScan 1.55s ease-in-out infinite;
+    }
+
+    @keyframes indeterminateScan {
+      0% { left: -34%; }
+      50% { left: 42%; }
+      100% { left: 102%; }
+    }
+
+    .error-alert-panel {
+      border-color: var(--semantic-rose-border);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.78),
+        0 0 36px rgba(244, 63, 94, 0.16);
+    }
+
+    .error-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--semantic-rose-bg);
+      border: 1px solid var(--semantic-rose-border);
+      color: #fecdd3;
+      font-size: 14.5px;
+      line-height: 1.55;
+    }
+
+    .proto-sim-helpers {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .helper-link-btn {
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--purple-300);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .helper-link-btn:hover {
+      border-color: var(--purple-400);
+      background: rgba(168, 85, 247, 0.12);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       VARIANT 5: LESSON BRIEFING POPUPS (LESSONS 1 TO 5)
+       ========================================================================== */
+    .briefing-shell {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .lesson-selector-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      padding: 12px 24px;
+      background: rgba(8, 7, 13, 0.55);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .lesson-pill {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 7px 6px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .lesson-pill:hover {
+      border-color: var(--border-purple);
+      color: var(--text-primary);
+    }
+
+    .lesson-pill.active {
+      background: rgba(147, 51, 234, 0.28);
+      border-color: var(--purple-400);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(147, 51, 234, 0.3);
+    }
+
+    .briefing-body {
+      padding: 26px 32px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .briefing-title {
+      font-size: clamp(23px, 2.8vw, 29px);
+      font-weight: 800;
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .briefing-diagram-box {
+      position: relative;
+      width: 100%;
+      border-radius: var(--radius-lg);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(147, 51, 234, 0.22), rgba(13, 10, 19, 0.95) 72%),
+        var(--surface-inset);
+      border: 1px solid var(--border-subtle);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .briefing-diagram-box svg {
+      width: 100%;
+      max-width: 420px;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.5));
+    }
+
+    .briefing-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .vehicle-spec-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(168, 85, 247, 0.14);
+      border: 1px solid var(--border-purple);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--purple-200);
+    }
+
+    .briefing-desc {
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text-primary);
+    }
+
+    .readiness-note {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .first-objective-card {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.14), rgba(18, 15, 26, 0.9));
+      border: 1px solid var(--border-purple);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .first-objective-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .first-objective-text {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: var(--purple-200);
+    }
+
+    .briefing-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    /* Toast notification */
+    .proto-toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-panel-elevated);
+      border: 1px solid var(--border-purple);
+      color: var(--text-primary);
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all var(--transition-fast);
+      z-index: 60;
+    }
+
+    .proto-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .benchmark-start-grid {
+        grid-template-columns: 1fr;
+      }
+      .sim-viewport-stage {
+        min-height: 300px;
+      }
+      .bench-split-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .lesson-selector-bar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .briefing-body,
+      .benchmark-body,
+      .compact-modal-body {
+        padding: 20px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Prototype Navigation Bar -->
+  <nav class="proto-toolbar" aria-label="Batch 05 Screen Switcher">
+    <div class="proto-group">
+      <span class="proto-badge">BATCH 05 · SESSION PREPARE</span>
+      <button class="proto-tab active" data-view="bench-settings" type="button">1. Đo hiệu năng (Cài đặt)</button>
+      <button class="proto-tab" data-view="bench-start" type="button">2. Đo hiệu năng (Sẵn sàng)</button>
+      <button class="proto-tab" data-view="loading" type="button">3. Đang tải 3D (Loading)</button>
+      <button class="proto-tab" data-view="error" type="button">4. Lỗi khởi chạy (Error)</button>
+      <button class="proto-tab" data-view="briefing" type="button">5. Chuẩn bị bài học (1–5)</button>
+    </div>
+
+    <div class="proto-group">
+      <div class="vehicle-toggle" role="group" aria-label="Chọn loại xe">
+        <button class="vehicle-btn active" data-vehicle="sedan" type="button">Sedan (xe 4 chỗ)</button>
+        <button class="vehicle-btn" data-vehicle="cuv" type="button">CUV (xe gầm cao)</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Interactive Stage -->
+  <main class="stage-wrapper" id="stageWrapper"></main>
+
+  <div class="proto-toast" id="protoToast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ==========================================================================
+       STATE MANAGEMENT
+       ========================================================================== */
+    const state = {
+      view: "bench-settings", // "bench-settings" | "bench-start" | "loading" | "error" | "briefing"
+      vehicle: "sedan", // "sedan" | "cuv"
+      lesson: 1, // 1..5
+      loadingType: "test-drive", // "test-drive" | "lesson"
+      benchRunning: false,
+      zoomConfirmed: false,
+      hwInfo: {
+        cpu: "",
+        gpu: "",
+        ram: "",
+        os: "",
+        driver: "",
+        browser: "",
+        hz: ""
+      }
+    };
+
+    const vehicleLabels = {
+      sedan: {
+        short: "Sedan",
+        full: "Sedan (xe 4 chỗ)"
+      },
+      cuv: {
+        short: "CUV",
+        full: "CUV (xe gầm cao)"
+      }
+    };
+
+    /* ==========================================================================
+       ALL 5 LESSON BRIEFING DATA
+       ========================================================================== */
+    const lessonsData = {
+      1: {
+        id: 1,
+        title: "Giai đoạn 1 — Garage: khu thử xe",
+        code: "STAGE 01 · FORWARD BAY",
+        description: "Tiến chậm vào ô, giữ xe trong vạch rồi dừng và khóa xe an toàn.",
+        firstObjective: "Quan sát ô đỗ, lối vào và khoảng trống xung quanh."
+      },
+      2: {
+        id: 2,
+        title: "Giai đoạn 2 — Garage: lùi vào ô",
+        code: "STAGE 02 · 90° REVERSE BAY",
+        description: "Dừng để quan sát, chọn số R và lùi xe gọn vào ô đỗ.",
+        firstObjective: "Quan sát ô đỗ, lối vào và khoảng trống xung quanh."
+      },
+      3: {
+        id: 3,
+        title: "Giai đoạn 3 — Lề đường: đỗ song song",
+        code: "STAGE 03 · PARALLEL CURB",
+        description: "Chọn vị trí bắt đầu, lùi xe song song với lề và kiểm tra khoảng trống hai đầu.",
+        firstObjective: "Bật xi-nhan phải và kiểm tra khu vực định đỗ."
+      },
+      4: {
+        id: 4,
+        title: "Giai đoạn 4 — Garage: lùi vào ô hẹp",
+        code: "STAGE 04 · NARROW REVERSE BAY",
+        description: "Lùi vào ô hẹp; dừng và chỉnh lại vị trí nếu góc vào chưa thuận lợi.",
+        firstObjective: "Quan sát ô đỗ hẹp, hai xe bên cạnh và căn khoảng hở trước khi lùi."
+      },
+      5: {
+        id: 5,
+        title: "Giai đoạn 5 — Lề đường: đỗ song song thích ứng",
+        code: "STAGE 05 · ADAPTIVE PARALLEL",
+        description: "Vận dụng trình tự đỗ song song với khoảng trống và vị trí bắt đầu khác.",
+        firstObjective: "Bật xi-nhan phải, đánh giá chiều dài khoảng trống và chọn điểm dừng đầu tiên."
+      }
+    };
+
+    /* ==========================================================================
+       CUSTOM VEHICLE-REACTIVE SVG ILLUSTRATIONS FOR LESSONS 1–5
+       ========================================================================== */
+    function renderVehicleTopDown(isCuv, accentColor = "#9333ea") {
+      if (isCuv) {
+        // CUV (xe gầm cao): slightly wider track, boxy roof rails, larger rear cabin
+        return `
+          <rect x="-32" y="-70" width="64" height="140" rx="16" fill="#f1f5f9" stroke="#ffffff" stroke-width="1.4"/>
+          <rect x="-23" y="-46" width="46" height="96" rx="9" fill="#1e1b2e"/>
+          <rect x="-18" y="-32" width="36" height="66" rx="6" fill="${accentColor}"/>
+          <!-- Roof Rails -->
+          <line x1="-21" y1="-38" x2="-21" y2="42" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+          <line x1="21" y1="-38" x2="21" y2="42" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+          <!-- Headlights -->
+          <rect x="-24" y="-65" width="13" height="4" rx="2" fill="#e9d5ff"/>
+          <rect x="11" y="-65" width="13" height="4" rx="2" fill="#e9d5ff"/>
+        `;
+      }
+      // Sedan (xe 4 chỗ): sleeker hood & trunk proportions
+      return `
+        <rect x="-28" y="-68" width="56" height="136" rx="17" fill="#f1f5f9" stroke="#ffffff" stroke-width="1.3"/>
+        <rect x="-20" y="-40" width="40" height="82" rx="10" fill="#1e1b2e"/>
+        <rect x="-16" y="-24" width="32" height="48" rx="6" fill="${accentColor}"/>
+        <!-- Headlights -->
+        <rect x="-21" y="-63" width="11" height="4" rx="2" fill="#e9d5ff"/>
+        <rect x="10" y="-63" width="11" height="4" rx="2" fill="#e9d5ff"/>
+      `;
+    }
+
+    function getLessonIllustrationSVG(lessonId, vehicle) {
+      const isCuv = vehicle === "cuv";
+
+      switch (lessonId) {
+        case 1:
+          // Lesson 1: Forward entry into perpendicular bay
+          return `
+            <svg viewBox="0 0 420 260" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 1: Tiến chậm vào ô đỗ">
+              <g stroke="#ffffff" stroke-opacity="0.08" stroke-width="1">
+                <line x1="30" y1="60" x2="390" y2="60"/>
+                <line x1="30" y1="215" x2="390" y2="215"/>
+              </g>
+              <!-- Adjacent Parked Cars -->
+              <rect x="74" y="42" width="54" height="114" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+              <rect x="292" y="42" width="54" height="114" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+              <!-- Target Bay -->
+              <rect x="156" y="32" width="108" height="136" rx="8" fill="#9333ea" fill-opacity="0.16" stroke="#c084fc" stroke-width="2.2"/>
+              <line x1="168" y1="42" x2="252" y2="42" stroke="#a855f7" stroke-width="4" stroke-linecap="round"/>
+              <!-- Forward Path Arrow -->
+              <path d="M210 236 V164" stroke="#10b981" stroke-width="3" stroke-dasharray="6 5"/>
+              <polygon points="210,154 203,166 217,166" fill="#10b981"/>
+              <!-- Player Car Entering Forward -->
+              <g transform="translate(210, 114) scale(0.86)">
+                ${renderVehicleTopDown(isCuv)}
+              </g>
+              <circle cx="282" cy="48" r="4" fill="#c084fc"/>
+              <line x1="286" y1="48" x2="342" y2="38" stroke="#c084fc" stroke-width="1.5"/>
+              <text x="290" y="30" fill="#e9d5ff" font-family="monospace" font-size="10.5" font-weight="700">TIẾN THẲNG (D)</text>
+            </svg>
+          `;
+
+        case 2:
+          // Lesson 2: 90-degree Reverse Arc into Garage Bay
+          return `
+            <svg viewBox="0 0 420 260" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 2: Lùi vào ô garage">
+              <!-- Lane & Bay Lines -->
+              <line x1="24" y1="158" x2="396" y2="158" stroke="#ffffff" stroke-opacity="0.1" stroke-dasharray="8 6"/>
+              <rect x="64" y="28" width="52" height="106" rx="13" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.13"/>
+              <rect x="242" y="28" width="52" height="106" rx="13" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.13"/>
+              <!-- Target Bay -->
+              <rect x="134" y="22" width="90" height="118" rx="8" fill="#9333ea" fill-opacity="0.18" stroke="#c084fc" stroke-width="2.2"/>
+              <!-- Reverse Arc Trajectory -->
+              <path d="M312 198 C242 198, 179 175, 179 116" stroke="#f43f5e" stroke-width="3" stroke-dasharray="6 5"/>
+              <polygon points="179,106 172,118 186,118" fill="#f43f5e"/>
+              <!-- Start Position Ghost -->
+              <g transform="translate(324, 198) rotate(-90) scale(0.76)" opacity="0.45">
+                ${renderVehicleTopDown(isCuv, "#64748b")}
+              </g>
+              <!-- Target Position Vehicle -->
+              <g transform="translate(179, 82) scale(0.76)">
+                ${renderVehicleTopDown(isCuv)}
+              </g>
+              <rect x="276" y="146" width="84" height="22" rx="5" fill="#2c181d" stroke="#f43f5e"/>
+              <text x="318" y="161" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="10.5" font-weight="700">LÙI SỐ (R)</text>
+            </svg>
+          `;
+
+        case 3:
+          // Lesson 3: Roadside Parallel Parking S-Curve
+          return `
+            <svg viewBox="0 0 420 260" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 3: Đỗ song song lề đường">
+              <!-- Curb / Sidewalk -->
+              <rect x="24" y="206" width="372" height="30" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="#a855f7" stroke-opacity="0.35"/>
+              <text x="210" y="225" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10.5" font-weight="700">LỀ ĐƯỜNG</text>
+
+              <!-- Front & Rear Parked Cars -->
+              <g transform="translate(80, 168) rotate(90) scale(0.72)" opacity="0.45">
+                ${renderVehicleTopDown(false, "#475569")}
+              </g>
+              <g transform="translate(342, 168) rotate(90) scale(0.72)" opacity="0.45">
+                ${renderVehicleTopDown(false, "#475569")}
+              </g>
+
+              <!-- Parallel Target Box -->
+              <rect x="142" y="138" width="138" height="58" rx="8" fill="#9333ea" fill-opacity="0.18" stroke="#c084fc" stroke-width="2.2"/>
+
+              <!-- S-Curve Reverse Trajectory -->
+              <path d="M322 92 C265 92, 255 167, 211 167" stroke="#f43f5e" stroke-width="2.8" stroke-dasharray="5 4"/>
+              <polygon points="200,167 212,161 212,173" fill="#f43f5e"/>
+
+              <!-- Start Car Ahead -->
+              <g transform="translate(332, 92) rotate(90) scale(0.72)" opacity="0.5">
+                ${renderVehicleTopDown(isCuv, "#64748b")}
+              </g>
+              <!-- Parked Car in Parallel Bay -->
+              <g transform="translate(211, 167) rotate(90) scale(0.72)">
+                ${renderVehicleTopDown(isCuv)}
+              </g>
+
+              <!-- Clearance Indicators -->
+              <line x1="133" y1="167" x2="142" y2="167" stroke="#10b981" stroke-width="3"/>
+              <line x1="280" y1="167" x2="289" y2="167" stroke="#10b981" stroke-width="3"/>
+              <text x="211" y="42" text-anchor="middle" fill="#e9d5ff" font-family="monospace" font-size="10.5" font-weight="700">XI-NHAN PHẢI (E) · QUỸ ĐẠO CHỮ S</text>
+            </svg>
+          `;
+
+        case 4:
+          // Lesson 4: Tight Narrow Garage Bay with 2-step Angle Correction
+          return `
+            <svg viewBox="0 0 420 260" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 4: Lùi vào ô hẹp và chỉnh góc">
+              <!-- Tightly Parked Flanking Cars -->
+              <rect x="86" y="26" width="54" height="114" rx="13" fill="#ffffff" fill-opacity="0.08" stroke="#f59e0b" stroke-opacity="0.45"/>
+              <rect x="280" y="26" width="54" height="114" rx="13" fill="#ffffff" fill-opacity="0.08" stroke="#f59e0b" stroke-opacity="0.45"/>
+
+              <!-- Narrow Target Bay -->
+              <rect x="154" y="22" width="112" height="122" rx="8" fill="#9333ea" fill-opacity="0.2" stroke="#c084fc" stroke-width="2.2"/>
+
+              <!-- Tight Side Clearance Arrows -->
+              <path d="M142 82 H152" stroke="#f59e0b" stroke-width="2.5"/>
+              <path d="M268 82 H278" stroke="#f59e0b" stroke-width="2.5"/>
+              <text x="113" y="156" text-anchor="middle" fill="#fcd34d" font-family="monospace" font-size="9.5" font-weight="700">KHE HẸP</text>
+              <text x="307" y="156" text-anchor="middle" fill="#fcd34d" font-family="monospace" font-size="9.5" font-weight="700">KHE HẸP</text>
+
+              <!-- 2-Step Correction Arc (Pull forward D, then straight reverse R) -->
+              <path d="M242 196 Q216 172 210 218" stroke="#10b981" stroke-width="2.2" stroke-dasharray="4 3"/>
+              <path d="M210 218 V124" stroke="#f43f5e" stroke-width="2.8" stroke-dasharray="5 4"/>
+              <polygon points="210,114 204,125 216,125" fill="#f43f5e"/>
+
+              <!-- Player Vehicle Centered -->
+              <g transform="translate(210, 84) scale(0.76)">
+                ${renderVehicleTopDown(isCuv)}
+              </g>
+              <text x="210" y="244" text-anchor="middle" fill="#e9d5ff" font-family="monospace" font-size="10.5" font-weight="700">CHỈNH LẠI GÓC (D → R) NẾU LỆCH</text>
+            </svg>
+          `;
+
+        case 5:
+        default:
+          // Lesson 5: Adaptive Parallel Parking with Varied Gap & Starting Position
+          return `
+            <svg viewBox="0 0 420 260" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Minh họa Giai đoạn 5: Đỗ song song thích ứng">
+              <!-- Curb -->
+              <rect x="24" y="206" width="372" height="30" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="#a855f7" stroke-opacity="0.35"/>
+              <text x="210" y="225" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10.5" font-weight="700">LỀ ĐƯỜNG · KHOẢNG TRỐNG BIẾN THIÊN</text>
+
+              <!-- Flanking Cars -->
+              <g transform="translate(76, 168) rotate(90) scale(0.7)" opacity="0.45">
+                ${renderVehicleTopDown(true, "#475569")}
+              </g>
+              <g transform="translate(346, 168) rotate(90) scale(0.7)" opacity="0.45">
+                ${renderVehicleTopDown(false, "#475569")}
+              </g>
+
+              <!-- Adaptive Parallel Zone -->
+              <rect x="142" y="138" width="136" height="58" rx="8" fill="#9333ea" fill-opacity="0.2" stroke="#c084fc" stroke-width="2.2" stroke-dasharray="6 4"/>
+
+              <!-- Angled Approach Trajectory -->
+              <path d="M104 76 C175 76, 178 167, 211 167" stroke="#10b981" stroke-width="2.5" stroke-dasharray="5 4"/>
+              <path d="M316 86 C266 86, 255 167, 211 167" stroke="#f43f5e" stroke-width="2.8" stroke-dasharray="5 4"/>
+
+              <!-- Angled Start Ghost -->
+              <g transform="translate(106, 76) rotate(72) scale(0.68)" opacity="0.42">
+                ${renderVehicleTopDown(isCuv, "#64748b")}
+              </g>
+
+              <!-- Final Parked Car -->
+              <g transform="translate(211, 167) rotate(90) scale(0.72)">
+                ${renderVehicleTopDown(isCuv)}
+              </g>
+
+              <text x="210" y="36" text-anchor="middle" fill="#e9d5ff" font-family="monospace" font-size="10.5" font-weight="700">ĐÁNH GIÁ KHOẢNG TRỐNG &amp; ĐIỂM DỪNG ĐẦU</text>
+            </svg>
+          `;
+      }
+    }
+
+    /* ==========================================================================
+       DOM REFERENCES & TOAST HELPER
+       ========================================================================== */
+    const stageWrapper = document.getElementById("stageWrapper");
+    const protoTabs = document.querySelectorAll(".proto-tab");
+    const vehicleBtns = document.querySelectorAll(".vehicle-btn");
+    const protoToast = document.getElementById("protoToast");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      protoToast.textContent = msg;
+      protoToast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => protoToast.classList.remove("show"), 2600);
+    }
+
+    /* ==========================================================================
+       SHARED HARDWARE FIELDSET TEMPLATE (FOR VARIANTS 1 & 2)
+       ========================================================================== */
+    function renderHardwareFieldset(disabled) {
+      const disAttr = disabled ? "disabled" : "";
+      const vLabel = vehicleLabels[state.vehicle].short;
+
+      return `
+        <fieldset class="hw-fieldset">
+          <legend>Thông tin máy thực tế (không tự điền; có thể để trống nếu không rõ)</legend>
+
+          <div class="field-group">
+            <label class="field-label" for="hwCpu">CPU thực tế</label>
+            <input class="hud-input" id="hwCpu" data-hw="cpu" type="text" value="${escapeHtml(state.hwInfo.cpu)}" ${disAttr} />
+            <span class="field-helper">Tên CPU và số nhân</span>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="hwGpu">GPU thực tế</label>
+            <input class="hud-input" id="hwGpu" data-hw="gpu" type="text" value="${escapeHtml(state.hwInfo.gpu)}" ${disAttr} />
+            <span class="field-helper">Tên GPU và dung lượng VRAM</span>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="hwRam">RAM thực tế</label>
+            <input class="hud-input" id="hwRam" data-hw="ram" type="text" value="${escapeHtml(state.hwInfo.ram)}" ${disAttr} />
+            <span class="field-helper">Dung lượng và loại RAM</span>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="hwOs">Hệ điều hành (kèm bản dựng)</label>
+            <input class="hud-input" id="hwOs" data-hw="os" type="text" value="${escapeHtml(state.hwInfo.os)}" ${disAttr} />
+            <span class="field-helper">Ví dụ: Windows 11 build ...</span>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="hwDriver">Phiên bản driver GPU</label>
+            <input class="hud-input" id="hwDriver" data-hw="driver" type="text" value="${escapeHtml(state.hwInfo.driver)}" ${disAttr} />
+            <span class="field-helper">Xem trong trình quản lý driver</span>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="hwBrowser">Trình duyệt và phiên bản</label>
+            <input class="hud-input" id="hwBrowser" data-hw="browser" type="text" value="${escapeHtml(state.hwInfo.browser)}" ${disAttr} />
+            <span class="field-helper">Chrome hoặc Firefox bản ổn định mới nhất</span>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="hwHz">Tần số quét màn hình thực tế (Hz)</label>
+            <input class="hud-input" id="hwHz" data-hw="hz" type="number" min="1" step="1" value="${escapeHtml(state.hwInfo.hz)}" ${disAttr} />
+            <span class="field-helper">Nhập số dương; để trống nếu không rõ</span>
+          </div>
+
+          <label class="zoom-confirm-row" for="zoomConfirmCheckbox">
+            <input
+              class="zoom-checkbox"
+              id="zoomConfirmCheckbox"
+              type="checkbox"
+              ${disabled || state.zoomConfirmed ? "checked" : ""}
+              ${disAttr}
+            />
+            <span class="zoom-label-text">Tôi xác nhận trình duyệt đang ở mức thu phóng 100%.</span>
+          </label>
+        </fieldset>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    /* ==========================================================================
+       MAIN RENDER ENGINE
+       ========================================================================== */
+    function render() {
+      // Sync top toolbar active states
+      protoTabs.forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.view === state.view);
+      });
+      vehicleBtns.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.vehicle === state.vehicle);
+      });
+
+      const vShort = vehicleLabels[state.vehicle].short;
+      const vFull = vehicleLabels[state.vehicle].full;
+
+      /* ------------------------------------------------------------------------
+         1. SCREEN VARIANT 1: BENCHMARK SETTINGS ("Đo hiệu năng đồ họa")
+         ------------------------------------------------------------------------ */
+      if (state.view === "bench-settings") {
+        stageWrapper.innerHTML = `
+          <section class="hud-panel benchmark-single-shell" aria-labelledby="benchHeading">
+            <header class="hud-topbar">
+              <div class="brand-lockup">
+                <span class="brand-diamond" aria-hidden="true"></span>
+                <span>Park-Core</span>
+              </div>
+              <span class="hud-telemetry-tag">BENCHMARK // CẤU HÌNH ĐO</span>
+            </header>
+
+            <div class="benchmark-body">
+              <div class="bench-top-pill">Đo hiệu năng</div>
+
+              <h1 class="bench-title" id="benchHeading">Đo hiệu năng đồ họa</h1>
+
+              <p class="bench-lead">
+                Phép đo dùng cài đặt đồ họa hiện đã chọn, không tự thay đổi hay lưu lại gợi ý. Mỗi lượt gồm 4 tình huống cố định; mỗi tình huống khởi động 10 giây rồi đo 60 giây.
+              </p>
+
+              <ul class="bench-bullets">
+                <li>
+                  Bạn có thể xem số đo trên mọi cấu hình; chỉ hiện kết luận mục tiêu khi vùng vẽ đạt 2560×1440, màn hình 60 Hz, thu phóng 100% và có đủ thông tin máy.
+                </li>
+                <li>
+                  Trong lúc đo, không chạm chuột, phím hay tay lái; Esc để hủy.
+                </li>
+              </ul>
+
+              ${renderHardwareFieldset(false)}
+
+              <button class="btn btn-outline-purple btn-block" type="button" data-action="prepare-benchmark">
+                Tải và chuẩn bị: ${vShort} · góc nhìn người lái
+              </button>
+
+              <button class="btn btn-secondary btn-block" type="button" data-action="back-menu">
+                Quay lại
+              </button>
+            </div>
+          </section>
+        `;
+      }
+
+      /* ------------------------------------------------------------------------
+         2. SCREEN VARIANT 2: BENCHMARK START ("Khóa con trỏ và bắt đầu đo")
+         ------------------------------------------------------------------------ */
+      else if (state.view === "bench-start") {
+        const liveHudHtml = state.benchRunning
+          ? `
+            <div class="live-bench-hud">
+              <div class="live-bench-header">
+                <span class="live-pulse-badge">
+                  <span class="live-dot"></span>
+                  Tình huống 1 / 4 · Khởi động 10s (Đo 60s) · Nhấn Esc để hủy
+                </span>
+                <button class="btn btn-danger-outline" style="padding: 6px 12px; font-size: 12.5px;" type="button" data-action="stop-live-bench">
+                  Hủy đo (Esc)
+                </button>
+              </div>
+              <div class="hud-progress-track">
+                <div class="hud-progress-runner"></div>
+              </div>
+            </div>
+          `
+          : "";
+
+        stageWrapper.innerHTML = `
+          <div class="benchmark-start-grid">
+            <!-- Left 3D Viewport Stage with Floating Pointer-Lock Prompt -->
+            <div class="sim-viewport-stage">
+              <div class="pointer-lock-banner">
+                <span class="pointer-lock-text">
+                  Đã tải xong. Nhấn "Khóa con trỏ và bắt đầu đo" rồi giữ yên chuột và phím.
+                </span>
+                <button class="btn-cancel-sm" type="button" data-action="cancel-bench-start">Hủy</button>
+              </div>
+
+              <!-- Subtle 3D Parking Lot Wireframe Backdrop -->
+              <svg viewBox="0 0 560 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 100%; max-width: 520px; margin: auto; opacity: 0.72;">
+                <line x1="20" y1="115" x2="540" y2="115" stroke="#a855f7" stroke-opacity="0.3"/>
+                <line x1="160" y1="115" x2="40" y2="300" stroke="#ffffff" stroke-opacity="0.09"/>
+                <line x1="240" y1="115" x2="195" y2="300" stroke="#ffffff" stroke-opacity="0.09"/>
+                <line x1="320" y1="115" x2="365" y2="300" stroke="#ffffff" stroke-opacity="0.09"/>
+                <line x1="400" y1="115" x2="520" y2="300" stroke="#ffffff" stroke-opacity="0.09"/>
+                <polygon points="215,215 245,140 315,140 345,215" fill="#9333ea" fill-opacity="0.16" stroke="#c084fc" stroke-width="1.6"/>
+                <text x="280" y="96" text-anchor="middle" fill="#c084fc" font-family="monospace" font-size="11" font-weight="700">
+                  3D SCENE READY · ${vShort.toUpperCase()} DRIVER VIEW
+                </text>
+              </svg>
+
+              ${liveHudHtml}
+            </div>
+
+            <!-- Right Benchmark Drawer -->
+            <section class="hud-panel" aria-label="Bảng chuẩn bị đo hiệu năng">
+              <header class="hud-topbar">
+                <div class="brand-lockup">
+                  <span class="brand-diamond" aria-hidden="true"></span>
+                  <span>Park-Core</span>
+                </div>
+                <span class="hud-telemetry-tag">SẴN SÀNG ĐO</span>
+              </header>
+
+              <div class="benchmark-body">
+                ${renderHardwareFieldset(true)}
+
+                <div class="bench-split-actions">
+                  <button class="btn btn-secondary" type="button" disabled>
+                    Tải và chuẩn bị: ${vShort} · góc nhìn người lái
+                  </button>
+                  <button class="btn btn-outline-purple" type="button" data-action="start-pointer-lock">
+                    Khóa con trỏ và bắt đầu đo
+                  </button>
+                </div>
+
+                <button class="btn btn-secondary btn-block" type="button" data-action="back-menu">
+                  Quay lại
+                </button>
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      /* ------------------------------------------------------------------------
+         3. SCREEN VARIANT 3: SESSION LOADING POPUP
+         ------------------------------------------------------------------------ */
+      else if (state.view === "loading") {
+        const statusText =
+          state.loadingType === "test-drive"
+            ? "Đang chuẩn bị môi trường lái thử..."
+            : "Đang chuẩn bị môi trường bài học...";
+
+        stageWrapper.innerHTML = `
+          <section class="hud-panel compact-modal-shell" role="status" aria-live="polite">
+            <div class="compact-modal-body">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                <h1 class="compact-brand-title">
+                  <span class="brand-diamond" aria-hidden="true"></span>
+                  <span>Park-Core</span>
+                </h1>
+                <span class="hud-telemetry-tag">LOADING // 3D ENGINE</span>
+              </div>
+
+              <p class="compact-status-text">${statusText}</p>
+
+              <div class="hud-progress-track" aria-label="Tiến trình tải môi trường 3D">
+                <div class="hud-progress-runner"></div>
+              </div>
+
+              <button class="btn btn-primary btn-block" type="button" data-action="back-menu">
+                Quay lại menu
+              </button>
+
+              <div class="proto-sim-helpers">
+                <span>Kiểm thử luồng chuyển cảnh:</span>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button class="helper-link-btn" type="button" data-action="toggle-loading-copy">
+                    Đổi nhãn (${state.loadingType === "test-drive" ? "Lái thử" : "Bài học"})
+                  </button>
+                  <button class="helper-link-btn" type="button" data-action="sim-load-success">
+                    Tải xong → Vào bài học
+                  </button>
+                  <button class="helper-link-btn" type="button" data-action="sim-load-error">
+                    Mô phỏng lỗi
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      /* ------------------------------------------------------------------------
+         4. SCREEN VARIANT 4: SESSION ERROR POPUP
+         ------------------------------------------------------------------------ */
+      else if (state.view === "error") {
+        stageWrapper.innerHTML = `
+          <section class="hud-panel compact-modal-shell error-alert-panel" role="alertdialog" aria-labelledby="errorTitle">
+            <div class="compact-modal-body">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <h1 class="compact-brand-title" id="errorTitle">
+                  <span class="brand-diamond" style="background: var(--semantic-rose); box-shadow: 0 0 12px var(--semantic-rose);" aria-hidden="true"></span>
+                  <span>Park-Core</span>
+                </h1>
+                <span class="hud-telemetry-tag" style="color: #fda4af; border-color: var(--semantic-rose-border); background: var(--semantic-rose-bg);">
+                  ERR // WEBGL INIT
+                </span>
+              </div>
+
+              <div class="error-box">
+                <span style="font-size: 18px; line-height: 1.2;">⚠</span>
+                <span>Đã xảy ra lỗi khi chạy bản xem thử. Hãy thử lại hoặc tải lại trang.</span>
+              </div>
+
+              <button class="btn btn-primary btn-block" type="button" data-action="retry-session">
+                Thử lại
+              </button>
+
+              <button class="btn btn-secondary btn-block" type="button" data-action="back-menu">
+                Quay lại menu
+              </button>
+            </div>
+          </section>
+        `;
+      }
+
+      /* ------------------------------------------------------------------------
+         5. SCREEN VARIANT 5: LESSON BRIEFING POPUPS (LESSONS 1 TO 5)
+         ------------------------------------------------------------------------ */
+      else if (state.view === "briefing") {
+        const lesson = lessonsData[state.lesson] || lessonsData[1];
+
+        stageWrapper.innerHTML = `
+          <section class="hud-panel briefing-shell" aria-labelledby="briefingHeading">
+            <header class="hud-topbar">
+              <div class="brand-lockup">
+                <span class="brand-diamond" aria-hidden="true"></span>
+                <span>Park-Core</span>
+              </div>
+              <span class="hud-telemetry-tag">${lesson.code}</span>
+            </header>
+
+            <!-- Lesson 1–5 Quick Inspector Bar -->
+            <div class="lesson-selector-bar" role="tablist" aria-label="Chọn bài học để xem trước">
+              ${[1, 2, 3, 4, 5]
+                .map(
+                  (num) => `
+                  <button
+                    class="lesson-pill ${state.lesson === num ? "active" : ""}"
+                    type="button"
+                    role="tab"
+                    aria-selected="${state.lesson === num}"
+                    data-lesson="${num}"
+                  >
+                    Bài 0${num}
+                  </button>
+                `
+                )
+                .join("")}
+            </div>
+
+            <div class="briefing-body">
+              <h1 class="briefing-title" id="briefingHeading">${lesson.title}</h1>
+
+              <div class="briefing-diagram-box">
+                ${getLessonIllustrationSVG(lesson.id, state.vehicle)}
+              </div>
+
+              <p class="briefing-desc">${lesson.description}</p>
+
+              <div class="briefing-meta-row">
+                <span class="vehicle-spec-badge">
+                  <span>🚘</span>
+                  <span>${vFull}</span>
+                </span>
+              </div>
+
+              <p class="readiness-note">
+                Đọc hướng dẫn và xác nhận sẵn sàng trước khi xe có thể di chuyển.
+              </p>
+
+              <div class="first-objective-card">
+                <h2 class="first-objective-heading">
+                  <span style="color: var(--purple-300);">◎</span>
+                  <span>Mục tiêu đầu tiên</span>
+                </h2>
+                <p class="first-objective-text">${lesson.firstObjective}</p>
+              </div>
+
+              <div class="briefing-actions">
+                <button class="btn btn-primary btn-block" type="button" data-action="begin-driving">
+                  Bắt đầu lái
+                </button>
+                <button class="btn btn-secondary btn-block" type="button" data-action="back-menu">
+                  Quay lại menu
+                </button>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+    }
+
+    /* ==========================================================================
+       EVENT DELEGATION
+       ========================================================================== */
+    protoTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        state.view = tab.dataset.view;
+        state.benchRunning = false;
+        render();
+      });
+    });
+
+    vehicleBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.vehicle = btn.dataset.vehicle;
+        render();
+      });
+    });
+
+    stageWrapper.addEventListener("input", (e) => {
+      const hwKey = e.target.dataset.hw;
+      if (hwKey) {
+        state.hwInfo[hwKey] = e.target.value;
+      }
+    });
+
+    stageWrapper.addEventListener("change", (e) => {
+      if (e.target.id === "zoomConfirmCheckbox") {
+        state.zoomConfirmed = e.target.checked;
+      }
+    });
+
+    stageWrapper.addEventListener("click", (e) => {
+      const lessonBtn = e.target.closest("[data-lesson]");
+      if (lessonBtn) {
+        state.lesson = Number(lessonBtn.dataset.lesson);
+        render();
+        return;
+      }
+
+      const actionEl = e.target.closest("[data-action]");
+      if (!actionEl) return;
+
+      const action = actionEl.dataset.action;
+
+      if (action === "prepare-benchmark") {
+        state.zoomConfirmed = true;
+        state.view = "bench-start";
+        state.benchRunning = false;
+        render();
+        showToast("Đã tải kịch bản đo hiệu năng. Sẵn sàng khóa con trỏ.");
+      } else if (action === "cancel-bench-start") {
+        state.view = "bench-settings";
+        state.benchRunning = false;
+        render();
+      } else if (action === "start-pointer-lock") {
+        state.benchRunning = true;
+        render();
+        showToast("Đã khóa con trỏ — Bắt đầu chạy 4 tình huống đo hiệu năng.");
+      } else if (action === "stop-live-bench") {
+        state.benchRunning = false;
+        render();
+        showToast("Đã hủy lượt đo hiệu năng.");
+      } else if (action === "toggle-loading-copy") {
+        state.loadingType = state.loadingType === "test-drive" ? "lesson" : "test-drive";
+        render();
+      } else if (action === "sim-load-success") {
+        state.view = "briefing";
+        render();
+        showToast("Tải môi trường 3D hoàn tất → Mở bảng chuẩn bị bài học.");
+      } else if (action === "sim-load-error") {
+        state.view = "error";
+        render();
+      } else if (action === "retry-session") {
+        state.view = "loading";
+        render();
+        showToast("Đang thử khởi tạo lại phiên 3D...");
+        setTimeout(() => {
+          if (state.view === "loading") {
+            state.view = "briefing";
+            render();
+            showToast("Khởi tạo thành công → Chuyển vào chuẩn bị bài học.");
+          }
+        }, 1200);
+      } else if (action === "begin-driving") {
+        const lesson = lessonsData[state.lesson];
+        showToast(`Bắt đầu lái: ${lesson.title} (${vehicleLabels[state.vehicle].full})`);
+      } else if (action === "back-menu") {
+        showToast("Quay lại Menu chính (Batch 02)");
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.view === "bench-start" && state.benchRunning) {
+        state.benchRunning = false;
+        render();
+        showToast("Đã nhấn Esc — Dừng đo hiệu năng.");
+      }
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>

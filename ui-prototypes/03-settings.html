@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Park-Core — Batch 03: Lịch sử, Trợ giúp &amp; Cài đặt (UI/UX Prototype)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#07050C',
+              900: '#0B0912',
+              850: '#100D1A',
+              800: '#13101E',
+              700: '#1B162B',
+              600: '#251E3B',
+            },
+            accent: {
+              300: '#D8B4FE',
+              400: '#C084FC',
+              500: '#A855F7',
+              600: '#8B5CF6',
+              700: '#7C3AED',
+              800: '#6D28D9',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #07050c;
+      color: #f4f2f8;
+      overflow-x: hidden;
+    }
+
+    /* 3D Simulator Perspective Floor Grid */
+    .sim-perspective-floor {
+      background-image:
+        linear-gradient(to right, rgba(139, 92, 246, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(139, 92, 246, 0.14) 1px, transparent 1px);
+      background-size: 56px 56px;
+      transform: perspective(680px) rotateX(62deg) scale(1.75);
+      transform-origin: center 75%;
+      mask-image: radial-gradient(ellipse 68% 58% at 50% 52%, #000 18%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 68% 58% at 50% 52%, #000 18%, transparent 80%);
+    }
+
+    /* Tactile Primary Game Button */
+    .btn-game-primary {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
+      box-shadow:
+        0 0 0 1px rgba(192, 132, 252, 0.48),
+        0 10px 26px -6px rgba(124, 58, 237, 0.62),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn-game-primary::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 70%;
+      height: 100%;
+      background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .btn-game-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      box-shadow:
+        0 0 0 1px rgba(216, 180, 254, 0.72),
+        0 14px 32px -4px rgba(139, 92, 246, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    }
+
+    .btn-game-primary:hover::after {
+      left: 140%;
+    }
+
+    .btn-game-primary:active {
+      transform: translateY(1px) scale(0.985);
+    }
+
+    /* Secondary Tactical HUD Button */
+    .btn-hud-secondary {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .btn-hud-secondary:hover {
+      background: rgba(139, 92, 246, 0.14);
+      border-color: rgba(168, 85, 247, 0.48);
+      color: #ffffff;
+    }
+
+    .btn-hud-secondary:active {
+      transform: translateY(1px);
+    }
+
+    /* Inline Keycap Chip */
+    .kbd-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 23px;
+      padding: 0 7px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #e9d5ff;
+      background: rgba(139, 92, 246, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.48);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      vertical-align: middle;
+      line-height: 1;
+    }
+
+    /* Custom Game HUD Range Slider */
+    input[type='range'].hud-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 9999px;
+      background: #231d36;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type='range'].hud-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #f5d0fe 0%, #a855f7 55%, #7c3aed 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.85);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    input[type='range'].hud-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+      box-shadow: 0 0 16px rgba(192, 132, 252, 1);
+    }
+
+    input[type='range'].hud-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #a855f7;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.85);
+      cursor: pointer;
+    }
+
+    /* Custom Game HUD Select Dropdown */
+    select.hud-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-color: #120e1e;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23C084FC' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 16px;
+      padding-right: 38px;
+    }
+
+    select.hud-select:focus {
+      outline: none;
+      border-color: #a855f7;
+      box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.22);
+    }
+
+    /* Stage Enter Animation */
+    @keyframes viewFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-view {
+      animation: viewFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Subtle Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0912;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2c2345;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative selection:bg-accent-600/40 selection:text-white">
+
+  <!-- ==================== 3D SIMULATOR AMBIENT BACKGROUND ==================== -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
+    <div
+      class="absolute inset-0"
+      style="
+        background:
+          radial-gradient(circle at 20% 24%, rgba(124, 58, 237, 0.16), transparent 46%),
+          radial-gradient(circle at 82% 78%, rgba(168, 85, 247, 0.11), transparent 48%),
+          linear-gradient(180deg, #090710 0%, #0d0a16 55%, #07050c 100%);
+      "
+    ></div>
+    <div class="sim-perspective-floor absolute inset-0 opacity-60"></div>
+
+    <!-- Subtle In-Game Quick-Settings HUD Preview in Background -->
+    <div class="hidden xl:flex items-center gap-2 fixed top-4 right-5 opacity-40 backdrop-blur-md bg-obsidian-800/70 border border-white/10 rounded-xl px-3 py-2 text-[11px] font-mono text-zinc-300">
+      <span class="text-[10px] uppercase tracking-wider text-accent-400 mr-1">HUD · NHANH</span>
+      <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10">Góc nhìn [F]</span>
+      <span class="px-2 py-1 rounded-lg bg-accent-600/25 border border-accent-500/40 text-accent-200">Quỹ đạo: BẬT</span>
+      <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10">Âm lượng 80%</span>
+    </div>
+  </div>
+
+  <!-- ==================== PROTOTYPE VARIANT SWITCHER TOOLBAR ==================== -->
+  <div class="relative z-30 px-3 pt-3 sm:px-5 sm:pt-4 flex flex-wrap items-center justify-between gap-2">
+    <div class="inline-flex flex-wrap items-center gap-1.5 bg-obsidian-900/92 backdrop-blur-md border border-accent-500/35 rounded-xl p-1.5 shadow-2xl shadow-black/60">
+      <span class="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-accent-400 font-semibold flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent-400 animate-ping"></span>
+        BATCH 03 · POPUPS
+      </span>
+      <div class="h-4 w-px bg-white/10"></div>
+      <button type="button" data-nav="history-list" class="variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer">
+        1. Lịch sử lượt lái
+      </button>
+      <button type="button" data-nav="history-detail" class="variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer">
+        2. Chi tiết lượt lái
+      </button>
+      <button type="button" data-nav="help" class="variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer">
+        3. Trợ giúp
+      </button>
+      <button type="button" data-nav="settings-view" class="variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer">
+        4. Cài đặt · Góc nhìn
+      </button>
+      <button type="button" data-nav="settings-audio" class="variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer">
+        5. Cài đặt · Âm thanh
+      </button>
+      <button type="button" data-nav="settings-controls" class="variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer">
+        6. Cài đặt · Điều khiển
+      </button>
+    </div>
+
+    <div class="hidden md:flex items-center gap-2 text-[11px] font-mono text-zinc-400 bg-obsidian-900/75 border border-white/10 rounded-lg px-2.5 py-1">
+      <span>Phím tắt:</span>
+      <kbd class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-200">1–6</kbd>
+      <span>đổi màn hình</span>
+    </div>
+  </div>
+
+  <!-- ==================== SHARED GAME HUD MODAL SHELL ==================== -->
+  <main class="relative z-20 flex-1 flex items-center justify-center p-3 sm:p-6">
+    <section
+      id="hud-modal-shell"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-section-title"
+      class="relative w-full max-w-[780px] rounded-2xl border border-white/12 shadow-[0_28px_90px_-15px_rgba(0,0,0,0.88),0_0_55px_-14px_rgba(139,92,246,0.24)] overflow-hidden transition-all duration-300"
+      style="background: linear-gradient(165deg, #161221 0%, #110d1b 55%, #0d0a13 100%);"
+    >
+      <!-- Purple Corner Telemetry Reticles -->
+      <span class="pointer-events-none absolute top-0 left-0 w-3.5 h-3.5 border-t-2 border-l-2 border-accent-400 rounded-tl-2xl z-20"></span>
+      <span class="pointer-events-none absolute top-0 right-0 w-3.5 h-3.5 border-t-2 border-r-2 border-accent-400 rounded-tr-2xl z-20"></span>
+      <span class="pointer-events-none absolute bottom-0 left-0 w-3.5 h-3.5 border-b-2 border-l-2 border-accent-400/65 rounded-bl-2xl z-20"></span>
+      <span class="pointer-events-none absolute bottom-0 right-0 w-3.5 h-3.5 border-b-2 border-r-2 border-accent-400/65 rounded-br-2xl z-20"></span>
+
+      <!-- Top Ambient Purple Hairline -->
+      <div class="h-[2px] w-full bg-gradient-to-r from-transparent via-accent-500/85 to-transparent"></div>
+
+      <!-- Top Modal Header Bar -->
+      <header class="flex items-center justify-between px-5 sm:px-7 py-3.5 border-b border-white/[0.08] bg-obsidian-900/55">
+        <div class="flex items-center gap-3">
+          <!-- Diamond Purple Brand Emblem -->
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-accent-500/25 to-accent-800/35 border border-accent-400/45 flex items-center justify-center shadow-[0_0_16px_rgba(139,92,246,0.32)]">
+            <span class="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-accent-400 shadow-[0_0_10px_#c084fc]"></span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-display font-extrabold tracking-wider text-base text-white">
+              Park-Core
+            </span>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 font-mono text-[10px] font-medium text-zinc-400">
+              SIMULATOR
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span
+            id="modal-context-badge"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent-500/12 border border-accent-500/35 font-mono text-xs font-semibold text-accent-300"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-accent-400"></span>
+            <span id="modal-context-text">Lịch sử lượt lái</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Dynamic Modal Viewport Content -->
+      <div id="modal-viewport" class="p-5 sm:p-7 max-h-[82vh] overflow-y-auto animate-view">
+        <!-- Injected dynamically via JS -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== INLINE CONFIRMATION OVERLAY (FOR RESET HISTORY) ==================== -->
+  <div
+    id="confirm-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirm-title"
+    class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-md rounded-2xl bg-obsidian-800 border border-accent-500/40 p-6 shadow-2xl">
+      <div class="flex items-center gap-2.5 text-amber-300 font-mono text-xs font-bold uppercase tracking-wider mb-2">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span>XÁC NHẬN THAO TÁC</span>
+      </div>
+      <h2 id="confirm-title" class="font-display font-bold text-xl text-white mb-2">
+        Đặt lại toàn bộ lịch sử lượt lái?
+      </h2>
+      <p class="text-sm text-zinc-300 leading-relaxed mb-5">
+        Tất cả bản ghi luyện tập được lưu trên thiết bị này sẽ bị xóa khỏi danh sách hiển thị.
+      </p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button
+          type="button"
+          id="btn-confirm-cancel"
+          class="btn-hud-secondary px-4 py-2.5 rounded-xl text-sm font-semibold text-zinc-200 cursor-pointer"
+        >
+          Hủy bỏ
+        </button>
+        <button
+          type="button"
+          id="btn-confirm-accept"
+          class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-400/50 text-sm font-bold text-white shadow-lg shadow-rose-950/50 transition-all cursor-pointer"
+        >
+          Xác nhận đặt lại
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IN-APP TOAST NOTIFICATION (NO ALERT()) ==================== -->
+  <div
+    id="hud-toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300"
+  >
+    <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-obsidian-800/95 backdrop-blur-xl border border-accent-500/45 shadow-[0_12px_35px_rgba(0,0,0,0.8)] text-sm text-white">
+      <span class="w-2 h-2 rounded-full bg-accent-400 shrink-0"></span>
+      <span id="hud-toast-text" class="font-medium">Đã lưu thiết lập.</span>
+    </div>
+  </div>
+
+  <!-- ==================== INTERACTIVE PROTOTYPE LOGIC ==================== -->
+  <script>
+    (function () {
+      /* ==========================================================================
+         MOCK DATA & APPLICATION STATE
+         ========================================================================== */
+      const INITIAL_RUNS = [
+        {
+          id: 'run-1',
+          timestamp: '18:53 30/11/26',
+          lesson: 'Giai đoạn 2 — Garage: lùi vào ô',
+          vehicle: 'CUV (xe gầm cao)',
+          passed: true,
+          statusLabel: 'Đạt',
+          summaryNote: 'Bạn đã hoàn thành mục tiêu của lượt lái này.',
+          metrics: {
+            duration: '43.5 giây',
+            closestDistance: '0.60 m',
+            maxSpeed: '12.9 km/h',
+            directionChanges: '0',
+            curbHits: '0',
+            nearMiss: '1 (người đi bộ)',
+            confirmedSteps: 'Không ghi nhận',
+            assistUsed: 'Quỹ đạo',
+          },
+          observations: [
+            {
+              attempt: 'Lùi xe lần 1',
+              checks: [
+                { label: 'Gương chiếu hậu trong', ok: false },
+                { label: 'Gương trái', ok: false },
+                { label: 'Gương phải', ok: false },
+                { label: 'Nhìn kính sau', ok: false },
+              ],
+            },
+            {
+              attempt: 'Lùi xe lần 2',
+              checks: [
+                { label: 'Gương chiếu hậu trong', ok: false },
+                { label: 'Gương trái', ok: true },
+                { label: 'Gương phải', ok: true },
+                { label: 'Nhìn kính sau', ok: false },
+              ],
+            },
+            {
+              attempt: 'Lùi xe lần 3',
+              checks: [
+                { label: 'Gương chiếu hậu trong', ok: false },
+                { label: 'Gương trái', ok: true },
+                { label: 'Gương phải', ok: false },
+                { label: 'Nhìn kính sau', ok: false },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'run-2',
+          timestamp: '18:52 30/11/26',
+          lesson: 'Giai đoạn 2 — Garage: lùi vào ô',
+          vehicle: 'CUV (xe gầm cao)',
+          passed: false,
+          statusLabel: 'Chưa đạt',
+          summaryNote: 'Lượt lái kết thúc trước khi hoàn tất đầy đủ điều kiện đỗ xe.',
+          metrics: {
+            duration: '31.2 giây',
+            closestDistance: '0.28 m',
+            maxSpeed: '14.4 km/h',
+            directionChanges: '2',
+            curbHits: '1',
+            nearMiss: '0',
+            confirmedSteps: 'Không ghi nhận',
+            assistUsed: 'Quỹ đạo',
+          },
+          observations: [
+            {
+              attempt: 'Lùi xe lần 1',
+              checks: [
+                { label: 'Gương chiếu hậu trong', ok: false },
+                { label: 'Gương trái', ok: true },
+                { label: 'Gương phải', ok: false },
+                { label: 'Nhìn kính sau', ok: false },
+              ],
+            },
+            {
+              attempt: 'Lùi xe lần 2',
+              checks: [
+                { label: 'Gương chiếu hậu trong', ok: false },
+                { label: 'Gương trái', ok: false },
+                { label: 'Gương phải', ok: false },
+                { label: 'Nhìn kính sau', ok: false },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'run-3',
+          timestamp: '18:43 30/11/26',
+          lesson: 'Giai đoạn 3 — Lề đường: đỗ song song',
+          vehicle: 'Sedan (xe 4 chỗ)',
+          passed: false,
+          statusLabel: 'Chưa đạt',
+          summaryNote: 'Xe chưa nằm gọn trong giới hạn ô đỗ song song sát lề.',
+          metrics: {
+            duration: '58.0 giây',
+            closestDistance: '0.19 m',
+            maxSpeed: '11.5 km/h',
+            directionChanges: '3',
+            curbHits: '1',
+            nearMiss: '0',
+            confirmedSteps: 'Vị trí khởi đầu',
+            assistUsed: 'Quỹ đạo',
+          },
+          observations: [
+            {
+              attempt: 'Lùi xe lần 1',
+              checks: [
+                { label: 'Gương chiếu hậu trong', ok: true },
+                { label: 'Gương trái', ok: false },
+                { label: 'Gương phải', ok: true },
+                { label: 'Nhìn kính sau', ok: false },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'run-4',
+          timestamp: '18:42 30/11/26',
+          lesson: 'Giai đoạn 3 — Lề đường: đỗ song song',
+          vehicle: 'Sedan (xe 4 chỗ)',
+          passed: false,
+          statusLabel: 'Chưa đạt',
+          summaryNote: 'Lượt lái tạm dừng khi đang điều chỉnh góc lùi vào lề.',
+          metrics: {
+            duration: '24.8 giây',
+            closestDistance: '0.45 m',
+            maxSpeed: '10.2 km/h',
+            directionChanges: '1',
+            curbHits: '0',
+            nearMiss: '0',
+            confirmedSteps: 'Không ghi nhận',
+            assistUsed: 'Không dùng',
+          },
+          observations: [
+            {
+              attempt: 'Lùi xe lần 1',
+              checks: [
+                { label: 'Gương chiếu hậu trong', ok: false },
+                { label: 'Gương trái', ok: false },
+                { label: 'Gương phải', ok: false },
+                { label: 'Nhìn kính sau', ok: false },
+              ],
+            },
+          ],
+        },
+      ];
+
+      const HARDWARE_PROFILES = [
+        'Xbox Wireless Controller (Series X)',
+        '8BitDo Ultimate 2C Wireless',
+        'Logitech G29',
+        'Logitech G920',
+        'Logitech G923',
+        'Thrustmaster T300 RS GT',
+      ];
+
+      const state = {
+        activeView: 'history-list', // 'history-list' | 'history-detail' | 'help' | 'settings-view' | 'settings-audio' | 'settings-controls'
+        runs: JSON.parse(JSON.stringify(INITIAL_RUNS)),
+        selectedRunId: 'run-1',
+        detailExpanded: true,
+        // Settings — Góc nhìn
+        viewSettings: {
+          cameraMode: 'Trong xe',
+          topDownCamera: false,
+          trajectoryAssist: true,
+          verticalPitch: 0,
+          seatForeAft: 0,
+          seatHeight: 0,
+          graphicsQuality: 'Ưu tiên chất lượng',
+          renderScale: '100%',
+          fpsLimit: 'Theo tần số màn hình',
+          antiAliasing: true,
+          mirrorQuality: 'Cao',
+          topDownQuality: 'Cao',
+        },
+        // Settings — Âm thanh
+        audioSettings: {
+          masterVolume: 75,
+          muteAll: false,
+          drivingVolume: 80,
+          controllerVibration: true,
+          vibrationIntensity: 85,
+        },
+        // Settings — Điều khiển (reused from Main Menu)
+        controlSettings: {
+          inputSource: 'Bàn phím', // 'Bàn phím' | 'Tay lái / gamepad'
+          selectedProfile: '',
+          showFullControls: false,
+        },
+      };
+
+      /* ==========================================================================
+         DOM REFS & HELPERS
+         ========================================================================== */
+      const modalViewport = document.getElementById('modal-viewport');
+      const modalContextText = document.getElementById('modal-context-text');
+      const confirmModal = document.getElementById('confirm-modal');
+      const hudToast = document.getElementById('hud-toast');
+      const hudToastText = document.getElementById('hud-toast-text');
+
+      let toastTimeout = null;
+      function showToast(msg) {
+        hudToastText.textContent = msg;
+        hudToast.classList.remove('opacity-0', 'translate-y-3');
+        hudToast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          hudToast.classList.remove('opacity-100', 'translate-y-0');
+          hudToast.classList.add('opacity-0', 'translate-y-3');
+        }, 2800);
+      }
+
+      function renderToggleSwitch(id, checked, label, subtitle = '') {
+        return `
+          <label for="${id}" class="flex items-center justify-between gap-4 py-3 px-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07] hover:border-accent-500/35 transition-colors cursor-pointer select-none">
+            <div>
+              <div class="text-sm font-medium text-zinc-100">${label}</div>
+              ${subtitle ? `<div class="text-xs text-zinc-400 mt-0.5">${subtitle}</div>` : ''}
+            </div>
+            <div class="relative inline-flex items-center shrink-0">
+              <input type="checkbox" id="${id}" class="sr-only peer" ${checked ? 'checked' : ''} />
+              <div class="w-11 h-6 rounded-full bg-obsidian-700 border border-white/15 peer-checked:bg-accent-600 peer-checked:border-accent-400 transition-all shadow-inner"></div>
+              <div class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-zinc-300 peer-checked:bg-white peer-checked:translate-x-5 transition-transform shadow"></div>
+            </div>
+          </label>
+        `;
+      }
+
+      function renderSelectRow(id, label, options, currentValue) {
+        const optsHtml = options
+          .map(
+            (opt) =>
+              `<option value="${opt}" ${opt === currentValue ? 'selected' : ''}>${opt}</option>`
+          )
+          .join('');
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-2.5 px-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07]">
+            <label for="${id}" class="text-sm font-medium text-zinc-100">${label}</label>
+            <select
+              id="${id}"
+              class="hud-select w-full sm:w-[235px] rounded-xl border border-white/15 px-3.5 py-2 text-sm font-medium text-white transition-all cursor-pointer"
+            >
+              ${optsHtml}
+            </select>
+          </div>
+        `;
+      }
+
+      function sliderFillStyle(value, min, max) {
+        const pct = ((value - min) / (max - min)) * 100;
+        return `background: linear-gradient(90deg, #9333EA 0%, #A855F7 ${pct}%, #231D36 ${pct}%, #231D36 100%);`;
+      }
+
+      function renderSettingsTabs(activeTab) {
+        const tabs = [
+          { key: 'settings-view', label: 'Góc nhìn' },
+          { key: 'settings-audio', label: 'Âm thanh' },
+          { key: 'settings-controls', label: 'Điều khiển' },
+        ];
+        return `
+          <div class="inline-flex p-1 rounded-xl bg-obsidian-950/90 border border-white/12 gap-1 mb-5" role="tablist" aria-label="Danh mục cài đặt">
+            ${tabs
+              .map((t) => {
+                const isActive = t.key === activeTab;
+                return `
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="${isActive}"
+                    data-nav="${t.key}"
+                    class="px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-gradient-to-r from-accent-600 to-accent-500 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
+                        : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+                    }"
+                  >
+                    ${t.label}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+      }
+
+      /* ==========================================================================
+         VIEW 1: LỊCH SỬ LƯỢT LÁI (HISTORY LIST)
+         ========================================================================== */
+      function renderHistoryList() {
+        modalContextText.textContent = 'Lịch sử lượt lái';
+        const total = state.runs.length;
+
+        const cardsHtml =
+          total === 0
+            ? `
+              <div class="p-8 rounded-2xl bg-obsidian-900/70 border border-dashed border-white/15 text-center my-4">
+                <div class="font-mono text-xs text-accent-400 uppercase tracking-wider mb-1">TRỐNG DỮ LIỆU</div>
+                <p class="text-sm text-zinc-300 mb-4">Chưa có lượt lái nào được ghi nhận trên thiết bị này.</p>
+                <button
+                  type="button"
+                  id="btn-restore-history"
+                  class="px-4 py-2 rounded-xl bg-accent-600/25 hover:bg-accent-600/40 border border-accent-400/45 text-xs font-semibold text-accent-200 transition-colors cursor-pointer"
+                >
+                  Khôi phục 4 lượt lái mẫu
+                </button>
+              </div>
+            `
+            : `<div class="space-y-2.5 my-4">
+                ${state.runs
+                  .map((run) => {
+                    const badgeClass = run.passed
+                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                      : 'bg-rose-500/12 border-rose-400/35 text-rose-300';
+                    const dotClass = run.passed ? 'bg-emerald-400' : 'bg-rose-400';
+                    return `
+                      <button
+                        type="button"
+                        data-open-run="${run.id}"
+                        class="w-full text-left group p-4 rounded-xl bg-obsidian-900/80 hover:bg-obsidian-700/65 border border-accent-500/30 hover:border-accent-400 transition-all shadow-sm hover:shadow-[0_0_24px_-6px_rgba(168,85,247,0.45)] cursor-pointer"
+                      >
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                          <span class="font-mono text-xs text-zinc-400 group-hover:text-zinc-300">${run.timestamp}</span>
+                          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-mono text-[11px] font-semibold ${badgeClass}">
+                            <span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>
+                            ${run.statusLabel}
+                          </span>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                          <div>
+                            <div class="font-display font-bold text-base text-white group-hover:text-accent-200 transition-colors">
+                              ${run.lesson}
+                            </div>
+                            <div class="text-xs sm:text-[13px] text-zinc-300 mt-1">
+                              ${run.vehicle} — <span class="${run.passed ? 'text-emerald-300 font-semibold' : 'text-zinc-300'}">${run.statusLabel}</span>
+                            </div>
+                          </div>
+                          <span class="text-zinc-500 group-hover:text-accent-300 group-hover:translate-x-0.5 transition-all font-mono text-sm shrink-0">
+                            Chi tiết →
+                          </span>
+                        </div>
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>`;
+
+        return `
+          <div>
+            <h1 id="modal-section-title" class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight">
+              Lịch sử lượt lái
+            </h1>
+            <p class="text-sm text-zinc-400 mt-1">Lịch sử được lưu trên thiết bị này.</p>
+
+            ${cardsHtml}
+
+            <div class="flex items-center justify-between text-xs font-mono text-zinc-400 mb-4 px-0.5">
+              <span>Số lượt đang hiển thị: <strong class="text-white">${total} / ${total}</strong></span>
+              ${total > 0 ? '<span class="text-accent-300/80">Chọn một lượt để xem thông số chi tiết</span>' : ''}
+            </div>
+
+            <div class="space-y-2.5 pt-2 border-t border-white/[0.08]">
+              <button
+                type="button"
+                id="btn-reset-history"
+                ${total === 0 ? 'disabled' : ''}
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-zinc-200 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+              >
+                Đặt lại lịch sử
+              </button>
+              <button
+                type="button"
+                data-action="back-menu"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-white cursor-pointer"
+              >
+                Quay lại menu
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ==========================================================================
+         VIEW 2: CHI TIẾT LƯỢT LÁI (HISTORY RUN TELEMETRY DETAIL)
+         ========================================================================== */
+      function renderHistoryDetail() {
+        modalContextText.textContent = 'Chi tiết lượt lái';
+        const run = state.runs.find((r) => r.id === state.selectedRunId) || state.runs[0] || INITIAL_RUNS[0];
+
+        const metricRows = [
+          { label: 'Thời gian mô phỏng', value: run.metrics.duration },
+          { label: 'Khoảng cách gần nhất', value: run.metrics.closestDistance },
+          { label: 'Tốc độ cao nhất', value: run.metrics.maxSpeed },
+          { label: 'Số lần đổi hướng', value: run.metrics.directionChanges },
+          { label: 'Số lần chạm lề', value: run.metrics.curbHits },
+          { label: 'Tình huống suýt va chạm', value: run.metrics.nearMiss, warn: run.metrics.nearMiss !== '0' },
+          { label: 'Các bước đã xác nhận', value: run.metrics.confirmedSteps },
+          { label: 'Hỗ trợ đã dùng', value: run.metrics.assistUsed },
+        ];
+
+        return `
+          <div>
+            <h1 id="modal-section-title" class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight">
+              Lịch sử lượt lái
+            </h1>
+            <p class="text-sm text-zinc-400 mt-1">Lịch sử được lưu trên thiết bị này.</p>
+
+            <!-- Run Headline Summary Banner -->
+            <div class="mt-4 p-4 rounded-xl bg-obsidian-900/90 border ${
+              run.passed ? 'border-emerald-500/40' : 'border-accent-500/35'
+            }">
+              <div class="font-display font-bold text-base sm:text-lg text-white leading-snug">
+                ${run.timestamp} — ${run.lesson} — ${run.vehicle} —
+                <span class="${run.passed ? 'text-emerald-400' : 'text-rose-400'}">${run.statusLabel}</span>
+              </div>
+              <p class="text-sm text-zinc-300 mt-1.5">${run.summaryNote}</p>
+            </div>
+
+            <!-- Collapsible Telemetry Box -->
+            <div class="mt-4 rounded-2xl bg-obsidian-900/75 border border-white/12 overflow-hidden">
+              <button
+                type="button"
+                id="btn-toggle-detail-accordion"
+                aria-expanded="${state.detailExpanded}"
+                class="w-full flex items-center justify-between px-4 py-3 text-left text-xs sm:text-sm font-semibold text-accent-300 hover:bg-white/[0.03] transition-colors cursor-pointer"
+              >
+                <span class="flex items-center gap-2">
+                  <span class="text-[10px]">${state.detailExpanded ? '▼' : '▶'}</span>
+                  <span>Xem chi tiết lượt lái</span>
+                </span>
+                <span class="font-mono text-[11px] text-zinc-500">TELEMETRY LOG</span>
+              </button>
+
+              ${
+                state.detailExpanded
+                  ? `
+                <div class="px-4 pb-4 pt-1 border-t border-white/[0.06]">
+                  <!-- 8 Structured Telemetry Metrics -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                    ${metricRows
+                      .map(
+                        (m) => `
+                        <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-obsidian-950/75 border border-white/[0.06]">
+                          <span class="text-xs text-zinc-400">${m.label}</span>
+                          <span class="font-mono text-xs sm:text-[13px] font-semibold ${
+                            m.warn ? 'text-amber-300' : 'text-white'
+                          }">${m.value}</span>
+                        </div>
+                      `
+                      )
+                      .join('')}
+                  </div>
+
+                  <!-- Quan sát (Mirror & Rear Check Audit) -->
+                  <div class="mt-4 pt-3.5 border-t border-white/[0.08]">
+                    <div class="font-mono text-xs font-bold text-accent-300 uppercase tracking-wider mb-2.5">
+                      Quan sát
+                    </div>
+                    <div class="space-y-2.5">
+                      ${run.observations
+                        .map(
+                          (obs) => `
+                          <div class="p-3 rounded-xl bg-obsidian-950/70 border border-white/[0.06]">
+                            <div class="text-xs font-semibold text-zinc-200 mb-2">${obs.attempt}</div>
+                            <div class="flex flex-wrap gap-1.5">
+                              ${obs.checks
+                                .map((chk) =>
+                                  chk.ok
+                                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-[11.5px] font-medium text-emerald-300">✓ ${chk.label}</span>`
+                                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/10 text-[11.5px] text-zinc-400">✗ ${chk.label}</span>`
+                                )
+                                .join('')}
+                            </div>
+                          </div>
+                        `
+                        )
+                        .join('')}
+                    </div>
+                  </div>
+                </div>
+              `
+                  : ''
+              }
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="space-y-2.5 mt-5 pt-3 border-t border-white/[0.08]">
+              <button
+                type="button"
+                data-nav="history-list"
+                class="btn-game-primary w-full py-3 px-4 rounded-xl font-display font-bold text-sm text-white cursor-pointer"
+              >
+                Quay lại lịch sử
+              </button>
+              <button
+                type="button"
+                id="btn-reset-history"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-zinc-200 cursor-pointer"
+              >
+                Đặt lại lịch sử
+              </button>
+              <button
+                type="button"
+                data-action="back-menu"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-white cursor-pointer"
+              >
+                Quay lại menu
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ==========================================================================
+         VIEW 3: TRỢ GIÚP (HELP)
+         ========================================================================== */
+      function renderHelpView() {
+        modalContextText.textContent = 'Trợ giúp';
+        return `
+          <div>
+            <h1 id="modal-section-title" class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight mb-4">
+              Trợ giúp
+            </h1>
+
+            <!-- Formatted Control Guide Card with Styled Keycaps -->
+            <div class="p-4 sm:p-5 rounded-2xl bg-obsidian-900/85 border border-white/10 text-sm sm:text-[15px] leading-[1.85] text-zinc-200">
+              <span class="kbd-chip">W</span>: ga;
+              <span class="kbd-chip">S</span>: phanh (không phải lùi);
+              <span class="kbd-chip">A</span>/<span class="kbd-chip">D</span>: lái.
+              Giữ phanh, dùng phím mũi tên gạt cần số theo rãnh:
+              <span class="font-mono font-semibold text-white">P→D</span> là
+              <span class="kbd-chip">→</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">←</span>.
+              <span class="kbd-chip">Space</span>: phanh tay;
+              <span class="kbd-chip">Q</span>/<span class="kbd-chip">E</span>: xi-nhan;
+              <span class="kbd-chip">F</span>: xác nhận khi đã dừng hẳn;
+              <span class="kbd-chip">M</span>: chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số <span class="font-mono font-bold text-accent-300">P</span> hoặc kéo phanh tay);
+              <span class="kbd-chip">Escape</span>: tạm dừng.
+            </div>
+
+            <!-- Callout 1: Safety Warning -->
+            <div class="mt-3.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 border-l-[3px] border-l-amber-400 text-xs sm:text-[13.5px] text-amber-100 leading-relaxed">
+              Chỉ hỗ trợ quan sát; có thể bỏ sót vật cản, không xác nhận khoảng trống an toàn.
+            </div>
+
+            <!-- Callout 2: Experimental Notice -->
+            <div class="mt-2.5 p-3.5 rounded-xl bg-obsidian-950/80 border border-white/10 border-l-[3px] border-l-accent-500 text-xs sm:text-[13.5px] text-zinc-300 leading-relaxed">
+              Bài học đang ở giai đoạn thử nghiệm; chưa được xác nhận cho huấn luyện hoặc phần cứng tay lái.
+            </div>
+
+            <!-- Action Stack -->
+            <div class="space-y-2.5 mt-5 pt-3 border-t border-white/[0.08]">
+              <button
+                type="button"
+                id="btn-review-onboarding"
+                class="btn-game-primary w-full py-3 px-4 rounded-xl font-display font-bold text-sm text-white cursor-pointer"
+              >
+                Xem lại hướng dẫn
+              </button>
+              <button
+                type="button"
+                id="btn-reset-onboarding"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-zinc-200 cursor-pointer"
+              >
+                Đặt lại hướng dẫn
+              </button>
+              <button
+                type="button"
+                data-action="back-menu"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-white cursor-pointer"
+              >
+                Quay lại
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ==========================================================================
+         VIEW 4: CÀI ĐẶT — GÓC NHÌN (VIEW & GRAPHICS)
+         ========================================================================== */
+      function renderSettingsView() {
+        modalContextText.textContent = 'Cài đặt · Góc nhìn';
+        const v = state.viewSettings;
+        return `
+          <div>
+            <h1 id="modal-section-title" class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight mb-4">
+              Cài đặt
+            </h1>
+
+            ${renderSettingsTabs('settings-view')}
+
+            <!-- Group 1: Góc nhìn & Ghế lái -->
+            <div class="mb-5">
+              <div class="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-accent-300 mb-2.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent-400"></span>
+                <span>Góc nhìn &amp; Ghế lái</span>
+              </div>
+
+              <div class="space-y-2.5">
+                ${renderSelectRow('sel-camera-mode', 'Góc nhìn', ['Trong xe', 'Bám theo xe'], v.cameraMode)}
+                ${renderToggleSwitch('chk-topdown-cam', v.topDownCamera, 'Camera từ trên cao')}
+                ${renderToggleSwitch('chk-trajectory', v.trajectoryAssist, 'Ước tính quỹ đạo')}
+
+                <!-- Slider: Góc nhìn dọc -->
+                <div class="p-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07]">
+                  <div class="flex items-center justify-between text-sm mb-2">
+                    <label for="rng-vertical-pitch" class="font-medium text-zinc-100">Góc nhìn dọc</label>
+                    <span id="val-vertical-pitch" class="font-mono text-xs font-semibold text-accent-300">${v.verticalPitch > 0 ? '+' : ''}${v.verticalPitch}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    id="rng-vertical-pitch"
+                    min="-20"
+                    max="20"
+                    step="1"
+                    value="${v.verticalPitch}"
+                    style="${sliderFillStyle(v.verticalPitch, -20, 20)}"
+                    class="hud-slider"
+                  />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    id="btn-center-camera"
+                    class="btn-hud-secondary py-2.5 px-4 rounded-xl text-sm font-semibold text-zinc-100 cursor-pointer"
+                  >
+                    Đưa camera về giữa
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-reset-mirrors"
+                    class="btn-hud-secondary py-2.5 px-4 rounded-xl text-sm font-semibold text-zinc-100 cursor-pointer"
+                  >
+                    Đặt lại gương
+                  </button>
+                </div>
+
+                <!-- Slider: Ghế lái trước/sau -->
+                <div class="p-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07]">
+                  <div class="flex items-center justify-between gap-2 text-sm mb-2">
+                    <label for="rng-seat-fore-aft" class="font-medium text-zinc-100">
+                      Ghế lái trước/sau (cm, số dương là lùi về sau)
+                    </label>
+                    <span id="val-seat-fore-aft" class="font-mono text-xs font-semibold text-accent-300 shrink-0">${v.seatForeAft > 0 ? '+' : ''}${v.seatForeAft} cm</span>
+                  </div>
+                  <input
+                    type="range"
+                    id="rng-seat-fore-aft"
+                    min="-15"
+                    max="15"
+                    step="1"
+                    value="${v.seatForeAft}"
+                    style="${sliderFillStyle(v.seatForeAft, -15, 15)}"
+                    class="hud-slider"
+                  />
+                </div>
+
+                <!-- Slider: Độ cao ghế lái -->
+                <div class="p-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07]">
+                  <div class="flex items-center justify-between gap-2 text-sm mb-2">
+                    <label for="rng-seat-height" class="font-medium text-zinc-100">Độ cao ghế lái (cm)</label>
+                    <span id="val-seat-height" class="font-mono text-xs font-semibold text-accent-300 shrink-0">${v.seatHeight > 0 ? '+' : ''}${v.seatHeight} cm</span>
+                  </div>
+                  <input
+                    type="range"
+                    id="rng-seat-height"
+                    min="-10"
+                    max="10"
+                    step="1"
+                    value="${v.seatHeight}"
+                    style="${sliderFillStyle(v.seatHeight, -10, 10)}"
+                    class="hud-slider"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  id="btn-reset-seat"
+                  class="btn-hud-secondary w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-zinc-100 cursor-pointer"
+                >
+                  Đặt lại ghế lái
+                </button>
+              </div>
+            </div>
+
+            <!-- Group 2: Đồ họa & Hiệu năng -->
+            <div class="pt-4 border-t border-white/[0.08]">
+              <div class="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-accent-300 mb-2.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent-400"></span>
+                <span>Đồ họa &amp; Hiệu năng</span>
+              </div>
+
+              <div class="space-y-2.5">
+                ${renderSelectRow(
+                  'sel-graphics-quality',
+                  'Chất lượng đồ họa',
+                  ['Ưu tiên chất lượng', 'Cân bằng', 'Ưu tiên hiệu năng'],
+                  v.graphicsQuality
+                )}
+                ${renderSelectRow('sel-render-scale', 'Độ phân giải kết xuất', ['100%', '75%', '50%'], v.renderScale)}
+                ${renderSelectRow(
+                  'sel-fps-limit',
+                  'Giới hạn tốc độ khung hình',
+                  ['Theo tần số màn hình', '30FPS', '60FPS', '120FPS', '144FPS'],
+                  v.fpsLimit
+                )}
+                ${renderToggleSwitch('chk-antialiasing', v.antiAliasing, 'Khử răng cưa')}
+                ${renderSelectRow('sel-mirror-quality', 'Chất lượng gương', ['Cao', 'Thấp'], v.mirrorQuality)}
+                ${renderSelectRow('sel-topdown-quality', 'Chất lượng camera trên cao', ['Cao', 'Thấp'], v.topDownQuality)}
+
+                <button
+                  type="button"
+                  id="btn-benchmark"
+                  class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-accent-200 border-accent-500/35 cursor-pointer"
+                >
+                  Đo hiệu năng
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-3 border-t border-white/[0.08]">
+              <button
+                type="button"
+                data-action="back-menu"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-white cursor-pointer"
+              >
+                Quay lại
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ==========================================================================
+         VIEW 5: CÀI ĐẶT — ÂM THANH (AUDIO & HAPTICS)
+         ========================================================================== */
+      function renderSettingsAudio() {
+        modalContextText.textContent = 'Cài đặt · Âm thanh';
+        const a = state.audioSettings;
+        const audioDimmed = a.muteAll ? 'opacity-45 pointer-events-none' : '';
+        const vibeDimmed = !a.controllerVibration ? 'opacity-45 pointer-events-none' : '';
+
+        return `
+          <div>
+            <h1 id="modal-section-title" class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight mb-4">
+              Cài đặt
+            </h1>
+
+            ${renderSettingsTabs('settings-audio')}
+
+            <div class="space-y-3">
+              <!-- Âm lượng chung -->
+              <div class="p-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07] transition-opacity ${audioDimmed}">
+                <div class="flex items-center justify-between text-sm mb-2">
+                  <label for="rng-master-vol" class="font-medium text-zinc-100">Âm lượng chung</label>
+                  <span id="val-master-vol" class="font-mono text-xs font-semibold text-accent-300">${a.masterVolume}%</span>
+                </div>
+                <input
+                  type="range"
+                  id="rng-master-vol"
+                  min="0"
+                  max="100"
+                  value="${a.masterVolume}"
+                  style="${sliderFillStyle(a.masterVolume, 0, 100)}"
+                  class="hud-slider"
+                />
+              </div>
+
+              <!-- Tắt toàn bộ âm thanh -->
+              ${renderToggleSwitch('chk-mute-all', a.muteAll, 'Tắt toàn bộ âm thanh')}
+
+              <!-- Âm thanh lái xe -->
+              <div class="p-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07] transition-opacity ${audioDimmed}">
+                <div class="flex items-center justify-between text-sm mb-2">
+                  <label for="rng-driving-vol" class="font-medium text-zinc-100">Âm thanh lái xe</label>
+                  <span id="val-driving-vol" class="font-mono text-xs font-semibold text-accent-300">${a.drivingVolume}%</span>
+                </div>
+                <input
+                  type="range"
+                  id="rng-driving-vol"
+                  min="0"
+                  max="100"
+                  value="${a.drivingVolume}"
+                  style="${sliderFillStyle(a.drivingVolume, 0, 100)}"
+                  class="hud-slider"
+                />
+              </div>
+
+              <!-- Rung tay cầm -->
+              ${renderToggleSwitch('chk-vibration', a.controllerVibration, 'Rung tay cầm')}
+
+              <!-- Cường độ rung -->
+              <div class="p-3.5 rounded-xl bg-obsidian-900/65 border border-white/[0.07] transition-opacity ${vibeDimmed}">
+                <div class="flex items-center justify-between text-sm mb-2">
+                  <label for="rng-vibration-intensity" class="font-medium text-zinc-100">Cường độ rung</label>
+                  <span id="val-vibration-intensity" class="font-mono text-xs font-semibold text-accent-300">${a.vibrationIntensity}%</span>
+                </div>
+                <input
+                  type="range"
+                  id="rng-vibration-intensity"
+                  min="0"
+                  max="100"
+                  value="${a.vibrationIntensity}"
+                  style="${sliderFillStyle(a.vibrationIntensity, 0, 100)}"
+                  class="hud-slider"
+                />
+              </div>
+
+              <!-- Helper Note -->
+              <p class="text-xs sm:text-[13px] text-zinc-400 leading-relaxed px-1 pt-1">
+                Chỉ rung, không phải phản hồi lực vô lăng. Một số vô lăng không hỗ trợ rung.
+              </p>
+            </div>
+
+            <div class="mt-5 pt-3 border-t border-white/[0.08]">
+              <button
+                type="button"
+                data-action="back-menu"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-white cursor-pointer"
+              >
+                Quay lại
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ==========================================================================
+         VIEW 6: CÀI ĐẶT — ĐIỀU KHIỂN (REUSED FROM MAIN MENU)
+         ========================================================================== */
+      function renderSettingsControls() {
+        modalContextText.textContent = 'Cài đặt · Điều khiển';
+        const c = state.controlSettings;
+        const isWheel = c.inputSource === 'Tay lái / gamepad';
+
+        const wheelSectionHtml = isWheel
+          ? `
+            <div class="mt-3 pt-3 border-t border-white/[0.08] space-y-3">
+              <p class="text-xs sm:text-[13px] text-zinc-300 leading-relaxed">
+                Bấm một nút trên thiết bị rồi tìm lại. Trình duyệt có thể không hỗ trợ tay lái; có thể chọn bàn phím.
+              </p>
+
+              <!-- Thiết bị row -->
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label for="sel-device-status" class="text-sm font-medium text-zinc-100 shrink-0">Thiết bị</label>
+                <select
+                  id="sel-device-status"
+                  class="hud-select w-full sm:w-[430px] rounded-xl border border-white/15 px-3.5 py-2 text-xs sm:text-sm text-zinc-200 cursor-pointer"
+                >
+                  <option value="disconnected">Tay lái đã bị ngắt kết nối. Hãy cắm lại thiết bị rồi xác minh lại.</option>
+                  ${
+                    c.selectedProfile
+                      ? `<option value="profile" selected>${c.selectedProfile} (Hồ sơ thủ công)</option>`
+                      : ''
+                  }
+                </select>
+              </div>
+
+              <p class="text-xs text-zinc-400">
+                Chưa nhận diện chính xác thiết bị này. Có thể chọn hồ sơ hoặc hiệu chỉnh thủ công.
+              </p>
+
+              <!-- Hardware Profile Chips -->
+              <div class="flex flex-wrap gap-2">
+                ${HARDWARE_PROFILES.map((prof) => {
+                  const active = c.selectedProfile === prof;
+                  return `
+                    <button
+                      type="button"
+                      data-profile="${prof}"
+                      class="px-3 py-2 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                        active
+                          ? 'bg-accent-600/25 border-accent-400 text-white shadow-[0_0_14px_rgba(168,85,247,0.3)]'
+                          : 'bg-obsidian-950/80 border-white/12 text-zinc-300 hover:border-accent-500/45 hover:text-white'
+                      }"
+                    >
+                      ${prof}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Tìm thiết bị button -->
+              <button
+                type="button"
+                id="btn-scan-device"
+                class="btn-hud-secondary w-full sm:w-auto sm:min-w-[230px] py-2.5 px-5 rounded-xl text-sm font-semibold text-white cursor-pointer"
+              >
+                Tìm thiết bị
+              </button>
+
+              <!-- Calibration Status Alert -->
+              <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs sm:text-[13px] text-amber-200">
+                Tay lái chưa được hiệu chỉnh. Hãy hiệu chỉnh hoặc chọn bàn phím.
+              </div>
+
+              <!-- Hiệu chỉnh thiết bị button -->
+              <button
+                type="button"
+                id="btn-calibrate-device"
+                class="btn-hud-secondary w-full sm:w-auto sm:min-w-[230px] py-2.5 px-5 rounded-xl text-sm font-semibold text-accent-200 border-accent-500/40 cursor-pointer"
+              >
+                Hiệu chỉnh thiết bị
+              </button>
+            </div>
+          `
+          : '';
+
+        const fullControlsAccordionHtml = `
+          <div class="mt-3 pt-3 border-t border-white/[0.08]">
+            <button
+              type="button"
+              id="btn-toggle-full-controls"
+              aria-expanded="${c.showFullControls}"
+              class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-accent-300 hover:text-accent-200 transition-colors cursor-pointer"
+            >
+              <span class="text-[10px]">${c.showFullControls ? '▼' : '▶'}</span>
+              <span>Xem đầy đủ điều khiển</span>
+            </button>
+
+            ${
+              c.showFullControls
+                ? `
+              <div class="mt-2.5 p-3.5 rounded-xl bg-obsidian-950/85 border border-white/10 text-xs sm:text-[13px] leading-[1.85] text-zinc-200">
+                <span class="kbd-chip">W</span>: ga;
+                <span class="kbd-chip">S</span>: phanh (không phải lùi);
+                <span class="kbd-chip">A</span>/<span class="kbd-chip">D</span>: lái.
+                Giữ phanh, dùng phím mũi tên gạt cần số theo rãnh:
+                <span class="font-mono font-semibold text-white">P→D</span> là
+                <span class="kbd-chip">→</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">←</span>.
+                <span class="kbd-chip">Space</span>: phanh tay;
+                <span class="kbd-chip">Q</span>/<span class="kbd-chip">E</span>: xi-nhan;
+                <span class="kbd-chip">F</span>: xác nhận khi đã dừng hẳn;
+                <span class="kbd-chip">M</span>: chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số <span class="font-mono font-bold text-accent-300">P</span> hoặc kéo phanh tay);
+                <span class="kbd-chip">Escape</span>: tạm dừng.
+              </div>
+            `
+                : ''
+            }
+          </div>
+        `;
+
+        return `
+          <div>
+            <h1 id="modal-section-title" class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight mb-4">
+              Cài đặt
+            </h1>
+
+            ${renderSettingsTabs('settings-controls')}
+
+            <!-- Reused Main Menu Controls Module Container -->
+            <div class="p-4 sm:p-5 rounded-2xl bg-obsidian-900/75 border border-white/10">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label for="sel-input-source" class="text-sm font-medium text-zinc-100">Nguồn điều khiển</label>
+                <select
+                  id="sel-input-source"
+                  class="hud-select w-full sm:w-[320px] rounded-xl border border-white/15 px-3.5 py-2.5 text-sm font-medium text-white cursor-pointer"
+                >
+                  <option value="Bàn phím" ${c.inputSource === 'Bàn phím' ? 'selected' : ''}>Bàn phím</option>
+                  <option value="Tay lái / gamepad" ${c.inputSource === 'Tay lái / gamepad' ? 'selected' : ''}>Tay lái / gamepad</option>
+                </select>
+              </div>
+
+              ${wheelSectionHtml}
+              ${fullControlsAccordionHtml}
+            </div>
+
+            <div class="mt-5 pt-3 border-t border-white/[0.08]">
+              <button
+                type="button"
+                data-action="back-menu"
+                class="btn-hud-secondary w-full py-3 px-4 rounded-xl text-sm font-semibold text-white cursor-pointer"
+              >
+                Quay lại
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ==========================================================================
+         MAIN RENDER & EVENT WIRING
+         ========================================================================== */
+      function render() {
+        // Highlight active variant button in top switcher toolbar
+        document.querySelectorAll('.variant-btn').forEach((btn) => {
+          const isCurrent = btn.dataset.nav === state.activeView;
+          btn.className = isCurrent
+            ? 'variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer bg-accent-600 text-white font-semibold shadow-[0_0_12px_rgba(139,92,246,0.5)]'
+            : 'variant-btn px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer text-zinc-400 hover:text-white hover:bg-white/5';
+        });
+
+        // Re-trigger subtle entrance animation
+        modalViewport.classList.remove('animate-view');
+        void modalViewport.offsetWidth;
+        modalViewport.classList.add('animate-view');
+
+        switch (state.activeView) {
+          case 'history-list':
+            modalViewport.innerHTML = renderHistoryList();
+            break;
+          case 'history-detail':
+            modalViewport.innerHTML = renderHistoryDetail();
+            break;
+          case 'help':
+            modalViewport.innerHTML = renderHelpView();
+            break;
+          case 'settings-view':
+            modalViewport.innerHTML = renderSettingsView();
+            break;
+          case 'settings-audio':
+            modalViewport.innerHTML = renderSettingsAudio();
+            break;
+          case 'settings-controls':
+            modalViewport.innerHTML = renderSettingsControls();
+            break;
+        }
+
+        bindDynamicListeners();
+      }
+
+      function bindDynamicListeners() {
+        // Navigation buttons ([data-nav])
+        modalViewport.querySelectorAll('[data-nav]').forEach((el) => {
+          el.addEventListener('click', () => {
+            state.activeView = el.dataset.nav;
+            render();
+          });
+        });
+
+        // Back to Menu actions
+        modalViewport.querySelectorAll('[data-action="back-menu"]').forEach((el) => {
+          el.addEventListener('click', () => {
+            showToast('Quay lại Menu chính (Batch 02)');
+          });
+        });
+
+        // History: Open Run Detail
+        modalViewport.querySelectorAll('[data-open-run]').forEach((card) => {
+          card.addEventListener('click', () => {
+            state.selectedRunId = card.dataset.openRun;
+            state.detailExpanded = true;
+            state.activeView = 'history-detail';
+            render();
+          });
+        });
+
+        // History: Toggle Detail Accordion
+        const btnToggleDetail = document.getElementById('btn-toggle-detail-accordion');
+        if (btnToggleDetail) {
+          btnToggleDetail.addEventListener('click', () => {
+            state.detailExpanded = !state.detailExpanded;
+            render();
+          });
+        }
+
+        // History: Reset History (opens inline confirm modal)
+        const btnResetHistory = document.getElementById('btn-reset-history');
+        if (btnResetHistory) {
+          btnResetHistory.addEventListener('click', () => {
+            confirmModal.classList.remove('hidden');
+            confirmModal.classList.add('flex');
+          });
+        }
+
+        // History: Restore Sample Runs
+        const btnRestoreHistory = document.getElementById('btn-restore-history');
+        if (btnRestoreHistory) {
+          btnRestoreHistory.addEventListener('click', () => {
+            state.runs = JSON.parse(JSON.stringify(INITIAL_RUNS));
+            state.selectedRunId = 'run-1';
+            showToast('Đã khôi phục 4 lượt lái mẫu.');
+            render();
+          });
+        }
+
+        // Help buttons
+        const btnReviewOnboarding = document.getElementById('btn-review-onboarding');
+        if (btnReviewOnboarding) {
+          btnReviewOnboarding.addEventListener('click', () => {
+            showToast('Mở lại màn hình Làm quen trước khi lái (Batch 01)');
+          });
+        }
+
+        const btnResetOnboarding = document.getElementById('btn-reset-onboarding');
+        if (btnResetOnboarding) {
+          btnResetOnboarding.addEventListener('click', () => {
+            showToast('Đã đặt lại trạng thái hướng dẫn cho lần lái tiếp theo.');
+          });
+        }
+
+        // Settings — Góc nhìn bindings
+        const bindSelect = (id, obj, key) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.addEventListener('change', (e) => {
+              obj[key] = e.target.value;
+            });
+          }
+        };
+        const bindCheck = (id, obj, key, rerender = false) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.addEventListener('change', (e) => {
+              obj[key] = e.target.checked;
+              if (rerender) render();
+            });
+          }
+        };
+        const bindSlider = (id, valId, obj, key, min, max, formatter) => {
+          const el = document.getElementById(id);
+          const valEl = document.getElementById(valId);
+          if (el && valEl) {
+            el.addEventListener('input', (e) => {
+              const num = Number(e.target.value);
+              obj[key] = num;
+              valEl.textContent = formatter(num);
+              el.setAttribute('style', sliderFillStyle(num, min, max));
+            });
+          }
+        };
+
+        bindSelect('sel-camera-mode', state.viewSettings, 'cameraMode');
+        bindCheck('chk-topdown-cam', state.viewSettings, 'topDownCamera');
+        bindCheck('chk-trajectory', state.viewSettings, 'trajectoryAssist');
+        bindSlider(
+          'rng-vertical-pitch',
+          'val-vertical-pitch',
+          state.viewSettings,
+          'verticalPitch',
+          -20,
+          20,
+          (n) => `${n > 0 ? '+' : ''}${n}°`
+        );
+        bindSlider(
+          'rng-seat-fore-aft',
+          'val-seat-fore-aft',
+          state.viewSettings,
+          'seatForeAft',
+          -15,
+          15,
+          (n) => `${n > 0 ? '+' : ''}${n} cm`
+        );
+        bindSlider(
+          'rng-seat-height',
+          'val-seat-height',
+          state.viewSettings,
+          'seatHeight',
+          -10,
+          10,
+          (n) => `${n > 0 ? '+' : ''}${n} cm`
+        );
+        bindSelect('sel-graphics-quality', state.viewSettings, 'graphicsQuality');
+        bindSelect('sel-render-scale', state.viewSettings, 'renderScale');
+        bindSelect('sel-fps-limit', state.viewSettings, 'fpsLimit');
+        bindCheck('chk-antialiasing', state.viewSettings, 'antiAliasing');
+        bindSelect('sel-mirror-quality', state.viewSettings, 'mirrorQuality');
+        bindSelect('sel-topdown-quality', state.viewSettings, 'topDownQuality');
+
+        const btnCenterCam = document.getElementById('btn-center-camera');
+        if (btnCenterCam) {
+          btnCenterCam.addEventListener('click', () => {
+            state.viewSettings.verticalPitch = 0;
+            showToast('Đã đưa góc nhìn camera về giữa (0°).');
+            render();
+          });
+        }
+
+        const btnResetMirrors = document.getElementById('btn-reset-mirrors');
+        if (btnResetMirrors) {
+          btnResetMirrors.addEventListener('click', () => {
+            showToast('Đã đặt lại góc gương chiếu hậu về mặc định.');
+          });
+        }
+
+        const btnResetSeat = document.getElementById('btn-reset-seat');
+        if (btnResetSeat) {
+          btnResetSeat.addEventListener('click', () => {
+            state.viewSettings.seatForeAft = 0;
+            state.viewSettings.seatHeight = 0;
+            showToast('Đã đặt lại vị trí ghế lái về chuẩn (0 cm).');
+            render();
+          });
+        }
+
+        const btnBenchmark = document.getElementById('btn-benchmark');
+        if (btnBenchmark) {
+          btnBenchmark.addEventListener('click', () => {
+            showToast('Mở popup Đo hiệu năng (Batch 04)');
+          });
+        }
+
+        // Settings — Âm thanh bindings
+        bindSlider('rng-master-vol', 'val-master-vol', state.audioSettings, 'masterVolume', 0, 100, (n) => `${n}%`);
+        bindCheck('chk-mute-all', state.audioSettings, 'muteAll', true);
+        bindSlider('rng-driving-vol', 'val-driving-vol', state.audioSettings, 'drivingVolume', 0, 100, (n) => `${n}%`);
+        bindCheck('chk-vibration', state.audioSettings, 'controllerVibration', true);
+        bindSlider(
+          'rng-vibration-intensity',
+          'val-vibration-intensity',
+          state.audioSettings,
+          'vibrationIntensity',
+          0,
+          100,
+          (n) => `${n}%`
+        );
+
+        // Settings — Điều khiển bindings
+        const selInputSource = document.getElementById('sel-input-source');
+        if (selInputSource) {
+          selInputSource.addEventListener('change', (e) => {
+            state.controlSettings.inputSource = e.target.value;
+            render();
+          });
+        }
+
+        modalViewport.querySelectorAll('[data-profile]').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            const prof = chip.dataset.profile;
+            state.controlSettings.selectedProfile = state.controlSettings.selectedProfile === prof ? '' : prof;
+            render();
+          });
+        });
+
+        const btnScanDevice = document.getElementById('btn-scan-device');
+        if (btnScanDevice) {
+          btnScanDevice.addEventListener('click', () => {
+            showToast('Đang quét tay lái / gamepad từ trình duyệt...');
+          });
+        }
+
+        const btnCalibrateDevice = document.getElementById('btn-calibrate-device');
+        if (btnCalibrateDevice) {
+          btnCalibrateDevice.addEventListener('click', () => {
+            showToast('Mở popup Hiệu chỉnh thiết bị (Batch 04)');
+          });
+        }
+
+        const btnToggleFullControls = document.getElementById('btn-toggle-full-controls');
+        if (btnToggleFullControls) {
+          btnToggleFullControls.addEventListener('click', () => {
+            state.controlSettings.showFullControls = !state.controlSettings.showFullControls;
+            render();
+          });
+        }
+      }
+
+      // Top Prototype Toolbar Switcher
+      document.querySelectorAll('.variant-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeView = btn.dataset.nav;
+          render();
+        });
+      });
+
+      // Confirm Modal Listeners
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+      });
+
+      document.getElementById('btn-confirm-accept').addEventListener('click', () => {
+        state.runs = [];
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+        state.activeView = 'history-list';
+        showToast('Đã đặt lại toàn bộ lịch sử lượt lái.');
+        render();
+      });
+
+      // Keyboard shortcuts (1-6) for quick variant switching
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        const map = {
+          '1': 'history-list',
+          '2': 'history-detail',
+          '3': 'help',
+          '4': 'settings-view',
+          '5': 'settings-audio',
+          '6': 'settings-controls',
+        };
+        if (map[e.key]) {
+          state.activeView = map[e.key];
+          render();
+        }
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>

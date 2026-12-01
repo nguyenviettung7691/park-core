@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Park-Core — Batch 06: Session HUD &amp; Popups UI/UX Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ==========================================================================
+       1. PARK-CORE DESIGN TOKENS (AMETHYST PURPLE GAME HUD SYSTEM)
+       ========================================================================== */
+    :root {
+      --bg-void: #050408;
+      --surface-panel: rgba(18, 15, 28, 0.94);
+      --surface-panel-solid: #120f1c;
+      --surface-elevated: rgba(26, 21, 40, 0.96);
+      --surface-inset: #0a0811;
+      --surface-card: rgba(255, 255, 255, 0.035);
+
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --border-purple: rgba(168, 85, 247, 0.48);
+      --border-purple-bright: #c084fc;
+
+      --purple-600: #7e22ce;
+      --purple-500: #9333ea;
+      --purple-400: #a855f7;
+      --purple-300: #c084fc;
+      --purple-200: #e9d5ff;
+      --purple-glow: rgba(147, 51, 234, 0.38);
+      --purple-glow-soft: rgba(168, 85, 247, 0.16);
+
+      --semantic-emerald: #10b981;
+      --semantic-emerald-bg: rgba(16, 185, 129, 0.14);
+      --semantic-emerald-border: rgba(16, 185, 129, 0.45);
+
+      --semantic-amber: #f59e0b;
+      --semantic-amber-bg: rgba(245, 158, 11, 0.14);
+      --semantic-amber-border: rgba(245, 158, 11, 0.48);
+
+      --semantic-rose: #f43f5e;
+      --semantic-rose-bg: rgba(244, 63, 94, 0.14);
+      --semantic-rose-border: rgba(244, 63, 94, 0.48);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #928ba6;
+      --text-dim: #5d5770;
+
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-xl: 18px;
+
+      --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      --transition-med: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       2. COMPACT PROTOTYPE VARIANT SWITCHER BAR (COLLAPSIBLE)
+       ========================================================================== */
+    .proto-toolbar {
+      width: 100%;
+      background: rgba(11, 9, 18, 0.96);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 7px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 70;
+      transition: all var(--transition-fast);
+    }
+
+    .proto-toolbar.collapsed {
+      display: none;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .proto-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--purple-300);
+      background: var(--purple-glow-soft);
+      border: 1px solid var(--border-purple);
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      letter-spacing: 0.05em;
+    }
+
+    .proto-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .proto-tab:hover {
+      border-color: var(--border-purple);
+      color: var(--text-primary);
+    }
+
+    .proto-tab.active {
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.36), rgba(126, 34, 206, 0.32));
+      border-color: var(--purple-400);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 0 14px rgba(147, 51, 234, 0.32);
+    }
+
+    .proto-pill-toggle {
+      display: inline-flex;
+      background: var(--surface-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .proto-pill-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .proto-pill-btn.active {
+      background: rgba(168, 85, 247, 0.25);
+      border-color: var(--border-purple);
+      color: var(--purple-200);
+    }
+
+    .proto-hide-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .proto-hide-btn:hover {
+      border-color: var(--purple-400);
+      color: #ffffff;
+    }
+
+    /* Floating restore button when toolbar is hidden */
+    .proto-restore-btn {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 75;
+      background: rgba(18, 15, 28, 0.92);
+      border: 1px solid var(--border-purple);
+      color: var(--purple-200);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 99px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+      cursor: pointer;
+      display: none;
+    }
+
+    .proto-restore-btn.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       3. BLANK BLACK 3D CANVAS STAGE (#050408)
+       ========================================================================== */
+    .black-viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: calc(100vh - 46px);
+      background-color: var(--bg-void);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-x: hidden;
+    }
+
+    body.toolbar-hidden .black-viewport {
+      min-height: 100vh;
+    }
+
+    /* ==========================================================================
+       4. HUD GLASSMORPHIC PANELS & TACTILE KEYCAPS
+       ========================================================================== */
+    .hud-layer {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      width: 100%;
+      padding: 18px 22px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      pointer-events: none;
+    }
+
+    .hud-row-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hud-row-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hud-panel {
+      pointer-events: auto;
+      position: relative;
+      background: var(--surface-panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    /* Subtle tactical HUD corner reticles */
+    .hud-reticle::before,
+    .hud-reticle::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+
+    .hud-reticle::before {
+      top: 6px;
+      left: 6px;
+      border-top: 1.5px solid var(--purple-400);
+      border-left: 1.5px solid var(--purple-400);
+      border-top-left-radius: 3px;
+    }
+
+    .hud-reticle::after {
+      bottom: 6px;
+      right: 6px;
+      border-bottom: 1.5px solid var(--purple-400);
+      border-right: 1.5px solid var(--purple-400);
+      border-bottom-right-radius: 3px;
+    }
+
+    .kbd-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 21px;
+      padding: 0 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--purple-200);
+      background: rgba(147, 51, 234, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      letter-spacing: 0.02em;
+    }
+
+    /* ==========================================================================
+       5. UPPER-LEFT: GUIDE / STEPS & OBSERVATION CHECKLIST
+       ========================================================================== */
+    .hud-top-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 410px;
+      pointer-events: auto;
+    }
+
+    .mode-banner-card {
+      padding: 13px 16px;
+      border-left: 3.5px solid var(--purple-400);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .mode-banner-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--purple-400);
+      box-shadow: 0 0 10px var(--purple-400);
+    }
+
+    .mode-banner-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Lesson Step Card */
+    .step-guide-card {
+      padding: 14px 16px;
+      border-left: 3.5px solid var(--purple-400);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .step-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .step-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--purple-300);
+      letter-spacing: 0.04em;
+    }
+
+    .step-pills {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .step-pill-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .step-pill-btn:hover {
+      border-color: var(--border-purple);
+      color: var(--text-primary);
+    }
+
+    .step-pill-btn.active {
+      background: rgba(147, 51, 234, 0.32);
+      border-color: var(--purple-400);
+      color: #ffffff;
+    }
+
+    /* 3-Segment Progress Bar */
+    .step-segments {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .step-seg {
+      height: 3.5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.1);
+      transition: all var(--transition-med);
+    }
+
+    .step-seg.done {
+      background: rgba(168, 85, 247, 0.45);
+    }
+
+    .step-seg.current {
+      background: linear-gradient(90deg, var(--purple-500), var(--purple-300));
+      box-shadow: 0 0 10px var(--purple-400);
+    }
+
+    .step-instruction {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.48;
+      color: var(--text-primary);
+    }
+
+    /* Observation Checklist Card */
+    .obs-card {
+      padding: 12px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .obs-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .obs-count-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--purple-300);
+    }
+
+    .obs-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .obs-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .obs-chip:hover {
+      border-color: var(--border-purple);
+      color: var(--text-primary);
+    }
+
+    .obs-chip.checked {
+      background: var(--semantic-emerald-bg);
+      border-color: var(--semantic-emerald-border);
+      color: #a7f3d0;
+    }
+
+    /* ==========================================================================
+       6. UPPER-RIGHT: SESSION ACTIONS + QUICK-SETTINGS SHORTCUT STRIP
+       ========================================================================== */
+    .hud-top-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 9px;
+      pointer-events: auto;
+    }
+
+    .session-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hud-top-btn {
+      background: var(--surface-panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      transition: all var(--transition-fast);
+    }
+
+    .hud-top-btn:hover {
+      border-color: var(--purple-400);
+      background: rgba(147, 51, 234, 0.22);
+    }
+
+    /* Quick Settings Shortcut Strip */
+    .quick-settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 6px 9px;
+      background: rgba(15, 12, 24, 0.92);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-purple);
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 16px rgba(147, 51, 234, 0.14);
+    }
+
+    .qs-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--purple-300);
+      padding: 0 4px;
+    }
+
+    .qs-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .qs-chip:hover {
+      border-color: var(--purple-400);
+      color: #ffffff;
+    }
+
+    .qs-chip.active {
+      background: rgba(147, 51, 234, 0.22);
+      border-color: var(--border-purple);
+      color: var(--purple-200);
+    }
+
+    /* ==========================================================================
+       7. LOWER-LEFT: FRONT SENSOR + VEHICLE TELEMETRY CLUSTER
+       ========================================================================== */
+    .hud-bottom-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 430px;
+      pointer-events: auto;
+    }
+
+    /* Sensor Card (Shared by Front & Rear) */
+    .sensor-card {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .sensor-card.state-far {
+      background: rgba(28, 20, 12, 0.94);
+      border-color: var(--semantic-amber-border);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 22px rgba(245, 158, 11, 0.2);
+    }
+
+    .sensor-card.state-near {
+      background: rgba(32, 12, 20, 0.95);
+      border-color: var(--semantic-rose-border);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75), 0 0 24px rgba(244, 63, 94, 0.28);
+    }
+
+    .sensor-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
+
+    .sensor-headline {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--text-primary);
+    }
+
+    .sensor-card.state-far .sensor-headline {
+      color: #fde68a;
+    }
+
+    .sensor-card.state-near .sensor-headline {
+      color: #fecdd3;
+    }
+
+    .sensor-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .sensor-arc-box {
+      width: 78px;
+      height: 46px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 3px;
+    }
+
+    /* Vehicle Telemetry Cluster */
+    .telemetry-card {
+      padding: 12px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .telemetry-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .speed-value {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+    }
+
+    .speed-unit {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--purple-300);
+    }
+
+    /* Turn Signal Indicators (Q / E) */
+    .blinker-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .blinker-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .blinker-btn.active {
+      background: var(--semantic-emerald-bg);
+      border-color: var(--semantic-emerald-border);
+      color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+    }
+
+    /* Tactile P / R / N / D Gear Selector */
+    .gear-rack {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border-subtle);
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .gear-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .gear-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .gear-btn.active {
+      background: linear-gradient(135deg, var(--purple-500), var(--purple-600));
+      border-color: var(--purple-300);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(147, 51, 234, 0.55);
+    }
+
+    .gear-btn.active[data-gear="R"] {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      border-color: #fda4af;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.5);
+    }
+
+    .gear-btn.active[data-gear="D"] {
+      background: linear-gradient(135deg, #059669, #047857);
+      border-color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+    }
+
+    /* Handbrake & Pedal Simulation Strip */
+    .telemetry-sub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .handbrake-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--semantic-rose-border);
+      background: var(--semantic-rose-bg);
+      color: #fecdd3;
+      transition: all var(--transition-fast);
+    }
+
+    .handbrake-pill.released {
+      border-color: var(--border-subtle);
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--text-secondary);
+    }
+
+    .hb-indicator-bar {
+      width: 28px;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--semantic-rose);
+      transition: all var(--transition-fast);
+    }
+
+    .handbrake-pill.released .hb-indicator-bar {
+      width: 10px;
+      background: var(--semantic-emerald);
+    }
+
+    .pedal-sim-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pedal-sim-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .pedal-sim-btn:hover {
+      border-color: var(--purple-400);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       8. LOWER-RIGHT: REAR SENSOR + 360° OVERHEAD VIEW WIDGET
+       ========================================================================== */
+    .hud-bottom-right {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .rear-sensor-container {
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .overhead-widget {
+      width: 204px;
+      height: 204px;
+      border-radius: var(--radius-lg);
+      background: var(--surface-panel);
+      backdrop-filter: blur(16px);
+      border: 1.5px solid var(--border-purple);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.78),
+        0 0 22px rgba(147, 51, 234, 0.22);
+      overflow: hidden;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .overhead-header-tag {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .overhead-badge {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--purple-200);
+      background: rgba(10, 8, 17, 0.86);
+      border: 1px solid rgba(168, 85, 247, 0.38);
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ==========================================================================
+       9. FLOATING SCENARIO BAR FOR VARIANT 5 (CẢM BIẾN & TELEMETRY)
+       ========================================================================== */
+    .sensor-scenario-dock {
+      position: relative;
+      z-index: 15;
+      margin: 0 auto;
+      pointer-events: auto;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-purple);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 680px;
+      width: 100%;
+    }
+
+    .scenario-dock-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--purple-300);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .scenario-btn-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .scenario-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .scenario-btn:hover {
+      border-color: var(--border-purple);
+      color: #ffffff;
+    }
+
+    .scenario-btn.active {
+      background: rgba(147, 51, 234, 0.28);
+      border-color: var(--purple-400);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       10. LEFT-DOCKED PAUSE & HARD-STOP MODALS + BOTTOM STATUS PILL
+       ========================================================================== */
+    .left-dock-panel {
+      position: relative;
+      z-index: 25;
+      margin: 22px 0 64px 22px;
+      width: 100%;
+      max-width: 450px;
+      background: linear-gradient(168deg, #171324 0%, #100d19 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: 24px 24px 22px;
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.85),
+        0 0 0 1px rgba(168, 85, 247, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dock-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--purple-300);
+      text-transform: uppercase;
+    }
+
+    .dock-title {
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .dock-vehicle-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--purple-200);
+      background: var(--purple-glow-soft);
+      border: 1px solid var(--border-purple);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .dock-desc {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .hardstop-alert-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--semantic-rose-bg);
+      border: 1px solid var(--semantic-rose-border);
+      color: #fecdd3;
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    .control-select-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .control-select-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .hud-select {
+      width: 100%;
+      background: var(--surface-inset);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .hud-select:focus {
+      outline: none;
+      border-color: var(--purple-400);
+    }
+
+    .controls-guide-box {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+
+    .bottom-status-pill {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: rgba(16, 13, 25, 0.96);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 18px;
+      border-radius: 99px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+      white-space: nowrap;
+    }
+
+    .bottom-status-pill.rose {
+      border-color: var(--semantic-rose-border);
+      background: rgba(32, 12, 20, 0.96);
+      color: #fecdd3;
+    }
+
+    .corner-overhead-fixed {
+      position: fixed;
+      bottom: 20px;
+      right: 22px;
+      z-index: 22;
+    }
+
+    /* ==========================================================================
+       11. CENTERED COMPLETION & FAILURE RECAP MODALS
+       ========================================================================== */
+    .center-modal-stage {
+      position: relative;
+      z-index: 25;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .recap-modal {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      background: linear-gradient(168deg, #171324 0%, #100d18 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: 28px 30px;
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.88),
+        0 0 0 1px rgba(168, 85, 247, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .recap-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .recap-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .recap-subtitle {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--purple-300);
+    }
+
+    .recap-svg-stage {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 10px;
+      background: radial-gradient(circle at 50% 50%, rgba(147, 51, 234, 0.16), transparent 72%);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .recap-svg-stage svg {
+      width: 100%;
+      max-width: 280px;
+      height: auto;
+    }
+
+    .recap-meta-text {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .recap-outcome-text {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .failure-reason-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      width: fit-content;
+      padding: 5px 11px;
+      border-radius: 7px;
+      background: var(--semantic-rose-bg);
+      border: 1px solid var(--semantic-rose-border);
+      color: #fecdd3;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .coaching-box {
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      background: rgba(147, 51, 234, 0.12);
+      border: 1px solid var(--border-purple);
+      border-left: 3.5px solid var(--purple-400);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .coaching-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--purple-200);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .coaching-body {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text-primary);
+    }
+
+    /* Expandable Telemetry Accordion */
+    .telemetry-accordion {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: rgba(10, 8, 17, 0.78);
+      overflow: hidden;
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--purple-300);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: background var(--transition-fast);
+    }
+
+    .accordion-trigger:hover {
+      background: rgba(168, 85, 247, 0.08);
+    }
+
+    .accordion-content {
+      padding: 6px 15px 15px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 7px 14px;
+      font-size: 12.5px;
+      padding-top: 6px;
+    }
+
+    .m-key {
+      color: var(--text-muted);
+    }
+
+    .m-val {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .obs-breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .obs-breakdown-heading {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--purple-300);
+    }
+
+    .obs-attempt-row {
+      display: grid;
+      grid-template-columns: 105px 1fr;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .obs-ok {
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+
+    .obs-no {
+      color: #94a3b8;
+    }
+
+    /* ==========================================================================
+       12. TACTILE GAME BUTTONS
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 11px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      user-select: none;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--purple-500) 0%, var(--purple-600) 100%);
+      color: #ffffff;
+      border-color: var(--purple-300);
+      box-shadow:
+        0 0 0 2px rgba(168, 85, 247, 0.2),
+        0 8px 22px rgba(126, 34, 206, 0.48);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, var(--purple-400) 0%, var(--purple-500) 100%);
+      box-shadow:
+        0 0 0 3px rgba(192, 132, 252, 0.3),
+        0 10px 26px rgba(147, 51, 234, 0.62);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(168, 85, 247, 0.14);
+      border-color: var(--border-purple);
+    }
+
+    /* Toast */
+    .proto-toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-purple);
+      color: var(--text-primary);
+      padding: 10px 15px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all var(--transition-fast);
+      z-index: 90;
+    }
+
+    .proto-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 760px) {
+      .left-dock-panel {
+        margin: 14px auto 70px;
+        max-width: 94%;
+      }
+      .bottom-status-pill {
+        white-space: normal;
+        text-align: center;
+        max-width: 92%;
+        border-radius: var(--radius-md);
+      }
+      .corner-overhead-fixed {
+        display: none;
+      }
+      .hud-bottom-right {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Restore Button when Toolbar is Hidden -->
+  <button class="proto-restore-btn" id="btnRestoreToolbar" type="button">
+    ☰ Hiện thanh chuyển màn hình (Batch 06)
+  </button>
+
+  <!-- 1. COMPACT PROTOTYPE VARIANT SWITCHER BAR -->
+  <nav class="proto-toolbar" id="protoToolbar" aria-label="Batch 06 Variant Switcher">
+    <div class="proto-group">
+      <span class="proto-badge">BATCH 06 · SESSION HUD &amp; POPUPS</span>
+      <button class="proto-tab active" data-variant="1" type="button">1. Lái tự do (HUD)</button>
+      <button class="proto-tab" data-variant="2" type="button">2. Bài học (HUD)</button>
+      <button class="proto-tab" data-variant="3" type="button">3. Tạm dừng · Bài học</button>
+      <button class="proto-tab" data-variant="4" type="button">4. Tạm dừng · Lái tự do</button>
+      <button class="proto-tab" data-variant="5" type="button">5. Cảm biến &amp; Telemetry</button>
+      <button class="proto-tab" data-variant="6" type="button">6. Hoàn thành bài học</button>
+      <button class="proto-tab" data-variant="7" type="button">7. Dừng khẩn · Lái tự do</button>
+      <button class="proto-tab" data-variant="8" type="button">8. Lượt lái chưa đạt</button>
+    </div>
+
+    <div class="proto-group">
+      <div class="proto-pill-toggle" role="group" aria-label="Chọn xe">
+        <button class="proto-pill-btn active" data-vehicle="sedan" type="button">Sedan</button>
+        <button class="proto-pill-btn" data-vehicle="cuv" type="button">CUV</button>
+      </div>
+      <button class="proto-hide-btn" id="btnHideToolbar" type="button" title="Ẩn thanh công cụ để soi thuần HUD">
+        Ẩn thanh ✕
+      </button>
+    </div>
+  </nav>
+
+  <!-- 2. CLEAN BLANK BLACK SCREEN (#050408) FOR 100% FOCUS ON HUD & POPUPS -->
+  <main class="black-viewport" id="blackViewport"></main>
+
+  <div class="proto-toast" id="protoToast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ==========================================================================
+       STATE MANAGEMENT
+       ========================================================================== */
+    const state = {
+      variant: 1, // 1..8
+      vehicle: "sedan", // "sedan" | "cuv"
+      // Lesson HUD step (1, 2, 3)
+      lessonStep: 2,
+      obsChecks: {
+        interior: false,
+        leftMirror: false,
+        leftShoulder: false
+      },
+      // In-Game Quick Settings Shortcuts
+      pov: "cockpit", // "cockpit" (Trong xe) | "chase" (Bám theo xe)
+      cam360: true,
+      trajectory: true,
+      audioOn: true,
+      // Telemetry State
+      speed: 0,
+      gear: "P", // "P" | "R" | "N" | "D"
+      handbrake: true,
+      blinkerLeft: false,
+      blinkerRight: false,
+      // Sensor Scenario:
+      // "safe" (> 2,5 m) | "front-far" (trái ngoài · 1,85 m) | "front-near" (giữa · 0,48 m) | "rear-near" (phải trong · 0,65 m)
+      sensorScenario: "safe",
+      // Pause Control Source
+      controlSource: "keyboard", // "keyboard" | "gamepad"
+      // Variant 6 Completion Recap
+      recapLesson: 2, // 1 | 2
+      recapExpanded: true,
+      // Variant 8 Failure Hard-Stop
+      failureLesson: 1, // 1 (Va chạm) | 2 (Ra khỏi khu vực lái)
+      failureExpanded: true
+    };
+
+    const lessonStepsMap = {
+      1: "Quan sát xung quanh, giữ phanh (S) và gạt cần số sang D.",
+      2: "Cài số D, nhả phanh tay khi sẵn sàng rồi tiến chậm.",
+      3: "Dừng hẳn, giữ phanh, kéo phanh tay rồi chuyển về P."
+    };
+
+    /* ==========================================================================
+       DOM REFERENCES & TOAST
+       ========================================================================== */
+    const blackViewport = document.getElementById("blackViewport");
+    const protoToolbar = document.getElementById("protoToolbar");
+    const btnHideToolbar = document.getElementById("btnHideToolbar");
+    const btnRestoreToolbar = document.getElementById("btnRestoreToolbar");
+    const protoTabs = document.querySelectorAll(".proto-tab");
+    const vehicleBtns = document.querySelectorAll(".proto-pill-btn");
+    const protoToast = document.getElementById("protoToast");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      protoToast.textContent = msg;
+      protoToast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => protoToast.classList.remove("show"), 2400);
+    }
+
+    /* ==========================================================================
+       CRISP 4-ZONE ULTRASONIC RADAR ARC SVG (FRONT & REAR SENSOR CARDS)
+       ========================================================================== */
+    function renderUltrasonicArcSVG(position, activeZone, severity) {
+      // position: "front" | "rear"
+      // activeZone: null | "outer-left" | "center" | "inner-right"
+      // severity: "safe" | "far" | "near"
+      const activeColor = severity === "near" ? "#f43f5e" : "#f59e0b";
+      const idleColor = "#332c47";
+
+      const z1 = activeZone === "outer-left" ? activeColor : idleColor;
+      const z2 = activeZone === "center" ? activeColor : idleColor;
+      const z3 = activeZone === "center" ? activeColor : idleColor;
+      const z4 = activeZone === "inner-right" ? activeColor : idleColor;
+
+      const transform = position === "rear" ? `transform="rotate(180 39 23)"` : "";
+
+      return `
+        <svg viewBox="0 0 78 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g ${transform}>
+            <!-- Bumper Bar -->
+            <rect x="22" y="34" width="34" height="6" rx="3" fill="#645e78"/>
+            <!-- 4 Ultrasonic Zones (Outer-Left, Inner-Left, Inner-Right, Outer-Right) -->
+            <path d="M12 27 A 30 30 0 0 1 24 14" stroke="${z1}" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M27 12 A 30 30 0 0 1 38 10" stroke="${z2}" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M40 10 A 30 30 0 0 1 51 12" stroke="${z3}" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M54 14 A 30 30 0 0 1 66 27" stroke="${z4}" stroke-width="4.5" stroke-linecap="round"/>
+            <!-- Inner Near-Field Ring -->
+            <path d="M20 29 A 20 20 0 0 1 58 29" stroke="${severity === "near" ? activeColor : "#252036"}" stroke-width="2.5" stroke-dasharray="4 3"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    /* ==========================================================================
+       360° OVERHEAD VIEW RADAR & TOP-DOWN CAR WIDGET SVG
+       ========================================================================== */
+    function renderOverheadWidgetSVG(options = {}) {
+      const {
+        parkedInBay = false,
+        frontImpact = false,
+        showAdjacentCars = false
+      } = options;
+
+      const isCuv = state.vehicle === "cuv";
+      const carW = isCuv ? 34 : 30;
+      const carH = isCuv ? 64 : 60;
+      const carY = parkedInBay ? 34 : 114;
+
+      const isFrontWarn = state.sensorScenario === "front-far" || state.sensorScenario === "front-near";
+      const isRearWarn = state.sensorScenario === "rear-near";
+      const frontConeColor = state.sensorScenario === "front-near" ? "#f43f5e" : "#f59e0b";
+
+      return `
+        <svg viewBox="0 0 204 204" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="204" height="204" fill="#0d0a15"/>
+          <!-- Precision Radar Grid -->
+          <g stroke="#ffffff" stroke-opacity="0.06" stroke-width="1">
+            <line x1="51" y1="0" x2="51" y2="204"/>
+            <line x1="102" y1="0" x2="102" y2="204"/>
+            <line x1="153" y1="0" x2="153" y2="204"/>
+            <line x1="0" y1="51" x2="204" y2="51"/>
+            <line x1="0" y1="102" x2="204" y2="102"/>
+            <line x1="0" y1="153" x2="204" y2="153"/>
+          </g>
+
+          <!-- Target Parking Bay Lines -->
+          <rect x="76" y="24" width="52" height="80" rx="5" fill="#9333ea" fill-opacity="0.16" stroke="#c084fc" stroke-width="1.6"/>
+          <line x1="82" y1="30" x2="122" y2="30" stroke="#a855f7" stroke-width="2.5" stroke-linecap="round"/>
+
+          <!-- Adjacent Parked Cars (Lesson Mode / Recap) -->
+          ${
+            showAdjacentCars
+              ? `
+              <rect x="24" y="28" width="32" height="72" rx="8" fill="#1e192d" stroke="#645e78" stroke-width="1.2"/>
+              <rect x="148" y="28" width="32" height="72" rx="8" fill="#1e192d" stroke="#645e78" stroke-width="1.2"/>
+            `
+              : ""
+          }
+
+          <!-- Dynamic Trajectory Guide Lines (Toggleable via [T]) -->
+          ${
+            state.trajectory && !parkedInBay && !frontImpact
+              ? `
+              <line x1="86" y1="112" x2="86" y2="38" stroke="#10b981" stroke-width="2" stroke-dasharray="5 4"/>
+              <line x1="118" y1="112" x2="118" y2="38" stroke="#10b981" stroke-width="2" stroke-dasharray="5 4"/>
+            `
+              : ""
+          }
+
+          <!-- Ultrasonic Sonar Cones -->
+          ${
+            isFrontWarn
+              ? `
+              <path d="M84 110 Q102 90 120 110" stroke="${frontConeColor}" stroke-width="2.5" fill="none"/>
+              <path d="M76 102 Q102 78 128 102" stroke="${frontConeColor}" stroke-opacity="0.55" stroke-width="2" fill="none"/>
+            `
+              : ""
+          }
+          ${
+            isRearWarn
+              ? `
+              <path d="M84 180 Q102 198 120 180" stroke="#f43f5e" stroke-width="2.5" fill="none"/>
+            `
+              : ""
+          }
+
+          <!-- Front-Left Impact Marker (Variant 7 Hard-Stop) -->
+          ${
+            frontImpact
+              ? `
+              <rect x="64" y="96" width="22" height="22" rx="4" fill="#f43f5e" fill-opacity="0.28" stroke="#f43f5e" stroke-width="1.8"/>
+              <circle cx="84" cy="112" r="6" fill="#f43f5e"/>
+            `
+              : ""
+          }
+
+          <!-- Player Vehicle Top-Down Silhouette -->
+          <g transform="translate(${102 - carW / 2}, ${carY})">
+            <rect width="${carW}" height="${carH}" rx="8" fill="#c084fc" stroke="#ffffff" stroke-width="1.4"/>
+            <rect x="5" y="13" width="${carW - 10}" height="${carH - 26}" rx="5" fill="#161124"/>
+            <!-- Headlights -->
+            <rect x="4" y="2" width="6" height="2.5" rx="1" fill="#ffffff"/>
+            <rect x="${carW - 10}" y="2" width="6" height="2.5" rx="1" fill="#ffffff"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    /* ==========================================================================
+       ACTIVE SESSION HUD RENDERER (VARIANTS 1, 2, 5)
+       ========================================================================== */
+    function renderActiveHud(options = {}) {
+      const { isLesson = false, showScenarioDock = false } = options;
+
+      // Determine front & rear sensor display state
+      let frontState = "safe";
+      let frontHeadline = "Trước: Không phát hiện bằng cảm biến trong phạm vi 2,5 m";
+      let frontZone = null;
+
+      if (state.sensorScenario === "front-far") {
+        frontState = "far";
+        frontHeadline = "Trước: PHÁT HIỆN XA · trái ngoài · 1,85 m";
+        frontZone = "outer-left";
+      } else if (state.sensorScenario === "front-near") {
+        frontState = "near";
+        frontHeadline = "Trước: PHÁT HIỆN GẦN · giữa · 0,48 m";
+        frontZone = "center";
+      }
+
+      let rearState = "safe";
+      let rearHeadline = "Sau: Không phát hiện bằng cảm biến trong phạm vi 2,5 m";
+      let rearZone = null;
+
+      if (state.sensorScenario === "rear-near") {
+        rearState = "near";
+        rearHeadline = "Sau: PHÁT HIỆN GẦN · phải trong · 0,65 m";
+        rearZone = "inner-right";
+      }
+
+      // Upper-Left Section
+      const checkedCount = Object.values(state.obsChecks).filter(Boolean).length;
+      const upperLeftHtml = isLesson
+        ? `
+          <div class="hud-top-left">
+            <div class="hud-panel hud-reticle step-guide-card">
+              <div class="step-header-row">
+                <span class="step-eyebrow">Thao tác ${state.lessonStep} / 3</span>
+                <div class="step-pills" role="group" aria-label="Chuyển bước thao tác">
+                  ${[1, 2, 3]
+                    .map(
+                      (s) => `
+                    <button class="step-pill-btn ${state.lessonStep === s ? "active" : ""}" type="button" data-lesson-step="${s}">
+                      ${s}/3
+                    </button>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="step-segments">
+                <div class="step-seg ${state.lessonStep > 1 ? "done" : state.lessonStep === 1 ? "current" : ""}"></div>
+                <div class="step-seg ${state.lessonStep > 2 ? "done" : state.lessonStep === 2 ? "current" : ""}"></div>
+                <div class="step-seg ${state.lessonStep === 3 ? "current" : ""}"></div>
+              </div>
+
+              <div class="step-instruction">${lessonStepsMap[state.lessonStep]}</div>
+
+              <div class="mode-banner-hint">
+                <span class="kbd-chip">ESC</span>
+                <span>Tạm dừng / trợ giúp</span>
+              </div>
+            </div>
+
+            <div class="hud-panel obs-card">
+              <div class="obs-card-header">
+                <span>Quan sát trước khi xuất phát</span>
+                <span class="obs-count-tag">${checkedCount} / 3</span>
+              </div>
+              <div class="obs-chips">
+                <button class="obs-chip ${state.obsChecks.interior ? "checked" : ""}" type="button" data-obs="interior">
+                  <span>${state.obsChecks.interior ? "✓" : "✕"}</span>
+                  <span>Gương chiếu hậu trong</span>
+                </button>
+                <button class="obs-chip ${state.obsChecks.leftMirror ? "checked" : ""}" type="button" data-obs="leftMirror">
+                  <span>${state.obsChecks.leftMirror ? "✓" : "✕"}</span>
+                  <span>Gương trái</span>
+                </button>
+                <button class="obs-chip ${state.obsChecks.leftShoulder ? "checked" : ""}" type="button" data-obs="leftShoulder">
+                  <span>${state.obsChecks.leftShoulder ? "✓" : "✕"}</span>
+                  <span>Ngoái qua vai trái</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `
+        : `
+          <div class="hud-top-left">
+            <div class="hud-panel hud-reticle mode-banner-card">
+              <div class="mode-banner-title">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span>Lái tự do · Không tính tiến độ bài học</span>
+              </div>
+              <div class="mode-banner-hint">
+                <span class="kbd-chip">ESC</span>
+                <span>Tạm dừng / trợ giúp</span>
+              </div>
+            </div>
+          </div>
+        `;
+
+      // Center Scenario Dock for Variant 5
+      const scenarioDockHtml = showScenarioDock
+        ? `
+          <div class="sensor-scenario-dock">
+            <div class="scenario-dock-title">Mô phỏng khoảng cách cảm biến &amp; Telemetry thời gian thực</div>
+            <div class="scenario-btn-grid">
+              <button class="scenario-btn ${state.sensorScenario === "safe" ? "active" : ""}" type="button" data-sensor-scen="safe">
+                An toàn (&gt; 2,5 m)
+              </button>
+              <button class="scenario-btn ${state.sensorScenario === "front-far" ? "active" : ""}" type="button" data-sensor-scen="front-far">
+                Phát hiện xa · trái ngoài · 1,85 m
+              </button>
+              <button class="scenario-btn ${state.sensorScenario === "front-near" ? "active" : ""}" type="button" data-sensor-scen="front-near">
+                Phát hiện gần · giữa · 0,48 m
+              </button>
+              <button class="scenario-btn ${state.sensorScenario === "rear-near" ? "active" : ""}" type="button" data-sensor-scen="rear-near">
+                Cảnh báo lùi sau · phải trong · 0,65 m
+              </button>
+            </div>
+          </div>
+        `
+        : "";
+
+      return `
+        <div class="hud-layer">
+          <!-- UPPER ROW -->
+          <div class="hud-row-top">
+            ${upperLeftHtml}
+
+            <!-- Upper-Right: Session Actions + Quick Settings Shortcut Strip -->
+            <div class="hud-top-right">
+              <div class="session-actions-row">
+                <button class="hud-top-btn" type="button" data-action="pause">Tạm dừng</button>
+                <button class="hud-top-btn" type="button" data-action="reset-car">Đặt lại xe</button>
+                <button class="hud-top-btn" type="button" data-action="back-menu">Quay lại menu</button>
+              </div>
+
+              <div class="quick-settings-bar" role="region" aria-label="Cài đặt nhanh trong phiên lái">
+                <span class="qs-tag">Cài đặt nhanh</span>
+                <button class="qs-chip active" type="button" data-qs="pov">
+                  <span>Góc nhìn: ${state.pov === "cockpit" ? "Trong xe" : "Bám theo xe"}</span>
+                  <span class="kbd-chip">F</span>
+                </button>
+                <button class="qs-chip ${state.cam360 ? "active" : ""}" type="button" data-qs="cam360">
+                  <span>Cam 360°</span>
+                  <span class="kbd-chip">C</span>
+                </button>
+                <button class="qs-chip ${state.trajectory ? "active" : ""}" type="button" data-qs="trajectory">
+                  <span>Quỹ đạo</span>
+                  <span class="kbd-chip">T</span>
+                </button>
+                <button class="qs-chip ${state.audioOn ? "active" : ""}" type="button" data-qs="audio">
+                  <span>Âm thanh</span>
+                  <span class="kbd-chip">V</span>
+                </button>
+                <button class="qs-chip" type="button" data-qs="center">
+                  <span>Căn giữa</span>
+                  <span class="kbd-chip">R</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          ${scenarioDockHtml}
+
+          <!-- LOWER ROW -->
+          <div class="hud-row-bottom">
+            <!-- Lower-Left: Front Sensor + Vehicle Telemetry Cluster -->
+            <div class="hud-bottom-left">
+              <div class="hud-panel sensor-card ${frontState === "far" ? "state-far" : frontState === "near" ? "state-near" : ""}">
+                <div class="sensor-copy">
+                  <div class="sensor-headline">${frontHeadline}</div>
+                  <div class="sensor-sub">Cảm biến có thể bỏ sót vật cản.</div>
+                </div>
+                <div class="sensor-arc-box">
+                  ${renderUltrasonicArcSVG("front", frontZone, frontState)}
+                </div>
+              </div>
+
+              <div class="hud-panel hud-reticle telemetry-card">
+                <div class="telemetry-main-row">
+                  <div class="speed-group">
+                    <span class="speed-value">${state.speed}</span>
+                    <span class="speed-unit">km/h</span>
+                  </div>
+
+                  <div class="blinker-group" aria-label="Đèn xi-nhan">
+                    <button class="blinker-btn ${state.blinkerLeft ? "active" : ""}" type="button" data-action="toggle-left-blinker">
+                      ◀ Q
+                    </button>
+                    <button class="blinker-btn ${state.blinkerRight ? "active" : ""}" type="button" data-action="toggle-right-blinker">
+                      E ▶
+                    </button>
+                  </div>
+
+                  <div class="gear-rack" role="group" aria-label="Cần số P R N D">
+                    ${["P", "R", "N", "D"]
+                      .map(
+                        (g) => `
+                      <button class="gear-btn ${state.gear === g ? "active" : ""}" type="button" data-gear="${g}">
+                        ${g}
+                      </button>
+                    `
+                      )
+                      .join("")}
+                  </div>
+                </div>
+
+                <div class="telemetry-sub-row">
+                  <button class="handbrake-pill ${state.handbrake ? "" : "released"}" type="button" data-action="toggle-handbrake">
+                    <span>Phanh tay: ${state.handbrake ? "Bật" : "Tắt"}</span>
+                    <span class="hb-indicator-bar"></span>
+                  </button>
+
+                  <div class="pedal-sim-group">
+                    <button class="pedal-sim-btn" type="button" data-action="sim-throttle">+ Ga (W)</button>
+                    <button class="pedal-sim-btn" type="button" data-action="sim-brake">Phanh (S)</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lower-Right: Rear Sensor + Overhead View Widget -->
+            <div class="hud-bottom-right">
+              <div class="rear-sensor-container">
+                <div class="hud-panel sensor-card ${rearState === "near" ? "state-near" : ""}">
+                  <div class="sensor-copy">
+                    <div class="sensor-headline">${rearHeadline}</div>
+                    <div class="sensor-sub">Cảm biến có thể bỏ sót vật cản.</div>
+                  </div>
+                  <div class="sensor-arc-box">
+                    ${renderUltrasonicArcSVG("rear", rearZone, rearState)}
+                  </div>
+                </div>
+              </div>
+
+              ${
+                state.cam360
+                  ? `
+                  <div class="overhead-widget">
+                    <div class="overhead-header-tag">
+                      <span class="overhead-badge">360° TOP</span>
+                      <span class="overhead-badge">${state.vehicle === "cuv" ? "CUV" : "SEDAN"}</span>
+                    </div>
+                    ${renderOverheadWidgetSVG({
+                      parkedInBay: isLesson && state.lessonStep === 3,
+                      showAdjacentCars: isLesson
+                    })}
+                  </div>
+                `
+                  : ""
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       REUSED "NGUỒN ĐIỀU KHIỂN" BLOCK FOR PAUSE SCREENS (VARIANTS 3 & 4)
+       ========================================================================== */
+    function renderPauseControlsSection() {
+      const guideHtml =
+        state.controlSource === "keyboard"
+          ? `
+            <span class="kbd-chip">W</span> : ga; <span class="kbd-chip">S</span> : phanh (không phải lùi);
+            <span class="kbd-chip">A</span> / <span class="kbd-chip">D</span> : lái. Giữ phanh, dùng phím mũi tên gạt cần số theo rãnh:
+            <strong>P→D</strong> là <span class="kbd-chip">→</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">↓</span> <span class="kbd-chip">←</span>.
+            <span class="kbd-chip">Space</span> : phanh tay; <span class="kbd-chip">Q</span> / <span class="kbd-chip">E</span> : xi-nhan;
+            <span class="kbd-chip">F</span> : xác nhận khi đã dừng hẳn; <span class="kbd-chip">M</span> : chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số P hoặc kéo phanh tay);
+            <span class="kbd-chip">Escape</span> : tạm dừng.
+          `
+          : `
+            Dùng trục lái và bàn đạp đã hiệu chỉnh. Giữ phanh và dùng D-pad hoặc nút <strong>P / R / N / D</strong> trên màn hình để chuyển số;
+            nút <strong>0</strong> điều khiển phanh tay; <span class="kbd-chip">Escape</span> : tạm dừng.
+          `;
+
+      return `
+        <div class="control-select-group">
+          <label class="control-select-label" for="pauseControlSelect">Nguồn điều khiển</label>
+          <select class="hud-select" id="pauseControlSelect" data-action="change-control-source">
+            <option value="keyboard" ${state.controlSource === "keyboard" ? "selected" : ""}>Bàn phím</option>
+            <option value="gamepad" ${state.controlSource === "gamepad" ? "selected" : ""}>Tay lái / gamepad</option>
+          </select>
+        </div>
+        <div class="controls-guide-box">${guideHtml}</div>
+      `;
+    }
+
+    /* ==========================================================================
+       MAIN RENDER DISPATCHER (ALL 8 VARIANTS)
+       ========================================================================== */
+    function render() {
+      protoTabs.forEach((tab) => {
+        tab.classList.toggle("active", Number(tab.dataset.variant) === state.variant);
+      });
+      vehicleBtns.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.vehicle === state.vehicle);
+      });
+
+      const vehicleLabel = state.vehicle === "cuv" ? "CUV (xe gầm cao)" : "Sedan (xe 4 chỗ)";
+
+      // 1. Lái tự do (HUD)
+      if (state.variant === 1) {
+        blackViewport.innerHTML = renderActiveHud({ isLesson: false });
+        return;
+      }
+
+      // 2. Bài học (HUD)
+      if (state.variant === 2) {
+        blackViewport.innerHTML = renderActiveHud({ isLesson: true });
+        return;
+      }
+
+      // 3. Tạm dừng · Bài học
+      if (state.variant === 3) {
+        blackViewport.innerHTML = `
+          <aside class="left-dock-panel hud-reticle" role="dialog" aria-modal="true" aria-labelledby="pauseLessonHeading">
+            <div class="dock-eyebrow">Tạm dừng bài học</div>
+            <h1 class="dock-title" id="pauseLessonHeading">Mô hình đã tạm dừng. Nhả điều khiển trước khi tiếp tục.</h1>
+
+            <button class="btn btn-primary" type="button" data-action="resume-lesson">Tiếp tục lái thử</button>
+            <button class="btn btn-secondary" type="button" data-action="open-settings">Cài đặt</button>
+            <button class="btn btn-secondary" type="button" data-action="open-help">Trợ giúp</button>
+
+            ${renderPauseControlsSection()}
+
+            <button class="btn btn-secondary" type="button" data-action="retry-lesson">Thử lại bài học</button>
+            <button class="btn btn-secondary" type="button" data-action="back-menu">Quay lại menu</button>
+          </aside>
+
+          <div class="bottom-status-pill">
+            Mô hình đã tạm dừng. Nhả điều khiển trước khi tiếp tục.
+          </div>
+        `;
+        return;
+      }
+
+      // 4. Tạm dừng · Lái tự do
+      if (state.variant === 4) {
+        blackViewport.innerHTML = `
+          <aside class="left-dock-panel hud-reticle" role="dialog" aria-modal="true" aria-labelledby="pauseTestHeading">
+            <div class="dock-eyebrow">Tạm dừng phiên lái</div>
+            <h1 class="dock-title" id="pauseTestHeading">Lái tự do · Không tính tiến độ bài học</h1>
+            <div class="dock-vehicle-tag">${vehicleLabel}</div>
+            <p class="dock-desc">Mô hình đã tạm dừng. Nhả điều khiển trước khi tiếp tục.</p>
+
+            ${renderPauseControlsSection()}
+
+            <button class="btn btn-primary" type="button" data-action="resume-test">Tiếp tục lái thử</button>
+            <button class="btn btn-secondary" type="button" data-action="open-settings">Cài đặt</button>
+            <button class="btn btn-secondary" type="button" data-action="open-help">Trợ giúp</button>
+            <button class="btn btn-secondary" type="button" data-action="reset-car">Đặt lại xe</button>
+            <button class="btn btn-secondary" type="button" data-action="back-menu">Quay lại menu</button>
+          </aside>
+
+          <div class="bottom-status-pill">
+            Mô hình đã tạm dừng. Nhả điều khiển trước khi tiếp tục.
+          </div>
+        `;
+        return;
+      }
+
+      // 5. Cảm biến & Telemetry
+      if (state.variant === 5) {
+        blackViewport.innerHTML = renderActiveHud({ isLesson: false, showScenarioDock: true });
+        return;
+      }
+
+      // 6. Hoàn thành bài học
+      if (state.variant === 6) {
+        const isStage2 = state.recapLesson === 2;
+        const subtitle = isStage2
+          ? `Giai đoạn 2 — Garage: lùi vào ô · ${vehicleLabel}`
+          : `Giai đoạn 1 — Garage: khu thử xe · ${vehicleLabel}`;
+
+        const expandedHtml = state.recapExpanded
+          ? `
+            <div class="accordion-content">
+              <div class="metrics-grid">
+                <span class="m-key">Thời gian mô phỏng</span><span class="m-val">${isStage2 ? "62.6 giây" : "34.2 giây"}</span>
+                <span class="m-key">Khoảng cách gần nhất</span><span class="m-val">${isStage2 ? "1.73 m" : "1.42 m"}</span>
+                <span class="m-key">Tốc độ cao nhất</span><span class="m-val">${isStage2 ? "6.2 km/h" : "7.8 km/h"}</span>
+                <span class="m-key">Số lần đổi hướng</span><span class="m-val">0</span>
+                <span class="m-key">Số lần chạm lề</span><span class="m-val">0</span>
+                <span class="m-key">Tình huống suýt va chạm</span><span class="m-val">Không ghi nhận</span>
+                <span class="m-key">Các bước đã xác nhận</span><span class="m-val">Không ghi nhận</span>
+                <span class="m-key">Hỗ trợ đã dùng</span><span class="m-val">Camera 360°, Quỹ đạo</span>
+              </div>
+
+              <div class="obs-breakdown">
+                <div class="obs-breakdown-heading">Quan sát</div>
+                <div class="obs-attempt-row">
+                  <span class="m-key">Lùi xe lần 1</span>
+                  <span class="obs-ok">✓ Gương chiếu hậu trong · ✓ Gương trái · ✓ Gương phải · ✓ Nhìn kính sau</span>
+                </div>
+                <div class="obs-attempt-row">
+                  <span class="m-key">Lùi xe lần 2</span>
+                  <span class="obs-no">✕ Gương chiếu hậu trong · ✕ Gương trái · ✕ Gương phải · ✕ Nhìn kính sau</span>
+                </div>
+                <div class="obs-attempt-row">
+                  <span class="m-key">Lùi xe lần 3</span>
+                  <span class="obs-no">✕ Gương chiếu hậu trong · ✕ Gương trái · ✕ Gương phải · ✕ Nhìn kính sau</span>
+                </div>
+              </div>
+            </div>
+          `
+          : "";
+
+        blackViewport.innerHTML = `
+          <div class="center-modal-stage">
+            <section class="recap-modal hud-reticle" role="dialog" aria-modal="true" aria-labelledby="recapHeading">
+              <div class="recap-header-row">
+                <div>
+                  <h1 class="recap-title" id="recapHeading">Hoàn thành bài học</h1>
+                  <div class="recap-subtitle" style="margin-top: 4px;">${subtitle}</div>
+                </div>
+                <div class="proto-pill-toggle">
+                  <button class="proto-pill-btn ${!isStage2 ? "active" : ""}" type="button" data-recap-lesson="1">Giai đoạn 1</button>
+                  <button class="proto-pill-btn ${isStage2 ? "active" : ""}" type="button" data-recap-lesson="2">Giai đoạn 2</button>
+                </div>
+              </div>
+
+              <!-- Custom Target SVG Diagram -->
+              <div class="recap-svg-stage">
+                <svg viewBox="0 0 280 136" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <!-- Adjacent Parked Vehicles -->
+                  <rect x="34" y="28" width="38" height="78" rx="9" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.14"/>
+                  <rect x="208" y="22" width="38" height="78" rx="9" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.14"/>
+                  <!-- Target Parking Bay -->
+                  <polygon points="98,16 182,10 182,116 98,122" fill="#9333ea" fill-opacity="0.24" stroke="#c084fc" stroke-width="2.2"/>
+                  <line x1="108" y1="108" x2="172" y2="103" stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+                  <!-- Centered Player Vehicle -->
+                  <rect x="117" y="26" width="46" height="82" rx="11" fill="#f1f5f9"/>
+                  <rect x="125" y="42" width="30" height="46" rx="6" fill="#9333ea"/>
+                  <!-- Emerald Completion Check Badge -->
+                  <circle cx="182" cy="18" r="13" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+                  <path d="M176 18 L180 22 L188 14" stroke="#6ee7b7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+
+              <p class="recap-meta-text">Lịch sử được lưu trên thiết bị này.</p>
+              <p class="recap-outcome-text">Bạn đã hoàn thành mục tiêu của lượt lái này.</p>
+
+              <div class="telemetry-accordion">
+                <button class="accordion-trigger" type="button" data-action="toggle-recap-details">
+                  <span>${state.recapExpanded ? "▼" : "▶"}</span>
+                  <span>Xem chi tiết lượt lái</span>
+                </button>
+                ${expandedHtml}
+              </div>
+
+              <button class="btn btn-primary" type="button" data-action="go-roadmap">Về hành trình</button>
+              <button class="btn btn-secondary" type="button" data-action="retry-lesson">Thử lại bài học</button>
+              <button class="btn btn-secondary" type="button" data-action="back-menu">Quay lại menu</button>
+            </section>
+          </div>
+
+          <div class="corner-overhead-fixed">
+            <div class="overhead-widget">
+              <div class="overhead-header-tag">
+                <span class="overhead-badge">360° TOP</span>
+                <span class="overhead-badge">ĐÃ ĐỖ</span>
+              </div>
+              ${renderOverheadWidgetSVG({ parkedInBay: true, showAdjacentCars: true })}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 7. Dừng khẩn · Lái tự do
+      if (state.variant === 7) {
+        blackViewport.innerHTML = `
+          <aside class="left-dock-panel hud-reticle" role="alertdialog" aria-modal="true" aria-labelledby="hardStopHeading">
+            <div class="dock-eyebrow" style="color: #fda4af;">Dừng khẩn cấp</div>
+            <h1 class="dock-title" id="hardStopHeading">Lái tự do · Không tính tiến độ bài học</h1>
+            <div class="dock-vehicle-tag">${vehicleLabel}</div>
+            <p class="dock-desc">Mô hình đã tạm dừng. Nhả điều khiển trước khi tiếp tục.</p>
+
+            <div class="hardstop-alert-box">
+              Xe đã chạm vật cản hoặc mặt đất. Đặt lại xe hoặc quay lại menu.
+            </div>
+
+            <button class="btn btn-primary" type="button" data-action="reset-car">Đặt lại xe</button>
+            <button class="btn btn-secondary" type="button" data-action="open-settings">Cài đặt</button>
+            <button class="btn btn-secondary" type="button" data-action="open-help">Trợ giúp</button>
+            <button class="btn btn-secondary" type="button" data-action="back-menu">Quay lại menu</button>
+          </aside>
+
+          <div class="bottom-status-pill rose">
+            Xe đã chạm vật cản hoặc mặt đất. Đặt lại xe hoặc quay lại menu.
+          </div>
+
+          <div class="corner-overhead-fixed">
+            <div class="overhead-widget">
+              <div class="overhead-header-tag">
+                <span class="overhead-badge">360° TOP</span>
+                <span class="overhead-badge" style="color: #fecdd3; border-color: var(--semantic-rose-border);">VA CHẠM</span>
+              </div>
+              ${renderOverheadWidgetSVG({ frontImpact: true })}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 8. Lượt lái chưa đạt
+      if (state.variant === 8) {
+        const isCollision = state.failureLesson === 1;
+        const subtitle = isCollision
+          ? `Giai đoạn 1 — Garage: khu thử xe · ${vehicleLabel}`
+          : `Giai đoạn 2 — Garage: lùi vào ô · ${vehicleLabel}`;
+        const reasonText = isCollision ? "Va chạm" : "Ra khỏi khu vực lái";
+        const nextTip = isCollision
+          ? "Đi chậm và kiểm tra cả hai đầu xe trước khi tiếp tục đánh lái."
+          : "Quan sát ranh giới khu vực lái và chọn vị trí tiếp cận.";
+
+        const expandedHtml = state.failureExpanded
+          ? `
+            <div class="accordion-content">
+              <div class="metrics-grid">
+                <span class="m-key">Thời gian mô phỏng</span><span class="m-val">${isCollision ? "8.6 giây" : "19.4 giây"}</span>
+                <span class="m-key">Khoảng cách gần nhất</span><span class="m-val">${isCollision ? "0.05 m" : "1.18 m"}</span>
+                <span class="m-key">Tốc độ cao nhất</span><span class="m-val">${isCollision ? "15.1 km/h" : "11.4 km/h"}</span>
+                <span class="m-key">Số lần đổi hướng</span><span class="m-val">0</span>
+                <span class="m-key">Số lần chạm lề</span><span class="m-val">0</span>
+                <span class="m-key">Tình huống suýt va chạm</span><span class="m-val">Không ghi nhận</span>
+                <span class="m-key">Các bước đã xác nhận</span><span class="m-val">Không ghi nhận</span>
+                <span class="m-key">Hỗ trợ đã dùng</span><span class="m-val">Camera 360°, Quỹ đạo</span>
+                <span class="m-key">Lý do chưa đạt</span><span class="m-val" style="color: #fda4af;">${reasonText}</span>
+                ${
+                  isCollision
+                    ? `<span class="m-key">Vật cản</span><span class="m-val">Xe đỗ bên phải</span>`
+                    : `<span class="m-key">Ranh giới</span><span class="m-val">Vượt vạch giới hạn khu tập</span>`
+                }
+              </div>
+
+              <div class="obs-breakdown">
+                <div class="obs-breakdown-heading">Quan sát</div>
+                <div class="obs-attempt-row">
+                  <span class="m-key">Xuất phát</span>
+                  <span class="obs-no">✕ Gương chiếu hậu trong · ✕ Gương trái · ✕ Ngoái qua vai trái</span>
+                </div>
+              </div>
+            </div>
+          `
+          : "";
+
+        blackViewport.innerHTML = `
+          <div class="center-modal-stage">
+            <section class="recap-modal hud-reticle" role="alertdialog" aria-modal="true" aria-labelledby="failHeading">
+              <div class="recap-header-row">
+                <div>
+                  <h1 class="recap-title" id="failHeading">Lượt lái chưa đạt</h1>
+                  <div class="recap-subtitle" style="margin-top: 4px;">${subtitle}</div>
+                </div>
+                <div class="proto-pill-toggle">
+                  <button class="proto-pill-btn ${isCollision ? "active" : ""}" type="button" data-fail-lesson="1">Va chạm</button>
+                  <button class="proto-pill-btn ${!isCollision ? "active" : ""}" type="button" data-fail-lesson="2">Ra khỏi khu vực</button>
+                </div>
+              </div>
+
+              <p class="recap-meta-text">Lịch sử được lưu trên thiết bị này.</p>
+              <div class="failure-reason-badge">⚠ ${reasonText}</div>
+
+              <div class="coaching-box">
+                <div class="coaching-title">Lần thử tiếp theo</div>
+                <div class="coaching-body">${nextTip}</div>
+              </div>
+
+              <div class="telemetry-accordion">
+                <button class="accordion-trigger" type="button" data-action="toggle-fail-details">
+                  <span>${state.failureExpanded ? "▼" : "▶"}</span>
+                  <span>Xem chi tiết lượt lái</span>
+                </button>
+                ${expandedHtml}
+              </div>
+
+              <button class="btn btn-primary" type="button" data-action="retry-lesson">Thử lại bài học</button>
+              <button class="btn btn-secondary" type="button" data-action="back-menu">Quay lại menu</button>
+            </section>
+          </div>
+        `;
+      }
+    }
+
+    /* ==========================================================================
+       EVENT LISTENERS
+       ========================================================================== */
+    btnHideToolbar.addEventListener("click", () => {
+      protoToolbar.classList.add("collapsed");
+      btnRestoreToolbar.classList.add("visible");
+      document.body.classList.add("toolbar-hidden");
+    });
+
+    btnRestoreToolbar.addEventListener("click", () => {
+      protoToolbar.classList.remove("collapsed");
+      btnRestoreToolbar.classList.remove("visible");
+      document.body.classList.remove("toolbar-hidden");
+    });
+
+    protoTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const nextVar = Number(tab.dataset.variant);
+        state.variant = nextVar;
+
+        if (nextVar === 2) {
+          // Lesson Mode HUD default state
+          state.lessonStep = 2;
+          state.gear = "P";
+          state.handbrake = true;
+          state.speed = 0;
+          state.sensorScenario = "safe";
+        } else if (nextVar === 5) {
+          // Sensor Proximity & Telemetry Tester
+          state.sensorScenario = "front-far";
+          state.gear = "D";
+          state.handbrake = false;
+          state.speed = 6;
+        } else if (nextVar === 1) {
+          state.sensorScenario = "safe";
+          state.gear = "P";
+          state.handbrake = true;
+          state.speed = 0;
+        }
+        render();
+      });
+    });
+
+    vehicleBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.vehicle = btn.dataset.vehicle;
+        render();
+      });
+    });
+
+    blackViewport.addEventListener("change", (e) => {
+      if (e.target.dataset.action === "change-control-source") {
+        state.controlSource = e.target.value;
+        render();
+      }
+    });
+
+    blackViewport.addEventListener("click", (e) => {
+      // Lesson step switcher (1/3, 2/3, 3/3)
+      const stepBtn = e.target.closest("[data-lesson-step]");
+      if (stepBtn) {
+        state.lessonStep = Number(stepBtn.dataset.lessonStep);
+        if (state.lessonStep === 3) {
+          state.sensorScenario = "front-far";
+          state.gear = "D";
+          state.handbrake = true;
+          state.speed = 0;
+        } else {
+          state.sensorScenario = "safe";
+        }
+        render();
+        return;
+      }
+
+      // Observation check chips
+      const obsBtn = e.target.closest("[data-obs]");
+      if (obsBtn) {
+        const key = obsBtn.dataset.obs;
+        state.obsChecks[key] = !state.obsChecks[key];
+        render();
+        return;
+      }
+
+      // Quick Settings Shortcuts
+      const qsBtn = e.target.closest("[data-qs]");
+      if (qsBtn) {
+        const qs = qsBtn.dataset.qs;
+        if (qs === "pov") {
+          state.pov = state.pov === "cockpit" ? "chase" : "cockpit";
+          showToast(`Góc nhìn: ${state.pov === "cockpit" ? "Trong xe" : "Bám theo xe"}`);
+        } else if (qs === "cam360") {
+          state.cam360 = !state.cam360;
+          showToast(`Cam 360°: ${state.cam360 ? "Bật" : "Tắt"}`);
+        } else if (qs === "trajectory") {
+          state.trajectory = !state.trajectory;
+          showToast(`Quỹ đạo: ${state.trajectory ? "Bật" : "Tắt"}`);
+        } else if (qs === "audio") {
+          state.audioOn = !state.audioOn;
+          showToast(`Âm thanh: ${state.audioOn ? "Bật" : "Tắt"}`);
+        } else if (qs === "center") {
+          showToast("Đã căn giữa góc nhìn camera");
+        }
+        render();
+        return;
+      }
+
+      // Gear P / R / N / D
+      const gearBtn = e.target.closest("[data-gear]");
+      if (gearBtn) {
+        state.gear = gearBtn.dataset.gear;
+        if (state.gear === "P") state.speed = 0;
+        render();
+        return;
+      }
+
+      // Variant 5 Sensor Scenario buttons
+      const scenBtn = e.target.closest("[data-sensor-scen]");
+      if (scenBtn) {
+        state.sensorScenario = scenBtn.dataset.sensorScen;
+        if (state.sensorScenario === "rear-near") {
+          state.gear = "R";
+          state.handbrake = false;
+          state.speed = 4;
+        } else if (state.sensorScenario === "front-near" || state.sensorScenario === "front-far") {
+          state.gear = "D";
+          state.handbrake = false;
+          state.speed = state.sensorScenario === "front-near" ? 3 : 6;
+        } else {
+          state.speed = 0;
+        }
+        render();
+        return;
+      }
+
+      // Recap stage switcher
+      const recapLessonBtn = e.target.closest("[data-recap-lesson]");
+      if (recapLessonBtn) {
+        state.recapLesson = Number(recapLessonBtn.dataset.recapLesson);
+        render();
+        return;
+      }
+
+      // Failure type switcher
+      const failLessonBtn = e.target.closest("[data-fail-lesson]");
+      if (failLessonBtn) {
+        state.failureLesson = Number(failLessonBtn.dataset.failLesson);
+        render();
+        return;
+      }
+
+      // Generic actions
+      const actionEl = e.target.closest("[data-action]");
+      if (!actionEl) return;
+
+      const action = actionEl.dataset.action;
+      if (action === "pause") {
+        state.variant = state.variant === 2 ? 3 : 4;
+        render();
+      } else if (action === "resume-lesson") {
+        state.variant = 2;
+        render();
+      } else if (action === "resume-test") {
+        state.variant = 1;
+        render();
+      } else if (action === "reset-car") {
+        state.variant = state.variant === 7 || state.variant === 4 ? 1 : 2;
+        state.gear = "P";
+        state.handbrake = true;
+        state.speed = 0;
+        state.sensorScenario = "safe";
+        render();
+        showToast("Đã đặt lại xe về vị trí ban đầu.");
+      } else if (action === "retry-lesson") {
+        state.variant = 2;
+        state.lessonStep = 1;
+        state.gear = "P";
+        state.handbrake = true;
+        state.speed = 0;
+        state.sensorScenario = "safe";
+        render();
+        showToast("Khởi động lại bài học.");
+      } else if (action === "toggle-handbrake") {
+        state.handbrake = !state.handbrake;
+        if (state.handbrake) state.speed = 0;
+        render();
+      } else if (action === "toggle-left-blinker") {
+        state.blinkerLeft = !state.blinkerLeft;
+        if (state.blinkerLeft) state.blinkerRight = false;
+        render();
+      } else if (action === "toggle-right-blinker") {
+        state.blinkerRight = !state.blinkerRight;
+        if (state.blinkerRight) state.blinkerLeft = false;
+        render();
+      } else if (action === "sim-throttle") {
+        if (state.handbrake || state.gear === "P" || state.gear === "N") {
+          showToast("Hãy nhả phanh tay và cài số D hoặc R để di chuyển.");
+        } else {
+          state.speed = Math.min(18, state.speed + 3);
+          render();
+        }
+      } else if (action === "sim-brake") {
+        state.speed = Math.max(0, state.speed - 4);
+        render();
+      } else if (action === "toggle-recap-details") {
+        state.recapExpanded = !state.recapExpanded;
+        render();
+      } else if (action === "toggle-fail-details") {
+        state.failureExpanded = !state.failureExpanded;
+        render();
+      } else if (action === "open-settings") {
+        showToast("Mở bảng Cài đặt (Batch 03)");
+      } else if (action === "open-help") {
+        showToast("Mở bảng Trợ giúp (Batch 03)");
+      } else if (action === "go-roadmap") {
+        showToast("Về hành trình luyện tập (Batch 02)");
+      } else if (action === "back-menu") {
+        showToast("Quay lại Menu chính (Batch 02)");
+      }
+    });
+
+    // Keyboard shortcuts for fast testing
+    window.addEventListener("keydown", (e) => {
+      if (e.key >= "1" && e.key <= "8") {
+        state.variant = Number(e.key);
+        render();
+      } else if (e.key === "Escape") {
+        if (state.variant === 2) {
+          state.variant = 3;
+          render();
+        } else if (state.variant === 1 || state.variant === 5) {
+          state.variant = 4;
+          render();
+        } else if (state.variant === 3) {
+          state.variant = 2;
+          render();
+        } else if (state.variant === 4) {
+          state.variant = 1;
+          render();
+        }
+      } else if ([1, 2, 5].includes(state.variant)) {
+        const k = e.key.toLowerCase();
+        if (k === "f") {
+          state.pov = state.pov === "cockpit" ? "chase" : "cockpit";
+          render();
+        } else if (k === "c") {
+          state.cam360 = !state.cam360;
+          render();
+        } else if (k === "t") {
+          state.trajectory = !state.trajectory;
+          render();
+        } else if (k === "v") {
+          state.audioOn = !state.audioOn;
+          render();
+        } else if (k === "q") {
+          state.blinkerLeft = !state.blinkerLeft;
+          if (state.blinkerLeft) state.blinkerRight = false;
+          render();
+        } else if (k === "e") {
+          state.blinkerRight = !state.blinkerRight;
+          if (state.blinkerRight) state.blinkerLeft = false;
+          render();
+        }
+      }
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
