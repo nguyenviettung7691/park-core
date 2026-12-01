@@ -383,6 +383,10 @@ Vietnamese and testable.
 - Screenshots of every screen (menu, settings tabs, help, history, calibration,
   briefing, results, paused, HUD) before and after, to catch re-skin
   regressions; onboarding at 1440×900, 1024×768 and 390×844.
+- Owner decision: no review stop. The whole batch is built in one go on one
+  branch; the builder checks the before/after screenshots and fixes any
+  regressions, and the owner reviews everything in the draft PR (#36), with the
+  screenshots attached there.
 - Software tests do not establish training readiness (AGENTS.md).
 
 ## Left to the builder
