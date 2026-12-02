@@ -49,9 +49,14 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   await expect(stageButtons).toHaveCount(5);
   await expect(page.locator('[data-stage-id="1"]')).toBeEnabled();
   for (const id of [2, 3, 4, 5]) {
-    await expect(page.locator(`[data-stage-id="${id}"]`)).toBeDisabled();
+    await expect(page.locator(`[data-stage-id="${id}"]`)).toBeEnabled();
+    await expect(page.locator(`[data-stage-id="${id}"]`)).toHaveAttribute('data-locked', 'true');
     await expect(page.locator(`[data-stage-id="${id}"]`)).toContainText('Đã khóa');
   }
+  await page.locator('[data-stage-id="3"]').click();
+  await expect(page.locator('#start-stage')).toBeDisabled();
+  await page.locator('[data-stage-id="1"]').click();
+  await expect(page.locator('#start-stage')).toBeEnabled();
   await expect(page.getByRole('button', { name: /ghi nhận thành công/i })).toHaveCount(0);
 
   await page.getByLabel('Chọn xe').selectOption('cuv');
@@ -60,7 +65,7 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   await expect.poll(() => requests).toContain('/assets/vehicles/cuv.glb');
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   await expect(page.locator('#simulation')).toHaveCount(0);
-  await expect(page.locator('[data-stage-id="2"]')).toBeDisabled();
+  await expect(page.locator('[data-stage-id="2"]')).toHaveAttribute('data-locked', 'true');
   await expect(page.getByRole('heading', { name: 'Park-Core', exact: true })).toBeVisible();
 
   await page.getByLabel('Chọn xe').selectOption('sedan');
