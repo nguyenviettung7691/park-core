@@ -61,3 +61,8 @@ it('ids do not collide', () => {
   const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
 });
+
+it('stage 5 starts straight with only a sideways offset', () => {
+  const player = part(createLessonIllustration(5, 'sedan'), 'player')[0]!;
+  expect(player.getAttribute('transform')).toMatch(/rotate\(0\)/);
+});

@@ -326,7 +326,7 @@ export function mountScreen(
       parent.append(choices);
       button(vi.discoverDevices, () => onAction({
         type: 'select-input', source: 'gamepad', gamepadIndex: input.index,
-      }), parent);
+      }), parent).id = 'discover-devices';
       if (input.savedCalibrationAvailable) {
         text('p', vi.savedCalibrationHelp, parent);
         const verify = button(vi.verifySavedCalibration, () =>

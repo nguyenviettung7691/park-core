@@ -362,6 +362,23 @@ describe('menu lesson preview', () => {
     app.dispose();
   });
 
+  it('device controls keep keyboard focus across redraws', () => {
+    const f = fixture();
+    const pad = testGamepad();
+    const app = f.app({ getGamepads: () => [pad] });
+    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
+    source.focus();
+    source.value = 'gamepad';
+    source.dispatchEvent(new Event('change'));
+    expect(document.activeElement?.id).toBe('input-source');
+    const scan = [...f.root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent === messages.discoverDevices)!;
+    scan.focus();
+    scan.click();
+    expect((document.activeElement as HTMLElement | null)?.textContent).toBe(messages.discoverDevices);
+    app.dispose();
+  });
+
   it('free drive clears a locked preview', async () => {
     const { f, app, card } = previewApp();
     card(4).click();

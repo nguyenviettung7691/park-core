@@ -266,8 +266,13 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       );
     }
     if (refocusId && !view.overlay && view.state.kind === 'menu' && view.preview === 'closed') {
-      const target = document.getElementById(refocusId);
-      if (target && layer.contains(target)) target.focus();
+      // A control that disappeared (e.g. verify saved calibration) hands focus to the next
+      // device control instead of jumping back to the lesson cards.
+      const target = [refocusId, 'calibrate-device', 'input-device', 'input-source']
+        .map((id) => document.getElementById(id))
+        .find((node): node is HTMLElement => node instanceof HTMLElement && layer.contains(node) &&
+          !(node instanceof HTMLButtonElement && node.disabled));
+      target?.focus();
     }
   }
   function seatView() {

@@ -165,7 +165,7 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
           stroke="#fbbf24" stroke-opacity=".7" stroke-dasharray="5 4"/>
         ${path('M236 132C236 186 362 150 362 204', 'reverse')}
         ${path('M378 212V180', 'forward')}
-        ${car({ cx: 236, cy: 76, size, angle: -8, player: true, cuv, reversing: true })}
+        ${car({ cx: 236, cy: 76, size, player: true, cuv, reversing: true })}
         ${gear(198, 166, 'R')}${gear(318, 240, 'D')}</g>`;
   }
 }
