@@ -158,6 +158,8 @@ export interface ScreenContext {
   readonly progress: ProgressSaveV1;
   readonly settings: SettingsSaveV1;
   readonly selectedStageId: StageId;
+  /** Lesson shown in the menu spotlight when it differs from the selection (a locked lesson). */
+  readonly previewStageId?: StageId | null;
   readonly selectedVehicleId: VehicleId;
   readonly unlockedStageIds: readonly StageId[];
   readonly recordStatus: Readonly<Record<PersistenceRecord, RecordStatus>>;
@@ -169,6 +171,7 @@ export type ScreenAction =
       'replay-tutorial' | 'open-help' | 'close-overlay' |
       'request-onboarding-reset' | 'confirm-onboarding-reset' | 'cancel-onboarding-reset' }
   | { readonly type: 'tutorial-go'; readonly step: OnboardingStep }
+  | { readonly type: 'preview-stage'; readonly stageId: StageId }
   | { readonly type: 'open-settings'; readonly tab: SettingsTab }
   | { readonly type: 'start'; readonly stageId: StageId; readonly vehicleId: VehicleId }
   | { readonly type: 'start-driving' }
