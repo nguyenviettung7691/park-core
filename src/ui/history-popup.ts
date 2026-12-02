@@ -92,7 +92,7 @@ function resetAndActions(
   if (resetRequested) {
     const confirm = renderConfirmCard(body, {
       title: vi.historyResetTitle, body: vi.historyResetBody,
-      confirm: vi.confirmHistoryReset, cancel: vi.cancelHistoryReset,
+      confirm: vi.confirmHistoryReset, cancel: vi.cancelHistoryReset, tone: 'danger',
       onConfirm: () => onAction({ type: 'confirm-history-reset' }),
       onCancel: () => onAction({ type: 'cancel-history-reset' }),
       signal,

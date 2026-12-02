@@ -14,6 +14,8 @@ export interface ConfirmCardOptions {
   readonly body: string;
   readonly confirm: string;
   readonly cancel: string;
+  /** Confirm button style; 'danger' for irreversible deletes. Defaults to 'accent'. */
+  readonly tone?: 'accent' | 'danger';
   onConfirm(): void;
   onCancel(): void;
   readonly signal: AbortSignal;
@@ -49,7 +51,8 @@ export function renderConfirmCard(parent: HTMLElement, options: ConfirmCardOptio
   el('h2', 'popup-card-title', card, options.title).id = titleId;
   el('p', '', card, options.body);
   const actions = el('div', 'popup-actions', card);
-  const confirm = actionButton(actions, 'accent-action', options.confirm, options.onConfirm, options.signal);
+  const confirmClass = options.tone === 'danger' ? 'danger-action' : 'accent-action';
+  const confirm = actionButton(actions, confirmClass, options.confirm, options.onConfirm, options.signal);
   actionButton(actions, 'quiet-action', options.cancel, options.onCancel, options.signal);
   return confirm;
 }

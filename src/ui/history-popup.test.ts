@@ -97,6 +97,7 @@ it('empty state', () => {
   expect(byLabel(element, messages.historyReset)?.disabled).toBe(true);
   expect(element.textContent).not.toContain(messages.historyPickHint);
   expect(element.querySelectorAll('[data-attempt-id]')).toHaveLength(0);
+  expect(document.activeElement).toBe(byLabel(element, messages.closePreview));
 });
 
 it('pages records and focuses the first new card', () => {
@@ -175,6 +176,8 @@ it.each([
   expect(card.textContent).toContain(messages.historyResetBody);
   const confirm = byLabel(element, messages.confirmHistoryReset)!;
   expect(document.activeElement).toBe(confirm);
+  expect(confirm.classList.contains('danger-action')).toBe(true);
+  expect(confirm.classList.contains('accent-action')).toBe(false);
   confirm.click();
   expect(action).toHaveBeenLastCalledWith({ type: 'confirm-history-reset' });
   byLabel(element, messages.cancelHistoryReset)!.click();

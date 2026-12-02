@@ -2295,6 +2295,22 @@ svg {
   background: rgb(251 113 133 / 0.1);
 }
 
+.danger-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  font-weight: 600;
+  background: rgb(251 113 133 / 0.22);
+  border: 1px solid rgb(251 113 133 / 0.6);
+  transition: background-color 0.2s ease;
+}
+
+.danger-action:hover {
+  background: rgb(251 113 133 / 0.35);
+}
+
 .history-reset-action:disabled {
   opacity: 0.5;
   cursor: not-allowed;

@@ -79,6 +79,8 @@ it('reset card replaces the reset button', () => {
   expect(card.textContent).toContain(messages.onboardingResetBody);
   const confirm = byLabel(element, messages.tutorialRecordConfirm)!;
   expect(document.activeElement).toBe(confirm);
+  expect(confirm.classList.contains('accent-action')).toBe(true);
+  expect(confirm.classList.contains('danger-action')).toBe(false);
   confirm.click();
   expect(action).toHaveBeenCalledWith({ type: 'confirm-onboarding-reset' });
   byLabel(element, messages.cancel)!.click();
