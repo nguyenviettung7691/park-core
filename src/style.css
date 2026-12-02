@@ -2173,3 +2173,13 @@ svg {
   background: rgb(245 158 11 / 0.08);
   font-size: 0.8125rem;
 }
+
+.popup-actions--stack {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.popup-actions--stack .popup-actions {
+  justify-content: flex-end;
+}

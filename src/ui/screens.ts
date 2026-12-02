@@ -8,6 +8,7 @@ import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
+import { renderHelpPopup } from './help-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
 import type { MountedViewSettings } from './view-settings';
 import type { ControllerProfile, ControllerProfileId } from '../input/profiles';
@@ -52,8 +53,6 @@ export function mountScreen(
   const listeners = new AbortController();
   let settingsMount: MountedViewSettings | undefined;
   let unmountBenchmark: (() => void) | undefined;
-  /** Confirm button of a pending onboarding reset (Help), focused on mount. */
-  let pendingConfirm: HTMLButtonElement | undefined;
 
   function text(tag: 'h1' | 'h2' | 'p', value: string, parent: HTMLElement = screen) {
     const element = document.createElement(tag);
@@ -228,25 +227,10 @@ export function mountScreen(
     screen.setAttribute('aria-modal', 'true');
     screen.setAttribute('aria-label', overlay.kind === 'help' ? vi.help : vi.settingsTitle);
     if (overlay.kind === 'help') {
-      // Task 4 rebuilds this body; for now it sits in the shared frame.
       const { body } = createPopupFrame(screen, {
         context: vi.help, onClose: () => onAction({ type: 'close-overlay' }), signal: listeners.signal,
       });
-      text('h1', vi.help, body);
-      text('p', vi.controlsHelp, body);
-      text('p', vi.sensorGuidance, body);
-      text('p', vi.menuNotice, body);
-      button(vi.replayTutorial, () => onAction({ type: 'replay-tutorial' }), body);
-      if (context.onboarding.status !== 'persistent') {
-        text('p', `${vi.tutorialRecord}: ${context.onboarding.status === 'reset-required'
-          ? vi.unreadableRecord : vi.sessionOnlyRecord}`, body).setAttribute('role', 'status');
-      }
-      if (context.onboardingResetRequested) {
-        pendingConfirm = button(vi.tutorialRecordConfirm,
-          () => onAction({ type: 'confirm-onboarding-reset' }), body);
-        button(vi.cancel, () => onAction({ type: 'cancel-onboarding-reset' }), body);
-      } else button(vi.tutorialRecordReset, () => onAction({ type: 'request-onboarding-reset' }), body);
-      button(vi.tutorialBack, () => onAction({ type: 'close-overlay' }), body);
+      renderHelpPopup(body, context, { onAction, signal: listeners.signal });
     } else if (overlay.kind === 'settings') {
       settingsMount = renderSettingsPopup(screen, overlay, context, {
         onAction,
@@ -457,7 +441,7 @@ export function mountScreen(
     const target = (context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
       : null)
-      ?? pendingConfirm
+      ?? screen.querySelector<HTMLButtonElement>('[data-confirm-onboarding-reset]')
       ?? screen.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
       ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
