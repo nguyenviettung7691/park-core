@@ -1656,16 +1656,6 @@ svg {
   color: var(--accent-300);
 }
 
-.full-controls p {
-  padding: 14px 16px;
-  border: 1px solid rgb(192 132 252 / 0.25);
-  border-radius: var(--radius);
-  background: var(--obsidian-900);
-  font-size: 0.8125rem;
-  line-height: 1.7;
-  color: #e4e4e7;
-}
-
 .menu-nav {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2142,7 +2132,8 @@ svg {
   cursor: pointer;
 }
 
-.controls-guide .controls-guide-list {
+/* Dark guide panel: the settings input tab disclosure and the main menu's full-controls one. */
+:is(.controls-guide, .full-controls) .controls-guide-list {
   display: grid;
   gap: 6px;
   margin: var(--space-1) 0 0;
@@ -2439,6 +2430,7 @@ svg {
 
 .app-popup .observation-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 6px;
   margin: 0;
 }
