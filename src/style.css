@@ -1923,6 +1923,19 @@ svg {
   color: #fff;
 }
 
+/* Phones: one full-width row of tabs instead of a wrapped pill. */
+@media (max-width: 480px) {
+  .settings-tabs {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .settings-tabs .settings-tab {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+  }
+}
+
 .settings-tabs .settings-tab[aria-selected='true'] {
   background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
   box-shadow:
@@ -1966,6 +1979,11 @@ svg {
   min-height: 0;
 }
 
+/* Switch rows are labels; keep them at the control minimum after the label reset above. */
+.app-popup .settings-controls .setting-row {
+  min-height: var(--control-min);
+}
+
 .setting-row select {
   min-width: min(100%, 200px);
 }
@@ -1976,8 +1994,7 @@ svg {
   cursor: pointer;
 }
 
-.app-popup .settings-controls .switch-input,
-.switch-input {
+.app-popup .settings-controls .switch-input {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -2047,9 +2064,11 @@ svg {
 }
 
 .setting-value {
+  flex: 0 0 auto;
   font-family: var(--font-mono);
   font-weight: 600;
   color: var(--accent-300);
+  white-space: nowrap;
 }
 
 .app-popup .setting-slider input[type='range'] {
@@ -2135,6 +2154,16 @@ svg {
   font-size: 0.8125rem;
   line-height: 1.7;
   color: #e4e4e7;
+}
+
+/* Help shows the guide list straight in its card: no browser list margin or bullets. */
+.popup-card > .controls-guide-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.7;
 }
 
 .settings-notices {
@@ -2345,7 +2374,8 @@ svg {
   color: var(--text);
 }
 
-.metric-grid {
+/* .app-popup prefix: outranks the generic `.screen dl` two-column grid. */
+.app-popup .metric-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -2353,7 +2383,7 @@ svg {
   padding: 0 var(--space-2) var(--space-2);
 }
 
-.metric-grid dt {
+.app-popup .metric-grid dt {
   margin-top: var(--space-1);
   font-size: 0.75rem;
   text-transform: uppercase;
@@ -2361,36 +2391,36 @@ svg {
   color: var(--text-muted);
 }
 
-.metric-grid dd {
+.app-popup .metric-grid dd {
   margin: 2px 0 0;
   font-family: var(--font-mono);
   color: var(--text);
 }
 
-.metric-grid dd[data-warn] {
+.app-popup .metric-grid dd[data-warn] {
   color: var(--warn);
 }
 
 @media (min-width: 640px) {
-  .metric-grid {
+  .app-popup .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row dense;
     column-gap: var(--space-3);
   }
 
-  .metric-grid dt:nth-of-type(odd) {
+  .app-popup .metric-grid dt:nth-of-type(odd) {
     grid-column: 1;
   }
 
-  .metric-grid dt:nth-of-type(even) {
+  .app-popup .metric-grid dt:nth-of-type(even) {
     grid-column: 2;
   }
 
-  .metric-grid dt:nth-of-type(odd) + dd {
+  .app-popup .metric-grid dt:nth-of-type(odd) + dd {
     grid-column: 1;
   }
 
-  .metric-grid dt:nth-of-type(even) + dd {
+  .app-popup .metric-grid dt:nth-of-type(even) + dd {
     grid-column: 2;
   }
 }
@@ -2407,18 +2437,18 @@ svg {
   color: var(--text-strong);
 }
 
-.observation-list {
+.app-popup .observation-list {
   display: grid;
   gap: 6px;
   margin: 0;
 }
 
-.observation-list dt {
+.app-popup .observation-list dt {
   font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
-.observation-list dd {
+.app-popup .observation-list dd {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

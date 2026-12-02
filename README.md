@@ -60,6 +60,11 @@ for keyboard or wheel/gamepad, and how pacing works before the first drive.
 The driving capture above shows the original CUV and garage artwork with
 chase and overhead views enabled. Settings stay outside the driving HUD.*
 
+![Game-style Vietnamese settings popup on the view tab: camera and seat controls with switches, sliders and live readouts](docs/images/ui-batch-03/settings.png)
+
+*Settings, Help and History share the same popup frame. Settings splits into
+view, audio and input tabs; the same view controls open over the paused drive.*
+
 ![Completed Stage 1 recap with a clear next action and optional detailed metrics](docs/images/phase-7/lesson-recap.png)
 
 *A real completed attempt: the outcome leads, detailed metrics remain available,
