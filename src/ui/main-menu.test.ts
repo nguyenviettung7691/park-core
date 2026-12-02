@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { mountScreen, type InputSetup } from './screens';
+import type { ScreenContext } from '../runtime-types';
+import { menuProgress, vi as messages } from '../messages';
+import { controllerProfiles } from '../input/profiles';
+
+afterEach(() => document.body.replaceChildren());
+
+const context: ScreenContext = {
+  onboarding: { dismissed: true, status: 'persistent' },
+  onboardingResetRequested: false,
+  progress: { version: 1, completedStages: [], lastVehicle: 'sedan' },
+  settings: {
+    version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
+    cameraMode: 'driver', overhead: false, trajectory: false,
+    inputSource: 'keyboard', preset: 'high', resolutionScale: 1,
+    frameRateCap: 'display', antialias: true,
+    mirrorQuality: 'high', overheadQuality: 'high',
+  },
+  selectedStageId: 1,
+  selectedVehicleId: 'sedan',
+  previewStageId: null,
+  unlockedStageIds: [1],
+  recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
+  resetRequested: null,
+};
+const keyboard: InputSetup = {
+  source: 'keyboard', index: null, devices: [], ready: true, savedCalibrationAvailable: false,
+  lookButtonsMissing: false, profiles: controllerProfiles, matchedProfileId: null,
+};
+
+function mount(ctx: Partial<ScreenContext> = {}, input: InputSetup | undefined = keyboard) {
+  const element = document.createElement('div');
+  document.body.append(element);
+  const action = vi.fn();
+  mountScreen(element, { kind: 'menu' }, { ...context, ...ctx }, action, undefined, input);
+  return { element, action };
+}
+const byText = (root: HTMLElement, text: string) =>
+  [...root.querySelectorAll('button')].find((node) => node.textContent === text);
+const start = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('#start-stage')!;
+
+it('header shows the emblem, title, chip and current vehicle and input', () => {
+  const { element } = mount();
+  expect(element.querySelector('.brand-mark')?.getAttribute('src')).toBe('/park-core-mark.svg');
+  expect(element.querySelector('h1')?.textContent).toBe(messages.appTitle);
+  const header = element.querySelector('header')!.textContent;
+  for (const text of [messages.menuChip, messages.sedan, messages.keyboard]) expect(header).toContain(text);
+});
+
+it('spotlight follows the preview', () => {
+  const { element } = mount({ previewStageId: 3 });
+  const spotlight = element.querySelector<HTMLElement>('.lesson-spotlight')!;
+  expect(spotlight.querySelector('h2')?.textContent).toBe(messages.stage3);
+  expect(spotlight.textContent).toContain(messages.menuStatusLocked);
+  expect(spotlight.textContent).toContain(messages.menuLockedHint);
+  expect(spotlight.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe(messages.menuArtLabel3);
+});
+
+it('start is disabled for a locked spotlight', () => {
+  expect(start(mount({ previewStageId: 3 }).element).disabled).toBe(true);
+  document.body.replaceChildren();
+  const { element, action } = mount();
+  expect(start(element).disabled).toBe(false);
+  start(element).click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'start', stageId: 1, vehicleId: 'sedan' });
+});
+
+it('start and free drive wait for a ready controller', () => {
+  const { element } = mount({}, { ...keyboard, source: 'gamepad', ready: false });
+  expect(start(element).disabled).toBe(true);
+  expect(byText(element, messages.freeDrive)?.disabled).toBe(true);
+});
+
+it('cards preview every stage and mark locked ones', () => {
+  const { element, action } = mount();
+  const cards = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
+  expect(cards).toHaveLength(5);
+  expect(cards.every((card) => !card.disabled)).toBe(true);
+  for (const card of cards.slice(1)) {
+    expect(card.dataset.locked).toBe('true');
+    expect(card.textContent).toContain(messages.lockedStage);
+  }
+  expect(cards[0]!.dataset.locked).toBeUndefined();
+  expect(cards[0]!.getAttribute('aria-pressed')).toBe('true');
+  expect(cards[0]!.textContent).toContain(messages.menuSelectedTag);
+  cards[3]!.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 4 });
+});
+
+it('progress counts completed stages', () => {
+  const { element } = mount({
+    progress: { version: 1, completedStages: [1, 2], lastVehicle: 'sedan' }, unlockedStageIds: [1, 2, 3],
+  });
+  expect(element.textContent).toContain(menuProgress(2));
+});
+
+it('navigation buttons keep their exact labels', () => {
+  const { element, action } = mount();
+  const expected = [
+    [messages.freeDrive, { type: 'free-drive' }],
+    [messages.openHistory, { type: 'open-history' }],
+    [messages.help, { type: 'open-help' }],
+    [messages.settingsTitle, { type: 'open-settings', tab: 'view' }],
+  ] as const;
+  for (const [label, emitted] of expected) {
+    byText(element, label)!.click();
+    expect(action).toHaveBeenLastCalledWith(emitted);
+  }
+});
+
+it('setup keeps the existing controls', () => {
+  let { element } = mount();
+  expect(element.querySelector('#vehicle')).not.toBeNull();
+  expect(element.querySelector('#input-source')).not.toBeNull();
+  expect(element.querySelector('details > summary')?.textContent).toBe(messages.fullControls);
+  document.body.replaceChildren();
+  ({ element } = mount({}, { ...keyboard, source: 'gamepad', index: 0, devices: [{ index: 0, id: 'wheel' }] }));
+  expect(element.querySelector('#input-device')).not.toBeNull();
+  expect(element.querySelector('[data-controller-profile]')).not.toBeNull();
+  expect(element.querySelector('#calibrate-device')).not.toBeNull();
+});
+
+it('footer notes stay', () => {
+  const { element } = mount();
+  expect(element.textContent).toContain(messages.sandboxLabel);
+  expect(element.textContent).toContain(messages.menuNotice);
+});

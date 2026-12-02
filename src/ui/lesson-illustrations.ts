@@ -138,13 +138,13 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${car({ cx: 240, cy: 250, size, angle: 180, player: true, cuv, reversing: true })}
         ${gear(286, 190, 'R')}`;
     case 3:
-      return `${ROADSIDE}
+      return `<g transform="translate(-70 0)">${ROADSIDE}
         ${car({ cx: 366, cy: 50, size: PARKED })}${car({ cx: 366, cy: 276, size: PARKED })}
         ${bay(338, 104, 52, 118, true)}
         <path d="M332 100V70 M332 226V256" stroke="#34d399" stroke-width="1.5" stroke-dasharray="3 3"/>
         ${path('M268 118C268 176 362 150 362 196', 'reverse')}
         ${car({ cx: 268, cy: 60, size, player: true, cuv, reversing: true, indicatorRight: true })}
-        ${gear(222, 150, 'R')}`;
+        ${gear(222, 150, 'R')}</g>`;
     case 4:
       return `${GARAGE_FLOOR}
         ${bay(150, 24, 68, 130)}${bay(226, 24, 60, 130, true)}
@@ -158,7 +158,7 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${car({ cx: 256, cy: 250, size, angle: 180, player: true, cuv, reversing: true })}
         ${gear(302, 196, 'R')}`;
     case 5:
-      return `${ROADSIDE}
+      return `<g transform="translate(-70 0)">${ROADSIDE}
         ${car({ cx: 366, cy: 44, size: PARKED })}${car({ cx: 366, cy: 282, size: PARKED })}
         ${bay(338, 108, 52, 110, true)}
         <rect data-part="offset-start" x="214" y="18" width="70" height="120" rx="8" fill="none"
@@ -166,7 +166,7 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${path('M236 132C236 186 362 150 362 204', 'reverse')}
         ${path('M378 212V180', 'forward')}
         ${car({ cx: 236, cy: 76, size, angle: -8, player: true, cuv, reversing: true })}
-        ${gear(198, 166, 'R')}${gear(424, 196, 'D')}`;
+        ${gear(198, 166, 'R')}${gear(318, 240, 'D')}</g>`;
   }
 }
 
@@ -181,7 +181,7 @@ export function createLessonIllustration(stageId: StageId, vehicleId: VehicleId)
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', vi[`menuArtLabel${stageId}`]);
   svg.classList.add('lesson-illustration');
-  svg.dataset.stageId = String(stageId);
+  svg.dataset.lessonStage = String(stageId);
   svg.innerHTML = `${DEFS}${stageMarkup(stageId, vehicleId)}`.replace(/\bls-/g, prefix);
   return svg;
 }

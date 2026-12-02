@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
+import { vi as messages } from './messages';
 import {
   PreviewStartError, type Preview, type PreviewEvents, type PreviewSessionMode,
 } from './render/preview';
@@ -312,6 +313,81 @@ it('records each lesson outcome once and awards progression only on success', as
   f.click('Về hành trình');
   expect(f.root.querySelector('[data-stage-id="2"]')?.getAttribute('aria-pressed')).toBe('true');
   app.dispose();
+});
+
+describe('menu lesson preview', () => {
+  function previewApp() {
+    const f = fixture();
+    const persistence = appPersistence({
+      progress: JSON.stringify({ version: 1, completedStages: [1], lastVehicle: 'sedan' }),
+    });
+    const app = f.app({ createPersistence: () => persistence.store });
+    const card = (id: number) => f.root.querySelector<HTMLButtonElement>(`[data-stage-id="${id}"]`)!;
+    const start = () => f.root.querySelector<HTMLButtonElement>('#start-stage')!;
+    return { f, app, card, start };
+  }
+
+  it('preview-stage on a locked stage shows it without changing the selection', () => {
+    const { app, card, start } = previewApp();
+    card(4).click();
+    expect(card(4).getAttribute('aria-pressed')).toBe('true');
+    expect(card(4).dataset.locked).toBe('true');
+    expect(start().disabled).toBe(true);
+    card(2).click();
+    expect(card(2).getAttribute('aria-pressed')).toBe('true');
+    expect(card(4).getAttribute('aria-pressed')).toBe('false');
+    expect(start().disabled).toBe(false);
+    app.dispose();
+  });
+
+  it('preview survives vehicle change and save', () => {
+    const { f, app, card } = previewApp();
+    card(4).click();
+    const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
+    select.value = 'cuv';
+    select.dispatchEvent(new Event('change'));
+    expect(card(4).getAttribute('aria-pressed')).toBe('true');
+    app.dispose();
+  });
+
+  it('vehicle change redraws and keeps focus on the select', () => {
+    const { f, app } = previewApp();
+    const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
+    select.focus();
+    select.value = 'cuv';
+    select.dispatchEvent(new Event('change'));
+    expect(f.root.querySelector('#vehicle')).not.toBe(select);
+    expect(document.activeElement?.id).toBe('vehicle');
+    expect(f.root.querySelector('header')?.textContent).toContain(messages.cuv);
+    app.dispose();
+  });
+
+  it('free drive clears a locked preview', async () => {
+    const { f, app, card } = previewApp();
+    card(4).click();
+    f.click(messages.freeDrive);
+    await f.flush();
+    f.click(messages.closePreview);
+    expect(card(4).getAttribute('aria-pressed')).toBe('false');
+    expect(card(2).getAttribute('aria-pressed')).toBe('true');
+    app.dispose();
+  });
+
+  it('continue clears the preview and shows the recommended stage', async () => {
+    const { f, app, card } = previewApp();
+    card(4).click();
+    card(2).click();
+    f.click(messages.startStage);
+    await f.flush();
+    f.click(messages.startDriving);
+    await f.flush();
+    f.events.onAttemptOutcome!({ ...attemptSummary, stageId: 2 });
+    await f.flush();
+    f.click('Về hành trình');
+    expect(card(4).getAttribute('aria-pressed')).toBe('false');
+    expect(f.root.querySelector('[data-stage-id][aria-pressed="true"]')).not.toBeNull();
+    app.dispose();
+  });
 });
 
 it('recommends Stage 5 for replay after completing the full curriculum', () => {
