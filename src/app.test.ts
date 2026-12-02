@@ -148,6 +148,21 @@ it('tutorial-go jumps between onboarding steps from the stepper', () => {
   app.dispose();
 });
 
+it('close from settings opened by onboarding returns to onboarding', () => {
+  const f = fixture();
+  const app = f.app({ createOnboarding: () => createOnboarding(() => localStorage) });
+  f.click(messages.tutorialNext);
+  // A real click focuses the button first; jsdom's click() does not.
+  [...f.root.querySelectorAll('button')].find((b) => b.textContent === messages.inputSetup)!.focus();
+  f.click(messages.inputSetup);
+  expect(f.root.querySelector('[data-screen="settings"]')).not.toBeNull();
+  f.root.querySelector<HTMLButtonElement>(`button[aria-label="${messages.popupClose}"]`)!.click();
+  expect(f.root.querySelector('[data-screen="settings"]')).toBeNull();
+  expect(f.root.querySelector('[data-onboarding-step="1"]')).not.toBeNull();
+  expect(document.activeElement?.textContent).toBe(messages.inputSetup);
+  app.dispose();
+});
+
 it('returns from replay and device setup to pause without resuming or changing progress', async () => {
   const f = fixture();
   const app = f.app();

@@ -1,0 +1,32 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { vi } from '../messages';
+import { renderControlsGuide } from './controls-guide';
+
+describe('controls guide', () => {
+  it('keycaps the controls help', () => {
+    const list = renderControlsGuide(vi.controlsHelp);
+    expect(list.className).toBe('controls-guide-list');
+    expect(list.textContent).toBe(vi.controlsHelp);
+    const caps = [...list.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
+    for (const key of ['W', 'S', 'A', 'D', 'Space', 'Q', 'E', 'F', 'M', 'Escape', '→', '↓', '←']) {
+      expect(caps).toContain(key);
+    }
+    const accent = list.querySelectorAll('kbd.keycap--accent');
+    expect(accent).toHaveLength(1);
+    expect(accent[0]!.textContent).toBe('P→D');
+    expect(caps).not.toContain('P');
+  });
+
+  it('splits clauses into lines', () => {
+    const items = renderControlsGuide(vi.controlsHelp).querySelectorAll('li');
+    expect(items.length).toBeGreaterThan(8);
+    expect(items[0]!.textContent!.startsWith('W: ga;')).toBe(true);
+  });
+
+  it('unknown text stays plain and textContent round-trips', () => {
+    for (const text of ['Z: bay; . ; P', '', 'W']) {
+      expect(renderControlsGuide(text).textContent).toBe(text);
+    }
+  });
+});

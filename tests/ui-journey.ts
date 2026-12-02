@@ -16,7 +16,7 @@ export async function openSettings(page: Page, tab: SettingsTab): Promise<void> 
     await page.keyboard.press('Escape');
   }
   await page.getByRole('button', { name: vi.settingsTitle, exact: true }).click();
-  await page.getByRole('button', { name: vi[`${tab}Tab`], exact: true }).click();
+  await page.getByRole('tab', { name: vi[`${tab}Tab`], exact: true }).click();
 }
 
 export async function closeSettings(page: Page): Promise<void> {

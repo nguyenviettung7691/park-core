@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import type { AttemptSummary, CompletedAttemptRecord } from '../contracts';
+import { vi } from '../messages';
+import {
+  failureText, historyStatusText, metricRows, observationChecks, recordLabel, summaryRows,
+} from './attempt-summary';
+
+const summary: AttemptSummary = {
+  stageId: 1,
+  vehicleId: 'sedan',
+  outcome: 'fail',
+  failureReason: 'missed-observation',
+  obstacleId: 'stage1-parked-left',
+  elapsedSimulationS: 12.34,
+  closestSampledClearanceM: 0.456,
+  peakSpeedMps: 2.5,
+  directionChanges: 3,
+  curbTouches: 1,
+  nearMisses: [{ actorId: 'car-1', atS: 2 }, { actorId: 'ped-1', atS: 4 }],
+  observations: [
+    { moment: 'reverse', atS: 3, side: null,
+      performed: ['mirror-rear', 'mirror-left', 'mirror-right', 'rear-window'], missed: [] },
+    { moment: 'reverse', atS: 8, side: null,
+      performed: ['mirror-rear'], missed: ['mirror-left', 'mirror-right', 'rear-window'] },
+  ],
+  acknowledgedStepIds: [],
+  usedAids: ['chase', 'help'],
+};
+
+const FIRST = `✓ ${vi.observationMirrorRear} · ✓ ${vi.observationMirrorLeft} · ✓ ${vi.observationMirrorRight} · ✓ ${vi.observationRearWindow}`;
+const SECOND = `✓ ${vi.observationMirrorRear} · ✗ ${vi.observationMirrorLeft} · ✗ ${vi.observationMirrorRight} · ✗ ${vi.observationRearWindow}`;
+const FAILURE = `${vi.failureMissedObservation}: ${vi.observationMirrorLeft}, ${vi.observationMirrorRight}, ${vi.observationRearWindow}`;
+
+describe('attempt summary', () => {
+  it('keeps the summary rows the history screens showed before', () => {
+    expect(summaryRows(summary)).toEqual([
+      [vi.historyElapsed, '12.3 giây'],
+      [vi.historyClosestClearance, '0.46 m'],
+      [vi.historyPeakSpeed, '9.0 km/h'],
+      [vi.historyDirectionChanges, '3'],
+      [vi.metricCurbTouches, '1'],
+      [vi.historyNearMisses, `2 (${vi.nearMissCar}, ${vi.nearMissPedestrian})`],
+      [vi.historyAcknowledged, vi.noRecordedValue],
+      [vi.historyAids, `${vi.aidChase}, ${vi.aidHelp}`],
+      [vi.historyFailure, FAILURE],
+      [vi.historyObstacle, vi.obstacleStage1Left],
+      vi.historyObservation,
+      [`${vi.observationMomentReverse} 1`, FIRST],
+      [`${vi.observationMomentReverse} 2`, SECOND],
+    ]);
+    expect(failureText(summary)).toBe(FAILURE);
+  });
+
+  it('metricRows drops the observation section', () => {
+    const rows = metricRows(summary);
+    expect(rows.every((row) => typeof row !== 'string')).toBe(true);
+    expect(rows.map((row) => row[0])).not.toContain(vi.historyObservation);
+    expect(rows).toHaveLength(10);
+  });
+
+  it('observationChecks mirrors the observation rows', () => {
+    expect(observationChecks(summary)).toEqual([
+      { moment: `${vi.observationMomentReverse} 1`, checks: [
+        { label: vi.observationMirrorRear, ok: true },
+        { label: vi.observationMirrorLeft, ok: true },
+        { label: vi.observationMirrorRight, ok: true },
+        { label: vi.observationRearWindow, ok: true },
+      ] },
+      { moment: `${vi.observationMomentReverse} 2`, checks: [
+        { label: vi.observationMirrorRear, ok: true },
+        { label: vi.observationMirrorLeft, ok: false },
+        { label: vi.observationMirrorRight, ok: false },
+        { label: vi.observationRearWindow, ok: false },
+      ] },
+    ]);
+    expect(observationChecks({ ...summary, observations: [] })).toEqual([]);
+  });
+
+  it('labels records and statuses', () => {
+    const record: CompletedAttemptRecord = { id: 'a', completedAt: '2026-01-02T03:04:00Z', summary };
+    expect(recordLabel(record)).toContain(`${vi.stage1} — ${vi.sedan} — ${vi.outcomeFail}`);
+    expect(historyStatusText('persistent')).toBe(vi.historyPersistent);
+    expect(historyStatusText('reset-required')).toBe(vi.historyResetRequired);
+    expect(historyStatusText('session-only')).toBe(vi.historySessionOnly);
+  });
+});

@@ -1,6 +1,7 @@
 import type { StageId } from '../contracts';
 import { menuProgress, vi } from '../messages';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
+import { renderControlsGuide } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
 import type { InputSetup } from './screens';
 
@@ -188,7 +189,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   deps.inputControls(setup);
   const details = el('details', 'full-controls', setup);
   el('summary', '', details, vi.fullControls);
-  el('p', '', details, vi.controlsHelp);
+  details.append(renderControlsGuide(vi.controlsHelp));
 
   // 5. Navigation
   const nav = el('nav', 'menu-nav', body);

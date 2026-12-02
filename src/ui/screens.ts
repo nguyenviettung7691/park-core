@@ -1,17 +1,17 @@
-import type {
-  AppState, AttemptSummary, CompletedAttemptRecord, FailureReason, InputSource, ObservationRecord,
-  ObservationTarget,
-} from '../contracts';
+import type { AppState, AttemptSummary, FailureReason, InputSource } from '../contracts';
 import { vi } from '../messages';
 import type {
-  AttemptHistoryStatus, PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
+  PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
-import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
-import { requiredTargets } from '../lessons/observation';
+import { failureText, historyStatusText, summaryRows } from './attempt-summary';
 import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
-import { mountViewSettings, type MountedViewSettings } from './view-settings';
+import { createPopupFrame, trapFocus } from './popup-frame';
+import { renderHelpPopup } from './help-popup';
+import { renderHistoryPopup } from './history-popup';
+import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
+import type { MountedViewSettings } from './view-settings';
 import type { ControllerProfile, ControllerProfileId } from '../input/profiles';
 export { mountCalibration } from './calibration';
 
@@ -27,15 +27,6 @@ export interface InputSetup {
   readonly matchedProfileId: ControllerProfileId | null;
 }
 
-const FAILURE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
-  collision: 'failureCollision',
-  'curb-contact': 'failureCurbContact',
-  'out-of-bounds': 'failureOutOfBounds',
-  tipped: 'failureTipped',
-  'speed-envelope': 'failureSpeedEnvelope',
-  'wheel-stop-mounted': 'failureWheelStopMounted',
-  'missed-observation': 'failureMissedObservation',
-};
 const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   collision: 'practiceCollision',
   'curb-contact': 'practiceCurbContact',
@@ -45,121 +36,6 @@ const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   'wheel-stop-mounted': 'practiceWheelStopMounted',
   'missed-observation': 'practiceMissedObservation',
 };
-const STEP_LABELS = new Map(
-  Object.values(scenarios).flatMap(({ steps }) =>
-    steps.map((step) => [step.id, vi[step.instructionKey]] as const)),
-);
-const OBSTACLE_MESSAGES: Readonly<Record<string, keyof typeof vi>> = {
-  ground: 'obstacleGround',
-  'roadside-curb-left': 'obstacleRoadsideCurb',
-  'roadside-curb-right': 'obstacleRoadsideCurb',
-  'stage1-wheel-stop': 'obstacleWheelStop',
-  'stage2-wheel-stop': 'obstacleWheelStop',
-  'stage4-wheel-stop': 'obstacleWheelStop',
-  'stage1-parked-left': 'obstacleStage1Left',
-  'stage1-parked-right': 'obstacleStage1Right',
-  'stage2-parked-left': 'obstacleStage2Left',
-  'stage2-parked-right': 'obstacleStage2Right',
-  'stage3-parked-rear': 'obstacleStage3Rear',
-  'stage3-parked-front': 'obstacleStage3Front',
-  'stage4-adjacent-vehicle': 'obstacleStage4Vehicle',
-  'stage5-parked-rear': 'obstacleStage5Rear',
-  'stage5-parked-front': 'obstacleStage5Front',
-};
-
-function historyStatusText(status: AttemptHistoryStatus): string {
-  if (status === 'persistent') return vi.historyPersistent;
-  if (status === 'reset-required') return vi.historyResetRequired;
-  return vi.historySessionOnly;
-}
-
-function momentLabel(record: ObservationRecord, reverseNumber: number): string {
-  if (record.moment === 'reverse') return `${vi.observationMomentReverse} ${reverseNumber}`;
-  if (record.moment === 'moving-off') return vi.observationMomentMoveOff;
-  return record.moment === 'signal-left'
-    ? vi.observationMomentSignalLeft : vi.observationMomentSignalRight;
-}
-
-/** Required targets of a record, in the order the check lists them. */
-function recordTargets(record: ObservationRecord): readonly ObservationTarget[] {
-  const all = new Set([...record.performed, ...record.missed]);
-  return requiredTargets(record.moment, record.side).filter((target) => all.has(target));
-}
-
-/** A [label, value] row, or a bare string for a section heading. */
-type SummaryRow = readonly [string, string] | string;
-
-function observationRows(summary: AttemptSummary): readonly SummaryRow[] {
-  let reverses = 0;
-  if (!summary.observations.length) return [];
-  const records = summary.observations.map((record) => {
-    const label = momentLabel(record, record.moment === 'reverse' ? ++reverses : 0);
-    const value = recordTargets(record).map((target) =>
-      `${record.performed.includes(target) ? '✓' : '✗'} ${vi[OBSERVATION_TARGET_MESSAGES[target]]}`).join(' · ');
-    return [label, value] as const;
-  });
-  return [vi.historyObservation, ...records];
-}
-
-function failureText(summary: AttemptSummary): string {
-  const message = vi[FAILURE_MESSAGES[summary.failureReason!]];
-  if (summary.failureReason !== 'missed-observation') return message;
-  const last = [...summary.observations].reverse().find((record) => record.moment === 'reverse');
-  if (!last?.missed.length) return message;
-  const missed = recordTargets(last).filter((target) => last.missed.includes(target));
-  return `${message}: ${missed.map((target) => vi[OBSERVATION_TARGET_MESSAGES[target]]).join(', ')}`;
-}
-
-function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
-  const clearances = summary.closestSampledClearanceM === null
-    ? vi.noRecordedValue
-    : `${summary.closestSampledClearanceM.toFixed(2)} m`;
-  const steps = summary.acknowledgedStepIds.length
-    ? summary.acknowledgedStepIds
-      .map((id) => STEP_LABELS.get(id) ?? vi.historyUnknownStep).join('; ')
-    : vi.noRecordedValue;
-  const aids = summary.usedAids.length
-    ? summary.usedAids.map((aid) => vi[aid === 'chase' ? 'aidChase'
-      : aid === '360' ? 'aid360' : aid === 'trajectory' ? 'aidTrajectory' : 'aidHelp']).join(', ')
-    : vi.noRecordedValue;
-  const kinds = [...new Set(summary.nearMisses.map((miss) =>
-    miss.actorId.startsWith('car-') ? vi.nearMissCar : vi.nearMissPedestrian))];
-  const nearMisses = summary.nearMisses.length
-    ? `${summary.nearMisses.length} (${kinds.join(', ')})`
-    : vi.noRecordedValue;
-  const rows: SummaryRow[] = [
-    [vi.historyElapsed, `${summary.elapsedSimulationS.toFixed(1)} giây`],
-    [vi.historyClosestClearance, clearances],
-    [vi.historyPeakSpeed, `${(summary.peakSpeedMps * 3.6).toFixed(1)} km/h`],
-    [vi.historyDirectionChanges, String(summary.directionChanges)],
-    [vi.metricCurbTouches, String(summary.curbTouches)],
-    [vi.historyNearMisses, nearMisses],
-    [vi.historyAcknowledged, steps],
-    [vi.historyAids, aids],
-  ];
-  if (summary.failureReason) {
-    rows.push([vi.historyFailure, failureText(summary)]);
-  }
-  if (summary.obstacleId) {
-    const message = OBSTACLE_MESSAGES[summary.obstacleId]
-      ?? (summary.obstacleId.startsWith('ped-') ? 'obstaclePedestrian'
-        : summary.obstacleId.startsWith('car-') ? 'obstacleMovingCar'
-          : 'historyObstacleGeneric');
-    rows.push([vi.historyObstacle, vi[message]]);
-  }
-  rows.push(...observationRows(summary));
-  return rows;
-}
-
-function recordLabel(record: CompletedAttemptRecord): string {
-  const date = new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(record.completedAt));
-  const vehicle = record.summary.vehicleId === 'sedan' ? vi.sedan : vi.cuv;
-  const result = record.summary.outcome === 'success' ? vi.outcomeSuccess : vi.outcomeFail;
-  return `${date} — ${vi[`stage${record.summary.stageId}`]} — ${vehicle} — ${result}`;
-}
 
 export function mountScreen(
   root: HTMLElement,
@@ -264,15 +140,6 @@ export function mountScreen(
     screen.append(details);
   }
 
-  function historyResetControls(resetRequested: boolean) {
-    if (resetRequested) {
-      button(vi.confirmHistoryReset, () => onAction({ type: 'confirm-history-reset' }));
-      button(vi.cancelHistoryReset, () => onAction({ type: 'cancel-history-reset' }));
-    } else {
-      button(vi.historyReset, () => onAction({ type: 'request-history-reset' }));
-    }
-  }
-
   function inputControls(parent: HTMLElement = screen) {
     if (!input) return;
     function select(
@@ -351,81 +218,51 @@ export function mountScreen(
     screen.setAttribute('role', 'dialog');
     screen.setAttribute('aria-modal', 'true');
     screen.setAttribute('aria-label', overlay.kind === 'help' ? vi.help : vi.settingsTitle);
-    text('h1', overlay.kind === 'help' ? vi.help : vi.settingsTitle);
     if (overlay.kind === 'help') {
-      text('p', vi.controlsHelp);
-      text('p', vi.sensorGuidance);
-      text('p', vi.menuNotice);
-      button(vi.replayTutorial, () => onAction({ type: 'replay-tutorial' }));
-      if (context.onboarding.status !== 'persistent') {
-        text('p', `${vi.tutorialRecord}: ${context.onboarding.status === 'reset-required'
-          ? vi.unreadableRecord : vi.sessionOnlyRecord}`).setAttribute('role', 'status');
-      }
-      if (context.onboardingResetRequested) {
-        button(vi.tutorialRecordConfirm, () => onAction({ type: 'confirm-onboarding-reset' }));
-        button(vi.cancel, () => onAction({ type: 'cancel-onboarding-reset' }));
-      } else button(vi.tutorialRecordReset, () => onAction({ type: 'request-onboarding-reset' }));
+      const { body } = createPopupFrame(screen, {
+        context: vi.help, onClose: () => onAction({ type: 'close-overlay' }), signal: listeners.signal,
+      });
+      renderHelpPopup(body, context, { onAction, signal: listeners.signal });
     } else if (overlay.kind === 'settings') {
-      const tabs = document.createElement('nav');
-      tabs.className = 'action-row';
-      for (const [tab, label] of [['view', vi.viewTab], ['audio', vi.audioTab], ['input', vi.inputTab]] as const) {
-        const choice = button(label, () => onAction({ type: 'open-settings', tab }), tabs);
-        choice.setAttribute('aria-pressed', String(overlay.tab === tab));
-      }
-      screen.append(tabs);
-      if (overlay.tab === 'input') inputControls();
-      else {
-        const graphicsDisabled = overlay.returnTo.kind === 'paused' ||
-          (overlay.returnTo.kind === 'onboarding' && overlay.returnTo.origin === 'paused');
-        settingsMount = mountViewSettings(screen, context.settings, overlay.tab, onAction, {
-          graphicsDisabled,
-          seat: view?.seat ?? { vehicleId: context.selectedVehicleId, adjustable: true },
-        });
-        if (!graphicsDisabled) {
-          const benchmarkRoot = screen.querySelector<HTMLElement>('#graphics-benchmark-root');
-          const benchmarkToggle = screen.querySelector<HTMLButtonElement>('#graphics-benchmark-toggle');
-          if (benchmarkRoot && benchmarkToggle) {
-            let loading = false;
-            benchmarkToggle.addEventListener('click', () => {
-              if (benchmarkRoot.hidden || loading || benchmarkRoot.childElementCount > 0) return;
-              loading = true;
-              void import('../benchmark/page').then(({ mountBenchmarkPanel }) => {
-                if (listeners.signal.aborted) return;
-                unmountBenchmark = mountBenchmarkPanel(
-                  benchmarkRoot, getSettings,
-                  (locked) => settingsMount?.setGraphicsDisabled(locked),
-                ).dispose;
-              }).catch(() => {
-                if (listeners.signal.aborted) return;
-                const error = document.createElement('p');
-                error.className = 'bm-alert';
-                error.setAttribute('role', 'alert');
-                error.textContent = 'Không thể tải công cụ đo hiệu năng. Hãy tải lại trang rồi thử lại.';
-                benchmarkRoot.replaceChildren(error);
-              });
-            }, { signal: listeners.signal });
-          }
+      settingsMount = renderSettingsPopup(screen, overlay, context, {
+        onAction,
+        signal: listeners.signal,
+        seat: view?.seat ?? { vehicleId: context.selectedVehicleId, adjustable: true },
+        inputControls,
+        persistenceNotices,
+      });
+      if (overlay.tab !== 'input' && !settingsGraphicsDisabled(overlay.returnTo)) {
+        const benchmarkRoot = screen.querySelector<HTMLElement>('#graphics-benchmark-root');
+        const benchmarkToggle = screen.querySelector<HTMLButtonElement>('#graphics-benchmark-toggle');
+        if (benchmarkRoot && benchmarkToggle) {
+          let loading = false;
+          benchmarkToggle.addEventListener('click', () => {
+            if (benchmarkRoot.hidden || loading || benchmarkRoot.childElementCount > 0) return;
+            loading = true;
+            void import('../benchmark/page').then(({ mountBenchmarkPanel }) => {
+              if (listeners.signal.aborted) return;
+              unmountBenchmark = mountBenchmarkPanel(
+                benchmarkRoot, getSettings,
+                (locked) => settingsMount?.setGraphicsDisabled(locked),
+              ).dispose;
+            }).catch(() => {
+              if (listeners.signal.aborted) return;
+              const error = document.createElement('p');
+              error.className = 'bm-alert';
+              error.setAttribute('role', 'alert');
+              error.textContent = 'Không thể tải công cụ đo hiệu năng. Hãy tải lại trang rồi thử lại.';
+              benchmarkRoot.replaceChildren(error);
+            });
+          }, { signal: listeners.signal });
         }
       }
-      persistenceNotices();
     }
-    button(vi.tutorialBack, () => onAction({ type: 'close-overlay' }));
-    screen.addEventListener('keydown', (event) => {
-      if (event.code === 'Escape') {
-        event.preventDefault(); event.stopPropagation();
-        onAction({ type: 'close-overlay' });
-      } else if (event.key === 'Tab') {
-        const focusable = [...screen.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary',
-        )];
-        const first = focusable[0]; const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault(); last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault(); first?.focus();
-        }
-      }
-    }, { signal: listeners.signal });
+    // A pending reset card is cancelled by Escape; otherwise Escape closes the popup.
+    trapFocus(screen, () => onAction(
+      overlay.kind === 'settings' && context.resetRequested ? { type: 'cancel-reset' }
+        : overlay.kind === 'help' && context.onboardingResetRequested
+          ? { type: 'cancel-onboarding-reset' } : { type: 'close-overlay' },
+    ), listeners.signal);
   } else if (state.kind === 'loading') {
     text('h1', vi.appTitle);
     const progressState = view?.assetLoadProgress ?? null;
@@ -455,66 +292,9 @@ export function mountScreen(
     if (firstStep) text('p', vi[firstStep.instructionKey]);
     button(vi.startDriving, () => onAction({ type: 'start-driving' })).className = 'primary-action';
     button(vi.closePreview, () => onAction({ type: 'menu' }));
-  } else if (state.kind === 'history-loading') {
-    text('h1', vi.openHistory);
-    const status = text('p', vi.historyLoading);
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
-  } else if (state.kind === 'history-list') {
-    text('h1', vi.openHistory);
-    const status = text('p', historyStatusText(state.status));
-    status.setAttribute('role', state.status === 'reset-required' ? 'alert' : 'status');
-    const list = document.createElement('ol');
-    list.className = 'history-list';
-    if (state.records.length === 0) text('p', vi.historyEmpty);
-    let visible = 0;
-    function appendRecords() {
-      if (state.kind !== 'history-list') return;
-      for (const record of state.records.slice(visible, visible + 20)) {
-        const row = document.createElement('li');
-        const item = button('', () => onAction({ type: 'select-attempt', id: record.id }), row);
-        item.dataset.attemptId = record.id;
-        item.dataset.outcome = record.summary.outcome;
-        item.setAttribute('aria-label', recordLabel(record));
-        const date = document.createElement('time');
-        date.dateTime = record.completedAt;
-        date.textContent = new Intl.DateTimeFormat('vi-VN', {
-          dateStyle: 'short', timeStyle: 'short',
-        }).format(new Date(record.completedAt));
-        const lesson = document.createElement('strong');
-        lesson.textContent = vi[`stage${record.summary.stageId}`];
-        const metadata = document.createElement('span');
-        metadata.textContent = `${vi[record.summary.vehicleId]} — ${record.summary.outcome === 'success'
-          ? vi.outcomeSuccess : vi.outcomeFail}`;
-        item.append(date, lesson, metadata);
-        list.append(row);
-      }
-      visible = Math.min(visible + 20, state.records.length);
-    }
-    appendRecords();
-    screen.append(list);
-    const count = text('p', `${vi.historyCount}: ${visible} / ${state.records.length}`);
-    count.setAttribute('role', 'status');
-    const more = button(vi.showMoreHistory, () => {
-      const firstNew = visible;
-      appendRecords();
-      count.textContent = `${vi.historyCount}: ${visible} / ${state.records.length}`;
-      more.hidden = visible >= state.records.length;
-      list.children.item(firstNew)?.querySelector('button')?.focus();
-    });
-    more.hidden = visible >= state.records.length;
-    historyResetControls(state.resetRequested);
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
-  } else if (state.kind === 'history-detail') {
-    text('h1', vi.openHistory);
-    const status = text('p', historyStatusText(state.status));
-    status.setAttribute('role', state.status === 'reset-required' ? 'alert' : 'status');
-    text('h2', recordLabel(state.record));
-    renderSummary(state.record.summary);
-    button(vi.backToHistory, () => onAction({ type: 'back-to-history' }));
-    historyResetControls(state.resetRequested);
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+  } else if (state.kind === 'history-loading' || state.kind === 'history-list'
+    || state.kind === 'history-detail') {
+    renderHistoryPopup(screen, state, { onAction, signal: listeners.signal });
   } else if (state.kind === 'success' || state.kind === 'fail') {
     screen.classList.add('recap');
     text('h1', state.kind === 'success' ? vi.successTitle : vi.failTitle);
@@ -591,12 +371,19 @@ export function mountScreen(
   }
   root.append(screen);
   if (preview !== 'running') {
-    const target = context.resetRequested
+    // Pending reset confirm, else the active settings tab, else the menu spotlight,
+    // else the first enabled, visible button (never the popup's header close).
+    const target = (context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
-      : screen.querySelector<HTMLButtonElement>(
+      : null)
+      ?? screen.querySelector<HTMLButtonElement>('[data-confirm-onboarding-reset]')
+      ?? screen.querySelector<HTMLButtonElement>('[data-confirm-history-reset]')
+      ?? screen.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
+      ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
-      );
-    (target ?? screen.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
+      ));
+    (target ?? screen.querySelector<HTMLButtonElement>(
+      'button:not(:disabled):not([hidden]):not(.popup-close)'))?.focus();
   }
   return () => {
     unmountBenchmark?.();

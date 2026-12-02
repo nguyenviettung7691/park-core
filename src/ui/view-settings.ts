@@ -25,6 +25,93 @@ export interface MountedViewSettings {
   dispose(): void;
 }
 
+const degrees = (value: number) => `${Math.round(value)}°`;
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+/** Seat offset with an explicit sign: `+N cm`, `0 cm`, `−N cm` (U+2212). */
+const centimetres = (value: number) =>
+  value > 0 ? `+${value} cm` : value < 0 ? `\u2212${-value} cm` : '0 cm';
+
+/** A titled settings card (`.popup-card`) appended to `parent`. */
+function settingsCard(parent: HTMLElement, title: string): HTMLElement {
+  const card = document.createElement('section');
+  card.className = 'popup-card';
+  const heading = document.createElement('h2');
+  heading.className = 'popup-card-title';
+  heading.textContent = title;
+  card.append(heading);
+  parent.append(card);
+  return card;
+}
+
+function labelFor(id: string, text: string): HTMLLabelElement {
+  const label = document.createElement('label');
+  label.htmlFor = id;
+  label.textContent = text;
+  return label;
+}
+
+/** Label left, select right. */
+function settingRow(parent: HTMLElement, id: string, text: string, control: HTMLSelectElement) {
+  const row = document.createElement('div');
+  row.className = 'setting-row';
+  control.id = id;
+  control.name = id;
+  row.append(labelFor(id, text), control);
+  parent.append(row);
+}
+
+/** A native checkbox styled as a switch; the whole row is its label. */
+function settingSwitch(parent: HTMLElement, id: string, text: string, input: HTMLInputElement) {
+  const label = document.createElement('label');
+  label.className = 'setting-row setting-switch';
+  label.htmlFor = id;
+  input.id = id;
+  input.name = id;
+  input.className = 'switch-input';
+  input.setAttribute('role', 'switch');
+  const name = document.createElement('span');
+  name.className = 'setting-label';
+  name.textContent = text;
+  const track = document.createElement('span');
+  track.className = 'switch-track';
+  track.setAttribute('aria-hidden', 'true');
+  label.append(name, input, track);
+  parent.append(label);
+}
+
+/** Label and live readout on one line, full-width range below; returns the readout sync. */
+function settingSlider(
+  parent: HTMLElement, id: string, text: string, input: HTMLInputElement,
+  format: (value: number) => string, signal: AbortSignal,
+): () => void {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'setting-slider';
+  const head = document.createElement('div');
+  head.className = 'setting-slider-head';
+  const readout = document.createElement('output');
+  readout.className = 'setting-value';
+  readout.setAttribute('for', id);
+  readout.setAttribute('aria-hidden', 'true');
+  input.id = id;
+  input.name = id;
+  function sync() {
+    const value = input.valueAsNumber;
+    const min = Number(input.min);
+    const span = Number(input.max) - min;
+    const fill = span > 0 ? ((value - min) / span) * 100 : 0;
+    const text = format(value);
+    readout.textContent = text;
+    input.setAttribute('aria-valuetext', text);
+    input.style.setProperty('--fill', `${Number(fill.toFixed(2))}%`);
+  }
+  input.addEventListener('input', sync, { signal });
+  sync();
+  head.append(labelFor(id, text), readout);
+  wrapper.append(head, input);
+  parent.append(wrapper);
+  return sync;
+}
+
 function mountGraphicsSettings(
   root: HTMLElement,
   initial: SettingsSaveV1,
@@ -33,6 +120,7 @@ function mountGraphicsSettings(
 ): MountedGraphicsSettings {
   let settings = { ...initial };
   const listeners = new AbortController();
+  const card = settingsCard(root, vi.settingsGroupGraphics);
   const group = document.createElement('div');
   group.id = 'graphics-controls';
   group.className = 'settings-controls';
@@ -41,14 +129,6 @@ function mountGraphicsSettings(
   const capabilities = DEFAULT_GRAPHICS_CAPABILITIES;
   const options: GraphicsOptions = getGraphicsOptions(capabilities);
 
-  function field(id: string, text: string, control: HTMLInputElement | HTMLSelectElement) {
-    const label = document.createElement('label');
-    label.htmlFor = id;
-    control.id = id;
-    control.name = id;
-    label.append(document.createTextNode(text), control);
-    group.append(label);
-  }
   function select(
     id: string,
     text: string,
@@ -67,7 +147,7 @@ function mountGraphicsSettings(
     control.value = value;
     control.disabled = disabled;
     control.addEventListener('change', () => update(control.value), { signal: listeners.signal });
-    field(id, text, control);
+    settingRow(group, id, text, control);
     return control;
   }
   function syncControls() {
@@ -125,7 +205,7 @@ function mountGraphicsSettings(
   antialias.addEventListener('change', () => changeGraphics({ antialias: antialias.checked }), {
     signal: listeners.signal,
   });
-  field('anti-aliasing', vi.antialiasing, antialias);
+  settingSwitch(group, 'anti-aliasing', vi.antialiasing, antialias);
   const qualityChoices = (values: GraphicsOptions['mirrorQualities']) => values.map((value) => ({
     value,
     label: value === 'high' ? vi.graphicsHigh : vi.graphicsLow,
@@ -151,6 +231,7 @@ function mountGraphicsSettings(
   const benchmarkToggle = document.createElement('button');
   benchmarkToggle.id = 'graphics-benchmark-toggle';
   benchmarkToggle.type = 'button';
+  benchmarkToggle.className = 'quiet-action';
   benchmarkToggle.textContent = vi.graphicsBenchmarkTitle;
   benchmarkToggle.disabled = disabled;
   benchmarkToggle.setAttribute('aria-controls', benchmarkRoot.id);
@@ -160,7 +241,7 @@ function mountGraphicsSettings(
     benchmarkToggle.setAttribute('aria-expanded', String(!benchmarkRoot.hidden));
   }, { signal: listeners.signal });
   group.append(benchmarkToggle, benchmarkRoot);
-  root.append(group);
+  card.append(group);
   const controls: { disabled: boolean }[] = [
     preset, scale, frameRate, antialias, mirror, overhead, benchmarkToggle,
   ];
@@ -170,7 +251,7 @@ function mountGraphicsSettings(
   syncControls();
   return {
     setDisabled,
-    dispose() { listeners.abort(); group.remove(); },
+    dispose() { listeners.abort(); card.remove(); },
   };
 }
 
@@ -185,6 +266,7 @@ export function mountViewSettings(
 ): MountedViewSettings {
   let settings = { ...initial };
   const listeners = new AbortController();
+  const card = settingsCard(root, tab === 'view' ? vi.settingsGroupView : vi.settingsGroupAudio);
   const group = document.createElement('div');
   group.id = 'view-controls';
   group.className = 'settings-controls';
@@ -194,29 +276,21 @@ export function mountViewSettings(
     settings = { ...settings, ...patch };
     onAction({ type: 'update-settings', settings });
   }
-  function field(id: string, text: string, control: HTMLInputElement | HTMLSelectElement) {
-    const label = document.createElement('label');
-    label.htmlFor = id;
-    control.id = id;
-    control.name = id;
-    label.append(document.createTextNode(text), control);
-    group.append(label);
-  }
   function checkbox(id: string, text: string, checked: boolean, update: (value: boolean) => void) {
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.checked = checked;
     input.addEventListener('change', () => update(input.checked), { signal: listeners.signal });
-    field(id, text, input);
+    settingSwitch(group, id, text, input);
     return input;
   }
   function range(id: string, text: string, value: number, min: number, max: number, step: number,
-    update: (value: number) => void) {
+    format: (value: number) => string, update: (value: number) => void) {
     const input = document.createElement('input');
     input.type = 'range';
     input.min = String(min); input.max = String(max); input.step = String(step); input.value = String(value);
     input.addEventListener('change', () => update(input.valueAsNumber), { signal: listeners.signal });
-    field(id, text, input);
+    settingSlider(group, id, text, input, format, listeners.signal);
     return input;
   }
   function seatControls(vehicleId: VehicleId, adjustable: boolean) {
@@ -236,23 +310,25 @@ export function mountViewSettings(
       input.disabled = !adjustable;
       input.setAttribute('aria-describedby', hint.id);
       input.addEventListener('change', commit, { signal: listeners.signal });
-      field(id, text, input);
-      return input;
+      return { input, sync: settingSlider(group, id, text, input, centimetres, listeners.signal) };
     }
     function commit() {
       onAction({ type: 'set-seat', seat: {
-        foreAftCm: foreAft.valueAsNumber, heightCm: height.valueAsNumber,
+        foreAftCm: foreAft.input.valueAsNumber, heightCm: height.input.valueAsNumber,
       } });
     }
     const foreAft = slider('seat-fore-aft', vi.seatForeAft, rangeM.foreAft, saved?.foreAftCm ?? 0);
     const height = slider('seat-height', vi.seatHeight, rangeM.height, saved?.heightCm ?? 0);
     const reset = document.createElement('button');
     reset.type = 'button'; reset.id = 'reset-seat'; reset.textContent = vi.resetSeat;
+    reset.className = 'quiet-action';
     reset.disabled = !adjustable;
     reset.setAttribute('aria-describedby', hint.id);
     reset.addEventListener('click', () => {
-      foreAft.value = '0';
-      height.value = '0';
+      foreAft.input.value = '0';
+      height.input.value = '0';
+      foreAft.sync();
+      height.sync();
       onAction({ type: 'reset-seat' });
     }, { signal: listeners.signal });
     group.append(reset, hint);
@@ -269,24 +345,34 @@ export function mountViewSettings(
       if (camera.value !== 'driver' && camera.value !== 'chase') throw new RangeError('Invalid camera');
       change({ cameraMode: camera.value });
     }, { signal: listeners.signal });
-    field('camera-mode', vi.cameraMode, camera);
+    settingRow(group, 'camera-mode', vi.cameraMode, camera);
     checkbox('overhead-view', vi.overheadView, settings.overhead, (overhead) => change({ overhead }));
     checkbox('trajectory-view', vi.trajectoryView, settings.trajectory, (trajectory) => change({ trajectory }));
-    range('driver-fov', vi.driverFov, settings.driverFovDeg, 50, 80, 1, (driverFovDeg) => change({ driverFovDeg }));
+    range('driver-fov', vi.driverFov, settings.driverFovDeg, 50, 80, 1, degrees,
+      (driverFovDeg) => change({ driverFovDeg }));
+    const viewActions = document.createElement('div');
+    viewActions.className = 'setting-actions';
     const recenter = document.createElement('button');
     recenter.type = 'button'; recenter.id = 'recenter-view'; recenter.textContent = vi.recenterView;
+    recenter.className = 'quiet-action';
     recenter.addEventListener('click', () => onAction({ type: 'recenter-view' }), { signal: listeners.signal });
-    group.append(recenter);
     const resetMirrors = document.createElement('button');
     resetMirrors.type = 'button'; resetMirrors.id = 'reset-mirrors'; resetMirrors.textContent = vi.resetMirrors;
+    resetMirrors.className = 'quiet-action';
     resetMirrors.addEventListener('click', () => onAction({ type: 'reset-mirrors' }), { signal: listeners.signal });
-    group.append(resetMirrors);
+    viewActions.append(recenter, resetMirrors);
+    group.append(viewActions);
     if (options.seat) seatControls(options.seat.vehicleId, options.seat.adjustable);
   } else {
-    range('volume', vi.masterVolume, settings.volume, 0, 1, 0.05, (volume) => change({ volume }));
-    checkbox('mute-audio', vi.muteAll, settings.muted, (muted) => change({ muted }));
+    range('volume', vi.masterVolume, settings.volume, 0, 1, 0.05, percent, (volume) => change({ volume }));
+    // Muted keeps the volume sliders usable; the card only dims them.
+    card.toggleAttribute('data-muted', settings.muted);
+    checkbox('mute-audio', vi.muteAll, settings.muted, (muted) => {
+      card.toggleAttribute('data-muted', muted);
+      change({ muted });
+    });
     range('driving-volume', vi.drivingSoundsVolume, settings.drivingVolume ?? DEFAULT_DRIVING_VOLUME,
-      0, 1, 0.05, (drivingVolume) => change({ drivingVolume }));
+      0, 1, 0.05, percent, (drivingVolume) => change({ drivingVolume }));
     const rumbleOn = settings.rumbleEnabled ?? true;
     let intensity: HTMLInputElement | null = null;
     checkbox('rumble-enabled', vi.controllerRumble, rumbleOn, (rumbleEnabled) => {
@@ -294,7 +380,7 @@ export function mountViewSettings(
       change({ rumbleEnabled });
     });
     intensity = range('rumble-intensity', vi.rumbleIntensity,
-      settings.rumbleIntensity ?? DEFAULT_RUMBLE_INTENSITY, 0, 1, 0.05,
+      settings.rumbleIntensity ?? DEFAULT_RUMBLE_INTENSITY, 0, 1, 0.05, percent,
       (rumbleIntensity) => change({ rumbleIntensity }));
     intensity.disabled = !rumbleOn;
     const note = document.createElement('p');
@@ -302,7 +388,7 @@ export function mountViewSettings(
     note.textContent = vi.rumbleNote;
     group.append(note);
   }
-  root.append(group);
+  card.append(group);
   const graphics = tab === 'view'
     ? mountGraphicsSettings(root, initial, onAction, options.graphicsDisabled ?? false)
     : undefined;
@@ -310,7 +396,7 @@ export function mountViewSettings(
     setGraphicsDisabled(disabled) { graphics?.setDisabled(disabled); },
     dispose() {
       listeners.abort();
-      group.remove();
+      card.remove();
       graphics?.dispose();
     },
   };
