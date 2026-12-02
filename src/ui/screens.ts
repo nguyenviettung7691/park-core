@@ -10,6 +10,7 @@ import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { requiredTargets } from '../lessons/observation';
 import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
+import { renderMainMenu, spotlightStage } from './main-menu';
 import { mountViewSettings, type MountedViewSettings } from './view-settings';
 import type { ControllerProfile, ControllerProfileId } from '../input/profiles';
 export { mountCalibration } from './calibration';
@@ -194,10 +195,10 @@ export function mountScreen(
     return element;
   }
 
-  function persistenceNotices() {
+  function persistenceNotices(parent: HTMLElement = screen) {
     if (context.onboarding.status !== 'persistent') {
       text('p', `${vi.tutorialRecord}: ${context.onboarding.status === 'reset-required'
-        ? vi.unreadableRecord : vi.sessionOnlyRecord}`).setAttribute('role',
+        ? vi.unreadableRecord : vi.sessionOnlyRecord}`, parent).setAttribute('role',
         context.onboarding.status === 'reset-required' ? 'alert' : 'status');
     }
     const records: readonly PersistenceRecord[] = ['progress', 'settings', 'calibration'];
@@ -205,21 +206,21 @@ export function mountScreen(
       const label = record === 'progress' ? vi.progressRecord
         : record === 'settings' ? vi.settingsRecord : vi.calibrationRecord;
       if (context.recordStatus[record] === 'session-only') {
-        const notice = text('p', `${label}: ${vi.sessionOnlyRecord}`);
+        const notice = text('p', `${label}: ${vi.sessionOnlyRecord}`, parent);
         notice.className = 'storage-notice';
         notice.setAttribute('role', 'status');
       } else if (context.recordStatus[record] === 'reset-required') {
-        const notice = text('p', `${label}: ${vi.unreadableRecord}`);
+        const notice = text('p', `${label}: ${vi.unreadableRecord}`, parent);
         notice.className = 'storage-notice';
         notice.setAttribute('role', 'alert');
         if (context.resetRequested === record) {
           const confirm = button(vi.confirmResetRecord, () =>
-            onAction({ type: 'confirm-reset', record }));
+            onAction({ type: 'confirm-reset', record }), parent);
           confirm.dataset.confirmReset = record;
-          button(vi.cancelReset, () => onAction({ type: 'cancel-reset' }));
+          button(vi.cancelReset, () => onAction({ type: 'cancel-reset' }), parent);
         } else {
           const request = button(vi.requestResetRecord, () =>
-            onAction({ type: 'request-reset', record }));
+            onAction({ type: 'request-reset', record }), parent);
           request.dataset.resetRecord = record;
         }
       }
@@ -325,7 +326,7 @@ export function mountScreen(
       parent.append(choices);
       button(vi.discoverDevices, () => onAction({
         type: 'select-input', source: 'gamepad', gamepadIndex: input.index,
-      }), parent);
+      }), parent).id = 'discover-devices';
       if (input.savedCalibrationAvailable) {
         text('p', vi.savedCalibrationHelp, parent);
         const verify = button(vi.verifySavedCalibration, () =>
@@ -584,111 +585,16 @@ export function mountScreen(
       button(vi.closePreview, () => onAction({ type: 'menu' }));
     }
   } else if (state.kind === 'menu') {
-    screen.classList.add('lesson-hub');
-    let selectedStageId = context.selectedStageId;
-    let selectedVehicleId = context.selectedVehicleId;
-    const brand = document.createElement('header');
-    brand.className = 'brand-lockup';
-    const mark = document.createElement('img');
-    mark.className = 'brand-mark';
-    mark.src = '/park-core-mark.svg';
-    mark.alt = '';
-    mark.setAttribute('aria-hidden', 'true');
-    brand.append(mark);
-    text('h1', vi.appTitle, brand);
-    screen.append(brand);
-    text('p', vi.menuTitle);
-    const hero = document.createElement('section');
-    hero.className = 'lesson-hero';
-    const art = document.createElement('figure');
-    art.className = 'lesson-art';
-    art.append(createParkingIllustration(context.selectedStageId));
-    const card = document.createElement('div');
-    card.className = 'intro-copy';
-    text('p', vi.yourNextLesson, card).className = 'eyebrow';
-    text('h2', vi[`stage${context.selectedStageId}`], card);
-    text('p', vi[`goal${context.selectedStageId}`], card);
-    hero.append(art, card);
-    screen.append(hero);
-    const setup = document.createElement('section');
-    setup.className = 'setup-panel';
-    setup.setAttribute('aria-label', vi.setupLabel);
-    text('h2', vi.setupLabel, setup);
-    const label = document.createElement('label');
-    label.htmlFor = 'vehicle';
-    label.textContent = vi.vehicleLabel;
-    const select = document.createElement('select');
-    select.id = 'vehicle';
-    for (const id of ['sedan', 'cuv'] as const) {
-      const option = document.createElement('option');
-      option.value = id;
-      option.textContent = vi[id];
-      select.append(option);
-    }
-    select.value = context.selectedVehicleId;
-    select.addEventListener('change', () => {
-      if (select.value !== 'sedan' && select.value !== 'cuv') {
-        throw new RangeError('Invalid vehicle selection');
-      }
-      selectedVehicleId = select.value;
-      onAction({ type: 'select-vehicle', vehicleId: select.value });
-    }, { signal: listeners.signal });
-    setup.append(label, select);
-    const stages = document.createElement('div');
-    stages.className = 'stage-list';
-    stages.setAttribute('role', 'group');
-    stages.setAttribute('aria-label', vi.stageListLabel);
-    for (const stageId of [1, 2, 3, 4, 5] as const) {
-      const choice = document.createElement('button');
-      choice.type = 'button';
-      choice.dataset.stageId = String(stageId);
-      choice.setAttribute('aria-pressed', String(context.selectedStageId === stageId));
-      const unlocked = context.unlockedStageIds.includes(stageId);
-      choice.disabled = !unlocked;
-      const progressLabel = context.progress.completedStages.includes(stageId)
-        ? vi.completedStage : unlocked ? '' : vi.lockedStage;
-      choice.textContent = `${vi[`stage${stageId}`]}${progressLabel ? ` — ${progressLabel}` : ''}`;
-      choice.addEventListener('click', () => {
-        selectedStageId = stageId;
-        for (const stage of stages.querySelectorAll<HTMLButtonElement>('[data-stage-id]')) {
-          stage.setAttribute('aria-pressed', String(Number(stage.dataset.stageId) === stageId));
-        }
-        onAction({ type: 'select-stage', stageId });
-      }, { signal: listeners.signal });
-      stages.append(choice);
-    }
-    text('h2', vi.curriculum);
-    screen.append(stages, setup);
-    persistenceNotices();
-    inputControls(setup);
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    summary.textContent = vi.fullControls;
-    details.append(summary);
-    text('p', vi.controlsHelp, details);
-    setup.append(details);
-    const start = button(vi.startStage, () => onAction({
-      type: 'start', stageId: selectedStageId, vehicleId: selectedVehicleId,
-    }));
-    start.id = 'start-stage';
-    start.className = 'primary-action';
-    card.append(start);
-    start.disabled = !context.unlockedStageIds.includes(selectedStageId) ||
-      (input ? !input.ready : false);
-    const freeDrive = button(vi.freeDrive, () => onAction({ type: 'free-drive' }));
-    freeDrive.disabled = input ? !input.ready : false;
-    button(vi.openHistory, () => onAction({ type: 'open-history' }));
-    button(vi.help, () => onAction({ type: 'open-help' }));
-    button(vi.settingsTitle, () => onAction({ type: 'open-settings', tab: 'view' }));
-    text('p', vi.sandboxLabel).className = 'safety-note';
-    text('p', vi.menuNotice).className = 'safety-note';
+    renderMainMenu(screen, context, {
+      onAction, input, signal: listeners.signal, button, inputControls, persistenceNotices,
+    });
   }
   root.append(screen);
   if (preview !== 'running') {
     const target = context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
       : screen.querySelector<HTMLButtonElement>(
-        `[data-stage-id="${context.selectedStageId}"]:not(:disabled)`,
+        `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
       );
     (target ?? screen.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
   }

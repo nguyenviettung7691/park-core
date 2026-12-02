@@ -118,14 +118,14 @@ test('lesson outcomes, persistence, progression and free drive pass browser acce
   await expect(page.getByText('Tốc độ cao nhất', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Về hành trình', exact: true }).click();
-  await expect(page.locator('[data-stage-id="2"]')).toBeEnabled();
+  await expect(page.locator('[data-stage-id="2"]')).not.toHaveAttribute('data-locked', 'true');
   await page.locator('[data-stage-id="2"]').click();
   await page.getByRole('button', { name: 'Bắt đầu bài học', exact: true }).click();
   await expect(page.getByRole('heading', { name: /giai đoạn 2/i })).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
 
   await page.reload();
-  await expect(page.locator('[data-stage-id="2"]')).toBeEnabled();
+  await expect(page.locator('[data-stage-id="2"]')).not.toHaveAttribute('data-locked', 'true');
   const progressBeforeReset = await page.evaluate(() => JSON.stringify(
     Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]),
   ));

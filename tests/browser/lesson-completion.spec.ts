@@ -21,8 +21,8 @@ async function startStage(
   await page.locator('#vehicle').selectOption(vehicleId);
   for (const other of stages) {
     const choice = page.locator(`[data-stage-id="${other}"]`);
-    if (other <= stageId) await expect(choice).toBeEnabled();
-    else await expect(choice).toBeDisabled();
+    if (other <= stageId) await expect(choice).not.toHaveAttribute('data-locked', 'true');
+    else await expect(choice).toHaveAttribute('data-locked', 'true');
   }
   await page.locator(`[data-stage-id="${stageId}"]`).click();
   await expect(page.locator(`[data-stage-id="${stageId}"]`)).toHaveAttribute('aria-pressed', 'true');
@@ -65,8 +65,10 @@ async function verifyPersistence(page: Page, vehicleId: VehicleId, stageId: Stag
   await openMenuAfterReload(page);
   await expect(page.locator(`[data-stage-id="${stageId}"]`)).toContainText(vi.completedStage);
   if (stageId < 5) {
-    await expect(page.locator(`[data-stage-id="${stageId + 1}"]`)).toBeEnabled();
-    if (stageId < 4) await expect(page.locator(`[data-stage-id="${stageId + 2}"]`)).toBeDisabled();
+    await expect(page.locator(`[data-stage-id="${stageId + 1}"]`)).not.toHaveAttribute('data-locked', 'true');
+    if (stageId < 4) {
+      await expect(page.locator(`[data-stage-id="${stageId + 2}"]`)).toHaveAttribute('data-locked', 'true');
+    }
   } else {
     await expect(page.locator('[data-stage-id="6"]')).toHaveCount(0);
     await expect(page.locator('[data-stage-id]')).toHaveCount(5);

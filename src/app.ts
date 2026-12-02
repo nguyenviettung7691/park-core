@@ -85,6 +85,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     selectedStageId: unlockedStages(initial.progress)
       .find((stage) => !initial.progress.completedStages.includes(stage)) ?? 5,
     selectedVehicleId: initial.progress.lastVehicle,
+    previewStageId: null,
     unlockedStageIds: unlockedStages(initial.progress),
     recordStatus: initial.recordStatus,
     resetRequested: null,
@@ -223,6 +224,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const sessionControls = root.querySelector<HTMLElement>('#session-controls')!;
     sessionControls.inert = Boolean(view.overlay || view.calibrating);
     if (canvas) canvas.inert = view.preview !== 'running' || Boolean(view.overlay || view.calibrating);
+    // Keep focus on the menu control that caused this redraw (vehicle, input source, device).
+    const focused = document.activeElement;
+    const refocusId = layer.querySelector('[data-screen="menu"]') && focused instanceof HTMLElement &&
+      layer.contains(focused) && focused.id && !focused.dataset.stageId ? focused.id : '';
     unmountScreen?.();
     if (view.calibrating && gamepadIndex !== null) {
       const index = gamepadIndex;
@@ -259,6 +264,15 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         layer, view.state, context, onAction, { ...view, seat: seatView() }, inputSetup(),
         () => context.settings,
       );
+    }
+    if (refocusId && !view.overlay && view.state.kind === 'menu' && view.preview === 'closed') {
+      // A control that disappeared (e.g. verify saved calibration) hands focus to the next
+      // device control instead of jumping back to the lesson cards.
+      const target = [refocusId, 'calibrate-device', 'input-device', 'input-source']
+        .map((id) => document.getElementById(id))
+        .find((node): node is HTMLElement => node instanceof HTMLElement && layer.contains(node) &&
+          !(node instanceof HTMLButtonElement && node.disabled));
+      target?.focus();
     }
   }
   function seatView() {
@@ -725,10 +739,18 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         };
         reportPersistence(persistence.saveProgress(context.progress));
         refreshPersistence();
+        drawScreen();
         break;
       case 'select-stage':
         if (!context.unlockedStageIds.includes(action.stageId)) return;
-        context = { ...context, selectedStageId: action.stageId };
+        context = { ...context, selectedStageId: action.stageId, previewStageId: null };
+        drawScreen();
+        break;
+      case 'preview-stage':
+        if (view.state.kind !== 'menu' || view.preview !== 'closed') return;
+        context = context.unlockedStageIds.includes(action.stageId)
+          ? { ...context, selectedStageId: action.stageId, previewStageId: null }
+          : { ...context, previewStageId: action.stageId };
         drawScreen();
         break;
       case 'verify-saved-calibration': {
@@ -747,6 +769,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         if (!context.unlockedStageIds.includes(action.stageId)) return;
         context = {
           ...context, selectedStageId: action.stageId, selectedVehicleId: action.vehicleId,
+          previewStageId: null,
         };
         openPreview('lesson', action.stageId);
         break;
@@ -763,6 +786,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         break;
       }
       case 'free-drive':
+        context = { ...context, previewStageId: null };
         activeLessonStageId = null;
         activeLessonVehicleId = null;
         openPreview('sandbox');
@@ -850,10 +874,12 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         break;
       case 'reset-preview':
       case 'retry':
+        context = { ...context, previewStageId: null };
         if (activeLessonStageId !== null) openPreview('lesson', activeLessonStageId);
         else openPreview('sandbox');
         break;
       case 'continue':
+        context = { ...context, previewStageId: null };
         if (view.state.kind === 'success') {
           context = { ...context, selectedStageId: context.unlockedStageIds
             .find((stage) => !context.progress.completedStages.includes(stage)) ?? 5 };

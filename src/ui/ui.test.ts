@@ -79,14 +79,15 @@ it('renders a decorative parking mark beside the accessible menu heading', () =>
   expect(mark?.parentElement?.contains(heading)).toBe(true);
 });
 
-it('renders five stages, keeps locked stages disabled, and starts Stage 1 with the selected vehicle', () => {
+it('renders five stages, marks locked stages and starts Stage 1 with the selected vehicle', () => {
   const element = root();
   const action = vi.fn();
   const unmount = mountScreen(element, { kind: 'menu' }, context, action);
   expect(element.querySelector('label[for="vehicle"]')).not.toBeNull();
   const stages = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
   expect(stages).toHaveLength(5);
-  expect(stages.map((stage) => stage.disabled)).toEqual([false, true, true, true, true]);
+  expect(stages.map((stage) => stage.disabled)).toEqual([false, false, false, false, false]);
+  expect(stages.map((stage) => stage.dataset.locked)).toEqual([undefined, 'true', 'true', 'true', 'true']);
   expect(stages.slice(1).every((stage) => stage.textContent?.includes('Đã khóa'))).toBe(true);
   const select = element.querySelector<HTMLSelectElement>('#vehicle');
   expect(select).toBeInstanceOf(HTMLSelectElement);
@@ -94,10 +95,12 @@ it('renders five stages, keeps locked stages disabled, and starts Stage 1 with t
   select.value = 'cuv';
   select.dispatchEvent(new Event('change'));
   expect(action).toHaveBeenLastCalledWith({ type: 'select-vehicle', vehicleId: 'cuv' });
-  element.querySelector<HTMLButtonElement>('#start-stage')?.click();
-  expect(action).toHaveBeenLastCalledWith({ type: 'start', stageId: 1, vehicleId: 'cuv' });
   unmount();
   expect(element.children.length).toBe(0);
+  // The app redraws the menu with the saved vehicle; Start launches with it.
+  mountScreen(element, { kind: 'menu' }, { ...context, selectedVehicleId: 'cuv' }, action);
+  element.querySelector<HTMLButtonElement>('#start-stage')?.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'start', stageId: 1, vehicleId: 'cuv' });
 });
 
 it('shows the F stopped hint only on the current acknowledgement step', () => {
@@ -239,7 +242,7 @@ it('returns from Stage 5 to the journey without suggesting a sixth lesson', () =
   expect(element.textContent).not.toContain('Giai đoạn 6');
 });
 
-it('enables only stages derived from the unlocked context and lets the learner select them', () => {
+it('unlocks only stages derived from the unlocked context and lets the learner select them', () => {
   const element = root();
   const action = vi.fn();
   const unlocked = {
@@ -251,8 +254,10 @@ it('enables only stages derived from the unlocked context and lets the learner s
   expect(element.querySelector('[data-stage-id="1"]')?.textContent).toContain('Đã hoàn thành');
   const stage2 = element.querySelector<HTMLButtonElement>('[data-stage-id="2"]')!;
   expect(stage2.disabled).toBe(false);
+  expect(stage2.dataset.locked).toBeUndefined();
+  expect(element.querySelector<HTMLElement>('[data-stage-id="3"]')?.dataset.locked).toBe('true');
   stage2.click();
-  expect(action).toHaveBeenCalledWith({ type: 'select-stage', stageId: 2 });
+  expect(action).toHaveBeenCalledWith({ type: 'preview-stage', stageId: 2 });
 });
 
 it('shows storage recovery and session-only states in Vietnamese without color-only cues', () => {
