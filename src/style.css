@@ -1799,6 +1799,8 @@ svg {
 }
 
 #screen-layer .app-popup.preview-paused {
+  align-self: center;
+  margin: auto;
   backdrop-filter: none;
   background: var(--obsidian-800);
 }
@@ -1908,4 +1910,266 @@ svg {
   color: var(--danger);
   border-color: rgb(251 113 133 / 0.45);
   background: rgb(251 113 133 / 0.1);
+}
+
+/* ---------- Settings popup (UI batch 03) ---------- */
+.app-popup .popup-title {
+  font-family: var(--font-display);
+  color: var(--text-strong);
+}
+
+.settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.03);
+}
+
+.settings-tabs .settings-tab {
+  padding: 8px 18px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.settings-tabs .settings-tab:hover {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+
+.settings-tabs .settings-tab[aria-selected='true'] {
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
+  box-shadow:
+    0 0 0 1px rgb(192 132 252 / 0.45),
+    0 6px 18px -6px rgb(124 58 237 / 0.7);
+  color: #fff;
+}
+
+.settings-panel {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* backdrop-filter makes the popup the containing block of the benchmark's fixed full-screen stage. */
+#screen-layer .app-popup:has(#benchmark-canvas) {
+  backdrop-filter: none;
+}
+
+.app-popup #view-controls,
+.app-popup #graphics-controls {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+
+.app-popup .settings-controls {
+  gap: var(--space-2);
+}
+
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-height: var(--control-min);
+}
+
+.app-popup .settings-controls label {
+  min-height: 0;
+}
+
+.setting-row select {
+  min-width: min(100%, 200px);
+}
+
+/* Switch: the native checkbox stays focusable and clickable, transparent over the whole row. */
+.setting-switch {
+  position: relative;
+  cursor: pointer;
+}
+
+.app-popup .settings-controls .switch-input,
+.switch-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--obsidian-600);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-body);
+  transition: transform 0.2s var(--ease-out), background-color 0.2s ease;
+}
+
+.switch-input:checked + .switch-track {
+  border-color: var(--accent-400);
+  background: var(--accent-600);
+}
+
+.switch-input:checked + .switch-track::after {
+  transform: translateX(20px);
+  background: #fff;
+}
+
+.switch-input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent-400);
+  outline-offset: 2px;
+}
+
+.setting-switch:has(.switch-input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Slider: label + readout on one line, full-width track below. */
+.setting-slider {
+  display: grid;
+  gap: 6px;
+}
+
+.setting-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.setting-value {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--accent-300);
+}
+
+.app-popup .setting-slider input[type='range'] {
+  width: 100%;
+  height: 6px;
+  min-height: 0;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-600) var(--fill, 0%), var(--obsidian-600) var(--fill, 0%));
+  appearance: none;
+  cursor: pointer;
+}
+
+.app-popup .setting-slider input[type='range']::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--accent-500);
+  box-shadow: 0 0 10px rgb(168 85 247 / 0.7);
+  appearance: none;
+}
+
+.app-popup .setting-slider input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--accent-500);
+  box-shadow: 0 0 10px rgb(168 85 247 / 0.7);
+}
+
+.app-popup .setting-slider input[type='range']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Muted keeps the volume sliders usable; they are only dimmed. */
+.popup-card[data-muted] :is(.setting-slider:has(#volume), .setting-slider:has(#driving-volume)) {
+  opacity: 0.55;
+}
+
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.app-popup .settings-controls .quiet-action {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+.settings-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+.controls-guide {
+  padding-top: var(--space-1);
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+}
+
+.controls-guide summary {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent-300);
+  cursor: pointer;
+}
+
+.controls-guide .controls-guide-list {
+  display: grid;
+  gap: 6px;
+  margin: var(--space-1) 0 0;
+  padding: 14px 16px;
+  list-style: none;
+  border: 1px solid rgb(192 132 252 / 0.25);
+  border-radius: var(--radius);
+  background: var(--obsidian-900);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: #e4e4e7;
+}
+
+.settings-notices {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.settings-notices .storage-notice {
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius);
+  background: rgb(245 158 11 / 0.08);
+  font-size: 0.8125rem;
 }

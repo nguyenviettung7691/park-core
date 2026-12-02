@@ -7,7 +7,9 @@ import { failureText, historyStatusText, recordLabel, summaryRows } from './atte
 import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
-import { mountViewSettings, type MountedViewSettings } from './view-settings';
+import { createPopupFrame, trapFocus } from './popup-frame';
+import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
+import type { MountedViewSettings } from './view-settings';
 import type { ControllerProfile, ControllerProfileId } from '../input/profiles';
 export { mountCalibration } from './calibration';
 
@@ -50,6 +52,8 @@ export function mountScreen(
   const listeners = new AbortController();
   let settingsMount: MountedViewSettings | undefined;
   let unmountBenchmark: (() => void) | undefined;
+  /** Confirm button of a pending onboarding reset (Help), focused on mount. */
+  let pendingConfirm: HTMLButtonElement | undefined;
 
   function text(tag: 'h1' | 'h2' | 'p', value: string, parent: HTMLElement = screen) {
     const element = document.createElement(tag);
@@ -223,81 +227,66 @@ export function mountScreen(
     screen.setAttribute('role', 'dialog');
     screen.setAttribute('aria-modal', 'true');
     screen.setAttribute('aria-label', overlay.kind === 'help' ? vi.help : vi.settingsTitle);
-    text('h1', overlay.kind === 'help' ? vi.help : vi.settingsTitle);
     if (overlay.kind === 'help') {
-      text('p', vi.controlsHelp);
-      text('p', vi.sensorGuidance);
-      text('p', vi.menuNotice);
-      button(vi.replayTutorial, () => onAction({ type: 'replay-tutorial' }));
+      // Task 4 rebuilds this body; for now it sits in the shared frame.
+      const { body } = createPopupFrame(screen, {
+        context: vi.help, onClose: () => onAction({ type: 'close-overlay' }), signal: listeners.signal,
+      });
+      text('h1', vi.help, body);
+      text('p', vi.controlsHelp, body);
+      text('p', vi.sensorGuidance, body);
+      text('p', vi.menuNotice, body);
+      button(vi.replayTutorial, () => onAction({ type: 'replay-tutorial' }), body);
       if (context.onboarding.status !== 'persistent') {
         text('p', `${vi.tutorialRecord}: ${context.onboarding.status === 'reset-required'
-          ? vi.unreadableRecord : vi.sessionOnlyRecord}`).setAttribute('role', 'status');
+          ? vi.unreadableRecord : vi.sessionOnlyRecord}`, body).setAttribute('role', 'status');
       }
       if (context.onboardingResetRequested) {
-        button(vi.tutorialRecordConfirm, () => onAction({ type: 'confirm-onboarding-reset' }));
-        button(vi.cancel, () => onAction({ type: 'cancel-onboarding-reset' }));
-      } else button(vi.tutorialRecordReset, () => onAction({ type: 'request-onboarding-reset' }));
+        pendingConfirm = button(vi.tutorialRecordConfirm,
+          () => onAction({ type: 'confirm-onboarding-reset' }), body);
+        button(vi.cancel, () => onAction({ type: 'cancel-onboarding-reset' }), body);
+      } else button(vi.tutorialRecordReset, () => onAction({ type: 'request-onboarding-reset' }), body);
+      button(vi.tutorialBack, () => onAction({ type: 'close-overlay' }), body);
     } else if (overlay.kind === 'settings') {
-      const tabs = document.createElement('nav');
-      tabs.className = 'action-row';
-      for (const [tab, label] of [['view', vi.viewTab], ['audio', vi.audioTab], ['input', vi.inputTab]] as const) {
-        const choice = button(label, () => onAction({ type: 'open-settings', tab }), tabs);
-        choice.setAttribute('aria-pressed', String(overlay.tab === tab));
-      }
-      screen.append(tabs);
-      if (overlay.tab === 'input') inputControls();
-      else {
-        const graphicsDisabled = overlay.returnTo.kind === 'paused' ||
-          (overlay.returnTo.kind === 'onboarding' && overlay.returnTo.origin === 'paused');
-        settingsMount = mountViewSettings(screen, context.settings, overlay.tab, onAction, {
-          graphicsDisabled,
-          seat: view?.seat ?? { vehicleId: context.selectedVehicleId, adjustable: true },
-        });
-        if (!graphicsDisabled) {
-          const benchmarkRoot = screen.querySelector<HTMLElement>('#graphics-benchmark-root');
-          const benchmarkToggle = screen.querySelector<HTMLButtonElement>('#graphics-benchmark-toggle');
-          if (benchmarkRoot && benchmarkToggle) {
-            let loading = false;
-            benchmarkToggle.addEventListener('click', () => {
-              if (benchmarkRoot.hidden || loading || benchmarkRoot.childElementCount > 0) return;
-              loading = true;
-              void import('../benchmark/page').then(({ mountBenchmarkPanel }) => {
-                if (listeners.signal.aborted) return;
-                unmountBenchmark = mountBenchmarkPanel(
-                  benchmarkRoot, getSettings,
-                  (locked) => settingsMount?.setGraphicsDisabled(locked),
-                ).dispose;
-              }).catch(() => {
-                if (listeners.signal.aborted) return;
-                const error = document.createElement('p');
-                error.className = 'bm-alert';
-                error.setAttribute('role', 'alert');
-                error.textContent = 'Không thể tải công cụ đo hiệu năng. Hãy tải lại trang rồi thử lại.';
-                benchmarkRoot.replaceChildren(error);
-              });
-            }, { signal: listeners.signal });
-          }
+      settingsMount = renderSettingsPopup(screen, overlay, context, {
+        onAction,
+        signal: listeners.signal,
+        seat: view?.seat ?? { vehicleId: context.selectedVehicleId, adjustable: true },
+        inputControls,
+        persistenceNotices,
+      });
+      if (overlay.tab !== 'input' && !settingsGraphicsDisabled(overlay.returnTo)) {
+        const benchmarkRoot = screen.querySelector<HTMLElement>('#graphics-benchmark-root');
+        const benchmarkToggle = screen.querySelector<HTMLButtonElement>('#graphics-benchmark-toggle');
+        if (benchmarkRoot && benchmarkToggle) {
+          let loading = false;
+          benchmarkToggle.addEventListener('click', () => {
+            if (benchmarkRoot.hidden || loading || benchmarkRoot.childElementCount > 0) return;
+            loading = true;
+            void import('../benchmark/page').then(({ mountBenchmarkPanel }) => {
+              if (listeners.signal.aborted) return;
+              unmountBenchmark = mountBenchmarkPanel(
+                benchmarkRoot, getSettings,
+                (locked) => settingsMount?.setGraphicsDisabled(locked),
+              ).dispose;
+            }).catch(() => {
+              if (listeners.signal.aborted) return;
+              const error = document.createElement('p');
+              error.className = 'bm-alert';
+              error.setAttribute('role', 'alert');
+              error.textContent = 'Không thể tải công cụ đo hiệu năng. Hãy tải lại trang rồi thử lại.';
+              benchmarkRoot.replaceChildren(error);
+            });
+          }, { signal: listeners.signal });
         }
       }
-      persistenceNotices();
     }
-    button(vi.tutorialBack, () => onAction({ type: 'close-overlay' }));
-    screen.addEventListener('keydown', (event) => {
-      if (event.code === 'Escape') {
-        event.preventDefault(); event.stopPropagation();
-        onAction({ type: 'close-overlay' });
-      } else if (event.key === 'Tab') {
-        const focusable = [...screen.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary',
-        )];
-        const first = focusable[0]; const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault(); last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault(); first?.focus();
-        }
-      }
-    }, { signal: listeners.signal });
+    // A pending reset card is cancelled by Escape; otherwise Escape closes the popup.
+    trapFocus(screen, () => onAction(
+      overlay.kind === 'settings' && context.resetRequested ? { type: 'cancel-reset' }
+        : overlay.kind === 'help' && context.onboardingResetRequested
+          ? { type: 'cancel-onboarding-reset' } : { type: 'close-overlay' },
+    ), listeners.signal);
   } else if (state.kind === 'loading') {
     text('h1', vi.appTitle);
     const progressState = view?.assetLoadProgress ?? null;
@@ -463,12 +452,17 @@ export function mountScreen(
   }
   root.append(screen);
   if (preview !== 'running') {
-    const target = context.resetRequested
+    // Pending reset confirm, else the active settings tab, else the menu spotlight,
+    // else the first enabled button (never the popup's header close).
+    const target = (context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
-      : screen.querySelector<HTMLButtonElement>(
+      : null)
+      ?? pendingConfirm
+      ?? screen.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
+      ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
-      );
-    (target ?? screen.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
+      ));
+    (target ?? screen.querySelector<HTMLButtonElement>('button:not(:disabled):not(.popup-close)'))?.focus();
   }
   return () => {
     unmountBenchmark?.();

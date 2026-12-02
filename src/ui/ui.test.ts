@@ -787,6 +787,9 @@ it('disables graphics controls when the settings overlay returns to a paused pre
     overlay: { kind: 'settings', tab: 'view', returnTo: { kind: 'paused' } },
   };
   mountScreen(element, state, context, action, view);
+  const screen = element.querySelector('main')!;
+  expect(screen.classList.contains('preview-paused')).toBe(true);
+  expect(screen.classList.contains('app-popup')).toBe(true);
 
   for (const id of [
     'graphics-preset',

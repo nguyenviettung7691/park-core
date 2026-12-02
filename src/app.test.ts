@@ -148,6 +148,18 @@ it('tutorial-go jumps between onboarding steps from the stepper', () => {
   app.dispose();
 });
 
+it('close from settings opened by onboarding returns to onboarding', () => {
+  const f = fixture();
+  const app = f.app({ createOnboarding: () => createOnboarding(() => localStorage) });
+  f.click(messages.tutorialNext);
+  f.click(messages.inputSetup);
+  expect(f.root.querySelector('[data-screen="settings"]')).not.toBeNull();
+  f.root.querySelector<HTMLButtonElement>(`button[aria-label="${messages.popupClose}"]`)!.click();
+  expect(f.root.querySelector('[data-screen="settings"]')).toBeNull();
+  expect(f.root.querySelector('[data-onboarding-step="1"]')).not.toBeNull();
+  app.dispose();
+});
+
 it('returns from replay and device setup to pause without resuming or changing progress', async () => {
   const f = fixture();
   const app = f.app();
