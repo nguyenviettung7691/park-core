@@ -1,13 +1,9 @@
-import type {
-  AppState, AttemptSummary, CompletedAttemptRecord, FailureReason, InputSource, ObservationRecord,
-  ObservationTarget,
-} from '../contracts';
+import type { AppState, AttemptSummary, FailureReason, InputSource } from '../contracts';
 import { vi } from '../messages';
 import type {
-  AttemptHistoryStatus, PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
+  PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
-import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
-import { requiredTargets } from '../lessons/observation';
+import { failureText, historyStatusText, recordLabel, summaryRows } from './attempt-summary';
 import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
@@ -27,15 +23,6 @@ export interface InputSetup {
   readonly matchedProfileId: ControllerProfileId | null;
 }
 
-const FAILURE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
-  collision: 'failureCollision',
-  'curb-contact': 'failureCurbContact',
-  'out-of-bounds': 'failureOutOfBounds',
-  tipped: 'failureTipped',
-  'speed-envelope': 'failureSpeedEnvelope',
-  'wheel-stop-mounted': 'failureWheelStopMounted',
-  'missed-observation': 'failureMissedObservation',
-};
 const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   collision: 'practiceCollision',
   'curb-contact': 'practiceCurbContact',
@@ -45,121 +32,6 @@ const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   'wheel-stop-mounted': 'practiceWheelStopMounted',
   'missed-observation': 'practiceMissedObservation',
 };
-const STEP_LABELS = new Map(
-  Object.values(scenarios).flatMap(({ steps }) =>
-    steps.map((step) => [step.id, vi[step.instructionKey]] as const)),
-);
-const OBSTACLE_MESSAGES: Readonly<Record<string, keyof typeof vi>> = {
-  ground: 'obstacleGround',
-  'roadside-curb-left': 'obstacleRoadsideCurb',
-  'roadside-curb-right': 'obstacleRoadsideCurb',
-  'stage1-wheel-stop': 'obstacleWheelStop',
-  'stage2-wheel-stop': 'obstacleWheelStop',
-  'stage4-wheel-stop': 'obstacleWheelStop',
-  'stage1-parked-left': 'obstacleStage1Left',
-  'stage1-parked-right': 'obstacleStage1Right',
-  'stage2-parked-left': 'obstacleStage2Left',
-  'stage2-parked-right': 'obstacleStage2Right',
-  'stage3-parked-rear': 'obstacleStage3Rear',
-  'stage3-parked-front': 'obstacleStage3Front',
-  'stage4-adjacent-vehicle': 'obstacleStage4Vehicle',
-  'stage5-parked-rear': 'obstacleStage5Rear',
-  'stage5-parked-front': 'obstacleStage5Front',
-};
-
-function historyStatusText(status: AttemptHistoryStatus): string {
-  if (status === 'persistent') return vi.historyPersistent;
-  if (status === 'reset-required') return vi.historyResetRequired;
-  return vi.historySessionOnly;
-}
-
-function momentLabel(record: ObservationRecord, reverseNumber: number): string {
-  if (record.moment === 'reverse') return `${vi.observationMomentReverse} ${reverseNumber}`;
-  if (record.moment === 'moving-off') return vi.observationMomentMoveOff;
-  return record.moment === 'signal-left'
-    ? vi.observationMomentSignalLeft : vi.observationMomentSignalRight;
-}
-
-/** Required targets of a record, in the order the check lists them. */
-function recordTargets(record: ObservationRecord): readonly ObservationTarget[] {
-  const all = new Set([...record.performed, ...record.missed]);
-  return requiredTargets(record.moment, record.side).filter((target) => all.has(target));
-}
-
-/** A [label, value] row, or a bare string for a section heading. */
-type SummaryRow = readonly [string, string] | string;
-
-function observationRows(summary: AttemptSummary): readonly SummaryRow[] {
-  let reverses = 0;
-  if (!summary.observations.length) return [];
-  const records = summary.observations.map((record) => {
-    const label = momentLabel(record, record.moment === 'reverse' ? ++reverses : 0);
-    const value = recordTargets(record).map((target) =>
-      `${record.performed.includes(target) ? '✓' : '✗'} ${vi[OBSERVATION_TARGET_MESSAGES[target]]}`).join(' · ');
-    return [label, value] as const;
-  });
-  return [vi.historyObservation, ...records];
-}
-
-function failureText(summary: AttemptSummary): string {
-  const message = vi[FAILURE_MESSAGES[summary.failureReason!]];
-  if (summary.failureReason !== 'missed-observation') return message;
-  const last = [...summary.observations].reverse().find((record) => record.moment === 'reverse');
-  if (!last?.missed.length) return message;
-  const missed = recordTargets(last).filter((target) => last.missed.includes(target));
-  return `${message}: ${missed.map((target) => vi[OBSERVATION_TARGET_MESSAGES[target]]).join(', ')}`;
-}
-
-function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
-  const clearances = summary.closestSampledClearanceM === null
-    ? vi.noRecordedValue
-    : `${summary.closestSampledClearanceM.toFixed(2)} m`;
-  const steps = summary.acknowledgedStepIds.length
-    ? summary.acknowledgedStepIds
-      .map((id) => STEP_LABELS.get(id) ?? vi.historyUnknownStep).join('; ')
-    : vi.noRecordedValue;
-  const aids = summary.usedAids.length
-    ? summary.usedAids.map((aid) => vi[aid === 'chase' ? 'aidChase'
-      : aid === '360' ? 'aid360' : aid === 'trajectory' ? 'aidTrajectory' : 'aidHelp']).join(', ')
-    : vi.noRecordedValue;
-  const kinds = [...new Set(summary.nearMisses.map((miss) =>
-    miss.actorId.startsWith('car-') ? vi.nearMissCar : vi.nearMissPedestrian))];
-  const nearMisses = summary.nearMisses.length
-    ? `${summary.nearMisses.length} (${kinds.join(', ')})`
-    : vi.noRecordedValue;
-  const rows: SummaryRow[] = [
-    [vi.historyElapsed, `${summary.elapsedSimulationS.toFixed(1)} giây`],
-    [vi.historyClosestClearance, clearances],
-    [vi.historyPeakSpeed, `${(summary.peakSpeedMps * 3.6).toFixed(1)} km/h`],
-    [vi.historyDirectionChanges, String(summary.directionChanges)],
-    [vi.metricCurbTouches, String(summary.curbTouches)],
-    [vi.historyNearMisses, nearMisses],
-    [vi.historyAcknowledged, steps],
-    [vi.historyAids, aids],
-  ];
-  if (summary.failureReason) {
-    rows.push([vi.historyFailure, failureText(summary)]);
-  }
-  if (summary.obstacleId) {
-    const message = OBSTACLE_MESSAGES[summary.obstacleId]
-      ?? (summary.obstacleId.startsWith('ped-') ? 'obstaclePedestrian'
-        : summary.obstacleId.startsWith('car-') ? 'obstacleMovingCar'
-          : 'historyObstacleGeneric');
-    rows.push([vi.historyObstacle, vi[message]]);
-  }
-  rows.push(...observationRows(summary));
-  return rows;
-}
-
-function recordLabel(record: CompletedAttemptRecord): string {
-  const date = new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(record.completedAt));
-  const vehicle = record.summary.vehicleId === 'sedan' ? vi.sedan : vi.cuv;
-  const result = record.summary.outcome === 'success' ? vi.outcomeSuccess : vi.outcomeFail;
-  return `${date} — ${vi[`stage${record.summary.stageId}`]} — ${vehicle} — ${result}`;
-}
 
 export function mountScreen(
   root: HTMLElement,
