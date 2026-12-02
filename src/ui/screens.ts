@@ -3,12 +3,13 @@ import { vi } from '../messages';
 import type {
   PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
-import { failureText, historyStatusText, recordLabel, summaryRows } from './attempt-summary';
+import { failureText, historyStatusText, summaryRows } from './attempt-summary';
 import { scenarios } from '../lessons/scenarios';
 import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
+import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
 import type { MountedViewSettings } from './view-settings';
 import type { ControllerProfile, ControllerProfileId } from '../input/profiles';
@@ -137,15 +138,6 @@ export function mountScreen(
       list.append(term, description);
     }
     screen.append(details);
-  }
-
-  function historyResetControls(resetRequested: boolean) {
-    if (resetRequested) {
-      button(vi.confirmHistoryReset, () => onAction({ type: 'confirm-history-reset' }));
-      button(vi.cancelHistoryReset, () => onAction({ type: 'cancel-history-reset' }));
-    } else {
-      button(vi.historyReset, () => onAction({ type: 'request-history-reset' }));
-    }
   }
 
   function inputControls(parent: HTMLElement = screen) {
@@ -300,66 +292,9 @@ export function mountScreen(
     if (firstStep) text('p', vi[firstStep.instructionKey]);
     button(vi.startDriving, () => onAction({ type: 'start-driving' })).className = 'primary-action';
     button(vi.closePreview, () => onAction({ type: 'menu' }));
-  } else if (state.kind === 'history-loading') {
-    text('h1', vi.openHistory);
-    const status = text('p', vi.historyLoading);
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
-  } else if (state.kind === 'history-list') {
-    text('h1', vi.openHistory);
-    const status = text('p', historyStatusText(state.status));
-    status.setAttribute('role', state.status === 'reset-required' ? 'alert' : 'status');
-    const list = document.createElement('ol');
-    list.className = 'history-list';
-    if (state.records.length === 0) text('p', vi.historyEmpty);
-    let visible = 0;
-    function appendRecords() {
-      if (state.kind !== 'history-list') return;
-      for (const record of state.records.slice(visible, visible + 20)) {
-        const row = document.createElement('li');
-        const item = button('', () => onAction({ type: 'select-attempt', id: record.id }), row);
-        item.dataset.attemptId = record.id;
-        item.dataset.outcome = record.summary.outcome;
-        item.setAttribute('aria-label', recordLabel(record));
-        const date = document.createElement('time');
-        date.dateTime = record.completedAt;
-        date.textContent = new Intl.DateTimeFormat('vi-VN', {
-          dateStyle: 'short', timeStyle: 'short',
-        }).format(new Date(record.completedAt));
-        const lesson = document.createElement('strong');
-        lesson.textContent = vi[`stage${record.summary.stageId}`];
-        const metadata = document.createElement('span');
-        metadata.textContent = `${vi[record.summary.vehicleId]} — ${record.summary.outcome === 'success'
-          ? vi.outcomeSuccess : vi.outcomeFail}`;
-        item.append(date, lesson, metadata);
-        list.append(row);
-      }
-      visible = Math.min(visible + 20, state.records.length);
-    }
-    appendRecords();
-    screen.append(list);
-    const count = text('p', `${vi.historyCount}: ${visible} / ${state.records.length}`);
-    count.setAttribute('role', 'status');
-    const more = button(vi.showMoreHistory, () => {
-      const firstNew = visible;
-      appendRecords();
-      count.textContent = `${vi.historyCount}: ${visible} / ${state.records.length}`;
-      more.hidden = visible >= state.records.length;
-      list.children.item(firstNew)?.querySelector('button')?.focus();
-    });
-    more.hidden = visible >= state.records.length;
-    historyResetControls(state.resetRequested);
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
-  } else if (state.kind === 'history-detail') {
-    text('h1', vi.openHistory);
-    const status = text('p', historyStatusText(state.status));
-    status.setAttribute('role', state.status === 'reset-required' ? 'alert' : 'status');
-    text('h2', recordLabel(state.record));
-    renderSummary(state.record.summary);
-    button(vi.backToHistory, () => onAction({ type: 'back-to-history' }));
-    historyResetControls(state.resetRequested);
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+  } else if (state.kind === 'history-loading' || state.kind === 'history-list'
+    || state.kind === 'history-detail') {
+    renderHistoryPopup(screen, state, { onAction, signal: listeners.signal });
   } else if (state.kind === 'success' || state.kind === 'fail') {
     screen.classList.add('recap');
     text('h1', state.kind === 'success' ? vi.successTitle : vi.failTitle);
@@ -437,16 +372,18 @@ export function mountScreen(
   root.append(screen);
   if (preview !== 'running') {
     // Pending reset confirm, else the active settings tab, else the menu spotlight,
-    // else the first enabled button (never the popup's header close).
+    // else the first enabled, visible button (never the popup's header close).
     const target = (context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
       : null)
       ?? screen.querySelector<HTMLButtonElement>('[data-confirm-onboarding-reset]')
+      ?? screen.querySelector<HTMLButtonElement>('[data-confirm-history-reset]')
       ?? screen.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
       ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
       ));
-    (target ?? screen.querySelector<HTMLButtonElement>('button:not(:disabled):not(.popup-close)'))?.focus();
+    (target ?? screen.querySelector<HTMLButtonElement>(
+      'button:not(:disabled):not([hidden]):not(.popup-close)'))?.focus();
   }
   return () => {
     unmountBenchmark?.();

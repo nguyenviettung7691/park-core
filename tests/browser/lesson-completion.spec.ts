@@ -78,7 +78,8 @@ async function verifyPersistence(page: Page, vehicleId: VehicleId, stageId: Stag
   await expect(attempts).toHaveCount(stageId);
   await expect(attempts.first()).toContainText(vi[`stage${stageId}`]);
   await expect(attempts.first()).toContainText(vehicleId === 'sedan' ? vi.sedan : vi.cuv);
-  await expect(attempts.first()).toContainText(`— ${vi.outcomeSuccess}`);
+  await expect(attempts.first()).toHaveAttribute('data-outcome', 'success');
+  await expect(attempts.first().locator('[data-outcome-badge]')).toHaveText(vi.outcomeSuccess);
   await attempts.first().click();
   await page.getByText(vi.metricDetails, { exact: true }).click();
   await expect(page.getByText(vi.historyPeakSpeed, { exact: true })).toBeVisible();

@@ -132,8 +132,10 @@ test('lesson outcomes, persistence, progression and free drive pass browser acce
   await page.getByRole('button', { name: 'Lịch sử lượt lái', exact: true }).click();
   const attempts = page.locator('[data-attempt-id]');
   await expect(attempts).toHaveCount(2);
-  await expect(attempts.nth(0)).toContainText(/— Đạt$/);
-  await expect(attempts.nth(1)).toContainText(/— Chưa đạt$/);
+  await expect(attempts.nth(0)).toHaveAttribute('data-outcome', 'success');
+  await expect(attempts.nth(0).locator('[data-outcome-badge]')).toHaveText('Đạt');
+  await expect(attempts.nth(1)).toHaveAttribute('data-outcome', 'fail');
+  await expect(attempts.nth(1).locator('[data-outcome-badge]')).toHaveText('Chưa đạt');
   await attempts.nth(0).click();
   await page.getByText('Xem chi tiết lượt lái', { exact: true }).click();
   await expect(page.getByText('Tốc độ cao nhất', { exact: true })).toBeVisible();
