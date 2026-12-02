@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#151318" stroke="#4a4252" stroke-width="2"/>
-  <path d="M17 11v42M47 11v42M17 11h30" stroke="#d0c8d6" stroke-width="3" stroke-linecap="round"/>
-  <rect x="24" y="18" width="16" height="22" rx="6" fill="#9b59b6"/>
-  <path d="M27 23h10v6H27zM27 32h10v4H27z" fill="#211d25"/>
-  <path d="M32 53V43m-5 5 5-6 5 6" stroke="#9b59b6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="pc-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#5b21b6"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#pc-tile)" stroke="#c084fc" stroke-width="2"/>
+  <rect x="5" y="5" width="54" height="27" rx="11" fill="#fff" fill-opacity=".1"/>
+  <g transform="translate(4.5 5.6) scale(2.2)">
+    <path d="M5 4H14C17.3137 4 20 6.68629 20 10C20 13.3137 17.3137 16 14 16H9V20H5V4Z" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/>
+    <path d="M9 8H13.5C14.8807 8 16 9.11929 16 10.5C16 11.8807 14.8807 13 13.5 13H9V8Z" fill="#fff" fill-opacity=".35"/>
+  </g>
 </svg>

@@ -168,6 +168,7 @@ export type ScreenAction =
   | { readonly type: 'tutorial-next' | 'tutorial-back' | 'dismiss-tutorial' |
       'replay-tutorial' | 'open-help' | 'close-overlay' |
       'request-onboarding-reset' | 'confirm-onboarding-reset' | 'cancel-onboarding-reset' }
+  | { readonly type: 'tutorial-go'; readonly step: OnboardingStep }
   | { readonly type: 'open-settings'; readonly tab: SettingsTab }
   | { readonly type: 'start'; readonly stageId: StageId; readonly vehicleId: VehicleId }
   | { readonly type: 'start-driving' }

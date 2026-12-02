@@ -1,3 +1,4 @@
+import './ui/theme.css';
 import './style.css';
 import './benchmark/style.css';
 import { createApp } from './app';
