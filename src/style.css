@@ -1773,3 +1773,136 @@ svg {
     transition: none;
   }
 }
+
+/* ---------- App popups (UI batch 03) ---------- */
+#screen-layer .app-popup {
+  width: min(100%, 780px);
+  max-height: calc(100dvh - 2 * var(--space-2));
+  align-self: center;
+  margin: auto;
+}
+
+.app-popup .popup-hairline,
+.app-popup .popup-header {
+  flex: 0 0 auto;
+}
+
+.app-popup .popup-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 3vw, 28px);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.app-popup.preview-paused {
+  backdrop-filter: none;
+  background: var(--obsidian-800);
+}
+
+.popup-context-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent-400);
+  box-shadow: 0 0 8px var(--accent-400);
+}
+
+.popup-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: rgb(255 255 255 / 0.03);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.popup-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.popup-card-title::before {
+  content: '';
+  width: 4px;
+  height: 1.1em;
+  flex: 0 0 auto;
+  border-radius: 2px;
+  background: var(--accent-400);
+}
+
+.popup-card-title .action-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-400);
+}
+
+.popup-callout {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  color: var(--text-body);
+}
+
+.popup-callout--info {
+  border-color: rgb(56 189 248 / 0.4);
+  border-left-color: var(--info);
+  background: rgb(56 189 248 / 0.08);
+}
+
+.popup-callout--warn {
+  border-color: rgb(251 191 36 / 0.4);
+  border-left-color: var(--warn);
+  background: rgb(251 191 36 / 0.08);
+}
+
+.popup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.confirm-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid rgb(251 191 36 / 0.45);
+  border-radius: var(--radius);
+  background: rgb(251 191 36 / 0.08);
+  color: var(--text);
+}
+
+.outcome-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text-body);
+}
+
+.outcome-badge[data-outcome="success"] {
+  color: var(--ok);
+  border-color: rgb(52 211 153 / 0.45);
+  background: rgb(52 211 153 / 0.1);
+}
+
+.outcome-badge[data-outcome="fail"] {
+  color: var(--danger);
+  border-color: rgb(251 113 133 / 0.45);
+  background: rgb(251 113 133 / 0.1);
+}
