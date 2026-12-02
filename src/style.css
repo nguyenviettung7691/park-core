@@ -1780,6 +1780,8 @@ svg {
   max-height: calc(100dvh - 2 * var(--space-2));
   align-self: center;
   margin: auto;
+  padding: 0;
+  gap: 0;
 }
 
 .app-popup .popup-hairline,
@@ -1792,10 +1794,11 @@ svg {
   overscroll-behavior: contain;
   padding: clamp(16px, 3vw, 28px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
-.app-popup.preview-paused {
+#screen-layer .app-popup.preview-paused {
   backdrop-filter: none;
   background: var(--obsidian-800);
 }
