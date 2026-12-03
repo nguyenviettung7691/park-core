@@ -612,16 +612,113 @@ select {
   height: auto;
 }
 
+.controller-illustration .ci-body,
+.controller-illustration .ci-spoke,
+.controller-illustration .ci-hub {
+  fill: var(--obsidian-850);
+  stroke: var(--line-opaque);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.controller-illustration .ci-floor,
+.controller-illustration .ci-spoke {
+  fill: none;
+}
+
+.controller-illustration .ci-spoke {
+  stroke: var(--text-faint);
+  stroke-width: 8;
+}
+
+.controller-illustration .ci-hub {
+  fill: var(--obsidian-600);
+  stroke-width: 2;
+}
+
+.controller-illustration .ci-mark {
+  fill: var(--accent-500);
+}
+
+.controller-illustration .ci-part {
+  fill: var(--obsidian-700);
+  stroke: var(--text-faint);
+  stroke-width: 2.2;
+}
+
+.controller-illustration .ci-rim {
+  fill: none;
+  stroke-width: 9;
+}
+
+.controller-illustration .ci-face {
+  fill: var(--text-faint);
+  stroke: none;
+}
+
+.controller-illustration .ci-dpad {
+  fill: var(--accent-400);
+  opacity: 0.7;
+}
+
+.controller-illustration .ci-label {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.controller-illustration .ci-callout {
+  fill: var(--text-body);
+  font-size: 9px;
+}
+
+.controller-illustration .ci-leader {
+  stroke: var(--line-accent);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.controller-illustration .ci-cue,
+.controller-illustration .ci-cue polygon {
+  fill: var(--accent-200);
+}
+
+.controller-illustration .ci-cue-line {
+  fill: none;
+  stroke: var(--accent-300);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.controller-illustration [data-active="true"] .ci-part {
+  fill: rgb(168 85 247 / 0.35);
+  stroke: var(--accent-300);
+  stroke-width: 3;
+}
+
+.controller-illustration [data-active="true"] .ci-face {
+  fill: var(--accent-200);
+  stroke: none;
+}
+
+.controller-illustration [data-active="true"] .ci-label {
+  fill: var(--text-strong);
+}
+
 .controller-illustration [data-active="true"] {
-  filter: drop-shadow(0 0 7px var(--color-accent));
+  animation: ci-pulse 1.4s ease-in-out infinite;
 }
 
-.controller-illustration [data-active="true"] > *:not(text) {
-  stroke: var(--color-accent-light);
+@keyframes ci-pulse {
+  50% { opacity: 0.72; }
 }
 
-.controller-illustration [data-active="true"] > text {
-  fill: var(--color-accent-light);
+@media (prefers-reduced-motion: reduce) {
+  .controller-illustration [data-active="true"] {
+    animation: none;
+  }
 }
 
 .calibration [data-calibration-step] {

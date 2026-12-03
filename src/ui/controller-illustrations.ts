@@ -1,6 +1,16 @@
 import { vi } from '../messages';
 
-export type CalibrationPart = 'steering' | 'throttle' | 'brake' | 'reverse' | 'drive';
+export type CalibrationPart =
+  'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' | 'look' | 'look-stick';
+
+export interface IllustrationOptions {
+  /** Steering direction being asked for; drawn as an arrow (gamepad) or wheel rotation (wheel). */
+  readonly direction?: 'left' | 'right';
+  /** Guide mode: show callout labels with leader lines. */
+  readonly labels?: boolean;
+  /** Highlight nothing (after completion, and in guide mode). */
+  readonly idle?: boolean;
+}
 
 const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
   steering: vi.calibrationPartSteering,
@@ -8,67 +18,157 @@ const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
   brake: vi.calibrationPartBrake,
   reverse: vi.calibrationPartReverse,
   drive: vi.calibrationPartDrive,
+  look: vi.calibrationPartLook,
+  'look-stick': vi.calibrationPartLookStick,
 };
 
+const WHEEL_TURN_DEGREES = 36;
+let illustrationCounter = 0;
+
+/** A guide callout: text plus a short leader line to the part it names. */
+function callout(
+  enabled: boolean, text: string, x: number, y: number, anchor: 'start' | 'middle' | 'end',
+  line: readonly [number, number, number, number],
+): string {
+  if (!enabled) return '';
+  const [x1, y1, x2, y2] = line;
+  return `<line class="ci-leader" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
+    <text class="ci-label ci-callout" data-guide-label x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
+}
+
+/** In-shape text: becomes a guide label only in guide mode. */
+function shapeText(
+  labels: boolean, text: string, x: number, y: number, size: number, extra = '',
+): string {
+  return `<text class="ci-label" ${labels ? 'data-guide-label ' : ''}x="${x}" y="${y}" text-anchor="middle" font-size="${size}"${extra}>${text}</text>`;
+}
+
+function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
+  const { direction } = options;
+  const stickX = 124 + (direction === 'left' ? -7 : direction === 'right' ? 7 : 0);
+  const cue = direction === 'left'
+    ? '<polygon data-direction-cue="left" class="ci-cue" points="-35,0 -27,-6 -27,6"/>'
+    : direction === 'right'
+      ? '<polygon data-direction-cue="right" class="ci-cue" points="35,0 27,-6 27,6"/>'
+      : '';
+  return `
+    <g data-part="brake">
+      <rect class="ci-part" x="92" y="18" width="62" height="24" rx="6"/>
+      ${shapeText(labels, vi.illusBrakeTrigger, 123, 34, 9)}
+    </g>
+    <g data-part="throttle">
+      <rect class="ci-part" x="226" y="18" width="62" height="24" rx="6"/>
+      ${shapeText(labels, vi.illusThrottleTrigger, 257, 34, 9)}
+    </g>
+    <g data-part="reverse">
+      <rect class="ci-part" x="96" y="47" width="54" height="16" rx="8"/>
+      <text class="ci-label" x="123" y="58.5" text-anchor="middle" font-size="10">R</text>
+    </g>
+    <g data-part="drive">
+      <rect class="ci-part" x="230" y="47" width="54" height="16" rx="8"/>
+      <text class="ci-label" x="257" y="58.5" text-anchor="middle" font-size="10">D</text>
+    </g>
+    <path class="ci-body" d="M96 68 H284 C304 68 316 84 326 122 L336 164 C341 182 325 196 309 186 L274 162 C266 156 256 154 246 154 H134 C124 154 114 156 106 162 L71 186 C55 196 39 182 44 164 L54 122 C64 84 76 68 96 68 Z"/>
+    <g data-part="steering" transform="translate(${stickX} 112)">
+      <circle class="ci-part" r="24"/>
+      ${cue}
+    </g>
+    <g class="ci-decor" transform="translate(190 124)">
+      <rect class="ci-dpad" x="-4" y="-13" width="8" height="26" rx="2.5"/>
+      <rect class="ci-dpad" x="-13" y="-4" width="26" height="8" rx="2.5"/>
+    </g>
+    <g data-part="look-stick" transform="translate(226 133)">
+      <circle class="ci-part" r="13"/>
+    </g>
+    <g data-part="look" transform="translate(268 114)">
+      <circle class="ci-part ci-face" cx="0" cy="-16" r="7.5"/>
+      <circle class="ci-part ci-face" cx="-17" cy="0" r="7.5"/>
+      <circle class="ci-part ci-face" cx="17" cy="0" r="7.5"/>
+      <circle class="ci-part ci-face" cx="0" cy="16" r="7.5"/>
+    </g>
+    ${callout(labels, vi.guideSteer, 4, 112, 'start', [30, 108, 98, 112])}
+    ${callout(labels, 'R / D', 190, 11, 'middle', [190, 15, 190, 55])}
+    ${callout(labels, vi.guideShifter, 190, 208, 'middle', [190, 196, 190, 138])}
+    ${callout(labels, vi.guideHandbrake, 376, 208, 'end', [340, 196, 276, 134])}
+    ${callout(labels, vi.guideLook, 376, 38, 'end', [330, 42, 280, 100])}`;
+}
+
+function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
+  const { direction } = options;
+  const rotate = direction === 'left' ? ` rotate(${-WHEEL_TURN_DEGREES})`
+    : direction === 'right' ? ` rotate(${WHEEL_TURN_DEGREES})` : '';
+  const cue = direction === 'left'
+    ? `<g data-direction-cue="left" class="ci-cue" transform="translate(124 102)">
+        <path class="ci-cue-line" d="M-74 -16 C-82 0 -82 22 -70 38"/>
+        <polygon points="-76,39 -65,43 -67,31"/></g>`
+    : direction === 'right'
+      ? `<g data-direction-cue="right" class="ci-cue" transform="translate(124 102)">
+        <path class="ci-cue-line" d="M74 -16 C82 0 82 22 70 38"/>
+        <polygon points="76,39 65,43 67,31"/></g>`
+      : '';
+  return `
+    <line class="ci-body ci-floor" x1="36" y1="186" x2="344" y2="186"/>
+    <g data-part="steering" transform="translate(124 102)${rotate}">
+      <circle class="ci-part ci-rim" r="58"/>
+      <rect class="ci-mark" x="-3" y="-63" width="6" height="12" rx="2"/>
+      <path class="ci-spoke" d="M0 -54V-16M-46 26L-14 8M46 26L14 8"/>
+      <circle class="ci-hub" r="19"/>
+    </g>
+    ${cue}
+    <g data-part="look" transform="translate(124 102)">
+      <circle class="ci-part ci-face" cx="0" cy="-8" r="3.6"/>
+      <circle class="ci-part ci-face" cx="-8" cy="0" r="3.6"/>
+      <circle class="ci-part ci-face" cx="8" cy="0" r="3.6"/>
+      <circle class="ci-part ci-face" cx="0" cy="8" r="3.6"/>
+    </g>
+    <g data-part="reverse" transform="translate(222 62)">
+      <rect class="ci-part" width="32" height="30" rx="5"/>
+      <text class="ci-label" x="16" y="20" text-anchor="middle" font-size="13">R</text>
+    </g>
+    <g data-part="drive" transform="translate(278 62)">
+      <rect class="ci-part" width="32" height="30" rx="5"/>
+      <text class="ci-label" x="16" y="20" text-anchor="middle" font-size="13">D</text>
+    </g>
+    <g data-part="brake" transform="translate(226 134) rotate(-8 18 25)">
+      <rect class="ci-part" width="36" height="46" rx="4"/>
+      ${shapeText(labels, vi.illusBrakePedal, 18, 27, 8)}
+    </g>
+    <g data-part="throttle" transform="translate(274 134) rotate(8 18 25)">
+      <rect class="ci-part" width="36" height="46" rx="4"/>
+      ${shapeText(labels, vi.illusThrottlePedal, 18, 27, 9)}
+    </g>
+    ${callout(labels, vi.guideSteer, 4, 28, 'start', [24, 32, 76, 62])}
+    ${callout(labels, 'R / D', 266, 48, 'middle', [266, 52, 266, 62])}
+    ${callout(labels, vi.guideLook, 124, 208, 'middle', [124, 196, 124, 118])}`;
+}
+
 export function createControllerIllustration(
-  kind: 'wheel' | 'gamepad', part: CalibrationPart,
+  kind: 'wheel' | 'gamepad', part: CalibrationPart, options: IllustrationOptions = {},
 ): SVGSVGElement {
+  // The wheel has no right stick: its look buttons are the only look part.
+  const effectivePart: CalibrationPart = kind === 'wheel' && part === 'look-stick' ? 'look' : part;
+  const filterId = `ci-glow-${illustrationCounter++}`;
+  const labels = options.labels === true;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 360 220');
+  svg.setAttribute('viewBox', '0 0 380 215');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', `${vi.controllerIllustration} — ${
     kind === 'wheel' ? vi.wheelIllustration : vi.gamepadIllustration
-  } — ${PART_LABELS[part]}`);
+  } — ${PART_LABELS[effectivePart]}`);
   svg.setAttribute('data-controller-kind', kind);
-  svg.setAttribute('data-highlighted-part', part);
+  svg.setAttribute('data-highlighted-part', options.idle ? 'none' : effectivePart);
   svg.classList.add('controller-illustration');
-  svg.innerHTML = kind === 'wheel' ? `
-    <path d="M25 168H335" fill="none" stroke="#58495f" stroke-width="3"/>
-    <g data-part="steering">
-      <circle cx="142" cy="87" r="62" fill="#211a25" stroke="#8a748f" stroke-width="10"/>
-      <circle cx="142" cy="87" r="20" fill="#58495f"/>
-      <path d="M142 68V35M125 97L94 111M159 97L190 111" fill="none" stroke="#8a748f" stroke-width="9"/>
-    </g>
-    <g data-part="throttle">
-      <path d="M233 128L266 121L280 165L244 170Z" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-    </g>
-    <g data-part="brake">
-      <path d="M286 123L319 129L309 171L274 166Z" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-    </g>
-    <g data-part="reverse">
-      <path d="M225 58H247V79H225Z" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-      <text x="231" y="74" fill="#f5f3f6" font-size="12">R</text>
-    </g>
-    <g data-part="drive">
-      <path d="M278 58H300V79H278Z" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-      <text x="284" y="74" fill="#f5f3f6" font-size="12">D</text>
-    </g>` : `
-    <path d="M65 70Q74 42 110 46L145 59H215L250 46Q286 42 295 70L325 153Q331 174 309 178L267 147H93L51 178Q29 174 35 153Z"
-      fill="#211a25" stroke="#8a748f" stroke-width="8"/>
-    <g data-part="steering">
-      <circle cx="117" cy="106" r="28" fill="#362b40" stroke="#8a748f" stroke-width="7"/>
-      <path d="M207 100V132M191 116H223" stroke="#8a748f" stroke-width="9"/>
-    </g>
-    <g data-part="throttle">
-      <path d="M92 48V31Q92 20 104 20H155V48Z" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-    </g>
-    <g data-part="brake">
-      <path d="M205 48V20H256Q268 20 268 31V48Z" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-    </g>
-    <g data-part="reverse">
-      <rect x="96" y="53" width="56" height="14" rx="6" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-      <text x="121" y="64" fill="#f5f3f6" font-size="10">R</text>
-    </g>
-    <g data-part="drive">
-      <rect x="208" y="53" width="56" height="14" rx="6" fill="#362b40" stroke="#8a748f" stroke-width="4"/>
-      <text x="231" y="64" fill="#f5f3f6" font-size="10">D</text>
-    </g>
-    <g fill="#8a748f">
-      <circle cx="280" cy="94" r="8"/><circle cx="301" cy="115" r="8"/>
-      <circle cx="259" cy="115" r="8"/><circle cx="280" cy="136" r="8"/>
-    </g>`;
-  svg.querySelectorAll(`[data-part="${part}"]`).forEach((element) => {
-    element.setAttribute('data-active', 'true');
-  });
+  svg.innerHTML = `<defs>
+      <filter id="${filterId}" x="-35%" y="-35%" width="170%" height="170%">
+        <feGaussianBlur stdDeviation="5" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>${kind === 'wheel' ? wheelMarkup(options, labels) : gamepadMarkup(options, labels)}`;
+  if (!options.idle) {
+    svg.querySelectorAll(`[data-part="${effectivePart}"]`).forEach((element) => {
+      element.setAttribute('data-active', 'true');
+      element.setAttribute('filter', `url(#${filterId})`);
+    });
+  }
   return svg;
 }
