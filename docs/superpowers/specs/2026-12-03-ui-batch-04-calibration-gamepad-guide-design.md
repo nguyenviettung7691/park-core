@@ -1,7 +1,7 @@
 # UI/UX Batch 04 — Device calibration popup and gamepad controls guide
 
 Date: 2026-12-03
-Parent issue: #8 · Batch issue: (created with this design)
+Parent issue: #8 · Batch issue: #41
 Builds on: Batch 01 design system (#35/#36), Batch 02 main menu (#37/#38), Batch 03 shared popup
 frame, Settings, Help and History (#39/#40).
 Prototype: `ui-prototypes/04-device-calibration.html` on branch `ui-prototypes` (reference only;
