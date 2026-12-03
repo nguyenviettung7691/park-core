@@ -257,7 +257,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           )
           : layer.querySelector<HTMLButtonElement>('#calibrate-device');
         trigger?.focus();
-      }, profile);
+      }, profile, { paused: view.preview === 'paused' });
     } else if (view.overlay?.kind === 'onboarding') {
       unmountScreen = mountOnboarding(layer, view.overlay, context, inputSetup(), onAction);
     } else if (view.preview === 'running') {
