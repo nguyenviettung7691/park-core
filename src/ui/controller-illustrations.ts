@@ -152,9 +152,10 @@ export function createControllerIllustration(
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 380 215');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `${vi.controllerIllustration} — ${
-    kind === 'wheel' ? vi.wheelIllustration : vi.gamepadIllustration
-  } — ${PART_LABELS[effectivePart]}`);
+  const kindLabel = kind === 'wheel' ? vi.wheelIllustration : vi.gamepadIllustration;
+  svg.setAttribute('aria-label', options.idle
+    ? `${vi.controllerIllustration} — ${kindLabel}`
+    : `${vi.controllerIllustration} — ${kindLabel} — ${PART_LABELS[effectivePart]}`);
   svg.setAttribute('data-controller-kind', kind);
   svg.setAttribute('data-highlighted-part', options.idle ? 'none' : effectivePart);
   svg.classList.add('controller-illustration');

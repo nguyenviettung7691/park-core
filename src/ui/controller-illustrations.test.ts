@@ -33,6 +33,13 @@ describe('controller illustrations', () => {
     expect(svg.getAttribute('data-controller-kind')).toBe('gamepad');
   });
 
+  it('idle label omits the part segment', () => {
+    const svg = createControllerIllustration('wheel', 'steering', { idle: true });
+    expect(svg.getAttribute('aria-label')).toBe(
+      `${vi.controllerIllustration} — ${vi.wheelIllustration}`,
+    );
+  });
+
   it('gamepad has a right stick and four face buttons in one look group', () => {
     const svg = createControllerIllustration('gamepad', 'look');
     expect(svg.querySelector('[data-part="look-stick"]')).not.toBeNull();
