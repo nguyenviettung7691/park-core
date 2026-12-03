@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { mountScreen } from './screens';
+import { mountScreen, type InputSetup } from './screens';
 import type { ScreenContext, SettingsTab, ShellView } from '../runtime-types';
 import { vi as messages } from '../messages';
 
@@ -29,7 +29,9 @@ const keyboardSetup = {
   savedCalibrationAvailable: false, lookButtonsMissing: false, profiles: [], matchedProfileId: null,
 };
 
-function mountSettings(tab: SettingsTab, screenContext: ScreenContext = context) {
+function mountSettings(
+  tab: SettingsTab, screenContext: ScreenContext = context, input: InputSetup = keyboardSetup,
+) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
@@ -37,7 +39,7 @@ function mountSettings(tab: SettingsTab, screenContext: ScreenContext = context)
     state: { kind: 'menu' }, preview: 'closed',
     overlay: { kind: 'settings', tab, returnTo: { kind: 'menu' } },
   };
-  const unmount = mountScreen(element, view.state, screenContext, action, view, keyboardSetup);
+  const unmount = mountScreen(element, view.state, screenContext, action, view, input);
   return { element, action, unmount };
 }
 
@@ -228,4 +230,9 @@ it('escape cancels a pending onboarding reset in help', () => {
     new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
   expect(action).toHaveBeenCalledWith({ type: 'cancel-onboarding-reset' });
   expect(action).not.toHaveBeenCalledWith({ type: 'close-overlay' });
+});
+
+it('input tab shows the gamepad guide for the gamepad source', () => {
+  const { element } = mountSettings('input', context, { ...keyboardSetup, source: 'gamepad' });
+  expect(element.querySelector('details.controls-guide .gamepad-guide')).not.toBeNull();
 });

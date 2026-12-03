@@ -1,0 +1,43 @@
+// @vitest-environment jsdom
+import { expect, it } from 'vitest';
+import type { ControllerCalibration } from '../contracts';
+import { vi } from '../messages';
+import { guideKindFor, renderGamepadGuide } from './gamepad-guide';
+
+const chips = (root: HTMLElement) => [...root.querySelectorAll('kbd.keycap')].map((k) => k.textContent);
+const count = (text: string, token: string) => text.split(token).length - 1;
+
+it('list text equals gamepadControls', () => {
+  expect(renderGamepadGuide('gamepad').querySelector('ul')!.textContent).toBe(vi.gamepadControls);
+});
+
+it('chips the control tokens', () => {
+  const found = chips(renderGamepadGuide('gamepad'));
+  for (const token of ['D-pad', 'P / R / N / D', 'R / D', 'nút 0', 'Space', 'Q / E', 'F']) {
+    expect(found).toContain(token);
+  }
+  expect(found.filter((t) => t === 'P / R / N / D')).toHaveLength(count(vi.gamepadControls, 'P / R / N / D'));
+  expect(found.filter((t) => t === 'R / D')).toHaveLength(count(vi.gamepadControls, 'R / D'));
+});
+
+it('draws the requested kind with labels', () => {
+  const guide = renderGamepadGuide('wheel');
+  expect(guide.querySelector('svg[data-controller-kind="wheel"]')).not.toBeNull();
+  expect(guide.querySelector('[data-guide-label]')).not.toBeNull();
+  expect(guide.querySelector('figcaption')?.textContent).toBe(vi.gamepadGuideCaption);
+  expect(renderGamepadGuide('gamepad').querySelector('svg[data-controller-kind="gamepad"]')).not.toBeNull();
+});
+
+const calibration = (kind: 'axis' | 'button') => ({
+  throttle: kind === 'axis'
+    ? { kind: 'axis', index: 1, released: -1, pressed: 1 }
+    : { kind: 'button', index: 7, released: 0, pressed: 1 },
+}) as unknown as ControllerCalibration;
+
+it('guideKindFor prefers the profile, then the throttle binding', () => {
+  expect(guideKindFor('wheel', undefined)).toBe('wheel');
+  expect(guideKindFor(undefined, calibration('axis'))).toBe('wheel');
+  expect(guideKindFor(undefined, calibration('button'))).toBe('gamepad');
+  expect(guideKindFor(undefined, undefined)).toBe('gamepad');
+  expect(guideKindFor('gamepad', calibration('axis'))).toBe('gamepad');
+});

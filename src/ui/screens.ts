@@ -25,6 +25,8 @@ export interface InputSetup {
   readonly lookButtonsMissing: boolean;
   readonly profiles: readonly ControllerProfile[];
   readonly matchedProfileId: ControllerProfileId | null;
+  /** Which controller the gamepad controls guide draws. */
+  readonly guideKind?: 'gamepad' | 'wheel';
 }
 
 const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
@@ -222,7 +224,7 @@ export function mountScreen(
       const { body } = createPopupFrame(screen, {
         context: vi.help, onClose: () => onAction({ type: 'close-overlay' }), signal: listeners.signal,
       });
-      renderHelpPopup(body, context, { onAction, signal: listeners.signal });
+      renderHelpPopup(body, context, { onAction, signal: listeners.signal, input });
     } else if (overlay.kind === 'settings') {
       settingsMount = renderSettingsPopup(screen, overlay, context, {
         onAction,
@@ -230,6 +232,7 @@ export function mountScreen(
         seat: view?.seat ?? { vehicleId: context.selectedVehicleId, adjustable: true },
         inputControls,
         persistenceNotices,
+        input,
       });
       if (overlay.tab !== 'input' && !settingsGraphicsDisabled(overlay.returnTo)) {
         const benchmarkRoot = screen.querySelector<HTMLElement>('#graphics-benchmark-root');

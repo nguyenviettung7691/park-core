@@ -14,6 +14,7 @@ import {
 import { AssetLoadError, loadSceneAssets } from './world/assets';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
+import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
 import { createOnboarding } from './storage/onboarding';
@@ -204,6 +205,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   function inputSetup(): InputSetup {
     const pad = devices.find((candidate) => candidate.index === gamepadIndex);
     const calibration = pad ? calibrations.get(pad.id) : undefined;
+    const matchedProfile = pad ? findControllerProfile(pad) ?? undefined : undefined;
     const verifiedCalibration = pad !== undefined && verified.get(pad.index) === pad.id;
     return {
       source: context.settings.inputSource, index: gamepadIndex, devices,
@@ -214,7 +216,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         calibration.lookRightButton === undefined && calibration.lookBackButton === undefined &&
         calibration.recenterButton === undefined,
       profiles: controllerProfiles,
-      matchedProfileId: pad ? findControllerProfile(pad)?.id ?? null : null,
+      matchedProfileId: matchedProfile?.id ?? null,
+      guideKind: guideKindFor(matchedProfile?.kind, calibration),
     };
   }
   function drawScreen() {

@@ -1,7 +1,8 @@
 import type { VehicleId } from '../contracts';
 import { vi } from '../messages';
 import type { OverlayReturn, ScreenAction, ScreenContext, SettingsTab } from '../runtime-types';
-import { renderControlsGuide } from './controls-guide';
+import { renderControlsFor } from './controls-guide';
+import type { InputSetup } from './screens';
 import { createPopupFrame } from './popup-frame';
 import { mountViewSettings, type MountedViewSettings } from './view-settings';
 
@@ -13,6 +14,7 @@ export interface SettingsPopupDeps {
   readonly seat: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   inputControls(parent: HTMLElement): void;
   persistenceNotices(parent: HTMLElement): void;
+  readonly input?: InputSetup;
 }
 
 const TABS = ['view', 'audio', 'input'] as const satisfies readonly SettingsTab[];
@@ -84,7 +86,7 @@ export function renderSettingsPopup(
     deps.inputControls(controls);
     const guide = el('details', 'controls-guide', card);
     el('summary', '', guide, vi.fullControls);
-    guide.append(renderControlsGuide(vi.controlsHelp));
+    guide.append(renderControlsFor(deps.input?.source ?? context.settings.inputSource, deps.input?.guideKind));
   } else {
     mounted = mountViewSettings(panel, context.settings, overlay.tab, deps.onAction, {
       graphicsDisabled: settingsGraphicsDisabled(overlay.returnTo),
