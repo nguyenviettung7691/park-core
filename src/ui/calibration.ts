@@ -708,7 +708,9 @@ export function mountCalibration(
       renderManualControls();
       if (step) renderIllustration(manualKind, step.part, steeringDirection(step.id));
       else if (lookStep) renderIllustration(manualKind, lookPart(lookStep));
-      else { renderIllustration(manualKind, 'steering', undefined, true); tone = 'complete'; }
+      else { renderIllustration(manualKind, 'steering', undefined, true);
+        tone = value !== null ? 'complete' : 'prompt';
+      }
     } else if (activeProfile) {
       const step = PROFILE_STEPS[profileIndex];
       setText(instruction, profileIndex >= PROFILE_STEPS.length

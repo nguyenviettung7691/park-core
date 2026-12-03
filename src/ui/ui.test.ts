@@ -1601,6 +1601,23 @@ describe('calibration popup', () => {
     expect(banner().textContent).toBe(messages.lookSetupComplete);
     expect(banner().dataset.tone).toBe('complete');
     unmountManual();
+
+    const invalidPad = testGamepad();
+    const unmountInvalid = mountCalibration(element, 0, () => [invalidPad], vi.fn(), vi.fn());
+    const invalidSamples = [0, 0, 1];
+    for (const axis of invalidSamples) {
+      invalidPad.axes[0] = axis;
+      element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
+    }
+    const invalidButtons: [number, number][] = [[7, 0], [7, 1], [6, 0], [6, 1], [4, 1], [5, 1]];
+    for (const [index, value] of invalidButtons) {
+      invalidPad.buttons[index]!.value = value;
+      element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
+    }
+    expect(element.querySelector<HTMLButtonElement>('[data-calibration-capture]')?.textContent)
+      .toBe('Bắt đầu lại');
+    expect(banner().dataset.tone).toBe('prompt');
+    unmountInvalid();
   });
 
   it('illustration stays visible during look steps', () => {
