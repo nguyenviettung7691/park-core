@@ -1,6 +1,6 @@
 import type { ControllerCalibration } from '../contracts';
 import { vi } from '../messages';
-import { renderTokenList } from './controls-guide';
+import { renderTokenList } from './token-list';
 import { createControllerIllustration } from './controller-illustrations';
 
 /* Gamepad / wheel controls guide (UI batch 04, #41). */
