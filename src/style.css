@@ -883,6 +883,79 @@ select {
   border-color: var(--accent-400);
 }
 
+.calibration-checklist {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 0.22);
+}
+
+.calibration-checklist > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--control-min);
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calibration-checklist > button::after {
+  content: '▾';
+  color: var(--text-muted);
+  transition: transform 0.15s var(--ease-out);
+}
+
+.calibration-checklist > button[aria-expanded="true"]::after {
+  transform: rotate(180deg);
+}
+
+.calibration-checklist ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px 12px;
+  list-style: none;
+}
+
+.calibration-checklist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.calibration-checklist li[data-check-state="current"] {
+  border-color: var(--line-accent);
+  background: rgb(139 92 246 / 0.12);
+  color: var(--text-strong);
+}
+
+.calibration-check-tag {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.calibration-checklist li[data-check-state="recorded"] .calibration-check-tag {
+  color: var(--ok);
+}
+
+.calibration-checklist li[data-check-state="skipped"] .calibration-check-tag {
+  color: var(--text-faint);
+}
+
 .calibration-raw {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);

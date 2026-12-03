@@ -54,6 +54,16 @@ const LOOK_BUTTON_STEPS = [
 const LOOK_STICK_STEP = { id: 'look-stick' } as const;
 type LookStep = typeof LOOK_BUTTON_STEPS[number] | typeof LOOK_STICK_STEP;
 
+const CHECK_LABELS: Record<string, MessageKey> = {
+  'steering-left': 'checkSteeringLeft', 'steering-center': 'checkSteeringCenter',
+  'steering-right': 'checkSteeringRight', 'throttle-released': 'checkThrottleReleased',
+  'throttle-pressed': 'checkThrottlePressed', 'brake-released': 'checkBrakeReleased',
+  'brake-pressed': 'checkBrakePressed', reverse: 'checkReverse', drive: 'checkDrive',
+  throttle: 'checkThrottlePressed', brake: 'checkBrakePressed',
+  'look-left': 'checkLookLeft', 'look-right': 'checkLookRight', 'look-back': 'checkLookBack',
+  recenter: 'checkRecenter', 'look-stick': 'checkLookStick',
+};
+
 const LOOK_BUTTON_PRESSED = 0.5;
 const LOOK_AXIS_MOVED = 0.6;
 const LOOK_AXIS_NEUTRAL = 0.2;
@@ -192,6 +202,7 @@ export function mountCalibration(
   let lookArmed = false;
   let lookAxisBaseline: number[] | null = null;
   let lookRejection: MessageKey | null = null;
+  const skippedLook = new Set<string>();
   interface PedalDraft { kind: PedalBinding['kind']; index: number; released: number | null; pressed: number | null }
   const throttle: PedalDraft = {
     kind: template?.throttle.kind ?? 'button', index: template?.throttle.index ?? 7,
@@ -240,6 +251,7 @@ export function mountCalibration(
     lookArmed = false;
     lookAxisBaseline = null;
     lookRejection = null;
+    skippedLook.clear();
   }
   function invalidate() {
     resetLook();
@@ -531,7 +543,9 @@ export function mountCalibration(
     }
   }
   function skipLookStep() {
-    if (!currentLookStep()) return;
+    const step = currentLookStep();
+    if (!step) return;
+    skippedLook.add(step.id);
     lookStickX = null;
     advanceLook();
     refresh();
@@ -595,8 +609,64 @@ export function mountCalibration(
   });
   save.className = 'primary-action';
   button(vi.cancel, onCancel).className = 'quiet-action';
-  // The saved-positions checklist (Task 4) goes here, between the actions and the raw values.
-  body.append(diagnostics);
+  const checklist = document.createElement('div');
+  checklist.className = 'calibration-checklist';
+  const checklistToggle = document.createElement('button');
+  checklistToggle.type = 'button';
+  checklistToggle.textContent = vi.calibrationChecklist;
+  checklistToggle.dataset.checklistToggle = '';
+  checklistToggle.setAttribute('aria-expanded', 'false');
+  checklistToggle.setAttribute('aria-controls', 'calibration-checklist-list');
+  const checklistList = document.createElement('ol');
+  checklistList.id = 'calibration-checklist-list';
+  checklistList.dataset.checklist = '';
+  checklistList.hidden = true;
+  checklistToggle.addEventListener('click', () => {
+    const open = checklistList.hidden;
+    checklistList.hidden = !open;
+    checklistToggle.setAttribute('aria-expanded', String(open));
+  }, { signal: listeners.signal });
+  checklist.append(checklistToggle, checklistList);
+  let renderedChecklist = '';
+  function lookBinding(id: string): string {
+    if (id === 'look-stick') return lookStick ? `${vi.axis} ${lookStick.xAxis} / ${lookStick.yAxis}` : '';
+    const value = lookButtons[LOOK_BUTTON_STEPS.find((step) => step.id === id)!.key];
+    return value === undefined ? '' : `${vi.button} ${value}`;
+  }
+  function renderChecklist() {
+    const ids = manualMode ? MANUAL_STEPS.map(({ id }) => id) : PROFILE_STEPS.map(({ id }) => id);
+    const done = manualMode ? manualIndex : profileIndex;
+    const current = currentLookStep()?.id;
+    const rows = [...ids, ...lookSteps().map(({ id }) => id)].map((id, index) => {
+      let state = 'pending';
+      let detail = '';
+      if (index < ids.length) state = index < done ? 'recorded' : index === done ? 'current' : 'pending';
+      else if (skippedLook.has(id)) state = 'skipped';
+      else if (lookBinding(id)) {
+        state = 'recorded';
+        detail = lookBinding(id);
+      } else if (id === current) state = 'current';
+      const tagText = { recorded: vi.checklistRecorded, current: vi.checklistCurrent,
+        pending: vi.checklistPending, skipped: vi.checklistSkipped }[state]!;
+      return { id, state, tag: detail ? `${tagText} · ${detail}` : tagText };
+    });
+    const key = rows.map((row) => `${row.id}:${row.state}:${row.tag}`).join('|');
+    if (key === renderedChecklist) return;
+    renderedChecklist = key;
+    checklistList.replaceChildren(...rows.map((row) => {
+      const item = document.createElement('li');
+      item.dataset.checkStep = row.id;
+      item.dataset.checkState = row.state;
+      const label = document.createElement('span');
+      label.textContent = vi[CHECK_LABELS[row.id]!];
+      const tag = document.createElement('span');
+      tag.className = 'calibration-check-tag';
+      tag.textContent = row.tag;
+      item.append(label, tag);
+      return item;
+    }));
+  }
+  body.append(checklist, diagnostics);
   function setText(node: HTMLElement, value: string) {
     if (node.textContent !== value) node.textContent = value;
   }
@@ -666,6 +736,7 @@ export function mountCalibration(
     if (save.disabled && document.activeElement === save) instruction.focus();
     if (manualCapture.disabled && document.activeElement === manualCapture) instruction.focus();
     if (skip.hidden && document.activeElement === skip) instruction.focus();
+    renderChecklist();
   }
   function lookInstruction(step: LookStep | null): string | null {
     if (!step) return lookComplete() && calibration() !== null ? vi.lookSetupComplete : null;

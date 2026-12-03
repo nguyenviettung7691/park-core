@@ -1615,6 +1615,104 @@ describe('calibration popup', () => {
     unmount();
   });
 
+  describe('saved positions checklist', () => {
+    const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('[data-check-step]')];
+    const tag = (row: HTMLElement) => row.querySelector('.calibration-check-tag')?.textContent;
+    const MANUAL_IDS = ['steering-left', 'steering-center', 'steering-right', 'throttle-released',
+      'throttle-pressed', 'brake-released', 'brake-pressed', 'reverse', 'drive'];
+    const LOOK_IDS = ['look-left', 'look-right', 'look-back', 'recenter'];
+
+    it('is collapsed and lists the path steps', () => {
+      animationClock();
+      const element = root();
+      const unmount = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), vi.fn());
+      const toggle = element.querySelector<HTMLButtonElement>('[data-checklist-toggle]')!;
+      const list = element.querySelector<HTMLElement>('[data-checklist]')!;
+      expect(toggle.textContent).toContain(messages.calibrationChecklist);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.getAttribute('aria-controls')).toBe(list.id);
+      expect(list.hidden).toBe(true);
+      expect(rows(element).map((row) => row.dataset.checkStep))
+        .toEqual([...MANUAL_IDS, ...LOOK_IDS, 'look-stick']);
+      expect(element.querySelectorAll('.calibration details')).toHaveLength(1);
+      unmount();
+      const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+      const unmountProfile = mountCalibration(element, 0, () => [profileGamepad()], vi.fn(), vi.fn(), profile);
+      expect(rows(element).map((row) => row.dataset.checkStep)).toEqual(
+        ['steering-left', 'steering-right', 'throttle', 'brake', 'reverse', 'drive', ...LOOK_IDS]);
+      expect(element.querySelectorAll('details')).toHaveLength(1);
+      unmountProfile();
+    });
+
+    it('rows follow progress', () => {
+      animationClock();
+      const element = root();
+      const pad = testGamepad();
+      const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+      pad.axes[0] = -1; captureOnce(element);
+      pad.axes[0] = 0; captureOnce(element);
+      const states = rows(element).map((row) => row.dataset.checkState);
+      expect(states.slice(0, 3)).toEqual(['recorded', 'recorded', 'current']);
+      expect(new Set(states.slice(3))).toEqual(new Set(['pending']));
+      expect(tag(rows(element)[0]!)).toBe(messages.checklistRecorded);
+      expect(tag(rows(element)[2]!)).toBe(messages.checklistCurrent);
+      expect(tag(rows(element)[3]!)).toBe(messages.checklistPending);
+      expect(rows(element)[1]!.textContent).toContain(messages.checkSteeringCenter);
+      unmount();
+    });
+
+    it('look rows show binding or skipped', () => {
+      const clock = animationClock();
+      const element = root();
+      const pad = testGamepad();
+      pad.axes.splice(0, pad.axes.length, 0, 0, 0, 0);
+      const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+      captureManualRequired(element, pad);
+      const row = (id: string) => rows(element).find((item) => item.dataset.checkStep === id)!;
+      expect(row('look-left').dataset.checkState).toBe('current');
+      pad.buttons[2]!.value = 0; clock.tick();
+      pad.buttons[2]!.value = 1; clock.tick();
+      pad.buttons[2]!.value = 0;
+      element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      expect(row('look-left').dataset.checkState).toBe('recorded');
+      expect(tag(row('look-left'))).toBe(`${messages.checklistRecorded} · ${messages.button} 2`);
+      expect(row('look-right').dataset.checkState).toBe('skipped');
+      expect(tag(row('look-right'))).toBe(messages.checklistSkipped);
+      expect(row('look-back').dataset.checkState).toBe('current');
+      for (let step = 0; step < 2; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      clock.tick(2);
+      pad.axes[2] = 1; clock.tick(); pad.axes[2] = 0; clock.tick();
+      pad.axes[3] = -1; clock.tick(); pad.axes[3] = 0;
+      expect(tag(row('look-stick'))).toBe(`${messages.checklistRecorded} · ${messages.axis} 2 / 3`);
+      unmount();
+    });
+
+    it('restart clears skipped look rows', () => {
+      const clock = animationClock();
+      const element = root();
+      const pad = profileGamepad();
+      const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+      const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
+      verifyProfileRequired(clock, pad);
+      element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(1);
+      element.querySelector<HTMLButtonElement>('[data-manual-fallback]')!.click();
+      expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(0);
+      unmount();
+    });
+
+    it('toggle expands', () => {
+      animationClock();
+      const element = root();
+      const unmount = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), vi.fn());
+      const toggle = element.querySelector<HTMLButtonElement>('[data-checklist-toggle]')!;
+      toggle.click();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(element.querySelector<HTMLElement>('[data-checklist]')!.hidden).toBe(false);
+      unmount();
+    });
+  });
+
   it('paused option adds preview-paused', () => {
     animationClock();
     const element = root();
