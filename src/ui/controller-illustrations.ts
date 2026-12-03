@@ -87,7 +87,7 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
       <circle class="ci-part ci-face" cx="0" cy="16" r="7.5"/>
     </g>
     ${callout(labels, vi.guideSteer, 4, 112, 'start', [30, 108, 98, 112])}
-    ${callout(labels, 'R / D', 190, 11, 'middle', [190, 15, 190, 55])}
+    ${callout(labels, 'R / D', 190, 13, 'middle', [190, 17, 190, 55])}
     ${callout(labels, vi.guideShifter, 190, 208, 'middle', [190, 196, 190, 138])}
     ${callout(labels, vi.guideHandbrake, 376, 208, 'end', [340, 196, 276, 134])}
     ${callout(labels, vi.guideLook, 376, 38, 'end', [330, 42, 280, 100])}`;

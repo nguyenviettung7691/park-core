@@ -609,7 +609,7 @@ select {
 
 .controller-illustration .ci-callout {
   fill: var(--text-body);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .controller-illustration .ci-leader {
@@ -807,6 +807,11 @@ select {
 
 .calibration-controls {
   min-width: 0;
+}
+
+/* No fieldset (profile path, look steps, complete): drop the empty row and its extra grid gap. */
+.calibration-controls:empty {
+  display: none;
 }
 
 .calibration fieldset {
@@ -1977,6 +1982,8 @@ svg {
 }
 
 .profile-tag {
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 1px 6px;
   border-radius: 999px;
   background: rgb(168 85 247 / 0.3);
