@@ -294,8 +294,8 @@ New keys:
   `lesson-completion`, `shell`, `phase-6`.
 - Screenshots at 1440×900, 1024×768, 390×844, 360×740: profile verification (step 1, release
   state), manual (steering fieldset, pedal fieldset, look step), complete state, checklist open,
-  error callout, gamepad guide in Help (gamepad and wheel), device setup panel. Saved to
-  `docs/images/ui-batch-04/`; README gets one new screenshot.
+  error callout, gamepad guide in Help (gamepad and wheel), device setup panel. The full set is
+  kept locally; only the README screenshot is committed to `docs/images/ui-batch-04/`.
 
 ## Left to the builder
 
