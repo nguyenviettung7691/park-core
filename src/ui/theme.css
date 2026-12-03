@@ -158,7 +158,14 @@ body {
   pointer-events: none;
 }
 
-.primary-action:hover {
+.primary-action:disabled {
+  filter: grayscale(0.6);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.primary-action:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.08);
   box-shadow:
@@ -167,11 +174,11 @@ body {
     inset 0 1px 0 rgb(255 255 255 / 0.36);
 }
 
-.primary-action:hover::after {
+.primary-action:hover:not(:disabled)::after {
   left: 140%;
 }
 
-.primary-action:active {
+.primary-action:active:not(:disabled) {
   transform: translateY(1px) scale(0.985);
 }
 
