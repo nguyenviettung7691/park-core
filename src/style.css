@@ -738,13 +738,6 @@ select {
   white-space: nowrap;
 }
 
-.popup-callout--danger {
-  border-color: rgb(251 113 133 / 0.4);
-  border-left-color: var(--danger);
-  background: rgb(251 113 133 / 0.08);
-  color: #fecdd3;
-}
-
 .calibration-progress-card {
   display: grid;
   gap: 8px;
@@ -2112,6 +2105,13 @@ svg {
   border-color: rgb(251 191 36 / 0.4);
   border-left-color: var(--warn);
   background: rgb(251 191 36 / 0.08);
+}
+
+.popup-callout--danger {
+  border-color: rgb(251 113 133 / 0.4);
+  border-left-color: var(--danger);
+  background: rgb(251 113 133 / 0.08);
+  color: #fecdd3;
 }
 
 .popup-actions {
