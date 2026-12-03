@@ -375,17 +375,6 @@ meter::-webkit-meter-optimum-value {
   color: var(--color-accent-light);
 }
 
-.controller-profile-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  grid-column: 1 / -1;
-}
-
-.controller-profile-list [data-suggested="true"] {
-  border-color: var(--color-accent);
-}
-
 summary {
   cursor: pointer;
   padding: 10px 0;
@@ -1947,44 +1936,53 @@ svg {
 
 .setup-panel > p {
   font-size: 0.8125rem;
+}
+
+/* Device setup rows, shared by the menu setup panel and Settings > Dieu khien. */
+:is(.setup-panel, .settings-input) .helper-note {
+  margin: 0;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
-.setup-panel > button {
-  background: rgb(255 255 255 / 0.04);
-  border-color: rgb(255 255 255 / 0.15);
-  font-weight: 600;
-}
-
-.setup-panel > button:hover:not(:disabled) {
-  background: rgb(168 85 247 / 0.15);
-}
-
-.setup-panel > #calibrate-device {
-  background: rgb(168 85 247 / 0.15);
-  border-color: rgb(192 132 252 / 0.45);
-  color: var(--accent-200);
+:is(.setup-panel, .settings-input) > :is(#calibrate-device, #discover-devices, #verify-saved-calibration) {
+  width: 100%;
 }
 
 .controller-profile-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  grid-column: 1 / -1;
 }
 
 .controller-profile-list button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 36px;
   padding: 6px 12px;
-  border-color: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: var(--radius-sm);
   background: var(--obsidian-900);
   font-size: 0.75rem;
 }
 
 .controller-profile-list [data-suggested='true'] {
-  border-color: var(--accent-300);
-  background: rgb(168 85 247 / 0.25);
+  border-color: transparent;
+  background:
+    linear-gradient(var(--obsidian-900), var(--obsidian-900)) padding-box,
+    linear-gradient(135deg, var(--accent-300), var(--color-accent)) border-box;
   color: #fff;
+}
+
+.profile-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(168 85 247 / 0.3);
+  color: var(--accent-200);
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 
 .full-controls {
@@ -2185,6 +2183,12 @@ svg {
   border-left-color: var(--danger);
   background: rgb(251 113 133 / 0.08);
   color: #fecdd3;
+}
+
+.popup-callout--accent {
+  border-color: rgb(192 132 252 / 0.4);
+  border-left-color: var(--accent-300);
+  background: rgb(168 85 247 / 0.1);
 }
 
 .popup-actions {

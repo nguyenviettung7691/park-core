@@ -168,7 +168,7 @@ export function mountScreen(
         onAction({ type: 'select-input', source, gamepadIndex: input.index });
       });
     if (input.source === 'gamepad') {
-      text('p', vi.deviceHelp, parent);
+      text('p', vi.deviceHelp, parent).className = 'helper-note';
       select('input-device', vi.device,
         [['', vi.controllerDisconnected], ...input.devices.map((device) =>
           [String(device.index), device.id] as const)], input.index === null ? '' : String(input.index),
@@ -177,6 +177,8 @@ export function mountScreen(
         }));
       const matchStatus = text('p',
         input.matchedProfileId ? vi.profileMatchSuggested : vi.profileMatchNone, parent);
+      matchStatus.className = input.matchedProfileId
+        ? 'popup-callout popup-callout--accent' : 'popup-callout popup-callout--info';
       matchStatus.dataset.profileMatchStatus = '';
       matchStatus.id = 'profile-match-status';
       const choices = document.createElement('div');
@@ -188,28 +190,43 @@ export function mountScreen(
           type: 'open-profile-verification', profileId: profile.id,
         }), choices);
         choice.dataset.controllerProfile = profile.id;
+        choice.setAttribute('aria-label', profile.name);
         choice.setAttribute('aria-describedby', matchStatus.id);
-        if (profile.id === input.matchedProfileId) choice.dataset.suggested = 'true';
+        if (profile.id === input.matchedProfileId) {
+          choice.dataset.suggested = 'true';
+          const tag = document.createElement('span');
+          tag.className = 'profile-tag';
+          tag.setAttribute('aria-hidden', 'true');
+          tag.textContent = vi.profileSuggestedTag;
+          choice.append(tag);
+        }
         choice.disabled = input.index === null;
       }
       parent.append(choices);
-      button(vi.discoverDevices, () => onAction({
+      const discover = button(vi.discoverDevices, () => onAction({
         type: 'select-input', source: 'gamepad', gamepadIndex: input.index,
-      }), parent).id = 'discover-devices';
+      }), parent);
+      discover.id = 'discover-devices';
+      discover.className = 'quiet-action';
       if (input.savedCalibrationAvailable) {
-        text('p', vi.savedCalibrationHelp, parent);
+        text('p', vi.savedCalibrationHelp, parent).className = 'helper-note';
         const verify = button(vi.verifySavedCalibration, () =>
           onAction({ type: 'verify-saved-calibration' }), parent);
         verify.id = 'verify-saved-calibration';
+        verify.className = 'quiet-action';
       }
-      if (!input.ready) text('p', vi.controllerNeedsSetup, parent);
+      if (!input.ready) {
+        text('p', vi.controllerNeedsSetup, parent).className = 'popup-callout popup-callout--info';
+      }
       if (input.lookButtonsMissing) {
         const lookNotice = text('p', vi.lookButtonsNotice, parent);
         lookNotice.id = 'look-buttons-notice';
+        lookNotice.className = 'popup-callout popup-callout--warn';
         lookNotice.setAttribute('role', 'status');
       }
       const setup = button(vi.calibrate, () => onAction({ type: 'open-calibration' }), parent);
       setup.id = 'calibrate-device';
+      setup.className = 'primary-action';
       setup.disabled = input.index === null;
     }
   }
