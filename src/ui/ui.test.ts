@@ -305,6 +305,9 @@ it('offers explicit verification for a saved calibration matching the selected d
     lookButtonsMissing: false, profiles: controllerProfiles, matchedProfileId: null,
   });
 
+  expect(element.querySelector('#verify-saved-calibration')?.classList.contains('quiet-action')).toBe(true);
+  expect([...element.querySelectorAll('p.helper-note')].map((note) => note.textContent))
+    .toContain(messages.savedCalibrationHelp);
   element.querySelector<HTMLButtonElement>('#verify-saved-calibration')?.click();
   expect(action).toHaveBeenCalledWith({ type: 'verify-saved-calibration' });
 });
@@ -330,8 +333,29 @@ it('offers named profiles, marks an exact match as a suggestion, and keeps manua
     .toContain('Khớp với thiết bị hiện tại');
   const choices = [...element.querySelectorAll<HTMLButtonElement>('[data-controller-profile]')];
   expect(choices).toHaveLength(6);
-  expect(choices.map((choice) => choice.textContent)).toContain('Xbox Wireless Controller (Series X)');
-  expect(element.querySelector('#calibrate-device')).not.toBeNull();
+  expect(choices.map((choice) => choice.getAttribute('aria-label')))
+    .toContain('Xbox Wireless Controller (Series X)');
+  const status = element.querySelector('#profile-match-status')!;
+  expect(status.classList.contains('popup-callout')).toBe(true);
+  expect(status.classList.contains('popup-callout--accent')).toBe(true);
+  expect(status.classList.contains('popup-callout--info')).toBe(false);
+  const suggested = element.querySelector('[data-controller-profile="xbox-series-x"]')!;
+  const tag = suggested.querySelector('span.profile-tag');
+  expect(tag?.textContent).toBe(messages.profileSuggestedTag);
+  expect(tag?.getAttribute('aria-hidden')).toBe('true');
+  expect(suggested.getAttribute('aria-label')).toBe(
+    controllerProfiles.find((profile) => profile.id === 'xbox-series-x')!.name);
+  expect(element.querySelectorAll('.profile-tag')).toHaveLength(1);
+  expect(element.querySelector('[data-controller-profile]:not([data-suggested])')
+    ?.getAttribute('aria-label')).not.toBeNull();
+  expect(element.querySelector('#calibrate-device')?.classList.contains('primary-action')).toBe(true);
+  expect(element.querySelector('#discover-devices')?.classList.contains('quiet-action')).toBe(true);
+  expect([...element.querySelectorAll('p.helper-note')].map((note) => note.textContent))
+    .toContain(messages.deviceHelp);
+  const needsSetup = [...element.querySelectorAll('p')]
+    .find((note) => note.textContent === messages.controllerNeedsSetup)!;
+  expect(needsSetup.classList.contains('popup-callout')).toBe(true);
+  expect(needsSetup.classList.contains('popup-callout--info')).toBe(true);
   element.querySelector<HTMLButtonElement>('[data-controller-profile="xbox-series-x"]')!.click();
   expect(action).toHaveBeenCalledWith({
     type: 'open-profile-verification', profileId: 'xbox-series-x',
@@ -357,6 +381,10 @@ it('keeps named profile choice and manual calibration available for an unmatched
 
   expect(element.querySelector('[data-profile-match-status]')?.textContent)
     .toContain('Chưa nhận diện chính xác');
+  const status = element.querySelector('#profile-match-status')!;
+  expect(status.classList.contains('popup-callout--info')).toBe(true);
+  expect(status.classList.contains('popup-callout--accent')).toBe(false);
+  expect(element.querySelector('.profile-tag')).toBeNull();
   expect(element.querySelectorAll('[data-controller-profile]')).toHaveLength(6);
   const manual = element.querySelector<HTMLButtonElement>('#calibrate-device');
   expect(manual?.disabled).toBe(false);
@@ -1029,7 +1057,8 @@ it('groups device setup, keeps diagnostics optional, and contains keyboard focus
   const last = element.querySelector<HTMLElement>('summary')!;
   last.focus();
   last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
-  expect(document.activeElement).toBe(element.querySelector('[data-illustration-kind]'));
+  // The shared popup frame puts its close button first in the focus order.
+  expect(document.activeElement).toBe(element.querySelector('.popup-close'));
   last.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
   expect(cancel).toHaveBeenCalledOnce();
   unmount();
@@ -1412,6 +1441,336 @@ it('offers the four look-button steps after a verified profile, without a stick 
   vi.restoreAllMocks();
 });
 
+function verifyProfileRequired(clock: ReturnType<typeof animationClock>, pad: ReturnType<typeof testGamepad>) {
+  clock.tick();
+  for (const value of [-1, 1]) {
+    clock.tick();
+    pad.axes[0] = value;
+    clock.tick(3);
+    pad.axes[0] = 0;
+    clock.tick();
+  }
+  for (const index of [7, 6, 4, 5]) {
+    clock.tick();
+    pad.buttons[index]!.value = 1;
+    pad.buttons[index]!.pressed = true;
+    clock.tick(3);
+    pad.buttons[index]!.value = 0;
+    pad.buttons[index]!.pressed = false;
+    clock.tick();
+  }
+}
+
+function captureOnce(element: HTMLElement) {
+  element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
+}
+
+describe('calibration popup', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('calibration sits in the popup frame', () => {
+    animationClock();
+    const element = root();
+    const cancel = vi.fn();
+    const unmount = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), cancel);
+    const screen = element.querySelector<HTMLElement>('.calibration.game-popup.app-popup')!;
+    expect(screen).not.toBeNull();
+    expect(screen.getAttribute('role')).toBe('dialog');
+    expect(screen.getAttribute('aria-label')).toBe(messages.calibrationTitle);
+    const headings = element.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]!.textContent).toBe(messages.calibrationTitle);
+    const close = element.querySelector<HTMLButtonElement>('.popup-close')!;
+    expect(close.getAttribute('aria-label')).toBe(messages.popupClose);
+    expect(element.querySelector('.popup-context')?.textContent).toBe(messages.calibrationModeManual);
+    close.click();
+    expect(cancel).toHaveBeenCalledOnce();
+    unmount();
+
+    const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+    const unmountProfile = mountCalibration(element, 0, () => [profileGamepad()], vi.fn(), vi.fn(), profile);
+    expect(element.querySelector('.popup-context')?.textContent).toBe(messages.calibrationModeProfile);
+    element.querySelector<HTMLButtonElement>('[data-manual-fallback]')!.click();
+    expect(element.querySelector('.popup-context')?.textContent).toBe(messages.calibrationModeManual);
+    unmountProfile();
+  });
+
+  it('device pill keeps the full id in title', () => {
+    animationClock();
+    const element = root();
+    const pad = testGamepad();
+    pad.id = 'Long wheel device '.repeat(24);
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+    expect(element.querySelector('[data-calibration-device]')?.getAttribute('title')).toBe(pad.id);
+    expect(element.querySelector('.calibration-device [data-state]')?.getAttribute('data-state')).toBe('ok');
+    unmount();
+  });
+
+  it('disconnect shows amber pill, error callout and resets progress', () => {
+    const clock = animationClock();
+    const element = root();
+    const pad = testGamepad();
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+    pad.axes[0] = -1;
+    captureOnce(element);
+    pad.axes[0] = 0;
+    captureOnce(element);
+    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('2 / 9');
+    pad.connected = false;
+    clock.tick();
+    expect(element.querySelector('.calibration-device [data-state]')?.getAttribute('data-state')).toBe('warn');
+    expect(element.querySelector('[data-calibration-device]')?.textContent).toBe(messages.controllerDisconnected);
+    const alert = element.querySelector<HTMLElement>('p[role="alert"]')!;
+    expect(alert.hidden).toBe(false);
+    expect(alert.textContent).toBe(messages.controllerDisconnected);
+    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 9');
+    expect(element.querySelector<HTMLElement>('.calibration-progress-fill')?.style.width).toBe('0%');
+    unmount();
+  });
+
+  it('error callout is hidden while empty', () => {
+    animationClock();
+    const element = root();
+    const unmount = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), vi.fn());
+    const alert = element.querySelector<HTMLElement>('p[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert!.hidden).toBe(true);
+    unmount();
+  });
+
+  it('progress bar follows required steps', () => {
+    const clock = animationClock();
+    const element = root();
+    const pad = testGamepad();
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+    const fill = () => element.querySelector<HTMLElement>('.calibration-progress-fill')!;
+    const look = () => element.querySelector<HTMLElement>('[data-look-progress]')!;
+    expect(fill().getAttribute('aria-hidden')).toBe('true');
+    pad.axes[0] = -1; captureOnce(element);
+    pad.axes[0] = 0; captureOnce(element);
+    pad.axes[0] = 1; captureOnce(element);
+    expect(fill().style.width).toBe(`${Math.round(3 / 9 * 100)}%`);
+    expect(look().hidden).toBe(true);
+    unmount();
+
+    const fresh = testGamepad();
+    const unmountManual = mountCalibration(element, 0, () => [fresh], vi.fn(), vi.fn());
+    captureManualRequired(element, fresh);
+    expect(fill().style.width).toBe('100%');
+    element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+    expect(look().hidden).toBe(false);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 5`);
+    expect(fill().style.width).toBe('100%');
+    unmountManual();
+
+    const profilePad = profileGamepad();
+    const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+    const unmountProfile = mountCalibration(element, 0, () => [profilePad], vi.fn(), vi.fn(), profile);
+    expect(fill().style.width).toBe('0%');
+    verifyProfileRequired(clock, profilePad);
+    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('6 / 6');
+    expect(fill().style.width).toBe('100%');
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 4`);
+    unmountProfile();
+  });
+
+  it('banner tone follows the step', () => {
+    const clock = animationClock();
+    const element = root();
+    const pad = profileGamepad();
+    const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
+    const banner = () => element.querySelector<HTMLElement>('[data-calibration-step]')!;
+    expect(banner().dataset.tone).toBe('prompt');
+    clock.tick(2);
+    pad.axes[0] = -1;
+    clock.tick(3);
+    expect(banner().textContent).toBe(messages.profileRelease);
+    expect(banner().dataset.tone).toBe('waiting');
+    pad.axes[0] = 0;
+    clock.tick();
+    expect(banner().dataset.tone).toBe('prompt');
+    unmount();
+
+    const manualPad = testGamepad();
+    const unmountManual = mountCalibration(element, 0, () => [manualPad], vi.fn(), vi.fn());
+    captureManualRequired(element, manualPad);
+    expect(banner().dataset.tone).toBe('prompt');
+    const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+    for (let step = 0; step < 5; step++) skip.click();
+    expect(banner().textContent).toBe(messages.lookSetupComplete);
+    expect(banner().dataset.tone).toBe('complete');
+    unmountManual();
+
+    const invalidPad = testGamepad();
+    const unmountInvalid = mountCalibration(element, 0, () => [invalidPad], vi.fn(), vi.fn());
+    const invalidSamples = [0, 0, 1];
+    for (const axis of invalidSamples) {
+      invalidPad.axes[0] = axis;
+      element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
+    }
+    const invalidButtons: [number, number][] = [[7, 0], [7, 1], [6, 0], [6, 1], [4, 1], [5, 1]];
+    for (const [index, value] of invalidButtons) {
+      invalidPad.buttons[index]!.value = value;
+      element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
+    }
+    expect(element.querySelector<HTMLButtonElement>('[data-calibration-capture]')?.textContent)
+      .toBe('Bắt đầu lại');
+    expect(banner().dataset.tone).toBe('prompt');
+    unmountInvalid();
+  });
+
+  it('illustration stays visible during look steps', () => {
+    animationClock();
+    const element = root();
+    const pad = testGamepad();
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+    captureManualRequired(element, pad);
+    expect(calibrationStep(element)).toBe('look-left');
+    const figure = () => element.querySelector<HTMLElement>('figure[data-controller-illustration]')!;
+    const svg = () => figure().querySelector('svg')!;
+    expect(figure().hidden).toBe(false);
+    expect(svg().getAttribute('data-highlighted-part')).toBe('look');
+    const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+    for (let step = 0; step < 4; step++) skip.click();
+    expect(calibrationStep(element)).toBe('look-stick');
+    expect(figure().hidden).toBe(false);
+    expect(svg().getAttribute('data-controller-kind')).toBe('gamepad');
+    expect(svg().getAttribute('data-highlighted-part')).toBe('look-stick');
+    skip.click();
+    expect(calibrationStep(element)).toBe('complete');
+    expect(svg().getAttribute('data-highlighted-part')).toBe('none');
+    unmount();
+  });
+
+  it('steering steps pass a direction', () => {
+    animationClock();
+    const element = root();
+    const pad = testGamepad();
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+    const svg = () => element.querySelector('figure[data-controller-illustration] svg')!;
+    expect(calibrationStep(element)).toBe('steering-left');
+    expect(svg().querySelector('[data-direction-cue="left"]')).not.toBeNull();
+    pad.axes[0] = -1; captureOnce(element);
+    expect(calibrationStep(element)).toBe('steering-center');
+    expect(svg().querySelector('[data-direction-cue]')).toBeNull();
+    pad.axes[0] = 0; captureOnce(element);
+    expect(calibrationStep(element)).toBe('steering-right');
+    expect(svg().querySelector('[data-direction-cue="right"]')).not.toBeNull();
+    unmount();
+  });
+
+  describe('saved positions checklist', () => {
+    const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('[data-check-step]')];
+    const tag = (row: HTMLElement) => row.querySelector('.calibration-check-tag')?.textContent;
+    const MANUAL_IDS = ['steering-left', 'steering-center', 'steering-right', 'throttle-released',
+      'throttle-pressed', 'brake-released', 'brake-pressed', 'reverse', 'drive'];
+    const LOOK_IDS = ['look-left', 'look-right', 'look-back', 'recenter'];
+
+    it('is collapsed and lists the path steps', () => {
+      animationClock();
+      const element = root();
+      const unmount = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), vi.fn());
+      const toggle = element.querySelector<HTMLButtonElement>('[data-checklist-toggle]')!;
+      const list = element.querySelector<HTMLElement>('[data-checklist]')!;
+      expect(toggle.textContent).toContain(messages.calibrationChecklist);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.getAttribute('aria-controls')).toBe(list.id);
+      expect(list.hidden).toBe(true);
+      expect(rows(element).map((row) => row.dataset.checkStep))
+        .toEqual([...MANUAL_IDS, ...LOOK_IDS, 'look-stick']);
+      expect(element.querySelectorAll('.calibration details')).toHaveLength(1);
+      unmount();
+      const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+      const unmountProfile = mountCalibration(element, 0, () => [profileGamepad()], vi.fn(), vi.fn(), profile);
+      expect(rows(element).map((row) => row.dataset.checkStep)).toEqual(
+        ['steering-left', 'steering-right', 'throttle', 'brake', 'reverse', 'drive', ...LOOK_IDS]);
+      expect(element.querySelectorAll('details')).toHaveLength(1);
+      unmountProfile();
+    });
+
+    it('rows follow progress', () => {
+      animationClock();
+      const element = root();
+      const pad = testGamepad();
+      const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+      pad.axes[0] = -1; captureOnce(element);
+      pad.axes[0] = 0; captureOnce(element);
+      const states = rows(element).map((row) => row.dataset.checkState);
+      expect(states.slice(0, 3)).toEqual(['recorded', 'recorded', 'current']);
+      expect(new Set(states.slice(3))).toEqual(new Set(['pending']));
+      expect(tag(rows(element)[0]!)).toBe(messages.checklistRecorded);
+      expect(tag(rows(element)[2]!)).toBe(messages.checklistCurrent);
+      expect(tag(rows(element)[3]!)).toBe(messages.checklistPending);
+      expect(rows(element)[1]!.textContent).toContain(messages.checkSteeringCenter);
+      unmount();
+    });
+
+    it('look rows show binding or skipped', () => {
+      const clock = animationClock();
+      const element = root();
+      const pad = testGamepad();
+      pad.axes.splice(0, pad.axes.length, 0, 0, 0, 0);
+      const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+      captureManualRequired(element, pad);
+      const row = (id: string) => rows(element).find((item) => item.dataset.checkStep === id)!;
+      expect(row('look-left').dataset.checkState).toBe('current');
+      pad.buttons[2]!.value = 0; clock.tick();
+      pad.buttons[2]!.value = 1; clock.tick();
+      pad.buttons[2]!.value = 0;
+      element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      expect(row('look-left').dataset.checkState).toBe('recorded');
+      expect(tag(row('look-left'))).toBe(`${messages.checklistRecorded} · ${messages.button} 2`);
+      expect(row('look-right').dataset.checkState).toBe('skipped');
+      expect(tag(row('look-right'))).toBe(messages.checklistSkipped);
+      expect(row('look-back').dataset.checkState).toBe('current');
+      for (let step = 0; step < 2; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      clock.tick(2);
+      pad.axes[2] = 1; clock.tick(); pad.axes[2] = 0; clock.tick();
+      pad.axes[3] = -1; clock.tick(); pad.axes[3] = 0;
+      expect(tag(row('look-stick'))).toBe(`${messages.checklistRecorded} · ${messages.axis} 2 / 3`);
+      unmount();
+    });
+
+    it('restart clears skipped look rows', () => {
+      const clock = animationClock();
+      const element = root();
+      const pad = profileGamepad();
+      const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+      const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
+      verifyProfileRequired(clock, pad);
+      element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(1);
+      element.querySelector<HTMLButtonElement>('[data-manual-fallback]')!.click();
+      expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(0);
+      unmount();
+    });
+
+    it('toggle expands', () => {
+      animationClock();
+      const element = root();
+      const unmount = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), vi.fn());
+      const toggle = element.querySelector<HTMLButtonElement>('[data-checklist-toggle]')!;
+      toggle.click();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(element.querySelector<HTMLElement>('[data-checklist]')!.hidden).toBe(false);
+      unmount();
+    });
+  });
+
+  it('paused option adds preview-paused', () => {
+    animationClock();
+    const element = root();
+    const unmount = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), vi.fn(), undefined,
+      { paused: true });
+    expect(element.querySelector('.calibration')?.classList.contains('preview-paused')).toBe(true);
+    unmount();
+    const unmountRunning = mountCalibration(element, 0, () => [testGamepad()], vi.fn(), vi.fn());
+    expect(element.querySelector('.calibration')?.classList.contains('preview-paused')).toBe(false);
+    unmountRunning();
+  });
+});
+
 it('focuses explicit resume without exposing menu controls while paused', () => {
   const element = root();
   const action = vi.fn();
@@ -1545,6 +1904,8 @@ it('suggests setting up look buttons for a calibration that has none', () => {
   const notice = element.querySelector('#look-buttons-notice');
   expect(notice?.textContent).toBe(messages.lookButtonsNotice);
   expect(notice?.getAttribute('role')).toBe('status');
+  expect(notice?.classList.contains('popup-callout')).toBe(true);
+  expect(notice?.classList.contains('popup-callout--warn')).toBe(true);
   unmount();
   mountScreen(element, view.state, settings, vi.fn(), view, { ...setup, lookButtonsMissing: false });
   expect(element.querySelector('#look-buttons-notice')).toBeNull();

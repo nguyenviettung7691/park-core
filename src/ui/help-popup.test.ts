@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { mountScreen } from './screens';
+import { mountScreen, type InputSetup } from './screens';
 import type { ScreenContext, ShellView } from '../runtime-types';
 import { vi as messages } from '../messages';
 
@@ -29,14 +29,14 @@ const keyboardSetup = {
   savedCalibrationAvailable: false, lookButtonsMissing: false, profiles: [], matchedProfileId: null,
 };
 
-function mountHelp(screenContext: ScreenContext = context) {
+function mountHelp(screenContext: ScreenContext = context, input: InputSetup = keyboardSetup) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
   const view: ShellView = {
     state: { kind: 'menu' }, preview: 'closed', overlay: { kind: 'help', origin: 'menu' },
   };
-  const unmount = mountScreen(element, view.state, screenContext, action, view, keyboardSetup);
+  const unmount = mountScreen(element, view.state, screenContext, action, view, input);
   return { element, action, unmount };
 }
 
@@ -103,4 +103,17 @@ it('escape closes help without a pending card', () => {
   const { element, action } = mountHelp();
   element.querySelector('main')!.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
   expect(action).toHaveBeenCalledWith({ type: 'close-overlay' });
+});
+
+it('gamepad source shows the gamepad heading and guide', () => {
+  const { element } = mountHelp(context, { ...keyboardSetup, source: 'gamepad', guideKind: 'wheel' });
+  const card = element.querySelector('.popup-card')!;
+  expect(card.querySelector('.popup-card-title')?.textContent).toBe(messages.helpGamepadHeading);
+  expect(card.querySelector('.gamepad-guide svg[data-controller-kind="wheel"]')).not.toBeNull();
+});
+
+it('keyboard source keeps the keyboard guide', () => {
+  const { element } = mountHelp();
+  expect(element.querySelector('.popup-card-title')?.textContent).toBe(messages.helpControlsHeading);
+  expect(element.querySelector('.gamepad-guide')).toBeNull();
 });

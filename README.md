@@ -65,6 +65,10 @@ chase and overhead views enabled. Settings stay outside the driving HUD.*
 *Settings, Help and History share the same popup frame. Settings splits into
 view, audio and input tabs; the same view controls open over the paused drive.*
 
+![Game-style Vietnamese calibration popup on the profile verification path: progress bar, highlighted gamepad stick and the green release banner](docs/images/ui-batch-04/profile-release.png)
+
+*Wheel/gamepad calibration uses the same popup frame, with a step progress bar, a highlighted controller illustration and a saved-positions checklist.*
+
 ![Completed Stage 1 recap with a clear next action and optional detailed metrics](docs/images/phase-7/lesson-recap.png)
 
 *A real completed attempt: the outcome leads, detailed metrics remain available,

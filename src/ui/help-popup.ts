@@ -1,12 +1,14 @@
 import { vi } from '../messages';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
-import { renderControlsGuide } from './controls-guide';
+import { renderControlsFor } from './controls-guide';
+import type { InputSetup } from './screens';
 
 /* Game-style Help popup body (UI batch 03, #39). The frame is created by screens.ts. */
 
 export interface HelpPopupDeps {
   onAction(action: ScreenAction): void;
   readonly signal: AbortSignal;
+  readonly input?: InputSetup;
 }
 
 export interface ConfirmCardOptions {
@@ -62,8 +64,10 @@ export function renderHelpPopup(body: HTMLElement, context: ScreenContext, deps:
   el('h1', 'popup-title', body, vi.help);
 
   const card = el('section', 'popup-card', body);
-  el('h2', 'popup-card-title', card, vi.helpControlsHeading);
-  card.append(renderControlsGuide(vi.controlsHelp));
+  const source = deps.input?.source ?? context.settings.inputSource;
+  el('h2', 'popup-card-title', card,
+    source === 'gamepad' ? vi.helpGamepadHeading : vi.helpControlsHeading);
+  card.append(renderControlsFor(source, deps.input?.guideKind));
 
   el('p', 'popup-callout popup-callout--info', body, vi.sensorGuidance);
   el('p', 'popup-callout popup-callout--warn', body, vi.menuNotice);

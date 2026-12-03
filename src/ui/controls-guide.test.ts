@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { vi } from '../messages';
-import { renderControlsGuide } from './controls-guide';
+import { renderControlsFor, renderControlsGuide } from './controls-guide';
 
 describe('controls guide', () => {
   it('keycaps the controls help', () => {
@@ -29,4 +29,14 @@ describe('controls guide', () => {
       expect(renderControlsGuide(text).textContent).toBe(text);
     }
   });
+});
+
+it('source switch picks the guide', () => {
+  const keyboard = renderControlsFor('keyboard');
+  expect(keyboard.matches('ul.controls-guide-list')).toBe(true);
+  expect(keyboard.textContent).toBe(vi.controlsHelp);
+  const pad = renderControlsFor('gamepad', 'wheel');
+  expect(pad.matches('.gamepad-guide')).toBe(true);
+  expect(pad.querySelector('svg[data-controller-kind="wheel"]')).not.toBeNull();
+  expect(renderControlsFor('gamepad').querySelector('svg[data-controller-kind="gamepad"]')).not.toBeNull();
 });

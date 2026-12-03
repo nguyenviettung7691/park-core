@@ -70,6 +70,21 @@ describe('trapFocus', () => {
     expect(document.activeElement).toBe(screen.querySelector('#a'));
   });
 
+  it('Tab wrap skips hidden buttons', () => {
+    const { screen } = setup();
+    const hidden = document.createElement('button');
+    hidden.id = 'd';
+    hidden.hidden = true;
+    screen.append(hidden);
+    const last = screen.querySelector<HTMLElement>('#c')!;
+    last.focus();
+    expect(press(last, { key: 'Tab' }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.querySelector('#a'));
+    const first = screen.querySelector<HTMLElement>('#a')!;
+    press(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
   it('Shift+Tab on the first focusable wraps to the last', () => {
     const { screen } = setup();
     const first = screen.querySelector<HTMLElement>('#a')!;

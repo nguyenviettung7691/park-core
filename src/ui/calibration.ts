@@ -2,6 +2,7 @@ import type { ControllerCalibration, MessageKey, PedalBinding } from '../contrac
 import { normalizePedal, normalizeSteering, validateCalibration } from '../input/calibration';
 import { calibrationForProfile, type ControllerProfile } from '../input/profiles';
 import { createControllerIllustration, type CalibrationPart } from './controller-illustrations';
+import { createPopupFrame, trapFocus } from './popup-frame';
 import { vi } from '../messages';
 
 const PROFILE_STEPS = [
@@ -53,6 +54,16 @@ const LOOK_BUTTON_STEPS = [
 const LOOK_STICK_STEP = { id: 'look-stick' } as const;
 type LookStep = typeof LOOK_BUTTON_STEPS[number] | typeof LOOK_STICK_STEP;
 
+const CHECK_LABELS: Record<string, MessageKey> = {
+  'steering-left': 'checkSteeringLeft', 'steering-center': 'checkSteeringCenter',
+  'steering-right': 'checkSteeringRight', 'throttle-released': 'checkThrottleReleased',
+  'throttle-pressed': 'checkThrottlePressed', 'brake-released': 'checkBrakeReleased',
+  'brake-pressed': 'checkBrakePressed', reverse: 'checkReverse', drive: 'checkDrive',
+  throttle: 'checkThrottlePressed', brake: 'checkBrakePressed',
+  'look-left': 'checkLookLeft', 'look-right': 'checkLookRight', 'look-back': 'checkLookBack',
+  recenter: 'checkRecenter', 'look-stick': 'checkLookStick',
+};
+
 const LOOK_BUTTON_PRESSED = 0.5;
 const LOOK_AXIS_MOVED = 0.6;
 const LOOK_AXIS_NEUTRAL = 0.2;
@@ -70,42 +81,86 @@ export function mountCalibration(
   getGamepads: () => readonly (Gamepad | null)[],
   onComplete: (value: ControllerCalibration) => void, onCancel: () => void,
   profile?: ControllerProfile,
+  options: { readonly paused?: boolean } = {},
 ): () => void {
   const previousFocus = document.activeElement;
   const listeners = new AbortController();
   const screen = document.createElement('main');
   screen.className = 'screen panel calibration';
+  if (options.paused) screen.classList.add('preview-paused');
   screen.setAttribute('role', 'dialog');
   screen.setAttribute('aria-modal', 'true');
   screen.setAttribute('aria-label', vi.calibrationTitle);
   let manualMode = !profile;
   let manualKind: 'wheel' | 'gamepad' = profile?.kind ?? 'gamepad';
+  const modeLabel = () => manualMode ? vi.calibrationModeManual : vi.calibrationModeProfile;
+  const { body, context } = createPopupFrame(screen, {
+    context: modeLabel(), onClose: onCancel, signal: listeners.signal,
+  });
+  const heading = document.createElement('div');
+  heading.className = 'calibration-heading';
   const title = document.createElement('h1');
+  title.className = 'popup-title';
   title.textContent = vi.calibrationTitle;
   const help = document.createElement('p');
+  help.className = 'calibration-help';
   help.textContent = manualMode ? vi.calibrationHelp : vi.profileVerificationHelp;
   const error = document.createElement('p');
+  error.className = 'popup-callout popup-callout--danger';
   error.setAttribute('role', 'alert');
+  error.hidden = true;
   const monitor = document.createElement('pre');
   monitor.setAttribute('aria-label', vi.rawValues);
   const diagnostics = document.createElement('details');
+  diagnostics.className = 'calibration-raw';
   const diagnosticLabel = document.createElement('summary');
   diagnosticLabel.textContent = vi.rawValues;
   diagnostics.append(diagnosticLabel, monitor);
-  const device = document.createElement('p');
+  const devicePill = document.createElement('span');
+  devicePill.className = 'calibration-device';
+  const deviceDot = document.createElement('span');
+  deviceDot.className = 'calibration-device-dot';
+  deviceDot.setAttribute('aria-hidden', 'true');
+  const device = document.createElement('span');
+  device.className = 'calibration-device-name';
   device.dataset.calibrationDevice = '';
+  devicePill.append(deviceDot, device);
+  heading.append(title, help, devicePill);
+  const progressCard = document.createElement('div');
+  progressCard.className = 'calibration-progress-card';
   const progress = document.createElement('p');
   progress.dataset.captureProgress = '';
   progress.setAttribute('role', 'status');
+  const progressTrack = document.createElement('div');
+  progressTrack.className = 'calibration-progress';
+  progressTrack.setAttribute('aria-hidden', 'true');
+  const progressFill = document.createElement('div');
+  progressFill.className = 'calibration-progress-fill';
+  progressFill.setAttribute('aria-hidden', 'true');
+  progressTrack.append(progressFill);
+  const lookProgress = document.createElement('p');
+  lookProgress.className = 'calibration-look-progress';
+  lookProgress.dataset.lookProgress = '';
+  lookProgress.hidden = true;
+  progressCard.append(progress, progressTrack, lookProgress);
   const illustration = document.createElement('figure');
+  illustration.className = 'calibration-figure';
   illustration.dataset.controllerIllustration = '';
   const instruction = document.createElement('p');
+  instruction.className = 'calibration-banner';
   instruction.dataset.calibrationStep = '';
   instruction.tabIndex = -1;
   instruction.setAttribute('aria-live', 'polite');
   const manualControls = document.createElement('div');
+  manualControls.className = 'calibration-controls';
   manualControls.dataset.manualControls = '';
+  const actions = document.createElement('div');
+  actions.className = 'calibration-actions';
+  const captureRow = document.createElement('div');
+  captureRow.className = 'calibration-capture-row';
+  actions.append(captureRow);
   const kindLabel = document.createElement('label');
+  kindLabel.className = 'calibration-kind';
   kindLabel.textContent = vi.calibrationIllustrationType;
   const kindSelect = document.createElement('select');
   kindSelect.dataset.illustrationKind = '';
@@ -117,9 +172,9 @@ export function mountCalibration(
   }
   kindSelect.value = manualKind;
   kindLabel.append(kindSelect);
-  screen.append(title, help, device, error, progress);
-  if (!profile) screen.append(kindLabel);
-  screen.append(illustration, instruction, manualControls);
+  body.append(heading, error, progressCard);
+  if (!profile) body.append(kindLabel);
+  body.append(illustration, instruction, manualControls, actions);
   root.append(screen);
   let disposed = false;
   let frame: number | null = null;
@@ -147,6 +202,7 @@ export function mountCalibration(
   let lookArmed = false;
   let lookAxisBaseline: number[] | null = null;
   let lookRejection: MessageKey | null = null;
+  const skippedLook = new Set<string>();
   interface PedalDraft { kind: PedalBinding['kind']; index: number; released: number | null; pressed: number | null }
   const throttle: PedalDraft = {
     kind: template?.throttle.kind ?? 'button', index: template?.throttle.index ?? 7,
@@ -164,7 +220,7 @@ export function mountCalibration(
     parent.append(fieldset);
     return fieldset;
   }
-  function button(label: string, handler: () => void, parent: HTMLElement = screen) {
+  function button(label: string, handler: () => void, parent: HTMLElement = actions) {
     const element = document.createElement('button');
     element.type = 'button';
     element.textContent = label;
@@ -195,6 +251,7 @@ export function mountCalibration(
     lookArmed = false;
     lookAxisBaseline = null;
     lookRejection = null;
+    skippedLook.clear();
   }
   function invalidate() {
     resetLook();
@@ -369,16 +426,16 @@ export function mountCalibration(
       refresh();
     }, { signal: listeners.signal });
   }
-  const manualCapture = button(vi.captureCalibrationStep, captureManualStep);
+  const manualCapture = button(vi.captureCalibrationStep, captureManualStep, captureRow);
   manualCapture.dataset.calibrationCapture = '';
   manualCapture.className = 'primary-action';
-  const skip = button(vi.skipLookStep, skipLookStep);
+  const skip = button(vi.skipLookStep, skipLookStep, captureRow);
   skip.dataset.lookSkip = '';
   skip.className = 'quiet-action';
   if (profile) {
     const fallback = button(vi.useManualCalibration, selectManual);
     fallback.dataset.manualFallback = '';
-    fallback.className = 'quiet-action';
+    fallback.className = 'quiet-action calibration-fallback';
   }
   function captured() {
     return manualMode ? manualIndex === MANUAL_STEPS.length
@@ -486,7 +543,9 @@ export function mountCalibration(
     }
   }
   function skipLookStep() {
-    if (!currentLookStep()) return;
+    const step = currentLookStep();
+    if (!step) return;
+    skippedLook.add(step.id);
     lookStickX = null;
     advanceLook();
     refresh();
@@ -549,8 +608,65 @@ export function mountCalibration(
     onComplete(value);
   });
   save.className = 'primary-action';
-  button(vi.cancel, onCancel);
-  screen.append(diagnostics);
+  button(vi.cancel, onCancel).className = 'quiet-action';
+  const checklist = document.createElement('div');
+  checklist.className = 'calibration-checklist';
+  const checklistToggle = document.createElement('button');
+  checklistToggle.type = 'button';
+  checklistToggle.textContent = vi.calibrationChecklist;
+  checklistToggle.dataset.checklistToggle = '';
+  checklistToggle.setAttribute('aria-expanded', 'false');
+  checklistToggle.setAttribute('aria-controls', 'calibration-checklist-list');
+  const checklistList = document.createElement('ol');
+  checklistList.id = 'calibration-checklist-list';
+  checklistList.dataset.checklist = '';
+  checklistList.hidden = true;
+  checklistToggle.addEventListener('click', () => {
+    const open = checklistList.hidden;
+    checklistList.hidden = !open;
+    checklistToggle.setAttribute('aria-expanded', String(open));
+  }, { signal: listeners.signal });
+  checklist.append(checklistToggle, checklistList);
+  let renderedChecklist = '';
+  function lookBinding(id: string): string {
+    if (id === 'look-stick') return lookStick ? `${vi.axis} ${lookStick.xAxis} / ${lookStick.yAxis}` : '';
+    const value = lookButtons[LOOK_BUTTON_STEPS.find((step) => step.id === id)!.key];
+    return value === undefined ? '' : `${vi.button} ${value}`;
+  }
+  function renderChecklist() {
+    const ids = manualMode ? MANUAL_STEPS.map(({ id }) => id) : PROFILE_STEPS.map(({ id }) => id);
+    const done = manualMode ? manualIndex : profileIndex;
+    const current = currentLookStep()?.id;
+    const rows = [...ids, ...lookSteps().map(({ id }) => id)].map((id, index) => {
+      let state = 'pending';
+      let detail = '';
+      if (index < ids.length) state = index < done ? 'recorded' : index === done ? 'current' : 'pending';
+      else if (skippedLook.has(id)) state = 'skipped';
+      else if (lookBinding(id)) {
+        state = 'recorded';
+        detail = lookBinding(id);
+      } else if (id === current) state = 'current';
+      const tagText = { recorded: vi.checklistRecorded, current: vi.checklistCurrent,
+        pending: vi.checklistPending, skipped: vi.checklistSkipped }[state]!;
+      return { id, state, tag: detail ? `${tagText} · ${detail}` : tagText };
+    });
+    const key = rows.map((row) => `${row.id}:${row.state}:${row.tag}`).join('|');
+    if (key === renderedChecklist) return;
+    renderedChecklist = key;
+    checklistList.replaceChildren(...rows.map((row) => {
+      const item = document.createElement('li');
+      item.dataset.checkStep = row.id;
+      item.dataset.checkState = row.state;
+      const label = document.createElement('span');
+      label.textContent = vi[CHECK_LABELS[row.id]!];
+      const tag = document.createElement('span');
+      tag.className = 'calibration-check-tag';
+      tag.textContent = row.tag;
+      item.append(label, tag);
+      return item;
+    }));
+  }
+  body.append(checklist, diagnostics);
   function setText(node: HTMLElement, value: string) {
     if (node.textContent !== value) node.textContent = value;
   }
@@ -560,13 +676,25 @@ export function mountCalibration(
       (captured() && value === null ? 'invalidCalibration' : null);
     const lookStep = currentLookStep();
     setText(error, message ? vi[message] : '');
-    setText(device, deviceId ?? vi.controllerDisconnected);
+    error.hidden = !message;
+    const deviceText = deviceId === null || issue === 'controllerDisconnected'
+      ? vi.controllerDisconnected : deviceId;
+    setText(device, deviceText);
+    if (device.title !== deviceText) device.title = deviceText;
+    deviceDot.dataset.state = pad && !issue ? 'ok' : 'warn';
+    const contextText = context.lastChild;
+    if (contextText && contextText.textContent !== modeLabel()) contextText.textContent = modeLabel();
     const activeProfile = !manualMode && profile;
     const completed = manualMode ? manualIndex : profileIndex;
-    setText(progress, `${vi.capturedProgress}: ${completed} / ${
-      manualMode ? MANUAL_STEPS.length : PROFILE_STEPS.length
-    }`);
+    const total = manualMode ? MANUAL_STEPS.length : PROFILE_STEPS.length;
+    setText(progress, `${vi.capturedProgress}: ${completed} / ${total}`);
+    progressFill.style.width = `${Math.round(completed / total * 100)}%`;
+    const lookShown = lookStep !== null || (lookComplete() && value !== null);
+    lookProgress.hidden = !lookShown;
+    setText(lookProgress, lookShown
+      ? `${vi.lookStepsProgress}: ${lookIndex} / ${lookSteps().length}` : '');
     help.textContent = manualMode ? vi.calibrationHelp : vi.profileVerificationHelp;
+    let tone: 'prompt' | 'waiting' | 'complete' = 'prompt';
     if (manualMode) {
       const step = MANUAL_STEPS[manualIndex];
       setText(instruction, step ? vi[step.message] : lookInstruction(lookStep)
@@ -578,8 +706,11 @@ export function mountCalibration(
       manualCapture.disabled = pad === null || issue !== null;
       kindLabel.hidden = Boolean(profile);
       renderManualControls();
-      if (step) renderIllustration(manualKind, step.part);
-      else renderIllustration(manualKind, 'steering');
+      if (step) renderIllustration(manualKind, step.part, steeringDirection(step.id));
+      else if (lookStep) renderIllustration(manualKind, lookPart(lookStep));
+      else { renderIllustration(manualKind, 'steering', undefined, true);
+        tone = value !== null ? 'complete' : 'prompt';
+      }
     } else if (activeProfile) {
       const step = PROFILE_STEPS[profileIndex];
       setText(instruction, profileIndex >= PROFILE_STEPS.length
@@ -587,34 +718,45 @@ export function mountCalibration(
         : awaitingRelease ? vi.profileRelease : vi[step.message]);
       if (profileIndex < PROFILE_STEPS.length) {
         instruction.dataset.calibrationStep = step.id;
-        renderIllustration(profile.kind, step.part);
+        renderIllustration(profile.kind, step.part, steeringDirection(step.id));
+        if (awaitingRelease) tone = 'waiting';
       } else {
         instruction.dataset.calibrationStep = lookStep?.id ?? 'complete';
-        renderIllustration(profile.kind, 'steering');
+        if (lookStep) renderIllustration(profile.kind, lookPart(lookStep));
+        else { renderIllustration(profile.kind, 'steering', undefined, true); tone = 'complete'; }
       }
       manualCapture.hidden = true;
       kindLabel.hidden = true;
       renderManualControls();
     }
+    if (instruction.dataset.tone !== tone) instruction.dataset.tone = tone;
     const fallback = screen.querySelector<HTMLButtonElement>('[data-manual-fallback]');
     if (fallback) fallback.hidden = manualMode;
     skip.hidden = lookStep === null;
-    illustration.hidden = lookStep !== null;
     save.disabled = value === null;
     manualCapture.disabled = manualCapture.disabled || pad === null || issue !== null;
     if (save.disabled && document.activeElement === save) instruction.focus();
     if (manualCapture.disabled && document.activeElement === manualCapture) instruction.focus();
     if (skip.hidden && document.activeElement === skip) instruction.focus();
+    renderChecklist();
   }
   function lookInstruction(step: LookStep | null): string | null {
     if (!step) return lookComplete() && calibration() !== null ? vi.lookSetupComplete : null;
     if (step.id !== 'look-stick') return vi[step.message];
     return lookStickX === null ? vi.lookStickHorizontal : vi.lookStickVertical;
   }
-  function renderIllustration(kind: 'wheel' | 'gamepad', part: CalibrationPart) {
-    const key = `${kind}:${part}`;
+  function steeringDirection(stepId: string): 'left' | 'right' | undefined {
+    return stepId === 'steering-left' ? 'left' : stepId === 'steering-right' ? 'right' : undefined;
+  }
+  function lookPart(step: LookStep): CalibrationPart {
+    return step.id === 'look-stick' ? 'look-stick' : 'look';
+  }
+  function renderIllustration(
+    kind: 'wheel' | 'gamepad', part: CalibrationPart, direction?: 'left' | 'right', idle = false,
+  ) {
+    const key = `${kind}:${part}:${direction ?? ''}:${idle}`;
     if (renderedIllustration === key) return;
-    illustration.replaceChildren(createControllerIllustration(kind, part));
+    illustration.replaceChildren(createControllerIllustration(kind, part, { direction, idle }));
     renderedIllustration = key;
   }
   function tick() {
@@ -633,20 +775,7 @@ export function mountCalibration(
     pad = null; issue = 'controllerDisconnected'; invalidate(); refresh();
   }
   window.addEventListener('gamepaddisconnected', onDisconnected, { signal: listeners.signal });
-  screen.addEventListener('keydown', (event) => {
-    if (event.code === 'Escape') { event.preventDefault(); event.stopPropagation(); onCancel(); }
-    if (event.key === 'Tab') {
-      const focusable = [...screen.querySelectorAll<HTMLElement>(
-        'button:not(:disabled):not([hidden]), input:not([hidden]), select:not([hidden]), summary',
-      )];
-      const first = focusable[0]; const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault(); last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault(); first?.focus();
-      }
-    }
-  }, { signal: listeners.signal });
+  trapFocus(screen, onCancel, listeners.signal);
   sample();
   refresh();
   frame = window.requestAnimationFrame(tick);

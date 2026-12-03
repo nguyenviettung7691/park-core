@@ -127,3 +127,11 @@ it('footer notes stay', () => {
   expect(element.textContent).toContain(messages.sandboxLabel);
   expect(element.textContent).toContain(messages.menuNotice);
 });
+
+it('gamepad source shows the gamepad guide in the full controls disclosure', () => {
+  const { element } = mount({}, { ...keyboard, source: 'gamepad' });
+  expect(element.querySelector('details.full-controls .gamepad-guide')).not.toBeNull();
+  expect(element.querySelector('.gamepad-guide svg[data-controller-kind="gamepad"]')).not.toBeNull();
+  const wheel = mount({}, { ...keyboard, source: 'gamepad', guideKind: 'wheel' });
+  expect(wheel.element.querySelector('.gamepad-guide svg[data-controller-kind="wheel"]')).not.toBeNull();
+});
