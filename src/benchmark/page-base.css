@@ -1,0 +1,26 @@
+/* Base styles for the standalone benchmark page only (benchmark.html).
+   The app already has its own base rules in src/style.css and src/ui/theme.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#benchmark {
+  min-height: 100%;
+}
