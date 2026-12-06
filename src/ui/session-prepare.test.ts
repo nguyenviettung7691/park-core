@@ -57,13 +57,22 @@ it('briefing title, eyebrow and headings', () => {
 });
 
 it('briefing drawing follows lesson and vehicle', () => {
-  const sedan = mountBriefing(4).screen.querySelector('svg[role="img"]')!;
-  expect(sedan.getAttribute('data-lesson-stage')).toBe('4');
-  expect(sedan.getAttribute('aria-label')).toBe(messages.menuArtLabel4);
-  document.body.replaceChildren();
-  const cuv = mountBriefing(4, { ...context, selectedVehicleId: 'cuv' })
-    .screen.querySelector('svg[role="img"]')!;
-  expect(cuv.innerHTML).not.toBe(sedan.innerHTML);
+  const drawing = (screenContext: ScreenContext) => {
+    const svg = mountBriefing(4, screenContext).screen.querySelector('svg[role="img"]')!;
+    return { svg, markup: svg.innerHTML.replace(/ls\d+-/g, 'ls-') };
+  };
+  const sedan = drawing(context);
+  expect(sedan.svg.getAttribute('data-lesson-stage')).toBe('4');
+  expect(sedan.svg.getAttribute('aria-label')).toBe(messages.menuArtLabel4);
+  expect(drawing(context).markup).toBe(sedan.markup);
+  expect(drawing({ ...context, selectedVehicleId: 'cuv' }).markup).not.toBe(sedan.markup);
+});
+
+it('briefing is a labelled dialog', () => {
+  const { screen } = mountBriefing(2);
+  expect(screen.getAttribute('role')).toBe('dialog');
+  expect(screen.getAttribute('aria-modal')).toBe('true');
+  expect(screen.getAttribute('aria-label')).toBe(messages.stage2);
 });
 
 it('briefing copy', () => {
