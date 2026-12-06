@@ -693,8 +693,9 @@ describe('benchmark panel styling hooks', () => {
     h.$('benchmark-lock').click();
     await h.flush();
     expect(barOf(h).dataset.state).toBe('measuring');
-    h.setNow(1000 + 20000);
-    h.frame(20000);
+    expect(h.$('benchmark-status').textContent).toBe('Đang khởi động… giữ yên chuột và phím.');
+    h.frame(30); // after warm-up end (1020), before the deadline (1070)
+    expect(h.$('benchmark-status').textContent).toBe('Đang đo… giữ yên chuột và phím.');
     expect(barOf(h).dataset.state).toBe('measuring');
   });
 

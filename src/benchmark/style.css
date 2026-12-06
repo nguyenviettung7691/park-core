@@ -35,9 +35,11 @@
   box-shadow: 0 0 10px var(--accent-500);
 }
 
-.bm-bar[data-state='loading'] .bm-dot,
-.bm-bar[data-state='ready'] .bm-dot {
-  animation: bm-dot-pulse 1.4s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .bm-bar[data-state='loading'] .bm-dot,
+  .bm-bar[data-state='ready'] .bm-dot {
+    animation: bm-dot-pulse 1.4s ease-in-out infinite;
+  }
 }
 
 .bm-bar[data-state='measuring'] {
@@ -56,12 +58,6 @@
   50% { opacity: 0.35; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bm-bar .bm-dot {
-    animation: none;
-  }
-}
-
 .bm-status {
   flex: 1;
   margin: 0;
@@ -69,7 +65,7 @@
 }
 
 .bm-bar button {
-  min-height: 36px;
+  min-height: var(--control-min);
   padding: 4px 14px;
 }
 

@@ -25,4 +25,17 @@ describe('benchmark stylesheets', () => {
   it('page base keeps hidden elements hidden', () => {
     expect(read('page-base.css')).toMatch(/\[hidden\]\s*\{[^}]*display:\s*none/);
   });
+
+  it('dot pulse only runs when motion is allowed', () => {
+    const css = read('style.css');
+    const uses = [...css.matchAll(/animation:\s*bm-dot-pulse/g)];
+    expect(uses).toHaveLength(1);
+    const block = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+    expect(block).toBeGreaterThanOrEqual(0);
+    const use = uses[0]!.index!;
+    expect(use).toBeGreaterThan(block);
+    expect(css.slice(block, use)).not.toMatch(/
+\}
+/);
+  });
 });
