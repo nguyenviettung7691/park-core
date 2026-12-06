@@ -674,3 +674,54 @@ describe('report building and export', () => {
     vi.useRealTimers();
   });
 });
+
+describe('benchmark panel styling hooks', () => {
+  const barOf = (h: Harness) => h.root.querySelector<HTMLElement>('.bm-bar')!;
+
+  it('bar state follows the page', async () => {
+    let release!: () => void;
+    const h = setup({ embedded: true });
+    h.state.loadGate = new Promise<void>((resolve) => { release = resolve; });
+    expect(barOf(h).dataset.state).toBe('setup');
+    h.fill();
+    h.$('benchmark-start').click();
+    await h.flush();
+    expect(barOf(h).dataset.state).toBe('loading');
+    release();
+    await h.flush();
+    expect(barOf(h).dataset.state).toBe('ready');
+    h.$('benchmark-lock').click();
+    await h.flush();
+    expect(barOf(h).dataset.state).toBe('measuring');
+    h.setNow(1000 + 20000);
+    h.frame(20000);
+    expect(barOf(h).dataset.state).toBe('measuring');
+  });
+
+  it('cancel while measuring returns bar to setup', async () => {
+    const h = setup({ embedded: true });
+    h.fill();
+    await h.begin();
+    expect(barOf(h).dataset.state).toBe('measuring');
+    h.$('benchmark-cancel').click();
+    expect(barOf(h).dataset.state).toBe('setup');
+    expect(barOf(h).hidden).toBe(true);
+    expect(h.root.querySelector<HTMLElement>('.bm-panel')!.hidden).toBe(false);
+  });
+
+  it('buttons carry the shared action classes', () => {
+    const h = setup();
+    for (const id of ['benchmark-start', 'benchmark-lock']) {
+      expect(h.$(id).classList.contains('accent-action')).toBe(true);
+    }
+    for (const id of ['benchmark-edit-settings', 'benchmark-export', 'benchmark-cancel']) {
+      expect(h.$(id).classList.contains('quiet-action')).toBe(true);
+    }
+  });
+
+  it('bar dot is decorative', () => {
+    const h = setup();
+    expect(h.root.querySelector('.bm-bar .bm-dot')!.getAttribute('aria-hidden')).toBe('true');
+    expect(h.$('benchmark-status').getAttribute('role')).toBe('status');
+  });
+});
