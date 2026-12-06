@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen } from './screens';
-import type { ScreenContext } from '../runtime-types';
-import type { StageId } from '../contracts';
+import type { AssetLoadProgress, ScreenContext, ShellView } from '../runtime-types';
+import type { MessageKey, StageId } from '../contracts';
 import { vi as messages } from '../messages';
 import { scenarios } from '../lessons/scenarios';
 
@@ -101,4 +101,93 @@ it('briefing close and Escape go to menu', () => {
   action.mockClear();
   screen.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
   expect(action).toHaveBeenCalledWith({ type: 'menu' });
+});
+
+function mountView(state: ShellView['state'], progress: AssetLoadProgress | null = null) {
+  const element = document.createElement('div');
+  document.body.append(element);
+  const action = vi.fn();
+  const view: ShellView = { state, preview: 'closed', assetLoadProgress: progress };
+  mountScreen(element, state, context, action, view);
+  return { element, action, screen: element.querySelector<HTMLElement>('main')! };
+}
+
+const loading = (mode: 'lesson' | 'sandbox', progress: AssetLoadProgress | null = null) =>
+  mountView({ kind: 'loading', stageId: 1, mode }, progress);
+const failure = (messageKey: MessageKey, retryable: boolean) =>
+  mountView({ kind: 'error', messageKey, retryable });
+
+it('loading context by mode', () => {
+  expect(loading('lesson').screen.querySelector('.popup-context')?.textContent)
+    .toContain(messages.loadingContextLesson);
+  expect(loading('sandbox').screen.querySelector('.popup-context')?.textContent)
+    .toContain(messages.loadingContextSandbox);
+});
+
+it('loading status text by mode before progress', () => {
+  const status = (screen: HTMLElement) => screen.querySelector('[role="status"]')?.textContent;
+  expect(status(loading('lesson').screen)).toBe(messages.loadingLesson);
+  expect(status(loading('sandbox').screen)).toBe(messages.loadingAssets);
+  expect(status(loading('lesson', { resource: 'vehicle', loadedBytes: 1, totalBytes: null }).screen))
+    .toBe(messages.loadingVehicle);
+});
+
+it('indeterminate progress without total', () => {
+  const { screen } = loading('lesson', { resource: 'environment', loadedBytes: 5, totalBytes: null });
+  const progress = screen.querySelector('progress')!;
+  expect(screen.querySelectorAll('progress')).toHaveLength(1);
+  expect(progress.hasAttribute('value')).toBe(false);
+  expect(progress.getAttribute('aria-label')).toBe(messages.loadingEnvironment);
+});
+
+it('determinate progress has no runner state', () => {
+  const { screen } = loading('sandbox', { resource: 'vehicle', loadedBytes: 300, totalBytes: 240 });
+  const progress = screen.querySelector('progress')!;
+  expect(progress.value).toBe(240);
+  expect(progress.max).toBe(240);
+  expect(progress.matches(':indeterminate')).toBe(false);
+});
+
+it('Escape on loading goes to menu and does not propagate', () => {
+  const { screen, action } = loading('lesson');
+  const spy = vi.fn();
+  document.addEventListener('keydown', spy);
+  screen.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+  document.removeEventListener('keydown', spy);
+  expect(spy).not.toHaveBeenCalled();
+  expect(action).toHaveBeenCalledWith({ type: 'menu' });
+});
+
+it('loading back button', () => {
+  const { screen } = loading('lesson');
+  const buttons = actionButtons(screen);
+  expect(buttons.map((button) => button.textContent)).toEqual([messages.closePreview]);
+  expect(buttons[0]!.className).toContain('primary-action');
+  expect(screen.getAttribute('role')).toBe('dialog');
+  expect(screen.getAttribute('aria-label')).toBe(messages.appTitle);
+});
+
+it('error frame and alert', () => {
+  const { screen } = failure('rendererFailed', true);
+  expect(screen.classList.contains('error-popup')).toBe(true);
+  expect(screen.querySelector('p[role="alert"]')?.textContent).toBe(messages.rendererFailed);
+  expect(screen.querySelector('.popup-context')?.textContent).toContain(messages.errorContext);
+});
+
+it('error buttons by kind', () => {
+  const texts = (screen: HTMLElement) => actionButtons(screen).map((button) => button.textContent);
+  const retry = failure('rendererFailed', true).screen;
+  expect(texts(retry)).toEqual([messages.retry, messages.closePreview]);
+  expect(actionButtons(retry)[0]!.className).toContain('primary-action');
+  expect(actionButtons(retry)[1]!.className).not.toContain('primary-action');
+  expect(texts(failure('webglContextLost', true).screen)).toEqual([messages.reload, messages.closePreview]);
+  const fatal = failure('webglUnsupported', false).screen;
+  expect(texts(fatal)).toEqual([messages.closePreview]);
+  expect(actionButtons(fatal)[0]!.className).toContain('primary-action');
+});
+
+it('error retry action', () => {
+  const { screen, action } = failure('rendererFailed', true);
+  actionButtons(screen)[0]!.click();
+  expect(action).toHaveBeenCalledWith({ type: 'retry' });
 });

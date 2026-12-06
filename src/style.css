@@ -2958,3 +2958,93 @@ svg {
 .gamepad-guide .keycap {
   white-space: nowrap;
 }
+
+#screen-layer .app-popup.prepare-popup.loading-popup,
+#screen-layer .app-popup.prepare-popup.error-popup {
+  width: min(100%, 600px);
+}
+
+.loading-popup .loading-status {
+  margin: 0;
+  color: var(--text-body);
+}
+
+.loading-popup progress {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line-accent);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.35);
+  appearance: none;
+}
+
+.loading-popup progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.loading-popup progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-500), var(--accent-300));
+}
+
+.loading-popup progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-500), var(--accent-300));
+}
+
+/* Indeterminate: the runner slides across; reduced motion gets a static partial fill. */
+.loading-popup progress:indeterminate {
+  background:
+    linear-gradient(90deg, var(--accent-500), var(--accent-300)) no-repeat 0 0 / 40% 100%,
+    rgb(0 0 0 / 0.35);
+  animation: prepare-runner 1.55s linear infinite;
+}
+
+.loading-popup progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+.loading-popup progress:indeterminate::-moz-progress-bar {
+  background: transparent;
+}
+
+@keyframes prepare-runner {
+  from { background-position: -34% 0, 0 0; }
+  to { background-position: 102% 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-popup progress:indeterminate {
+    animation: none;
+    background-position: 0 0, 0 0;
+  }
+}
+
+#screen-layer .app-popup.error-popup {
+  border-color: rgb(251 113 133 / 0.55);
+  box-shadow: 0 0 32px rgb(251 113 133 / 0.18);
+}
+
+.error-popup .popup-context-dot {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+.error-popup .error-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.error-popup .error-callout .action-icon {
+  flex: 0 0 auto;
+  margin-top: 10px;
+  color: var(--danger);
+}
+
+.error-popup .error-callout .popup-callout {
+  flex: 1 1 auto;
+}

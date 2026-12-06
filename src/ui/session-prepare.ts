@@ -1,7 +1,7 @@
-import type { StageId } from '../contracts';
+import type { MessageKey, StageId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
-import type { ScreenAction, ScreenContext } from '../runtime-types';
+import type { AssetLoadProgress, ScreenAction, ScreenContext } from '../runtime-types';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
 
@@ -84,4 +84,55 @@ export function renderBriefingPopup(
   const actions = el('div', 'popup-actions popup-actions--stack', body);
   actionButton(actions, 'primary-action', vi.startDriving, () => onAction({ type: 'start-driving' }), signal);
   actionButton(actions, 'quiet-action', vi.closePreview, menu, signal);
+}
+
+export function renderLoadingPopup(
+  screen: HTMLElement, mode: 'lesson' | 'sandbox', progress: AssetLoadProgress | null, deps: PrepareDeps,
+): void {
+  const { onAction, signal } = deps;
+  const menu = () => onAction({ type: 'menu' });
+  screen.classList.add('prepare-popup', 'loading-popup');
+  const { body } = createPopupFrame(screen, {
+    context: mode === 'lesson' ? vi.loadingContextLesson : vi.loadingContextSandbox,
+    onClose: menu, signal,
+  });
+  trapFocus(screen, menu, signal);
+
+  el('h1', 'popup-title', body, vi.appTitle);
+  const status = el('p', 'loading-status', body, progress
+    ? vi[progress.resource === 'vehicle' ? 'loadingVehicle' : 'loadingEnvironment']
+    : mode === 'lesson' ? vi.loadingLesson : vi.loadingAssets);
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  const bar = el('progress', '', body);
+  bar.setAttribute('aria-label', status.textContent ?? vi.loadingAssets);
+  if (progress?.totalBytes !== null && progress?.totalBytes !== undefined) {
+    bar.max = progress.totalBytes;
+    bar.value = Math.min(progress.loadedBytes, progress.totalBytes);
+  }
+  const actions = el('div', 'popup-actions popup-actions--stack', body);
+  actionButton(actions, 'primary-action', vi.closePreview, menu, signal);
+}
+
+export function renderErrorPopup(
+  screen: HTMLElement, messageKey: MessageKey, retryable: boolean, deps: PrepareDeps,
+): void {
+  const { onAction, signal } = deps;
+  const menu = () => onAction({ type: 'menu' });
+  screen.classList.add('prepare-popup', 'error-popup');
+  const { body } = createPopupFrame(screen, { context: vi.errorContext, onClose: menu, signal });
+  trapFocus(screen, menu, signal);
+
+  el('h1', 'popup-title', body, vi.appTitle);
+  const callout = el('div', 'error-callout', body);
+  callout.append(prepareIcon('warning'));
+  el('p', 'popup-callout popup-callout--danger', callout, vi[messageKey]).setAttribute('role', 'alert');
+
+  const actions = el('div', 'popup-actions popup-actions--stack', body);
+  if (retryable) {
+    if (messageKey === 'webglContextLost') {
+      actionButton(actions, 'primary-action', vi.reload, () => window.location.reload(), signal);
+    } else actionButton(actions, 'primary-action', vi.retry, () => onAction({ type: 'retry' }), signal);
+  }
+  actionButton(actions, retryable ? 'quiet-action' : 'primary-action', vi.closePreview, menu, signal);
 }
