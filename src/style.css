@@ -382,11 +382,6 @@ summary {
   color: var(--color-accent-light);
 }
 
-.briefing .parking-illustration {
-  max-height: 240px;
-  background: radial-gradient(ellipse, rgb(139 92 246 / 0.24), transparent 70%);
-}
-
 .parking-illustration {
   display: block;
   width: 100%;
@@ -2239,6 +2234,88 @@ svg {
   background: rgb(251 113 133 / 0.1);
 }
 
+/* ---------- Session prepare popups (UI batch 05) ---------- */
+#screen-layer .app-popup.prepare-popup.briefing {
+  width: min(100%, 680px);
+}
+
+.briefing-diagram {
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse at 50% 50%, rgb(168 85 247 / 0.22), transparent 70%),
+    rgb(0 0 0 / 0.28);
+}
+
+.briefing-diagram svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.briefing-meta {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.vehicle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 4px 12px 4px 8px;
+  border: 1px solid var(--line-accent);
+  border-radius: 999px;
+  background: rgb(168 85 247 / 0.1);
+  color: var(--text-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.vehicle-chip .action-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-300);
+}
+
+.briefing-notice {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.objective-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line-accent);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgb(168 85 247 / 0.16), rgb(168 85 247 / 0.04));
+}
+
+.objective-card p {
+  margin: 0;
+  color: var(--text-strong);
+}
+
+.objective-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--accent-300);
+}
+
+.objective-title .action-icon {
+  width: 20px;
+  height: 20px;
+}
+
 /* ---------- Settings popup (UI batch 03) ---------- */
 .app-popup .popup-title {
   font-family: var(--font-display);
@@ -2880,4 +2957,95 @@ svg {
 
 .gamepad-guide .keycap {
   white-space: nowrap;
+}
+
+#screen-layer .app-popup.prepare-popup.loading-popup,
+#screen-layer .app-popup.prepare-popup.error-popup {
+  width: min(100%, 600px);
+}
+
+.loading-popup .loading-status {
+  margin: 0;
+  color: var(--text-body);
+}
+
+.loading-popup progress {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line-accent);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.35);
+  appearance: none;
+}
+
+.loading-popup progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.loading-popup progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-500), var(--accent-300));
+}
+
+.loading-popup progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-500), var(--accent-300));
+}
+
+/* Indeterminate: the runner slides across; reduced motion gets a static partial fill. */
+.loading-popup progress:indeterminate {
+  background:
+    linear-gradient(90deg, var(--accent-500), var(--accent-300)) no-repeat 0 0 / 40% 100%,
+    rgb(0 0 0 / 0.35);
+  animation: prepare-runner 1.55s linear infinite;
+}
+
+.loading-popup progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+.loading-popup progress:indeterminate::-moz-progress-bar {
+  background: transparent;
+}
+
+@keyframes prepare-runner {
+  from { background-position: -34% 0, 0 0; }
+  to { background-position: 102% 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-popup progress:indeterminate {
+    animation: none;
+    background-position: 0 0, 0 0;
+  }
+}
+
+#screen-layer .app-popup.error-popup {
+  border-color: rgb(251 113 133 / 0.55);
+  box-shadow: 0 0 32px rgb(251 113 133 / 0.18);
+}
+
+.error-popup .popup-context-dot {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+.error-popup .error-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.error-popup .error-callout .action-icon {
+  flex: 0 0 auto;
+  margin-top: 0.2em;
+  color: var(--danger);
+}
+
+.error-popup .error-callout p {
+  flex: 1 1 auto;
+  margin: 0;
 }

@@ -960,7 +960,7 @@ it('shows a retryable localized error for a typed vehicle asset failure', async 
   await f.openPreview();
 
   expect(f.root.textContent).toContain('Không thể tải mẫu xe đã chọn');
-  expect([...f.root.querySelectorAll('#screen-layer button')].map((node) => node.textContent))
+  expect([...f.root.querySelectorAll('#screen-layer button:not(.popup-close)')].map((node) => node.textContent))
     .toEqual(['Thử lại', 'Quay lại menu']);
   app.dispose();
 });
@@ -1080,7 +1080,7 @@ it('surfaces startup failure without a canvas and offers retry only when recover
   const app = f.app();
   await f.openPreview();
   expect(f.root.querySelector('canvas')).toBeNull();
-  expect([...f.root.querySelectorAll('#screen-layer button')].map((node) => node.textContent))
+  expect([...f.root.querySelectorAll('#screen-layer button:not(.popup-close)')].map((node) => node.textContent))
     .toEqual(['Quay lại menu']);
   f.click('Quay lại menu');
   f.factory.mockImplementationOnce(() => { throw new PreviewStartError('renderer-failed'); });

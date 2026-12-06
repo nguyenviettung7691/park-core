@@ -129,7 +129,7 @@ it('explains the parking goal visually before accepting an explicit lesson start
   const element = root();
   const action = vi.fn();
   mountScreen(element, { kind: 'briefing', stageId: 3 }, context, action);
-  expect(element.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toContain('minh họa');
+  expect(element.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe(messages.menuArtLabel3);
   expect(element.textContent).toContain('song song');
   expect(action).not.toHaveBeenCalled();
 });
@@ -407,7 +407,8 @@ it('shows accessible indeterminate asset progress and lets the learner cancel to
   expect(status?.textContent?.toLocaleLowerCase('vi')).toContain('đang tải');
   expect(progress).not.toBeNull();
   expect(progress?.hasAttribute('value')).toBe(false);
-  element.querySelector<HTMLButtonElement>('button')?.click();
+  [...element.querySelectorAll<HTMLButtonElement>('button')]
+    .find((node) => node.textContent === messages.closePreview)?.click();
   expect(action).toHaveBeenCalledWith({ type: 'menu' });
 });
 
@@ -1787,7 +1788,7 @@ it('offers only a route back to menu when WebGL is unsupported', () => {
   mountScreen(element, {
     kind: 'error', messageKey: 'webglUnsupported', retryable: false,
   }, context, vi.fn());
-  expect([...element.querySelectorAll('button')].map((node) => node.textContent))
+  expect([...element.querySelectorAll('button:not(.popup-close)')].map((node) => node.textContent))
     .toEqual(['Quay lại menu']);
 });
 
@@ -1796,7 +1797,7 @@ it('offers reload rather than in-place retry after context loss', () => {
   mountScreen(element, {
     kind: 'error', messageKey: 'webglContextLost', retryable: true,
   }, context, vi.fn());
-  expect([...element.querySelectorAll('button')].map((node) => node.textContent))
+  expect([...element.querySelectorAll('button:not(.popup-close)')].map((node) => node.textContent))
     .toEqual(['Tải lại trang', 'Quay lại menu']);
 });
 

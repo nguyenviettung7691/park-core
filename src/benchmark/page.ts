@@ -143,8 +143,10 @@ export function createBenchmarkPage(
 
   const status = element('p', { id: 'benchmark-status', className: 'bm-status' });
   status.setAttribute('role', 'status');
-  const cancel = element('button', { id: 'benchmark-cancel', type: 'button', textContent: 'Hủy' });
-  const bar = element('div', { className: 'bm-bar' }, status, cancel);
+  const cancel = element('button', { id: 'benchmark-cancel', type: 'button', textContent: 'Hủy', className: 'quiet-action' });
+  const dot = element('span', { className: 'bm-dot' });
+  dot.setAttribute('aria-hidden', 'true');
+  const bar = element('div', { className: 'bm-bar' }, dot, status, cancel);
   const alertBox = element('p', { className: 'bm-alert', hidden: true });
   alertBox.setAttribute('role', 'alert');
   const inputs = new Map<string, HTMLInputElement>();
@@ -172,18 +174,19 @@ export function createBenchmarkPage(
   const zoom = element('input', { id: 'meta-confirm-zoom', type: 'checkbox' });
   fieldset.append(element('label', { className: 'bm-check' }, zoom,
     ' Tôi xác nhận trình duyệt đang ở mức thu phóng 100%.'));
-  const start = element('button', { id: 'benchmark-start', type: 'button' });
+  const start = element('button', { id: 'benchmark-start', type: 'button', className: 'accent-action' });
   const lock = element('button', {
-    id: 'benchmark-lock', type: 'button', hidden: true,
+    id: 'benchmark-lock', type: 'button', hidden: true, className: 'accent-action',
     textContent: 'Khóa con trỏ và bắt đầu đo',
   });
   const exportButton = element('button', {
-    id: 'benchmark-export', type: 'button', disabled: true, hidden: embedded,
+    id: 'benchmark-export', type: 'button', disabled: true, hidden: embedded, className: 'quiet-action',
     textContent: 'Xuất báo cáo JSON',
   });
   const editSettings = element('button', {
     id: 'benchmark-edit-settings',
     type: 'button',
+    className: 'quiet-action',
     hidden: true,
     textContent: 'Thay đổi cài đặt đồ họa',
   });
@@ -254,6 +257,7 @@ export function createBenchmarkPage(
     panel.hidden = state === 'starting' || state === 'running';
     stage.hidden = !panel.hidden;
     bar.hidden = embedded && state === 'setup';
+    bar.dataset.state = state === 'starting' || state === 'running' ? 'measuring' : state === 'closed' ? 'setup' : state;
   }
   function renderResults() {
     results.replaceChildren(element('h2', { textContent: 'Kết quả' }));

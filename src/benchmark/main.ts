@@ -1,4 +1,6 @@
+import '../ui/theme.css';
 import './style.css';
+import './page-base.css';
 import { createBenchmarkPage } from './page';
 
 const root = document.getElementById('benchmark');

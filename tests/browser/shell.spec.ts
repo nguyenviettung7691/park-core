@@ -111,7 +111,8 @@ test('missing WebGL2 shows honest feedback with no retry or training controls', 
   await enterLessonMenu(page);
   await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('không hỗ trợ WebGL2');
-  await expect(page.getByRole('button')).toHaveText('Quay lại menu');
+  await expect(page.locator('#screen-layer button:not(.popup-close)')).toHaveText(['Quay lại menu']);
+  await expect(page.getByRole('button', { name: 'Thử lại' })).toHaveCount(0);
   await expect(page.locator('canvas')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

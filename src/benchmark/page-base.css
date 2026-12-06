@@ -1,0 +1,40 @@
+/* Base styles for the standalone benchmark page only (benchmark.html).
+   The app already has its own base rules in src/style.css and src/ui/theme.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#benchmark {
+  min-height: 100%;
+}
+
+/* Standalone shell: popup-style panel, centred. Embedded mode (inside Settings) is unaffected. */
+.bm-root:not([data-embedded='true']) .bm-panel {
+  margin: 24px auto;
+  padding: 72px 24px 32px;
+  background: var(--obsidian-800);
+  border: 1px solid var(--line-accent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popup);
+}
+
+.bm-root:not([data-embedded='true']) .bm-bar {
+  margin-inline: auto;
+}

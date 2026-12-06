@@ -9,6 +9,7 @@ import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
+import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './session-prepare';
 import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
 import type { MountedViewSettings } from './view-settings';
@@ -284,34 +285,16 @@ export function mountScreen(
           ? { type: 'cancel-onboarding-reset' } : { type: 'close-overlay' },
     ), listeners.signal);
   } else if (state.kind === 'loading') {
-    text('h1', vi.appTitle);
-    const progressState = view?.assetLoadProgress ?? null;
-    const status = text('p', progressState
-      ? vi[progressState.resource === 'vehicle' ? 'loadingVehicle' : 'loadingEnvironment']
-      : vi.loadingAssets);
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    const progress = document.createElement('progress');
-    progress.setAttribute('aria-label', status.textContent ?? vi.loadingAssets);
-    if (progressState?.totalBytes !== null && progressState?.totalBytes !== undefined) {
-      progress.max = progressState.totalBytes;
-      progress.value = Math.min(progressState.loadedBytes, progressState.totalBytes);
-    }
-    screen.append(progress);
-    button(vi.closePreview, () => onAction({ type: 'menu' })).className = 'primary-action';
+    screen.setAttribute('role', 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    screen.setAttribute('aria-label', vi.appTitle);
+    renderLoadingPopup(screen, state.mode, view?.assetLoadProgress ?? null,
+      { onAction, signal: listeners.signal });
   } else if (state.kind === 'briefing') {
-    screen.classList.add('briefing');
-    const scenario = scenarios[state.stageId];
-    text('h1', vi[scenario.titleKey]);
-    screen.append(createParkingIllustration(state.stageId));
-    text('p', vi[`goal${state.stageId}`]).className = 'lead';
-    text('p', context.selectedVehicleId === 'sedan' ? vi.sedan : vi.cuv);
-    text('p', vi.briefingNotice).setAttribute('role', 'status');
-    text('h2', vi.briefingStep);
-    const firstStep = scenario.steps[0];
-    if (firstStep) text('p', vi[firstStep.instructionKey]);
-    button(vi.startDriving, () => onAction({ type: 'start-driving' })).className = 'primary-action';
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+    screen.setAttribute('role', 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    screen.setAttribute('aria-label', vi[scenarios[state.stageId].titleKey]);
+    renderBriefingPopup(screen, state.stageId, context, { onAction, signal: listeners.signal });
   } else if (state.kind === 'history-loading' || state.kind === 'history-list'
     || state.kind === 'history-detail') {
     renderHistoryPopup(screen, state, { onAction, signal: listeners.signal });
@@ -351,15 +334,10 @@ export function mountScreen(
       text('p', vi.acknowledgeHint);
     }
   } else if (state.kind === 'error') {
-    text('h1', vi.appTitle);
-    text('p', vi[state.messageKey]).setAttribute('role', 'alert');
-    if (state.retryable) {
-      if (state.messageKey === 'webglContextLost') {
-        button(vi.reload, () => window.location.reload()).className = 'primary-action';
-      } else button(vi.retry, () => onAction({ type: 'retry' })).className = 'primary-action';
-    }
-    const back = button(vi.closePreview, () => onAction({ type: 'menu' }));
-    if (!state.retryable) back.className = 'primary-action';
+    screen.setAttribute('role', 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    screen.setAttribute('aria-label', vi.appTitle);
+    renderErrorPopup(screen, state.messageKey, state.retryable, { onAction, signal: listeners.signal });
   } else if (state.kind === 'menu' && preview !== 'closed') {
     const controls = document.createElement('div');
     controls.className = 'preview-controls';
