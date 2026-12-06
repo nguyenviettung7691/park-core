@@ -9,6 +9,7 @@ import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
+import { renderBriefingPopup } from './session-prepare';
 import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
 import type { MountedViewSettings } from './view-settings';
@@ -300,18 +301,10 @@ export function mountScreen(
     screen.append(progress);
     button(vi.closePreview, () => onAction({ type: 'menu' })).className = 'primary-action';
   } else if (state.kind === 'briefing') {
-    screen.classList.add('briefing');
-    const scenario = scenarios[state.stageId];
-    text('h1', vi[scenario.titleKey]);
-    screen.append(createParkingIllustration(state.stageId));
-    text('p', vi[`goal${state.stageId}`]).className = 'lead';
-    text('p', context.selectedVehicleId === 'sedan' ? vi.sedan : vi.cuv);
-    text('p', vi.briefingNotice).setAttribute('role', 'status');
-    text('h2', vi.briefingStep);
-    const firstStep = scenario.steps[0];
-    if (firstStep) text('p', vi[firstStep.instructionKey]);
-    button(vi.startDriving, () => onAction({ type: 'start-driving' })).className = 'primary-action';
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+    screen.setAttribute('role', 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    screen.setAttribute('aria-label', vi[scenarios[state.stageId].titleKey]);
+    renderBriefingPopup(screen, state.stageId, context, { onAction, signal: listeners.signal });
   } else if (state.kind === 'history-loading' || state.kind === 'history-list'
     || state.kind === 'history-detail') {
     renderHistoryPopup(screen, state, { onAction, signal: listeners.signal });

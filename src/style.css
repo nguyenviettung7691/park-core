@@ -382,11 +382,6 @@ summary {
   color: var(--color-accent-light);
 }
 
-.briefing .parking-illustration {
-  max-height: 240px;
-  background: radial-gradient(ellipse, rgb(139 92 246 / 0.24), transparent 70%);
-}
-
 .parking-illustration {
   display: block;
   width: 100%;
@@ -2237,6 +2232,88 @@ svg {
   color: var(--danger);
   border-color: rgb(251 113 133 / 0.45);
   background: rgb(251 113 133 / 0.1);
+}
+
+/* ---------- Session prepare popups (UI batch 05) ---------- */
+#screen-layer .app-popup.prepare-popup.briefing {
+  width: min(100%, 680px);
+}
+
+.briefing-diagram {
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse at 50% 50%, rgb(168 85 247 / 0.22), transparent 70%),
+    rgb(0 0 0 / 0.28);
+}
+
+.briefing-diagram svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.briefing-meta {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.vehicle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 4px 12px 4px 8px;
+  border: 1px solid var(--line-accent);
+  border-radius: 999px;
+  background: rgb(168 85 247 / 0.1);
+  color: var(--text-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.vehicle-chip .action-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-300);
+}
+
+.briefing-notice {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.objective-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line-accent);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgb(168 85 247 / 0.16), rgb(168 85 247 / 0.04));
+}
+
+.objective-card p {
+  margin: 0;
+  color: var(--text-strong);
+}
+
+.objective-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--accent-300);
+}
+
+.objective-title .action-icon {
+  width: 20px;
+  height: 20px;
 }
 
 /* ---------- Settings popup (UI batch 03) ---------- */

@@ -129,7 +129,7 @@ it('explains the parking goal visually before accepting an explicit lesson start
   const element = root();
   const action = vi.fn();
   mountScreen(element, { kind: 'briefing', stageId: 3 }, context, action);
-  expect(element.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toContain('minh họa');
+  expect(element.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe(messages.menuArtLabel3);
   expect(element.textContent).toContain('song song');
   expect(action).not.toHaveBeenCalled();
 });
