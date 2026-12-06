@@ -44,6 +44,7 @@
 
 .bm-bar[data-state='measuring'] {
   border-color: var(--ok);
+  box-shadow: none;
   animation: none;
 }
 

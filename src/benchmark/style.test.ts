@@ -36,4 +36,12 @@ describe('benchmark stylesheets', () => {
     expect(use).toBeGreaterThan(block);
     expect(css.slice(block, use)).not.toMatch(/\n\}\n/);
   });
+
+  it('measuring bar drops the popup shadow to keep the canvas uncomposited', () => {
+    const css = read('style.css');
+    const rule = css.match(/\.bm-bar\[data-state='measuring'\]\s*\{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/box-shadow:\s*none/);
+    expect(rule![1]).not.toMatch(/backdrop-filter/);
+  });
 });
