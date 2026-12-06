@@ -170,7 +170,12 @@ it('loading back button', () => {
 it('error frame and alert', () => {
   const { screen } = failure('rendererFailed', true);
   expect(screen.classList.contains('error-popup')).toBe(true);
-  expect(screen.querySelector('p[role="alert"]')?.textContent).toBe(messages.rendererFailed);
+  const alert = screen.querySelector('p[role="alert"]');
+  expect(alert?.textContent).toBe(messages.rendererFailed);
+  const callout = screen.querySelector('.popup-callout--danger');
+  expect(callout?.contains(alert)).toBe(true);
+  expect(callout?.querySelector('svg, .action-icon')).not.toBeNull();
+  expect(alert?.querySelector('svg, .action-icon')).toBeNull();
   expect(screen.querySelector('.popup-context')?.textContent).toContain(messages.errorContext);
 });
 

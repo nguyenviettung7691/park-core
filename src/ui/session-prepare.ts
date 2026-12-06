@@ -98,7 +98,7 @@ export function renderLoadingPopup(
   });
   trapFocus(screen, menu, signal);
 
-  el('h1', 'popup-title', body, vi.appTitle);
+  el('h1', 'sr-only', body, vi.appTitle);
   const status = el('p', 'loading-status', body, progress
     ? vi[progress.resource === 'vehicle' ? 'loadingVehicle' : 'loadingEnvironment']
     : mode === 'lesson' ? vi.loadingLesson : vi.loadingAssets);
@@ -123,10 +123,10 @@ export function renderErrorPopup(
   const { body } = createPopupFrame(screen, { context: vi.errorContext, onClose: menu, signal });
   trapFocus(screen, menu, signal);
 
-  el('h1', 'popup-title', body, vi.appTitle);
-  const callout = el('div', 'error-callout', body);
+  el('h1', 'sr-only', body, vi.appTitle);
+  const callout = el('div', 'popup-callout popup-callout--danger error-callout', body);
   callout.append(prepareIcon('warning'));
-  el('p', 'popup-callout popup-callout--danger', callout, vi[messageKey]).setAttribute('role', 'alert');
+  el('p', '', callout, vi[messageKey]).setAttribute('role', 'alert');
 
   const actions = el('div', 'popup-actions popup-actions--stack', body);
   if (retryable) {

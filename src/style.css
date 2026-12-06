@@ -3041,10 +3041,11 @@ svg {
 
 .error-popup .error-callout .action-icon {
   flex: 0 0 auto;
-  margin-top: 10px;
+  margin-top: 0.2em;
   color: var(--danger);
 }
 
-.error-popup .error-callout .popup-callout {
+.error-popup .error-callout p {
   flex: 1 1 auto;
+  margin: 0;
 }
