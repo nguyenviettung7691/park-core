@@ -69,6 +69,10 @@ view, audio and input tabs; the same view controls open over the paused drive.*
 
 *Wheel/gamepad calibration uses the same popup frame, with a step progress bar, a highlighted controller illustration and a saved-positions checklist.*
 
+![Game-style Vietnamese lesson briefing popup for stage 3, parallel parking: top-down diagram, vehicle chip, first objective and the start-driving button](docs/images/ui-batch-05/briefing.png)
+
+*Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the first objective and one clear start action.*
+
 ![Completed Stage 1 recap with a clear next action and optional detailed metrics](docs/images/phase-7/lesson-recap.png)
 
 *A real completed attempt: the outcome leads, detailed metrics remain available,

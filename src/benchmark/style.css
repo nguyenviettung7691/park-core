@@ -176,9 +176,17 @@
   cursor: pointer;
 }
 
-.bm-check input {
+/* Settings' `.settings-controls label` rule (space-between, wrap) must not spread the checkbox row. */
+.bm-root .bm-check {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.bm-root .bm-check input {
   width: 18px;
   height: 18px;
+  min-width: 18px;
+  min-height: 18px;
   accent-color: var(--accent-500);
 }
 
