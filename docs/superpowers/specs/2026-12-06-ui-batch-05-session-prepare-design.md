@@ -1,7 +1,7 @@
 # UI/UX Batch 05 — Session prepare: benchmark, lesson briefing, loading and error
 
 Date: 2026-12-06
-Parent issue: #8 · Batch issue: (created with this batch)
+Parent issue: #8 · Batch issue: #45
 Builds on: Batch 01 design system (#35/#36), Batch 02 main menu and lesson drawings (#37/#38),
 Batch 03 shared popup frame (#39/#40), Batch 04 calibration (#41/#42).
 Prototype: `ui-prototypes/05-session-prepare.html` on branch `ui-prototypes` (reference only;
