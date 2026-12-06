@@ -34,8 +34,6 @@ describe('benchmark stylesheets', () => {
     expect(block).toBeGreaterThanOrEqual(0);
     const use = uses[0]!.index!;
     expect(use).toBeGreaterThan(block);
-    expect(css.slice(block, use)).not.toMatch(/
-\}
-/);
+    expect(css.slice(block, use)).not.toMatch(/\n\}\n/);
   });
 });
