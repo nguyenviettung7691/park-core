@@ -134,7 +134,9 @@ function renderList(body: HTMLElement, state: Extract<HistoryState, { kind: 'his
   }, deps.signal);
   more.hidden = visible >= records.length;
 
-  const actions = resetAndActions(body, state.resetRequested, records.length === 0, deps);
+  // An unreadable store lists nothing but still needs the reset it asks for.
+  const nothingToReset = records.length === 0 && state.status !== 'reset-required';
+  const actions = resetAndActions(body, state.resetRequested, nothingToReset, deps);
   actionButton(actions, 'primary-action', vi.closePreview, () => deps.onAction({ type: 'menu' }), deps.signal);
 }
 

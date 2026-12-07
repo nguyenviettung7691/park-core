@@ -100,6 +100,14 @@ it('empty state', () => {
   expect(document.activeElement).toBe(byLabel(element, messages.closePreview));
 });
 
+it('an unreadable store with no records keeps the reset enabled', () => {
+  const { element, action } = mount({ kind: 'history-list', records: [], status: 'reset-required', resetRequested: false });
+  const reset = byLabel(element, messages.historyReset)!;
+  expect(reset.disabled).toBe(false);
+  reset.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'request-history-reset' });
+});
+
 it('pages records and focuses the first new card', () => {
   const records = Array.from({ length: 45 }, (_, index) => record(`attempt-${index}`, success));
   const { element } = mount({ kind: 'history-list', records, status: 'persistent', resetRequested: false });
