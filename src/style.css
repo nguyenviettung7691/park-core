@@ -48,9 +48,10 @@ body {
   height: 100%;
 }
 
-/* Session HUD: four game-style corners. Top left: lesson step card and observation
-   checklist; bottom left: front sensor, telemetry, gamepad controls; bottom right: rear
-   sensor above the overhead inset; top right (outside #hud): session controls. */
+/* Session HUD: game-style corners. Top left: lesson step card and observation checklist;
+   bottom left: front sensor, rear sensor and telemetry; bottom right: left clear for the
+   overhead inset drawn by the renderer; top right (outside #hud): the status-only
+   quick-settings strip. */
 #hud {
   position: absolute;
   inset: 0;
@@ -87,11 +88,6 @@ body {
 .hud-corner--br {
   grid-area: br;
   align-self: end;
-}
-
-/* The overhead-frame card sits above the overhead inset drawn by the renderer. */
-#hud[data-overhead='true'] .hud-corner--br {
-  padding-bottom: calc(var(--overhead-inset-size, 320px) + var(--space-1));
 }
 
 #hud[data-session='paused'] > :not(#status-message) {
