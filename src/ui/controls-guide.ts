@@ -5,7 +5,7 @@ import { renderTokenList } from './token-list';
 
 /* Keycap rendering of the controls help (UI batch 03, #39). */
 
-const KEY_PATTERN = /(?<![\p{L}\p{N}])(?:P→D|Space|Escape|[WSADQEFM](?![\p{L}\p{N}])|→|↓|←)/gu;
+const KEY_PATTERN = /(?<![\p{L}\p{N}])(?:P→D|Space|Escape|[WSADQEFMCOTN](?![\p{L}\p{N}])|→|↓|←)/gu;
 
 export function renderControlsGuide(text: string): HTMLUListElement {
   return renderTokenList(text, KEY_PATTERN, 'P→D');

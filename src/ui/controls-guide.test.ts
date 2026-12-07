@@ -18,6 +18,20 @@ describe('controls guide', () => {
     expect(caps).not.toContain('P');
   });
 
+  it('controls guide renders quick-settings keys as keycaps', () => {
+    expect(vi.controlsHelp).toContain(
+      'C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; Escape: tạm dừng.',
+    );
+    const list = renderControlsGuide(vi.controlsHelp);
+    const caps = [...list.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
+    for (const key of ['C', 'O', 'T', 'N']) {
+      expect(caps).toContain(key);
+    }
+    // Letters inside Vietnamese words are not keycapped.
+    const plain = renderControlsGuide('Ô tô: Cam; Cam 360° và Ôn.');
+    expect(plain.querySelectorAll('kbd')).toHaveLength(0);
+  });
+
   it('splits clauses into lines', () => {
     const items = renderControlsGuide(vi.controlsHelp).querySelectorAll('li');
     expect(items.length).toBeGreaterThan(8);
