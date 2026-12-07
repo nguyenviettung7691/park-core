@@ -73,7 +73,7 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
 
   if (variant.kind === 'lesson') {
     const top = actions();
-    action(top, vi.resumeLesson, { type: 'resume' }, true);
+    action(top, vi.resumeLesson, { type: 'resume' }, true).disabled = deps.resumeDisabled;
     action(top, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
     action(top, vi.help, { type: 'open-help' });
     chips();

@@ -109,6 +109,13 @@ it('free-drive resume is disabled while the input is not ready', () => {
   expect(resume.disabled).toBe(true);
 });
 
+it('lesson resume is disabled while the input is not ready', () => {
+  const { screen } = mountLessonPause({ ...keyboard, ready: false });
+  const resume = [...screen.querySelectorAll('button')].find((b) => b.textContent === messages.resumeLesson)!;
+  expect(resume.disabled).toBe(true);
+  expect(document.activeElement).not.toBe(resume);
+});
+
 it('contact stop: alertdialog with danger callout, reset first, no resume, chips or input', () => {
   const { screen } = mountDrivePause('contact');
   expect(screen.getAttribute('role')).toBe('alertdialog');
