@@ -41,4 +41,17 @@ describe('sensor arc', () => {
     expect(zones(svg).every((z) => z.dataset.band === 'clear')).toBe(true);
     expect(svg.textContent).toBe('');
   });
+
+  it('keeps adjacent zones visibly apart including round caps', () => {
+    const svg = createSensorArc('front');
+    const strokeWidth = 4.5;
+    const ends = zones(svg).map((z) => {
+      const n = z.getAttribute('d')!.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      return { start: [n[0], n[1]], end: [n[n.length - 2], n[n.length - 1]] };
+    });
+    for (let i = 0; i < ends.length - 1; i++) {
+      const gap = Math.hypot(ends[i].end[0] - ends[i + 1].start[0], ends[i].end[1] - ends[i + 1].start[1]);
+      expect(gap).toBeGreaterThan(strokeWidth);
+    }
+  });
 });

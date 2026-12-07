@@ -11,7 +11,7 @@ const CENTER_Y = 38;
 const RADIUS = 28;
 const SPAN_START_DEG = 160;
 const SPAN_DEG = 140;
-const GAP_DEG = 5;
+const GAP_DEG = 12;
 
 function point(angleDeg: number): string {
   const rad = (angleDeg * Math.PI) / 180;
