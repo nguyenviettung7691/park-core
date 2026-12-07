@@ -1277,12 +1277,6 @@ select {
   overflow-wrap: anywhere;
 }
 
-.preview-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
 .preview-shell {
   width: min(100%, 32rem);
   margin: 0;

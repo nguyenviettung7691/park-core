@@ -300,13 +300,10 @@ export function mountScreen(
       kind: 'drive', vehicleId: context.selectedVehicleId, contact: view?.pauseReason === 'contact',
     });
   } else if (state.kind === 'menu' && preview !== 'closed') {
-    const controls = document.createElement('div');
-    controls.className = 'preview-controls';
     const badge = text('h1', vi.previewBadge);
     if (preview === 'running') badge.className = 'preview-badge';
     text('p', context.selectedVehicleId === 'sedan' ? vi.sedan : vi.cuv);
     text('p', vi.previewNotice);
-    screen.append(controls);
   } else if (state.kind === 'menu') {
     renderMainMenu(screen, context, {
       onAction, input, signal: listeners.signal, button, inputControls, persistenceNotices,
