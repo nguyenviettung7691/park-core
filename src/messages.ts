@@ -96,7 +96,6 @@ export const vi = {
   sandboxLabel: 'Lái tự do không mở khóa bài học.',
   taskLabel: 'Thao tác',
   vehicleState: 'Trạng thái xe',
-  pauseHint: 'Escape · Tạm dừng / trợ giúp',
   pauseHintShort: 'Tạm dừng / trợ giúp',
   quickSettings: 'Cài đặt nhanh',
   quickOverhead: 'Cam 360°',
