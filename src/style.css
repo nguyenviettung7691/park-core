@@ -3049,3 +3049,64 @@ svg {
   flex: 1 1 auto;
   margin: 0;
 }
+
+/* Quick-settings chip strip (HUD: display only; pause panel: buttons) */
+.quick-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-settings__tag {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 2rem;
+  padding: 4px 8px 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--obsidian-800);
+  color: var(--text-body);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+button.quick-chip {
+  cursor: pointer;
+}
+
+.quick-chip[aria-pressed='true'],
+.quick-chip[data-active='true'] {
+  border-color: var(--line-accent);
+  background: var(--accent-700);
+  color: var(--text-strong);
+}
+
+.quick-chip:focus-visible {
+  outline: 2px solid var(--accent-300);
+  outline-offset: 2px;
+}
+
+@media (max-width: 390px) {
+  .quick-chip {
+    padding-left: 8px;
+  }
+
+  /* Visually hidden; buttons keep their accessible name through aria-label. */
+  .quick-chip__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

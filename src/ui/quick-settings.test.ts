@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettingsSaveV1 } from '../runtime-types';
-import { bindQuickSettingKeys, toggleQuickSetting, type QuickSetting } from './quick-settings';
+import { vi as copy } from '../messages';
+import { bindQuickSettingKeys, renderQuickSettings, toggleQuickSetting, type QuickSetting } from './quick-settings';
 
 const base: SettingsSaveV1 = {
   version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
@@ -93,5 +94,62 @@ describe('bindQuickSettingKeys', () => {
     controller.abort();
     press('KeyO');
     expect(toggled).toEqual([]);
+  });
+});
+
+describe('renderQuickSettings', () => {
+  const order: QuickSetting[] = ['camera', 'overhead', 'trajectory', 'mute'];
+  const chip = (el: HTMLElement, s: QuickSetting) => el.querySelector<HTMLElement>(`[data-quick-setting="${s}"]`)!;
+
+  it('renders the tag then four chips in order with keycaps', () => {
+    const ctl = new AbortController();
+    const { element } = renderQuickSettings(base, { interactive: true, signal: ctl.signal });
+    expect(element.getAttribute('role')).toBe('group');
+    expect(element.getAttribute('aria-label')).toBe(copy.quickSettings);
+    expect(element.children[0].textContent).toBe(copy.quickSettings);
+    const chips = [...element.querySelectorAll('[data-quick-setting]')];
+    expect(chips.map((c) => c.getAttribute('data-quick-setting'))).toEqual(order);
+    expect(chips.map((c) => c.querySelector('kbd.keycap')?.textContent)).toEqual(['C', 'O', 'T', 'N']);
+    expect(chip(element, 'camera').textContent).toContain(`${copy.viewTab}: ${copy.driverCamera}`);
+  });
+
+  it('interactive chips are buttons that call onToggle and reflect aria-pressed', () => {
+    const ctl = new AbortController();
+    const onToggle = vi.fn();
+    const on = { ...base, overhead: true, trajectory: false, muted: true };
+    const { element } = renderQuickSettings(on, { interactive: true, onToggle, signal: ctl.signal });
+    for (const s of order) {
+      const el = chip(element, s);
+      expect(el.tagName).toBe('BUTTON');
+      el.click();
+      expect(onToggle).toHaveBeenLastCalledWith(s);
+    }
+    expect(chip(element, 'camera').hasAttribute('aria-pressed')).toBe(false);
+    expect(chip(element, 'overhead').getAttribute('aria-pressed')).toBe('true');
+    expect(chip(element, 'trajectory').getAttribute('aria-pressed')).toBe('false');
+    expect(chip(element, 'mute').getAttribute('aria-pressed')).toBe('false');
+    expect(chip(element, 'mute').getAttribute('aria-label')).toContain(copy.audioTab);
+  });
+
+  it('update() changes state in place without replacing elements', () => {
+    const ctl = new AbortController();
+    const strip = renderQuickSettings(base, { interactive: true, signal: ctl.signal });
+    const before = order.map((s) => chip(strip.element, s));
+    strip.update({ ...base, cameraMode: 'chase', overhead: true, muted: true });
+    expect(order.map((s) => chip(strip.element, s))).toEqual(before);
+    expect(before[0].textContent).toContain(`${copy.viewTab}: ${copy.chaseCamera}`);
+    expect(before[1].getAttribute('aria-pressed')).toBe('true');
+    expect(before[3].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('non-interactive strip has no buttons, is aria-hidden and marks data-active', () => {
+    const ctl = new AbortController();
+    const strip = renderQuickSettings({ ...base, trajectory: true }, { interactive: false, signal: ctl.signal });
+    expect(strip.element.querySelector('button')).toBeNull();
+    expect(strip.element.getAttribute('aria-hidden')).toBe('true');
+    expect(chip(strip.element, 'trajectory').dataset.active).toBe('true');
+    expect(chip(strip.element, 'overhead').dataset.active).toBe('false');
+    strip.update({ ...base, overhead: true });
+    expect(chip(strip.element, 'overhead').dataset.active).toBe('true');
   });
 });
