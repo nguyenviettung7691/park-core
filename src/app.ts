@@ -14,6 +14,7 @@ import {
 import { AssetLoadError, loadSceneAssets } from './world/assets';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
+import { toggleQuickSetting } from './ui/quick-settings';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
@@ -953,6 +954,17 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           drawScreen();
           if (focusedId) root.querySelector<HTMLElement>(`#${focusedId}`)?.focus();
         }
+        break;
+      }
+      case 'quick-setting': {
+        // In-session toggles only; the preview ignores `update-settings` while running.
+        if (view.preview === 'closed') return;
+        context = { ...context, settings: toggleQuickSetting(context.settings, action.setting) };
+        reportPersistence(persistence.saveSettings(context.settings));
+        refreshPersistence();
+        preview?.updateSettings(context.settings);
+        hud.updateSettings(context.settings);
+        if (view.preview === 'paused') drawScreen();
         break;
       }
       case 'recenter-view':

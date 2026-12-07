@@ -8,7 +8,7 @@ import {
 import { testGamepad } from './test/gamepad';
 import type { AttemptSummary, SensorSnapshot, VehicleTelemetry } from './contracts';
 import type { AppObservation } from './app-observation';
-import type { AssetLoadProgress, SceneAssets } from './runtime-types';
+import type { AssetLoadProgress, SceneAssets, ScreenAction } from './runtime-types';
 import { collidersForEnvironment } from './world/colliders';
 import { profiles } from './vehicle/profiles';
 import { buildPrototypeScene } from './render/prototype';
@@ -18,6 +18,19 @@ import { createOnboarding } from './storage/onboarding';
 import type {
   AttemptHistorySnapshot, AttemptHistoryStore, PersistenceRecord,
 } from './runtime-types';
+
+// The app exposes no dispatch handle; capture the action sink it hands to the HUD.
+const dispatched = vi.hoisted(() => ({ onAction: undefined as ((action: unknown) => void) | undefined }));
+vi.mock('./ui/hud', async (importActual) => {
+  const actual = await importActual<typeof import('./ui/hud')>();
+  return {
+    ...actual,
+    mountHud: (root: HTMLElement, onAction: (action: ScreenAction) => void) => {
+      dispatched.onAction = onAction as (action: unknown) => void;
+      return actual.mountHud(root, onAction);
+    },
+  };
+});
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -1218,6 +1231,68 @@ it('passes initial settings and persists HUD changes through settings only', asy
   }));
   expect(persistence.saveProgress).not.toHaveBeenCalled();
   app.dispose();
+});
+
+describe('quick-setting action', () => {
+  const hud = (f: ReturnType<typeof fixture>) => f.root.querySelector<HTMLElement>('#hud')!;
+
+  it('while running toggles, saves and applies live', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(hud(f).dataset.overhead).toBe('true');
+    expect(persistence.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ overhead: true }));
+    expect(JSON.parse(persistence.values.get('park-core.settings.v1')!).overhead).toBe(true);
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ overhead: true }),
+    );
+    app.dispose();
+  });
+
+  it('while paused toggles, saves and applies live', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+    f.events.onPaused('focus');
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(hud(f).dataset.overhead).toBe('true');
+    expect(JSON.parse(persistence.values.get('park-core.settings.v1')!).overhead).toBe(true);
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ overhead: true }),
+    );
+    app.dispose();
+  });
+
+  it('still applies and reports the session-only notice when the save fails', async () => {
+    const f = fixture();
+    const persistence = appPersistence({}, true);
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'mute' });
+
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ muted: true }),
+    );
+    expect(f.root.querySelector('#status-message')?.textContent).toContain('chỉ lưu trong phiên này');
+    app.dispose();
+  });
+
+  it('is ignored when no preview is open', () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+    expect(persistence.saveSettings).not.toHaveBeenCalled();
+    app.dispose();
+  });
 });
 
 it('preserves the selected input source when later HUD settings change', async () => {

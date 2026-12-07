@@ -4,6 +4,7 @@ import type { MirrorId, MirrorSpec } from './vehicle/asset-contract';
 import type { SavedMirrorOffsets } from './views/mirror-adjust';
 import type { SavedSeatPosition } from './views/seat-position';
 import type { HeadClearance } from './views/head-pose';
+import type { QuickSetting } from './ui/quick-settings';
 import type {
   AppState,
   AttemptSummary,
@@ -196,6 +197,7 @@ export type ScreenAction =
   | { readonly type: 'select-input'; readonly source: InputSource;
       readonly gamepadIndex: number | null }
   | { readonly type: 'update-settings'; readonly settings: SettingsSaveV1 }
+  | { readonly type: 'quick-setting'; readonly setting: QuickSetting }
   | { readonly type: 'recenter-view' }
   | { readonly type: 'reset-mirrors' }
   | { readonly type: 'set-seat'; readonly seat: SavedSeatPosition }
