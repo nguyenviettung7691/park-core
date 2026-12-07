@@ -1,16 +1,14 @@
-import type { AppState, AttemptSummary, FailureReason, InputSource } from '../contracts';
+import type { AppState, InputSource } from '../contracts';
 import { vi } from '../messages';
 import type {
   PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
-import { failureText, historyStatusText, summaryRows } from './attempt-summary';
 import { scenarios } from '../lessons/scenarios';
-import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
 import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './session-prepare';
-import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, type PauseVariant } from './session-popups';
+import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, renderRecapPopup, type PauseVariant } from './session-popups';
 import { renderControlsFor } from './controls-guide';
 import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
@@ -31,16 +29,6 @@ export interface InputSetup {
   /** Which controller the gamepad controls guide draws. */
   readonly guideKind?: 'gamepad' | 'wheel';
 }
-
-const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
-  collision: 'practiceCollision',
-  'curb-contact': 'practiceCurbContact',
-  'out-of-bounds': 'practiceOutOfBounds',
-  tipped: 'practiceTipped',
-  'speed-envelope': 'practiceSpeedEnvelope',
-  'wheel-stop-mounted': 'practiceWheelStopMounted',
-  'missed-observation': 'practiceMissedObservation',
-};
 
 export function mountScreen(
   root: HTMLElement,
@@ -106,43 +94,6 @@ export function mountScreen(
         }
       }
     }
-  }
-
-  function renderSummary(summary: AttemptSummary) {
-    const outcome = text('p', summary.outcome === 'success' ? vi.recapSuccess
-      : summary.failureReason ? failureText(summary) : vi.outcomeFail);
-    outcome.dataset.recapOutcome = summary.outcome;
-    outcome.className = 'lead';
-    if (summary.failureReason) {
-      const tip = document.createElement('aside');
-      tip.dataset.practiceTip = '';
-      tip.className = 'practice-tip';
-      text('h2', vi.practiceLabel, tip);
-      text('p', vi[PRACTICE_MESSAGES[summary.failureReason]], tip);
-      screen.append(tip);
-    }
-    const details = document.createElement('details');
-    const heading = document.createElement('summary');
-    heading.textContent = vi.metricDetails;
-    let list = document.createElement('dl');
-    details.append(heading, list);
-    for (const row of summaryRows(summary)) {
-      if (typeof row === 'string') {
-        const sectionHeading = document.createElement('h3');
-        sectionHeading.textContent = row;
-        details.append(sectionHeading);
-        list = document.createElement('dl');
-        details.append(list);
-        continue;
-      }
-      const [label, value] = row;
-      const term = document.createElement('dt');
-      term.textContent = label;
-      const description = document.createElement('dd');
-      description.textContent = value;
-      list.append(term, description);
-    }
-    screen.append(details);
   }
 
   function inputControls(parent: HTMLElement = screen) {
@@ -322,19 +273,9 @@ export function mountScreen(
     || state.kind === 'history-detail') {
     renderHistoryPopup(screen, state, { onAction, signal: listeners.signal });
   } else if (state.kind === 'success' || state.kind === 'fail') {
-    screen.classList.add('recap');
-    text('h1', state.kind === 'success' ? vi.successTitle : vi.failTitle);
-    text('p', `${vi[`stage${state.summary.stageId}`]} · ${vi[state.summary.vehicleId]}`).className = 'eyebrow';
-    if (state.kind === 'success') screen.append(createParkingIllustration(state.summary.stageId));
-    const result = text('p', state.historyStatus === 'saving'
-      ? vi.historyLoading : historyStatusText(state.historyStatus));
-    result.setAttribute('role', 'status');
-    renderSummary(state.summary);
-    if (state.kind === 'success') {
-      button(vi.continue, () => onAction({ type: 'continue' })).className = 'primary-action';
-      button(vi.retryLesson, () => onAction({ type: 'retry' }));
-    } else button(vi.retryLesson, () => onAction({ type: 'retry' })).className = 'primary-action';
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+    screen.setAttribute('role', state.kind === 'fail' ? 'alertdialog' : 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    renderRecapPopup(screen, state, { onAction, signal: listeners.signal });
   } else if (state.kind === 'paused') {
     pausePanel({ kind: 'lesson', stageId: state.lesson.stageId });
   } else if (state.kind === 'playing') {

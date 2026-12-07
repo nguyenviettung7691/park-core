@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AppState, AttemptSummary } from '../contracts';
+import { summaryRows } from './attempt-summary';
 import { mountScreen, type InputSetup } from './screens';
 import { PAUSE_TITLE_ID, renderPausePanel, type PauseDeps } from './session-popups';
 import type { ScreenContext, ShellView } from '../runtime-types';
@@ -199,4 +201,81 @@ it('keeps Tab inside the panel and Escape dispatches nothing', () => {
 it('renders the gamepad guide when the gamepad is the input source', () => {
   const { screen } = mountLessonPause({ ...keyboard, source: 'gamepad', guideKind: 'wheel' });
   expect(screen.querySelector('.gamepad-guide')).not.toBeNull();
+});
+
+describe('recap popups', () => {
+  const summary: AttemptSummary = {
+    stageId: 3, vehicleId: 'cuv', outcome: 'success', failureReason: null, obstacleId: null,
+    elapsedSimulationS: 42.5, closestSampledClearanceM: 0.31, peakSpeedMps: 2, directionChanges: 3,
+    curbTouches: 1, nearMisses: [], acknowledgedStepIds: [], usedAids: [], observations: [],
+  } as unknown as AttemptSummary;
+
+  function mountRecap(state: Extract<AppState, { kind: 'success' | 'fail' }>) {
+    const element = document.createElement('div');
+    document.body.append(element);
+    const action = vi.fn();
+    mountScreen(element, state, context, action);
+    return { action, screen: element.querySelector<HTMLElement>('main')! };
+  }
+  const success = { kind: 'success', summary, historyStatus: 'persistent' } as const;
+  const fail = {
+    kind: 'fail', summary: { ...summary, outcome: 'fail', failureReason: 'collision' },
+    historyStatus: 'persistent',
+  } as const;
+
+  it('success: dialog, ordered content and actions, primary focus', () => {
+    const { screen } = mountRecap(success);
+    expect(screen.getAttribute('role')).toBe('dialog');
+    expect(screen.getAttribute('aria-modal')).toBe('true');
+    expect(screen.querySelector('h1')?.textContent).toBe(messages.successTitle);
+    expect(screen.querySelector('.eyebrow')?.textContent).toBe(`${messages.stage3} · ${messages.cuv}`);
+    expect(screen.querySelector('.recap-figure svg.parking-illustration')).not.toBeNull();
+    expect(screen.querySelector('.recap-badge')?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.querySelector('[data-recap-outcome]')?.textContent).toBe(messages.recapSuccess);
+    expect(screen.querySelector('[data-practice-tip]')).toBeNull();
+    expect(buttonNames(screen)).toEqual([
+      messages.popupClose, messages.continue, messages.retryLesson, messages.closePreview,
+    ]);
+    expect(document.activeElement?.textContent).toBe(messages.continue);
+  });
+
+  it('fail: alert dialog, reason badge, practice tip and retry primary', () => {
+    const { screen } = mountRecap(fail);
+    expect(screen.getAttribute('role')).toBe('alertdialog');
+    expect(screen.querySelector('h1')?.textContent).toBe(messages.failTitle);
+    expect(screen.querySelector('.recap-figure')).toBeNull();
+    expect(screen.querySelector('[data-recap-outcome]')?.textContent).toBe(messages.failureCollision);
+    expect(screen.querySelector('[data-practice-tip] h2')?.textContent).toBe(messages.practiceLabel);
+    expect(screen.querySelector('[data-practice-tip] p')?.textContent).toBe(messages.practiceCollision);
+    expect(buttonNames(screen)).toEqual([messages.popupClose, messages.retryLesson, messages.closePreview]);
+    expect(document.activeElement?.textContent).toBe(messages.retryLesson);
+  });
+
+  it.each([success, fail])('close button and Escape return to the menu (%#)', (state) => {
+    const { screen, action } = mountRecap(state);
+    screen.querySelector<HTMLButtonElement>('.popup-close')!.click();
+    expect(action).toHaveBeenLastCalledWith({ type: 'menu' });
+    action.mockClear();
+    screen.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+    expect(action).toHaveBeenCalledWith({ type: 'menu' });
+  });
+
+  it('actions dispatch continue and retry', () => {
+    const { screen, action } = mountRecap(success);
+    const click = (label: string) => [...screen.querySelectorAll('button')]
+      .find((button) => button.textContent === label)!.click();
+    click(messages.continue);
+    click(messages.retryLesson);
+    expect(action.mock.calls).toEqual([[{ type: 'continue' }], [{ type: 'retry' }]]);
+  });
+
+  it('details lists the summary rows as term and description pairs', () => {
+    const { screen } = mountRecap(fail);
+    expect(screen.querySelector('details summary')?.textContent).toBe(messages.metricDetails);
+    const rows = summaryRows(fail.summary as AttemptSummary)
+      .filter((row): row is readonly [string, string] => typeof row !== 'string');
+    const shown = [...screen.querySelectorAll('details dt')].map((term, index) =>
+      [term.textContent, screen.querySelectorAll('details dd')[index]?.textContent]);
+    expect(shown).toEqual(rows);
+  });
 });
