@@ -123,6 +123,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   let observationSequence = 0;
   let unmountScreen: (() => void) | undefined;
   const hud = mountHud(root, onAction);
+  hud.updateSettings(context.settings);
   const layer = document.createElement('div');
   layer.id = 'screen-layer';
   root.append(layer);
