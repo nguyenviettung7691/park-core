@@ -668,13 +668,6 @@ body {
   flex: 0 0 auto;
 }
 
-.eyebrow {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--color-accent-light);
-}
-
 summary {
   cursor: pointer;
   padding: 10px 0;
