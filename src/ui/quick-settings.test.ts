@@ -62,7 +62,8 @@ describe('bindQuickSettingKeys', () => {
   }
 
   it('ignores repeats and modifier chords', () => {
-    for (const init of [{ repeat: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+    press('KeyO', { repeat: true });
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
       expect(press('KeyO', init).defaultPrevented).toBe(false);
     }
     expect(toggled).toEqual([]);

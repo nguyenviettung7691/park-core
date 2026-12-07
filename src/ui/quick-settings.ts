@@ -25,12 +25,13 @@ export function bindQuickSettingKeys(
   target: HTMLElement, onToggle: (setting: QuickSetting) => void, signal: AbortSignal,
 ): void {
   target.addEventListener('keydown', (event) => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Focus in an input/select/textarea/contenteditable means the target is not active.
     if (target.ownerDocument.activeElement !== target) return;
     const setting = QUICK_SETTING_KEYS[event.code];
     if (setting === undefined) return;
     event.preventDefault();
+    if (event.repeat) return;
     onToggle(setting);
   }, { signal });
 }
