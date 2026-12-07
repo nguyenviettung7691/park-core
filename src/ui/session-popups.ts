@@ -3,7 +3,7 @@ import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { failureText, historyStatusText, summaryRows } from './attempt-summary';
-import { createParkingIllustration } from './illustrations';
+import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderQuickSettings } from './quick-settings';
 import { prepareIcon } from './session-prepare';
@@ -169,7 +169,7 @@ export function renderRecapPopup(
 
   if (success) {
     const figure = el('div', 'recap-figure', body);
-    figure.append(createParkingIllustration(summary.stageId));
+    figure.append(createLessonIllustration(summary.stageId, summary.vehicleId));
     const badge = el('span', 'recap-badge recap-badge--ok', figure);
     badge.setAttribute('aria-hidden', 'true');
     badge.append(recapCheckBadge());

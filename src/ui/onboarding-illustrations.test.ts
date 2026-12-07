@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { vi } from '../messages';
-import { createParkingIllustration } from './illustrations';
+import { createLessonIllustration } from './lesson-illustrations';
 import {
   createGamepadIllustration, createGoalIllustration, createKeyboardIllustration, createReadyIllustration,
 } from './onboarding-illustrations';
@@ -59,7 +59,7 @@ it('ready diagram promises no timer', () => {
 
 it('ids do not collide with each other or the lesson illustration', () => {
   document.body.append(createGoalIllustration(), createKeyboardIllustration(), createGamepadIllustration(),
-    createReadyIllustration(), createParkingIllustration(1));
+    createReadyIllustration(), createLessonIllustration(1, 'sedan'));
   const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
 });

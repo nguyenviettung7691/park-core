@@ -721,12 +721,6 @@ summary {
   color: var(--color-accent-light);
 }
 
-.parking-illustration {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .safety-note {
   font-size: 0.875rem;
   border-left: 2px solid var(--color-accent);
@@ -3651,7 +3645,7 @@ button.quick-chip {
   background: rgb(0 0 0 / 0.28);
 }
 
-.recap-figure .parking-illustration {
+.recap-figure .lesson-illustration {
   display: block;
   width: min(100%, 22rem);
   max-height: 12rem;

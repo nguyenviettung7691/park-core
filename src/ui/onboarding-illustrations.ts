@@ -3,7 +3,7 @@ import { vi } from '../messages';
 /*
  * Onboarding step illustrations (UI batch 01, #35), ported from the owner's
  * prototype with the project's real controls. Ids carry an `ob-` prefix so they
- * never collide with createParkingIllustration in the same document.
+ * never collide with the lesson illustrations in the same document.
  */
 
 const SANS = 'Inter, system-ui, sans-serif';

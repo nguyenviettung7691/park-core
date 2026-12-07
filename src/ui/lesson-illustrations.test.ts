@@ -2,7 +2,6 @@
 import { afterEach, expect, it } from 'vitest';
 import type { StageId } from '../contracts';
 import { vi } from '../messages';
-import { createParkingIllustration } from './illustrations';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
@@ -57,7 +56,7 @@ it('parallel stages park against the right curb', () => {
 });
 
 it('ids do not collide', () => {
-  document.body.append(...stages.map((id) => createLessonIllustration(id, 'cuv')), createParkingIllustration(1));
+  document.body.append(...stages.map((id) => createLessonIllustration(id, 'cuv')));
   const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
 });

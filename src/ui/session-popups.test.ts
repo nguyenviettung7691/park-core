@@ -229,7 +229,9 @@ describe('recap popups', () => {
     expect(screen.getAttribute('aria-modal')).toBe('true');
     expect(screen.querySelector('h1')?.textContent).toBe(messages.successTitle);
     expect(screen.querySelector('.eyebrow')?.textContent).toBe(`${messages.stage3} · ${messages.cuv}`);
-    expect(screen.querySelector('.recap-figure svg.parking-illustration')).not.toBeNull();
+    const figure = screen.querySelector('.recap-figure svg.lesson-illustration');
+    expect(figure?.getAttribute('data-lesson-stage')).toBe('3');
+    expect(figure?.getAttribute('aria-label')).toBe(messages.menuArtLabel3);
     expect(screen.querySelector('.recap-badge')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.querySelector('[data-recap-outcome]')?.textContent).toBe(messages.recapSuccess);
     expect(screen.querySelector('[data-practice-tip]')).toBeNull();
