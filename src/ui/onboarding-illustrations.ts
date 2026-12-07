@@ -30,8 +30,8 @@ const LABELS = {
   dpadShift: 'D-pad: Gạt số',
   zeroBrake: 'Nút 0: Phanh tay',
   pedals: 'CỤM BÀN ĐẠP',
-  screenGears: 'THANH SỐ MÀN HÌNH',
-  screenGearsHint: 'Chạm trực tiếp tới mọi số:',
+  arrowGears: 'DỰ PHÒNG: PHÍM MŨI TÊN',
+  arrowGearsHint: 'Giữ phanh, gạt tới mọi số:',
   wheelKeys: 'PHÍM BÀN PHÍM VẪN DÙNG ĐƯỢC KHI CHỌN KHUNG LÁI',
   startDriving: vi.startDriving,
 } as const;
@@ -283,8 +283,8 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${text(27, 70, LABELS.throttle, sans(10, '#e9d5ff', 600, 'middle'))}
       </g>
       <rect y="132" width="190" height="102" rx="14" fill="#13101f" stroke="#fff" stroke-opacity=".09"/>
-      ${text(14, 152, LABELS.screenGears, mono(9.5, '#a78bfa'))}
-      ${text(14, 167, LABELS.screenGearsHint, sans(9.5, '#9ca3af'))}
+      ${text(14, 152, LABELS.arrowGears, mono(9.5, '#a78bfa'))}
+      ${text(14, 167, LABELS.arrowGearsHint, sans(9.5, '#9ca3af'))}
       <g transform="translate(14 178)">
         ${gearKey(0, 'P', '#7c3aed', '#e9d5ff', '#fff')}
         ${gearKey(42, 'R', '#1e1930', '#6d5d99', '#fda4af')}

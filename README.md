@@ -151,13 +151,14 @@ Keyboard is selected by default:
   brake. If the controller is not standard-layout, or calibration assigns any
   D-pad button (12-15) to any control (reverse, drive, recenter, look, a
   button-bound pedal or button 0), the D-pad does not shift at all: use the
-  on-screen `P` / `R` / `N` / `D` buttons (they reach every gear, including
-  `P`), the calibrated `R` / `D` buttons or the keyboard arrows instead. The
-  reverse, drive, look and recenter calibration steps note that D-pad buttons
-  are reserved for the gear stick.
-- `Space`, `Q` / `E` and `F` work in both Keyboard and Gamepad input modes
-  while the simulation canvas is focused. Throttle, brake, and steering stay
-  source-specific.
+  calibrated `R` / `D` buttons, or hold the gamepad brake and use the keyboard
+  arrows (they reach every gear, including `P`). The reverse, drive, look and
+  recenter calibration steps note that D-pad buttons are reserved for the gear
+  stick.
+- `Space`, `Q` / `E`, `F`, `M` with the arrows (mirrors), the quick settings
+  `C` / `O` / `T` / `N` and `Escape` (pause; the only way to pause from a
+  gamepad) work in both Keyboard and Gamepad input modes while the simulation
+  canvas is focused. Throttle, brake, and steering stay source-specific.
 
 For a gamepad or simulation wheel, select the Gamepad input source, then choose
 a suggested or other controller profile and complete its movement checks.

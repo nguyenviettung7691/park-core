@@ -13,11 +13,18 @@ it('list text equals gamepadControls', () => {
 
 it('chips the control tokens', () => {
   const found = chips(renderGamepadGuide('gamepad'));
-  for (const token of ['D-pad', 'P / R / N / D', 'R / D', 'nút 0', 'Space', 'Q / E', 'F']) {
+  for (const token of ['D-pad', 'R / D', 'nút 0', 'Space', 'Q / E', 'F']) {
     expect(found).toContain(token);
   }
-  expect(found.filter((t) => t === 'P / R / N / D')).toHaveLength(count(vi.gamepadControls, 'P / R / N / D'));
   expect(found.filter((t) => t === 'R / D')).toHaveLength(count(vi.gamepadControls, 'R / D'));
+});
+
+it('no longer points at on-screen gear buttons; arrows reach every gear', () => {
+  for (const text of [vi.gamepadControls, vi.tutorialGamepadCaption]) {
+    expect(text).not.toMatch(/P \/ R \/ N \/ D|trên màn hình/);
+  }
+  expect(vi.gamepadControls).toContain('giữ phanh và dùng phím mũi tên');
+  expect(vi.gamepadControls).toContain('kể cả P');
 });
 
 it('draws the requested kind with labels', () => {

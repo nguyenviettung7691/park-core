@@ -45,6 +45,17 @@ describe('controls guide', () => {
   });
 });
 
+it('keyboard and gamepad guides both list Escape, mirrors and every quick-setting key', () => {
+  for (const guide of [renderControlsFor('keyboard'), renderControlsFor('gamepad')]) {
+    const caps = [...guide.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
+    for (const key of ['Escape', 'M', 'C', 'O', 'T', 'N']) expect(caps, key).toContain(key);
+  }
+});
+
+it('keyboard guide mentions mouse look', () => {
+  expect(vi.controlsHelp).toMatch(/[Cc]huột: nhìn quanh/);
+});
+
 it('source switch picks the guide', () => {
   const keyboard = renderControlsFor('keyboard');
   expect(keyboard.matches('ul.controls-guide-list')).toBe(true);
