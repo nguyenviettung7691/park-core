@@ -75,7 +75,7 @@ view, audio and input tabs; the same view controls open over the paused drive.*
 
 *Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the first objective and one clear start action.*
 
-![Vietnamese lesson HUD in four corners: step card with the observation checklist, a front sensor warning with its arc, the speed and gear card, and the C/O/T/N quick-settings strip](docs/images/ui-batch-06/hud.png)
+![Vietnamese lesson HUD: step card with the observation checklist top left, the front and rear sensor cards stacked above the speed and gear card with separate gas and brake bars, and the C/O/T/N quick-settings strip top right](docs/images/ui-batch-06/hud.png)
 
 *The driving HUD keeps the lesson step and observation checklist top left, sensors and the speed/gear card at the bottom, and a C/O/T/N quick-settings strip under the session buttons.*
 

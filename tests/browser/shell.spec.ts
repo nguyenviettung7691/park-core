@@ -125,7 +125,8 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   const open = page.getByRole('button', { name: 'Lái tự do', exact: true });
   await open.click();
   await expect(page.locator('#telemetry')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Tạm dừng', exact: true })).toBeVisible();
+  // Driving holds pointer lock, so the HUD carries no buttons; Escape opens the pause panel.
+  await expect(page.locator('#hud button, #session-controls button')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.evaluate(() => document.exitPointerLock());
   const resume = page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true });

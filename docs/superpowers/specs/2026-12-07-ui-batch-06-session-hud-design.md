@@ -218,6 +218,28 @@ These were open after the first draft; each is the author's call (owner may over
    the new `vi.resumeLesson` ("Tiếp tục bài học"). Lesson-path assertions that click the old
    name are updated (this supersedes the Constraints line listing only `vi.resumePreview`).
 
+## PR review follow-ups
+
+These come from the user's review of PR #49 and override the earlier lines where they differ.
+
+1. **No session buttons on the HUD.** Driving only runs while the pointer is locked: resume asks
+   for the lock, and losing it pauses. That makes "Tạm dừng", "Đặt lại xe" and "Quay lại menu"
+   impossible to click during a drive, and they were hidden whenever the session was not running.
+   Escape pauses, and the pause panel already holds Reset and Menu (lesson pause: Retry and Menu).
+   `#session-controls` now holds only the status-only quick-settings strip and is hidden at
+   ≤ 768px. The `pause` and `input-action` ScreenActions are gone.
+2. **No `#driving-controls`.** The gamepad P/R/N/D, parking-brake and indicator buttons could not
+   be clicked for the same reason. The gamepad and keyboard already map those actions, so they are
+   removed along with `Hud.setDriveControls`.
+3. **Both sensor cards sit above the control panel.** The bottom-left corner stacks
+   `#proximity-front`, `#proximity-rear`, `#telemetry`. The bottom-right corner keeps only
+   `#overhead-frame` above the 360° inset.
+4. **Separate gas and brake bars.** Gas and brake are separate pedals and can be held at the same
+   time (gamepad triggers), so one bar cannot show both. `#telemetry` shows two labelled meters:
+   `[data-telemetry="throttle"]` (green, from `telemetry.throttle`, 0 when missing) and
+   `[data-telemetry="brake"]` (rose). Each meter is named with `vi.throttle` / `vi.brake`, and the
+   visible label is drawn from `data-label` so the card holds no text while hidden.
+
 ## Left to the builder
 
 Exact spacing, panel corner "reticle" details, arc geometry, chip icons, how the corner

@@ -1,5 +1,5 @@
 import type {
-  InputAction, InputSource, LessonRuntime, ScenarioDefinition, SensorBand, SensorId,
+  InputSource, LessonRuntime, ScenarioDefinition, SensorBand, SensorId,
   SensorSnapshot, VehicleTelemetry,
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
@@ -18,7 +18,6 @@ export interface Hud {
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
   updateSensors(sensors: SensorSnapshot | null): void;
   updateSettings(settings: SettingsSaveV1): void;
-  setDriveControls(visible: boolean): void;
   setSession(phase: PreviewPhase): void;
   dispose(): void;
 }
@@ -75,7 +74,11 @@ function keyedContent(node: HTMLElement): (key: string, build: () => Array<Node 
   };
 }
 
-export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => void): Hud {
+/**
+ * The HUD is display-only while driving (the pointer is locked), so it dispatches nothing today;
+ * `onAction` stays as the app's action sink for HUD-originated actions and the app test seam.
+ */
+export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) => void): Hud {
   const hud = document.createElement('div');
   hud.id = 'hud';
   const nodes = new Map<string, HTMLDivElement>();
@@ -87,8 +90,8 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
   };
   for (const [id, parent] of [
     ['lesson-strip', corners.tl], ['observation-checklist', corners.tl],
-    ['proximity-front', corners.bl], ['telemetry', corners.bl], ['driving-controls', corners.bl],
-    ['proximity-rear', corners.br], ['overhead-frame', corners.br],
+    ['proximity-front', corners.bl], ['proximity-rear', corners.bl], ['telemetry', corners.bl],
+    ['overhead-frame', corners.br],
     ['status-message', hud],
   ] as const) {
     const element = document.createElement('div');
@@ -125,11 +128,23 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
   });
   telemetryMain.append(telemetryFields.get('speed')!, lamps, gearRack, telemetryFields.get('gear')!);
   telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
-  const brakeMeter = document.createElement('meter');
-  brakeMeter.dataset.telemetry = 'brake';
-  brakeMeter.min = 0; brakeMeter.max = 1; brakeMeter.value = 0;
-  brakeMeter.setAttribute('aria-label', vi.brake);
-  telemetrySub.append(brakeMeter);
+  // Gas and brake are separate pedals and can be held together (gamepad triggers), so each
+  // gets its own bar; one shared bar could not show both at once. The visible label is drawn
+  // from data-label so the card stays text-free while hidden; the meter carries its own name.
+  const pedals = el('div', 'pedal-meters', telemetrySub);
+  function pedalMeter(name: 'throttle' | 'brake', label: string): HTMLMeterElement {
+    const row = el('div', 'pedal-meter', pedals);
+    row.dataset.pedal = name;
+    ariaHidden(el('span', 'pedal-label', row)).dataset.label = label;
+    const meter = document.createElement('meter');
+    meter.dataset.telemetry = name;
+    meter.min = 0; meter.max = 1; meter.value = 0;
+    meter.setAttribute('aria-label', label);
+    row.append(meter);
+    return meter;
+  }
+  const throttleMeter = pedalMeter('throttle', vi.throttle);
+  const brakeMeter = pedalMeter('brake', vi.brake);
   const coach = nodes.get('lesson-strip')!;
   coach.className = 'hud-panel hud-reticle';
   coach.setAttribute('aria-live', 'polite');
@@ -161,45 +176,11 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
   sensorAnnouncement.setAttribute('aria-atomic', 'true');
   hud.append(sensorAnnouncement);
   let announcedWarnings = '';
-  const controls = nodes.get('driving-controls')!;
   const session = document.createElement('div');
   session.id = 'session-controls';
   session.hidden = true;
-  const sessionActions = el('div', 'session-actions preview-controls', session);
   let quickSettings: QuickSettingsStrip | null = null;
-  function sessionButton(label: string, action: ScreenAction) {
-    const element = document.createElement('button');
-    element.type = 'button';
-    element.textContent = label;
-    element.addEventListener('click', () => onAction(action), { signal: listeners.signal });
-    sessionActions.append(element);
-    return element;
-  }
-  const pause = sessionButton(vi.pause, { type: 'pause' });
-  sessionButton(vi.resetPreview, { type: 'reset-preview' });
-  sessionButton(vi.closePreview, { type: 'menu' });
-  let latest: VehicleTelemetry | null = null;
-  function button(label: string, action: () => InputAction) {
-    const element = document.createElement('button');
-    element.type = 'button';
-    element.textContent = label;
-    element.addEventListener('click', () => onAction({
-      type: 'input-action', action: action(),
-    }), { signal: listeners.signal });
-    controls.append(element);
-    return element;
-  }
-  const gears = (['P', 'R', 'N', 'D'] as const).map((gear) => ({
-    gear, element: button(gear, () => ({ type: 'request-gear', gear })),
-  }));
-  const parking = button(vi.parkingBrake, () => ({ type: 'toggle-parking-brake' }));
-  for (const [indicator, label] of [['left', vi.indicatorLeft], ['right', vi.indicatorRight]] as const) {
-    button(label, () => ({
-      type: 'set-indicator', indicator: latest?.indicator === indicator ? 'off' : indicator,
-    }));
-  }
   root.append(hud, session);
-  let driveControls = false;
   function setText(node: HTMLElement, value: string) {
     if (node.textContent !== value) node.textContent = value;
   }
@@ -285,9 +266,7 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
       });
     },
     update(telemetry, source) {
-      latest = telemetry;
       telemetryNode.hidden = telemetry === null;
-      controls.hidden = telemetry === null || !driveControls;
       if (!telemetry) {
         speedValue.data = '';
         setText(speedUnit, '');
@@ -295,6 +274,7 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
         gearCells.forEach((cell) => { setText(cell, ''); cell.dataset.active = 'false'; });
         lampNodes.left.dataset.on = 'false';
         lampNodes.right.dataset.on = 'false';
+        throttleMeter.value = 0;
         brakeMeter.value = 0;
         return;
       }
@@ -313,10 +293,9 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
       setText(telemetryFields.get('parking-brake')!, `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`);
       setText(telemetryFields.get('indicator')!, telemetry.indicator === 'off' ? '' :
         telemetry.indicator === 'left' ? vi.indicatorLeft : vi.indicatorRight);
+      throttleMeter.value = telemetry.throttle ?? 0;
       brakeMeter.value = telemetry.brake;
       telemetryNode.setAttribute('aria-label', `${vi.vehicleState} · ${source === 'keyboard' ? vi.keyboard : vi.gamepad}`);
-      gears.forEach(({ gear, element }) => element.setAttribute('aria-pressed', String(telemetry.gear === gear)));
-      parking.setAttribute('aria-pressed', String(telemetry.parkingBrake));
     },
     updateSensors(sensors) {
       const announcements: string[] = [];
@@ -364,13 +343,8 @@ export function mountHud(root: HTMLElement, onAction: (action: ScreenAction) => 
         session.append(quickSettings.element);
       }
     },
-    setDriveControls(visible) {
-      driveControls = visible;
-      controls.hidden = !visible || latest === null;
-    },
     setSession(phase) {
       session.hidden = phase !== 'running';
-      pause.hidden = phase !== 'running';
       hud.dataset.session = phase;
     },
     dispose() { listeners.abort(); hud.remove(); session.remove(); },

@@ -398,7 +398,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       };
       clearStatus();
       observe(token, { kind: 'resumed' });
-      hud.setDriveControls(context.settings.inputSource === 'gamepad');
       drawScreen();
     });
   }
@@ -469,10 +468,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           hud.update(null, context.settings.inputSource);
           observe(token, { kind: 'paused', reason });
           notice(reason === 'contact' ? 'contactStop' : 'pausedNotice');
-          const focused = document.activeElement;
           drawScreen();
-          if (focused instanceof HTMLElement && focused.closest('#session-controls') &&
-              focused.isConnected && !focused.hidden) focused.focus();
         },
         onFault(kind) {
           if (disposed || token !== generation) return;
@@ -918,12 +914,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       case 'resume':
         if (view.overlay || view.calibrating) return;
         resumePreview();
-        break;
-      case 'pause':
-        preview?.pause();
-        break;
-      case 'input-action':
-        preview?.enqueue(action.action);
         break;
       case 'select-input':
         if (view.preview === 'running' || view.calibrating) return;

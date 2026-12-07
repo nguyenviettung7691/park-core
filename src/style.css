@@ -67,12 +67,6 @@ body {
   pointer-events: none;
 }
 
-#hud button,
-#hud input,
-#hud select {
-  pointer-events: auto;
-}
-
 .hud-corner {
   display: flex;
   flex-direction: column;
@@ -95,7 +89,7 @@ body {
   align-self: end;
 }
 
-/* The rear sensor card sits above the overhead inset drawn by the renderer. */
+/* The overhead-frame card sits above the overhead inset drawn by the renderer. */
 #hud[data-overhead='true'] .hud-corner--br {
   padding-bottom: calc(var(--overhead-inset-size, 320px) + var(--space-1));
 }
@@ -495,36 +489,37 @@ body {
   display: none;
 }
 
-[data-telemetry='brake'] {
-  width: 4rem;
-  height: 10px;
+/* Gas and brake pedal bars: one labeled row each, gas green and brake rose. */
+.pedal-meters {
+  display: grid;
+  gap: 4px;
   margin-left: auto;
 }
 
-meter::-webkit-meter-optimum-value {
-  background: var(--color-accent);
-}
-
-/* Gamepad drive controls: a compact row under the telemetry card. */
-#driving-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-#driving-controls button {
-  padding: 4px 12px;
-  border-color: var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--obsidian-800) 92%, transparent);
-  font-size: 0.8125rem;
+.pedal-meter {
+  display: grid;
+  grid-template-columns: auto 4.5rem;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
   font-weight: 600;
+  text-align: right;
 }
 
-#driving-controls button[aria-pressed='true'] {
-  border-color: var(--accent-300);
-  background: var(--accent-600);
+.pedal-label::before {
+  content: attr(data-label);
 }
+
+.pedal-meter meter {
+  width: 100%;
+  height: 8px;
+}
+
+[data-telemetry='throttle']::-webkit-meter-optimum-value { background: var(--ok); }
+[data-telemetry='throttle']::-moz-meter-bar { background: var(--ok); }
+[data-telemetry='brake']::-webkit-meter-optimum-value { background: var(--danger); }
+[data-telemetry='brake']::-moz-meter-bar { background: var(--danger); }
 
 #session-controls {
   position: absolute;
@@ -536,10 +531,6 @@ meter::-webkit-meter-optimum-value {
   align-items: flex-end;
   gap: var(--space-1);
   max-width: min(45%, 32rem);
-}
-
-.session-actions {
-  justify-content: flex-end;
 }
 
 #session-controls .quick-settings {
@@ -556,20 +547,18 @@ meter::-webkit-meter-optimum-value {
   }
 }
 
-/* Narrow screens: the corners dissolve into today's single column. The bottom padding
-   keeps every panel clear of the pause button, which stays alone in the bottom right. */
+/* Narrow screens: the corners dissolve into one column; the quick-settings strip hides. */
 @media (max-width: 768px) {
   #hud {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
     grid-template-areas:
-      'lesson' 'checklist' '.' 'status' 'front' 'rear' 'telemetry' 'driving-controls';
-    padding-bottom: calc(var(--control-min) + var(--space-1) * 2);
+      'lesson' 'checklist' '.' 'status' 'front' 'rear' 'telemetry';
   }
   #hud:has(#observation-checklist[hidden]) {
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
     grid-template-areas:
-      'lesson' '.' 'status' 'front' 'rear' 'telemetry' 'driving-controls';
+      'lesson' '.' 'status' 'front' 'rear' 'telemetry';
   }
   #hud[data-overhead='true'] { padding-bottom: calc(var(--overhead-inset-size, 320px) + 32px); }
   .hud-corner { display: contents; }
@@ -578,16 +567,13 @@ meter::-webkit-meter-optimum-value {
   #proximity-front { grid-area: front; }
   #proximity-rear { grid-area: rear; }
   #telemetry { grid-area: telemetry; }
-  #driving-controls { grid-area: driving-controls; }
   #lesson-strip,
   #observation-checklist,
   #telemetry,
   .proximity-warning {
     width: min(100%, 28rem);
   }
-  #session-controls { top: auto; bottom: var(--space-1); right: var(--space-1); }
-  #session-controls button:not(:first-child),
-  #session-controls .quick-settings { display: none; }
+  #session-controls { display: none; }
 }
 
 /* Small screens: tighter panels. */

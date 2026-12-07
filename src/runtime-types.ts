@@ -204,9 +204,7 @@ export type ScreenAction =
   | { readonly type: 'reset-seat' }
   | { readonly type: 'open-preview' }
   | { readonly type: 'close-preview' }
-  | { readonly type: 'pause' }
   | { readonly type: 'reset-preview' }
-  | { readonly type: 'input-action'; readonly action: InputAction }
   | { readonly type: 'select-vehicle'; readonly vehicleId: VehicleId };
 
 export type PreviewPhase = 'closed' | 'running' | 'paused';

@@ -542,7 +542,7 @@ it('qualifies green and no-hit sensor readings and clears the note without a sna
   hud.dispose();
 });
 
-it('shows only real telemetry and sends semantic driving actions from the gamepad HUD', () => {
+it('shows only real telemetry and no clickable drive or session buttons in the HUD', () => {
   const element = root();
   const action = vi.fn();
   const hud = mountHud(element, action);
@@ -554,17 +554,44 @@ it('shows only real telemetry and sends semantic driving actions from the gamepa
     parkingBrake: false, indicator: 'left', brake: 0,
   };
   hud.update(telemetry, 'gamepad');
-  hud.setDriveControls(true);
+  hud.updateSettings(context.settings);
+  hud.setSession('running');
   expect(element.querySelector<HTMLElement>('#telemetry')?.hidden).toBe(false);
   expect(element.querySelector('#telemetry')?.textContent).toContain('3 km/h');
-  [...element.querySelectorAll('button')].find((button) => button.textContent === 'D')!.click();
-  expect(action).toHaveBeenLastCalledWith({
-    type: 'input-action', action: { type: 'request-gear', gear: 'D' },
-  });
+  // Driving holds pointer lock, so on-screen buttons could never be clicked; the pause panel has them.
+  expect(element.querySelectorAll('button')).toHaveLength(0);
+  expect(element.querySelector('#driving-controls')).toBeNull();
+  expect(action).not.toHaveBeenCalled();
   for (const id of ['lesson-strip', 'proximity-front', 'proximity-rear', 'overhead-frame']) {
     expect(element.querySelector<HTMLElement>(`#${id}`)?.hidden).toBe(true);
     expect(element.querySelector(`#${id}`)?.textContent).toBe('');
   }
+  hud.dispose();
+});
+
+it('shows separate gas and brake bars from pedal telemetry', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const base: VehicleTelemetry = {
+    simulationTimeS: 1, vehicleId: 'sedan',
+    pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
+    parkingBrake: false, indicator: 'off', brake: 0.4, throttle: 0.7,
+  };
+  hud.update(base, 'gamepad');
+  const meter = (name: string) => element.querySelector<HTMLMeterElement>(`meter[data-telemetry="${name}"]`)!;
+  expect(meter('throttle').value).toBeCloseTo(0.7);
+  expect(meter('brake').value).toBeCloseTo(0.4);
+  expect(meter('throttle').getAttribute('aria-label')).toBe(messages.throttle);
+  expect(meter('brake').getAttribute('aria-label')).toBe(messages.brake);
+  const label = (name: string) =>
+    element.querySelector<HTMLElement>(`[data-pedal="${name}"] .pedal-label`)!.dataset.label;
+  expect([label('throttle'), label('brake')]).toEqual([messages.throttle, messages.brake]);
+  hud.update({ ...base, throttle: undefined }, 'keyboard');
+  expect(meter('throttle').value).toBe(0);
+  hud.update(null, 'keyboard');
+  expect(meter('brake').value).toBe(0);
   hud.dispose();
 });
 
@@ -575,7 +602,7 @@ it('labels the gear by stick position', () => {
   expect(gearLabel(base)).toBe('D');
 });
 
-it('shows the transit label and pressed state from engaged gear', () => {
+it('shows the transit label while the stick is between gates', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   hud.update({
@@ -586,11 +613,7 @@ it('shows the transit label and pressed state from engaged gear', () => {
     shifter: { row: 3, seated: false },
     parkingBrake: false, indicator: 'off', brake: 0.5,
   }, 'keyboard');
-  hud.setDriveControls(true);
   expect(element.querySelector('[data-telemetry="gear"]')?.textContent).toBe('D…');
-  const pressed = [...element.querySelectorAll('button[aria-pressed="true"]')]
-    .map((b) => b.textContent);
-  expect(pressed).toEqual(['N']);
   hud.dispose();
 });
 
@@ -610,12 +633,15 @@ describe('batch 06 HUD corners', () => {
     const corner = (id: string) => element.querySelector(`#${id}`)!.parentElement!;
     for (const [id, name] of [
       ['lesson-strip', 'tl'], ['observation-checklist', 'tl'],
-      ['proximity-front', 'bl'], ['telemetry', 'bl'], ['driving-controls', 'bl'],
-      ['proximity-rear', 'br'], ['overhead-frame', 'br'],
+      ['proximity-front', 'bl'], ['proximity-rear', 'bl'], ['telemetry', 'bl'],
+      ['overhead-frame', 'br'],
     ] as const) {
       expect(corner(id).classList.contains(`hud-corner--${name}`), id).toBe(true);
       expect(corner(id).parentElement).toBe(hudNode);
     }
+    // Both sensor cards stack above the control panel, front first.
+    expect([...element.querySelector('.hud-corner--bl')!.children].map((child) => child.id))
+      .toEqual(['proximity-front', 'proximity-rear', 'telemetry']);
     expect(corner('status-message')).toBe(hudNode);
     expect(corner('sensor-announcement')).toBe(hudNode);
     expect(corner('session-controls')).toBe(element);
@@ -741,7 +767,7 @@ describe('batch 06 HUD corners', () => {
     expect(strip.querySelector('button')).toBeNull();
     const overhead = () => strip.querySelector<HTMLElement>('[data-quick-setting="overhead"]')!.dataset.active;
     expect(overhead()).toBe('false');
-    expect(strip.previousElementSibling?.querySelector('button')).not.toBeNull();
+    expect(session.querySelectorAll('button')).toHaveLength(0);
     hud.updateSettings({ ...context.settings, overhead: true });
     expect(session.querySelectorAll('.quick-settings')).toHaveLength(1);
     expect(session.querySelector('.quick-settings')).toBe(strip);

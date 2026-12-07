@@ -110,6 +110,11 @@ function fixture() {
       this.click('Lái tự do');
       await this.flush();
     },
+    /** Driving holds pointer lock, so the menu button lives in the pause panel: pause, then leave. */
+    leaveRunning() {
+      this.events.onPaused('focus');
+      this.click('Quay lại menu');
+    },
     click(text: string) {
       const button = [...root.querySelectorAll('button')].find((node) => node.textContent === text);
       if (!button) throw new Error(`Button missing: ${text}`);
@@ -412,7 +417,7 @@ describe('menu lesson preview', () => {
     card(4).click();
     f.click(messages.freeDrive);
     await f.flush();
-    f.click(messages.closePreview);
+    f.leaveRunning();
     expect(card(4).getAttribute('aria-pressed')).toBe('false');
     expect(card(2).getAttribute('aria-pressed')).toBe('true');
     app.dispose();
@@ -899,7 +904,7 @@ it('loads the selected vehicle and Garage before creating a preview and releases
   );
   expect(f.prototypes[0]).toMatchObject({ environmentId: 'garage', vehicleId: 'sedan' });
   expect((f.prototypes[0] as { sceneAssets: SceneAssets }).sceneAssets).toBe(assets);
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(dispose).toHaveBeenCalledTimes(1);
   app.dispose();
 });
@@ -1007,7 +1012,7 @@ it('ten open/close cycles keep at most one canvas and release all previews', asy
     expect(f.live).toBe(1);
     expect(f.root.textContent).toContain('Lái tự do · Không tính tiến độ bài học');
     previous = canvas;
-    f.click('Quay lại menu');
+    f.leaveRunning();
     expect(f.live).toBe(0);
     expect(f.root.querySelector('canvas')).toBeNull();
   }
@@ -1026,7 +1031,7 @@ it('keeps the selected vehicle when leaving the preview', async () => {
   select.dispatchEvent(new Event('change'));
   await f.openPreview();
   expect(f.prototypes[0]).toMatchObject({ vehicleId: 'cuv' });
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(f.root.querySelector<HTMLSelectElement>('#vehicle')?.value).toBe('cuv');
   app.dispose();
 });
@@ -1067,7 +1072,7 @@ it('preserves audio-unavailable notice and renders real sensor readings from the
   f.events.onSensors(sensors);
   expect(f.root.querySelector<HTMLElement>('#proximity-front')?.hidden).toBe(false);
   expect(f.root.querySelector('#proximity-front')?.textContent).toContain('0,55');
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(f.root.querySelector<HTMLElement>('#proximity-front')?.hidden).toBe(true);
   app.dispose();
 });
@@ -1110,7 +1115,7 @@ it('ignores callbacks from a closed preview rather than changing the current scr
   const app = f.app();
   await f.openPreview();
   const old = f.events;
-  f.click('Quay lại menu');
+  f.leaveRunning();
   old.onFault('runtime-error', new Error('Late callback'));
   old.onPaused('focus');
   expect(f.root.querySelector('#vehicle')).not.toBeNull();
@@ -1159,6 +1164,7 @@ it('rebuilds a fresh prototype on reset and disposes the previous instance', asy
   await f.openPreview();
   const first = f.previews[0];
   const canvas = f.root.querySelector('canvas');
+  f.events.onPaused('focus');
   f.click('Đặt lại xe');
   await f.flush();
   expect(first.dispose).toHaveBeenCalledTimes(1);
@@ -1401,20 +1407,6 @@ it('tones the status pill rose for a contact stop and clears the tone on reset',
   app.dispose();
 });
 
-it('keeps native Reset connected when keyboard focus loss pauses before its click', async () => {
-  const f = fixture();
-  const app = f.app();
-  await f.openPreview();
-  const reset = [...f.root.querySelectorAll('button')].find((button) => button.textContent === 'Đặt lại xe')!;
-  reset.focus();
-  f.events.onPaused('focus');
-  expect(reset.isConnected).toBe(true);
-  reset.click();
-  await f.flush();
-  expect(f.factory).toHaveBeenCalledTimes(2);
-  app.dispose();
-});
-
 const observedTelemetry: VehicleTelemetry = {
   simulationTimeS: 1, vehicleId: 'sedan',
   pose: { positionM: [1, 0, 2], rotation: [0, 0, 0, 1] },
@@ -1456,7 +1448,7 @@ it('relays the active actor count for the current preview only', async () => {
   f.events.onActors!(1);
   expect(seen.at(-1)).toMatchObject({ kind: 'actors', active: 1 });
   const old = f.events;
-  f.click('Quay lại menu');
+  f.leaveRunning();
   const count = seen.length;
   old.onActors!(0);
   expect(seen).toHaveLength(count);
@@ -1468,7 +1460,7 @@ it('observes sandbox with null stage and fresh generation per preview', async ()
   const seen: AppObservation[] = [];
   const app = f.app({ onObservation: (event) => seen.push(event) });
   await f.openPreview();
-  f.click('Quay lại menu');
+  f.leaveRunning();
   await f.openPreview();
   const sessions = seen.filter((event) => event.kind === 'session');
   expect(sessions).toHaveLength(2);
@@ -1556,12 +1548,12 @@ it('saves mirror adjustments per vehicle and applies them to the next preview', 
   const saved = JSON.parse(localStorage.getItem('park-core.settings.v1')!);
   expect(saved.mirrorAdjustments.sedan.left.yawDeg).toBeCloseTo(-4, 9);
   expect(saved.mirrorAdjustments.cuv).toBeUndefined();
-  f.click('Quay lại menu');
+  f.leaveRunning();
   await f.openPreview();
   const applied = vi.mocked(f.previews[1]!.setMirrorOffsets).mock.lastCall![0];
   expect(applied.left.yawRad).toBeCloseTo(-4 * Math.PI / 180, 9);
 
-  f.click('Quay lại menu');
+  f.leaveRunning();
   const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
   select.value = 'cuv';
   select.dispatchEvent(new Event('change'));
@@ -1640,7 +1632,7 @@ it('resets the selected vehicle mirrors from the main menu settings', async () =
     rear: { yawRad: 0, pitchRad: 0 }, left: { yawRad: -0.1, pitchRad: 0 },
     right: { yawRad: 0, pitchRad: 0 },
   });
-  f.click('Quay lại menu');
+  f.leaveRunning();
   f.click('Cài đặt');
   f.root.querySelector<HTMLButtonElement>('#reset-mirrors')!.click();
   const saved = JSON.parse(localStorage.getItem('park-core.settings.v1')!);
@@ -1754,13 +1746,13 @@ it('saves the driver seat per vehicle and applies it to the next preview', async
   expect(saved.seatPositions).toEqual({ sedan: { foreAftCm: 6, heightCm: 2 } });
 
   f.click('Quay lại');
-  f.click('Quay lại menu');
+  f.leaveRunning();
   await f.openPreview();
   expect(vi.mocked(f.previews[1]!.setSeatOffset).mock.lastCall![0]).toEqual({
     foreAftM: 0.06, heightM: 0.02,
   });
 
-  f.click('Quay lại menu');
+  f.leaveRunning();
   const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
   select.value = 'cuv';
   select.dispatchEvent(new Event('change'));
@@ -1828,7 +1820,7 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
   old.onObservationPrompt!({
     moment: 'reverse', side: null, required: ['mirror-rear'], done: [],
   });
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(checklist().hidden).toBe(true);
   old.onObservationPrompt!({
     moment: 'reverse', side: null, required: ['mirror-rear'], done: [],
