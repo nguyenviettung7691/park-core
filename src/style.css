@@ -3215,6 +3215,11 @@ svg {
   white-space: nowrap;
 }
 
+/* In the dark guide panels the list keeps its border, so it needs the keyboard guide's inset too. */
+:is(.controls-guide, .full-controls) .gamepad-guide .controls-guide-list {
+  padding: 14px 16px;
+}
+
 #screen-layer .app-popup.prepare-popup.loading-popup,
 #screen-layer .app-popup.prepare-popup.error-popup {
   width: min(100%, 600px);
