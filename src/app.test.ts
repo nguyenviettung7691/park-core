@@ -1528,6 +1528,21 @@ it('turns observer failures into the standard runtime fault', async () => {
   app.dispose();
 });
 
+it('error screen does not repeat the error in #status-message', async () => {
+  const f = fixture();
+  const app = f.app({
+    onObservation: (event) => { if (event.kind === 'lesson') throw new Error('observer'); },
+  });
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  const alert = f.root.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBeTruthy();
+  expect(f.root.querySelector('#status-message')?.textContent).toBe('');
+  app.dispose();
+});
+
 it('saves mirror adjustments per vehicle and applies them to the next preview', async () => {
   const f = fixture();
   const app = f.app();

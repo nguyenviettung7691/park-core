@@ -352,7 +352,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   function showError(messageKey: MessageKey, retryable: boolean) {
     closePreview();
     view = { state: { kind: 'error', messageKey, retryable }, preview: 'closed' };
-    notice(messageKey);
+    clearTimeout(noticeTimer);
+    setStatus('');
     drawScreen();
   }
   function ready() {
