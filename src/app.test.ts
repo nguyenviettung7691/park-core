@@ -8,7 +8,7 @@ import {
 import { testGamepad } from './test/gamepad';
 import type { AttemptSummary, SensorSnapshot, VehicleTelemetry } from './contracts';
 import type { AppObservation } from './app-observation';
-import type { AssetLoadProgress, SceneAssets } from './runtime-types';
+import type { AssetLoadProgress, SceneAssets, ScreenAction } from './runtime-types';
 import { collidersForEnvironment } from './world/colliders';
 import { profiles } from './vehicle/profiles';
 import { buildPrototypeScene } from './render/prototype';
@@ -18,6 +18,19 @@ import { createOnboarding } from './storage/onboarding';
 import type {
   AttemptHistorySnapshot, AttemptHistoryStore, PersistenceRecord,
 } from './runtime-types';
+
+// The app exposes no dispatch handle; capture the action sink it hands to the HUD.
+const dispatched = vi.hoisted(() => ({ onAction: undefined as ((action: unknown) => void) | undefined }));
+vi.mock('./ui/hud', async (importActual) => {
+  const actual = await importActual<typeof import('./ui/hud')>();
+  return {
+    ...actual,
+    mountHud: (root: HTMLElement, onAction: (action: ScreenAction) => void) => {
+      dispatched.onAction = onAction as (action: unknown) => void;
+      return actual.mountHud(root, onAction);
+    },
+  };
+});
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -96,6 +109,11 @@ function fixture() {
     async openPreview() {
       this.click('Lái tự do');
       await this.flush();
+    },
+    /** Driving holds pointer lock, so the menu button lives in the pause panel: pause, then leave. */
+    leaveRunning() {
+      this.events.onPaused('focus');
+      this.click('Quay lại menu');
     },
     click(text: string) {
       const button = [...root.querySelectorAll('button')].find((node) => node.textContent === text);
@@ -399,7 +417,7 @@ describe('menu lesson preview', () => {
     card(4).click();
     f.click(messages.freeDrive);
     await f.flush();
-    f.click(messages.closePreview);
+    f.leaveRunning();
     expect(card(4).getAttribute('aria-pressed')).toBe('false');
     expect(card(2).getAttribute('aria-pressed')).toBe('true');
     app.dispose();
@@ -886,7 +904,7 @@ it('loads the selected vehicle and Garage before creating a preview and releases
   );
   expect(f.prototypes[0]).toMatchObject({ environmentId: 'garage', vehicleId: 'sedan' });
   expect((f.prototypes[0] as { sceneAssets: SceneAssets }).sceneAssets).toBe(assets);
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(dispose).toHaveBeenCalledTimes(1);
   app.dispose();
 });
@@ -994,7 +1012,7 @@ it('ten open/close cycles keep at most one canvas and release all previews', asy
     expect(f.live).toBe(1);
     expect(f.root.textContent).toContain('Lái tự do · Không tính tiến độ bài học');
     previous = canvas;
-    f.click('Quay lại menu');
+    f.leaveRunning();
     expect(f.live).toBe(0);
     expect(f.root.querySelector('canvas')).toBeNull();
   }
@@ -1013,7 +1031,7 @@ it('keeps the selected vehicle when leaving the preview', async () => {
   select.dispatchEvent(new Event('change'));
   await f.openPreview();
   expect(f.prototypes[0]).toMatchObject({ vehicleId: 'cuv' });
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(f.root.querySelector<HTMLSelectElement>('#vehicle')?.value).toBe('cuv');
   app.dispose();
 });
@@ -1054,7 +1072,7 @@ it('preserves audio-unavailable notice and renders real sensor readings from the
   f.events.onSensors(sensors);
   expect(f.root.querySelector<HTMLElement>('#proximity-front')?.hidden).toBe(false);
   expect(f.root.querySelector('#proximity-front')?.textContent).toContain('0,55');
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(f.root.querySelector<HTMLElement>('#proximity-front')?.hidden).toBe(true);
   app.dispose();
 });
@@ -1097,7 +1115,7 @@ it('ignores callbacks from a closed preview rather than changing the current scr
   const app = f.app();
   await f.openPreview();
   const old = f.events;
-  f.click('Quay lại menu');
+  f.leaveRunning();
   old.onFault('runtime-error', new Error('Late callback'));
   old.onPaused('focus');
   expect(f.root.querySelector('#vehicle')).not.toBeNull();
@@ -1146,6 +1164,7 @@ it('rebuilds a fresh prototype on reset and disposes the previous instance', asy
   await f.openPreview();
   const first = f.previews[0];
   const canvas = f.root.querySelector('canvas');
+  f.events.onPaused('focus');
   f.click('Đặt lại xe');
   await f.flush();
   expect(first.dispose).toHaveBeenCalledTimes(1);
@@ -1183,7 +1202,9 @@ it('cancels calibration back to paused controls and restores its trigger focus',
   f.click('Hiệu chuẩn thiết bị');
   expect(f.root.querySelector('[role="dialog"]')).not.toBeNull();
   f.click('Hủy');
-  expect(f.root.querySelector('[role="dialog"]')).toBeNull();
+  // The pause panel is itself a dialog now; only the calibration dialog has gone.
+  expect(f.root.querySelector('.calibration')).toBeNull();
+  expect(f.root.querySelector('[role="dialog"].pause-dock')).not.toBeNull();
   expect(f.root.textContent).toContain('Tiếp tục lái thử');
   expect(document.activeElement?.textContent).toBe('Hiệu chuẩn thiết bị');
   expect(f.previews[0].resume).toHaveBeenCalledTimes(1);
@@ -1220,6 +1241,146 @@ it('passes initial settings and persists HUD changes through settings only', asy
   app.dispose();
 });
 
+describe('quick-setting action', () => {
+  const hud = (f: ReturnType<typeof fixture>) => f.root.querySelector<HTMLElement>('#hud')!;
+
+  it('while running toggles, saves and applies live', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(hud(f).dataset.overhead).toBe('true');
+    expect(persistence.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ overhead: true }));
+    expect(JSON.parse(persistence.values.get('park-core.settings.v1')!).overhead).toBe(true);
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ overhead: true }),
+    );
+    app.dispose();
+  });
+
+  it('a pause panel chip toggles the setting, redraws the chip and keeps its focus', async () => {
+    const f = fixture();
+    const app = f.app();
+    await f.openPreview();
+    f.events.onPaused('focus');
+    const chip = () => f.root.querySelector<HTMLButtonElement>('.pause-dock [data-quick-setting="overhead"]')!;
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    chip().focus();
+    chip().click();
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(chip());
+    expect(hud(f).dataset.overhead).toBe('true');
+    app.dispose();
+  });
+
+  it('while paused toggles, saves and applies live', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+    f.events.onPaused('focus');
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(hud(f).dataset.overhead).toBe('true');
+    expect(JSON.parse(persistence.values.get('park-core.settings.v1')!).overhead).toBe(true);
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ overhead: true }),
+    );
+    app.dispose();
+  });
+
+  it('still applies and reports the session-only notice when the save fails', async () => {
+    const f = fixture();
+    const persistence = appPersistence({}, true);
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'mute' });
+
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ muted: true }),
+    );
+    expect(f.root.querySelector('#status-message')?.textContent).toContain('chỉ lưu trong phiên này');
+    app.dispose();
+  });
+
+  it('is ignored while a calibration dialog is open', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    const app = f.app({ createPersistence: () => persistence.store, getGamepads: () => [testGamepad()] });
+    await f.openPreview();
+    f.events.onPaused('user');
+    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
+    source.value = 'gamepad'; source.dispatchEvent(new Event('change'));
+    const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
+    device.value = '0'; device.dispatchEvent(new Event('change'));
+    f.click('Hiệu chuẩn thiết bị');
+    expect(f.root.querySelector('[role="dialog"]')).not.toBeNull();
+    persistence.saveSettings.mockClear();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(persistence.saveSettings).not.toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('KeyO on the focused canvas toggles the overhead view, and stops once the canvas is gone', async () => {
+    const f = fixture();
+    const app = f.app();
+    await f.openPreview();
+    const canvas = f.root.querySelector<HTMLCanvasElement>('#simulation')!;
+    const hudEl = hud(f);
+    canvas.focus();
+
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', bubbles: true, cancelable: true }));
+    expect(hudEl.dataset.overhead).toBe('true');
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', bubbles: true, cancelable: true }));
+    expect(hudEl.dataset.overhead).toBe('false');
+
+    app.dispose();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', bubbles: true, cancelable: true }));
+    expect(hudEl.dataset.overhead).toBe('false');
+  });
+
+  it('is ignored while a resume waits for pointer lock, so the focused canvas keeps focus', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+    f.events.onPaused('user');
+    let resolveLock!: (locked: boolean) => void;
+    f.setLockRequest(() => new Promise((resolve) => { resolveLock = resolve; }));
+    f.click('Tiếp tục lái thử');
+    const canvas = f.root.querySelector<HTMLCanvasElement>('#simulation')!;
+    expect(document.activeElement).toBe(canvas);
+    persistence.saveSettings.mockClear();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(persistence.saveSettings).not.toHaveBeenCalled();
+    expect(hud(f).dataset.overhead).not.toBe('true');
+    expect(document.activeElement).toBe(canvas);
+    resolveLock(true);
+    await f.flush();
+    app.dispose();
+  });
+
+  it('is ignored when no preview is open', () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+    expect(persistence.saveSettings).not.toHaveBeenCalled();
+    app.dispose();
+  });
+});
+
 it('preserves the selected input source when later HUD settings change', async () => {
   const f = fixture();
   const app = f.app();
@@ -1251,17 +1412,21 @@ it('keeps the preview paused and displays a Vietnamese notice when pointer lock 
   app.dispose();
 });
 
-it('keeps native Reset connected when keyboard focus loss pauses before its click', async () => {
+it('tones the status pill rose for a contact stop and clears the tone on reset', async () => {
   const f = fixture();
   const app = f.app();
   await f.openPreview();
-  const reset = [...f.root.querySelectorAll('button')].find((button) => button.textContent === 'Đặt lại xe')!;
-  reset.focus();
+  const status = f.root.querySelector<HTMLElement>('#status-message')!;
   f.events.onPaused('focus');
-  expect(reset.isConnected).toBe(true);
-  reset.click();
+  expect(status.textContent).toBe(messages.pausedNotice);
+  expect(status.dataset.tone).toBeUndefined();
+  f.events.onPaused('contact');
+  expect(status.textContent).toBe(messages.contactStop);
+  expect(status.dataset.tone).toBe('danger');
+  expect(f.root.querySelector('[role="alertdialog"].pause-dock')).not.toBeNull();
+  f.click(messages.resetPreview);
   await f.flush();
-  expect(f.factory).toHaveBeenCalledTimes(2);
+  expect(status.dataset.tone).toBeUndefined();
   app.dispose();
 });
 
@@ -1306,7 +1471,7 @@ it('relays the active actor count for the current preview only', async () => {
   f.events.onActors!(1);
   expect(seen.at(-1)).toMatchObject({ kind: 'actors', active: 1 });
   const old = f.events;
-  f.click('Quay lại menu');
+  f.leaveRunning();
   const count = seen.length;
   old.onActors!(0);
   expect(seen).toHaveLength(count);
@@ -1318,7 +1483,7 @@ it('observes sandbox with null stage and fresh generation per preview', async ()
   const seen: AppObservation[] = [];
   const app = f.app({ onObservation: (event) => seen.push(event) });
   await f.openPreview();
-  f.click('Quay lại menu');
+  f.leaveRunning();
   await f.openPreview();
   const sessions = seen.filter((event) => event.kind === 'session');
   expect(sessions).toHaveLength(2);
@@ -1378,6 +1543,21 @@ it('turns observer failures into the standard runtime fault', async () => {
   app.dispose();
 });
 
+it('error screen does not repeat the error in #status-message', async () => {
+  const f = fixture();
+  const app = f.app({
+    onObservation: (event) => { if (event.kind === 'lesson') throw new Error('observer'); },
+  });
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  const alert = f.root.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBeTruthy();
+  expect(f.root.querySelector('#status-message')?.textContent).toBe('');
+  app.dispose();
+});
+
 it('saves mirror adjustments per vehicle and applies them to the next preview', async () => {
   const f = fixture();
   const app = f.app();
@@ -1391,12 +1571,12 @@ it('saves mirror adjustments per vehicle and applies them to the next preview', 
   const saved = JSON.parse(localStorage.getItem('park-core.settings.v1')!);
   expect(saved.mirrorAdjustments.sedan.left.yawDeg).toBeCloseTo(-4, 9);
   expect(saved.mirrorAdjustments.cuv).toBeUndefined();
-  f.click('Quay lại menu');
+  f.leaveRunning();
   await f.openPreview();
   const applied = vi.mocked(f.previews[1]!.setMirrorOffsets).mock.lastCall![0];
   expect(applied.left.yawRad).toBeCloseTo(-4 * Math.PI / 180, 9);
 
-  f.click('Quay lại menu');
+  f.leaveRunning();
   const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
   select.value = 'cuv';
   select.dispatchEvent(new Event('change'));
@@ -1475,7 +1655,7 @@ it('resets the selected vehicle mirrors from the main menu settings', async () =
     rear: { yawRad: 0, pitchRad: 0 }, left: { yawRad: -0.1, pitchRad: 0 },
     right: { yawRad: 0, pitchRad: 0 },
   });
-  f.click('Quay lại menu');
+  f.leaveRunning();
   f.click('Cài đặt');
   f.root.querySelector<HTMLButtonElement>('#reset-mirrors')!.click();
   const saved = JSON.parse(localStorage.getItem('park-core.settings.v1')!);
@@ -1589,13 +1769,13 @@ it('saves the driver seat per vehicle and applies it to the next preview', async
   expect(saved.seatPositions).toEqual({ sedan: { foreAftCm: 6, heightCm: 2 } });
 
   f.click('Quay lại');
-  f.click('Quay lại menu');
+  f.leaveRunning();
   await f.openPreview();
   expect(vi.mocked(f.previews[1]!.setSeatOffset).mock.lastCall![0]).toEqual({
     foreAftM: 0.06, heightM: 0.02,
   });
 
-  f.click('Quay lại menu');
+  f.leaveRunning();
   const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
   select.value = 'cuv';
   select.dispatchEvent(new Event('change'));
@@ -1663,7 +1843,7 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
   old.onObservationPrompt!({
     moment: 'reverse', side: null, required: ['mirror-rear'], done: [],
   });
-  f.click('Quay lại menu');
+  f.leaveRunning();
   expect(checklist().hidden).toBe(true);
   old.onObservationPrompt!({
     moment: 'reverse', side: null, required: ['mirror-rear'], done: [],

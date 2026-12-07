@@ -33,7 +33,7 @@ test('visual lesson goal remains a briefing until the learner explicitly starts'
   await expect(page.locator('#simulation')).toBeFocused();
   await expect(page.locator('#simulation')).toHaveAccessibleName(vi.stage1);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: vi.resumePreview, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: vi.resumeLesson, exact: true })).toBeVisible();
 });
 
 test('pause help and settings contain focus and never resume driving on close', { tag: '@smoke' }, async ({ page }) => {
@@ -161,9 +161,11 @@ for (const [width, height] of [[2560, 1440], [1440, 900], [1280, 720], [390, 844
       await closeSettings(page);
       await page.getByRole('button', { name: vi.help, exact: true }).click();
       await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toHaveCount(0);
+      // Help has closed; the docked pause panel is the one dialog left.
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await expect(page.getByRole('dialog')).toHaveAttribute('aria-labelledby', 'pause-dock-title');
       await expect(page.locator('#simulation')).toHaveCount(1);
-      const resume = page.getByRole('button', { name: vi.resumePreview, exact: true });
+      const resume = page.getByRole('button', { name: vi.resumeLesson, exact: true });
       await resume.click();
       await expect(page.locator('#simulation')).toBeFocused();
     }

@@ -525,6 +525,32 @@ test('keeps graphics settings read-only from a paused free-drive preview', async
   await expect(resume).toBeVisible();
 });
 
+test('quick-setting key O and the pause chip toggle Cam 360° and persist it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await open(page);
+  await waitForPointerLock(page);
+  const hud = page.locator('#hud');
+  const savedOverhead = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('park-core.settings.v1') ?? '{}').overhead as boolean | undefined);
+  await expect(hud).toHaveAttribute('data-overhead', 'false');
+
+  await page.keyboard.press('o');
+  await expect(hud).toHaveAttribute('data-overhead', 'true');
+  await expect.poll(savedOverhead).toBe(true);
+
+  await page.keyboard.press('Escape');
+  const chip = page.locator('.pause-dock [data-quick-setting="overhead"]');
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  await expect(chip).toBeFocused();
+  await expect(hud).toHaveAttribute('data-overhead', 'false');
+  await expect.poll(savedOverhead).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('renders camera modes, bounded look, resized overhead, trajectory and mirror updates', async ({ browser, page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];

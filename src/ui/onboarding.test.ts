@@ -163,6 +163,17 @@ it('controller banner reflects calibration', () => {
   expect(document.querySelector('[data-controller-status]')).toBeNull();
 });
 
+it('gamepad step shows a short keycapped summary with Escape and the quick keys', () => {
+  mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
+  const list = document.querySelector('.control-row--text .controls-guide-list')!;
+  const caps = [...list.querySelectorAll('kbd')].map((node) => node.textContent);
+  for (const key of ['D-pad', 'nút 0', 'Space', 'Q / E', 'F', 'M', 'C', 'O', 'T', 'N', 'Escape']) {
+    expect(caps).toContain(key);
+  }
+  expect(caps).not.toContain('P');
+  expect(list.textContent).toContain(messages.help);
+});
+
 it('keyboard step teaches the real extras', () => {
   mount(1);
   expect(document.body.textContent).toContain(messages.keyboardExtra);
@@ -183,6 +194,21 @@ it('ready step keeps the experimental notice', () => {
   mount(2);
   expect(document.body.textContent).toContain(messages.menuNotice);
   expect(document.body.textContent).toContain(messages.tutorialNoticeTitle);
+});
+
+it('keeps Tab inside the dialog and Escape still does nothing', () => {
+  const action = vi.fn();
+  mountOnboarding(document.body, { kind: 'onboarding', step: 1, origin: 'menu' }, context, undefined, action);
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+  const first = focusable[0]!; const last = focusable[focusable.length - 1]!;
+  last.focus();
+  last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  expect(document.activeElement).toBe(first);
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+  expect(document.activeElement).toBe(last);
+  first.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+  expect(action).not.toHaveBeenCalled();
 });
 
 it('focuses the primary action on mount', () => {

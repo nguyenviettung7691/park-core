@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { vi } from '../messages';
-import { createParkingIllustration } from './illustrations';
+import { createLessonIllustration } from './lesson-illustrations';
 import {
   createGamepadIllustration, createGoalIllustration, createKeyboardIllustration, createReadyIllustration,
 } from './onboarding-illustrations';
@@ -26,12 +26,30 @@ it('keyboard map uses the real bindings', () => {
   expect(svg.textContent).not.toMatch(/Camera|Góc nhìn/);
 });
 
+it('gear gate is a comb: four notches in one column left of a single channel', () => {
+  const svg = createKeyboardIllustration();
+  const gate = svg.querySelector('[data-gate]')!;
+  const notches = [...gate.querySelectorAll('circle[data-notch]')];
+  expect(notches.map((node) => node.getAttribute('data-notch'))).toEqual(['P', 'R', 'N', 'D']);
+  const xs = new Set(notches.map((node) => node.getAttribute('cx')));
+  expect(xs.size).toBe(1);
+  const ys = notches.map((node) => Number(node.getAttribute('cy')));
+  expect(ys).toEqual([...ys].sort((a, b) => a - b));
+  const channel = gate.querySelector('[data-channel]')!;
+  expect(Number(channel.getAttribute('x1'))).toBe(Number(channel.getAttribute('x2')));
+  expect(Number(channel.getAttribute('x1'))).toBeGreaterThan(Number([...xs][0]));
+  expect(gate.querySelectorAll('[data-stub]')).toHaveLength(4);
+});
+
 it('gamepad map uses the real bindings', () => {
   const svg = createGamepadIllustration();
   expect(svg.getAttribute('aria-label')).toBe(vi.tutorialGamepadStage);
   for (const text of ['D-pad', 'Phanh tay', 'Xi-nhan', 'Xác nhận']) expect(svg.textContent).toContain(text);
-  const gears = [...svg.querySelectorAll('text')].map((node) => node.textContent);
-  for (const gear of ['P', 'R', 'N', 'D']) expect(gears).toContain(gear);
+  const labels = [...svg.querySelectorAll('text')].map((node) => node.textContent);
+  // The keyboard fallback is the arrow keys; P/R/N/D keycaps would teach wrong keys (N mutes, D steers).
+  for (const arrow of ['←', '↑', '↓', '→']) expect(labels).toContain(arrow);
+  for (const letter of ['P', 'N']) expect(labels).not.toContain(letter);
+  expect(svg.textContent).toContain('[ESC] Tạm dừng');
   expect(svg.textContent).not.toMatch(/Camera|Góc nhìn/);
 });
 
@@ -44,7 +62,7 @@ it('ready diagram promises no timer', () => {
 
 it('ids do not collide with each other or the lesson illustration', () => {
   document.body.append(createGoalIllustration(), createKeyboardIllustration(), createGamepadIllustration(),
-    createReadyIllustration(), createParkingIllustration(1));
+    createReadyIllustration(), createLessonIllustration(1, 'sedan'));
   const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
 });

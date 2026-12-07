@@ -1,15 +1,15 @@
-import type { AppState, AttemptSummary, FailureReason, InputSource } from '../contracts';
+import type { AppState, InputSource } from '../contracts';
 import { vi } from '../messages';
 import type {
   PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
-import { failureText, historyStatusText, summaryRows } from './attempt-summary';
 import { scenarios } from '../lessons/scenarios';
-import { createParkingIllustration } from './illustrations';
 import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
 import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './session-prepare';
+import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, renderRecapPopup, type PauseVariant } from './session-popups';
+import { renderControlsFor } from './controls-guide';
 import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
 import type { MountedViewSettings } from './view-settings';
@@ -29,16 +29,6 @@ export interface InputSetup {
   /** Which controller the gamepad controls guide draws. */
   readonly guideKind?: 'gamepad' | 'wheel';
 }
-
-const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
-  collision: 'practiceCollision',
-  'curb-contact': 'practiceCurbContact',
-  'out-of-bounds': 'practiceOutOfBounds',
-  tipped: 'practiceTipped',
-  'speed-envelope': 'practiceSpeedEnvelope',
-  'wheel-stop-mounted': 'practiceWheelStopMounted',
-  'missed-observation': 'practiceMissedObservation',
-};
 
 export function mountScreen(
   root: HTMLElement,
@@ -104,43 +94,6 @@ export function mountScreen(
         }
       }
     }
-  }
-
-  function renderSummary(summary: AttemptSummary) {
-    const outcome = text('p', summary.outcome === 'success' ? vi.recapSuccess
-      : summary.failureReason ? failureText(summary) : vi.outcomeFail);
-    outcome.dataset.recapOutcome = summary.outcome;
-    outcome.className = 'lead';
-    if (summary.failureReason) {
-      const tip = document.createElement('aside');
-      tip.dataset.practiceTip = '';
-      tip.className = 'practice-tip';
-      text('h2', vi.practiceLabel, tip);
-      text('p', vi[PRACTICE_MESSAGES[summary.failureReason]], tip);
-      screen.append(tip);
-    }
-    const details = document.createElement('details');
-    const heading = document.createElement('summary');
-    heading.textContent = vi.metricDetails;
-    let list = document.createElement('dl');
-    details.append(heading, list);
-    for (const row of summaryRows(summary)) {
-      if (typeof row === 'string') {
-        const sectionHeading = document.createElement('h3');
-        sectionHeading.textContent = row;
-        details.append(sectionHeading);
-        list = document.createElement('dl');
-        details.append(list);
-        continue;
-      }
-      const [label, value] = row;
-      const term = document.createElement('dt');
-      term.textContent = label;
-      const description = document.createElement('dd');
-      description.textContent = value;
-      list.append(term, description);
-    }
-    screen.append(details);
   }
 
   function inputControls(parent: HTMLElement = screen) {
@@ -232,6 +185,27 @@ export function mountScreen(
     }
   }
 
+  function pausePanel(variant: PauseVariant) {
+    const contact = variant.kind === 'drive' && variant.contact;
+    screen.classList.add('pause-dock');
+    screen.setAttribute('role', contact ? 'alertdialog' : 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    screen.setAttribute('aria-labelledby', PAUSE_TITLE_ID);
+    if (contact) screen.setAttribute('aria-describedby', PAUSE_ALERT_ID);
+    renderPausePanel(screen, variant, {
+      onAction,
+      signal: listeners.signal,
+      settings: getSettings(),
+      inputControls,
+      controlsHelp: (parent) => parent.append(
+        renderControlsFor(input?.source ?? context.settings.inputSource, input?.guideKind),
+      ),
+      resumeDisabled: input ? !input.ready : false,
+    });
+    // Escape cannot re-acquire pointer lock, so it does nothing while paused.
+    trapFocus(screen, () => {}, listeners.signal);
+  }
+
   if (view?.overlay) {
     const overlay = view.overlay;
     screen.dataset.screen = overlay.kind;
@@ -299,28 +273,11 @@ export function mountScreen(
     || state.kind === 'history-detail') {
     renderHistoryPopup(screen, state, { onAction, signal: listeners.signal });
   } else if (state.kind === 'success' || state.kind === 'fail') {
-    screen.classList.add('recap');
-    text('h1', state.kind === 'success' ? vi.successTitle : vi.failTitle);
-    text('p', `${vi[`stage${state.summary.stageId}`]} · ${vi[state.summary.vehicleId]}`).className = 'eyebrow';
-    if (state.kind === 'success') screen.append(createParkingIllustration(state.summary.stageId));
-    const result = text('p', state.historyStatus === 'saving'
-      ? vi.historyLoading : historyStatusText(state.historyStatus));
-    result.setAttribute('role', 'status');
-    renderSummary(state.summary);
-    if (state.kind === 'success') {
-      button(vi.continue, () => onAction({ type: 'continue' })).className = 'primary-action';
-      button(vi.retryLesson, () => onAction({ type: 'retry' }));
-    } else button(vi.retryLesson, () => onAction({ type: 'retry' })).className = 'primary-action';
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+    screen.setAttribute('role', state.kind === 'fail' ? 'alertdialog' : 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    renderRecapPopup(screen, state, { onAction, signal: listeners.signal });
   } else if (state.kind === 'paused') {
-    text('h1', vi.pausedNotice);
-    button(vi.resumePreview, () => onAction({ type: 'resume' }));
-    button(vi.settingsTitle, () => onAction({ type: 'open-settings', tab: 'view' }));
-    button(vi.help, () => onAction({ type: 'open-help' }));
-    inputControls();
-    text('p', vi.controlsHelp);
-    button(vi.retryLesson, () => onAction({ type: 'retry' }));
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+    pausePanel({ kind: 'lesson', stageId: state.lesson.stageId });
   } else if (state.kind === 'playing') {
     const step = scenarios[state.lesson.stageId].steps[state.lesson.stepIndex];
     const instruction = step?.instructionKey;
@@ -338,30 +295,15 @@ export function mountScreen(
     screen.setAttribute('aria-modal', 'true');
     screen.setAttribute('aria-label', vi.appTitle);
     renderErrorPopup(screen, state.messageKey, state.retryable, { onAction, signal: listeners.signal });
+  } else if (state.kind === 'menu' && preview === 'paused') {
+    pausePanel({
+      kind: 'drive', vehicleId: context.selectedVehicleId, contact: view?.pauseReason === 'contact',
+    });
   } else if (state.kind === 'menu' && preview !== 'closed') {
-    const controls = document.createElement('div');
-    controls.className = 'preview-controls';
     const badge = text('h1', vi.previewBadge);
     if (preview === 'running') badge.className = 'preview-badge';
     text('p', context.selectedVehicleId === 'sedan' ? vi.sedan : vi.cuv);
-    text('p', preview === 'paused' ? vi.pausedNotice : vi.previewNotice);
-    if (preview === 'paused') {
-      if (view?.pauseReason === 'contact') text('p', vi.contactStop);
-      else {
-        const resume = button(vi.resumePreview, () => onAction({ type: 'resume' }));
-        controls.append(resume);
-        resume.disabled = input ? !input.ready : false;
-        inputControls();
-        text('p', vi.controlsHelp);
-      }
-    }
-    screen.append(controls);
-    if (preview === 'paused') {
-      button(vi.settingsTitle, () => onAction({ type: 'open-settings', tab: 'view' }));
-      button(vi.help, () => onAction({ type: 'open-help' }));
-      button(vi.resetPreview, () => onAction({ type: 'reset-preview' }));
-      button(vi.closePreview, () => onAction({ type: 'menu' }));
-    }
+    text('p', vi.previewNotice);
   } else if (state.kind === 'menu') {
     renderMainMenu(screen, context, {
       onAction, input, signal: listeners.signal, button, inputControls, persistenceNotices,
@@ -369,8 +311,9 @@ export function mountScreen(
   }
   root.append(screen);
   if (preview !== 'running') {
-    // Pending reset confirm, else the active settings tab, else the menu spotlight,
-    // else the first enabled, visible button (never the popup's header close).
+    // Pending reset confirm, else the active settings tab, else the menu spotlight, else the
+    // pause panel's primary action, else the first enabled, visible button (never the popup's
+    // header close).
     const target = (context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
       : null)
@@ -379,7 +322,8 @@ export function mountScreen(
       ?? screen.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
       ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
-      ));
+      ))
+      ?? screen.querySelector<HTMLButtonElement>('.pause-dock__actions .primary-action:not(:disabled)');
     (target ?? screen.querySelector<HTMLButtonElement>(
       'button:not(:disabled):not([hidden]):not(.popup-close)'))?.focus();
   }

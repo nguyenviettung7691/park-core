@@ -44,4 +44,12 @@ describe('benchmark stylesheets', () => {
     expect(rule![1]).toMatch(/box-shadow:\s*none/);
     expect(rule![1]).not.toMatch(/backdrop-filter/);
   });
+
+  it('embedded status card stays in flow instead of covering the form', () => {
+    const css = read('style.css');
+    const rule = css.match(/\.bm-root\[data-embedded='true'\]\s+\.bm-bar\s*\{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/position:\s*(sticky|static)/);
+    expect(css.match(/\.bm-bar\s*\{([^}]*)\}/)![1]).toMatch(/position:\s*fixed/);
+  });
 });

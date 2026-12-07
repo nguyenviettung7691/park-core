@@ -1,0 +1,119 @@
+import { vi } from '../messages';
+import type { SettingsSaveV1 } from '../runtime-types';
+
+export type QuickSetting = 'camera' | 'overhead' | 'trajectory' | 'mute';
+
+/** Flips one in-session quick setting; every other field is left untouched. */
+export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetting): SettingsSaveV1 {
+  switch (setting) {
+    case 'camera':
+      return { ...settings, cameraMode: settings.cameraMode === 'driver' ? 'chase' : 'driver' };
+    case 'overhead':
+      return { ...settings, overhead: !settings.overhead };
+    case 'trajectory':
+      return { ...settings, trajectory: !settings.trajectory };
+    case 'mute':
+      return { ...settings, muted: !settings.muted };
+  }
+}
+
+const QUICK_SETTING_KEYS: Readonly<Record<string, QuickSetting>> = {
+  KeyC: 'camera', KeyO: 'overhead', KeyT: 'trajectory', KeyN: 'mute',
+};
+
+/** C/O/T/N toggle a quick setting while `target` is the focused element. Never repeats. */
+export function bindQuickSettingKeys(
+  target: HTMLElement, onToggle: (setting: QuickSetting) => void, signal: AbortSignal,
+): void {
+  target.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // Focus in an input/select/textarea/contenteditable means the target is not active.
+    if (target.ownerDocument.activeElement !== target) return;
+    const setting = QUICK_SETTING_KEYS[event.code];
+    if (setting === undefined) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    onToggle(setting);
+  }, { signal });
+}
+
+export interface QuickSettingsStrip {
+  readonly element: HTMLElement;
+  update(settings: SettingsSaveV1): void;
+}
+
+const CHIPS: ReadonlyArray<{ setting: QuickSetting; key: string }> = [
+  { setting: 'camera', key: 'C' },
+  { setting: 'overhead', key: 'O' },
+  { setting: 'trajectory', key: 'T' },
+  { setting: 'mute', key: 'N' },
+];
+
+function chipLabel(setting: QuickSetting, settings: SettingsSaveV1): string {
+  switch (setting) {
+    case 'camera':
+      return `${vi.viewTab}: ${settings.cameraMode === 'driver' ? vi.driverCamera : vi.chaseCamera}`;
+    case 'overhead': return vi.quickOverhead;
+    case 'trajectory': return vi.aidTrajectory;
+    case 'mute': return vi.audioTab;
+  }
+}
+
+/** Camera has no on/off state, so it is never "pressed"; mute reads as on while sound is on. */
+function chipOn(setting: QuickSetting, settings: SettingsSaveV1): boolean | null {
+  switch (setting) {
+    case 'camera': return null;
+    case 'overhead': return settings.overhead;
+    case 'trajectory': return settings.trajectory;
+    case 'mute': return !settings.muted;
+  }
+}
+
+/** Chip strip for the C/O/T/N quick settings. Non-interactive (HUD) chips only show state. */
+export function renderQuickSettings(
+  settings: SettingsSaveV1,
+  options: { interactive: boolean; onToggle?: (setting: QuickSetting) => void; signal: AbortSignal },
+): QuickSettingsStrip {
+  const element = document.createElement('div');
+  element.className = 'quick-settings';
+  element.setAttribute('role', 'group');
+  element.setAttribute('aria-label', vi.quickSettings);
+  if (!options.interactive) element.setAttribute('aria-hidden', 'true');
+
+  const tag = document.createElement('span');
+  tag.className = 'quick-settings__tag';
+  tag.textContent = vi.quickSettings;
+  element.append(tag);
+
+  const refreshers = CHIPS.map(({ setting, key }) => {
+    const chip = document.createElement(options.interactive ? 'button' : 'span');
+    chip.className = 'quick-chip';
+    chip.dataset.quickSetting = setting;
+    const label = document.createElement('span');
+    label.className = 'quick-chip__label';
+    const keycap = document.createElement('kbd');
+    keycap.className = 'keycap';
+    keycap.textContent = key;
+    chip.append(label, keycap);
+    if (chip instanceof HTMLButtonElement) {
+      chip.type = 'button';
+      chip.addEventListener('click', () => options.onToggle?.(setting), { signal: options.signal });
+    }
+    element.append(chip);
+    return (next: SettingsSaveV1): void => {
+      const text = chipLabel(setting, next);
+      const on = chipOn(setting, next);
+      label.textContent = text;
+      if (options.interactive) {
+        chip.setAttribute('aria-label', text);
+        if (on !== null) chip.setAttribute('aria-pressed', String(on));
+      } else {
+        chip.dataset.active = String(on === true);
+      }
+    };
+  });
+
+  const update = (next: SettingsSaveV1): void => refreshers.forEach((refresh) => refresh(next));
+  update(settings);
+  return { element, update };
+}

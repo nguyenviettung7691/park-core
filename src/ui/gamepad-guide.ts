@@ -5,8 +5,8 @@ import { createControllerIllustration } from './controller-illustrations';
 
 /* Gamepad / wheel controls guide (UI batch 04, #41). */
 
-// Longest first so `P / R / N / D` wins over the `R / D` inside it.
-const GAMEPAD_TOKENS = /P \/ R \/ N \/ D|R \/ D|Q \/ E|D-pad|nút 0|Space|(?<![\p{L}\p{N}])F(?![\p{L}\p{N}])/gu;
+// Single letters only when standalone, so letters inside Vietnamese words stay text.
+const GAMEPAD_TOKENS = /R \/ D|Q \/ E|D-pad|nút 0|Space|Escape|(?<![\p{L}\p{N}])[FMCOTN](?![\p{L}\p{N}])/gu;
 
 export type GuideKind = 'gamepad' | 'wheel';
 
@@ -18,6 +18,11 @@ export function guideKindFor(
   return calibration?.throttle.kind === 'axis' ? 'wheel' : 'gamepad';
 }
 
+/** Gamepad controls copy as a keycapped list: the full guide, or onboarding's short summary. */
+export function renderGamepadControls(text: string = vi.gamepadControls): HTMLUListElement {
+  return renderTokenList(text, GAMEPAD_TOKENS);
+}
+
 export function renderGamepadGuide(kind: GuideKind): HTMLDivElement {
   const root = document.createElement('div');
   root.className = 'gamepad-guide';
@@ -26,6 +31,6 @@ export function renderGamepadGuide(kind: GuideKind): HTMLDivElement {
   const caption = document.createElement('figcaption');
   caption.textContent = vi.gamepadGuideCaption;
   figure.append(caption);
-  root.append(figure, renderTokenList(vi.gamepadControls, GAMEPAD_TOKENS));
+  root.append(figure, renderGamepadControls());
   return root;
 }

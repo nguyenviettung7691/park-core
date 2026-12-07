@@ -26,6 +26,14 @@
   box-shadow: var(--shadow-popup);
 }
 
+.bm-root[data-embedded='true'] .bm-bar {
+  position: sticky;
+  top: 0;
+  left: auto;
+  right: auto;
+  max-width: none;
+}
+
 .bm-dot {
   flex: 0 0 auto;
   width: 10px;

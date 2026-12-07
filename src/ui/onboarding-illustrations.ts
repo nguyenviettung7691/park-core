@@ -3,7 +3,7 @@ import { vi } from '../messages';
 /*
  * Onboarding step illustrations (UI batch 01, #35), ported from the owner's
  * prototype with the project's real controls. Ids carry an `ob-` prefix so they
- * never collide with createParkingIllustration in the same document.
+ * never collide with the lesson illustrations in the same document.
  */
 
 const SANS = 'Inter, system-ui, sans-serif';
@@ -25,13 +25,12 @@ const LABELS = {
   indicators: 'Xi-nhan',
   acknowledge: 'Xác nhận',
   mirrors: 'Gương',
-  gears: 'Số',
   wheelCard: 'VÔ LĂNG · D-PAD & NÚT SỐ',
   dpadShift: 'D-pad: Gạt số',
   zeroBrake: 'Nút 0: Phanh tay',
   pedals: 'CỤM BÀN ĐẠP',
-  screenGears: 'THANH SỐ MÀN HÌNH',
-  screenGearsHint: 'Chạm trực tiếp tới mọi số:',
+  arrowGears: 'DỰ PHÒNG: PHÍM MŨI TÊN',
+  arrowGearsHint: 'Giữ phanh, gạt tới mọi số:',
   wheelKeys: 'PHÍM BÀN PHÍM VẪN DÙNG ĐƯỢC KHI CHỌN KHUNG LÁI',
   startDriving: vi.startDriving,
 } as const;
@@ -160,21 +159,31 @@ function chip(x: number, width: number, keyLabel: string, keyWidth: number, capt
     </g>`;
 }
 
+/*
+ * The real gate (src/vehicle/shifter.ts): four notches P, R, N, D stacked on the
+ * left, each joined by a short stub to ONE vertical channel on the right.
+ * → leaves a notch, ↑/↓ move along the channel, ← seats. The animated route is P → D.
+ */
 function gateTrack(): string {
-  const path = 'M24 22 H44 V50 H32 V78 H44 V106 H24';
+  const notchX = 20;
+  const channelX = 52;
+  const rows = [22, 50, 78, 106];
+  const route = `M${notchX} ${rows[0]} H${channelX} V${rows[3]} H${notchX}`;
+  const notch = (gear: string, y: number, fill: string, stroke: string, color: string) => `
+      <circle data-notch="${gear}" cx="${notchX}" cy="${y}" r="9" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+      ${text(notchX, y + 4, gear, mono(10.5, color, 700, 'middle'))}`;
   return `
-    <g transform="translate(152 34)">
+    <g transform="translate(152 34)" data-gate="">
       <rect width="72" height="130" rx="12" fill="#0b0914" stroke="#8b5cf6" stroke-opacity=".55" stroke-width="1.3"/>
-      <path d="${path}" stroke="#3f3463" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${path}" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3" class="anim-dash"/>
-      <circle cx="24" cy="22" r="9" fill="#2b2147" stroke="#c084fc" stroke-width="1.3"/>
-      ${text(24, 26, 'P', mono(10.5, '#fff', 700, 'middle'))}
-      <circle cx="44" cy="50" r="9" fill="#4c1d95" stroke="#f43f5e" stroke-width="1.4"/>
-      ${text(44, 54, 'R', mono(10.5, '#fda4af', 700, 'middle'))}
-      <circle cx="32" cy="78" r="8" fill="#1c172e" stroke="#6d5d99" stroke-width="1.1"/>
-      ${text(32, 81.5, 'N', mono(10, '#a1a1aa', 600, 'middle'))}
-      <circle cx="24" cy="106" r="9.5" fill="#7c3aed" stroke="#e9d5ff" stroke-width="1.5"/>
-      ${text(24, 110, 'D', mono(10.5, '#fff', 700, 'middle'))}
+      <g stroke="#3f3463" stroke-width="6" stroke-linecap="round">
+        <line data-channel="" x1="${channelX}" y1="${rows[0]}" x2="${channelX}" y2="${rows[3]}"/>
+        ${rows.map((y) => `<line data-stub="" x1="${notchX}" y1="${y}" x2="${channelX}" y2="${y}"/>`).join('')}
+      </g>
+      <path d="${route}" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3" class="anim-dash"/>
+      ${notch('P', rows[0], '#2b2147', '#c084fc', '#fff')}
+      ${notch('R', rows[1], '#4c1d95', '#f43f5e', '#fda4af')}
+      ${notch('N', rows[2], '#1c172e', '#6d5d99', '#a1a1aa')}
+      ${notch('D', rows[3], '#7c3aed', '#e9d5ff', '#fff')}
     </g>`;
 }
 
@@ -198,7 +207,7 @@ export function createKeyboardIllustration(): SVGSVGElement {
       <rect width="238" height="214" rx="14" fill="#13101f" stroke="#8b5cf6" stroke-opacity=".35"/>
       ${text(14, 22, LABELS.gateCluster, mono(10, '#a78bfa'))}
       <g transform="translate(16 46)">
-        ${arrow(34, 0, '↑', false)}${arrow(0, 34, '←', true)}${arrow(34, 34, '↓', true)}${arrow(68, 34, '→', true)}
+        ${arrow(34, 0, '↑', true)}${arrow(0, 34, '←', true)}${arrow(34, 34, '↓', true)}${arrow(68, 34, '→', true)}
         ${text(49, 82, LABELS.arrowKeys, sans(9.5, '#a1a1aa', 400, 'middle'))}
       </g>
       <path d="M120 82 H140" stroke="#a855f7" stroke-width="1.6" stroke-dasharray="3 2"/>
@@ -223,9 +232,10 @@ export function createKeyboardIllustration(): SVGSVGElement {
 export function createGamepadIllustration(): SVGSVGElement {
   const pedalLines = (x1: number, x2: number, ys: number[], color: string) =>
     ys.map((y) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-opacity=".45" stroke-width="2"/>`).join('');
-  const gearKey = (x: number, label: string, fill: string, stroke: string, color: string) => `
-    <rect x="${x}" width="36" height="38" rx="8" fill="${fill}" stroke="${stroke}"/>
-    ${text(x + 18, 24, label, mono(13, color, 700, 'middle'))}`;
+  // Arrow keycaps, not gear letters: on the keyboard N mutes and D steers right.
+  const arrowKey = (x: number, glyph: string) => `
+    <rect x="${x}" width="36" height="38" rx="8" fill="#251c3d" stroke="#a855f7" stroke-width="1.3"/>
+    ${text(x + 18, 24, glyph, mono(14, '#fff', 700, 'middle'))}`;
   const strip = (x: number, width: number, value: string, accent = false) => `
     <rect x="${x}" width="${width}" height="29" rx="7" fill="#1d1730" stroke="${accent ? '#8b5cf6' : '#fff'}" stroke-opacity="${accent ? '.4' : '.12'}"/>
     ${text(x + width / 2, 18.5, value, mono(10, accent ? '#e9d5ff' : '#d4d4d8', accent ? 600 : 500, 'middle'))}`;
@@ -272,14 +282,14 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${pedalLines(12, 42, [22, 34, 46], '#a855f7')}
         ${text(27, 70, LABELS.throttle, sans(10, '#e9d5ff', 600, 'middle'))}
       </g>
-      <rect y="132" width="190" height="102" rx="14" fill="#13101f" stroke="#fff" stroke-opacity=".09"/>
-      ${text(14, 152, LABELS.screenGears, mono(9.5, '#a78bfa'))}
-      ${text(14, 167, LABELS.screenGearsHint, sans(9.5, '#9ca3af'))}
-      <g transform="translate(14 178)">
-        ${gearKey(0, 'P', '#7c3aed', '#e9d5ff', '#fff')}
-        ${gearKey(42, 'R', '#1e1930', '#6d5d99', '#fda4af')}
-        ${gearKey(84, 'N', '#1e1930', '#6d5d99', '#d4d4d8')}
-        ${gearKey(126, 'D', '#1e1930', '#6d5d99', '#c4b5fd')}
+      <rect y="132" width="190" height="96" rx="14" fill="#13101f" stroke="#fff" stroke-opacity=".09"/>
+      ${text(14, 152, LABELS.arrowGears, mono(9.5, '#a78bfa'))}
+      ${text(14, 167, LABELS.arrowGearsHint, sans(9.5, '#9ca3af'))}
+      <g transform="translate(14 176)">
+        ${arrowKey(0, '←')}
+        ${arrowKey(42, '↑')}
+        ${arrowKey(84, '↓')}
+        ${arrowKey(126, '→')}
       </g>
     </g>
     <g transform="translate(16 246)">
@@ -289,7 +299,7 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${strip(0, 110, `[SPACE] ${LABELS.parkingBrake}`, true)}
         ${strip(118, 104, `[Q / E] ${LABELS.indicators}`)}
         ${strip(230, 96, `[F] ${LABELS.acknowledge}`)}
-        ${strip(334, 100, `[↑↓←→] ${LABELS.gears}`)}
+        ${strip(334, 100, `[ESC] ${vi.pause}`)}
       </g>
     </g>
   `);

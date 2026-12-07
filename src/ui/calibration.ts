@@ -529,6 +529,11 @@ export function mountCalibration(
     if (!captured() || (!manualMode && awaitingRelease) || baseCalibration() === null) return null;
     return lookSteps()[lookIndex] ?? null;
   }
+  /** Look steps actually bound; skipped ones are not done. */
+  function boundLookCount() {
+    return lookSteps().filter((step) =>
+      step.id === 'look-stick' ? lookStick !== null : lookButtons[step.key] !== undefined).length;
+  }
   function lookComplete() {
     return captured() && lookIndex >= lookSteps().length;
   }
@@ -692,7 +697,7 @@ export function mountCalibration(
     const lookShown = lookStep !== null || (lookComplete() && value !== null);
     lookProgress.hidden = !lookShown;
     setText(lookProgress, lookShown
-      ? `${vi.lookStepsProgress}: ${lookIndex} / ${lookSteps().length}` : '');
+      ? `${vi.lookStepsProgress}: ${boundLookCount()} / ${lookSteps().length}` : '');
     help.textContent = manualMode ? vi.calibrationHelp : vi.profileVerificationHelp;
     let tone: 'prompt' | 'waiting' | 'complete' = 'prompt';
     if (manualMode) {

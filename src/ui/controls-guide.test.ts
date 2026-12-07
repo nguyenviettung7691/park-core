@@ -18,6 +18,20 @@ describe('controls guide', () => {
     expect(caps).not.toContain('P');
   });
 
+  it('controls guide renders quick-settings keys as keycaps', () => {
+    expect(vi.controlsHelp).toContain(
+      'C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; Escape: tạm dừng.',
+    );
+    const list = renderControlsGuide(vi.controlsHelp);
+    const caps = [...list.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
+    for (const key of ['C', 'O', 'T', 'N']) {
+      expect(caps).toContain(key);
+    }
+    // Letters inside Vietnamese words are not keycapped.
+    const plain = renderControlsGuide('Ô tô: Cam; Cam 360° và Ôn.');
+    expect(plain.querySelectorAll('kbd')).toHaveLength(0);
+  });
+
   it('splits clauses into lines', () => {
     const items = renderControlsGuide(vi.controlsHelp).querySelectorAll('li');
     expect(items.length).toBeGreaterThan(8);
@@ -29,6 +43,17 @@ describe('controls guide', () => {
       expect(renderControlsGuide(text).textContent).toBe(text);
     }
   });
+});
+
+it('keyboard and gamepad guides both list Escape, mirrors and every quick-setting key', () => {
+  for (const guide of [renderControlsFor('keyboard'), renderControlsFor('gamepad')]) {
+    const caps = [...guide.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
+    for (const key of ['Escape', 'M', 'C', 'O', 'T', 'N']) expect(caps, key).toContain(key);
+  }
+});
+
+it('keyboard guide mentions mouse look', () => {
+  expect(vi.controlsHelp).toMatch(/[Cc]huột: nhìn quanh/);
 });
 
 it('source switch picks the guide', () => {

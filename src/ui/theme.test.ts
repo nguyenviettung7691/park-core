@@ -52,7 +52,7 @@ it('logo is the violet P emblem', () => {
 
 it('leaves no legacy amethyst colour literals in UI styles or illustrations', () => {
   const legacy = /#9b59b6|#d5b1e3|#50345b|#38243f|#211d25|155 89 182|#75408c|#86499f/i;
-  for (const path of ['src/style.css', 'src/ui/illustrations.ts', 'src/ui/controller-illustrations.ts']) {
+  for (const path of ['src/style.css', 'src/ui/lesson-illustrations.ts', 'src/ui/controller-illustrations.ts']) {
     expect(read(path), path).not.toMatch(legacy);
   }
 });

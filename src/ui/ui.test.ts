@@ -10,6 +10,7 @@ import type {
 import { testGamepad } from '../test/gamepad';
 import { vi as messages } from '../messages';
 import { calibrationForProfile, controllerProfiles } from '../input/profiles';
+import { scenarios } from '../lessons/scenarios';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -541,7 +542,7 @@ it('qualifies green and no-hit sensor readings and clears the note without a sna
   hud.dispose();
 });
 
-it('shows only real telemetry and sends semantic driving actions from the gamepad HUD', () => {
+it('shows only real telemetry and no clickable drive or session buttons in the HUD', () => {
   const element = root();
   const action = vi.fn();
   const hud = mountHud(element, action);
@@ -553,17 +554,44 @@ it('shows only real telemetry and sends semantic driving actions from the gamepa
     parkingBrake: false, indicator: 'left', brake: 0,
   };
   hud.update(telemetry, 'gamepad');
-  hud.setDriveControls(true);
+  hud.updateSettings(context.settings);
+  hud.setSession('running');
   expect(element.querySelector<HTMLElement>('#telemetry')?.hidden).toBe(false);
   expect(element.querySelector('#telemetry')?.textContent).toContain('3 km/h');
-  [...element.querySelectorAll('button')].find((button) => button.textContent === 'D')!.click();
-  expect(action).toHaveBeenLastCalledWith({
-    type: 'input-action', action: { type: 'request-gear', gear: 'D' },
-  });
+  // Driving holds pointer lock, so on-screen buttons could never be clicked; the pause panel has them.
+  expect(element.querySelectorAll('button')).toHaveLength(0);
+  expect(element.querySelector('#driving-controls')).toBeNull();
+  expect(action).not.toHaveBeenCalled();
   for (const id of ['lesson-strip', 'proximity-front', 'proximity-rear', 'overhead-frame']) {
     expect(element.querySelector<HTMLElement>(`#${id}`)?.hidden).toBe(true);
     expect(element.querySelector(`#${id}`)?.textContent).toBe('');
   }
+  hud.dispose();
+});
+
+it('shows separate gas and brake bars from pedal telemetry', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const base: VehicleTelemetry = {
+    simulationTimeS: 1, vehicleId: 'sedan',
+    pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
+    parkingBrake: false, indicator: 'off', brake: 0.4, throttle: 0.7,
+  };
+  hud.update(base, 'gamepad');
+  const meter = (name: string) => element.querySelector<HTMLMeterElement>(`meter[data-telemetry="${name}"]`)!;
+  expect(meter('throttle').value).toBeCloseTo(0.7);
+  expect(meter('brake').value).toBeCloseTo(0.4);
+  expect(meter('throttle').getAttribute('aria-label')).toBe(messages.throttle);
+  expect(meter('brake').getAttribute('aria-label')).toBe(messages.brake);
+  const label = (name: string) =>
+    element.querySelector<HTMLElement>(`[data-pedal="${name}"] .pedal-label`)!.dataset.label;
+  expect([label('throttle'), label('brake')]).toEqual([messages.throttle, messages.brake]);
+  hud.update({ ...base, throttle: undefined }, 'keyboard');
+  expect(meter('throttle').value).toBe(0);
+  hud.update(null, 'keyboard');
+  expect(meter('brake').value).toBe(0);
   hud.dispose();
 });
 
@@ -574,7 +602,7 @@ it('labels the gear by stick position', () => {
   expect(gearLabel(base)).toBe('D');
 });
 
-it('shows the transit label and pressed state from engaged gear', () => {
+it('shows the transit label while the stick is between gates', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   hud.update({
@@ -585,12 +613,188 @@ it('shows the transit label and pressed state from engaged gear', () => {
     shifter: { row: 3, seated: false },
     parkingBrake: false, indicator: 'off', brake: 0.5,
   }, 'keyboard');
-  hud.setDriveControls(true);
   expect(element.querySelector('[data-telemetry="gear"]')?.textContent).toBe('D…');
-  const pressed = [...element.querySelectorAll('button[aria-pressed="true"]')]
-    .map((b) => b.textContent);
-  expect(pressed).toEqual(['N']);
   hud.dispose();
+});
+
+describe('batch 06 HUD corners', () => {
+  const telemetry: VehicleTelemetry = {
+    simulationTimeS: 1, vehicleId: 'sedan',
+    pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: 0.83, totalSpeedMps: 0.83, angularSpeedRadps: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'R',
+    parkingBrake: false, indicator: 'right', brake: 0.25,
+  };
+
+  it('hud groups panels into corners', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    const hudNode = element.querySelector('#hud')!;
+    const corner = (id: string) => element.querySelector(`#${id}`)!.parentElement!;
+    for (const [id, name] of [
+      ['lesson-strip', 'tl'], ['observation-checklist', 'tl'],
+      ['proximity-front', 'bl'], ['proximity-rear', 'bl'], ['telemetry', 'bl'],
+      ['overhead-frame', 'br'],
+    ] as const) {
+      expect(corner(id).classList.contains(`hud-corner--${name}`), id).toBe(true);
+      expect(corner(id).parentElement).toBe(hudNode);
+    }
+    // Both sensor cards stack above the control panel, front first.
+    expect([...element.querySelector('.hud-corner--bl')!.children].map((child) => child.id))
+      .toEqual(['proximity-front', 'proximity-rear', 'telemetry']);
+    expect(corner('status-message')).toBe(hudNode);
+    expect(corner('sensor-announcement')).toBe(hudNode);
+    expect(corner('session-controls')).toBe(element);
+    expect([...hudNode.children].map((child) => child.id || child.className)).toEqual([
+      'hud-corner hud-corner--tl', 'hud-corner hud-corner--bl', 'hud-corner hud-corner--br',
+      'status-message', 'sensor-announcement',
+    ]);
+    hud.dispose();
+  });
+
+  it('lesson step card shows segments', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    hud.updateLesson(null);
+    expect(coach.querySelector('.live-dot')?.getAttribute('aria-hidden')).toBe('true');
+    expect(coach.textContent).toContain(messages.previewBadge);
+    expect(coach.querySelector('kbd.keycap')?.textContent).toBe('Escape');
+    expect(coach.textContent).toContain(messages.pauseHintShort);
+
+    hud.updateLesson({ stageId: 1, stepIndex: 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+    const total = scenarios[1].steps.length;
+    expect(coach.querySelector('p.step-eyebrow')?.textContent).toBe(`Thao tác 2 / ${total}`);
+    const segments = coach.querySelector('div.step-segments')!;
+    expect(segments.getAttribute('aria-hidden')).toBe('true');
+    const states = [...segments.querySelectorAll<HTMLElement>('span.step-seg')].map((seg) => seg.dataset.state);
+    expect(states).toEqual(['done', 'current', ...Array<string>(total - 2).fill('upcoming')]);
+    expect(coach.querySelector('p.step-instruction')?.textContent)
+      .toBe(messages[scenarios[1].steps[1].instructionKey]);
+    expect(coach.textContent).toContain(messages.pauseHintShort);
+    hud.dispose();
+  });
+
+  it('checklist chips show progress', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.updateObservation({
+      moment: 'reverse', side: null,
+      required: ['mirror-rear', 'mirror-left', 'shoulder-left'], done: ['mirror-left'],
+    }, 'full');
+    const node = element.querySelector<HTMLElement>('#observation-checklist')!;
+    const count = node.querySelector<HTMLElement>('.obs-count')!;
+    expect(count.dataset.count).toBe('1 / 3');
+    expect(count.getAttribute('aria-hidden')).toBe('true');
+    const chips = [...node.querySelectorAll<HTMLElement>('span.obs-chip')];
+    expect(chips).toHaveLength(3);
+    expect(node.querySelectorAll('.obs-chip[data-done="true"]')).toHaveLength(1);
+    expect(chips[1].dataset.done).toBe('true');
+    expect(chips[1].textContent).toContain('✓');
+    expect(chips[0].textContent).not.toContain('✓');
+    expect(chips[0].textContent).toContain(messages.observationMirrorRear);
+    hud.dispose();
+  });
+
+  it('telemetry gear rack lights the seated gear', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.update(telemetry, 'keyboard');
+    const node = element.querySelector<HTMLElement>('#telemetry')!;
+    const rack = node.querySelector<HTMLElement>('div.gear-rack')!;
+    expect(rack.getAttribute('aria-hidden')).toBe('true');
+    const active = () => [...rack.querySelectorAll<HTMLElement>('[data-active="true"]')]
+      .map((cell) => cell.dataset.gear);
+    expect([...rack.querySelectorAll<HTMLElement>('[data-gear]')].map((cell) => cell.dataset.gear))
+      .toEqual(['P', 'R', 'N', 'D']);
+    expect(active()).toEqual(['R']);
+    expect(node.querySelector('[data-telemetry="speed"]')?.textContent).toBe('3 km/h');
+    expect(node.querySelector('[data-telemetry="gear"]')?.textContent).toBe('R');
+    expect(node.querySelector('[data-telemetry="parking-brake"]')?.textContent).toBe('Phanh tay: Tắt');
+    expect(node.querySelector('[data-telemetry="indicator"]')?.textContent).toBe(messages.indicatorRight);
+    expect(node.querySelector('[data-telemetry="brake"]')?.tagName).toBe('METER');
+    expect(node.querySelector('[data-lamp="right"]')?.getAttribute('data-on')).toBe('true');
+    expect(node.querySelector('[data-lamp="left"]')?.getAttribute('data-on')).toBe('false');
+    hud.update({ ...telemetry, gear: 'N', shifter: { row: 3, seated: false } }, 'keyboard');
+    expect(active()).toEqual([]);
+    expect(node.querySelector('[data-telemetry="gear"]')?.textContent).toBe('D…');
+    hud.update(null, 'keyboard');
+    expect(node.hidden).toBe(true);
+    expect(node.textContent).toBe('');
+    hud.dispose();
+  });
+
+  it('sensor card lights the arc zone of the warning', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.updateSensors({
+      sampledAtS: 1,
+      readings: [
+        { id: 'front-left', distanceM: 0.5, obstacleId: 'wall', band: 'red' },
+        { id: 'front-right-outer', distanceM: 1.5, obstacleId: 'cone', band: 'green' },
+        { id: 'rear-center', distanceM: null, obstacleId: null, band: 'clear' },
+      ],
+    });
+    const front = element.querySelector<HTMLElement>('#proximity-front')!;
+    const rear = element.querySelector<HTMLElement>('#proximity-rear')!;
+    const bands = (node: HTMLElement) => Object.fromEntries(
+      [...node.querySelectorAll<SVGPathElement>('svg.sensor-arc path[data-zone]')]
+        .map((path) => [path.dataset.zone, path.dataset.band]));
+    expect(front.querySelector('svg.sensor-arc--front')).not.toBeNull();
+    expect(rear.querySelector('svg.sensor-arc--rear')).not.toBeNull();
+    expect(bands(front)).toEqual({
+      'left-outer': 'clear', left: 'red', center: 'clear', right: 'clear', 'right-outer': 'clear',
+    });
+    expect(Object.values(bands(rear)).every((band) => band === 'clear')).toBe(true);
+    expect(front.className).toBe('proximity-warning sensor-red');
+    expect(front.querySelector('.sensor-guidance')).not.toBeNull();
+    hud.updateSensors(null);
+    expect(front.hidden).toBe(true);
+    expect(front.textContent).toBe('');
+    expect(Object.values(bands(front)).every((band) => band === 'clear')).toBe(true);
+    hud.dispose();
+  });
+
+  it('HUD quick-settings strip follows updateSettings', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    const session = element.querySelector<HTMLElement>('#session-controls')!;
+    expect(session.querySelector('.quick-settings')).toBeNull();
+    hud.updateSettings(context.settings);
+    const strip = session.querySelector<HTMLElement>('.quick-settings')!;
+    expect(strip.getAttribute('aria-hidden')).toBe('true');
+    expect(strip.querySelector('button')).toBeNull();
+    const overhead = () => strip.querySelector<HTMLElement>('[data-quick-setting="overhead"]')!.dataset.active;
+    expect(overhead()).toBe('false');
+    expect(session.querySelectorAll('button')).toHaveLength(0);
+    hud.updateSettings({ ...context.settings, overhead: true });
+    expect(session.querySelectorAll('.quick-settings')).toHaveLength(1);
+    expect(session.querySelector('.quick-settings')).toBe(strip);
+    expect(overhead()).toBe('true');
+    expect(element.querySelector('#hud')?.getAttribute('data-overhead')).toBe('true');
+    hud.dispose();
+  });
+});
+
+it('view and graphics cards share one settings copy, so neither reverts the other', () => {
+  const element = root();
+  const action = vi.fn();
+  const mounted = mountViewSettings(element, context.settings, 'view', action);
+  const overhead = element.querySelector<HTMLInputElement>('#overhead-view')!;
+  overhead.checked = true;
+  overhead.dispatchEvent(new Event('change'));
+  const preset = element.querySelector<HTMLSelectElement>('#graphics-preset')!;
+  preset.value = 'performance';
+  preset.dispatchEvent(new Event('change'));
+  const afterPreset = action.mock.lastCall![0].settings;
+  expect(afterPreset.overhead).toBe(true);
+  expect(afterPreset.preset).toBe('performance');
+  const trajectory = element.querySelector<HTMLInputElement>('#trajectory-view')!;
+  trajectory.checked = true;
+  trajectory.dispatchEvent(new Event('change'));
+  expect(action.mock.lastCall![0].settings).toMatchObject({ overhead: true, trajectory: true, preset: 'performance' });
+  mounted.dispose();
 });
 
 it('keeps moved settings labeled and preserves edits across view and audio tabs', () => {
@@ -1560,7 +1764,8 @@ describe('calibration popup', () => {
     expect(fill().style.width).toBe('100%');
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
     expect(look().hidden).toBe(false);
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 5`);
+    // A skipped step is not a bound button, so it does not count as done.
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 5`);
     expect(fill().style.width).toBe('100%');
     unmountManual();
 

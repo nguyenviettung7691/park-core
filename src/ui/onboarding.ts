@@ -5,6 +5,8 @@ import type { InputSetup } from './screens';
 import {
   createGamepadIllustration, createGoalIllustration, createKeyboardIllustration, createReadyIllustration,
 } from './onboarding-illustrations';
+import { trapFocus } from './popup-frame';
+import { renderGamepadControls } from './gamepad-guide';
 
 const ICONS = {
   next: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -99,6 +101,8 @@ export function mountOnboarding(
   screen.setAttribute('role', 'dialog');
   screen.setAttribute('aria-modal', 'true');
   screen.setAttribute('aria-labelledby', 'onboarding-headline');
+  // Modal: Tab wraps inside. Escape has never closed the tutorial, so it stays a no-op.
+  trapFocus(screen, () => {}, signal);
   for (const corner of ['tl', 'tr', 'bl', 'br']) {
     el('span', `popup-corner popup-corner--${corner}`, screen).setAttribute('aria-hidden', 'true');
   }
@@ -200,7 +204,8 @@ export function mountOnboarding(
       }
       el('p', 'control-extra', cards, vi.keyboardExtra);
     } else {
-      el('p', 'control-row control-row--text', cards, vi.gamepadControls);
+      // A short keycapped summary; the full gamepad guide lives in Help.
+      el('div', 'control-row control-row--text', cards).append(renderGamepadControls(vi.tutorialGamepadControls));
       const ready = Boolean(input?.ready);
       const banner = el('p', `controller-status controller-status--${ready ? 'ready' : 'needs-setup'}`, content);
       banner.dataset.controllerStatus = ready ? 'ready' : 'needs-setup';

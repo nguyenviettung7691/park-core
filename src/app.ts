@@ -14,6 +14,7 @@ import {
 import { AssetLoadError, loadSceneAssets } from './world/assets';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
+import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
@@ -105,6 +106,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   let historySnapshot: AttemptHistorySnapshot | null = null;
   let historyRequest = 0;
   let canvas: HTMLCanvasElement | null = null;
+  let canvasKeys: AbortController | null = null;
   let gamepadIndex: number | null = null;
   let devices: readonly Gamepad[] = [];
   const calibrations = new Map<string, ControllerCalibration>(
@@ -121,6 +123,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   let observationSequence = 0;
   let unmountScreen: (() => void) | undefined;
   const hud = mountHud(root, onAction);
+  hud.updateSettings(context.settings);
   const layer = document.createElement('div');
   layer.id = 'screen-layer';
   root.append(layer);
@@ -143,13 +146,20 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     if (key === 'audioUnavailable') audioUnavailable = true;
     status.setAttribute('aria-live', key === 'gearRejected' ? 'off' : 'polite');
     if (status.textContent !== vi[key]) status.textContent = vi[key];
+    // The paused status pill turns rose for the contact stop.
+    if (key === 'contactStop') status.dataset.tone = 'danger';
+    else delete status.dataset.tone;
     if (key === 'gearRejected' || key === 'mirrorAdjustBlocked' || key === 'mirrorAdjustDone') {
       noticeTimer = setTimeout(clearStatus, 5000);
     }
   }
+  function setStatus(text: string) {
+    delete status.dataset.tone;
+    status.textContent = text;
+  }
   function clearStatus() {
     clearTimeout(noticeTimer);
-    status.textContent = persistenceNotice || (audioUnavailable ? vi.audioUnavailable : '');
+    setStatus(persistenceNotice || (audioUnavailable ? vi.audioUnavailable : ''));
   }
   function recordLabel(record: PersistenceRecord) {
     return record === 'progress' ? vi.progressRecord
@@ -168,7 +178,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       result.status === 'session-only' ? vi.sessionOnlyNotice : vi.resetRequiredNotice
     }`;
     status.setAttribute('aria-live', 'polite');
-    status.textContent = persistenceNotice;
+    setStatus(persistenceNotice);
   }
   function refreshPersistence() {
     const saved = persistence.snapshot();
@@ -329,6 +339,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     retainedAssets?.dispose();
     retainedAssets = null;
     currentLesson = null;
+    canvasKeys?.abort();
+    canvasKeys = null;
     canvas?.remove();
     canvas = null;
     hud.update(null, context.settings.inputSource);
@@ -340,7 +352,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   function showError(messageKey: MessageKey, retryable: boolean) {
     closePreview();
     view = { state: { kind: 'error', messageKey, retryable }, preview: 'closed' };
-    notice(messageKey);
+    clearTimeout(noticeTimer);
+    setStatus('');
     drawScreen();
   }
   function ready() {
@@ -385,7 +398,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       };
       clearStatus();
       observe(token, { kind: 'resumed' });
-      hud.setDriveControls(context.settings.inputSource === 'gamepad');
       drawScreen();
     });
   }
@@ -402,6 +414,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     canvas.tabIndex = 0;
     canvas.setAttribute('aria-label', mode.kind === 'lesson' ? vi[mode.scenario.titleKey] : vi.previewBadge);
     root.prepend(canvas);
+    canvasKeys = new AbortController();
+    bindQuickSettingKeys(
+      canvas, (setting) => onAction({ type: 'quick-setting', setting }), canvasKeys.signal,
+    );
     currentLesson = mode.kind === 'lesson' ? {
       stageId: mode.scenario.stageId,
       stepIndex: 0,
@@ -418,7 +434,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       pauseReason: null,
     };
     audioUnavailable = false;
-    status.textContent = '';
+    setStatus('');
     drawScreen();
     observedGeneration = token;
     observationSequence = 0;
@@ -452,10 +468,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           hud.update(null, context.settings.inputSource);
           observe(token, { kind: 'paused', reason });
           notice(reason === 'contact' ? 'contactStop' : 'pausedNotice');
-          const focused = document.activeElement;
           drawScreen();
-          if (focused instanceof HTMLElement && focused.closest('#session-controls') &&
-              focused.isConnected && !focused.hidden) focused.focus();
         },
         onFault(kind) {
           if (disposed || token !== generation) return;
@@ -580,7 +593,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       assetLoadProgress: null,
     };
     audioUnavailable = false;
-    status.textContent = '';
+    setStatus('');
     drawScreen();
     const onProgress = (progress: AssetLoadProgress) => {
       if (disposed || token !== generation || controller.signal.aborted) return;
@@ -764,7 +777,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         verified.set(pad.index, pad.id);
         preview?.selectSource('gamepad', pad.index);
         preview?.setCalibration(calibration);
-        status.textContent = vi.savedCalibrationHelp;
+        setStatus(vi.savedCalibrationHelp);
         drawScreen();
         break;
       }
@@ -895,18 +908,12 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       case 'menu':
         closePreview();
         view = { state: { kind: 'menu' }, preview: 'closed' };
-        status.textContent = '';
+        setStatus('');
         drawScreen();
         break;
       case 'resume':
         if (view.overlay || view.calibrating) return;
         resumePreview();
-        break;
-      case 'pause':
-        preview?.pause();
-        break;
-      case 'input-action':
-        preview?.enqueue(action.action);
         break;
       case 'select-input':
         if (view.preview === 'running' || view.calibrating) return;
@@ -952,6 +959,22 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         if (previousStatus !== context.recordStatus.settings) {
           drawScreen();
           if (focusedId) root.querySelector<HTMLElement>(`#${focusedId}`)?.focus();
+        }
+        break;
+      }
+      case 'quick-setting': {
+        // In-session toggles only; the preview ignores `update-settings` while running.
+        // While a resume waits for pointer lock the canvas already has focus: a paused redraw would drop it.
+        if (view.preview === 'closed' || view.calibrating || resumePending) return;
+        context = { ...context, settings: toggleQuickSetting(context.settings, action.setting) };
+        reportPersistence(persistence.saveSettings(context.settings));
+        refreshPersistence();
+        preview?.updateSettings(context.settings);
+        hud.updateSettings(context.settings);
+        if (view.preview === 'paused') {
+          drawScreen();
+          // Keep keyboard focus on the chip that was used, not the panel's primary action.
+          layer.querySelector<HTMLElement>(`[data-quick-setting="${action.setting}"]`)?.focus();
         }
         break;
       }

@@ -97,7 +97,18 @@ it('empty state', () => {
   expect(byLabel(element, messages.historyReset)?.disabled).toBe(true);
   expect(element.textContent).not.toContain(messages.historyPickHint);
   expect(element.querySelectorAll('[data-attempt-id]')).toHaveLength(0);
+  expect(element.querySelector('ol')).toBeNull();
+  expect(byLabel(element, messages.showMoreHistory)?.hidden).toBe(true);
+  expect(element.querySelector('.history-count')?.textContent).toBe(`${messages.historyCount}: 0 / 0`);
   expect(document.activeElement).toBe(byLabel(element, messages.closePreview));
+});
+
+it('an unreadable store with no records keeps the reset enabled', () => {
+  const { element, action } = mount({ kind: 'history-list', records: [], status: 'reset-required', resetRequested: false });
+  const reset = byLabel(element, messages.historyReset)!;
+  expect(reset.disabled).toBe(false);
+  reset.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'request-history-reset' });
 });
 
 it('pages records and focuses the first new card', () => {

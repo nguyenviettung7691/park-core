@@ -58,7 +58,9 @@ Vietnamese.
 *A skippable, replayable three-step popup teaches the goal, the real controls
 for keyboard or wheel/gamepad, and how pacing works before the first drive.
 The driving capture above shows the original CUV and garage artwork with
-chase and overhead views enabled. Settings stay outside the driving HUD.*
+chase and overhead views enabled. Quick settings (view, 360° view, path guide
+and sound) change from the driving HUD with C/O/T/N; the full settings stay in
+the popup.*
 
 ![Game-style Vietnamese settings popup on the view tab: camera and seat controls with switches, sliders and live readouts](docs/images/ui-batch-03/settings.png)
 
@@ -72,6 +74,10 @@ view, audio and input tabs; the same view controls open over the paused drive.*
 ![Game-style Vietnamese lesson briefing popup for stage 3, parallel parking: top-down diagram, vehicle chip, first objective and the start-driving button](docs/images/ui-batch-05/briefing.png)
 
 *Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the first objective and one clear start action.*
+
+![Vietnamese lesson HUD: step card with the observation checklist top left, the front and rear sensor cards stacked above the speed and gear card with separate gas and brake bars, and the C/O/T/N quick-settings strip top right](docs/images/ui-batch-06/hud.png)
+
+*The driving HUD keeps the lesson step and observation checklist top left, sensors and the speed/gear card at the bottom, and a C/O/T/N quick-settings strip under the session buttons.*
 
 ![Completed Stage 1 recap with a clear next action and optional detailed metrics](docs/images/phase-7/lesson-recap.png)
 
@@ -145,13 +151,14 @@ Keyboard is selected by default:
   brake. If the controller is not standard-layout, or calibration assigns any
   D-pad button (12-15) to any control (reverse, drive, recenter, look, a
   button-bound pedal or button 0), the D-pad does not shift at all: use the
-  on-screen `P` / `R` / `N` / `D` buttons (they reach every gear, including
-  `P`), the calibrated `R` / `D` buttons or the keyboard arrows instead. The
-  reverse, drive, look and recenter calibration steps note that D-pad buttons
-  are reserved for the gear stick.
-- `Space`, `Q` / `E` and `F` work in both Keyboard and Gamepad input modes
-  while the simulation canvas is focused. Throttle, brake, and steering stay
-  source-specific.
+  calibrated `R` / `D` buttons, or hold the gamepad brake and use the keyboard
+  arrows (they reach every gear, including `P`). The reverse, drive, look and
+  recenter calibration steps note that D-pad buttons are reserved for the gear
+  stick.
+- `Space`, `Q` / `E`, `F`, `M` with the arrows (mirrors), the quick settings
+  `C` / `O` / `T` / `N` and `Escape` (pause; the only way to pause from a
+  gamepad) work in both Keyboard and Gamepad input modes while the simulation
+  canvas is focused. Throttle, brake, and steering stay source-specific.
 
 For a gamepad or simulation wheel, select the Gamepad input source, then choose
 a suggested or other controller profile and complete its movement checks.

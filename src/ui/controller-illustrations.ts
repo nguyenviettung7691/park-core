@@ -25,14 +25,15 @@ const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
 const WHEEL_TURN_DEGREES = 36;
 let illustrationCounter = 0;
 
-/** A guide callout: text plus a short leader line to the part it names. */
+/** A guide callout: text plus a short leader (x, y pairs; more than two bend it) to the part it names. */
 function callout(
   enabled: boolean, text: string, x: number, y: number, anchor: 'start' | 'middle' | 'end',
-  line: readonly [number, number, number, number],
+  line: readonly number[],
 ): string {
   if (!enabled) return '';
-  const [x1, y1, x2, y2] = line;
-  return `<line class="ci-leader" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
+  const points = [];
+  for (let i = 0; i + 1 < line.length; i += 2) points.push(`${line[i]},${line[i + 1]}`);
+  return `<polyline class="ci-leader" fill="none" points="${points.join(' ')}"/>
     <text class="ci-label ci-callout" data-guide-label x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
 }
 
@@ -90,7 +91,7 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
     ${callout(labels, 'R / D', 190, 13, 'middle', [190, 17, 190, 55])}
     ${callout(labels, vi.guideShifter, 190, 208, 'middle', [190, 196, 190, 138])}
     ${callout(labels, vi.guideHandbrake, 376, 208, 'end', [340, 196, 276, 134])}
-    ${callout(labels, vi.guideLook, 376, 38, 'end', [330, 42, 280, 100])}`;
+    ${callout(labels, vi.guideLook, 376, 38, 'end', [350, 44, 240, 86, 231, 120])}`;
 }
 
 function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
