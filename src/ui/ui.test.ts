@@ -777,6 +777,26 @@ describe('batch 06 HUD corners', () => {
   });
 });
 
+it('view and graphics cards share one settings copy, so neither reverts the other', () => {
+  const element = root();
+  const action = vi.fn();
+  const mounted = mountViewSettings(element, context.settings, 'view', action);
+  const overhead = element.querySelector<HTMLInputElement>('#overhead-view')!;
+  overhead.checked = true;
+  overhead.dispatchEvent(new Event('change'));
+  const preset = element.querySelector<HTMLSelectElement>('#graphics-preset')!;
+  preset.value = 'performance';
+  preset.dispatchEvent(new Event('change'));
+  const afterPreset = action.mock.lastCall![0].settings;
+  expect(afterPreset.overhead).toBe(true);
+  expect(afterPreset.preset).toBe('performance');
+  const trajectory = element.querySelector<HTMLInputElement>('#trajectory-view')!;
+  trajectory.checked = true;
+  trajectory.dispatchEvent(new Event('change'));
+  expect(action.mock.lastCall![0].settings).toMatchObject({ overhead: true, trajectory: true, preset: 'performance' });
+  mounted.dispose();
+});
+
 it('keeps moved settings labeled and preserves edits across view and audio tabs', () => {
   const element = root();
   const action = vi.fn();

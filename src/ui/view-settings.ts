@@ -112,13 +112,17 @@ function settingSlider(
   return sync;
 }
 
+/** One settings copy shared by the view and graphics cards, so each sends the other's edits too. */
+interface SharedSettings {
+  current: SettingsSaveV1;
+}
+
 function mountGraphicsSettings(
   root: HTMLElement,
-  initial: SettingsSaveV1,
+  shared: SharedSettings,
   onAction: (action: ScreenAction) => void,
   disabled: boolean,
 ): MountedGraphicsSettings {
-  let settings = { ...initial };
   const listeners = new AbortController();
   const card = settingsCard(root, vi.settingsGroupGraphics);
   const group = document.createElement('div');
@@ -151,20 +155,20 @@ function mountGraphicsSettings(
     return control;
   }
   function syncControls() {
-    preset.value = settings.preset;
-    scale.value = String(settings.resolutionScale);
-    frameRate.value = String(settings.frameRateCap);
-    antialias.checked = settings.antialias;
-    mirror.value = settings.mirrorQuality;
-    overhead.value = settings.overheadQuality;
+    preset.value = shared.current.preset;
+    scale.value = String(shared.current.resolutionScale);
+    frameRate.value = String(shared.current.frameRateCap);
+    antialias.checked = shared.current.antialias;
+    mirror.value = shared.current.mirrorQuality;
+    overhead.value = shared.current.overheadQuality;
   }
   function saveGraphics(graphics: GraphicsSettings) {
-    settings = { ...settings, ...graphics };
+    shared.current = { ...shared.current, ...graphics };
     syncControls();
-    onAction({ type: 'update-settings', settings });
+    onAction({ type: 'update-settings', settings: shared.current });
   }
   function changeGraphics(patch: Partial<Omit<GraphicsSettings, 'preset'>>) {
-    saveGraphics(updateGraphicsSettings(settings, patch, capabilities));
+    saveGraphics(updateGraphicsSettings(shared.current, patch, capabilities));
   }
 
   const preset = select('graphics-preset', vi.graphicsPreset, [
@@ -172,7 +176,7 @@ function mountGraphicsSettings(
     { value: 'high', label: vi.graphicsPresetHigh },
     { value: 'balanced', label: vi.graphicsPresetBalanced },
     { value: 'performance', label: vi.graphicsPresetPerformance },
-  ], settings.preset, (value) => {
+  ], shared.current.preset, (value) => {
     if (value === 'high' || value === 'balanced' || value === 'performance') {
       saveGraphics(applyGraphicsPreset(value as Exclude<GraphicsPreset, 'custom'>, capabilities));
     } else syncControls();
@@ -181,7 +185,7 @@ function mountGraphicsSettings(
     options.resolutionScales.map((value) => ({
       value: String(value), label: `${Math.round(value * 100)}%`,
     })),
-    String(settings.resolutionScale),
+    String(shared.current.resolutionScale),
     (value) => {
       const next = options.resolutionScales.find((candidate) => String(candidate) === value);
       if (next !== undefined) changeGraphics({ resolutionScale: next });
@@ -192,7 +196,7 @@ function mountGraphicsSettings(
       value: String(value),
       label: value === 'display' ? vi.displaySync : `${value} FPS`,
     })),
-    String(settings.frameRateCap),
+    String(shared.current.frameRateCap),
     (value) => {
       const next = options.frameRateCaps.find((candidate) => String(candidate) === value);
       if (next !== undefined) changeGraphics({ frameRateCap: next });
@@ -200,7 +204,7 @@ function mountGraphicsSettings(
     });
   const antialias = document.createElement('input');
   antialias.type = 'checkbox';
-  antialias.checked = settings.antialias;
+  antialias.checked = shared.current.antialias;
   antialias.disabled = disabled || !options.antialiasSupported;
   antialias.addEventListener('change', () => changeGraphics({ antialias: antialias.checked }), {
     signal: listeners.signal,
@@ -211,7 +215,7 @@ function mountGraphicsSettings(
     label: value === 'high' ? vi.graphicsHigh : vi.graphicsLow,
   }));
   const mirror = select('mirror-quality', vi.mirrorQuality, qualityChoices(options.mirrorQualities),
-    settings.mirrorQuality, (value) => {
+    shared.current.mirrorQuality, (value) => {
       if (value === 'high' || value === 'low') changeGraphics({ mirrorQuality: value });
       else syncControls();
     });
@@ -219,7 +223,7 @@ function mountGraphicsSettings(
     'overhead-quality',
     vi.overheadQuality,
     qualityChoices(options.overheadQualities),
-    settings.overheadQuality,
+    shared.current.overheadQuality,
     (value) => {
       if (value === 'high' || value === 'low') changeGraphics({ overheadQuality: value });
       else syncControls();
@@ -264,7 +268,7 @@ export function mountViewSettings(
     readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   } = {},
 ): MountedViewSettings {
-  let settings = { ...initial };
+  const shared: SharedSettings = { current: { ...initial } };
   const listeners = new AbortController();
   const card = settingsCard(root, tab === 'view' ? vi.settingsGroupView : vi.settingsGroupAudio);
   const group = document.createElement('div');
@@ -273,8 +277,8 @@ export function mountViewSettings(
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', vi.viewSettings);
   function change(patch: Partial<SettingsSaveV1>) {
-    settings = { ...settings, ...patch };
-    onAction({ type: 'update-settings', settings });
+    shared.current = { ...shared.current, ...patch };
+    onAction({ type: 'update-settings', settings: shared.current });
   }
   function checkbox(id: string, text: string, checked: boolean, update: (value: boolean) => void) {
     const input = document.createElement('input');
@@ -295,7 +299,7 @@ export function mountViewSettings(
   }
   function seatControls(vehicleId: VehicleId, adjustable: boolean) {
     const rangeM = deriveVehicleAssetContract(profiles[vehicleId]).seatRangeM;
-    const saved = settings.seatPositions?.[vehicleId];
+    const saved = initial.seatPositions?.[vehicleId];
     const hint = document.createElement('p');
     hint.id = 'seat-adjust-hint';
     hint.textContent = vi.seatAdjustBlocked;
@@ -340,15 +344,15 @@ export function mountViewSettings(
       option.value = value!; option.textContent = text!;
       camera.append(option);
     }
-    camera.value = settings.cameraMode;
+    camera.value = initial.cameraMode;
     camera.addEventListener('change', () => {
       if (camera.value !== 'driver' && camera.value !== 'chase') throw new RangeError('Invalid camera');
       change({ cameraMode: camera.value });
     }, { signal: listeners.signal });
     settingRow(group, 'camera-mode', vi.cameraMode, camera);
-    checkbox('overhead-view', vi.overheadView, settings.overhead, (overhead) => change({ overhead }));
-    checkbox('trajectory-view', vi.trajectoryView, settings.trajectory, (trajectory) => change({ trajectory }));
-    range('driver-fov', vi.driverFov, settings.driverFovDeg, 50, 80, 1, degrees,
+    checkbox('overhead-view', vi.overheadView, initial.overhead, (overhead) => change({ overhead }));
+    checkbox('trajectory-view', vi.trajectoryView, initial.trajectory, (trajectory) => change({ trajectory }));
+    range('driver-fov', vi.driverFov, initial.driverFovDeg, 50, 80, 1, degrees,
       (driverFovDeg) => change({ driverFovDeg }));
     const viewActions = document.createElement('div');
     viewActions.className = 'setting-actions';
@@ -364,23 +368,23 @@ export function mountViewSettings(
     group.append(viewActions);
     if (options.seat) seatControls(options.seat.vehicleId, options.seat.adjustable);
   } else {
-    range('volume', vi.masterVolume, settings.volume, 0, 1, 0.05, percent, (volume) => change({ volume }));
+    range('volume', vi.masterVolume, initial.volume, 0, 1, 0.05, percent, (volume) => change({ volume }));
     // Muted keeps the volume sliders usable; the card only dims them.
-    card.toggleAttribute('data-muted', settings.muted);
-    checkbox('mute-audio', vi.muteAll, settings.muted, (muted) => {
+    card.toggleAttribute('data-muted', initial.muted);
+    checkbox('mute-audio', vi.muteAll, initial.muted, (muted) => {
       card.toggleAttribute('data-muted', muted);
       change({ muted });
     });
-    range('driving-volume', vi.drivingSoundsVolume, settings.drivingVolume ?? DEFAULT_DRIVING_VOLUME,
+    range('driving-volume', vi.drivingSoundsVolume, initial.drivingVolume ?? DEFAULT_DRIVING_VOLUME,
       0, 1, 0.05, percent, (drivingVolume) => change({ drivingVolume }));
-    const rumbleOn = settings.rumbleEnabled ?? true;
+    const rumbleOn = initial.rumbleEnabled ?? true;
     let intensity: HTMLInputElement | null = null;
     checkbox('rumble-enabled', vi.controllerRumble, rumbleOn, (rumbleEnabled) => {
       if (intensity) intensity.disabled = !rumbleEnabled;
       change({ rumbleEnabled });
     });
     intensity = range('rumble-intensity', vi.rumbleIntensity,
-      settings.rumbleIntensity ?? DEFAULT_RUMBLE_INTENSITY, 0, 1, 0.05, percent,
+      initial.rumbleIntensity ?? DEFAULT_RUMBLE_INTENSITY, 0, 1, 0.05, percent,
       (rumbleIntensity) => change({ rumbleIntensity }));
     intensity.disabled = !rumbleOn;
     const note = document.createElement('p');
@@ -390,7 +394,7 @@ export function mountViewSettings(
   }
   card.append(group);
   const graphics = tab === 'view'
-    ? mountGraphicsSettings(root, initial, onAction, options.graphicsDisabled ?? false)
+    ? mountGraphicsSettings(root, shared, onAction, options.graphicsDisabled ?? false)
     : undefined;
   return {
     setGraphicsDisabled(disabled) { graphics?.setDisabled(disabled); },
