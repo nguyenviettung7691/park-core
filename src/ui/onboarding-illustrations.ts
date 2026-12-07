@@ -160,21 +160,31 @@ function chip(x: number, width: number, keyLabel: string, keyWidth: number, capt
     </g>`;
 }
 
+/*
+ * The real gate (src/vehicle/shifter.ts): four notches P, R, N, D stacked on the
+ * left, each joined by a short stub to ONE vertical channel on the right.
+ * → leaves a notch, ↑/↓ move along the channel, ← seats. The animated route is P → D.
+ */
 function gateTrack(): string {
-  const path = 'M24 22 H44 V50 H32 V78 H44 V106 H24';
+  const notchX = 20;
+  const channelX = 52;
+  const rows = [22, 50, 78, 106];
+  const route = `M${notchX} ${rows[0]} H${channelX} V${rows[3]} H${notchX}`;
+  const notch = (gear: string, y: number, fill: string, stroke: string, color: string) => `
+      <circle data-notch="${gear}" cx="${notchX}" cy="${y}" r="9" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+      ${text(notchX, y + 4, gear, mono(10.5, color, 700, 'middle'))}`;
   return `
-    <g transform="translate(152 34)">
+    <g transform="translate(152 34)" data-gate="">
       <rect width="72" height="130" rx="12" fill="#0b0914" stroke="#8b5cf6" stroke-opacity=".55" stroke-width="1.3"/>
-      <path d="${path}" stroke="#3f3463" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${path}" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3" class="anim-dash"/>
-      <circle cx="24" cy="22" r="9" fill="#2b2147" stroke="#c084fc" stroke-width="1.3"/>
-      ${text(24, 26, 'P', mono(10.5, '#fff', 700, 'middle'))}
-      <circle cx="44" cy="50" r="9" fill="#4c1d95" stroke="#f43f5e" stroke-width="1.4"/>
-      ${text(44, 54, 'R', mono(10.5, '#fda4af', 700, 'middle'))}
-      <circle cx="32" cy="78" r="8" fill="#1c172e" stroke="#6d5d99" stroke-width="1.1"/>
-      ${text(32, 81.5, 'N', mono(10, '#a1a1aa', 600, 'middle'))}
-      <circle cx="24" cy="106" r="9.5" fill="#7c3aed" stroke="#e9d5ff" stroke-width="1.5"/>
-      ${text(24, 110, 'D', mono(10.5, '#fff', 700, 'middle'))}
+      <g stroke="#3f3463" stroke-width="6" stroke-linecap="round">
+        <line data-channel="" x1="${channelX}" y1="${rows[0]}" x2="${channelX}" y2="${rows[3]}"/>
+        ${rows.map((y) => `<line data-stub="" x1="${notchX}" y1="${y}" x2="${channelX}" y2="${y}"/>`).join('')}
+      </g>
+      <path d="${route}" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3" class="anim-dash"/>
+      ${notch('P', rows[0], '#2b2147', '#c084fc', '#fff')}
+      ${notch('R', rows[1], '#4c1d95', '#f43f5e', '#fda4af')}
+      ${notch('N', rows[2], '#1c172e', '#6d5d99', '#a1a1aa')}
+      ${notch('D', rows[3], '#7c3aed', '#e9d5ff', '#fff')}
     </g>`;
 }
 
@@ -198,7 +208,7 @@ export function createKeyboardIllustration(): SVGSVGElement {
       <rect width="238" height="214" rx="14" fill="#13101f" stroke="#8b5cf6" stroke-opacity=".35"/>
       ${text(14, 22, LABELS.gateCluster, mono(10, '#a78bfa'))}
       <g transform="translate(16 46)">
-        ${arrow(34, 0, '↑', false)}${arrow(0, 34, '←', true)}${arrow(34, 34, '↓', true)}${arrow(68, 34, '→', true)}
+        ${arrow(34, 0, '↑', true)}${arrow(0, 34, '←', true)}${arrow(34, 34, '↓', true)}${arrow(68, 34, '→', true)}
         ${text(49, 82, LABELS.arrowKeys, sans(9.5, '#a1a1aa', 400, 'middle'))}
       </g>
       <path d="M120 82 H140" stroke="#a855f7" stroke-width="1.6" stroke-dasharray="3 2"/>
