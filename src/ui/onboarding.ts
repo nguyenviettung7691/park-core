@@ -5,6 +5,7 @@ import type { InputSetup } from './screens';
 import {
   createGamepadIllustration, createGoalIllustration, createKeyboardIllustration, createReadyIllustration,
 } from './onboarding-illustrations';
+import { trapFocus } from './popup-frame';
 
 const ICONS = {
   next: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -99,6 +100,8 @@ export function mountOnboarding(
   screen.setAttribute('role', 'dialog');
   screen.setAttribute('aria-modal', 'true');
   screen.setAttribute('aria-labelledby', 'onboarding-headline');
+  // Modal: Tab wraps inside. Escape has never closed the tutorial, so it stays a no-op.
+  trapFocus(screen, () => {}, signal);
   for (const corner of ['tl', 'tr', 'bl', 'br']) {
     el('span', `popup-corner popup-corner--${corner}`, screen).setAttribute('aria-hidden', 'true');
   }

@@ -185,6 +185,21 @@ it('ready step keeps the experimental notice', () => {
   expect(document.body.textContent).toContain(messages.tutorialNoticeTitle);
 });
 
+it('keeps Tab inside the dialog and Escape still does nothing', () => {
+  const action = vi.fn();
+  mountOnboarding(document.body, { kind: 'onboarding', step: 1, origin: 'menu' }, context, undefined, action);
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+  const first = focusable[0]!; const last = focusable[focusable.length - 1]!;
+  last.focus();
+  last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  expect(document.activeElement).toBe(first);
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+  expect(document.activeElement).toBe(last);
+  first.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+  expect(action).not.toHaveBeenCalled();
+});
+
 it('focuses the primary action on mount', () => {
   mount(0);
   expect(document.activeElement).toBe(document.querySelector('.primary-action'));
