@@ -40,6 +40,34 @@ describe('controller illustrations', () => {
     );
   });
 
+  it('gamepad "look around" leader ends at the look stick, clear of the face buttons', () => {
+    const svg = createControllerIllustration('gamepad', 'steering', { labels: true, idle: true });
+    const label = [...svg.querySelectorAll('text[data-guide-label]')].find((t) => t.textContent === vi.guideLook)!;
+    const leader = label.previousElementSibling!;
+    expect(leader.classList.contains('ci-leader')).toBe(true);
+    const points = (leader.getAttribute('points') ?? '').trim().split(/\s+/).map((p) => p.split(',').map(Number));
+    const [endX, endY] = points.at(-1)!;
+    const stick = svg.querySelector('[data-part="look-stick"]')!.getAttribute('transform')!;
+    const [, sx, sy] = /translate\((\S+) (\S+)\)/.exec(stick)!.map(Number);
+    expect(Math.hypot(endX! - sx!, endY! - sy!)).toBeLessThanOrEqual(15);
+    // Face buttons sit in the look group at translate(268 114); no leader segment may cross one.
+    const [, gx, gy] = /translate\((\S+) (\S+)\)/
+      .exec(svg.querySelector('[data-part="look"]')!.getAttribute('transform')!)!.map(Number);
+    for (const face of svg.querySelectorAll('[data-part="look"] circle')) {
+      const cx = gx! + Number(face.getAttribute('cx'));
+      const cy = gy! + Number(face.getAttribute('cy'));
+      const r = Number(face.getAttribute('r'));
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1]!;
+        const [bx, by] = points[i]!;
+        const t = Math.max(0, Math.min(1, ((cx - ax!) * (bx! - ax!) + (cy - ay!) * (by! - ay!)) /
+          ((bx! - ax!) ** 2 + (by! - ay!) ** 2)));
+        const distance = Math.hypot(ax! + t * (bx! - ax!) - cx, ay! + t * (by! - ay!) - cy);
+        expect(distance).toBeGreaterThan(r);
+      }
+    }
+  });
+
   it('gamepad has a right stick and four face buttons in one look group', () => {
     const svg = createControllerIllustration('gamepad', 'look');
     expect(svg.querySelector('[data-part="look-stick"]')).not.toBeNull();
