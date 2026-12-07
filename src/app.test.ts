@@ -1285,6 +1285,46 @@ describe('quick-setting action', () => {
     app.dispose();
   });
 
+  it('is ignored while a calibration dialog is open', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    const app = f.app({ createPersistence: () => persistence.store, getGamepads: () => [testGamepad()] });
+    await f.openPreview();
+    f.events.onPaused('user');
+    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
+    source.value = 'gamepad'; source.dispatchEvent(new Event('change'));
+    const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
+    device.value = '0'; device.dispatchEvent(new Event('change'));
+    f.click('Hiệu chuẩn thiết bị');
+    expect(f.root.querySelector('[role="dialog"]')).not.toBeNull();
+    persistence.saveSettings.mockClear();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(persistence.saveSettings).not.toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('KeyO on the focused canvas toggles the overhead view, and stops once the canvas is gone', async () => {
+    const f = fixture();
+    const app = f.app();
+    await f.openPreview();
+    const canvas = f.root.querySelector<HTMLCanvasElement>('#simulation')!;
+    const hudEl = hud(f);
+    canvas.focus();
+
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', bubbles: true, cancelable: true }));
+    expect(hudEl.dataset.overhead).toBe('true');
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', bubbles: true, cancelable: true }));
+    expect(hudEl.dataset.overhead).toBe('false');
+
+    app.dispose();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', bubbles: true, cancelable: true }));
+    expect(hudEl.dataset.overhead).toBe('false');
+  });
+
   it('is ignored when no preview is open', () => {
     const f = fixture();
     const persistence = appPersistence();

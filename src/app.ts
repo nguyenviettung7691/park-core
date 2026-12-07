@@ -14,7 +14,7 @@ import {
 import { AssetLoadError, loadSceneAssets } from './world/assets';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
-import { toggleQuickSetting } from './ui/quick-settings';
+import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
@@ -106,6 +106,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   let historySnapshot: AttemptHistorySnapshot | null = null;
   let historyRequest = 0;
   let canvas: HTMLCanvasElement | null = null;
+  let canvasKeys: AbortController | null = null;
   let gamepadIndex: number | null = null;
   let devices: readonly Gamepad[] = [];
   const calibrations = new Map<string, ControllerCalibration>(
@@ -330,6 +331,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     retainedAssets?.dispose();
     retainedAssets = null;
     currentLesson = null;
+    canvasKeys?.abort();
+    canvasKeys = null;
     canvas?.remove();
     canvas = null;
     hud.update(null, context.settings.inputSource);
@@ -403,6 +406,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     canvas.tabIndex = 0;
     canvas.setAttribute('aria-label', mode.kind === 'lesson' ? vi[mode.scenario.titleKey] : vi.previewBadge);
     root.prepend(canvas);
+    canvasKeys = new AbortController();
+    bindQuickSettingKeys(
+      canvas, (setting) => onAction({ type: 'quick-setting', setting }), canvasKeys.signal,
+    );
     currentLesson = mode.kind === 'lesson' ? {
       stageId: mode.scenario.stageId,
       stepIndex: 0,
@@ -958,7 +965,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       }
       case 'quick-setting': {
         // In-session toggles only; the preview ignores `update-settings` while running.
-        if (view.preview === 'closed') return;
+        if (view.preview === 'closed' || view.calibrating) return;
         context = { ...context, settings: toggleQuickSetting(context.settings, action.setting) };
         reportPersistence(persistence.saveSettings(context.settings));
         refreshPersistence();
