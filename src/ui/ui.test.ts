@@ -1764,7 +1764,8 @@ describe('calibration popup', () => {
     expect(fill().style.width).toBe('100%');
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
     expect(look().hidden).toBe(false);
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 5`);
+    // A skipped step is not a bound button, so it does not count as done.
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 5`);
     expect(fill().style.width).toBe('100%');
     unmountManual();
 
