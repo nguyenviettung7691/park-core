@@ -3202,7 +3202,8 @@ svg {
   text-align: center;
 }
 
-.gamepad-guide .controls-guide-list {
+.gamepad-guide .controls-guide-list,
+.control-row--text .controls-guide-list {
   display: grid;
   gap: 6px;
   margin: 0;
@@ -3211,7 +3212,8 @@ svg {
   line-height: 1.7;
 }
 
-.gamepad-guide .keycap {
+.gamepad-guide .keycap,
+.control-row--text .keycap {
   white-space: nowrap;
 }
 

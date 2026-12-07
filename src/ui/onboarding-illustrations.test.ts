@@ -45,8 +45,11 @@ it('gamepad map uses the real bindings', () => {
   const svg = createGamepadIllustration();
   expect(svg.getAttribute('aria-label')).toBe(vi.tutorialGamepadStage);
   for (const text of ['D-pad', 'Phanh tay', 'Xi-nhan', 'Xác nhận']) expect(svg.textContent).toContain(text);
-  const gears = [...svg.querySelectorAll('text')].map((node) => node.textContent);
-  for (const gear of ['P', 'R', 'N', 'D']) expect(gears).toContain(gear);
+  const labels = [...svg.querySelectorAll('text')].map((node) => node.textContent);
+  // The keyboard fallback is the arrow keys; P/R/N/D keycaps would teach wrong keys (N mutes, D steers).
+  for (const arrow of ['←', '↑', '↓', '→']) expect(labels).toContain(arrow);
+  for (const letter of ['P', 'N']) expect(labels).not.toContain(letter);
+  expect(svg.textContent).toContain('[ESC] Tạm dừng');
   expect(svg.textContent).not.toMatch(/Camera|Góc nhìn/);
 });
 

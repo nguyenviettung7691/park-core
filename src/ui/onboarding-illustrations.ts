@@ -25,7 +25,6 @@ const LABELS = {
   indicators: 'Xi-nhan',
   acknowledge: 'Xác nhận',
   mirrors: 'Gương',
-  gears: 'Số',
   wheelCard: 'VÔ LĂNG · D-PAD & NÚT SỐ',
   dpadShift: 'D-pad: Gạt số',
   zeroBrake: 'Nút 0: Phanh tay',
@@ -233,9 +232,10 @@ export function createKeyboardIllustration(): SVGSVGElement {
 export function createGamepadIllustration(): SVGSVGElement {
   const pedalLines = (x1: number, x2: number, ys: number[], color: string) =>
     ys.map((y) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-opacity=".45" stroke-width="2"/>`).join('');
-  const gearKey = (x: number, label: string, fill: string, stroke: string, color: string) => `
-    <rect x="${x}" width="36" height="38" rx="8" fill="${fill}" stroke="${stroke}"/>
-    ${text(x + 18, 24, label, mono(13, color, 700, 'middle'))}`;
+  // Arrow keycaps, not gear letters: on the keyboard N mutes and D steers right.
+  const arrowKey = (x: number, glyph: string) => `
+    <rect x="${x}" width="36" height="38" rx="8" fill="#251c3d" stroke="#a855f7" stroke-width="1.3"/>
+    ${text(x + 18, 24, glyph, mono(14, '#fff', 700, 'middle'))}`;
   const strip = (x: number, width: number, value: string, accent = false) => `
     <rect x="${x}" width="${width}" height="29" rx="7" fill="#1d1730" stroke="${accent ? '#8b5cf6' : '#fff'}" stroke-opacity="${accent ? '.4' : '.12'}"/>
     ${text(x + width / 2, 18.5, value, mono(10, accent ? '#e9d5ff' : '#d4d4d8', accent ? 600 : 500, 'middle'))}`;
@@ -282,14 +282,14 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${pedalLines(12, 42, [22, 34, 46], '#a855f7')}
         ${text(27, 70, LABELS.throttle, sans(10, '#e9d5ff', 600, 'middle'))}
       </g>
-      <rect y="132" width="190" height="102" rx="14" fill="#13101f" stroke="#fff" stroke-opacity=".09"/>
+      <rect y="132" width="190" height="96" rx="14" fill="#13101f" stroke="#fff" stroke-opacity=".09"/>
       ${text(14, 152, LABELS.arrowGears, mono(9.5, '#a78bfa'))}
       ${text(14, 167, LABELS.arrowGearsHint, sans(9.5, '#9ca3af'))}
-      <g transform="translate(14 178)">
-        ${gearKey(0, 'P', '#7c3aed', '#e9d5ff', '#fff')}
-        ${gearKey(42, 'R', '#1e1930', '#6d5d99', '#fda4af')}
-        ${gearKey(84, 'N', '#1e1930', '#6d5d99', '#d4d4d8')}
-        ${gearKey(126, 'D', '#1e1930', '#6d5d99', '#c4b5fd')}
+      <g transform="translate(14 176)">
+        ${arrowKey(0, '←')}
+        ${arrowKey(42, '↑')}
+        ${arrowKey(84, '↓')}
+        ${arrowKey(126, '→')}
       </g>
     </g>
     <g transform="translate(16 246)">
@@ -299,7 +299,7 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${strip(0, 110, `[SPACE] ${LABELS.parkingBrake}`, true)}
         ${strip(118, 104, `[Q / E] ${LABELS.indicators}`)}
         ${strip(230, 96, `[F] ${LABELS.acknowledge}`)}
-        ${strip(334, 100, `[↑↓←→] ${LABELS.gears}`)}
+        ${strip(334, 100, `[ESC] ${vi.pause}`)}
       </g>
     </g>
   `);

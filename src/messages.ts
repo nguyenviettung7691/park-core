@@ -108,6 +108,7 @@ export const vi = {
   keyboardPedals: 'W: ga · S: phanh, không phải lùi',
   keyboardGear: 'Giữ phanh (S), dùng phím mũi tên gạt cần số theo rãnh: P→D là → ↓ ↓ ↓ ←. Chọn R để lùi.',
   keyboardExtra: 'Space: phanh tay · Q / E: xi-nhan · F: xác nhận khi đã dừng hẳn · M: chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số P hoặc kéo phanh tay)',
+  tutorialGamepadControls: 'Dùng trục lái và bàn đạp đã hiệu chuẩn. Giữ phanh và dùng D-pad để gạt cần số; nút 0: phanh tay. Phím bàn phím vẫn dùng được: Space, Q / E, F, M, C / O / T / N; Escape: tạm dừng. Xem đầy đủ trong Trợ giúp.',
   gamepadControls: 'Dùng trục lái và bàn đạp đã hiệu chuẩn. Giữ phanh và dùng D-pad để gạt cần số (chỉ với tay cầm có bố cục chuẩn). Nếu D-pad không gạt số — tay cầm không có bố cục chuẩn, hoặc nút D-pad nào đã được gán cho việc khác khi hiệu chuẩn — hãy dùng nút R / D đã hiệu chuẩn, hoặc giữ phanh và dùng phím mũi tên gạt cần số theo rãnh (tới được mọi số, kể cả P). Nút R / D đã xác minh tự gạt cần số tới số đó; nút 0 điều khiển phanh tay. Phím bàn phím vẫn dùng được khi chọn khung lái: Space: phanh tay; Q / E: xi-nhan; F: xác nhận khi đã dừng hẳn; M: chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số P hoặc kéo phanh tay); C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; Escape: tạm dừng.',
   appTitle: 'Park-Core',
   menuTitle: 'Luyện đỗ xe an toàn',

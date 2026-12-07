@@ -163,6 +163,17 @@ it('controller banner reflects calibration', () => {
   expect(document.querySelector('[data-controller-status]')).toBeNull();
 });
 
+it('gamepad step shows a short keycapped summary with Escape and the quick keys', () => {
+  mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
+  const list = document.querySelector('.control-row--text .controls-guide-list')!;
+  const caps = [...list.querySelectorAll('kbd')].map((node) => node.textContent);
+  for (const key of ['D-pad', 'nút 0', 'Space', 'Q / E', 'F', 'M', 'C', 'O', 'T', 'N', 'Escape']) {
+    expect(caps).toContain(key);
+  }
+  expect(caps).not.toContain('P');
+  expect(list.textContent).toContain(messages.help);
+});
+
 it('keyboard step teaches the real extras', () => {
   mount(1);
   expect(document.body.textContent).toContain(messages.keyboardExtra);

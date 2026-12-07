@@ -18,6 +18,11 @@ export function guideKindFor(
   return calibration?.throttle.kind === 'axis' ? 'wheel' : 'gamepad';
 }
 
+/** Gamepad controls copy as a keycapped list: the full guide, or onboarding's short summary. */
+export function renderGamepadControls(text: string = vi.gamepadControls): HTMLUListElement {
+  return renderTokenList(text, GAMEPAD_TOKENS);
+}
+
 export function renderGamepadGuide(kind: GuideKind): HTMLDivElement {
   const root = document.createElement('div');
   root.className = 'gamepad-guide';
@@ -26,6 +31,6 @@ export function renderGamepadGuide(kind: GuideKind): HTMLDivElement {
   const caption = document.createElement('figcaption');
   caption.textContent = vi.gamepadGuideCaption;
   figure.append(caption);
-  root.append(figure, renderTokenList(vi.gamepadControls, GAMEPAD_TOKENS));
+  root.append(figure, renderGamepadControls());
   return root;
 }
