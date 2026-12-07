@@ -110,10 +110,12 @@ function resetAndActions(
 function renderList(body: HTMLElement, state: Extract<HistoryState, { kind: 'history-list' }>,
   deps: HistoryPopupDeps) {
   const { records } = state;
-  const list = el('ol', 'history-list', body);
-  if (records.length === 0) el('p', 'history-empty', body, vi.historyEmpty);
+  // No empty <ol>: an empty list still announces as a list to screen readers.
+  const list = records.length ? el('ol', 'history-list', body) : null;
+  if (!list) el('p', 'history-empty', body, vi.historyEmpty);
   let visible = 0;
   function appendRecords() {
+    if (!list) return;
     for (const record of records.slice(visible, visible + PAGE_SIZE)) renderCard(list, record, deps);
     visible = Math.min(visible + PAGE_SIZE, records.length);
   }
@@ -130,7 +132,7 @@ function renderList(body: HTMLElement, state: Extract<HistoryState, { kind: 'his
     appendRecords();
     showCount();
     more.hidden = visible >= records.length;
-    list.children.item(firstNew)?.querySelector('button')?.focus();
+    list?.children.item(firstNew)?.querySelector('button')?.focus();
   }, deps.signal);
   more.hidden = visible >= records.length;
 
