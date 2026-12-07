@@ -361,12 +361,10 @@ body {
   border-top: 1px solid var(--line);
 }
 
-/* Flex drops the space text node between number and unit; the gap replaces it. */
+/* Number, space and unit stay one text run ("3 km/h"); word-spacing narrows the mono space. */
 [data-telemetry='speed'] {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
   margin-right: auto;
+  word-spacing: -0.35em;
   font-family: var(--font-mono);
   font-size: 1.75rem;
   font-weight: 800;
@@ -574,7 +572,6 @@ meter::-webkit-meter-optimum-value {
       'lesson' '.' 'status' 'front' 'rear' 'telemetry' 'driving-controls';
   }
   #hud[data-overhead='true'] { padding-bottom: calc(var(--overhead-inset-size, 320px) + 32px); }
-  #hud[data-overhead='true'] .hud-corner--br { padding-bottom: 0; }
   .hud-corner { display: contents; }
   #lesson-strip { grid-area: lesson; }
   #observation-checklist { grid-area: checklist; }
@@ -593,12 +590,16 @@ meter::-webkit-meter-optimum-value {
   #session-controls .quick-settings { display: none; }
 }
 
-/* Phones: tighter panels, no arc, reminder or hint row, so the stack clears the overhead inset. */
+/* Small screens: tighter panels. */
 @media (max-width: 480px) {
   .hud-panel,
   .proximity-warning {
     padding: 8px 12px;
   }
+}
+
+/* Phones: no arc, reminder or hint row, so the stack clears the overhead inset. */
+@media (max-width: 390px) {
   .proximity-warning {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'reading';
