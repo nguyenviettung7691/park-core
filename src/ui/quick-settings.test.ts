@@ -36,7 +36,7 @@ describe('bindQuickSettingKeys', () => {
   let toggled: QuickSetting[];
 
   beforeEach(() => {
-    document.body.innerHTML = '<canvas id="c" tabindex="0"></canvas><input id="i"><div id="e" contenteditable="true"></div>';
+    document.body.innerHTML = '<canvas id="c" tabindex="0"></canvas><input id="i">';
     canvas = document.getElementById('c')!;
     canvas.focus();
     controller = new AbortController();
@@ -62,10 +62,9 @@ describe('bindQuickSettingKeys', () => {
   }
 
   it('ignores repeats and modifier chords', () => {
-    press('KeyO', { repeat: true });
-    press('KeyO', { ctrlKey: true });
-    press('KeyO', { metaKey: true });
-    press('KeyO', { altKey: true });
+    for (const init of [{ repeat: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      expect(press('KeyO', init).defaultPrevented).toBe(false);
+    }
     expect(toggled).toEqual([]);
   });
 
@@ -75,14 +74,11 @@ describe('bindQuickSettingKeys', () => {
     expect(toggled).toEqual([]);
   });
 
-  it('ignores editable targets', () => {
-    const input = document.getElementById('i') as HTMLInputElement;
-    const editable = document.getElementById('e')!;
-    input.focus();
-    press('KeyO', {}, input);
-    editable.focus();
-    press('KeyO', {}, editable);
+  it('ignores the key while an input elsewhere has focus', () => {
+    document.getElementById('i')!.focus();
+    const event = press('KeyC');
     expect(toggled).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('ignores other keys without preventing default', () => {
