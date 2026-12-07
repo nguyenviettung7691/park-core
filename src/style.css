@@ -3110,3 +3110,38 @@ button.quick-chip {
     white-space: nowrap;
   }
 }
+
+/* Ultrasonic sensor arc (HUD sensor cards) */
+.sensor-arc {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sensor-arc-bumper {
+  fill: var(--line-strong);
+}
+
+.sensor-arc-zone {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.sensor-arc-zone[data-band='green'] {
+  stroke: var(--color-sensor-green);
+  opacity: 1;
+}
+
+.sensor-arc-zone[data-band='yellow'] {
+  stroke: var(--color-sensor-yellow);
+  opacity: 1;
+}
+
+.sensor-arc-zone[data-band='red'],
+.sensor-arc-zone[data-band='stop'] {
+  stroke: var(--color-sensor-red);
+  opacity: 1;
+}
