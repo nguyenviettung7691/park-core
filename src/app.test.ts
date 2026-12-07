@@ -1348,6 +1348,29 @@ describe('quick-setting action', () => {
     expect(hudEl.dataset.overhead).toBe('false');
   });
 
+  it('is ignored while a resume waits for pointer lock, so the focused canvas keeps focus', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+    f.events.onPaused('user');
+    let resolveLock!: (locked: boolean) => void;
+    f.setLockRequest(() => new Promise((resolve) => { resolveLock = resolve; }));
+    f.click('Tiếp tục lái thử');
+    const canvas = f.root.querySelector<HTMLCanvasElement>('#simulation')!;
+    expect(document.activeElement).toBe(canvas);
+    persistence.saveSettings.mockClear();
+
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+
+    expect(persistence.saveSettings).not.toHaveBeenCalled();
+    expect(hud(f).dataset.overhead).not.toBe('true');
+    expect(document.activeElement).toBe(canvas);
+    resolveLock(true);
+    await f.flush();
+    app.dispose();
+  });
+
   it('is ignored when no preview is open', () => {
     const f = fixture();
     const persistence = appPersistence();

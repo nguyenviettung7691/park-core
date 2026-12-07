@@ -964,7 +964,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       }
       case 'quick-setting': {
         // In-session toggles only; the preview ignores `update-settings` while running.
-        if (view.preview === 'closed' || view.calibrating) return;
+        // While a resume waits for pointer lock the canvas already has focus: a paused redraw would drop it.
+        if (view.preview === 'closed' || view.calibrating || resumePending) return;
         context = { ...context, settings: toggleQuickSetting(context.settings, action.setting) };
         reportPersistence(persistence.saveSettings(context.settings));
         refreshPersistence();
