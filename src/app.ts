@@ -146,13 +146,20 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     if (key === 'audioUnavailable') audioUnavailable = true;
     status.setAttribute('aria-live', key === 'gearRejected' ? 'off' : 'polite');
     if (status.textContent !== vi[key]) status.textContent = vi[key];
+    // The paused status pill turns rose for the contact stop.
+    if (key === 'contactStop') status.dataset.tone = 'danger';
+    else delete status.dataset.tone;
     if (key === 'gearRejected' || key === 'mirrorAdjustBlocked' || key === 'mirrorAdjustDone') {
       noticeTimer = setTimeout(clearStatus, 5000);
     }
   }
+  function setStatus(text: string) {
+    delete status.dataset.tone;
+    status.textContent = text;
+  }
   function clearStatus() {
     clearTimeout(noticeTimer);
-    status.textContent = persistenceNotice || (audioUnavailable ? vi.audioUnavailable : '');
+    setStatus(persistenceNotice || (audioUnavailable ? vi.audioUnavailable : ''));
   }
   function recordLabel(record: PersistenceRecord) {
     return record === 'progress' ? vi.progressRecord
@@ -171,7 +178,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       result.status === 'session-only' ? vi.sessionOnlyNotice : vi.resetRequiredNotice
     }`;
     status.setAttribute('aria-live', 'polite');
-    status.textContent = persistenceNotice;
+    setStatus(persistenceNotice);
   }
   function refreshPersistence() {
     const saved = persistence.snapshot();
@@ -427,7 +434,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       pauseReason: null,
     };
     audioUnavailable = false;
-    status.textContent = '';
+    setStatus('');
     drawScreen();
     observedGeneration = token;
     observationSequence = 0;
@@ -589,7 +596,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       assetLoadProgress: null,
     };
     audioUnavailable = false;
-    status.textContent = '';
+    setStatus('');
     drawScreen();
     const onProgress = (progress: AssetLoadProgress) => {
       if (disposed || token !== generation || controller.signal.aborted) return;
@@ -773,7 +780,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         verified.set(pad.index, pad.id);
         preview?.selectSource('gamepad', pad.index);
         preview?.setCalibration(calibration);
-        status.textContent = vi.savedCalibrationHelp;
+        setStatus(vi.savedCalibrationHelp);
         drawScreen();
         break;
       }
@@ -904,7 +911,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       case 'menu':
         closePreview();
         view = { state: { kind: 'menu' }, preview: 'closed' };
-        status.textContent = '';
+        setStatus('');
         drawScreen();
         break;
       case 'resume':
@@ -972,7 +979,11 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         refreshPersistence();
         preview?.updateSettings(context.settings);
         hud.updateSettings(context.settings);
-        if (view.preview === 'paused') drawScreen();
+        if (view.preview === 'paused') {
+          drawScreen();
+          // Keep keyboard focus on the chip that was used, not the panel's primary action.
+          layer.querySelector<HTMLElement>(`[data-quick-setting="${action.setting}"]`)?.focus();
+        }
         break;
       }
       case 'recenter-view':

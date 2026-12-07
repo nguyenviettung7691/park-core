@@ -10,6 +10,8 @@ import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
 import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './session-prepare';
+import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, type PauseVariant } from './session-popups';
+import { renderControlsFor } from './controls-guide';
 import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
 import type { MountedViewSettings } from './view-settings';
@@ -232,6 +234,27 @@ export function mountScreen(
     }
   }
 
+  function pausePanel(variant: PauseVariant) {
+    const contact = variant.kind === 'drive' && variant.contact;
+    screen.classList.add('pause-dock');
+    screen.setAttribute('role', contact ? 'alertdialog' : 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    screen.setAttribute('aria-labelledby', PAUSE_TITLE_ID);
+    if (contact) screen.setAttribute('aria-describedby', PAUSE_ALERT_ID);
+    renderPausePanel(screen, variant, {
+      onAction,
+      signal: listeners.signal,
+      settings: getSettings(),
+      inputControls,
+      controlsHelp: (parent) => parent.append(
+        renderControlsFor(input?.source ?? context.settings.inputSource, input?.guideKind),
+      ),
+      resumeDisabled: input ? !input.ready : false,
+    });
+    // Escape cannot re-acquire pointer lock, so it does nothing while paused.
+    trapFocus(screen, () => {}, listeners.signal);
+  }
+
   if (view?.overlay) {
     const overlay = view.overlay;
     screen.dataset.screen = overlay.kind;
@@ -313,14 +336,7 @@ export function mountScreen(
     } else button(vi.retryLesson, () => onAction({ type: 'retry' })).className = 'primary-action';
     button(vi.closePreview, () => onAction({ type: 'menu' }));
   } else if (state.kind === 'paused') {
-    text('h1', vi.pausedNotice);
-    button(vi.resumePreview, () => onAction({ type: 'resume' }));
-    button(vi.settingsTitle, () => onAction({ type: 'open-settings', tab: 'view' }));
-    button(vi.help, () => onAction({ type: 'open-help' }));
-    inputControls();
-    text('p', vi.controlsHelp);
-    button(vi.retryLesson, () => onAction({ type: 'retry' }));
-    button(vi.closePreview, () => onAction({ type: 'menu' }));
+    pausePanel({ kind: 'lesson', stageId: state.lesson.stageId });
   } else if (state.kind === 'playing') {
     const step = scenarios[state.lesson.stageId].steps[state.lesson.stepIndex];
     const instruction = step?.instructionKey;
@@ -338,30 +354,18 @@ export function mountScreen(
     screen.setAttribute('aria-modal', 'true');
     screen.setAttribute('aria-label', vi.appTitle);
     renderErrorPopup(screen, state.messageKey, state.retryable, { onAction, signal: listeners.signal });
+  } else if (state.kind === 'menu' && preview === 'paused') {
+    pausePanel({
+      kind: 'drive', vehicleId: context.selectedVehicleId, contact: view?.pauseReason === 'contact',
+    });
   } else if (state.kind === 'menu' && preview !== 'closed') {
     const controls = document.createElement('div');
     controls.className = 'preview-controls';
     const badge = text('h1', vi.previewBadge);
     if (preview === 'running') badge.className = 'preview-badge';
     text('p', context.selectedVehicleId === 'sedan' ? vi.sedan : vi.cuv);
-    text('p', preview === 'paused' ? vi.pausedNotice : vi.previewNotice);
-    if (preview === 'paused') {
-      if (view?.pauseReason === 'contact') text('p', vi.contactStop);
-      else {
-        const resume = button(vi.resumePreview, () => onAction({ type: 'resume' }));
-        controls.append(resume);
-        resume.disabled = input ? !input.ready : false;
-        inputControls();
-        text('p', vi.controlsHelp);
-      }
-    }
+    text('p', vi.previewNotice);
     screen.append(controls);
-    if (preview === 'paused') {
-      button(vi.settingsTitle, () => onAction({ type: 'open-settings', tab: 'view' }));
-      button(vi.help, () => onAction({ type: 'open-help' }));
-      button(vi.resetPreview, () => onAction({ type: 'reset-preview' }));
-      button(vi.closePreview, () => onAction({ type: 'menu' }));
-    }
   } else if (state.kind === 'menu') {
     renderMainMenu(screen, context, {
       onAction, input, signal: listeners.signal, button, inputControls, persistenceNotices,
@@ -369,8 +373,9 @@ export function mountScreen(
   }
   root.append(screen);
   if (preview !== 'running') {
-    // Pending reset confirm, else the active settings tab, else the menu spotlight,
-    // else the first enabled, visible button (never the popup's header close).
+    // Pending reset confirm, else the active settings tab, else the menu spotlight, else the
+    // pause panel's primary action, else the first enabled, visible button (never the popup's
+    // header close).
     const target = (context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
       : null)
@@ -379,7 +384,8 @@ export function mountScreen(
       ?? screen.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
       ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
-      ));
+      ))
+      ?? screen.querySelector<HTMLButtonElement>('.pause-dock__actions .primary-action:not(:disabled)');
     (target ?? screen.querySelector<HTMLButtonElement>(
       'button:not(:disabled):not([hidden]):not(.popup-close)'))?.focus();
   }

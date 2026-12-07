@@ -1196,7 +1196,9 @@ it('cancels calibration back to paused controls and restores its trigger focus',
   f.click('Hiệu chuẩn thiết bị');
   expect(f.root.querySelector('[role="dialog"]')).not.toBeNull();
   f.click('Hủy');
-  expect(f.root.querySelector('[role="dialog"]')).toBeNull();
+  // The pause panel is itself a dialog now; only the calibration dialog has gone.
+  expect(f.root.querySelector('.calibration')).toBeNull();
+  expect(f.root.querySelector('[role="dialog"].pause-dock')).not.toBeNull();
   expect(f.root.textContent).toContain('Tiếp tục lái thử');
   expect(document.activeElement?.textContent).toBe('Hiệu chuẩn thiết bị');
   expect(f.previews[0].resume).toHaveBeenCalledTimes(1);
@@ -1250,6 +1252,21 @@ describe('quick-setting action', () => {
     expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({ overhead: true }),
     );
+    app.dispose();
+  });
+
+  it('a pause panel chip toggles the setting, redraws the chip and keeps its focus', async () => {
+    const f = fixture();
+    const app = f.app();
+    await f.openPreview();
+    f.events.onPaused('focus');
+    const chip = () => f.root.querySelector<HTMLButtonElement>('.pause-dock [data-quick-setting="overhead"]')!;
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    chip().focus();
+    chip().click();
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(chip());
+    expect(hud(f).dataset.overhead).toBe('true');
     app.dispose();
   });
 
@@ -1363,6 +1380,24 @@ it('keeps the preview paused and displays a Vietnamese notice when pointer lock 
   expect(f.previews[0].resume).not.toHaveBeenCalled();
   expect(f.root.textContent).toContain('Tiếp tục lái thử');
   expect(f.root.querySelector('#status-message')?.textContent).toContain('con trỏ');
+  app.dispose();
+});
+
+it('tones the status pill rose for a contact stop and clears the tone on reset', async () => {
+  const f = fixture();
+  const app = f.app();
+  await f.openPreview();
+  const status = f.root.querySelector<HTMLElement>('#status-message')!;
+  f.events.onPaused('focus');
+  expect(status.textContent).toBe(messages.pausedNotice);
+  expect(status.dataset.tone).toBeUndefined();
+  f.events.onPaused('contact');
+  expect(status.textContent).toBe(messages.contactStop);
+  expect(status.dataset.tone).toBe('danger');
+  expect(f.root.querySelector('[role="alertdialog"].pause-dock')).not.toBeNull();
+  f.click(messages.resetPreview);
+  await f.flush();
+  expect(status.dataset.tone).toBeUndefined();
   app.dispose();
 });
 
