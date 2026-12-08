@@ -269,11 +269,13 @@ export function createInputController(
     const steeringRaw = axes[cal.steeringAxis];
     const throttleRaw = pedalRaw(cal.throttle);
     const brakeRaw = pedalRaw(cal.brake);
-    const reverse = padButtons[cal.reverseButton];
-    const drive = padButtons[cal.driveButton];
+    // Gamepad setups without R/D have no gear buttons; treat them as unpressed until Task 2.
+    const reverse = cal.reverseButton === undefined ? null : padButtons[cal.reverseButton];
+    const drive = cal.driveButton === undefined ? null : padButtons[cal.driveButton];
     const parkingBrake = padButtons[0];
     if (steeringRaw === undefined || throttleRaw === undefined || brakeRaw === undefined
-      || reverse === undefined || drive === undefined || parkingBrake === undefined) {
+      || (cal.reverseButton !== undefined && reverse === undefined)
+      || (cal.driveButton !== undefined && drive === undefined) || parkingBrake === undefined) {
       return { issue: 'controllerControlsMissing' };
     }
     const pressedAt = (index: number | undefined): boolean =>
@@ -303,8 +305,8 @@ export function createInputController(
       return {
         issue: null,
         frame,
-        reverse: reverse.pressed === true,
-        drive: drive.pressed === true,
+        reverse: reverse?.pressed === true,
+        drive: drive?.pressed === true,
         parkingBrake: parkingBrake.pressed === true,
         glances,
         recenter: pressedAt(cal.recenterButton),

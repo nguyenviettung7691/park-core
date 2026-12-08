@@ -1309,7 +1309,7 @@ it('saves explicitly captured endpoints and invalidates them on rebinding or dev
   expect(save.disabled).toBe(false);
   save.click();
   expect(complete).toHaveBeenLastCalledWith({
-    version: 2, deviceId: 'wheel', steeringAxis: 0, steeringLeft: -1, steeringCenter: 0,
+    version: 3, deviceId: 'wheel', steeringAxis: 0, steeringLeft: -1, steeringCenter: 0,
     steeringRight: 1, throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
     brake: { kind: 'button', index: 6, released: 0, pressed: 1 }, reverseButton: 4, driveButton: 5,
   });
@@ -1639,9 +1639,10 @@ it('offers the four look-button steps after a verified profile, without a stick 
   expect(calibrationStep(element)).toBe('complete');
   [...element.querySelectorAll('button')]
     .find((button) => button.textContent === messages.saveCalibration)!.click();
-  expect(complete).toHaveBeenCalledWith({
-    ...calibrationForProfile('xbox-series-x', pad.id), lookLeftButton: 1,
-  });
+  // Task 4 reworks this flow; until then the profile's own look-right default (1) clashes with
+  // the captured look-left button and is dropped by validation.
+  const { lookRightButton: _dropped, ...expected } = calibrationForProfile('xbox-series-x', pad.id);
+  expect(complete).toHaveBeenCalledWith({ ...expected, lookLeftButton: 1 });
   unmount();
   vi.restoreAllMocks();
 });

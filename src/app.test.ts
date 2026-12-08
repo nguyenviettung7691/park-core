@@ -797,7 +797,7 @@ it('verifies a saved calibration only for the selected stable device ID', async 
   const f = fixture();
   const pad = testGamepad();
   const saved = {
-    version: 2, deviceId: 'wheel', steeringAxis: 0,
+    version: 3, deviceId: 'wheel', steeringAxis: 0,
     steeringLeft: -1, steeringCenter: 0, steeringRight: 1,
     throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
     brake: { kind: 'button', index: 6, released: 0, pressed: 1 },
@@ -1717,7 +1717,7 @@ it('shows the look-button setup notice only for a saved calibration without look
   };
   for (const [entry, shown] of [
     [{ ...base, version: 1 }, true],
-    [{ ...base, version: 2, lookLeftButton: 1 }, false],
+    [{ ...base, version: 3, lookLeftButton: 1 }, false],
   ] as const) {
     const f = fixture();
     const persistence = appPersistence({

@@ -447,7 +447,9 @@ export function mountCalibration(
     const step = PROFILE_STEPS[profileIndex];
     if (!step) return null;
     if (step.kind === 'button') {
-      const index = step.id === 'reverse' ? calibration.reverseButton : calibration.driveButton;
+      // Gamepad profiles no longer bind R/D; this verification step keeps the old 4/5 until Task 4.
+      const index = step.id === 'reverse' ? calibration.reverseButton ?? 4
+        : calibration.driveButton ?? 5;
       const input = pad.buttons[index];
       return input ? Number(input.pressed) : null;
     }
@@ -506,7 +508,7 @@ export function mountCalibration(
     }
     if (!captured()) return null;
     return validateCalibration({
-      version: 2, deviceId, steeringAxis,
+      version: 3, deviceId, steeringAxis,
       steeringLeft: manualSamples.left, steeringCenter: manualSamples.center,
       steeringRight: manualSamples.right,
       throttle: { ...throttle, released: manualSamples.throttleReleased,
@@ -557,7 +559,11 @@ export function mountCalibration(
   }
   function lookButtonConflict(index: number, base: ControllerCalibration): MessageKey | null {
     if (index === 0) return 'lookButtonParkingBrake';
-    const used = new Set<number>([base.reverseButton, base.driveButton, ...Object.values(lookButtons)]);
+    const used = new Set<number>(Object.values(lookButtons));
+    for (const bound of [base.reverseButton, base.driveButton, base.indicatorLeftButton,
+      base.indicatorRightButton, base.pauseButton, base.mirrorButton]) {
+      if (bound !== undefined) used.add(bound);
+    }
     for (const pedal of [base.throttle, base.brake]) if (pedal.kind === 'button') used.add(pedal.index);
     return used.has(index) ? 'lookButtonInUse' : null;
   }

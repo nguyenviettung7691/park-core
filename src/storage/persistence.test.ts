@@ -27,7 +27,7 @@ const initialSettings: SettingsSaveV1 = {
 };
 
 const calibration: ControllerCalibration = {
-  version: 2,
+  version: 3,
   deviceId: 'wheel-a',
   steeringAxis: 0,
   steeringLeft: -1,
@@ -112,7 +112,7 @@ describe('versioned persistence', () => {
     const store = createPersistence(() => storage);
     store.saveCalibrations([look]);
     expect(JSON.parse(storage.getItem(keys.calibration)!)).toMatchObject({
-      version: 1, entries: [{ version: 2 }] });
+      version: 1, entries: [{ version: 3 }] });
     const snapshot = createPersistence(() => storage).snapshot();
     expect(snapshot.calibrations).toEqual([look]);
     expect(store.snapshot().calibrations[0]!.lookStick).not.toBe(look.lookStick);

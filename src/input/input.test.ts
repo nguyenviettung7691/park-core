@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ControllerCalibration } from '../contracts';
 import { normalizePedal, normalizeSteering, validateCalibration } from './calibration';
 import { createInputController, type InputController } from './controller';
-import { calibrationForProfile, controllerProfiles, findControllerProfile } from './profiles';
+import {
+  calibrationForProfile, controllerProfiles, findControllerProfile, XBOX_BUTTONS,
+} from './profiles';
 import { testGamepad } from '../test/gamepad';
 
-const wheel = { version: 2, deviceId: 'w', steeringAxis: 0, steeringLeft: -0.6,
+const wheel = { version: 3, deviceId: 'w', steeringAxis: 0, steeringLeft: -0.6,
   steeringCenter: 0.1, steeringRight: 0.9,
   throttle: { kind: 'axis', index: 1, released: 1, pressed: -1 },
   brake: { kind: 'button', index: 6, released: 0, pressed: 1 },
@@ -33,8 +35,8 @@ describe('controller profiles', () => {
       const calibration = calibrationForProfile(profile.id, 'd');
       if (profile.kind === 'gamepad') expect(calibration.lookStick).toEqual({ xAxis: 2, yAxis: 3 });
       else expect(calibration).not.toHaveProperty('lookStick');
-      for (const key of ['lookLeftButton', 'lookRightButton', 'lookBackButton', 'recenterButton']) {
-        expect(calibration).not.toHaveProperty(key);
+      if (profile.kind === 'wheel') {
+        for (const key of Object.keys(XBOX_BUTTONS)) expect(calibration).not.toHaveProperty(key);
       }
     }
     const first = calibrationForProfile('xbox-series-x', 'a');
@@ -45,6 +47,20 @@ describe('controller profiles', () => {
       .toEqual({ kind: 'button', index: 7, released: 0, pressed: 1 });
     expect(calibrationForProfile('logitech-g29', 'wheel').brake)
       .toEqual({ kind: 'axis', index: 2, released: -1, pressed: 1 });
+  });
+
+  it('gamepad profiles bind the Xbox layout without R/D', () => {
+    for (const id of ['xbox-series-x', '8bitdo-ultimate-2c'] as const) {
+      const calibration = calibrationForProfile(id, 'pad');
+      expect(calibration).toMatchObject(XBOX_BUTTONS);
+      expect(calibration).not.toHaveProperty('reverseButton');
+      expect(calibration).not.toHaveProperty('driveButton');
+    }
+    for (const id of ['logitech-g29', 'thrustmaster-t300-rs-gt'] as const) {
+      const calibration = calibrationForProfile(id, 'wheel');
+      expect(calibration).toMatchObject({ reverseButton: 4, driveButton: 5 });
+      for (const key of Object.keys(XBOX_BUTTONS)) expect(calibration).not.toHaveProperty(key);
+    }
   });
 
   it('matches named gamepads only with the standard mapping', () => {
@@ -154,7 +170,7 @@ describe('calibration', () => {
 
   const bad: [string, unknown][] = [
     ['null', null], ['string', 'x'], ['array', []], ['empty object', {}],
-    ['wrong version', { ...wheel, version: 3 }],
+    ['wrong version', { ...wheel, version: 4 }],
     ['numeric device id', { ...wheel, deviceId: 7 }],
     ['empty device id', { ...wheel, deviceId: '' }],
     ['missing brake', { ...wheel, brake: undefined }],
@@ -176,6 +192,78 @@ describe('calibration', () => {
   ];
   it.each(bad)('rejects malformed calibration: %s', (_name, value) => {
     expect(validateCalibration(value)).toBeNull();
+  });
+
+  it('upgrades v2 to v3 keeping R/D', () => {
+    const result = validateCalibration({ ...wheel, version: 2 });
+    expect(result).toEqual({ ...wheel });
+    expect(result?.version).toBe(3);
+  });
+
+  it('accepts v3 without R/D and rejects only one of the pair', () => {
+    const { reverseButton: _r, driveButton: _d, ...bare } = wheel;
+    expect(validateCalibration(bare)).toEqual(bare);
+    expect(validateCalibration({ ...bare, reverseButton: 4 })).toBeNull();
+    expect(validateCalibration({ ...bare, driveButton: 5 })).toBeNull();
+    expect(validateCalibration({ ...bare, reverseButton: 4, driveButton: 4 })).toBeNull();
+  });
+
+  it('keeps the optional buttons and drops later clashes in priority order', () => {
+    const result = validateCalibration({ ...wheel, indicatorLeftButton: 2, lookLeftButton: 2,
+      pauseButton: 0, mirrorButton: 9, indicatorRightButton: 5 });
+    expect(result?.indicatorLeftButton).toBe(2);
+    expect(result).not.toHaveProperty('lookLeftButton');
+    expect(result).not.toHaveProperty('pauseButton');
+    expect(result).not.toHaveProperty('indicatorRightButton');
+    expect(result?.mirrorButton).toBe(9);
+  });
+
+  const legacyPad = (deviceId: string, extra: Record<string, unknown> = {}) => ({
+    version: 2, deviceId, steeringAxis: 0, steeringLeft: -1, steeringCenter: 0,
+    steeringRight: 1,
+    throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
+    brake: { kind: 'button', index: 6, released: 0, pressed: 1 },
+    reverseButton: 4, driveButton: 5, ...extra });
+  const XBOX_ID = 'Xbox Wireless Controller (Series X) (STANDARD GAMEPAD Vendor: 045e)';
+
+  it('migrates old Xbox defaults', () => {
+    const result = validateCalibration(legacyPad(XBOX_ID));
+    expect(result?.version).toBe(3);
+    expect(result).not.toHaveProperty('reverseButton');
+    expect(result).not.toHaveProperty('driveButton');
+    expect(result).toMatchObject(XBOX_BUTTONS);
+  });
+
+  it('migrates 8BitDo Ultimate 2C defaults the same way', () => {
+    const result = validateCalibration(
+      legacyPad('8BitDo Ultimate 2C Wireless Controller (STANDARD GAMEPAD)'));
+    expect(result).not.toHaveProperty('reverseButton');
+    expect(result).toMatchObject(XBOX_BUTTONS);
+  });
+
+  it('migration keeps captured look buttons and skips taken defaults', () => {
+    const result = validateCalibration(legacyPad(XBOX_ID, { lookLeftButton: 3 }));
+    expect(result?.lookLeftButton).toBe(3);
+    expect(result).not.toHaveProperty('lookBackButton');
+    expect(result).toMatchObject({ lookRightButton: 1, indicatorLeftButton: 4,
+      indicatorRightButton: 5, pauseButton: 8, mirrorButton: 9, recenterButton: 11 });
+  });
+
+  it('does not migrate unknown pads or non-default R/D', () => {
+    const generic = validateCalibration(legacyPad('Generic USB pad'));
+    expect(generic).toMatchObject({ reverseButton: 4, driveButton: 5 });
+    expect(generic).not.toHaveProperty('pauseButton');
+    const custom = validateCalibration(legacyPad(XBOX_ID, { reverseButton: 2, driveButton: 3 }));
+    expect(custom).toMatchObject({ reverseButton: 2, driveButton: 3 });
+    expect(custom).not.toHaveProperty('pauseButton');
+  });
+
+  it('never migrates axis-pedal records', () => {
+    const result = validateCalibration(legacyPad(XBOX_ID, {
+      throttle: { kind: 'axis', index: 1, released: -1, pressed: 1 },
+      brake: { kind: 'axis', index: 2, released: -1, pressed: 1 } }));
+    expect(result).toMatchObject({ reverseButton: 4, driveButton: 5 });
+    expect(result).not.toHaveProperty('pauseButton');
   });
 });
 

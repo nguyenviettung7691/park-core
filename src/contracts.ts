@@ -274,7 +274,7 @@ export interface PedalBinding {
 }
 
 export interface ControllerCalibration {
-  readonly version: 2;
+  readonly version: 3;
   readonly deviceId: string;
   readonly steeringAxis: number;
   readonly steeringLeft: number;
@@ -282,8 +282,12 @@ export interface ControllerCalibration {
   readonly steeringRight: number;
   readonly throttle: PedalBinding;
   readonly brake: PedalBinding;
-  readonly reverseButton: number;
-  readonly driveButton: number;
+  readonly reverseButton?: number;
+  readonly driveButton?: number;
+  readonly indicatorLeftButton?: number;
+  readonly indicatorRightButton?: number;
+  readonly pauseButton?: number;
+  readonly mirrorButton?: number;
   readonly lookLeftButton?: number;
   readonly lookRightButton?: number;
   readonly lookBackButton?: number;
