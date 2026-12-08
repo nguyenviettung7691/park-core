@@ -939,8 +939,24 @@ describe('gamepad source', () => {
       press(ctx, 13, 9);
       expect(ctx.controller.mirrorInput().selected).toBeNull();
       expect(press(ctx, 13).actions).toEqual([]);
+      // Re-selecting while still holding the button stays inert until released.
+      press(ctx, 13, 9);
+      expect(ctx.controller.mirrorInput().selected).toBe('left');
+      expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
       press(ctx);
-      expect(press(ctx, 13).actions).toEqual([{ type: 'shift', move: 'down' }]);
+      press(ctx, 13);
+      expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: -1 });
+    });
+
+    it('a D-pad press held when a mirror is selected shifts but does not tilt', () => {
+      const ctx = xboxController();
+      expect(press(ctx, 12).actions).toEqual([{ type: 'shift', move: 'up' }]);
+      press(ctx, 12, 9);
+      expect(ctx.controller.mirrorInput().selected).toBe('left');
+      expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
+      press(ctx);
+      press(ctx, 12);
+      expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 1 });
     });
 
     it('R/D fire only when bound', () => {
@@ -964,7 +980,6 @@ describe('gamepad source', () => {
       expect(press(ctx, 13).actions).toEqual([]);
     });
   });
-
 });
 
 describe('dispose', () => {

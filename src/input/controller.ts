@@ -393,7 +393,11 @@ export function createInputController(
         dpadSuppressed.delete(index);
         mirrorDpad.delete(index);
       } else if (mirrorSelected !== null) {
-        if (!dpadSuppressed.has(index)) mirrorDpad.add(index);
+        // Only a fresh press tilts; one already held when the mirror was selected stays inert.
+        const fresh = gamepadEdges !== null && wasDpad[i] !== true;
+        if (mirrorDpad.has(index)) return;
+        if (fresh && !dpadSuppressed.has(index)) mirrorDpad.add(index);
+        else dpadSuppressed.add(index);
       } else if (gamepadEdges !== null && wasDpad[i] !== true && !dpadSuppressed.has(index)) {
         actions.push({ type: 'shift', move });
       }
