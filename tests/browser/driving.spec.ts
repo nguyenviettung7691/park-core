@@ -316,6 +316,71 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   await expect(page.locator('#telemetry')).toHaveAccessibleName(/Bàn phím/);
 });
 
+test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.testPad = {
+      id: 'Xbox Wireless Controller (Series X) (STANDARD GAMEPAD)', index: 0, connected: true,
+      mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false, touched: false })),
+      vibrationActuator: null, hapticActuators: [],
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [window.testPad] });
+  });
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
+  await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
+  await page.locator('[data-controller-profile="xbox-series-x"]').click();
+  // The required movement checks need a few frames of hold and a return to rest.
+  const hold = async (apply: () => Promise<unknown>, rest: () => Promise<unknown>) => {
+    await page.waitForTimeout(150);
+    await apply();
+    await page.waitForTimeout(250);
+    await rest();
+  };
+  const axis = (value: number) => page.evaluate((v) => { window.testPad.axes[0] = v; }, value);
+  for (const value of [-1, 1]) await hold(() => axis(value), () => axis(0));
+  for (const index of [7, 6]) await hold(() => setButton(page, index, 1), () => setButton(page, index, 0));
+  const skip = page.locator('[data-look-skip]');
+  for (let step = 0; step < 8; step++) await skip.click();
+  await expect(page.locator('[data-calibration-step]')).toHaveText(vi.lookSetupComplete);
+  await page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true }).click();
+  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await expect(page.locator('#telemetry')).toBeVisible();
+  const gear = page.locator('[data-telemetry="gear"]');
+  await expect(gear).toHaveText('P');
+
+  // LB (4) signals left.
+  await setButton(page, 4, 1);
+  await page.waitForTimeout(150);
+  await setButton(page, 4, 0);
+  await expect(page.locator('[data-telemetry="indicator"]')).toContainText(vi.indicatorLeft);
+
+  // The car starts held (gear P, parking brake on). Menu (9) selects the left mirror.
+  const press = async (index: number) => {
+    await setButton(page, index, 1);
+    await page.waitForTimeout(150);
+    await setButton(page, index, 0);
+    await page.waitForTimeout(150);
+  };
+  await press(9);
+  await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustLeft);
+  // D-pad up tilts the mirror instead of shifting.
+  await setButton(page, 12, 1);
+  await page.waitForTimeout(300);
+  await setButton(page, 12, 0);
+  await expect(gear).toHaveText('P');
+  for (let i = 0; i < 3; i++) await press(9);
+  await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustDone);
+
+  // View (8) pauses; resuming stays a click.
+  await press(8);
+  await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('unlocks audio on start, pauses silently, and requires explicit pointer-lock resume', async ({ page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];

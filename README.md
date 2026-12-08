@@ -155,6 +155,24 @@ Keyboard is selected by default:
   arrows (they reach every gear, including `P`). The reverse, drive, look and
   recenter calibration steps note that D-pad buttons are reserved for the gear
   stick.
+- Gamepad buttons (Xbox layout, the defaults for the Xbox and 8BitDo profiles;
+  unmatched devices can bind or skip each one during calibration, and every
+  bound button is unique):
+
+  | Control | Action |
+  | --- | --- |
+  | `LT` / `RT` | Brake / throttle (calibrated) |
+  | Left stick | Steering |
+  | `A` (button 0) | Parking brake |
+  | `LB` / `RB` | Left / right indicator |
+  | `X` / `Y` / `B` | Look left / look back / look right |
+  | `R3` | Recentre the view |
+  | `View` (Back) | Pause (resuming is a click; the pad never resumes) |
+  | `Menu` (Start) | Select a mirror, cycling left, right, rear, done; only while the car is held (gear `P` or parking brake) |
+  | D-pad | Move the gear stick while braking; tilts the selected mirror instead while one is selected |
+
+  Wheels keep the calibrated `R` / `D` buttons for the gear and assign
+  indicator, pause and mirror buttons during calibration.
 - `Space`, `Q` / `E`, `F`, `M` with the arrows (mirrors), the quick settings
   `C` / `O` / `T` / `N` and `Escape` (pause; the only way to pause from a
   gamepad) work in both Keyboard and Gamepad input modes while the simulation

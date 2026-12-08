@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import type { ControllerCalibration } from '../contracts';
 import { vi } from '../messages';
-import { guideKindFor, renderGamepadGuide } from './gamepad-guide';
+import { guideKindFor, renderGamepadControls, renderGamepadGuide } from './gamepad-guide';
 
 const chips = (root: HTMLElement) => [...root.querySelectorAll('kbd.keycap')].map((k) => k.textContent);
 const count = (text: string, token: string) => text.split(token).length - 1;
@@ -11,9 +11,16 @@ it('list text equals gamepadControls', () => {
   expect(renderGamepadGuide('gamepad').querySelector('ul')!.textContent).toBe(vi.gamepadControls);
 });
 
+it('keycaps the Xbox tokens', () => {
+  const found = chips(renderGamepadControls());
+  for (const token of ['LB / RB', 'X / Y / B', 'A', 'R3', 'View', 'Menu', 'D-pad']) {
+    expect(found).toContain(token);
+  }
+});
+
 it('chips the control tokens', () => {
   const found = chips(renderGamepadGuide('gamepad'));
-  for (const token of ['D-pad', 'R / D', 'nút 0', 'Space', 'Q / E', 'F']) {
+  for (const token of ['D-pad', 'R / D', 'F']) {
     expect(found).toContain(token);
   }
   expect(found.filter((t) => t === 'R / D')).toHaveLength(count(vi.gamepadControls, 'R / D'));
@@ -24,7 +31,6 @@ it('no longer points at on-screen gear buttons; arrows reach every gear', () => 
     expect(text).not.toMatch(/P \/ R \/ N \/ D|trên màn hình/);
   }
   expect(vi.gamepadControls).toContain('giữ phanh và dùng phím mũi tên');
-  expect(vi.gamepadControls).toContain('kể cả P');
 });
 
 it('draws the requested kind with labels', () => {

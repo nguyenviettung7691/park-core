@@ -6,7 +6,7 @@ import { createControllerIllustration } from './controller-illustrations';
 /* Gamepad / wheel controls guide (UI batch 04, #41). */
 
 // Single letters only when standalone, so letters inside Vietnamese words stay text.
-const GAMEPAD_TOKENS = /R \/ D|Q \/ E|D-pad|nút 0|Space|Escape|(?<![\p{L}\p{N}])[FMCOTN](?![\p{L}\p{N}])/gu;
+const GAMEPAD_TOKENS = /R \/ D|Q \/ E|LB \/ RB|X \/ Y \/ B|D-pad|nút 0|Space|Escape|R3|View|Menu|(?<![\p{L}\p{N}])[ABXYFMCOTN](?![\p{L}\p{N}])/gu;
 
 export type GuideKind = 'gamepad' | 'wheel';
 

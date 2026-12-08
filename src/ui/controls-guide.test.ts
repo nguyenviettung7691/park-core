@@ -48,8 +48,11 @@ describe('controls guide', () => {
 it('keyboard and gamepad guides both list Escape, mirrors and every quick-setting key', () => {
   for (const guide of [renderControlsFor('keyboard'), renderControlsFor('gamepad')]) {
     const caps = [...guide.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
-    for (const key of ['Escape', 'M', 'C', 'O', 'T', 'N']) expect(caps, key).toContain(key);
+    for (const key of ['Escape', 'C', 'O', 'T', 'N']) expect(caps, key).toContain(key);
   }
+  // Keyboard selects mirrors with M; the gamepad with Menu.
+  expect([...renderControlsFor('keyboard').querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent)).toContain('M');
+  expect([...renderControlsFor('gamepad').querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent)).toContain('Menu');
 });
 
 it('keyboard guide mentions mouse look', () => {
