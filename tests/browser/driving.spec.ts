@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
+import { vi } from '../../src/messages';
 
 interface TestPad {
   id: string; index: number; connected: boolean; mapping: string; timestamp: number;
@@ -252,7 +253,7 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   await page.addInitScript(() => {
     window.testPad = {
       id: 'Injected calibration wheel', index: 0, connected: true, mapping: 'standard', timestamp: 0,
-      axes: [0], buttons: Array.from({ length: 8 }, () => ({ value: 0, pressed: false, touched: false })),
+      axes: [0], buttons: Array.from({ length: 16 }, () => ({ value: 0, pressed: false, touched: false })),
       vibrationActuator: null, hapticActuators: [],
     };
     Object.defineProperty(navigator, 'getGamepads', { value: () => [window.testPad] });
@@ -274,20 +275,27 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
     await setButton(page, index, 1);
     await capture.click();
   }
-  await setButton(page, 4, 1);
-  await capture.click();
-  await setButton(page, 5, 1);
-  await capture.click();
-  for (const index of [4, 5, 6, 7]) await setButton(page, index, 0);
+  // Manual setup runs as the gamepad kind: no R/D steps, so the optional steps and the look stick follow.
+  for (const index of [6, 7]) await setButton(page, index, 0);
   await page.evaluate(() => { window.testPad.axes[0] = 0; });
+  const skip = page.locator('[data-look-skip]');
+  for (let step = 0; step < 9; step++) await skip.click();
+  await expect(page.locator('[data-calibration-step]')).toHaveText(vi.lookSetupComplete);
   await page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true }).click();
   await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
   await expect(page.locator('#telemetry')).toBeVisible();
   await setButton(page, 6, 1);
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
-  await setButton(page, 5, 1);
-  await expect(page.locator('#telemetry')).toContainText('D');
-  await setButton(page, 5, 0);
+  const gear = page.locator('[data-telemetry="gear"]');
+  await expect(gear).toHaveText('P');
+  // P to D through the gate with the D-pad while braking: right, down ×3, left.
+  for (const index of [15, 13, 13, 13, 14]) {
+    await setButton(page, index, 1);
+    await page.waitForTimeout(200);
+    await setButton(page, index, 0);
+    await page.waitForTimeout(200);
+  }
+  await expect(gear).toHaveText('D');
   await setButton(page, 6, 0);
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 0);
   await page.evaluate(() => { window.testPad.connected = false; });

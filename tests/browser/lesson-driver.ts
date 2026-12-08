@@ -46,10 +46,11 @@ const SHIFT_BRAKE = 0.5;
 // A move that has not shown up in telemetry by then (rejected or still in flight) is pressed again.
 const SHIFT_RETRY_MS = 700;
 
-// Look buttons bound in calibration's optional look steps; 0, 4, 5, 6 and 7 are taken.
-export const LOOK_LEFT_BUTTON = 14;
-export const LOOK_RIGHT_BUTTON = 15;
-export const LOOK_BACK_BUTTON = 13;
+// Look buttons bound in calibration's optional look steps (Xbox X / B / Y). 0, 6 and 7 are taken,
+// and the D-pad (12-15) is reserved for shifting on a standard pad.
+export const LOOK_LEFT_BUTTON = 2;
+export const LOOK_RIGHT_BUTTON = 1;
+export const LOOK_BACK_BUTTON = 3;
 const LOOK_BUTTONS = [LOOK_LEFT_BUTTON, LOOK_RIGHT_BUTTON, LOOK_BACK_BUTTON] as const;
 
 /**
@@ -202,7 +203,8 @@ export async function selectGamepadDevice(page: Page): Promise<void> {
 
 // Guided manual calibration: one prompt at a time, each recorded with the same capture
 // button (src/ui/calibration.ts MANUAL_STEPS). The pad uses the default bindings:
-// steering axis 0, throttle button 7, brake button 6, R button 4, D button 5.
+// steering axis 0, throttle button 7, brake button 6. It runs as the gamepad kind, so there
+// are no R / D steps.
 const CALIBRATION_STEPS: readonly { prompt: string; apply: (page: Page) => Promise<void> }[] = [
   { prompt: 'Quay vô lăng hết sang trái rồi ghi nhận.', apply: (page) => setAxis(page, -1) },
   { prompt: 'Đưa vô lăng về chính giữa rồi ghi nhận.', apply: (page) => setAxis(page, 0) },
@@ -211,21 +213,23 @@ const CALIBRATION_STEPS: readonly { prompt: string; apply: (page: Page) => Promi
   { prompt: 'Nhấn hết bàn đạp ga rồi ghi nhận.', apply: (page) => setButton(page, 7, 1) },
   { prompt: 'Nhả hoàn toàn bàn đạp phanh rồi ghi nhận.', apply: (page) => setButton(page, 6, 0) },
   { prompt: 'Nhấn hết bàn đạp phanh rồi ghi nhận.', apply: (page) => setButton(page, 6, 1) },
-  { prompt: 'Nhấn nút chuyển số lùi R rồi ghi nhận.', apply: (page) => setButton(page, 4, 1) },
-  { prompt: 'Nhấn nút chuyển số tiến D rồi ghi nhận.', apply: (page) => setButton(page, 5, 1) },
 ];
 
 async function setAxis(page: Page, value: number) {
   await page.evaluate((value) => { window.lessonPad.axes[0] = value; }, value);
 }
 
-// Optional look steps after the drive steps (src/ui/calibration.ts LOOK_BUTTON_STEPS, then the
-// manual-only stick step): bind the three glances, skip recenter and the stick.
+// Optional steps after the required ones (src/ui/calibration.ts BUTTON_STEPS, then the
+// manual-only stick step): bind the three glances, skip the rest.
 const LOOK_CALIBRATION_STEPS: readonly { prompt: string; button: number | null }[] = [
+  { prompt: vi.signalLeftStep, button: null },
+  { prompt: vi.signalRightStep, button: null },
   { prompt: vi.lookLeftStep, button: LOOK_LEFT_BUTTON },
   { prompt: vi.lookRightStep, button: LOOK_RIGHT_BUTTON },
   { prompt: vi.lookBackStep, button: LOOK_BACK_BUTTON },
   { prompt: vi.recenterStep, button: null },
+  { prompt: vi.pauseStep, button: null },
+  { prompt: vi.mirrorStep, button: null },
   { prompt: vi.lookStickHorizontal, button: null },
 ];
 

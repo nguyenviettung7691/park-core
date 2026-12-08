@@ -639,8 +639,7 @@ it('saves calibration by stable device ID and never records success from preview
     pad.buttons[index]!.value = 0; capture();
     pad.buttons[index]!.value = 1; capture();
   }
-  pad.buttons[4]!.value = 1; capture();
-  pad.buttons[5]!.value = 1; capture();
+  // A gamepad has no R/D steps: the D-pad shifts.
   click('Lưu hiệu chuẩn');
 
   expect(persistence.saveCalibrations).toHaveBeenCalledWith([
@@ -678,7 +677,7 @@ it('opens a selected controller profile for verification without saving it autom
     expect(profile).not.toBeNull();
     profile?.click();
     expect(f.root.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(f.root.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 6');
+    expect(f.root.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 4');
     expect(persistence.saveCalibrations).not.toHaveBeenCalled();
   } finally {
     app.dispose();
@@ -735,9 +734,9 @@ it('saves a profile only after all checks and binds it to the actual device ID',
     };
     checkAxis(-1);
     checkAxis(1);
-    for (const index of [7, 6, 4, 5]) checkButton(index);
+    for (const index of [7, 6]) checkButton(index);
 
-    expect(f.root.querySelector('[data-capture-progress]')?.textContent).toContain('6 / 6');
+    expect(f.root.querySelector('[data-capture-progress]')?.textContent).toContain('4 / 4');
     expect(persistence.saveCalibrations).not.toHaveBeenCalled();
     f.click('Lưu hiệu chuẩn');
     expect(persistence.saveCalibrations).toHaveBeenCalledWith([

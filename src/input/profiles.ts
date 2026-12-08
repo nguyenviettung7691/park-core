@@ -1,4 +1,5 @@
 import type { ControllerCalibration } from '../contracts';
+import type { OptionalButtonKey } from './calibration';
 
 export type ControllerProfileId =
   | 'xbox-series-x'
@@ -38,6 +39,18 @@ export const XBOX_BUTTONS = {
   mirrorButton: 9,
   recenterButton: 11,
 } as const;
+
+/** Xbox labels for the default optional buttons, named in the calibration prompts. */
+export const XBOX_BUTTON_NAMES: Record<OptionalButtonKey, string> = {
+  indicatorLeftButton: 'LB',
+  indicatorRightButton: 'RB',
+  lookLeftButton: 'X',
+  lookRightButton: 'B',
+  lookBackButton: 'Y',
+  recenterButton: 'R3',
+  pauseButton: 'View (Back)',
+  mirrorButton: 'Menu (Start)',
+};
 
 function gamepadCalibration(): CalibrationTemplate {
   return {

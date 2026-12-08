@@ -106,7 +106,7 @@ test('grouped calibration supports long device names, cancel, save and disconnec
   await expect(page.locator('.calibration fieldset')).toHaveCount(1);
   await expect(page.locator('.calibration fieldset legend')).toHaveText(vi.steeringGroup);
   await expect(page.locator('.calibration').getByText(vi.manualSteeringLeft, { exact: true })).toBeVisible();
-  await expect(page.locator('.calibration [data-capture-progress]')).toContainText('0 / 9');
+  await expect(page.locator('.calibration [data-capture-progress]')).toContainText('0 / 7');
   await expect(page.locator('.calibration details')).not.toHaveAttribute('open');
   await expect(page.getByRole('button', { name: vi.saveCalibration, exact: true })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

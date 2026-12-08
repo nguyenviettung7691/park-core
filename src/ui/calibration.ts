@@ -1,6 +1,10 @@
 import type { ControllerCalibration, MessageKey, PedalBinding } from '../contracts';
-import { normalizePedal, normalizeSteering, validateCalibration } from '../input/calibration';
-import { calibrationForProfile, type ControllerProfile } from '../input/profiles';
+import {
+  normalizePedal, normalizeSteering, OPTIONAL_BUTTON_KEYS, validateCalibration, type OptionalButtonKey,
+} from '../input/calibration';
+import {
+  calibrationForProfile, XBOX_BUTTON_NAMES, XBOX_BUTTONS, type ControllerProfile,
+} from '../input/profiles';
 import { createControllerIllustration, type CalibrationPart } from './controller-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { vi } from '../messages';
@@ -41,18 +45,51 @@ const MANUAL_STEPS = [
   readonly message: MessageKey; readonly part: CalibrationPart;
   readonly binding: 'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' }[];
 
-type LookButtonKey = 'lookLeftButton' | 'lookRightButton' | 'lookBackButton' | 'recenterButton';
+type ControllerKind = 'wheel' | 'gamepad';
 
-/** Optional steps after the required controls; the stick step is offered on the manual path only. */
-const LOOK_BUTTON_STEPS = [
-  { id: 'look-left', key: 'lookLeftButton', message: 'lookLeftStep' },
-  { id: 'look-right', key: 'lookRightButton', message: 'lookRightStep' },
-  { id: 'look-back', key: 'lookBackButton', message: 'lookBackStep' },
-  { id: 'recenter', key: 'recenterButton', message: 'recenterStep' },
-] as const satisfies readonly { readonly id: string; readonly key: LookButtonKey;
-  readonly message: MessageKey }[];
-const LOOK_STICK_STEP = { id: 'look-stick' } as const;
-type LookStep = typeof LOOK_BUTTON_STEPS[number] | typeof LOOK_STICK_STEP;
+/** R/D are required for wheels only; gamepads shift with the D-pad. */
+function stepsFor<T extends { readonly id: string }>(steps: readonly T[], kind: ControllerKind): readonly T[] {
+  return kind === 'wheel' ? steps : steps.filter(({ id }) => id !== 'reverse' && id !== 'drive');
+}
+
+/**
+ * Optional steps after the required controls, one per OPTIONAL_BUTTON_KEYS entry and in that
+ * order; the stick step is offered on the manual path only. `message` is the prompt shown when
+ * the step has no default button.
+ */
+const BUTTON_STEPS = [
+  { id: 'signal-left', key: 'indicatorLeftButton', message: 'signalLeftStep', part: 'signal-left' },
+  { id: 'signal-right', key: 'indicatorRightButton', message: 'signalRightStep', part: 'signal-right' },
+  { id: 'look-left', key: 'lookLeftButton', message: 'lookLeftStep', part: 'look' },
+  { id: 'look-right', key: 'lookRightButton', message: 'lookRightStep', part: 'look' },
+  { id: 'look-back', key: 'lookBackButton', message: 'lookBackStep', part: 'look' },
+  { id: 'recenter', key: 'recenterButton', message: 'recenterStep', part: 'recenter' },
+  { id: 'pause', key: 'pauseButton', message: 'pauseStep', part: 'pause' },
+  { id: 'mirror', key: 'mirrorButton', message: 'mirrorStep', part: 'mirror' },
+] as const satisfies readonly { readonly id: string; readonly key: OptionalButtonKey;
+  readonly message: MessageKey; readonly part: CalibrationPart }[];
+const LOOK_STICK_STEP = { id: 'look-stick', part: 'look-stick' } as const;
+type ButtonStep = typeof BUTTON_STEPS[number];
+type LookStep = ButtonStep | typeof LOOK_STICK_STEP;
+type OptionalButtons = Partial<Record<OptionalButtonKey, number>>;
+
+/** Standard-mapping D-pad (up, down, left, right): gear shifting and mirror tilt. */
+const DPAD_BUTTONS: ReadonlySet<number> = new Set([12, 13, 14, 15]);
+
+function optionalButtonsOf(source: Partial<ControllerCalibration> | undefined): OptionalButtons {
+  const buttons: OptionalButtons = {};
+  for (const key of OPTIONAL_BUTTON_KEYS) {
+    const value = source?.[key];
+    if (value !== undefined) buttons[key] = value;
+  }
+  return buttons;
+}
+
+function withoutOptionalButtons(value: ControllerCalibration): ControllerCalibration {
+  const copy: { -readonly [K in keyof ControllerCalibration]?: ControllerCalibration[K] } = { ...value };
+  for (const key of OPTIONAL_BUTTON_KEYS) delete copy[key];
+  return copy as ControllerCalibration;
+}
 
 const CHECK_LABELS: Record<string, MessageKey> = {
   'steering-left': 'checkSteeringLeft', 'steering-center': 'checkSteeringCenter',
@@ -60,6 +97,8 @@ const CHECK_LABELS: Record<string, MessageKey> = {
   'throttle-pressed': 'checkThrottlePressed', 'brake-released': 'checkBrakeReleased',
   'brake-pressed': 'checkBrakePressed', reverse: 'checkReverse', drive: 'checkDrive',
   throttle: 'checkThrottlePressed', brake: 'checkBrakePressed',
+  'signal-left': 'checkSignalLeft', 'signal-right': 'checkSignalRight',
+  pause: 'checkPause', mirror: 'checkMirror',
   'look-left': 'checkLookLeft', 'look-right': 'checkLookRight', 'look-back': 'checkLookBack',
   recenter: 'checkRecenter', 'look-stick': 'checkLookStick',
 };
@@ -92,7 +131,11 @@ export function mountCalibration(
   screen.setAttribute('aria-modal', 'true');
   screen.setAttribute('aria-label', vi.calibrationTitle);
   let manualMode = !profile;
-  let manualKind: 'wheel' | 'gamepad' = profile?.kind ?? 'gamepad';
+  let manualKind: ControllerKind = profile?.kind ?? 'gamepad';
+  const profileSteps = stepsFor(PROFILE_STEPS, profile?.kind ?? 'gamepad');
+  const manualSteps = () => stepsFor(MANUAL_STEPS, manualKind);
+  /** Optional buttons the profile binds by default; Skip on the profile path keeps them. */
+  const profileDefaults = optionalButtonsOf(profile?.calibration);
   const modeLabel = () => manualMode ? vi.calibrationModeManual : vi.calibrationModeProfile;
   const { body, context } = createPopupFrame(screen, {
     context: modeLabel(), onClose: onCancel, signal: listeners.signal,
@@ -195,7 +238,7 @@ export function mountCalibration(
   let profileReady = false;
   let profileBlocked = false;
   let lookIndex = 0;
-  let lookButtons: Partial<Record<LookButtonKey, number>> = {};
+  let optionalButtons: OptionalButtons = manualMode ? {} : { ...profileDefaults };
   let lookStickX: number | null = null;
   let lookStick: { xAxis: number; yAxis: number } | null = null;
   /** Look capture waits for every button (or stick) to be at rest before taking a new press. */
@@ -245,7 +288,7 @@ export function mountCalibration(
   }
   function resetLook() {
     lookIndex = 0;
-    lookButtons = {};
+    optionalButtons = manualMode ? {} : { ...profileDefaults };
     lookStickX = null;
     lookStick = null;
     lookArmed = false;
@@ -331,7 +374,7 @@ export function mountCalibration(
   }
   function renderManualControls() {
     if (!manualMode) return;
-    const step = MANUAL_STEPS[manualIndex];
+    const step = manualSteps()[manualIndex];
     const stepId = step?.id ?? 'complete';
     if (renderedStep === stepId) return;
     renderedStep = stepId;
@@ -382,7 +425,7 @@ export function mountCalibration(
   }
   function captureManualStep() {
     if (!manualMode) return;
-    if (manualIndex === MANUAL_STEPS.length) {
+    if (manualIndex === manualSteps().length) {
       clearManual();
       issue = null;
       refresh();
@@ -390,7 +433,7 @@ export function mountCalibration(
       return;
     }
     sample();
-    const step = MANUAL_STEPS[manualIndex];
+    const step = manualSteps()[manualIndex];
     const value = step && pad && !issue ? readManualValue(step, pad) : null;
     if (value === null || !Number.isFinite(value)) {
       issue ??= 'controllerControlsMissing';
@@ -401,7 +444,7 @@ export function mountCalibration(
     manualIndex++;
     renderedStep = null;
     refresh();
-    if (manualIndex === MANUAL_STEPS.length) {
+    if (manualIndex === manualSteps().length) {
       if (currentLookStep()) skip.focus();
       else if (save.disabled) manualCapture.focus();
       else save.focus();
@@ -423,6 +466,7 @@ export function mountCalibration(
         throw new RangeError('Invalid illustration kind');
       }
       manualKind = kindSelect.value;
+      clearManual();
       refresh();
     }, { signal: listeners.signal });
   }
@@ -438,19 +482,18 @@ export function mountCalibration(
     fallback.className = 'quiet-action calibration-fallback';
   }
   function captured() {
-    return manualMode ? manualIndex === MANUAL_STEPS.length
-      : profileIndex === PROFILE_STEPS.length;
+    return manualMode ? manualIndex === manualSteps().length
+      : profileIndex === profileSteps.length;
   }
   function readProfileValue(): number | null {
     if (!profile || !pad || !deviceId) return null;
     const calibration = calibrationForProfile(profile.id, deviceId);
-    const step = PROFILE_STEPS[profileIndex];
+    const step = profileSteps[profileIndex];
     if (!step) return null;
     if (step.kind === 'button') {
-      // Gamepad profiles no longer bind R/D; this verification step keeps the old 4/5 until Task 4.
-      const index = step.id === 'reverse' ? calibration.reverseButton ?? 4
-        : calibration.driveButton ?? 5;
-      const input = pad.buttons[index];
+      const index = step.id === 'reverse' ? calibration.reverseButton
+        : calibration.driveButton;
+      const input = index === undefined ? undefined : pad.buttons[index];
       return input ? Number(input.pressed) : null;
     }
     if (step.id === 'steering-left' || step.id === 'steering-right') {
@@ -464,8 +507,8 @@ export function mountCalibration(
   }
   function updateProfileCheck() {
     if (manualMode || !profile || !pad || issue || profileBlocked ||
-        profileIndex >= PROFILE_STEPS.length) return;
-    const step = PROFILE_STEPS[profileIndex];
+        profileIndex >= profileSteps.length) return;
+    const step = profileSteps[profileIndex]!;
     let value: number | null;
     try { value = readProfileValue(); }
     catch (error) {
@@ -500,11 +543,13 @@ export function mountCalibration(
       movementFrames = 0;
     }
   }
+  /** The required controls (plus the profile's look stick); optional buttons come from the steps. */
   function baseCalibration(): ControllerCalibration | null {
     if (issue || !pad || !deviceId) return null;
     if (!manualMode && profile) {
-      if (profileIndex !== PROFILE_STEPS.length || awaitingRelease) return null;
-      return validateCalibration(calibrationForProfile(profile.id, deviceId));
+      if (profileIndex !== profileSteps.length || awaitingRelease) return null;
+      const verified = validateCalibration(calibrationForProfile(profile.id, deviceId));
+      return verified && withoutOptionalButtons(verified);
     }
     if (!captured()) return null;
     return validateCalibration({
@@ -514,27 +559,27 @@ export function mountCalibration(
       throttle: { ...throttle, released: manualSamples.throttleReleased,
         pressed: manualSamples.throttlePressed },
       brake: { ...brake, released: manualSamples.brakeReleased, pressed: manualSamples.brakePressed },
-      reverseButton, driveButton,
+      ...(manualKind === 'wheel' ? { reverseButton, driveButton } : {}),
     });
   }
   function calibration(): ControllerCalibration | null {
     const base = baseCalibration();
     if (!base) return null;
-    if (Object.keys(lookButtons).length === 0 && !lookStick) return base;
-    return validateCalibration({ ...base, ...lookButtons, ...(lookStick ? { lookStick } : {}) });
+    if (Object.keys(optionalButtons).length === 0 && !lookStick) return base;
+    return validateCalibration({ ...base, ...optionalButtons, ...(lookStick ? { lookStick } : {}) });
   }
   function lookSteps(): readonly LookStep[] {
-    return manualMode ? [...LOOK_BUTTON_STEPS, LOOK_STICK_STEP] : LOOK_BUTTON_STEPS;
+    return manualMode ? [...BUTTON_STEPS, LOOK_STICK_STEP] : BUTTON_STEPS;
   }
-  /** The optional look step being captured, or null before the required controls are done or after the last one. */
+  /** The optional step being captured, or null before the required controls are done or after the last one. */
   function currentLookStep(): LookStep | null {
     if (!captured() || (!manualMode && awaitingRelease) || baseCalibration() === null) return null;
     return lookSteps()[lookIndex] ?? null;
   }
-  /** Look steps actually bound; skipped ones are not done. */
+  /** Optional steps actually bound (a kept profile default counts); skipped unbound ones are not done. */
   function boundLookCount() {
     return lookSteps().filter((step) =>
-      step.id === 'look-stick' ? lookStick !== null : lookButtons[step.key] !== undefined).length;
+      step.id === 'look-stick' ? lookStick !== null : optionalButtons[step.key] !== undefined).length;
   }
   function lookComplete() {
     return captured() && lookIndex >= lookSteps().length;
@@ -557,15 +602,32 @@ export function mountCalibration(
     advanceLook();
     refresh();
   }
-  function lookButtonConflict(index: number, base: ControllerCalibration): MessageKey | null {
+  /**
+   * Why `index` cannot be bound at optional step `stepIndex`. Earlier optional steps (bound or
+   * kept defaults) and the required controls are in use; a later step's not-yet-reached default
+   * is not, and is displaced by the binding.
+   */
+  function buttonConflict(
+    index: number, stepIndex: number, base: ControllerCalibration, value: Gamepad,
+  ): MessageKey | null {
     if (index === 0) return 'lookButtonParkingBrake';
-    const used = new Set<number>(Object.values(lookButtons));
-    for (const bound of [base.reverseButton, base.driveButton, base.indicatorLeftButton,
-      base.indicatorRightButton, base.pauseButton, base.mirrorButton]) {
+    if (value.mapping === 'standard' && DPAD_BUTTONS.has(index)) return 'buttonDpadReserved';
+    const used = new Set<number>();
+    for (const earlier of BUTTON_STEPS.slice(0, stepIndex)) {
+      const bound = optionalButtons[earlier.key];
       if (bound !== undefined) used.add(bound);
     }
+    for (const bound of [base.reverseButton, base.driveButton]) if (bound !== undefined) used.add(bound);
     for (const pedal of [base.throttle, base.brake]) if (pedal.kind === 'button') used.add(pedal.index);
     return used.has(index) ? 'lookButtonInUse' : null;
+  }
+  function bindOptional(step: ButtonStep, index: number) {
+    const next: OptionalButtons = { ...optionalButtons };
+    for (const later of BUTTON_STEPS.slice(lookIndex + 1)) {
+      if (next[later.key] === index) delete next[later.key];
+    }
+    next[step.key] = index;
+    optionalButtons = next;
   }
   function updateLookCheck() {
     const step = currentLookStep();
@@ -579,9 +641,9 @@ export function mountCalibration(
     }
     if (pressed === -1) return;
     lookArmed = false;
-    lookRejection = lookButtonConflict(pressed, base);
+    lookRejection = buttonConflict(pressed, lookIndex, base, pad);
     if (lookRejection) return;
-    lookButtons = { ...lookButtons, [step.key]: pressed };
+    bindOptional(step, pressed);
     advanceLook();
   }
   function updateLookStickCheck(value: Gamepad, base: ControllerCalibration) {
@@ -641,22 +703,24 @@ export function mountCalibration(
   let renderedChecklist = '';
   function lookBinding(id: string): string {
     if (id === 'look-stick') return lookStick ? `${vi.axis} ${lookStick.xAxis} / ${lookStick.yAxis}` : '';
-    const value = lookButtons[LOOK_BUTTON_STEPS.find((step) => step.id === id)!.key];
+    const value = optionalButtons[BUTTON_STEPS.find((step) => step.id === id)!.key];
     return value === undefined ? '' : `${vi.button} ${value}`;
   }
   function renderChecklist() {
-    const ids = manualMode ? MANUAL_STEPS.map(({ id }) => id) : PROFILE_STEPS.map(({ id }) => id);
+    const ids = (manualMode ? manualSteps() : profileSteps).map(({ id }) => id);
     const done = manualMode ? manualIndex : profileIndex;
     const current = currentLookStep()?.id;
     const rows = [...ids, ...lookSteps().map(({ id }) => id)].map((id, index) => {
       let state = 'pending';
       let detail = '';
       if (index < ids.length) state = index < done ? 'recorded' : index === done ? 'current' : 'pending';
-      else if (skippedLook.has(id)) state = 'skipped';
-      else if (lookBinding(id)) {
+      else if (id === current) state = 'current';
+      // Only passed steps show a binding: a profile default not yet reached is still pending,
+      // and one kept with Skip is recorded rather than skipped.
+      else if (index - ids.length < lookIndex && lookBinding(id)) {
         state = 'recorded';
         detail = lookBinding(id);
-      } else if (id === current) state = 'current';
+      } else if (skippedLook.has(id)) state = 'skipped';
       const tagText = { recorded: vi.checklistRecorded, current: vi.checklistCurrent,
         pending: vi.checklistPending, skipped: vi.checklistSkipped }[state]!;
       return { id, state, tag: detail ? `${tagText} · ${detail}` : tagText };
@@ -697,7 +761,7 @@ export function mountCalibration(
     if (contextText && contextText.textContent !== modeLabel()) contextText.textContent = modeLabel();
     const activeProfile = !manualMode && profile;
     const completed = manualMode ? manualIndex : profileIndex;
-    const total = manualMode ? MANUAL_STEPS.length : PROFILE_STEPS.length;
+    const total = manualMode ? manualSteps().length : profileSteps.length;
     setText(progress, `${vi.capturedProgress}: ${completed} / ${total}`);
     progressFill.style.width = `${Math.round(completed / total * 100)}%`;
     const lookShown = lookStep !== null || (lookComplete() && value !== null);
@@ -707,7 +771,7 @@ export function mountCalibration(
     help.textContent = manualMode ? vi.calibrationHelp : vi.profileVerificationHelp;
     let tone: 'prompt' | 'waiting' | 'complete' = 'prompt';
     if (manualMode) {
-      const step = MANUAL_STEPS[manualIndex];
+      const step = manualSteps()[manualIndex];
       setText(instruction, step ? vi[step.message] : lookInstruction(lookStep)
         ?? vi.manualCalibrationComplete);
       instruction.dataset.calibrationStep = step?.id ?? lookStep?.id ?? 'complete';
@@ -718,22 +782,22 @@ export function mountCalibration(
       kindLabel.hidden = Boolean(profile);
       renderManualControls();
       if (step) renderIllustration(manualKind, step.part, steeringDirection(step.id));
-      else if (lookStep) renderIllustration(manualKind, lookPart(lookStep));
+      else if (lookStep) renderIllustration(manualKind, lookStep.part);
       else { renderIllustration(manualKind, 'steering', undefined, true);
         tone = value !== null ? 'complete' : 'prompt';
       }
     } else if (activeProfile) {
-      const step = PROFILE_STEPS[profileIndex];
-      setText(instruction, profileIndex >= PROFILE_STEPS.length
+      const step = profileSteps[profileIndex];
+      setText(instruction, !step
         ? lookInstruction(lookStep) ?? vi.profileVerificationComplete
         : awaitingRelease ? vi.profileRelease : vi[step.message]);
-      if (profileIndex < PROFILE_STEPS.length) {
+      if (step) {
         instruction.dataset.calibrationStep = step.id;
         renderIllustration(profile.kind, step.part, steeringDirection(step.id));
         if (awaitingRelease) tone = 'waiting';
       } else {
         instruction.dataset.calibrationStep = lookStep?.id ?? 'complete';
-        if (lookStep) renderIllustration(profile.kind, lookPart(lookStep));
+        if (lookStep) renderIllustration(profile.kind, lookStep.part);
         else { renderIllustration(profile.kind, 'steering', undefined, true); tone = 'complete'; }
       }
       manualCapture.hidden = true;
@@ -753,17 +817,17 @@ export function mountCalibration(
   }
   function lookInstruction(step: LookStep | null): string | null {
     if (!step) return lookComplete() && calibration() !== null ? vi.lookSetupComplete : null;
-    if (step.id !== 'look-stick') return vi[step.message];
-    return lookStickX === null ? vi.lookStickHorizontal : vi.lookStickVertical;
+    if (step.id === 'look-stick') return lookStickX === null ? vi.lookStickHorizontal : vi.lookStickVertical;
+    const bound = optionalButtons[step.key];
+    if (bound === undefined) return vi[step.message];
+    const name = bound === XBOX_BUTTONS[step.key] ? XBOX_BUTTON_NAMES[step.key] : `${vi.button} ${bound}`;
+    return vi.defaultButtonStep.replaceAll('{button}', name);
   }
   function steeringDirection(stepId: string): 'left' | 'right' | undefined {
     return stepId === 'steering-left' ? 'left' : stepId === 'steering-right' ? 'right' : undefined;
   }
-  function lookPart(step: LookStep): CalibrationPart {
-    return step.id === 'look-stick' ? 'look-stick' : 'look';
-  }
   function renderIllustration(
-    kind: 'wheel' | 'gamepad', part: CalibrationPart, direction?: 'left' | 'right', idle = false,
+    kind: ControllerKind, part: CalibrationPart, direction?: 'left' | 'right', idle = false,
   ) {
     const key = `${kind}:${part}:${direction ?? ''}:${idle}`;
     if (renderedIllustration === key) return;
