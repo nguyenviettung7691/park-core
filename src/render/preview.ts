@@ -877,6 +877,11 @@ export function createPreview(
           audio?.setDrivingVolume(value.drivingVolume ?? DEFAULT_DRIVING_VOLUME);
           rumble.setSettings(rumbleSettingsOf(value));
           resize();
+          // A paused preview draws no frames: redraw so the change shows under the open overlay.
+          if (!running) {
+            views.setLookPose(look.pose());
+            views.render({ previous, current, alpha: 0 }, lastTime);
+          }
         } catch (error) { fault('runtime-error', error); }
       },
       recenterView() { recenterPending = true; },

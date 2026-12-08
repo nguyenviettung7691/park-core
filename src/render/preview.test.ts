@@ -1783,6 +1783,42 @@ describe('preview look and seat wiring', () => {
     p.dispose();
   });
 
+  it('re-renders the paused frame with new view settings', () => {
+    const f = fixture();
+    const initial = {
+      ...settings, driverFovDeg: 72, cameraMode: 'chase' as const,
+      overhead: true, trajectory: true,
+    };
+    const p = startPreview(f.canvas, f.container, f.events, { ...options(), settings: initial }, f.deps);
+    const scene = f.renderer.render.mock.calls[0]![0];
+    const renders = f.renderer.render.mock.calls.length;
+    p.updateSettings({
+      ...initial, cameraMode: 'driver', overhead: false, trajectory: false, driverFovDeg: 75,
+    });
+    const after = f.renderer.render.mock.calls.slice(renders).map(([, camera]) => camera);
+    expect(after.length).toBeGreaterThan(0);
+    const main = after.filter((camera) => camera.name === 'driver-camera').at(-1);
+    if (!(main instanceof PerspectiveCamera)) throw new Error('Driver camera was not rendered');
+    expect(main.fov).toBe(75);
+    expect(after.some((camera) => camera.name === 'chase-camera')).toBe(false);
+    expect(after.some((camera) => camera.name === 'overhead-camera')).toBe(false);
+    expect(scene.getObjectByName('trajectory-estimate')?.visible).toBe(false);
+    p.dispose();
+  });
+
+  it('does not render synchronously from updateSettings while running', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events, options(), f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    f.frame(20);
+    const renders = f.renderer.render.mock.calls.length;
+    p.updateSettings({ ...settings, driverFovDeg: 75 });
+    expect(f.renderer.render.mock.calls.length).toBe(renders);
+    p.dispose();
+  });
+
   it('refreshes the mirrors in the paused re-render after a seat change', () => {
     const f = fixture();
     const p = startPreview(f.canvas, f.container, f.events, options(), f.deps);
