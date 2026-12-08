@@ -105,16 +105,16 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
       <text class="ci-face-letter" x="17" y="3" text-anchor="middle" font-size="9">B</text>
     </g>
     <g data-part="handbrake" class="ci-decor" transform="translate(268 114)">
-      <circle class="ci-face ci-face-a" cx="0" cy="16" r="7.5"/>
+      <circle class="ci-face" cx="0" cy="16" r="7.5"/>
       <text class="ci-face-letter" x="0" y="19" text-anchor="middle" font-size="9">A</text>
     </g>
     ${callout(labels, vi.guideSteer, 4, 112, 'start', [30, 108, 98, 112])}
-    ${callout(labels, vi.guideSignals, 190, 13, 'middle', [190, 17, 190, 47])}
-    ${callout(labels, vi.guidePauseMirror, 160, 84, 'middle', [175, 88, 175, 94])}
-    ${callout(labels, vi.guideRecenter, 376, 160, 'end', [340, 156, 244, 140])}
+    ${callout(labels, vi.guideSignals, 190, 13, 'middle', [154, 54, 190, 24, 226, 54])}
+    ${callout(labels, vi.guidePauseMirror, 150, 84, 'middle', [175, 88, 175, 94])}
+    ${callout(labels, vi.guideRecenter, 376, 196, 'end', [312, 192, 240, 152])}
     ${callout(labels, vi.guideLookFace, 376, 78, 'end', [340, 82, 290, 104])}
     ${callout(labels, vi.guideShifter, 190, 208, 'middle', [190, 196, 190, 138])}
-    ${callout(labels, vi.guideHandbrake, 376, 208, 'end', [340, 196, 276, 134])}
+    ${callout(labels, vi.guideHandbrake, 376, 150, 'end', [312, 146, 277, 133])}
     ${callout(labels, vi.guideLook, 376, 38, 'end', [350, 44, 240, 86, 231, 120])}`;
 }
 
@@ -177,7 +177,7 @@ function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
       ${shapeText(labels, vi.illusThrottlePedal, 18, 27, 9)}
     </g>
     ${callout(labels, vi.guideSteer, 4, 28, 'start', [24, 32, 76, 62])}
-    ${callout(labels, vi.guideWheelExtras, 376, 14, 'end', [268, 18, 268, 24])}
+    ${callout(labels, vi.guideWheelExtras, 376, 14, 'end', [285, 18, 285, 24])}
     ${callout(labels, 'R / D', 266, 56, 'middle', [266, 59, 266, 62])}
     ${callout(labels, vi.guideLook, 124, 208, 'middle', [124, 196, 124, 118])}`;
 }
@@ -199,7 +199,7 @@ export function createControllerIllustration(
   const kindLabel = kind === 'wheel' ? vi.wheelIllustration : vi.gamepadIllustration;
   svg.setAttribute('aria-label', idle
     ? `${vi.controllerIllustration} — ${kindLabel}`
-    : `${vi.controllerIllustration} — ${kindLabel} — ${PART_LABELS[effectivePart as CalibrationPart]}`);
+    : `${vi.controllerIllustration} — ${kindLabel} — ${PART_LABELS[effectivePart]}`);
   svg.setAttribute('data-controller-kind', kind);
   svg.setAttribute('data-highlighted-part', idle ? 'none' : effectivePart);
   svg.classList.add('controller-illustration');
