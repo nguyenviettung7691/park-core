@@ -4,6 +4,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 import {
   createGamepadIllustration, createGoalIllustration, createKeyboardIllustration, createReadyIllustration,
+  createWheelIllustration,
 } from './onboarding-illustrations';
 
 afterEach(() => document.body.replaceChildren());
@@ -41,9 +42,11 @@ it('gear gate is a comb: four notches in one column left of a single channel', (
   expect(gate.querySelectorAll('[data-stub]')).toHaveLength(4);
 });
 
-it('gamepad map uses the real bindings', () => {
-  const svg = createGamepadIllustration();
-  expect(svg.getAttribute('aria-label')).toBe(vi.tutorialGamepadStage);
+it('createWheelIllustration keeps the wheel card', () => {
+  const svg = createWheelIllustration();
+  expect(svg.getAttribute('aria-label')).toBe(vi.tutorialWheelArt);
+  expect(svg.textContent).toContain('VÔ LĂNG');
+  expect(svg.textContent).toContain('Nút 0: Phanh tay');
   for (const text of ['D-pad', 'Phanh tay', 'Xi-nhan', 'Xác nhận']) expect(svg.textContent).toContain(text);
   const labels = [...svg.querySelectorAll('text')].map((node) => node.textContent);
   // The keyboard fallback is the arrow keys; P/R/N/D keycaps would teach wrong keys (N mutes, D steers).
@@ -51,6 +54,16 @@ it('gamepad map uses the real bindings', () => {
   for (const letter of ['P', 'N']) expect(labels).not.toContain(letter);
   expect(svg.textContent).toContain('[ESC] Tạm dừng');
   expect(svg.textContent).not.toMatch(/Camera|Góc nhìn/);
+});
+
+it('createGamepadIllustration draws the Xbox pad', () => {
+  const svg = createGamepadIllustration();
+  expect(svg.getAttribute('aria-label')).toBe(vi.tutorialGamepadArt);
+  for (const label of [
+    'TAY CẦM · BỐ CỤC XBOX', 'LB / RB: Xi-nhan', 'X / Y / B: Liếc trái / sau / phải', 'R3: Về giữa',
+    'View: Tạm dừng', 'Menu: Gương (D-pad chỉnh)', 'A: Phanh tay', 'LT: Phanh · RT: Ga',
+  ]) expect(svg.textContent).toContain(label);
+  expect(svg.textContent).not.toContain('VÔ LĂNG');
 });
 
 it('ready diagram promises no timer', () => {
@@ -62,7 +75,7 @@ it('ready diagram promises no timer', () => {
 
 it('ids do not collide with each other or the lesson illustration', () => {
   document.body.append(createGoalIllustration(), createKeyboardIllustration(), createGamepadIllustration(),
-    createReadyIllustration(), createLessonIllustration(1, 'sedan'));
+    createWheelIllustration(), createReadyIllustration(), createLessonIllustration(1, 'sedan'));
   const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
 });

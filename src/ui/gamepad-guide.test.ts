@@ -35,6 +35,18 @@ it('draws the requested kind with labels', () => {
   expect(renderGamepadGuide('gamepad').querySelector('svg[data-controller-kind="gamepad"]')).not.toBeNull();
 });
 
+it('guide switch swaps the controller figure', () => {
+  const guide = renderGamepadGuide('wheel');
+  const kind = () => guide.querySelector('svg[data-controller-kind]')?.getAttribute('data-controller-kind');
+  expect(kind()).toBe('wheel');
+  guide.querySelector<HTMLButtonElement>('[data-guide-kind="gamepad"]')!.click();
+  expect(kind()).toBe('gamepad');
+  expect(guide.querySelector('[data-guide-kind="gamepad"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(guide.querySelector('[data-guide-kind="wheel"]')!.getAttribute('aria-pressed')).toBe('false');
+  expect(guide.querySelectorAll('svg[data-controller-kind]')).toHaveLength(1);
+  expect(guide.querySelector('figcaption')?.textContent).toBe(vi.gamepadGuideCaption);
+});
+
 const calibration = (kind: 'axis' | 'button') => ({
   throttle: kind === 'axis'
     ? { kind: 'axis', index: 1, released: -1, pressed: 1 }

@@ -163,6 +163,22 @@ it('controller banner reflects calibration', () => {
   expect(document.querySelector('[data-controller-status]')).toBeNull();
 });
 
+it('onboarding step 2 shows gamepad art by default with a switch to wheel', () => {
+  mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
+  const artLabel = () => document.querySelector('.stage-art svg')?.getAttribute('aria-label');
+  expect(artLabel()).toBe(messages.tutorialGamepadArt);
+  document.querySelector<HTMLButtonElement>('[data-guide-kind="wheel"]')!.click();
+  expect(artLabel()).toBe(messages.tutorialWheelArt);
+  expect(document.querySelector('[data-guide-kind="wheel"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('[data-guide-kind="gamepad"]')!.getAttribute('aria-pressed')).toBe('false');
+});
+
+it('onboarding starts on the wheel when guideKind is wheel', () => {
+  mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true, guideKind: 'wheel' } });
+  expect(document.querySelector('.stage-art svg')?.getAttribute('aria-label')).toBe(messages.tutorialWheelArt);
+  expect(document.querySelector('[data-guide-kind="wheel"]')!.getAttribute('aria-pressed')).toBe('true');
+});
+
 it('gamepad step shows a short keycapped summary with Escape and the quick keys', () => {
   mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
   const list = document.querySelector('.control-row--text .controls-guide-list')!;

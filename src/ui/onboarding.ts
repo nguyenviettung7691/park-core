@@ -4,9 +4,10 @@ import type { OnboardingStep, ScreenAction, ScreenContext, ShellOverlay } from '
 import type { InputSetup } from './screens';
 import {
   createGamepadIllustration, createGoalIllustration, createKeyboardIllustration, createReadyIllustration,
+  createWheelIllustration,
 } from './onboarding-illustrations';
 import { trapFocus } from './popup-frame';
-import { renderGamepadControls } from './gamepad-guide';
+import { renderGamepadControls, renderKindSwitch, type GuideKind } from './gamepad-guide';
 
 const ICONS = {
   next: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -170,7 +171,19 @@ export function mountOnboarding(
     stageLabel = keyboard ? vi.tutorialKeyboardStage : vi.tutorialGamepadStage;
     stageTag = keyboard ? vi.keyboard : vi.gamepad;
     captionText = keyboard ? vi.tutorialKeyboardCaption : vi.tutorialGamepadCaption;
-    art.append(keyboard ? createKeyboardIllustration() : createGamepadIllustration());
+    if (keyboard) {
+      art.append(createKeyboardIllustration());
+    } else {
+      // Local state: a full re-render of the step resets it to the detected kind.
+      const drawKind = (kind: GuideKind) => kind === 'wheel' ? createWheelIllustration() : createGamepadIllustration();
+      const startKind: GuideKind = input?.guideKind ?? 'gamepad';
+      let shown: Element = drawKind(startKind);
+      art.append(shown, renderKindSwitch(startKind, (kind) => {
+        const next = drawKind(kind);
+        shown.replaceWith(next);
+        shown = next;
+      }, signal));
+    }
     headline.textContent = vi.tutorialControls;
 
     const switcher = el('div', 'device-switch', top);
