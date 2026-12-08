@@ -65,6 +65,9 @@ const DPAD: readonly { readonly index: number; readonly move: ShiftMove }[] = [
   { index: 12, move: 'up' }, { index: 13, move: 'down' },
   { index: 14, move: 'left' }, { index: 15, move: 'right' },
 ];
+const DPAD_ARROW: Readonly<Record<number, string>> = {
+  12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight',
+};
 const indicatorKeys: Readonly<Record<string, Exclude<Indicator, 'off'>>> = {
   KeyQ: 'left', KeyE: 'right',
 };
@@ -73,6 +76,8 @@ type GamepadRead =
   | { readonly issue: MessageKey }
   | { readonly issue: null; readonly frame: InputFrame;
       readonly reverse: boolean; readonly drive: boolean; readonly parkingBrake: boolean;
+      readonly indicatorLeft: boolean; readonly indicatorRight: boolean;
+      readonly pause: boolean; readonly mirror: boolean;
       readonly glances: readonly Glance[]; readonly recenter: boolean;
       readonly stickX: number; readonly stickY: number;
       /** Pressed state of D-pad buttons 12-15; false when non-standard or claimed. */
@@ -101,7 +106,9 @@ export function createInputController(
   const held = new Set<string>();
   const suppressed = new Set<string>();
   let gamepadEdges: {
-    reverse: boolean; drive: boolean; parkingBrake: boolean; dpad: readonly boolean[];
+    reverse: boolean; drive: boolean; parkingBrake: boolean;
+    indicatorLeft: boolean; indicatorRight: boolean; pause: boolean; mirror: boolean;
+    dpad: readonly boolean[];
   } | null = null;
   let look: LookInput = NEUTRAL_LOOK;
   let lookOrder: Glance[] = [];
@@ -112,12 +119,22 @@ export function createInputController(
   let mirrorSelected: MirrorId | null = null;
   let mirrorBlocked = false;
   const mirrorHeld = new Set<string>();
+  /** D-pad button indices steering the selected mirror from the gamepad. */
+  const mirrorDpad = new Set<number>();
+  /** D-pad buttons held across a mirror deselect or reset; inert until released. */
+  const dpadSuppressed = new Set<number>();
+
+  function releaseMirrorDpad(): void {
+    for (const index of mirrorDpad) dpadSuppressed.add(index);
+    mirrorDpad.clear();
+  }
 
   /** Leaves mirror mode; arrows still held stay inert until released and re-pressed. */
   function deselectMirror(): void {
     mirrorSelected = null;
     for (const code of mirrorHeld) suppressed.add(code);
     mirrorHeld.clear();
+    releaseMirrorDpad();
   }
 
   function selectNextMirror(): void {
@@ -140,6 +157,7 @@ export function createInputController(
   const fail = (issue: MessageKey): InputPoll => {
     queue = [];
     gamepadEdges = null;
+    releaseMirrorDpad();
     resetLook();
     return { frame: zeroFrame(), actions: [], issue };
   };
@@ -269,7 +287,7 @@ export function createInputController(
     const steeringRaw = axes[cal.steeringAxis];
     const throttleRaw = pedalRaw(cal.throttle);
     const brakeRaw = pedalRaw(cal.brake);
-    // Gamepad setups without R/D have no gear buttons; treat them as unpressed until Task 2.
+    // R/D are optional on gamepads; an unbound one reads as unpressed.
     const reverse = cal.reverseButton === undefined ? null : padButtons[cal.reverseButton];
     const drive = cal.driveButton === undefined ? null : padButtons[cal.driveButton];
     const parkingBrake = padButtons[0];
@@ -288,8 +306,12 @@ export function createInputController(
     if (pressedAt(cal.lookLeftButton)) glances.push('left');
     if (pressedAt(cal.lookRightButton)) glances.push('right');
     if (pressedAt(cal.lookBackButton)) glances.push('back');
-    const claimed = new Set<number | undefined>([0, cal.reverseButton, cal.driveButton,
-      cal.recenterButton, cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton]);
+    const claimed = new Set<number>([0]);
+    for (const index of [cal.reverseButton, cal.driveButton, cal.recenterButton,
+      cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton, cal.indicatorLeftButton,
+      cal.indicatorRightButton, cal.pauseButton, cal.mirrorButton]) {
+      if (index !== undefined) claimed.add(index);
+    }
     for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);
     // All-or-nothing: if calibration claims any D-pad button, a partial D-pad could push the
     // stick into the channel but never seat it, so D-pad shifting is disabled entirely.
@@ -308,6 +330,10 @@ export function createInputController(
         reverse: reverse?.pressed === true,
         drive: drive?.pressed === true,
         parkingBrake: parkingBrake.pressed === true,
+        indicatorLeft: pressedAt(cal.indicatorLeftButton),
+        indicatorRight: pressedAt(cal.indicatorRightButton),
+        pause: pressedAt(cal.pauseButton),
+        mirror: pressedAt(cal.mirrorButton),
         glances,
         recenter: pressedAt(cal.recenterButton),
         stickX: axisAt(cal.lookStick?.xAxis),
@@ -346,13 +372,36 @@ export function createInputController(
       if (read.parkingBrake && !gamepadEdges.parkingBrake) {
         actions.push({ type: 'toggle-parking-brake' });
       }
-      const was = gamepadEdges.dpad;
-      DPAD.forEach(({ move }, i) => {
-        if (read.dpad[i] === true && was[i] !== true) actions.push({ type: 'shift', move });
-      });
+      for (const [pressed, was, indicator] of [
+        [read.indicatorLeft, gamepadEdges.indicatorLeft, 'left'],
+        [read.indicatorRight, gamepadEdges.indicatorRight, 'right'],
+      ] as const) {
+        if (pressed && !was) {
+          indicatorIntent = indicatorIntent === indicator ? 'off' : indicator;
+          actions.push({ type: 'set-indicator', indicator: indicatorIntent });
+        }
+      }
+      if (read.pause && !gamepadEdges.pause) actions.push({ type: 'pause' });
+      if (read.mirror && !gamepadEdges.mirror) {
+        if (mirrorAllowed) selectNextMirror();
+        else mirrorBlocked = true;
+      }
     }
+    const wasDpad = gamepadEdges?.dpad ?? [];
+    DPAD.forEach(({ index, move }, i) => {
+      if (read.dpad[i] !== true) {
+        dpadSuppressed.delete(index);
+        mirrorDpad.delete(index);
+      } else if (mirrorSelected !== null) {
+        if (!dpadSuppressed.has(index)) mirrorDpad.add(index);
+      } else if (gamepadEdges !== null && wasDpad[i] !== true && !dpadSuppressed.has(index)) {
+        actions.push({ type: 'shift', move });
+      }
+    });
     gamepadEdges = {
-      reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake, dpad: read.dpad,
+      reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake,
+      indicatorLeft: read.indicatorLeft, indicatorRight: read.indicatorRight,
+      pause: read.pause, mirror: read.mirror, dpad: read.dpad,
     };
     // Like recenter, a glance button already held at a reset stays inert until released.
     if (glanceBlocked === null) glanceBlocked = new Set(read.glances);
@@ -417,6 +466,11 @@ export function createInputController(
       for (const code of mirrorHeld) {
         yaw += mirrorArrows[code]?.yaw ?? 0;
         pitch += mirrorArrows[code]?.pitch ?? 0;
+      }
+      for (const index of mirrorDpad) {
+        const arrow = mirrorArrows[DPAD_ARROW[index] ?? ''];
+        yaw += arrow?.yaw ?? 0;
+        pitch += arrow?.pitch ?? 0;
       }
       return {
         selected: mirrorSelected,

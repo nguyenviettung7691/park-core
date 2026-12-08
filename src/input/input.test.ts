@@ -857,6 +857,114 @@ describe('gamepad source', () => {
     expect(controller.checkNeutral()).toBe('keysNotReleased');
     expect(controller.poll().frame.throttle).toBe(0);
   });
+  describe('xbox buttons', () => {
+    const xbox = () => {
+      const cal = calibrationForProfile('xbox-series-x', 'w');
+      if (cal === null) throw new Error('no profile');
+      return cal;
+    };
+    const xboxController = () => {
+      const ctx = setup(dpadPad());
+      ctx.controller.selectSource('gamepad', 0);
+      ctx.controller.setCalibration(xbox());
+      ctx.controller.setMirrorAdjustAllowed(true);
+      ctx.controller.poll();
+      return ctx;
+    };
+    const press = (ctx: ReturnType<typeof xboxController>, ...buttons: number[]) => {
+      ctx.world.pads = [dpadPad(buttons)];
+      return ctx.controller.poll();
+    };
+
+    it('LB and RB toggle signals like Q / E', () => {
+      const ctx = xboxController();
+      expect(press(ctx, 4).actions).toEqual([{ type: 'set-indicator', indicator: 'left' }]);
+      press(ctx);
+      expect(press(ctx, 4).actions).toEqual([{ type: 'set-indicator', indicator: 'off' }]);
+      press(ctx);
+      press(ctx, 4);
+      press(ctx);
+      expect(press(ctx, 5).actions).toEqual([{ type: 'set-indicator', indicator: 'right' }]);
+    });
+
+    it('View emits one pause per press', () => {
+      const ctx = xboxController();
+      expect(press(ctx, 8).actions).toEqual([{ type: 'pause' }]);
+      expect(press(ctx, 8).actions).toEqual([]);
+    });
+
+    it('Menu cycles mirrors when allowed', () => {
+      const ctx = xboxController();
+      const cycle: (string | null)[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        press(ctx, 9);
+        cycle.push(ctx.controller.mirrorInput().selected);
+        press(ctx);
+      }
+      expect(cycle).toEqual(['left', 'right', 'rear', null]);
+    });
+
+    it('mirror button while not allowed raises blocked and D-pad still shifts', () => {
+      const ctx = xboxController();
+      ctx.controller.setMirrorAdjustAllowed(false);
+      press(ctx, 9);
+      expect(ctx.controller.mirrorInput().blocked).toBe(true);
+      expect(ctx.controller.mirrorInput().blocked).toBe(false);
+      press(ctx);
+      expect(press(ctx, 12).actions).toEqual([{ type: 'shift', move: 'up' }]);
+    });
+
+    it('D-pad tilts the selected mirror instead of shifting', () => {
+      const ctx = xboxController();
+      press(ctx, 9);
+      press(ctx);
+      expect(press(ctx, 12).actions).toEqual([]);
+      expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 1 });
+      expect(press(ctx, 14).actions).toEqual([]);
+      expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: -1, pitch: 0 });
+      press(ctx);
+      expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
+    });
+
+    it('D-pad held across mirror deselect stays inert until released', () => {
+      const ctx = xboxController();
+      press(ctx, 9);
+      press(ctx);
+      press(ctx, 13);
+      // cycle to the end: rear then none while holding down
+      press(ctx, 13, 9);
+      press(ctx, 13);
+      press(ctx, 13, 9);
+      press(ctx, 13);
+      press(ctx, 13, 9);
+      expect(ctx.controller.mirrorInput().selected).toBeNull();
+      expect(press(ctx, 13).actions).toEqual([]);
+      press(ctx);
+      expect(press(ctx, 13).actions).toEqual([{ type: 'shift', move: 'down' }]);
+    });
+
+    it('R/D fire only when bound', () => {
+      const ctx = xboxController();
+      expect(press(ctx, 4, 5).actions).toEqual([
+        { type: 'set-indicator', indicator: 'left' },
+        { type: 'set-indicator', indicator: 'right' },
+      ]);
+      expect(press(ctx, 4, 5).actions).toEqual([]);
+      ctx.controller.setCalibration(wheel);
+      ctx.controller.poll();
+      press(ctx);
+      expect(press(ctx, 4).actions).toEqual([{ type: 'request-gear', gear: 'R' }]);
+    });
+
+    it('the claimed set includes new buttons', () => {
+      const ctx = xboxController();
+      ctx.controller.setCalibration({ ...xbox(), pauseButton: 8, mirrorButton: 12 });
+      ctx.controller.poll();
+      press(ctx);
+      expect(press(ctx, 13).actions).toEqual([]);
+    });
+  });
+
 });
 
 describe('dispose', () => {
