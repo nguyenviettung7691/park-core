@@ -367,13 +367,20 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   };
   await press(9);
   await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustLeft);
-  // D-pad up tilts the mirror instead of shifting.
-  await setButton(page, 12, 1);
-  await page.waitForTimeout(300);
-  await setButton(page, 12, 0);
+  // With LT held, D-pad right would move the stick out of P; in mirror mode it yaws the mirror.
+  const savedLeft = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('park-core.settings.v1') ?? '{}').mirrorAdjustments?.sedan?.left);
+  await setButton(page, 6, 1);
+  await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
+  await setButton(page, 15, 1);
+  await page.waitForTimeout(500);
+  await setButton(page, 15, 0);
+  await setButton(page, 6, 0);
   await expect(gear).toHaveText('P');
   for (let i = 0; i < 3; i++) await press(9);
   await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustDone);
+  await expect.poll(async () => Math.abs((await savedLeft())?.yawDeg ?? 0)).toBeGreaterThan(1);
+  await expect(gear).toHaveText('P');
 
   // View (8) pauses; resuming stays a click.
   await press(8);

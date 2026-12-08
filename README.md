@@ -174,9 +174,11 @@ Keyboard is selected by default:
   Wheels keep the calibrated `R` / `D` buttons for the gear and assign
   indicator, pause and mirror buttons during calibration.
 - `Space`, `Q` / `E`, `F`, `M` with the arrows (mirrors), the quick settings
-  `C` / `O` / `T` / `N` and `Escape` (pause; the only way to pause from a
-  gamepad) work in both Keyboard and Gamepad input modes while the simulation
-  canvas is focused. Throttle, brake, and steering stay source-specific.
+  `C` / `O` / `T` / `N` and `Escape` (pause) keep working in Gamepad input
+  mode while the simulation canvas is focused, alongside the gamepad buttons
+  above (`View` pauses, `Menu` with the D-pad adjusts mirrors). A gamepad never
+  resumes a paused session: click Resume. Throttle, brake, and steering stay
+  source-specific.
 
 For a gamepad or simulation wheel, select the Gamepad input source, then choose
 a suggested or other controller profile and complete its movement checks.
