@@ -1145,6 +1145,67 @@ it('guides manual gamepad calibration one illustrated capture at a time in the s
   vi.restoreAllMocks();
 });
 
+describe('manual kind default without a profile', () => {
+  const kindOf = (element: HTMLElement) =>
+    element.querySelector<HTMLSelectElement>('[data-illustration-kind]')!;
+  const progress = (element: HTMLElement) =>
+    element.querySelector('[data-capture-progress]')?.textContent;
+  const choose = (select: HTMLSelectElement, value: string) => {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  };
+
+  it('defaults a non-standard pad to wheel with R/D steps and shows the hint', () => {
+    animationClock();
+    const element = root();
+    const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
+    const unmount = mountCalibration(element, 0, () => [pad as Gamepad], vi.fn(), vi.fn());
+    expect(kindOf(element).value).toBe('wheel');
+    expect(progress(element)).toContain('0 / 9');
+    expect(element.textContent).toContain(messages.calibrationKindHint);
+    unmount();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps gamepad for a standard pad', () => {
+    animationClock();
+    const element = root();
+    const pad = testGamepad();
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+    expect(kindOf(element).value).toBe('gamepad');
+    expect(progress(element)).toContain('0 / 7');
+    unmount();
+    vi.restoreAllMocks();
+  });
+
+  it('respects a choice made after the first sample', () => {
+    animationClock();
+    const element = root();
+    const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
+    const unmount = mountCalibration(element, 0, () => [pad as Gamepad], vi.fn(), vi.fn());
+    choose(kindOf(element), 'gamepad');
+    expect(kindOf(element).value).toBe('gamepad');
+    expect(progress(element)).toContain('0 / 7');
+    unmount();
+    vi.restoreAllMocks();
+  });
+
+  it('respects a choice made before the first sample', () => {
+    const clock = animationClock();
+    const element = root();
+    let connected: Gamepad | null = null;
+    const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
+    const unmount = mountCalibration(element, 0, () => [connected], vi.fn(), vi.fn());
+    choose(kindOf(element), 'gamepad');
+    connected = pad as Gamepad;
+    clock.tick(2);
+    expect(kindOf(element).value).toBe('gamepad');
+    expect(progress(element)).toContain('0 / 7');
+    unmount();
+    vi.restoreAllMocks();
+  });
+});
+
 it('manual gamepad kind skips R/D; wheel kind requires them', () => {
   animationClock();
   const element = root();
@@ -1723,6 +1784,10 @@ it('allows D-pad buttons on a non-standard pad', () => {
   const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
   const complete = vi.fn();
   const unmount = mountCalibration(element, 0, () => [pad as Gamepad], complete, vi.fn());
+  // A non-standard pad defaults to wheel; this test picks the gamepad flow explicitly.
+  const kind = element.querySelector<HTMLSelectElement>('[data-illustration-kind]')!;
+  kind.value = 'gamepad';
+  kind.dispatchEvent(new Event('change'));
   captureManualRequired(element, pad as ReturnType<typeof testGamepad>);
   pressButton(clock, pad as ReturnType<typeof testGamepad>, 12);
   expect(element.querySelector('[role="alert"]')?.textContent).toBe('');
@@ -1822,12 +1887,14 @@ it('profile optional steps name the default and Skip keeps it', () => {
   expect(calibrationStep(element)).toBe('signal-left');
   const instruction = () => element.querySelector('[data-calibration-step]')?.textContent;
   expect(instruction()).toContain('LB');
-  expect(instruction()).toBe(messages.defaultButtonStep.replaceAll('{button}', 'LB'));
+  expect(instruction()).toBe(`${messages.checkSignalLeft}: ${messages.defaultButtonStep.replaceAll('{button}', 'LB')}`);
+  expect(instruction()).toContain(messages.checkSignalLeft);
   const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
   const names = ['LB', 'RB', 'X', 'B', 'Y', 'R3', 'View (Back)', 'Menu (Start)'];
   for (const [index, step] of OPTIONAL_STEP_IDS.entries()) {
     expect(calibrationStep(element)).toBe(step);
-    expect(instruction()).toBe(messages.defaultButtonStep.replaceAll('{button}', names[index]!));
+    expect(instruction()).toMatch(/^[^:]+: /);
+    expect(instruction()!.endsWith(messages.defaultButtonStep.replaceAll('{button}', names[index]!))).toBe(true);
     skip.click();
   }
   expect(calibrationStep(element)).toBe('complete');

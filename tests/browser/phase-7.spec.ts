@@ -123,6 +123,18 @@ test('grouped calibration supports long device names, cancel, save and disconnec
   await expect(page.locator('#simulation')).toHaveCount(0);
 });
 
+test('a non-standard profile-less device defaults manual calibration to the wheel kind', async ({ page }) => {
+  await installObservationAndPad(page);
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await page.evaluate(() => { window.lessonPad.mapping = ''; });
+  await selectGamepadDevice(page);
+  await page.getByRole('button', { name: vi.calibrate, exact: true }).click();
+  await expect(page.locator('[data-illustration-kind]')).toHaveValue('wheel');
+  await expect(page.locator('.calibration [data-capture-progress]')).toContainText('0 / 9');
+  await expect(page.locator('.calibration')).toContainText(vi.calibrationKindHint);
+});
+
 test('canceling scoped storage recovery retains unreadable data', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('park-core.settings.v1', '{unreadable'));
   await page.goto('/');

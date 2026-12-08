@@ -132,6 +132,9 @@ export function mountCalibration(
   screen.setAttribute('aria-label', vi.calibrationTitle);
   let manualMode = !profile;
   let manualKind: ControllerKind = profile?.kind ?? 'gamepad';
+  /** Manual path without a profile: the first good sample may default non-standard pads to wheel. */
+  let kindDecided = false;
+  let kindTouched = false;
   const profileSteps = stepsFor(PROFILE_STEPS, profile?.kind ?? 'gamepad');
   const manualSteps = () => stepsFor(MANUAL_STEPS, manualKind);
   /** Optional buttons the profile binds by default; Skip on the profile path keeps them. */
@@ -214,7 +217,10 @@ export function mountCalibration(
     kindSelect.append(option);
   }
   kindSelect.value = manualKind;
-  kindLabel.append(kindSelect);
+  const kindHint = document.createElement('small');
+  kindHint.className = 'calibration-kind-hint';
+  kindHint.textContent = vi.calibrationKindHint;
+  kindLabel.append(kindSelect, kindHint);
   body.append(heading, error, progressCard);
   if (!profile) body.append(kindLabel);
   body.append(illustration, instruction, manualControls, actions);
@@ -337,6 +343,14 @@ export function mountCalibration(
     }
     pad = next;
     issue = null;
+    if (!profile && !kindDecided) {
+      kindDecided = true;
+      if (!kindTouched && next.mapping !== 'standard' && manualKind !== 'wheel') {
+        manualKind = 'wheel';
+        kindSelect.value = 'wheel';
+        clearManual();
+      }
+    }
   }
   function clearManual() {
     resetLook();
@@ -466,6 +480,7 @@ export function mountCalibration(
         throw new RangeError('Invalid illustration kind');
       }
       manualKind = kindSelect.value;
+      kindTouched = true;
       clearManual();
       refresh();
     }, { signal: listeners.signal });
@@ -821,7 +836,7 @@ export function mountCalibration(
     const bound = optionalButtons[step.key];
     if (bound === undefined) return vi[step.message];
     const name = bound === XBOX_BUTTONS[step.key] ? XBOX_BUTTON_NAMES[step.key] : `${vi.button} ${bound}`;
-    return vi.defaultButtonStep.replaceAll('{button}', name);
+    return `${vi[CHECK_LABELS[step.id]]}: ${vi.defaultButtonStep.replaceAll('{button}', name)}`;
   }
   function steeringDirection(stepId: string): 'left' | 'right' | undefined {
     return stepId === 'steering-left' ? 'left' : stepId === 'steering-right' ? 'right' : undefined;

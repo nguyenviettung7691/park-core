@@ -146,15 +146,13 @@ Keyboard is selected by default:
 - `Space`: parking brake; `Q` / `E`: indicators; `F`: acknowledge the current
   lesson step (only accepted while stopped); `Escape`: pause.
 - Gamepad: hold the brake and use the D-pad to move the stick, only on
-  standard-layout controllers (`mapping === 'standard'`); the calibrated `R` /
-  `D` buttons move it to that gear automatically; button 0 toggles the parking
-  brake. If the controller is not standard-layout, or calibration assigns any
-  D-pad button (12-15) to any control (reverse, drive, recenter, look, a
-  button-bound pedal or button 0), the D-pad does not shift at all: use the
-  calibrated `R` / `D` buttons, or hold the gamepad brake and use the keyboard
-  arrows (they reach every gear, including `P`). The reverse, drive, look and
-  recenter calibration steps note that D-pad buttons are reserved for the gear
-  stick.
+  standard-layout controllers (`mapping === 'standard'`); button 0 toggles the
+  parking brake. Wheels shift with the calibrated `R` / `D` buttons, which move
+  the stick to that gear. On a non-standard device without `R` / `D` buttons,
+  hold the brake and use the keyboard arrows (they reach every gear, including
+  `P`). On standard-layout pads the optional calibration steps (indicators,
+  look, recentre, pause, mirror) reject D-pad buttons (12-15), which stay
+  reserved for the gear stick and mirror tilt.
 - Gamepad buttons (Xbox layout, the defaults for the Xbox and 8BitDo profiles;
   unmatched devices can bind or skip each one during calibration, and every
   bound button is unique):
@@ -176,7 +174,8 @@ Keyboard is selected by default:
 - `Space`, `Q` / `E`, `F`, `M` with the arrows (mirrors), the quick settings
   `C` / `O` / `T` / `N` and `Escape` (pause) keep working in Gamepad input
   mode while the simulation canvas is focused, alongside the gamepad buttons
-  above (`View` pauses, `Menu` with the D-pad adjusts mirrors). A gamepad never
+  above (on the pad, `View` pauses and `Menu` then the D-pad adjusts mirrors;
+  `M` with the arrows is the keyboard equivalent). A gamepad never
   resumes a paused session: click Resume. Throttle, brake, and steering stay
   source-specific.
 

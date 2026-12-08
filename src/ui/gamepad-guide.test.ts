@@ -13,7 +13,7 @@ it('list text equals gamepadControls', () => {
 
 it('keycaps the Xbox tokens', () => {
   const found = chips(renderGamepadControls());
-  for (const token of ['LB / RB', 'X / Y / B', 'A', 'R3', 'View', 'Menu', 'D-pad']) {
+  for (const token of ['LB / RB', 'X / Y / B', 'A', 'R3', 'LT', 'RT', 'View', 'Menu', 'D-pad']) {
     expect(found).toContain(token);
   }
 });
@@ -37,7 +37,7 @@ it('draws the requested kind with labels', () => {
   const guide = renderGamepadGuide('wheel');
   expect(guide.querySelector('svg[data-controller-kind="wheel"]')).not.toBeNull();
   expect(guide.querySelector('[data-guide-label]')).not.toBeNull();
-  expect(guide.querySelector('figcaption')?.textContent).toBe(vi.gamepadGuideCaption);
+  expect(guide.querySelector('figcaption')?.textContent).toBe(vi.wheelGuideCaption);
   expect(renderGamepadGuide('gamepad').querySelector('svg[data-controller-kind="gamepad"]')).not.toBeNull();
 });
 
@@ -65,4 +65,14 @@ it('guideKindFor prefers the profile, then the throttle binding', () => {
   expect(guideKindFor(undefined, calibration('button'))).toBe('gamepad');
   expect(guideKindFor(undefined, undefined)).toBe('gamepad');
   expect(guideKindFor('gamepad', calibration('axis'))).toBe('gamepad');
+});
+
+it('caption follows the gamepad / wheel switch', () => {
+  const guide = renderGamepadGuide('gamepad');
+  const caption = () => guide.querySelector('figcaption')?.textContent;
+  expect(caption()).toBe(vi.gamepadGuideCaption);
+  guide.querySelector<HTMLButtonElement>('[data-guide-kind="wheel"]')!.click();
+  expect(caption()).toBe(vi.wheelGuideCaption);
+  guide.querySelector<HTMLButtonElement>('[data-guide-kind="gamepad"]')!.click();
+  expect(caption()).toBe(vi.gamepadGuideCaption);
 });

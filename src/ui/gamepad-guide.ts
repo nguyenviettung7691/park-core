@@ -6,7 +6,7 @@ import { createControllerIllustration } from './controller-illustrations';
 /* Gamepad / wheel controls guide (UI batch 04, #41). */
 
 // Single letters only when standalone, so letters inside Vietnamese words stay text.
-const GAMEPAD_TOKENS = /R \/ D|Q \/ E|LB \/ RB|X \/ Y \/ B|D-pad|nút 0|Space|Escape|R3|View|Menu|(?<![\p{L}\p{N}])[ABXYFMCOTN](?![\p{L}\p{N}])/gu;
+const GAMEPAD_TOKENS = /R \/ D|Q \/ E|LB \/ RB|X \/ Y \/ B|D-pad|nút 0|Space|Escape|R3|LT|RT|View|Menu|(?<![\p{L}\p{N}])[ABXYFMCOTN](?![\p{L}\p{N}])/gu;
 
 export type GuideKind = 'gamepad' | 'wheel';
 
@@ -60,12 +60,14 @@ export function renderGamepadGuide(kind: GuideKind): HTMLDivElement {
   let art: Element = draw(kind);
   figure.append(art);
   const caption = document.createElement('figcaption');
-  caption.textContent = vi.gamepadGuideCaption;
+  const captionFor = (value: GuideKind) => value === 'wheel' ? vi.wheelGuideCaption : vi.gamepadGuideCaption;
+  caption.textContent = captionFor(kind);
   figure.append(caption);
   const switcher = renderKindSwitch(kind, (next) => {
     const replacement = draw(next);
     art.replaceWith(replacement);
     art = replacement;
+    caption.textContent = captionFor(next);
   });
   root.append(figure, switcher, renderGamepadControls());
   return root;

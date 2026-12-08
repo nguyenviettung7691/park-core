@@ -47,7 +47,11 @@ it('createWheelIllustration keeps the wheel card', () => {
   expect(svg.getAttribute('aria-label')).toBe(vi.tutorialWheelArt);
   expect(svg.textContent).toContain('VÔ LĂNG');
   expect(svg.textContent).toContain('Nút 0: Phanh tay');
-  for (const text of ['D-pad', 'Phanh tay', 'Xi-nhan', 'Xác nhận']) expect(svg.textContent).toContain(text);
+  expect(svg.textContent).toContain('VÔ LĂNG · NÚT SỐ R / D');
+  expect(svg.textContent).toContain('R / D: Gạt số');
+  // Wheels shift with R / D buttons; the D-pad never shifts on a wheel.
+  expect(svg.textContent).not.toContain('D-pad');
+  for (const text of ['Phanh tay', 'Xi-nhan', 'Xác nhận']) expect(svg.textContent).toContain(text);
   const labels = [...svg.querySelectorAll('text')].map((node) => node.textContent);
   // The keyboard fallback is the arrow keys; P/R/N/D keycaps would teach wrong keys (N mutes, D steers).
   for (const arrow of ['←', '↑', '↓', '→']) expect(labels).toContain(arrow);

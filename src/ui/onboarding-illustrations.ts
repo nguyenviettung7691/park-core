@@ -33,7 +33,8 @@ const LABELS = {
   menuMirror: 'Menu: Gương (D-pad chỉnh)',
   aBrake: 'A: Phanh tay',
   triggers: 'LT: Phanh · RT: Ga',
-  wheelCard: 'VÔ LĂNG · D-PAD & NÚT SỐ',
+  wheelCard: 'VÔ LĂNG · NÚT SỐ R / D',
+  wheelShift: 'R / D: Gạt số',
   dpadShift: 'D-pad: Gạt số',
   zeroBrake: 'Nút 0: Phanh tay',
   pedals: 'CỤM BÀN ĐẠP',
@@ -259,10 +260,6 @@ export function createWheelIllustration(): SVGSVGElement {
         <path d="M-14 14 L14 14 L10 68 L-10 68 Z" fill="#1d1730" stroke="#5b4d82" stroke-width="1.2"/>
         <circle r="24" fill="#120f1d" stroke="#a855f7" stroke-width="1.8"/>
         ${text(0, 4, 'PARK', mono(9, '#c084fc', 700, 'middle'))}
-        <g transform="translate(-44 0)">
-          <circle r="15" fill="#2a1f47" stroke="#c084fc" stroke-width="1.5"/>
-          <path d="M0 -9 V9 M-9 0 H9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-        </g>
         <g transform="translate(46 -2)">
           <circle cx="-6" cy="-5" r="7.5" fill="#4c1d95" stroke="#fb7185" stroke-width="1.2"/>
           ${text(-6, -2, 'R', mono(8, '#fecdd3', 700, 'middle'))}
@@ -273,7 +270,7 @@ export function createWheelIllustration(): SVGSVGElement {
         </g>
       </g>
       <rect x="12" y="186" width="106" height="24" rx="6" fill="#8b5cf6" fill-opacity=".16" stroke="#8b5cf6" stroke-opacity=".4"/>
-      ${text(65, 201, LABELS.dpadShift, sans(9.5, '#e9d5ff', 600, 'middle'))}
+      ${text(65, 201, LABELS.wheelShift, sans(9.5, '#e9d5ff', 600, 'middle'))}
       <rect x="126" y="186" width="108" height="24" rx="6" fill="#0ea5e9" fill-opacity=".14" stroke="#38bdf8" stroke-opacity=".4"/>
       ${text(180, 201, LABELS.zeroBrake, sans(9.5, '#bae6fd', 600, 'middle'))}
     </g>
