@@ -551,6 +551,23 @@ test('quick-setting key O and the pause chip toggle Cam 360° and persist it', a
   expect(errors).toEqual([]);
 });
 
+test('view settings changed while paused show behind the open Settings popup (#47)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await open(page);
+  await waitForPointerLock(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toBeVisible();
+  await openSettings(page, 'view');
+  const canvas = page.locator('#simulation');
+  // The popup itself changes with the select; mask it so only the scene around it is compared.
+  const scene = () => canvas.screenshot({ mask: [page.getByRole('dialog')], animations: 'disabled' });
+  const before = await scene();
+  await page.locator('#camera-mode').selectOption('chase');
+  await expect.poll(async () => (await scene()).equals(before)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('renders camera modes, bounded look, resized overhead, trajectory and mirror updates', async ({ browser, page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];
