@@ -6,7 +6,7 @@ import { createControllerIllustration } from './controller-illustrations';
 /* Gamepad / wheel controls guide (UI batch 04, #41). */
 
 // Single letters only when standalone, so letters inside Vietnamese words stay text.
-const GAMEPAD_TOKENS = /R \/ D|Q \/ E|D-pad|nút 0|Space|Escape|(?<![\p{L}\p{N}])[FMCOTN](?![\p{L}\p{N}])/gu;
+const GAMEPAD_TOKENS = /R \/ D|Q \/ E|LB \/ RB|X \/ Y \/ B|D-pad|nút 0|Space|Escape|R3|LT|RT|View|Menu|(?<![\p{L}\p{N}])[ABXYFMCOTN](?![\p{L}\p{N}])/gu;
 
 export type GuideKind = 'gamepad' | 'wheel';
 
@@ -23,14 +23,52 @@ export function renderGamepadControls(text: string = vi.gamepadControls): HTMLUL
   return renderTokenList(text, GAMEPAD_TOKENS);
 }
 
+/** Gamepad / wheel toggle for the guide figures; the caller swaps the art in `onChange`. */
+export function renderKindSwitch(
+  current: GuideKind, onChange: (kind: GuideKind) => void, signal?: AbortSignal,
+): HTMLDivElement {
+  const group = document.createElement('div');
+  group.className = 'device-switch device-switch--small';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', vi.illustrationKindLabel);
+  const buttons = new Map<GuideKind, HTMLButtonElement>();
+  const select = (kind: GuideKind) => {
+    for (const [value, button] of buttons) button.setAttribute('aria-pressed', String(value === kind));
+  };
+  for (const kind of ['gamepad', 'wheel'] as const) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'device-option';
+    button.dataset.guideKind = kind;
+    button.textContent = kind === 'gamepad' ? vi.gamepadIllustration : vi.wheelIllustration;
+    button.addEventListener('click', () => {
+      select(kind);
+      onChange(kind);
+    }, { signal });
+    buttons.set(kind, button);
+    group.append(button);
+  }
+  select(current);
+  return group;
+}
+
 export function renderGamepadGuide(kind: GuideKind): HTMLDivElement {
   const root = document.createElement('div');
   root.className = 'gamepad-guide';
   const figure = document.createElement('figure');
-  figure.append(createControllerIllustration(kind, 'steering', { labels: true, idle: true }));
+  const draw = (value: GuideKind) => createControllerIllustration(value, 'steering', { labels: true, idle: true });
+  let art: Element = draw(kind);
+  figure.append(art);
   const caption = document.createElement('figcaption');
-  caption.textContent = vi.gamepadGuideCaption;
+  const captionFor = (value: GuideKind) => value === 'wheel' ? vi.wheelGuideCaption : vi.gamepadGuideCaption;
+  caption.textContent = captionFor(kind);
   figure.append(caption);
-  root.append(figure, renderGamepadControls());
+  const switcher = renderKindSwitch(kind, (next) => {
+    const replacement = draw(next);
+    art.replaceWith(replacement);
+    art = replacement;
+    caption.textContent = captionFor(next);
+  });
+  root.append(figure, switcher, renderGamepadControls());
   return root;
 }

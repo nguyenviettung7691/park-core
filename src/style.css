@@ -852,6 +852,24 @@ select {
   stroke: none;
 }
 
+.controller-illustration .ci-face-letter {
+  fill: var(--obsidian-950);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.controller-illustration .ci-ring {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 2.2;
+}
+
+.controller-illustration [data-active="true"] .ci-ring {
+  stroke: var(--accent-300);
+  stroke-width: 3;
+}
+
 .controller-illustration .ci-dpad {
   fill: var(--accent-400);
   opacity: 0.7;
@@ -1533,6 +1551,18 @@ svg {
   background: var(--accent-600);
   color: #fff;
   box-shadow: 0 0 14px rgb(139 92 246 / 0.5);
+}
+
+.device-switch--small {
+  gap: 2px;
+  padding: 3px;
+  margin-top: 10px;
+}
+
+.device-switch--small .device-option {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 0.75rem;
 }
 
 .control-cards {
@@ -3196,6 +3226,11 @@ svg {
   height: auto;
 }
 
+.gamepad-guide .device-switch--small {
+  justify-self: center;
+  margin-top: 0;
+}
+
 .gamepad-guide figcaption {
   font-size: 12.5px;
   color: var(--text-muted);
@@ -3694,4 +3729,10 @@ button.quick-chip {
 
 .recap-details .metric-grid {
   padding: 0;
+}
+
+.calibration-kind-hint {
+  flex-basis: 100%;
+  color: var(--text-muted, var(--text-body));
+  font-size: 0.85em;
 }

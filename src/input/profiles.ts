@@ -1,4 +1,5 @@
 import type { ControllerCalibration } from '../contracts';
+import type { OptionalButtonKey } from './calibration';
 
 export type ControllerProfileId =
   | 'xbox-series-x'
@@ -28,24 +29,46 @@ function hasTokens(id: string, ...tokens: string[]): boolean {
   });
 }
 
+export const XBOX_BUTTONS = {
+  lookRightButton: 1,
+  lookLeftButton: 2,
+  lookBackButton: 3,
+  indicatorLeftButton: 4,
+  indicatorRightButton: 5,
+  pauseButton: 8,
+  mirrorButton: 9,
+  recenterButton: 11,
+} as const;
+
+/** Xbox labels for the default optional buttons, named in the calibration prompts. */
+export const XBOX_BUTTON_NAMES: Record<OptionalButtonKey, string> = {
+  indicatorLeftButton: 'LB',
+  indicatorRightButton: 'RB',
+  lookLeftButton: 'X',
+  lookRightButton: 'B',
+  lookBackButton: 'Y',
+  recenterButton: 'R3',
+  pauseButton: 'View (Back)',
+  mirrorButton: 'Menu (Start)',
+};
+
 function gamepadCalibration(): CalibrationTemplate {
   return {
-    version: 2,
+    version: 3,
     steeringAxis: 0,
     steeringLeft: -1,
     steeringCenter: 0,
     steeringRight: 1,
     throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
     brake: { kind: 'button', index: 6, released: 0, pressed: 1 },
-    reverseButton: 4,
-    driveButton: 5,
+    ...XBOX_BUTTONS,
     lookStick: { xAxis: 2, yAxis: 3 },
   };
 }
 
 function wheelCalibration(): CalibrationTemplate {
   return {
-    version: 2,
+    version: 3,
     steeringAxis: 0,
     steeringLeft: -1,
     steeringCenter: 0,

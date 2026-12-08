@@ -106,7 +106,7 @@ test('grouped calibration supports long device names, cancel, save and disconnec
   await expect(page.locator('.calibration fieldset')).toHaveCount(1);
   await expect(page.locator('.calibration fieldset legend')).toHaveText(vi.steeringGroup);
   await expect(page.locator('.calibration').getByText(vi.manualSteeringLeft, { exact: true })).toBeVisible();
-  await expect(page.locator('.calibration [data-capture-progress]')).toContainText('0 / 9');
+  await expect(page.locator('.calibration [data-capture-progress]')).toContainText('0 / 7');
   await expect(page.locator('.calibration details')).not.toHaveAttribute('open');
   await expect(page.getByRole('button', { name: vi.saveCalibration, exact: true })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -121,6 +121,18 @@ test('grouped calibration supports long device names, cancel, save and disconnec
   await page.keyboard.press('Escape');
   await expect(setup).toBeFocused();
   await expect(page.locator('#simulation')).toHaveCount(0);
+});
+
+test('a non-standard profile-less device defaults manual calibration to the wheel kind', async ({ page }) => {
+  await installObservationAndPad(page);
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await page.evaluate(() => { window.lessonPad.mapping = ''; });
+  await selectGamepadDevice(page);
+  await page.getByRole('button', { name: vi.calibrate, exact: true }).click();
+  await expect(page.locator('[data-illustration-kind]')).toHaveValue('wheel');
+  await expect(page.locator('.calibration [data-capture-progress]')).toContainText('0 / 9');
+  await expect(page.locator('.calibration')).toContainText(vi.calibrationKindHint);
 });
 
 test('canceling scoped storage recovery retains unreadable data', async ({ page }) => {

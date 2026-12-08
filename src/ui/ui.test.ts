@@ -1081,7 +1081,7 @@ it('keeps calibration captures invalid until verified and cancels its polling wi
   vi.restoreAllMocks();
 });
 
-it('guides manual calibration one illustrated capture at a time in the nine-control order', () => {
+it('guides manual gamepad calibration one illustrated capture at a time in the seven-control order', () => {
   animationClock();
   const element = root();
   const previousFocus = document.createElement('button');
@@ -1097,8 +1097,6 @@ it('guides manual calibration one illustrated capture at a time in the nine-cont
     ['throttle-pressed', 'throttle'],
     ['brake-released', 'brake'],
     ['brake-pressed', 'brake'],
-    ['reverse', 'reverse'],
-    ['drive', 'drive'],
   ] as const;
   const samples = [
     () => { pad.axes[0] = -1; },
@@ -1108,8 +1106,6 @@ it('guides manual calibration one illustrated capture at a time in the nine-cont
     () => { pad.buttons[7]!.value = 1; },
     () => { pad.buttons[6]!.value = 0; },
     () => { pad.buttons[6]!.value = 1; },
-    () => { pad.buttons[4]!.value = 1; },
-    () => { pad.buttons[5]!.value = 1; },
   ];
   const kind = element.querySelector<HTMLSelectElement>('[data-illustration-kind]');
   expect(kind?.value).toBe('gamepad');
@@ -1125,26 +1121,146 @@ it('guides manual calibration one illustrated capture at a time in the nine-cont
   expected.forEach(([step, part], index) => {
     expect(element.querySelector('[data-calibration-step]')?.getAttribute('data-calibration-step'))
       .toBe(step);
-    expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part'))
-      .toBe(part);
+    expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe(part);
     expect(element.querySelector(`svg [data-part="${part}"][data-active="true"]`)).not.toBeNull();
     expect(element.querySelector('[data-capture-progress]')?.textContent)
-      .toContain(`${index} / 9`);
+      .toContain(`${index} / 7`);
     samples[index]!();
     const capture = element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!;
     if (index === expected.length - 1) capture.focus();
     capture.click();
     if (index === expected.length - 1) {
-      // The optional look-button steps follow; saving is already possible.
+      // The optional button steps follow; saving is already possible.
       expect(document.activeElement).toBe(element.querySelector('[data-look-skip]'));
       expect([...element.querySelectorAll('button')]
         .find((button) => button.textContent === messages.saveCalibration)?.disabled).toBe(false);
     }
   });
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('9 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('7 / 7');
   expect(element.querySelector<HTMLButtonElement>('[data-calibration-capture]')?.hidden).toBe(true);
+  expect(element.querySelector('[data-calibration-step]')?.getAttribute('data-calibration-step'))
+    .toBe('signal-left');
   unmount();
   expect(document.activeElement).toBe(previousFocus);
+  vi.restoreAllMocks();
+});
+
+describe('manual kind default without a profile', () => {
+  const kindOf = (element: HTMLElement) =>
+    element.querySelector<HTMLSelectElement>('[data-illustration-kind]')!;
+  const progress = (element: HTMLElement) =>
+    element.querySelector('[data-capture-progress]')?.textContent;
+  const choose = (select: HTMLSelectElement, value: string) => {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  };
+
+  it('defaults a non-standard pad to wheel with R/D steps and shows the hint', () => {
+    animationClock();
+    const element = root();
+    const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
+    const unmount = mountCalibration(element, 0, () => [pad as Gamepad], vi.fn(), vi.fn());
+    expect(kindOf(element).value).toBe('wheel');
+    expect(progress(element)).toContain('0 / 9');
+    expect(element.textContent).toContain(messages.calibrationKindHint);
+    unmount();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps gamepad for a standard pad', () => {
+    animationClock();
+    const element = root();
+    const pad = testGamepad();
+    const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+    expect(kindOf(element).value).toBe('gamepad');
+    expect(progress(element)).toContain('0 / 7');
+    unmount();
+    vi.restoreAllMocks();
+  });
+
+  it('respects a choice made after the first sample', () => {
+    animationClock();
+    const element = root();
+    const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
+    const unmount = mountCalibration(element, 0, () => [pad as Gamepad], vi.fn(), vi.fn());
+    choose(kindOf(element), 'gamepad');
+    expect(kindOf(element).value).toBe('gamepad');
+    expect(progress(element)).toContain('0 / 7');
+    unmount();
+    vi.restoreAllMocks();
+  });
+
+  it('respects a choice made before the first sample', () => {
+    const clock = animationClock();
+    const element = root();
+    let connected: Gamepad | null = null;
+    const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
+    const unmount = mountCalibration(element, 0, () => [connected], vi.fn(), vi.fn());
+    choose(kindOf(element), 'gamepad');
+    connected = pad as Gamepad;
+    clock.tick(2);
+    expect(kindOf(element).value).toBe('gamepad');
+    expect(progress(element)).toContain('0 / 7');
+    unmount();
+    vi.restoreAllMocks();
+  });
+});
+
+it('manual gamepad kind skips R/D; wheel kind requires them', () => {
+  animationClock();
+  const element = root();
+  const pad = testGamepad();
+  const complete = vi.fn();
+  const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn());
+  const progress = () => element.querySelector('[data-capture-progress]')?.textContent;
+  const capture = () => element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
+  expect(progress()).toContain('0 / 7');
+  pad.axes[0] = -1; capture();
+  expect(progress()).toContain('1 / 7');
+  const kind = element.querySelector<HTMLSelectElement>('[data-illustration-kind]')!;
+  kind.value = 'wheel';
+  kind.dispatchEvent(new Event('change'));
+  // Changing the kind starts the manual capture again.
+  expect(progress()).toContain('0 / 9');
+  expect(calibrationStep(element)).toBe('steering-left');
+  captureManualRequired(element, pad, 'wheel');
+  expect(progress()).toContain('9 / 9');
+  [...element.querySelectorAll('button')]
+    .find((button) => button.textContent === messages.saveCalibration)!.click();
+  expect(complete).toHaveBeenLastCalledWith(expect.objectContaining({ reverseButton: 4, driveButton: 5 }));
+  kind.value = 'gamepad';
+  kind.dispatchEvent(new Event('change'));
+  expect(progress()).toContain('0 / 7');
+  captureManualRequired(element, pad);
+  expect(progress()).toContain('7 / 7');
+  [...element.querySelectorAll('button')]
+    .find((button) => button.textContent === messages.saveCalibration)!.click();
+  expect(complete.mock.lastCall![0]).not.toHaveProperty('reverseButton');
+  expect(complete.mock.lastCall![0]).not.toHaveProperty('driveButton');
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('wheel kind walks R and D with the wheel paddles highlighted', () => {
+  animationClock();
+  const element = root();
+  const pad = testGamepad();
+  const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+  const kind = element.querySelector<HTMLSelectElement>('[data-illustration-kind]')!;
+  kind.value = 'wheel';
+  kind.dispatchEvent(new Event('change'));
+  const capture = () => element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
+  for (const value of [-1, 0, 1]) { pad.axes[0] = value; capture(); }
+  for (const [index, value] of [[7, 0], [7, 1], [6, 0], [6, 1]] as const) {
+    pad.buttons[index]!.value = value; capture();
+  }
+  for (const [step, index] of [['reverse', 4], ['drive', 5]] as const) {
+    expect(calibrationStep(element)).toBe(step);
+    expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe(step);
+    pad.buttons[index]!.value = 1; capture();
+  }
+  expect(calibrationStep(element)).toBe('signal-left');
+  unmount();
   vi.restoreAllMocks();
 });
 
@@ -1155,10 +1271,10 @@ it('clears the current manual step when the connected device is replaced', () =>
   const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
   pad.axes[0] = -1;
   element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('1 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('1 / 7');
   pad.id = 'replacement';
   clock.tick();
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 7');
   expect(element.querySelector('[role="alert"]')?.textContent).toContain('thiết bị khác');
   expect(element.querySelector<HTMLButtonElement>('[data-calibration-capture]')?.disabled).toBe(true);
   unmount();
@@ -1178,8 +1294,6 @@ it('allows restarting manual capture when completed endpoints are invalid', () =
     () => { pad.buttons[7]!.value = 1; },
     () => { pad.buttons[6]!.value = 0; },
     () => { pad.buttons[6]!.value = 1; },
-    () => { pad.buttons[4]!.value = 1; },
-    () => { pad.buttons[5]!.value = 1; },
   ];
   for (const setSample of samples) {
     setSample();
@@ -1192,7 +1306,7 @@ it('allows restarting manual capture when completed endpoints are invalid', () =
   expect(restart?.hidden).toBe(false);
   expect(restart?.textContent).toBe('Bắt đầu lại');
   restart?.click();
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 7');
   expect(element.querySelector('[data-calibration-step]')?.getAttribute('data-calibration-step'))
     .toBe('steering-left');
   unmount();
@@ -1228,15 +1342,15 @@ it('allows fresh manual calibration after a preset device is replaced', () => {
   const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
   pad.id = 'replacement';
   clock.tick();
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 6');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 4');
   element.querySelector<HTMLButtonElement>('[data-manual-fallback]')!.click();
   clock.tick();
   const capture = element.querySelector<HTMLButtonElement>('[data-calibration-capture]');
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 7');
   expect(capture?.disabled).toBe(false);
   pad.axes[0] = -1;
   capture?.click();
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('1 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('1 / 7');
   unmount();
   vi.restoreAllMocks();
 });
@@ -1257,7 +1371,7 @@ it('groups device setup, keeps diagnostics optional, and contains keyboard focus
   expect(element.querySelector<HTMLSelectElement>('[data-illustration-kind]')?.value).toBe('gamepad');
   expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe('steering');
   const buttons = [...element.querySelectorAll('button')];
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 7');
   expect(buttons.some((node) => node.dataset.calibrationCapture !== undefined)).toBe(true);
   const last = element.querySelector<HTMLElement>('summary')!;
   last.focus();
@@ -1295,13 +1409,11 @@ it('saves explicitly captured endpoints and invalidates them on rebinding or dev
     capture('throttle-pressed', () => { pad.buttons[7]!.value = 1; });
     capture('brake-released', () => { pad.buttons[6]!.value = 0; });
     capture('brake-pressed', () => { pad.buttons[6]!.value = 1; });
-    capture('reverse', () => { pad.buttons[4]!.value = 1; });
-    capture('drive', () => { pad.buttons[5]!.value = 1; });
   }
   capture('steering-left', () => { pad.axes[0] = -1; });
   const axis = element.querySelector<HTMLInputElement>('input')!;
   axis.value = '1'; axis.dispatchEvent(new Event('change'));
-  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 9');
+  expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 7');
   const resetAxis = element.querySelector<HTMLInputElement>('input')!;
   resetAxis.value = '0'; resetAxis.dispatchEvent(new Event('change'));
   captureAll();
@@ -1309,9 +1421,9 @@ it('saves explicitly captured endpoints and invalidates them on rebinding or dev
   expect(save.disabled).toBe(false);
   save.click();
   expect(complete).toHaveBeenLastCalledWith({
-    version: 2, deviceId: 'wheel', steeringAxis: 0, steeringLeft: -1, steeringCenter: 0,
+    version: 3, deviceId: 'wheel', steeringAxis: 0, steeringLeft: -1, steeringCenter: 0,
     steeringRight: 1, throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
-    brake: { kind: 'button', index: 6, released: 0, pressed: 1 }, reverseButton: 4, driveButton: 5,
+    brake: { kind: 'button', index: 6, released: 0, pressed: 1 },
   });
   pad.id = 'replacement';
   const [id, callback] = frames.entries().next().value!;
@@ -1336,30 +1448,30 @@ it('auto-verifies each profile control and waits for neutral before advancing', 
   const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
   const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn(), profile);
   const progress = element.querySelector<HTMLElement>('[data-capture-progress]');
-  expect(progress?.textContent).toContain('0 / 6');
+  expect(progress?.textContent).toContain('0 / 4');
   clock.tick();
 
   function checkAxis(index: number, value: number, neutral: number) {
     clock.tick();
     pad.axes[index] = value;
     clock.tick(3);
-    expect(progress?.textContent).toContain(`${verified} / 6`);
+    expect(progress?.textContent).toContain(`${verified} / 4`);
     pad.axes[index] = neutral;
     clock.tick();
     verified++;
-    expect(progress?.textContent).toContain(`${verified} / 6`);
+    expect(progress?.textContent).toContain(`${verified} / 4`);
   }
   function checkButton(index: number) {
     clock.tick();
     pad.buttons[index]!.value = 1;
     pad.buttons[index]!.pressed = true;
     clock.tick(3);
-    expect(progress?.textContent).toContain(`${verified} / 6`);
+    expect(progress?.textContent).toContain(`${verified} / 4`);
     pad.buttons[index]!.value = 0;
     pad.buttons[index]!.pressed = false;
     clock.tick();
     verified++;
-    expect(progress?.textContent).toContain(`${verified} / 6`);
+    expect(progress?.textContent).toContain(`${verified} / 4`);
   }
 
   let verified = 0;
@@ -1367,8 +1479,6 @@ it('auto-verifies each profile control and waits for neutral before advancing', 
   checkAxis(0, 1, 0);
   checkButton(7);
   checkButton(6);
-  checkButton(4);
-  checkButton(5);
   expect(complete).not.toHaveBeenCalled();
 
   const save = [...element.querySelectorAll('button')]
@@ -1392,14 +1502,14 @@ it('does not verify preset movement from a reversed direction or short spike', (
   clock.tick();
   pad.axes[0] = 1;
   clock.tick(3);
-  expect(progress?.textContent).toContain('0 / 6');
+  expect(progress?.textContent).toContain('0 / 4');
   pad.axes[0] = 0;
   clock.tick();
   pad.axes[0] = -1;
   clock.tick();
   pad.axes[0] = 0;
   clock.tick(3);
-  expect(progress?.textContent).toContain('0 / 6');
+  expect(progress?.textContent).toContain('0 / 4');
   expect(complete).not.toHaveBeenCalled();
   unmount();
   vi.restoreAllMocks();
@@ -1450,10 +1560,10 @@ it('invalidates preset verification on missing samples and device replacement', 
   clock.tick(3);
   pad.axes[0] = 0;
   clock.tick();
-  expect(progress?.textContent).toContain('1 / 6');
+  expect(progress?.textContent).toContain('1 / 4');
   pad.axes.length = 0;
   clock.tick();
-  expect(progress?.textContent).toContain('0 / 6');
+  expect(progress?.textContent).toContain('0 / 4');
   expect(complete).not.toHaveBeenCalled();
 
   pad.axes.splice(0, 0, 0, 0, 0);
@@ -1462,10 +1572,10 @@ it('invalidates preset verification on missing samples and device replacement', 
   clock.tick(3);
   pad.axes[0] = 0;
   clock.tick();
-  expect(progress?.textContent).toContain('1 / 6');
+  expect(progress?.textContent).toContain('1 / 4');
   pad.id = 'replacement';
   clock.tick();
-  expect(progress?.textContent).toContain('0 / 6');
+  expect(progress?.textContent).toContain('0 / 4');
   expect(element.querySelector('[role="alert"]')?.textContent)
     .toContain(messages.controllerReplaced);
   expect(complete).not.toHaveBeenCalled();
@@ -1473,7 +1583,9 @@ it('invalidates preset verification on missing samples and device replacement', 
   vi.restoreAllMocks();
 });
 
-function captureManualRequired(element: HTMLElement, pad: ReturnType<typeof testGamepad>) {
+function captureManualRequired(
+  element: HTMLElement, pad: ReturnType<typeof testGamepad>, kind: 'gamepad' | 'wheel' = 'gamepad',
+) {
   const samples = [
     () => { pad.axes[0] = -1; },
     () => { pad.axes[0] = 0; },
@@ -1482,8 +1594,10 @@ function captureManualRequired(element: HTMLElement, pad: ReturnType<typeof test
     () => { pad.buttons[7]!.value = 1; },
     () => { pad.buttons[6]!.value = 0; },
     () => { pad.buttons[6]!.value = 1; },
-    () => { pad.buttons[4]!.value = 1; },
-    () => { pad.buttons[5]!.value = 1; },
+    ...(kind === 'wheel' ? [
+      () => { pad.buttons[4]!.value = 1; },
+      () => { pad.buttons[5]!.value = 1; },
+    ] : []),
   ];
   for (const setSample of samples) {
     setSample();
@@ -1497,7 +1611,26 @@ function calibrationStep(element: HTMLElement) {
   return element.querySelector('[data-calibration-step]')?.getAttribute('data-calibration-step');
 }
 
-it('captures optional look buttons and the look stick, rejecting controls already in use', () => {
+const OPTIONAL_STEP_IDS = ['signal-left', 'signal-right', 'look-left', 'look-right', 'look-back',
+  'recenter', 'pause', 'mirror'] as const;
+const OPTIONAL_KEYS = ['indicatorLeftButton', 'indicatorRightButton', 'lookLeftButton',
+  'lookRightButton', 'lookBackButton', 'recenterButton', 'pauseButton', 'mirrorButton'] as const;
+
+function saveButton(element: HTMLElement) {
+  return [...element.querySelectorAll('button')]
+    .find((button) => button.textContent === messages.saveCalibration)!;
+}
+
+/** Presses and releases one button across two frames so the optional capture sees it. */
+function pressButton(clock: ReturnType<typeof animationClock>, pad: ReturnType<typeof testGamepad>, index: number) {
+  pad.buttons[index]!.value = 0;
+  clock.tick();
+  pad.buttons[index]!.value = 1;
+  clock.tick();
+  pad.buttons[index]!.value = 0;
+}
+
+it('captures optional buttons and the look stick, rejecting controls already in use', () => {
   const clock = animationClock();
   const element = root();
   const pad = testGamepad();
@@ -1508,36 +1641,41 @@ it('captures optional look buttons and the look stick, rejecting controls alread
   const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
   expect(skip.hidden).toBe(true);
   captureManualRequired(element, pad);
-  expect(calibrationStep(element)).toBe('look-left');
+  expect(calibrationStep(element)).toBe('signal-left');
   expect(skip.hidden).toBe(false);
-  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.lookLeftStep);
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.signalLeftStep);
 
-  function press(index: number) {
-    pad.buttons[index]!.value = 0;
-    clock.tick();
-    pad.buttons[index]!.value = 1;
-    clock.tick();
-    pad.buttons[index]!.value = 0;
-  }
-  press(0);
+  pressButton(clock, pad, 0);
   expect(alert()).toBe(messages.lookButtonParkingBrake);
-  expect(calibrationStep(element)).toBe('look-left');
-  for (const used of [4, 5, 6, 7]) {
-    press(used);
+  expect(calibrationStep(element)).toBe('signal-left');
+  for (const used of [6, 7]) {
+    pressButton(clock, pad, used);
     expect(alert()).toBe(messages.lookButtonInUse);
-    expect(calibrationStep(element)).toBe('look-left');
+    expect(calibrationStep(element)).toBe('signal-left');
   }
-  press(1);
+  pressButton(clock, pad, 4);
   expect(alert()).toBe('');
-  expect(calibrationStep(element)).toBe('look-right');
-  press(1);
+  expect(calibrationStep(element)).toBe('signal-right');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.signalRightStep);
+  pressButton(clock, pad, 4);
   expect(alert()).toBe(messages.lookButtonInUse);
+  expect(calibrationStep(element)).toBe('signal-right');
+  pressButton(clock, pad, 5);
+  expect(calibrationStep(element)).toBe('look-left');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.lookLeftStep);
+  pressButton(clock, pad, 1);
   expect(calibrationStep(element)).toBe('look-right');
-  press(2);
+  pressButton(clock, pad, 2);
   expect(calibrationStep(element)).toBe('look-back');
   skip.click();
   expect(calibrationStep(element)).toBe('recenter');
-  press(3);
+  pressButton(clock, pad, 3);
+  expect(calibrationStep(element)).toBe('pause');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.pauseStep);
+  skip.click();
+  expect(calibrationStep(element)).toBe('mirror');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.mirrorStep);
+  skip.click();
   expect(calibrationStep(element)).toBe('look-stick');
   expect(element.querySelector('[data-calibration-step]')?.textContent)
     .toBe(messages.lookStickHorizontal);
@@ -1562,19 +1700,21 @@ it('captures optional look buttons and the look stick, rejecting controls alread
   expect(calibrationStep(element)).toBe('complete');
   expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.lookSetupComplete);
   expect(skip.hidden).toBe(true);
-  const save = [...element.querySelectorAll('button')]
-    .find((button) => button.textContent === messages.saveCalibration)!;
+  const save = saveButton(element);
   expect(document.activeElement).toBe(save);
   save.click();
   expect(complete).toHaveBeenCalledWith(expect.objectContaining({
-    lookLeftButton: 1, lookRightButton: 2, recenterButton: 3, lookStick: { xAxis: 2, yAxis: 3 },
+    indicatorLeftButton: 4, indicatorRightButton: 5, lookLeftButton: 1, lookRightButton: 2,
+    recenterButton: 3, lookStick: { xAxis: 2, yAxis: 3 },
   }));
-  expect(complete.mock.lastCall![0]).not.toHaveProperty('lookBackButton');
+  for (const key of ['lookBackButton', 'pauseButton', 'mirrorButton']) {
+    expect(complete.mock.lastCall![0]).not.toHaveProperty(key);
+  }
   unmount();
   vi.restoreAllMocks();
 });
 
-it('skips every optional look step on the manual path without saving look controls', () => {
+it('manual Skip leaves the button unbound', () => {
   animationClock();
   const element = root();
   const pad = testGamepad();
@@ -1582,37 +1722,142 @@ it('skips every optional look step on the manual path without saving look contro
   const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn());
   captureManualRequired(element, pad);
   const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-  for (const step of ['look-left', 'look-right', 'look-back', 'recenter', 'look-stick']) {
+  for (const step of [...OPTIONAL_STEP_IDS, 'look-stick']) {
     expect(calibrationStep(element)).toBe(step);
     skip.click();
   }
   expect(calibrationStep(element)).toBe('complete');
-  [...element.querySelectorAll('button')]
-    .find((button) => button.textContent === messages.saveCalibration)!.click();
+  saveButton(element).click();
   const saved = complete.mock.lastCall![0];
-  for (const key of ['lookLeftButton', 'lookRightButton', 'lookBackButton', 'recenterButton', 'lookStick']) {
+  for (const key of [...OPTIONAL_KEYS, 'lookStick', 'reverseButton', 'driveButton']) {
     expect(saved).not.toHaveProperty(key);
   }
   unmount();
   vi.restoreAllMocks();
 });
 
-it('offers the four look-button steps after a verified profile, without a stick step', () => {
+it('pause step binds the pressed button', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = testGamepad();
+  const complete = vi.fn();
+  const cancel = vi.fn();
+  const unmount = mountCalibration(element, 0, () => [pad], complete, cancel);
+  captureManualRequired(element, pad);
+  const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+  for (let step = 0; step < 6; step++) skip.click();
+  expect(calibrationStep(element)).toBe('pause');
+  expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe('pause');
+  pressButton(clock, pad, 8);
+  expect(calibrationStep(element)).toBe('mirror');
+  expect(cancel).not.toHaveBeenCalled();
+  expect(complete).not.toHaveBeenCalled();
+  expect(element.querySelector('.calibration')).not.toBeNull();
+  saveButton(element).click();
+  expect(complete).toHaveBeenCalledOnce();
+  expect(complete.mock.lastCall![0]).toMatchObject({ pauseButton: 8 });
+  for (const key of OPTIONAL_KEYS.filter((key) => key !== 'pauseButton')) {
+    expect(complete.mock.lastCall![0]).not.toHaveProperty(key);
+  }
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('rejects D-pad buttons on a standard pad', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = testGamepad();
+  const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+  captureManualRequired(element, pad);
+  for (const index of [12, 13, 14, 15]) {
+    pressButton(clock, pad, index);
+    expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.buttonDpadReserved);
+    expect(calibrationStep(element)).toBe('signal-left');
+  }
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('allows D-pad buttons on a non-standard pad', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = { ...testGamepad(), mapping: '' as GamepadMappingType };
+  const complete = vi.fn();
+  const unmount = mountCalibration(element, 0, () => [pad as Gamepad], complete, vi.fn());
+  // A non-standard pad defaults to wheel; this test picks the gamepad flow explicitly.
+  const kind = element.querySelector<HTMLSelectElement>('[data-illustration-kind]')!;
+  kind.value = 'gamepad';
+  kind.dispatchEvent(new Event('change'));
+  captureManualRequired(element, pad as ReturnType<typeof testGamepad>);
+  pressButton(clock, pad as ReturnType<typeof testGamepad>, 12);
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe('');
+  expect(calibrationStep(element)).toBe('signal-right');
+  saveButton(element).click();
+  expect(complete.mock.lastCall![0]).toMatchObject({ indicatorLeftButton: 12 });
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('maps each optional step to its illustration part', () => {
+  animationClock();
+  const element = root();
+  const pad = testGamepad();
+  const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+  captureManualRequired(element, pad);
+  const parts = ['signal-left', 'signal-right', 'look', 'look', 'look', 'recenter', 'pause', 'mirror',
+    'look-stick'];
+  const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+  for (const [index, step] of [...OPTIONAL_STEP_IDS, 'look-stick'].entries()) {
+    expect(calibrationStep(element)).toBe(step);
+    expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe(parts[index]);
+    skip.click();
+  }
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('gamepad profile verifies steering and pedals only', () => {
   const clock = animationClock();
   const element = root();
   const pad = profileGamepad();
-  const complete = vi.fn();
   const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+  const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
+  const progress = () => element.querySelector('[data-capture-progress]')?.textContent;
+  expect(progress()).toContain('0 / 4');
+  const ids = [...element.querySelectorAll<HTMLElement>('[data-check-step]')].map((row) => row.dataset.checkStep);
+  expect(ids).not.toContain('reverse');
+  expect(ids).not.toContain('drive');
+  verifyProfileRequired(clock, pad);
+  expect(progress()).toContain('4 / 4');
+  expect(calibrationStep(element)).toBe('signal-left');
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('wheel profile still requires R/D', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  pad.axes.splice(0, pad.axes.length, 0, -1, -1);
+  const complete = vi.fn();
+  const profile = controllerProfiles.find(({ id }) => id === 'logitech-g29')!;
   const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn(), profile);
+  const progress = () => element.querySelector('[data-capture-progress]')?.textContent;
+  expect(progress()).toContain('0 / 6');
+  const ids = [...element.querySelectorAll<HTMLElement>('[data-check-step]')].map((row) => row.dataset.checkStep);
+  expect(ids.slice(0, 6)).toEqual(['steering-left', 'steering-right', 'throttle', 'brake', 'reverse', 'drive']);
   clock.tick();
-  for (const [index, value] of [[0, -1], [0, 1]] as const) {
+  for (const [axis, value, neutral] of [[0, -1, 0], [0, 1, 0], [1, 1, -1], [2, 1, -1]] as const) {
     clock.tick();
-    pad.axes[index] = value;
+    pad.axes[axis] = value;
     clock.tick(3);
-    pad.axes[index] = 0;
+    pad.axes[axis] = neutral;
     clock.tick();
   }
-  for (const index of [7, 6, 4, 5]) {
+  expect(progress()).toContain('4 / 6');
+  expect(calibrationStep(element)).toBe('reverse');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.profileReverse);
+  for (const index of [4, 5]) {
     clock.tick();
     pad.buttons[index]!.value = 1;
     pad.buttons[index]!.pressed = true;
@@ -1621,27 +1866,114 @@ it('offers the four look-button steps after a verified profile, without a stick 
     pad.buttons[index]!.pressed = false;
     clock.tick();
   }
-  expect(calibrationStep(element)).toBe('look-left');
-  clock.tick();
-  pad.buttons[5]!.value = 1;
-  clock.tick();
-  expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.lookButtonInUse);
-  pad.buttons[5]!.value = 0;
-  clock.tick();
-  pad.buttons[1]!.value = 1;
-  clock.tick();
-  pad.buttons[1]!.value = 0;
+  expect(progress()).toContain('6 / 6');
+  // Wheels have no optional defaults: the first optional step asks without naming one.
+  expect(calibrationStep(element)).toBe('signal-left');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.signalLeftStep);
+  saveButton(element).click();
+  expect(complete).toHaveBeenCalledWith(calibrationForProfile('logitech-g29', pad.id));
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('profile optional steps name the default and Skip keeps it', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  const complete = vi.fn();
+  const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+  const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn(), profile);
+  verifyProfileRequired(clock, pad);
+  expect(calibrationStep(element)).toBe('signal-left');
+  const instruction = () => element.querySelector('[data-calibration-step]')?.textContent;
+  expect(instruction()).toContain('LB');
+  expect(instruction()).toBe(`${messages.checkSignalLeft}: ${messages.defaultButtonStep.replaceAll('{button}', 'LB')}`);
+  expect(instruction()).toContain(messages.checkSignalLeft);
   const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-  for (const step of ['look-right', 'look-back', 'recenter']) {
+  const names = ['LB', 'RB', 'X', 'B', 'Y', 'R3', 'View (Back)', 'Menu (Start)'];
+  for (const [index, step] of OPTIONAL_STEP_IDS.entries()) {
     expect(calibrationStep(element)).toBe(step);
+    expect(instruction()).toMatch(/^[^:]+: /);
+    expect(instruction()!.endsWith(messages.defaultButtonStep.replaceAll('{button}', names[index]!))).toBe(true);
     skip.click();
   }
   expect(calibrationStep(element)).toBe('complete');
-  [...element.querySelectorAll('button')]
-    .find((button) => button.textContent === messages.saveCalibration)!.click();
+  expect(instruction()).toBe(messages.lookSetupComplete);
+  saveButton(element).click();
+  expect(complete).toHaveBeenCalledWith(calibrationForProfile('xbox-series-x', pad.id));
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('pressing another free button rebinds', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  const complete = vi.fn();
+  const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+  const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn(), profile);
+  verifyProfileRequired(clock, pad);
+  expect(calibrationStep(element)).toBe('signal-left');
+  pressButton(clock, pad, 10);
+  expect(calibrationStep(element)).toBe('signal-right');
+  // The default LB (4) was released by the rebind and is free for the next step.
+  pressButton(clock, pad, 4);
+  expect(calibrationStep(element)).toBe('look-left');
+  saveButton(element).click();
   expect(complete).toHaveBeenCalledWith({
-    ...calibrationForProfile('xbox-series-x', pad.id), lookLeftButton: 1,
+    ...calibrationForProfile('xbox-series-x', pad.id), indicatorLeftButton: 10, indicatorRightButton: 4,
   });
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('pressing the default confirms it; earlier bindings stay in use', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  const complete = vi.fn();
+  const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+  const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn(), profile);
+  verifyProfileRequired(clock, pad);
+  pressButton(clock, pad, 4);
+  expect(calibrationStep(element)).toBe('signal-right');
+  pressButton(clock, pad, 4);
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.lookButtonInUse);
+  expect(calibrationStep(element)).toBe('signal-right');
+  for (const used of [6, 7]) {
+    pressButton(clock, pad, used);
+    expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.lookButtonInUse);
+  }
+  pressButton(clock, pad, 12);
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.buttonDpadReserved);
+  expect(calibrationStep(element)).toBe('signal-right');
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('rebinding to a later step\'s default displaces that default', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  const complete = vi.fn();
+  const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+  const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn(), profile);
+  verifyProfileRequired(clock, pad);
+  // B (1) is the look-right default; the earlier signal-left step takes it.
+  pressButton(clock, pad, 1);
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe('');
+  expect(calibrationStep(element)).toBe('signal-right');
+  const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+  skip.click();
+  skip.click();
+  expect(calibrationStep(element)).toBe('look-right');
+  // No default is left to name, so the plain prompt is shown.
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.lookRightStep);
+  for (let step = 0; step < 5; step++) skip.click();
+  expect(calibrationStep(element)).toBe('complete');
+  saveButton(element).click();
+  const { lookRightButton: _displaced, ...rest } = calibrationForProfile('xbox-series-x', pad.id);
+  expect(complete).toHaveBeenCalledWith({ ...rest, indicatorLeftButton: 1 });
   unmount();
   vi.restoreAllMocks();
 });
@@ -1655,7 +1987,7 @@ function verifyProfileRequired(clock: ReturnType<typeof animationClock>, pad: Re
     pad.axes[0] = 0;
     clock.tick();
   }
-  for (const index of [7, 6, 4, 5]) {
+  for (const index of [7, 6]) {
     clock.tick();
     pad.buttons[index]!.value = 1;
     pad.buttons[index]!.pressed = true;
@@ -1720,7 +2052,7 @@ describe('calibration popup', () => {
     captureOnce(element);
     pad.axes[0] = 0;
     captureOnce(element);
-    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('2 / 9');
+    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('2 / 7');
     pad.connected = false;
     clock.tick();
     expect(element.querySelector('.calibration-device [data-state]')?.getAttribute('data-state')).toBe('warn');
@@ -1728,7 +2060,7 @@ describe('calibration popup', () => {
     const alert = element.querySelector<HTMLElement>('p[role="alert"]')!;
     expect(alert.hidden).toBe(false);
     expect(alert.textContent).toBe(messages.controllerDisconnected);
-    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 9');
+    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('0 / 7');
     expect(element.querySelector<HTMLElement>('.calibration-progress-fill')?.style.width).toBe('0%');
     unmount();
   });
@@ -1754,7 +2086,7 @@ describe('calibration popup', () => {
     pad.axes[0] = -1; captureOnce(element);
     pad.axes[0] = 0; captureOnce(element);
     pad.axes[0] = 1; captureOnce(element);
-    expect(fill().style.width).toBe(`${Math.round(3 / 9 * 100)}%`);
+    expect(fill().style.width).toBe(`${Math.round(3 / 7 * 100)}%`);
     expect(look().hidden).toBe(true);
     unmount();
 
@@ -1765,7 +2097,7 @@ describe('calibration popup', () => {
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
     expect(look().hidden).toBe(false);
     // A skipped step is not a bound button, so it does not count as done.
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 5`);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 9`);
     expect(fill().style.width).toBe('100%');
     unmountManual();
 
@@ -1774,9 +2106,14 @@ describe('calibration popup', () => {
     const unmountProfile = mountCalibration(element, 0, () => [profilePad], vi.fn(), vi.fn(), profile);
     expect(fill().style.width).toBe('0%');
     verifyProfileRequired(clock, profilePad);
-    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('6 / 6');
+    expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('4 / 4');
     expect(fill().style.width).toBe('100%');
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 4`);
+    // Seeded profile defaults not yet reached are pending, as in the checklist.
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 8`);
+    element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 8`);
+    for (let step = 1; step < 8; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 8 / 8`);
     unmountProfile();
   });
 
@@ -1803,7 +2140,7 @@ describe('calibration popup', () => {
     captureManualRequired(element, manualPad);
     expect(banner().dataset.tone).toBe('prompt');
     const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-    for (let step = 0; step < 5; step++) skip.click();
+    for (let step = 0; step < 9; step++) skip.click();
     expect(banner().textContent).toBe(messages.lookSetupComplete);
     expect(banner().dataset.tone).toBe('complete');
     unmountManual();
@@ -1815,7 +2152,7 @@ describe('calibration popup', () => {
       invalidPad.axes[0] = axis;
       element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
     }
-    const invalidButtons: [number, number][] = [[7, 0], [7, 1], [6, 0], [6, 1], [4, 1], [5, 1]];
+    const invalidButtons: [number, number][] = [[7, 0], [7, 1], [6, 0], [6, 1]];
     for (const [index, value] of invalidButtons) {
       invalidPad.buttons[index]!.value = value;
       element.querySelector<HTMLButtonElement>('[data-calibration-capture]')!.click();
@@ -1832,13 +2169,13 @@ describe('calibration popup', () => {
     const pad = testGamepad();
     const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
     captureManualRequired(element, pad);
-    expect(calibrationStep(element)).toBe('look-left');
+    expect(calibrationStep(element)).toBe('signal-left');
     const figure = () => element.querySelector<HTMLElement>('figure[data-controller-illustration]')!;
     const svg = () => figure().querySelector('svg')!;
     expect(figure().hidden).toBe(false);
-    expect(svg().getAttribute('data-highlighted-part')).toBe('look');
+    expect(svg().getAttribute('data-highlighted-part')).toBe('signal-left');
     const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-    for (let step = 0; step < 4; step++) skip.click();
+    for (let step = 0; step < 8; step++) skip.click();
     expect(calibrationStep(element)).toBe('look-stick');
     expect(figure().hidden).toBe(false);
     expect(svg().getAttribute('data-controller-kind')).toBe('gamepad');
@@ -1870,8 +2207,8 @@ describe('calibration popup', () => {
     const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('[data-check-step]')];
     const tag = (row: HTMLElement) => row.querySelector('.calibration-check-tag')?.textContent;
     const MANUAL_IDS = ['steering-left', 'steering-center', 'steering-right', 'throttle-released',
-      'throttle-pressed', 'brake-released', 'brake-pressed', 'reverse', 'drive'];
-    const LOOK_IDS = ['look-left', 'look-right', 'look-back', 'recenter'];
+      'throttle-pressed', 'brake-released', 'brake-pressed'];
+    const LOOK_IDS = [...OPTIONAL_STEP_IDS];
 
     it('is collapsed and lists the path steps', () => {
       animationClock();
@@ -1886,11 +2223,15 @@ describe('calibration popup', () => {
       expect(rows(element).map((row) => row.dataset.checkStep))
         .toEqual([...MANUAL_IDS, ...LOOK_IDS, 'look-stick']);
       expect(element.querySelectorAll('.calibration details')).toHaveLength(1);
+      expect(rows(element).slice(MANUAL_IDS.length).map((row) => row.querySelector('span')?.textContent))
+        .toEqual([messages.checkSignalLeft, messages.checkSignalRight, messages.checkLookLeft,
+          messages.checkLookRight, messages.checkLookBack, messages.checkRecenter, messages.checkPause,
+          messages.checkMirror, messages.checkLookStick]);
       unmount();
       const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
       const unmountProfile = mountCalibration(element, 0, () => [profileGamepad()], vi.fn(), vi.fn(), profile);
       expect(rows(element).map((row) => row.dataset.checkStep)).toEqual(
-        ['steering-left', 'steering-right', 'throttle', 'brake', 'reverse', 'drive', ...LOOK_IDS]);
+        ['steering-left', 'steering-right', 'throttle', 'brake', ...LOOK_IDS]);
       expect(element.querySelectorAll('details')).toHaveLength(1);
       unmountProfile();
     });
@@ -1920,17 +2261,17 @@ describe('calibration popup', () => {
       const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
       captureManualRequired(element, pad);
       const row = (id: string) => rows(element).find((item) => item.dataset.checkStep === id)!;
-      expect(row('look-left').dataset.checkState).toBe('current');
+      expect(row('signal-left').dataset.checkState).toBe('current');
       pad.buttons[2]!.value = 0; clock.tick();
       pad.buttons[2]!.value = 1; clock.tick();
       pad.buttons[2]!.value = 0;
       element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
-      expect(row('look-left').dataset.checkState).toBe('recorded');
-      expect(tag(row('look-left'))).toBe(`${messages.checklistRecorded} · ${messages.button} 2`);
-      expect(row('look-right').dataset.checkState).toBe('skipped');
-      expect(tag(row('look-right'))).toBe(messages.checklistSkipped);
-      expect(row('look-back').dataset.checkState).toBe('current');
-      for (let step = 0; step < 2; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      expect(row('signal-left').dataset.checkState).toBe('recorded');
+      expect(tag(row('signal-left'))).toBe(`${messages.checklistRecorded} · ${messages.button} 2`);
+      expect(row('signal-right').dataset.checkState).toBe('skipped');
+      expect(tag(row('signal-right'))).toBe(messages.checklistSkipped);
+      expect(row('look-left').dataset.checkState).toBe('current');
+      for (let step = 0; step < 6; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
       clock.tick(2);
       pad.axes[2] = 1; clock.tick(); pad.axes[2] = 0; clock.tick();
       pad.axes[3] = -1; clock.tick(); pad.axes[3] = 0;
@@ -1938,7 +2279,7 @@ describe('calibration popup', () => {
       unmount();
     });
 
-    it('restart clears skipped look rows', () => {
+    it('profile Skip shows the kept default; switching to manual clears it', () => {
       const clock = animationClock();
       const element = root();
       const pad = profileGamepad();
@@ -1946,9 +2287,28 @@ describe('calibration popup', () => {
       const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
       verifyProfileRequired(clock, pad);
       element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
-      expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(1);
-      element.querySelector<HTMLButtonElement>('[data-manual-fallback]')!.click();
+      const signal = element.querySelector<HTMLElement>('[data-check-step="signal-left"]')!;
+      expect(signal.dataset.checkState).toBe('recorded');
+      expect(tag(signal)).toBe(`${messages.checklistRecorded} · ${messages.button} 4`);
       expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(0);
+      element.querySelector<HTMLButtonElement>('[data-manual-fallback]')!.click();
+      expect(element.querySelectorAll('[data-check-state="recorded"]')).toHaveLength(0);
+      unmount();
+    });
+
+    it('changing the manual kind clears skipped rows', () => {
+      animationClock();
+      const element = root();
+      const pad = testGamepad();
+      const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
+      captureManualRequired(element, pad);
+      element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(1);
+      const kind = element.querySelector<HTMLSelectElement>('[data-illustration-kind]')!;
+      kind.value = 'wheel';
+      kind.dispatchEvent(new Event('change'));
+      expect(element.querySelectorAll('[data-check-state="skipped"]')).toHaveLength(0);
+      expect(calibrationStep(element)).toBe('steering-left');
       unmount();
     });
 

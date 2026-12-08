@@ -1,4 +1,5 @@
 import type { ControllerCalibration, PedalBinding } from '../contracts';
+import { findControllerProfile, XBOX_BUTTONS } from './profiles';
 
 const STEERING_DEAD_ZONE = 0.02;
 const MIN_PEDAL_SPAN = 0.1;
@@ -49,9 +50,25 @@ function validatePedal(value: unknown): PedalBinding | null {
   return { kind, index, released, pressed };
 }
 
-const LOOK_BUTTON_KEYS = ['lookLeftButton', 'lookRightButton', 'lookBackButton',
-  'recenterButton'] as const;
-type LookButtonKey = typeof LOOK_BUTTON_KEYS[number];
+export const OPTIONAL_BUTTON_KEYS = ['indicatorLeftButton', 'indicatorRightButton',
+  'lookLeftButton', 'lookRightButton', 'lookBackButton', 'recenterButton', 'pauseButton',
+  'mirrorButton'] as const;
+export type OptionalButtonKey = typeof OPTIONAL_BUTTON_KEYS[number];
+
+function isButtonPedal(value: unknown, index: number): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const pedal = value as Record<string, unknown>;
+  return pedal.kind === 'button' && pedal.index === index;
+}
+
+/** Old v1/v2 Xbox-style records with default R/D move to the v3 layout: R/D dropped, defaults filled. */
+function isLegacyGamepadDefault(v: Record<string, unknown>): boolean {
+  if (v.version !== 1 && v.version !== 2) return false;
+  if (typeof v.deviceId !== 'string') return false;
+  if (findControllerProfile({ id: v.deviceId, mapping: 'standard' })?.kind !== 'gamepad') return false;
+  return isButtonPedal(v.throttle, 7) && isButtonPedal(v.brake, 6)
+    && v.reverseButton === 4 && v.driveButton === 5;
+}
 
 function validateLookStick(
   value: unknown, steeringAxis: number, throttle: PedalBinding, brake: PedalBinding,
@@ -69,11 +86,19 @@ export function validateCalibration(value: unknown): ControllerCalibration | nul
   try {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
     const v = value as Record<string, unknown>;
-    if ((v.version !== 1 && v.version !== 2) || typeof v.deviceId !== 'string' || v.deviceId === '') return null;
-    const { steeringAxis, steeringLeft, steeringCenter, steeringRight,
-      reverseButton, driveButton } = v;
-    if (!isIndex(steeringAxis) || !isIndex(reverseButton) || !isIndex(driveButton)) return null;
-    if (reverseButton === driveButton) return null;
+    if ((v.version !== 1 && v.version !== 2 && v.version !== 3)
+      || typeof v.deviceId !== 'string' || v.deviceId === '') return null;
+    const migrate = isLegacyGamepadDefault(v);
+    const { steeringAxis, steeringLeft, steeringCenter, steeringRight } = v;
+    if (!isIndex(steeringAxis)) return null;
+    const rawR = migrate ? undefined : v.reverseButton;
+    const rawD = migrate ? undefined : v.driveButton;
+    if ((rawR === undefined) !== (rawD === undefined)) return null;
+    let gears: { reverseButton: number; driveButton: number } | null = null;
+    if (rawR !== undefined && rawD !== undefined) {
+      if (!isIndex(rawR) || !isIndex(rawD) || rawR === rawD) return null;
+      gears = { reverseButton: rawR, driveButton: rawD };
+    }
     if (!isUnit(steeringLeft) || !isUnit(steeringCenter) || !isUnit(steeringRight)) return null;
     const between = (steeringLeft < steeringCenter && steeringCenter < steeringRight)
       || (steeringRight < steeringCenter && steeringCenter < steeringLeft);
@@ -81,18 +106,29 @@ export function validateCalibration(value: unknown): ControllerCalibration | nul
     const throttle = validatePedal(v.throttle);
     const brake = validatePedal(v.brake);
     if (!throttle || !brake) return null;
-    const taken = new Set<number>([0, reverseButton, driveButton]);
+    const taken = new Set<number>([0]);
+    if (gears) { taken.add(gears.reverseButton); taken.add(gears.driveButton); }
     for (const pedal of [throttle, brake]) if (pedal.kind === 'button') taken.add(pedal.index);
-    const look: { -readonly [K in LookButtonKey]?: number } = {};
-    for (const key of LOOK_BUTTON_KEYS) {
-      const button = v[key];
+    const source: Record<string, unknown> = { ...v };
+    if (migrate) {
+      const used = new Set<unknown>(OPTIONAL_BUTTON_KEYS.map((key) => v[key]));
+      for (const [key, index] of Object.entries(XBOX_BUTTONS)) {
+        if (source[key] !== undefined || used.has(index)) continue;
+        source[key] = index;
+        used.add(index);
+      }
+    }
+    const optional: { -readonly [K in OptionalButtonKey]?: number } = {};
+    for (const key of OPTIONAL_BUTTON_KEYS) {
+      const button = source[key];
       if (!isIndex(button) || taken.has(button)) continue;
       taken.add(button);
-      look[key] = button;
+      optional[key] = button;
     }
     const lookStick = validateLookStick(v.lookStick, steeringAxis, throttle, brake);
-    return { version: 2, deviceId: v.deviceId, steeringAxis, steeringLeft, steeringCenter,
-      steeringRight, throttle, brake, reverseButton, driveButton, ...look,
+    return { version: 3, deviceId: v.deviceId, steeringAxis, steeringLeft, steeringCenter,
+      steeringRight, throttle, brake,
+      ...(gears ?? {}), ...optional,
       ...(lookStick ? { lookStick } : {}) };
   } catch {
     return null;

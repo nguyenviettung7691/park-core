@@ -25,7 +25,16 @@ const LABELS = {
   indicators: 'Xi-nhan',
   acknowledge: 'Xác nhận',
   mirrors: 'Gương',
-  wheelCard: 'VÔ LĂNG · D-PAD & NÚT SỐ',
+  padCard: 'TAY CẦM · BỐ CỤC XBOX',
+  signalsLbRb: 'LB / RB: Xi-nhan',
+  lookXyb: 'X / Y / B: Liếc trái / sau / phải',
+  recenterR3: 'R3: Về giữa',
+  viewPause: 'View: Tạm dừng',
+  menuMirror: 'Menu: Gương (D-pad chỉnh)',
+  aBrake: 'A: Phanh tay',
+  triggers: 'LT: Phanh · RT: Ga',
+  wheelCard: 'VÔ LĂNG · NÚT SỐ R / D',
+  wheelShift: 'R / D: Gạt số',
   dpadShift: 'D-pad: Gạt số',
   zeroBrake: 'Nút 0: Phanh tay',
   pedals: 'CỤM BÀN ĐẠP',
@@ -229,7 +238,7 @@ export function createKeyboardIllustration(): SVGSVGElement {
   `);
 }
 
-export function createGamepadIllustration(): SVGSVGElement {
+export function createWheelIllustration(): SVGSVGElement {
   const pedalLines = (x1: number, x2: number, ys: number[], color: string) =>
     ys.map((y) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-opacity=".45" stroke-width="2"/>`).join('');
   // Arrow keycaps, not gear letters: on the keyboard N mutes and D steers right.
@@ -239,7 +248,7 @@ export function createGamepadIllustration(): SVGSVGElement {
   const strip = (x: number, width: number, value: string, accent = false) => `
     <rect x="${x}" width="${width}" height="29" rx="7" fill="#1d1730" stroke="${accent ? '#8b5cf6' : '#fff'}" stroke-opacity="${accent ? '.4' : '.12'}"/>
     ${text(x + width / 2, 18.5, value, mono(10, accent ? '#e9d5ff' : '#d4d4d8', accent ? 600 : 500, 'middle'))}`;
-  return svgRoot('0 0 480 335', vi.tutorialGamepadStage, `
+  return svgRoot('0 0 480 335', vi.tutorialWheelArt, `
     <g transform="translate(16 16)">
       <rect width="246" height="218" rx="14" fill="#13101f" stroke="#8b5cf6" stroke-opacity=".32"/>
       ${text(14, 21, LABELS.wheelCard, mono(10, '#a78bfa'))}
@@ -251,10 +260,6 @@ export function createGamepadIllustration(): SVGSVGElement {
         <path d="M-14 14 L14 14 L10 68 L-10 68 Z" fill="#1d1730" stroke="#5b4d82" stroke-width="1.2"/>
         <circle r="24" fill="#120f1d" stroke="#a855f7" stroke-width="1.8"/>
         ${text(0, 4, 'PARK', mono(9, '#c084fc', 700, 'middle'))}
-        <g transform="translate(-44 0)">
-          <circle r="15" fill="#2a1f47" stroke="#c084fc" stroke-width="1.5"/>
-          <path d="M0 -9 V9 M-9 0 H9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-        </g>
         <g transform="translate(46 -2)">
           <circle cx="-6" cy="-5" r="7.5" fill="#4c1d95" stroke="#fb7185" stroke-width="1.2"/>
           ${text(-6, -2, 'R', mono(8, '#fecdd3', 700, 'middle'))}
@@ -265,7 +270,7 @@ export function createGamepadIllustration(): SVGSVGElement {
         </g>
       </g>
       <rect x="12" y="186" width="106" height="24" rx="6" fill="#8b5cf6" fill-opacity=".16" stroke="#8b5cf6" stroke-opacity=".4"/>
-      ${text(65, 201, LABELS.dpadShift, sans(9.5, '#e9d5ff', 600, 'middle'))}
+      ${text(65, 201, LABELS.wheelShift, sans(9.5, '#e9d5ff', 600, 'middle'))}
       <rect x="126" y="186" width="108" height="24" rx="6" fill="#0ea5e9" fill-opacity=".14" stroke="#38bdf8" stroke-opacity=".4"/>
       ${text(180, 201, LABELS.zeroBrake, sans(9.5, '#bae6fd', 600, 'middle'))}
     </g>
@@ -300,6 +305,57 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${strip(118, 104, `[Q / E] ${LABELS.indicators}`)}
         ${strip(230, 96, `[F] ${LABELS.acknowledge}`)}
         ${strip(334, 100, `[ESC] ${vi.pause}`)}
+      </g>
+    </g>
+  `);
+}
+
+export function createGamepadIllustration(): SVGSVGElement {
+  const pill = (x: number, y: number, width: number, value: string, tone: string) => `
+    <rect x="${x}" y="${y}" width="${width}" height="24" rx="6" fill="${tone}" fill-opacity=".14" stroke="${tone}" stroke-opacity=".45"/>
+    ${text(x + width / 2, y + 15.5, value, sans(9.5, '#f1ecff', 600, 'middle'))}`;
+  const face = (cx: number, cy: number, glyph: string, stroke: string) => `
+    <circle cx="${cx}" cy="${cy}" r="9" fill="#1d1730" stroke="${stroke}" stroke-width="1.4"/>
+    ${text(cx, cy + 3.5, glyph, mono(9.5, '#fff', 700, 'middle'))}`;
+  return svgRoot('0 0 480 335', vi.tutorialGamepadArt, `
+    <g transform="translate(16 12)">
+      <rect width="448" height="311" rx="14" fill="#13101f" stroke="#8b5cf6" stroke-opacity=".32"/>
+      ${text(16, 24, LABELS.padCard, mono(10, '#a78bfa'))}
+      <g transform="translate(224 100)">
+        <rect x="-76" y="-46" width="56" height="12" rx="6" fill="#2d2547" stroke="#8b5cf6" stroke-width="1.2"/>
+        <rect x="20" y="-46" width="56" height="12" rx="6" fill="#2d2547" stroke="#8b5cf6" stroke-width="1.2"/>
+        <rect x="-70" y="-62" width="44" height="12" rx="6" fill="#291d24" stroke="#f59e0b" stroke-width="1.2"/>
+        <rect x="26" y="-62" width="44" height="12" rx="6" fill="#221938" stroke="#a855f7" stroke-width="1.2"/>
+        ${text(-48, -52.5, 'LT', mono(8, '#fde68a', 700, 'middle'))}
+        ${text(48, -52.5, 'RT', mono(8, '#e9d5ff', 700, 'middle'))}
+        ${text(-48, -36.5, 'LB', mono(8, '#e9d5ff', 700, 'middle'))}
+        ${text(48, -36.5, 'RB', mono(8, '#e9d5ff', 700, 'middle'))}
+        <path d="M-86 -30 C-60 -38 60 -38 86 -30 C108 -22 126 20 118 48 C112 62 96 60 86 48 L70 30 C62 22 54 22 46 22 H-46 C-54 22 -62 22 -70 30 L-86 48 C-96 60 -112 62 -118 48 C-126 20 -108 -22 -86 -30 Z"
+          fill="#1d1730" stroke="#6d5d99" stroke-width="1.5"/>
+        <circle cx="-62" cy="-10" r="15" fill="#120f1d" stroke="#6d5d99" stroke-width="1.4"/>
+        <circle cx="-62" cy="-10" r="7" fill="#2d2547"/>
+        <g transform="translate(-30 20)">
+          <path d="M-5 -14 H5 V-5 H14 V5 H5 V14 H-5 V5 H-14 V-5 H-5 Z" fill="#2a1f47" stroke="#c084fc" stroke-width="1.3"/>
+        </g>
+        <circle cx="26" cy="20" r="15" fill="#120f1d" stroke="#a855f7" stroke-width="1.6"/>
+        <circle cx="26" cy="20" r="7" fill="#2d2547"/>
+        ${text(26, 24, 'R3', mono(7, '#e9d5ff', 700, 'middle'))}
+        <rect x="-16" y="-14" width="12" height="7" rx="3.5" fill="#2d2547" stroke="#38bdf8" stroke-width="1.1"/>
+        <rect x="4" y="-14" width="12" height="7" rx="3.5" fill="#2d2547" stroke="#38bdf8" stroke-width="1.1"/>
+        ${face(62, -22, 'Y', '#f59e0b')}
+        ${face(46, -6, 'X', '#38bdf8')}
+        ${face(78, -6, 'B', '#fb7185')}
+        ${face(62, 10, 'A', '#34d399')}
+      </g>
+      <g transform="translate(16 174)">
+        ${pill(0, 0, 202, LABELS.signalsLbRb, '#8b5cf6')}
+        ${pill(214, 0, 202, LABELS.triggers, '#f59e0b')}
+        ${pill(0, 32, 202, LABELS.viewPause, '#38bdf8')}
+        ${pill(214, 32, 202, LABELS.menuMirror, '#38bdf8')}
+        ${pill(0, 64, 202, LABELS.lookXyb, '#fb7185')}
+        ${pill(214, 64, 202, LABELS.aBrake, '#34d399')}
+        ${pill(0, 96, 202, LABELS.dpadShift, '#8b5cf6')}
+        ${pill(214, 96, 202, LABELS.recenterR3, '#a855f7')}
       </g>
     </g>
   `);
