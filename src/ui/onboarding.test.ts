@@ -173,17 +173,32 @@ it('onboarding step 2 shows gamepad art by default with a switch to wheel', () =
   expect(document.querySelector('[data-guide-kind="gamepad"]')!.getAttribute('aria-pressed')).toBe('false');
 });
 
+it('onboarding switch updates the stage label and caption', () => {
+  mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
+  const label = () => document.querySelector('.stage-label')?.textContent;
+  const caption = () => document.querySelector('.stage-caption, figcaption')?.textContent;
+  expect(label()).toBe(messages.tutorialGamepadStage);
+  expect(caption()).toBe(messages.tutorialGamepadCaption);
+  document.querySelector<HTMLButtonElement>('[data-guide-kind="wheel"]')!.click();
+  expect(label()).toBe(messages.tutorialWheelStage);
+  expect(caption()).toBe(messages.tutorialWheelCaption);
+  document.querySelector<HTMLButtonElement>('[data-guide-kind="gamepad"]')!.click();
+  expect(label()).toBe(messages.tutorialGamepadStage);
+  expect(caption()).toBe(messages.tutorialGamepadCaption);
+});
+
 it('onboarding starts on the wheel when guideKind is wheel', () => {
   mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true, guideKind: 'wheel' } });
   expect(document.querySelector('.stage-art svg')?.getAttribute('aria-label')).toBe(messages.tutorialWheelArt);
   expect(document.querySelector('[data-guide-kind="wheel"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('.stage-label')?.textContent).toBe(messages.tutorialWheelStage);
 });
 
-it('gamepad step shows a short keycapped summary with Escape and the quick keys', () => {
+it('gamepad step shows a short keycapped summary of the Xbox buttons', () => {
   mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
   const list = document.querySelector('.control-row--text .controls-guide-list')!;
   const caps = [...list.querySelectorAll('kbd')].map((node) => node.textContent);
-  for (const key of ['D-pad', 'nút 0', 'Space', 'Q / E', 'F', 'M', 'C', 'O', 'T', 'N', 'Escape']) {
+  for (const key of ['D-pad', 'A', 'LB / RB', 'X / Y / B', 'View', 'Menu', 'R / D']) {
     expect(caps).toContain(key);
   }
   expect(caps).not.toContain('P');

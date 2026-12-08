@@ -2041,7 +2041,11 @@ describe('calibration popup', () => {
     verifyProfileRequired(clock, profilePad);
     expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('4 / 4');
     expect(fill().style.width).toBe('100%');
-    // Profile defaults are bound before any step is reached.
+    // Seeded profile defaults not yet reached are pending, as in the checklist.
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 8`);
+    element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 8`);
+    for (let step = 1; step < 8; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
     expect(look().textContent).toBe(`${messages.lookStepsProgress}: 8 / 8`);
     unmountProfile();
   });

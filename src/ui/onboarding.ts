@@ -178,10 +178,15 @@ export function mountOnboarding(
       const drawKind = (kind: GuideKind) => kind === 'wheel' ? createWheelIllustration() : createGamepadIllustration();
       const startKind: GuideKind = input?.guideKind ?? 'gamepad';
       let shown: Element = drawKind(startKind);
+      stageLabel = startKind === 'wheel' ? vi.tutorialWheelStage : vi.tutorialGamepadStage;
+      captionText = startKind === 'wheel' ? vi.tutorialWheelCaption : vi.tutorialGamepadCaption;
       art.append(shown, renderKindSwitch(startKind, (kind) => {
         const next = drawKind(kind);
         shown.replaceWith(next);
         shown = next;
+        // tagLabel's last child is the label text (a bullet span comes first).
+        tagLabel.lastChild!.textContent = kind === 'wheel' ? vi.tutorialWheelStage : vi.tutorialGamepadStage;
+        caption.textContent = kind === 'wheel' ? vi.tutorialWheelCaption : vi.tutorialGamepadCaption;
       }, signal));
     }
     headline.textContent = vi.tutorialControls;

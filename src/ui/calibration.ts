@@ -576,10 +576,10 @@ export function mountCalibration(
     if (!captured() || (!manualMode && awaitingRelease) || baseCalibration() === null) return null;
     return lookSteps()[lookIndex] ?? null;
   }
-  /** Optional steps actually bound (a kept profile default counts); skipped unbound ones are not done. */
+  /** Optional steps already passed and bound (rebound, or a profile default kept with Skip); unreached defaults and skipped unbound ones are not done. */
   function boundLookCount() {
-    return lookSteps().filter((step) =>
-      step.id === 'look-stick' ? lookStick !== null : optionalButtons[step.key] !== undefined).length;
+    return lookSteps().filter((step, index) => index < lookIndex &&
+      (step.id === 'look-stick' ? lookStick !== null : optionalButtons[step.key] !== undefined)).length;
   }
   function lookComplete() {
     return captured() && lookIndex >= lookSteps().length;
