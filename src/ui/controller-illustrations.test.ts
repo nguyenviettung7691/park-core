@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { vi } from '../messages';
 import { createControllerIllustration, type CalibrationPart } from './controller-illustrations';
 
-const PARTS: CalibrationPart[] = ['steering', 'throttle', 'brake', 'reverse', 'drive', 'look', 'look-stick'];
+const PARTS: CalibrationPart[] = [
+  'steering', 'throttle', 'brake', 'reverse', 'drive', 'look', 'look-stick',
+  'signal-left', 'signal-right', 'recenter', 'pause', 'mirror',
+];
+const NEW_PARTS: CalibrationPart[] = ['signal-left', 'signal-right', 'recenter', 'pause', 'mirror'];
 const KINDS = ['wheel', 'gamepad'] as const;
 
 function labels(svg: SVGSVGElement): string[] {
@@ -15,9 +19,11 @@ describe('controller illustrations', () => {
     for (const kind of KINDS) {
       for (const part of PARTS) {
         const svg = createControllerIllustration(kind, part);
-        const expected = kind === 'wheel' && part === 'look-stick' ? 'look' : part;
+        const expected = kind === 'wheel' && (part === 'look-stick' || part === 'recenter') ? 'look'
+          : kind === 'gamepad' && (part === 'reverse' || part === 'drive') ? 'none' : part;
         expect(svg.getAttribute('data-highlighted-part')).toBe(expected);
         const active = [...svg.querySelectorAll('[data-active="true"]')];
+        if (expected === 'none') { expect(active).toHaveLength(0); continue; }
         expect(active.length).toBeGreaterThan(0);
         for (const el of active) expect(el.getAttribute('data-part')).toBe(expected);
       }
@@ -68,10 +74,47 @@ describe('controller illustrations', () => {
     }
   });
 
-  it('gamepad has a right stick and four face buttons in one look group', () => {
+  it('gamepad has a right stick and X/Y/B face buttons in one look group', () => {
     const svg = createControllerIllustration('gamepad', 'look');
     expect(svg.querySelector('[data-part="look-stick"]')).not.toBeNull();
-    expect(svg.querySelectorAll('[data-part="look"] circle')).toHaveLength(4);
+    expect(svg.querySelectorAll('[data-part="look"] circle')).toHaveLength(3);
+  });
+
+  it('gamepad draws Xbox parts', () => {
+    const svg = createControllerIllustration('gamepad', 'steering');
+    for (const part of ['signal-left', 'signal-right', 'look', 'recenter', 'pause', 'mirror']) {
+      expect(svg.querySelector(`[data-part="${part}"]`), part).not.toBeNull();
+    }
+    const texts = [...svg.querySelectorAll('text')].map((t) => t.textContent);
+    for (const letter of ['A', 'B', 'X', 'Y']) expect(texts).toContain(letter);
+    const look = [...svg.querySelectorAll('[data-part="look"] text')].map((t) => t.textContent).sort();
+    expect(look).toEqual(['B', 'X', 'Y']);
+    const handbrake = svg.querySelector('[data-part="handbrake"]')!;
+    expect(handbrake.querySelectorAll('circle')).toHaveLength(1);
+    expect(handbrake.textContent).toContain('A');
+  });
+
+  it('gamepad has no R/D parts', () => {
+    const svg = createControllerIllustration('gamepad', 'steering');
+    expect(svg.querySelector('[data-part="reverse"]')).toBeNull();
+    expect(svg.querySelector('[data-part="drive"]')).toBeNull();
+  });
+
+  it('wheel keeps R/D and adds signal/pause/mirror parts', () => {
+    const svg = createControllerIllustration('wheel', 'steering');
+    for (const part of ['reverse', 'drive', 'signal-left', 'signal-right', 'pause', 'mirror']) {
+      expect(svg.querySelector(`[data-part="${part}"]`), part).not.toBeNull();
+    }
+  });
+
+  it('highlighting a new part sets data-active', () => {
+    for (const kind of KINDS) {
+      for (const part of NEW_PARTS) {
+        const svg = createControllerIllustration(kind, part);
+        const target = kind === 'wheel' && part === 'recenter' ? 'look' : part;
+        expect(svg.querySelector(`[data-part="${target}"]`)?.getAttribute('data-active'), `${kind} ${part}`).toBe('true');
+      }
+    }
   });
 
   it('wheel rotates with direction', () => {
@@ -104,17 +147,26 @@ describe('controller illustrations', () => {
   it('guide mode labels', () => {
     const pad = createControllerIllustration('gamepad', 'steering', { labels: true, idle: true });
     expect(labels(pad).sort()).toEqual([
-      vi.guideSteer, vi.illusThrottleTrigger, vi.illusBrakeTrigger, 'R / D',
+      vi.guideSteer, vi.illusThrottleTrigger, vi.illusBrakeTrigger,
       vi.guideShifter, vi.guideHandbrake, vi.guideLook,
+      vi.guideSignals, vi.guidePauseMirror, vi.guideRecenter, vi.guideLookFace,
     ].sort());
     const wheel = createControllerIllustration('wheel', 'steering', { labels: true, idle: true });
     expect(labels(wheel).sort()).toEqual([
       vi.guideSteer, vi.illusThrottlePedal, vi.illusBrakePedal, 'R / D', vi.guideLook,
+      vi.guideWheelExtras,
     ].sort());
     for (const svg of [pad, wheel]) {
       expect(svg.getAttribute('data-highlighted-part')).toBe('none');
       expect(svg.querySelector('[data-active]')).toBeNull();
     }
+  });
+
+  it('guide mode shows the new callouts', () => {
+    const pad = labels(createControllerIllustration('gamepad', 'steering', { labels: true, idle: true }));
+    for (const text of [vi.guideSignals, vi.guidePauseMirror, vi.guideRecenter]) expect(pad).toContain(text);
+    expect(labels(createControllerIllustration('wheel', 'steering', { labels: true, idle: true })))
+      .toContain(vi.guideWheelExtras);
   });
 
   it('labels off by default', () => {

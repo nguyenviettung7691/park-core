@@ -1,7 +1,8 @@
 import { vi } from '../messages';
 
 export type CalibrationPart =
-  'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' | 'look' | 'look-stick';
+  'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' | 'look' | 'look-stick'
+  | 'signal-left' | 'signal-right' | 'recenter' | 'pause' | 'mirror';
 
 export interface IllustrationOptions {
   /** Steering direction being asked for; drawn as an arrow (gamepad) or wheel rotation (wheel). */
@@ -20,6 +21,11 @@ const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
   drive: vi.calibrationPartDrive,
   look: vi.calibrationPartLook,
   'look-stick': vi.calibrationPartLookStick,
+  'signal-left': vi.calibrationPartSignalLeft,
+  'signal-right': vi.calibrationPartSignalRight,
+  recenter: vi.calibrationPartRecenter,
+  pause: vi.calibrationPartPause,
+  mirror: vi.calibrationPartMirror,
 };
 
 const WHEEL_TURN_DEGREES = 36;
@@ -61,13 +67,13 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
       <rect class="ci-part" x="226" y="18" width="62" height="24" rx="6"/>
       ${shapeText(labels, vi.illusThrottleTrigger, 257, 34, 9)}
     </g>
-    <g data-part="reverse">
-      <rect class="ci-part" x="96" y="47" width="54" height="16" rx="8"/>
-      <text class="ci-label" x="123" y="58.5" text-anchor="middle" font-size="10">R</text>
+    <g data-part="signal-left">
+      <rect class="ci-part" x="92" y="47" width="62" height="15" rx="7.5"/>
+      <text class="ci-label" x="123" y="58" text-anchor="middle" font-size="10">←</text>
     </g>
-    <g data-part="drive">
-      <rect class="ci-part" x="230" y="47" width="54" height="16" rx="8"/>
-      <text class="ci-label" x="257" y="58.5" text-anchor="middle" font-size="10">D</text>
+    <g data-part="signal-right">
+      <rect class="ci-part" x="226" y="47" width="62" height="15" rx="7.5"/>
+      <text class="ci-label" x="257" y="58" text-anchor="middle" font-size="10">→</text>
     </g>
     <path class="ci-body" d="M96 68 H284 C304 68 316 84 326 122 L336 164 C341 182 325 196 309 186 L274 162 C266 156 256 154 246 154 H134 C124 154 114 156 106 162 L71 186 C55 196 39 182 44 164 L54 122 C64 84 76 68 96 68 Z"/>
     <g data-part="steering" transform="translate(${stickX} 112)">
@@ -78,6 +84,15 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
       <rect class="ci-dpad" x="-4" y="-13" width="8" height="26" rx="2.5"/>
       <rect class="ci-dpad" x="-13" y="-4" width="26" height="8" rx="2.5"/>
     </g>
+    <g data-part="pause">
+      <rect class="ci-part" x="168" y="94" width="14" height="8" rx="4"/>
+    </g>
+    <g data-part="mirror">
+      <rect class="ci-part" x="198" y="94" width="14" height="8" rx="4"/>
+    </g>
+    <g data-part="recenter" transform="translate(226 133)">
+      <circle class="ci-ring" r="18"/>
+    </g>
     <g data-part="look-stick" transform="translate(226 133)">
       <circle class="ci-part" r="13"/>
     </g>
@@ -85,10 +100,19 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
       <circle class="ci-part ci-face" cx="0" cy="-16" r="7.5"/>
       <circle class="ci-part ci-face" cx="-17" cy="0" r="7.5"/>
       <circle class="ci-part ci-face" cx="17" cy="0" r="7.5"/>
-      <circle class="ci-part ci-face" cx="0" cy="16" r="7.5"/>
+      <text class="ci-face-letter" x="0" y="-13" text-anchor="middle" font-size="9">Y</text>
+      <text class="ci-face-letter" x="-17" y="3" text-anchor="middle" font-size="9">X</text>
+      <text class="ci-face-letter" x="17" y="3" text-anchor="middle" font-size="9">B</text>
+    </g>
+    <g data-part="handbrake" class="ci-decor" transform="translate(268 114)">
+      <circle class="ci-face ci-face-a" cx="0" cy="16" r="7.5"/>
+      <text class="ci-face-letter" x="0" y="19" text-anchor="middle" font-size="9">A</text>
     </g>
     ${callout(labels, vi.guideSteer, 4, 112, 'start', [30, 108, 98, 112])}
-    ${callout(labels, 'R / D', 190, 13, 'middle', [190, 17, 190, 55])}
+    ${callout(labels, vi.guideSignals, 190, 13, 'middle', [190, 17, 190, 47])}
+    ${callout(labels, vi.guidePauseMirror, 160, 84, 'middle', [175, 88, 175, 94])}
+    ${callout(labels, vi.guideRecenter, 376, 160, 'end', [340, 156, 244, 140])}
+    ${callout(labels, vi.guideLookFace, 376, 78, 'end', [340, 82, 290, 104])}
     ${callout(labels, vi.guideShifter, 190, 208, 'middle', [190, 196, 190, 138])}
     ${callout(labels, vi.guideHandbrake, 376, 208, 'end', [340, 196, 276, 134])}
     ${callout(labels, vi.guideLook, 376, 38, 'end', [350, 44, 240, 86, 231, 120])}`;
@@ -130,6 +154,20 @@ function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
       <rect class="ci-part" width="32" height="30" rx="5"/>
       <text class="ci-label" x="16" y="20" text-anchor="middle" font-size="13">D</text>
     </g>
+    <g data-part="signal-left" transform="translate(204 24)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+      <text class="ci-label" x="13" y="13" text-anchor="middle" font-size="11">←</text>
+    </g>
+    <g data-part="signal-right" transform="translate(238 24)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+      <text class="ci-label" x="13" y="13" text-anchor="middle" font-size="11">→</text>
+    </g>
+    <g data-part="pause" transform="translate(272 24)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="mirror" transform="translate(306 24)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
     <g data-part="brake" transform="translate(226 134) rotate(-8 18 25)">
       <rect class="ci-part" width="36" height="46" rx="4"/>
       ${shapeText(labels, vi.illusBrakePedal, 18, 27, 8)}
@@ -139,7 +177,8 @@ function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
       ${shapeText(labels, vi.illusThrottlePedal, 18, 27, 9)}
     </g>
     ${callout(labels, vi.guideSteer, 4, 28, 'start', [24, 32, 76, 62])}
-    ${callout(labels, 'R / D', 266, 48, 'middle', [266, 52, 266, 62])}
+    ${callout(labels, vi.guideWheelExtras, 376, 14, 'end', [268, 18, 268, 24])}
+    ${callout(labels, 'R / D', 266, 56, 'middle', [266, 59, 266, 62])}
     ${callout(labels, vi.guideLook, 124, 208, 'middle', [124, 196, 124, 118])}`;
 }
 
@@ -147,18 +186,22 @@ export function createControllerIllustration(
   kind: 'wheel' | 'gamepad', part: CalibrationPart, options: IllustrationOptions = {},
 ): SVGSVGElement {
   // The wheel has no right stick: its look buttons are the only look part.
-  const effectivePart: CalibrationPart = kind === 'wheel' && part === 'look-stick' ? 'look' : part;
+  // Recenter on the wheel is one of the look buttons; reverse/drive have no gamepad part.
+  const effectivePart: CalibrationPart | 'none' =
+    kind === 'wheel' && (part === 'look-stick' || part === 'recenter') ? 'look'
+      : kind === 'gamepad' && (part === 'reverse' || part === 'drive') ? 'none' : part;
+  const idle = options.idle === true || effectivePart === 'none';
   const filterId = `ci-glow-${illustrationCounter++}`;
   const labels = options.labels === true;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 380 215');
   svg.setAttribute('role', 'img');
   const kindLabel = kind === 'wheel' ? vi.wheelIllustration : vi.gamepadIllustration;
-  svg.setAttribute('aria-label', options.idle
+  svg.setAttribute('aria-label', idle
     ? `${vi.controllerIllustration} — ${kindLabel}`
-    : `${vi.controllerIllustration} — ${kindLabel} — ${PART_LABELS[effectivePart]}`);
+    : `${vi.controllerIllustration} — ${kindLabel} — ${PART_LABELS[effectivePart as CalibrationPart]}`);
   svg.setAttribute('data-controller-kind', kind);
-  svg.setAttribute('data-highlighted-part', options.idle ? 'none' : effectivePart);
+  svg.setAttribute('data-highlighted-part', idle ? 'none' : effectivePart);
   svg.classList.add('controller-illustration');
   svg.innerHTML = `<defs>
       <filter id="${filterId}" x="-35%" y="-35%" width="170%" height="170%">
@@ -166,7 +209,7 @@ export function createControllerIllustration(
         <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
       </filter>
     </defs>${kind === 'wheel' ? wheelMarkup(options, labels) : gamepadMarkup(options, labels)}`;
-  if (!options.idle) {
+  if (!idle) {
     svg.querySelectorAll(`[data-part="${effectivePart}"]`).forEach((element) => {
       element.setAttribute('data-active', 'true');
       element.setAttribute('filter', `url(#${filterId})`);
