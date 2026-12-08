@@ -8,8 +8,8 @@ resumes.
 
 ## Cause
 
-`preview.updateSettings` applies the new camera mode, driver FOV, overhead view, trajectory
-and resolution immediately, but a paused preview draws no frames, so the still frame under
+`preview.updateSettings` applies the new camera mode, driver FOV, overhead view and trajectory
+immediately, but a paused preview draws no frames, so the still frame under
 the popup keeps showing the old view until driving resumes. Audio and rumble already act
 live (no frame needed); seat changes already redraw one frame while paused
 (`setSeatOffset`).
@@ -17,13 +17,13 @@ live (no frame needed); seat changes already redraw one frame while paused
 ## Goals
 
 - While paused, any `updateSettings` call redraws one frame, so camera mode, FOV, overhead
-  inset, trajectory and resolution scale show under the Settings popup at once.
+  inset and trajectory show under the Settings popup at once.
 - Covers both Settings › Hiển thị and the pause panel's quick-setting chips (both go through
   `preview.updateSettings`).
 
 ## Non-goals
 
-- Graphics quality stays locked while paused (decided with the user): anti-aliasing and
+- Graphics quality (including resolution scale) stays locked while paused (decided with the user): anti-aliasing and
   mirror/overhead quality are baked in when the scene is built; changing them mid-drive
   would mean rebuilding the renderer.
 - No change to how settings are saved or to the Settings popup UI.
