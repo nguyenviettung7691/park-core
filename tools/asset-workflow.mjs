@@ -5,11 +5,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildGlb } from './generate-assets.mjs';
+import { PROMOTED_ENVIRONMENT_IDS } from '../src/world/environments.ts';
 import { profiles } from '../src/vehicle/profiles.ts';
 import { deriveVehicleAssetContract } from '../src/vehicle/asset-contract.ts';
 
 export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const ids = ['sedan', 'cuv', 'roadside', 'garage'];
+const ids = ['sedan', 'cuv', ...PROMOTED_ENVIRONMENT_IDS];
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export const assetPath = (root, id) => join(root, 'public', 'assets',
   id === 'sedan' || id === 'cuv' ? 'vehicles' : 'environments', `${id}.glb`);
@@ -53,7 +54,7 @@ export function checkAssets(root = projectRoot, selected = ids, options = {}) {
     return inspectAsset(id, bytes);
   });
   for (const vehicle of reports.filter((report) => ['sedan', 'cuv'].includes(report.id))) {
-    for (const environment of ['roadside', 'garage']) {
+    for (const environment of PROMOTED_ENVIRONMENT_IDS) {
       const environmentBytes = reports.find((report) => report.id === environment)?.bytes
         ?? readFileSync(assetPath(projectRoot, environment)).length;
       if (vehicle.bytes + environmentBytes > 5000000) {

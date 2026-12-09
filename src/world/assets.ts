@@ -10,6 +10,7 @@ import type {
   VehicleId,
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
+import { environmentDimensions, isEnvironmentId } from './environments';
 import { deriveVehicleAssetContract, vehicleNodeNames } from '../vehicle/asset-contract';
 import {
   MIRROR_EXCLUDED_LAYER,
@@ -42,11 +43,6 @@ interface GlbDocument {
   }[];
   readonly accessors?: readonly { readonly min?: readonly number[]; readonly max?: readonly number[] }[];
 }
-
-const environmentDimensions: Readonly<Record<EnvironmentId, Vec3Data>> = {
-  garage: [30, 6, 30],
-  roadside: [50, 3, 32],
-};
 
 export class AssetLoadError extends Error {
   constructor(
@@ -461,7 +457,7 @@ async function loadAsset(
     if (id !== 'sedan' && id !== 'cuv') throw failure(resource, 'invalid-contract');
     validateVehicle(document, id, rootSpec);
   } else {
-    if (id !== 'garage' && id !== 'roadside') throw failure(resource, 'invalid-contract');
+    if (!isEnvironmentId(id)) throw failure(resource, 'invalid-contract');
     validateEnvironment(document, id, rootSpec);
   }
 
@@ -491,7 +487,7 @@ async function loadAsset(
         names.add(wheel.name);
       }
     } else {
-      if (id !== 'garage' && id !== 'roadside') throw failure(resource, 'invalid-contract');
+      if (!isEnvironmentId(id)) throw failure(resource, 'invalid-contract');
       validateEnvironmentScene(root, id);
       // Optional: the actors scene clones the pedestrian when present, else uses its placeholder.
       const pedestrian = root.getObjectByName('PedestrianTemplate');

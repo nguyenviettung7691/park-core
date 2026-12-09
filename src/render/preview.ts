@@ -33,7 +33,7 @@ import {
   collidersForEnvironment,
   collidersForScenario,
   createWorld,
-  prototypeSpawn,
+  sandboxSpawn,
 } from '../world/colliders';
 import {
   activeActorCount, actorPoses, createActorWorld, sensorBoxes, stepActors,
@@ -259,7 +259,7 @@ export function createPreview(
     cleanups.push(() => rig.dispose());
     rig.settle(mode.kind === 'lesson'
       ? mode.scenario.spawnByVehicle[prototype.vehicleId]
-      : prototypeSpawn(profile));
+      : sandboxSpawn(prototype.environmentId, profile));
     let current = rig.snapshot(0);
     let previous = current;
     // A fresh object every step: the actor world keeps the previous one for trigger edges.

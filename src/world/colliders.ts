@@ -78,6 +78,9 @@ export function collidersForScenario(scenario: ScenarioDefinition): readonly Col
   return boxes;
 }
 
+export const sandboxSpawn = (_id: EnvironmentId, profile: VehicleProfile): SpawnPose =>
+  ({ positionM: [0, profile.centerOfMassHeightM, 4], yawRad: 0 });
+
 export const prototypeSpawn = (profile: VehicleProfile): SpawnPose =>
   ({ positionM: [0, profile.centerOfMassHeightM, 4], yawRad: 0 });
 

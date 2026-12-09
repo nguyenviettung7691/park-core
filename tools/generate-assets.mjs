@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { environmentDimensions, PROMOTED_ENVIRONMENT_IDS } from '../src/world/environments.ts';
 import { profiles } from '../src/vehicle/profiles.ts';
 import { deriveVehicleAssetContract, MIRROR_HOUSING } from '../src/vehicle/asset-contract.ts';
 
@@ -48,7 +49,7 @@ function authoringProfile(id, { lamps, driverSeat, shifter }) {
 }
 
 const vehicleNames = new Set(['sedan', 'cuv']);
-const allAssetIds = ['sedan', 'cuv', 'roadside', 'garage'];
+const allAssetIds = ['sedan', 'cuv', ...PROMOTED_ENVIRONMENT_IDS];
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function createGltf(assetId, dimensionsM, origin, options) {
@@ -195,7 +196,7 @@ export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat =
   if (!allAssetIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
-    : assetId === 'garage' ? [30, 6, 30] : [50, 3, 32];
+    : environmentDimensions[assetId];
   return createGltf(assetId, dimensionsM,
     vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
     { lamps, driverSeat, pedestrians, shifter });
