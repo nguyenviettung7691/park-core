@@ -1,0 +1,30 @@
+import type { EnvironmentId, GroundPoint, OrientedRegion, Vec3Data } from '../../contracts';
+import type { PropPlacement } from '../props';
+
+// Type-only imports: the asset generator imports this module by explicit `.ts` path.
+
+/** A box drawn by the generator and collided by the runtime at exactly the same pose. */
+export interface LayoutSolid {
+  readonly id: string;
+  readonly kind: 'obstacle' | 'curb';
+  readonly centerM: Vec3Data;
+  readonly halfExtentsM: Vec3Data;
+  readonly yawRad: number;
+  readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard';
+}
+
+/**
+ * One map's shared geometry: the runtime builds colliders and props from it, the generator draws
+ * its art from it. Ambient actors live in `ambientSchedules` (`src/world/actor-schedules.ts`).
+ */
+export interface MapLayout {
+  readonly id: EnvironmentId;
+  readonly solids: readonly LayoutSolid[];
+  readonly props: readonly PropPlacement[];
+  /** Free-drive spawn on the ground; yaw 0 faces -Z. */
+  readonly spawn: { readonly x: number; readonly z: number; readonly yawRad: number };
+  /** Polyline a car can drive end to end; used by the route-clearance test and the review captures. */
+  readonly route: readonly GroundPoint[];
+  /** At least two places to park (spec goal); not lesson targets yet. */
+  readonly parkingSpots: readonly OrientedRegion[];
+}

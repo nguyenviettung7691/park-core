@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
 import { DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
+import { PROP_SPECS } from './props.ts';
+import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const generator = join(projectRoot, 'tools', 'generate-assets.mjs');
@@ -516,5 +518,61 @@ describe('phase 5 original GLB generator', () => {
       const result = spawnSync(process.execPath, [generator, '--pedestrians'], { encoding: 'utf8' });
       expect(result.status).not.toBe(0);
     });
+  });
+});
+
+describe('prop template designs', () => {
+  function authored(names) {
+    const nodes = [{ name: 'WallsAndCurbs', parent: null }];
+    const writer = {
+      root: 0,
+      addNode(name, parent) { nodes.push({ name, parent }); return nodes.length - 1; },
+      addMesh(name, parent, geometry, _color, translation = [0, 0, 0], rotation) {
+        nodes.push({ name, parent, geometry, translation, rotation });
+        return nodes.length - 1;
+      },
+    };
+    const group = authorPropTemplates(writer, writer.root, names);
+    expect(nodes[group]).toEqual({ name: 'PropTemplates', parent: writer.root });
+    return nodes.filter((node) => node.parent === group);
+  }
+
+  it('authors one ground-centred mesh per template under PropTemplates, sized to its prop spec', () => {
+    const specs = Object.values(PROP_SPECS).filter((spec) => spec.template);
+    const nodes = authored(specs.map((spec) => spec.template));
+    expect(nodes.map((node) => node.name)).toEqual(specs.map((spec) => spec.template));
+    for (const [index, spec] of specs.entries()) {
+      const { geometry, translation, rotation } = nodes[index];
+      expect(translation).toEqual([0, 0, 0]);
+      expect(rotation).toBeUndefined();
+      const triangles = geometry.indices.length / 3;
+      expect(triangles, spec.template).toBeLessThanOrEqual(spec.template === 'MotorbikeTemplate' ? 600 : 120);
+      expect(geometry.colors).toHaveLength(geometry.positions.length);
+      for (let axis = 0; axis < 3; axis++) {
+        const values = geometry.positions.filter((_, i) => i % 3 === axis);
+        const [low, high] = [Math.min(...values), Math.max(...values)];
+        const half = spec.halfExtentsM[axis];
+        const [expectLow, expectHigh] = axis === 1 ? [0, 2 * half] : [-half, half];
+        expect(Math.abs(low - expectLow), `${spec.template} axis ${axis} min`).toBeLessThanOrEqual(0.02);
+        expect(Math.abs(high - expectHigh), `${spec.template} axis ${axis} max`).toBeLessThanOrEqual(0.02);
+      }
+    }
+  });
+
+  it('authors only the requested templates and rejects unknown names', () => {
+    expect(authored(['RockTemplate']).map((node) => node.name)).toEqual(['RockTemplate']);
+    expect(authored([])).toEqual([]);
+    expect(() => authored(['SofaTemplate'])).toThrow('Unknown prop template: SofaTemplate');
+  });
+
+  it('points the motorbike front wheel and headlamp toward -Z', () => {
+    const [bike] = authored(['MotorbikeTemplate']);
+    const front = [], back = [];
+    for (let i = 0; i < bike.geometry.positions.length; i += 3) {
+      const [y, z] = [bike.geometry.positions[i + 1], bike.geometry.positions[i + 2]];
+      if (y > 0.6) (z < 0 ? front : back).push(y);
+    }
+    // Handlebars and lamp rise at the front; the seat behind them stays lower.
+    expect(Math.max(...front)).toBeGreaterThan(Math.max(...back));
   });
 });

@@ -11,6 +11,8 @@ import type {
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { environmentDimensions, isEnvironmentId } from './environments';
+import { mapLayouts } from './maps/index';
+import { templatesFor } from './props';
 import { deriveVehicleAssetContract, vehicleNodeNames } from '../vehicle/asset-contract';
 import {
   MIRROR_EXCLUDED_LAYER,
@@ -492,6 +494,18 @@ async function loadAsset(
       // Optional: the actors scene clones the pedestrian when present, else uses its placeholder.
       const pedestrian = root.getObjectByName('PedestrianTemplate');
       if (pedestrian) pedestrian.visible = false;
+      // Prop templates never render themselves: the props scene instances clones of them.
+      const propTemplates = root.getObjectByName('PropTemplates');
+      if (propTemplates) {
+        propTemplates.visible = false;
+        for (const template of propTemplates.children) template.visible = false;
+      }
+      for (const name of templatesFor(mapLayouts[id]?.props ?? [])) {
+        const template = requiredObject(root, name, resource);
+        if (!(template instanceof Mesh) || Array.isArray(template.material)) {
+          throw failure(resource, 'invalid-contract', new Error(`${name} must be a single mesh`));
+        }
+      }
       requiredObject(root, 'Ground', resource);
       requiredObject(root, 'ParkingMarkings', resource);
       requiredObject(root, 'WallsAndCurbs', resource);

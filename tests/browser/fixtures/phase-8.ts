@@ -9,6 +9,7 @@ import { scenarios } from '../../../src/lessons/scenarios';
 import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
 import { createLessonScene } from '../../../src/render/lesson-scene';
+import { createPropsScene } from '../../../src/render/props-scene';
 import { profiles } from '../../../src/vehicle/profiles';
 import { deriveVehicleAssetContract, type MirrorId } from '../../../src/vehicle/asset-contract';
 import { deriveGeometry, vehicleFootprint } from '../../../src/vehicle/geometry';
@@ -21,9 +22,10 @@ import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
 } from '../../../src/world/actors';
 import { scheduleForMode } from '../../../src/world/actor-schedules';
+import { mapLayouts } from '../../../src/world/maps/index';
 import { wheelStops, wheelStopTouchingPose } from '../../../src/test/wheel-stop-pose';
 import {
-  addColliderBoxes, collidersForEnvironment, collidersForScenario, createWorld, prototypeSpawn,
+  addColliderBoxes, collidersForEnvironment, collidersForScenario, createWorld, sandboxSpawn,
 } from '../../../src/world/colliders';
 
 export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
@@ -132,7 +134,7 @@ async function setup() {
   }
   rig.settle(atCurb ? curbTouchSpawn(profiles[vehicle]) : scenario ? atStop
     ? stopTouchSpawn(scenario, profiles[vehicle])
-    : scenario.spawnByVehicle[vehicle] : prototypeSpawn(profiles[vehicle]));
+    : scenario.spawnByVehicle[vehicle] : sandboxSpawn(environment, profiles[vehicle]));
   let current = rig.snapshot(0);
   if (atCurb) {
     // One held step so the tyre-edge contact reflects the settled pose (settle resets x/z).
@@ -159,6 +161,8 @@ async function setup() {
       parkingDwellS: 0, acknowledgedStepIds: [] });
     assets.environment.getObjectByName('ParkingMarkings')!.visible = false;
   }
+  const props = createPropsScene(mapLayouts[environment]?.props ?? [], assets.environment, assets.vehicle);
+  content.scene.add(props.group);
   // Scripted actors: triggers forced at 0, stepped to actorsAtS with the learner held at the spawn.
   let actorsVisible: number | null = null;
   let actorsMaxVisible: number | null = null;
@@ -438,6 +442,7 @@ async function setup() {
       assets.environment.visible = !studio;
       if (lesson) lesson.group.visible = !studio;
       if (actors) actors.group.visible = !studio;
+      props.group.visible = !studio;
       studioFloor.visible = studio;
       alignment.visible = shot === 'alignment';
       alignment.position.copy(assets.vehicle.position);
@@ -525,6 +530,7 @@ async function setup() {
     views.dispose();
     lesson?.dispose();
     actors?.dispose();
+    props.dispose();
     studioFloor.geometry.dispose();
     studioFloor.material.dispose();
     occluder.geometry.dispose();

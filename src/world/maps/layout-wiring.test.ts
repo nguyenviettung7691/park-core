@@ -1,0 +1,44 @@
+import { describe, expect, it, vi } from 'vitest';
+import { profiles } from '../../vehicle/profiles';
+import { collidersForEnvironment, prototypeSpawn, sandboxSpawn } from '../colliders';
+import type { MapLayout } from './layout';
+
+// A hand-built layout standing in for the garage, to exercise the layout path before Tasks 3-5.
+vi.mock('./index', () => {
+  const layout: MapLayout = {
+    id: 'garage',
+    solids: [{ id: 'garage-house', kind: 'obstacle', centerM: [5, 3, -5],
+      halfExtentsM: [2, 3, 4], yawRad: 0.25, art: 'building' }],
+    props: [
+      { id: 'garage-prop-m1', kind: 'motorbike', x: 1, z: 2, yawRad: 0 },
+      { id: 'garage-prop-s1', kind: 'stone', x: 3, z: 2, yawRad: 0 },
+    ],
+    spawn: { x: -6, z: 7, yawRad: -Math.PI / 2 },
+    route: [[-6, 7], [6, 7]],
+    parkingSpots: [],
+  };
+  return { mapLayouts: { garage: layout } };
+});
+
+
+describe('layout-driven environments', () => {
+  it('collides the map ground, then layout solids, then solid props', () => {
+    expect(collidersForEnvironment('garage')).toEqual([
+      { id: 'garage-ground', kind: 'ground', centerM: [0, -0.12, 0], halfExtentsM: [15, 0.12, 15], yawRad: 0 },
+      { id: 'garage-house', kind: 'obstacle', centerM: [5, 3, -5], halfExtentsM: [2, 3, 4], yawRad: 0.25 },
+      { id: 'garage-prop-m1', kind: 'obstacle', centerM: [1, 0.55, 2],
+        halfExtentsM: [0.35, 0.55, 0.95], yawRad: 0 },
+    ]);
+  });
+
+  it('keeps hand-authored colliders for maps without a layout', () => {
+    expect(collidersForEnvironment('roadside').map((box) => box.id)).toContain('roadside-fence');
+  });
+
+  it('spawns free drive at the layout spawn at centre-of-mass height', () => {
+    expect(sandboxSpawn('garage', profiles.cuv)).toEqual({
+      positionM: [-6, profiles.cuv.centerOfMassHeightM, 7], yawRad: -Math.PI / 2,
+    });
+    expect(sandboxSpawn('roadside', profiles.sedan)).toEqual(prototypeSpawn(profiles.sedan));
+  });
+});

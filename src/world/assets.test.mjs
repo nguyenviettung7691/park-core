@@ -64,7 +64,27 @@ function disposalEvents(assets) {
   return { disposed, expected: seen.size };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+// Layout maps arrive in Tasks 3-5; tests install a stand-in layout here to exercise prop templates.
+const testLayouts = vi.hoisted(() => ({}));
+vi.mock('./maps/index.ts', () => ({ mapLayouts: testLayouts }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const id of Object.keys(testLayouts)) delete testLayouts[id];
+});
+
+/** Garage bytes with a `PropTemplates` group under `WallsAndCurbs` holding the named templates. */
+function garageWithTemplates(names, { mesh = true } = {}) {
+  return rewriteJson(assetBytes['/assets/environments/garage.glb'], (json) => {
+    const walls = json.nodes.find((node) => node.name === 'WallsAndCurbs');
+    const groundMesh = json.nodes.find((node) => node.name === 'Ground').mesh;
+    const group = json.nodes.push({ name: 'PropTemplates', children: [] }) - 1;
+    (walls.children ??= []).push(group);
+    for (const name of names) {
+      json.nodes[group].children.push(json.nodes.push(mesh ? { name, mesh: groundMesh } : { name }) - 1);
+    }
+  });
+}
 
 describe('phase 5 scene asset loading', () => {
   it('loads a generated candidate after coordinated dimension and eye contract changes', async () => {
@@ -427,6 +447,32 @@ describe('phase 5 scene asset loading', () => {
     expect(template).toBeTruthy();
     expect(template.visible).toBe(false);
     candidate.dispose();
+  });
+
+  it('hides an optional PropTemplates group and its templates', async () => {
+    mockedFetch({ ...assetBytes, '/assets/environments/garage.glb': garageWithTemplates(['RockTemplate']) });
+    const garage = await loadSceneAssets('garage', 'sedan', new AbortController().signal);
+    expect(garage.environment.getObjectByName('PropTemplates').visible).toBe(false);
+    expect(garage.environment.getObjectByName('RockTemplate').visible).toBe(false);
+    garage.dispose();
+  });
+
+  it('requires every prop template the map layout places, as a single mesh', async () => {
+    testLayouts.garage = { id: 'garage', solids: [], spawn: { x: 0, z: 4, yawRad: 0 }, route: [], parkingSpots: [],
+      props: [{ id: 'garage-prop-m1', kind: 'motorbike', x: 0, z: 0, yawRad: 0 },
+        { id: 'garage-prop-c1', kind: 'parked-car', x: 5, z: 0, yawRad: 0 }] };
+    mockedFetch();
+    await expect(loadSceneAssets('garage', 'sedan', new AbortController().signal))
+      .rejects.toMatchObject({ resource: 'environment', reason: 'invalid-contract' });
+    mockedFetch({ ...assetBytes,
+      '/assets/environments/garage.glb': garageWithTemplates(['MotorbikeTemplate'], { mesh: false }) });
+    await expect(loadSceneAssets('garage', 'sedan', new AbortController().signal))
+      .rejects.toMatchObject({ resource: 'environment', reason: 'invalid-contract' });
+    mockedFetch({ ...assetBytes, '/assets/environments/garage.glb': garageWithTemplates(['MotorbikeTemplate']) });
+    const garage = await loadSceneAssets('garage', 'sedan', new AbortController().signal);
+    expect(garage.environment.getObjectByName('MotorbikeTemplate')).toBeInstanceOf(Mesh);
+    expect(garage.environment.getObjectByName('PropTemplates').visible).toBe(false);
+    garage.dispose();
   });
 
   it('reports an indeterminate transfer when content length is unavailable', async () => {
