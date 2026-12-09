@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { GroundPoint, VehicleProfile } from '../../contracts';
+import type { ActorSchedule, GroundPoint, VehicleProfile } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
 import { ambientSchedules, ROADSIDE_CAR_MPS, scheduleForMode } from '../actor-schedules';
-import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../actors';
+import { actorBoxes, createActorWorld, stepActors, type ActorBox, type LearnerState } from '../actors';
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { environmentDimensions } from '../environments';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
@@ -11,7 +11,7 @@ import { PROP_SPECS } from '../props';
 import { mapLayouts } from './index';
 import {
   blockingColliders, colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre,
-  routeIsClear, spawnIsClear, turningRadius, yawOf,
+  routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf,
 } from './layout-test-utils';
 import { twoWayCrossings, twoWayLayout } from './twoWay';
 
@@ -102,9 +102,10 @@ describe('two-way map layout', () => {
     expect(parkedCars.length).toBeLessThanOrEqual(3);
     for (const car of parkedCars) {
       expect(Math.abs(car.yawRad), car.id).toBeCloseTo(Math.PI / 2, 9);
-      // 1.8 m wide, within 0.1 m of the kerb face at z = 3.
-      expect(car.z + 0.9, car.id).toBeLessThanOrEqual(3);
-      expect(car.z + 0.9, car.id).toBeGreaterThanOrEqual(2.9);
+      // Within 0.1 m of the kerb face at z = 3.
+      const halfWidthM = PROP_SPECS['parked-car'].halfExtentsM[0];
+      expect(car.z + halfWidthM, car.id).toBeLessThanOrEqual(3);
+      expect(car.z + halfWidthM, car.id).toBeGreaterThanOrEqual(2.9);
     }
   });
 
@@ -167,8 +168,9 @@ describe('two-way map layout', () => {
 
 describe('two-way parallel parking at full lock', () => {
   // The textbook one-move reverse park: stop on the centre line beside the car ahead, reverse at
-  // full right lock, then full left lock, ending straight 1.1 m off the kerb and 0.75 m behind the
-  // middle of the gap (about half a metre off the car behind), ready to pull forward.
+  // full right lock, then full left lock, ending straight with its body 0.2 m off the kerb face
+  // and 0.75 m behind the middle of the gap (about half a metre off the car behind), ready to
+  // pull forward.
   const START_Z = 0, END_Z = 1.9, END_BACK_M = 0.75;
   it.each(byVehicle.flatMap(([id, profile]) => twoWayLayout.parkingSpots.map((spot, index) =>
     [id, index + 1, profile, spot] as const)))(
@@ -203,22 +205,26 @@ describe('two-way ambient actors', () => {
   const zRange = (path: readonly GroundPoint[]) =>
     [Math.min(...path.map(([, z]) => z)), Math.max(...path.map(([, z]) => z))] as const;
 
-  it('drives one car each way on the right at 20 km/h', () => {
+  it('drives one car each way on the right at 20 km/h, entering at the map edges', () => {
     expect(cars).toHaveLength(2);
     for (const { actor } of cars) expect(actor.cruiseMps).toBe(ROADSIDE_CAR_MPS);
     const east = cars.find(({ actor }) => actor.path.at(-1)![0] > actor.path[0]![0])!.actor;
     const west = cars.find(({ actor }) => actor.path.at(-1)![0] < actor.path[0]![0])!.actor;
+    // Both enter at the map edge, out of the learner's forward view at the spawn.
+    expect(east.path[0]).toEqual([-29.5, 1.5]);
+    expect(west.path[0]![0]).toBe(29.5);
     expect(east.path[0]![1]).toBe(1.5);
     expect(east.path.at(-1)![1]).toBe(1.5);
     expect(Math.abs(west.path[0]![1] + 1.5)).toBeLessThanOrEqual(0.3);
   });
 
   it('keeps each car in its lane, the +X car edging out no further than z = -0.2 past the parked row', () => {
+    // The passing stretch: the parked row and two car lengths either side for the lane changes.
+    const passing = (x: number) => x >= row.x0 - 4 * CAR_HALF_LENGTH_M && x <= row.x1 + 4 * CAR_HALF_LENGTH_M;
     for (const { actor } of cars) {
       const laneCentre = actor.path[0]![1] > 0 ? 1.5 : -1.5;
-      for (const [x, z] of actor.path) {
-        const besideRow = x >= row.x0 - 2 * CAR_HALF_LENGTH_M && x <= row.x1 + 2 * CAR_HALF_LENGTH_M;
-        if (laneCentre > 0 && besideRow) {
+      for (const { x, z } of routeSamples(actor.path, 0.25)) {
+        if (laneCentre > 0 && passing(x)) {
           expect(z, `${actor.id} at ${x}`).toBeGreaterThanOrEqual(-0.2);
           expect(z, `${actor.id} at ${x}`).toBeLessThanOrEqual(1.8);
         } else {
@@ -298,40 +304,92 @@ describe('two-way ambient actors', () => {
       }
     });
 
-  it.each(byVehicle)(
-    'never overlaps each other, nor meets both cars beside the parked row, over 240 s with the %s at the spawn',
-    (_id, profile: VehicleProfile) => {
-      const dt = 1 / 60;
-      const spawn = sandboxSpawn('two-way', profile);
-      const learner = (): LearnerState => ({
-        footprint: vehicleFootprint({ positionM: spawn.positionM,
-          rotation: [0, Math.sin(spawn.yawRad / 2), 0, Math.cos(spawn.yawRad / 2)] }, profile),
-        headingRad: spawn.yawRad, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
-      });
-      const carIds = new Set(cars.map(({ actor }) => actor.id));
-      const { schedule, rules } = scheduleForMode({ kind: 'sandbox', environmentId: 'two-way' });
-      let state = createActorWorld(schedule, rules);
-      const seen = new Set<string>();
-      for (let i = 0; i < 240 / dt; i += 1) {
-        const result = stepActors(state, learner(), dt);
-        state = result.state;
-        expect(result.contactId).toBeNull();
-        const boxes = actorBoxes(state);
-        for (const box of boxes) seen.add(box.id);
-        const besideRow = boxes.filter((box) => carIds.has(box.id)
-          && box.centerM[0] + box.halfExtentsM[2] >= row.x0 && box.centerM[0] - box.halfExtentsM[2] <= row.x1);
-        expect(besideRow.length, `both cars beside the row at ${(i * dt).toFixed(2)} s`).toBeLessThan(2);
-        for (let a = 0; a < boxes.length; a += 1) {
-          for (let b = a + 1; b < boxes.length; b += 1) {
-            const [first, second] = [boxes[a]!, boxes[b]!];
-            expect(polygonsOverlap(
-              orientedRectangle(first.centerM, first.halfExtentsM[0], first.halfExtentsM[2], first.yawRad),
-              orientedRectangle(second.centerM, second.halfExtentsM[0], second.halfExtentsM[2], second.yawRad),
-            ), `${first.id}/${second.id} at ${(i * dt).toFixed(2)} s`).toBe(false);
+  /** The runtime's fixed step. */
+  const DT = 1 / 120;
+  const carIds = new Set(cars.map(({ actor }) => actor.id));
+  const besideRow = (box: ActorBox) =>
+    box.centerM[0] + box.halfExtentsM[2] >= row.x0 && box.centerM[0] - box.halfExtentsM[2] <= row.x1;
+  const boxPolygon = (box: ActorBox) =>
+    orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad);
+  const parkedAt = (profile: VehicleProfile, x: number, z: number, yawRad: number): LearnerState => ({
+    footprint: vehicleFootprint({ positionM: [x, profile.centerOfMassHeightM, z],
+      rotation: [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)] }, profile),
+    headingRad: yawRad, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
+  });
+  /** A learner parked well off the map, so the actors only meet each other. */
+  const away = parkedAt(profiles.sedan, 0, 100, 0);
+
+  /** Steps the world, failing on any actor overlap or learner contact; returns each step's boxes. */
+  function simulate(schedule: ActorSchedule, learner: LearnerState, seconds: number) {
+    let state = createActorWorld(schedule, 'realistic');
+    const frames: (readonly ActorBox[])[] = [];
+    for (let i = 0; i < Math.round(seconds / DT); i += 1) {
+      const result = stepActors(state, learner, DT);
+      state = result.state;
+      // Plain checks first (this runs tens of thousands of steps); expect only on a failure.
+      if (result.contactId !== null) expect(result.contactId, `contact at ${(i * DT).toFixed(2)} s`).toBeNull();
+      const boxes = actorBoxes(state);
+      for (let a = 0; a < boxes.length; a += 1) {
+        for (let b = a + 1; b < boxes.length; b += 1) {
+          if (polygonsOverlap(boxPolygon(boxes[a]!), boxPolygon(boxes[b]!))) {
+            expect.fail(`${boxes[a]!.id}/${boxes[b]!.id} overlap at ${(i * DT).toFixed(2)} s`);
           }
         }
       }
-      // Every ambient actor appears at least once.
-      expect([...seen].sort()).toEqual(entries.map(({ actor }) => actor.id).sort());
-    });
+      frames.push(boxes);
+    }
+    return frames;
+  }
+
+  it.each(byVehicle)('never overlaps over 240 s with the %s parked at the spawn; the +X car waits off the map',
+    (_id, profile: VehicleProfile) => {
+      const spawn = sandboxSpawn('two-way', profile);
+      const { schedule } = scheduleForMode({ kind: 'sandbox', environmentId: 'two-way' });
+      const frames = simulate(schedule, parkedAt(profile, spawn.positionM[0], spawn.positionM[2], spawn.yawRad), 240);
+      const seen = new Set(frames.flatMap((boxes) => boxes.map(({ id }) => id)));
+      // The +X car's start (the map edge behind the learner) is never clear while the learner sits
+      // there, so it stays hidden; everyone else comes and goes.
+      expect([...seen].sort()).toEqual(entries.map(({ actor }) => actor.id)
+        .filter((id) => id !== 'car-two-way-east').sort());
+    }, 30_000);
+
+  it('never overlaps, nor puts both cars beside the parked row at once, over 240 s with the learner away', () => {
+    const { schedule } = scheduleForMode({ kind: 'sandbox', environmentId: 'two-way' });
+    const frames = simulate(schedule, away, 240);
+    const both = frames.findIndex((boxes) => boxes.filter((box) => carIds.has(box.id) && besideRow(box)).length > 1);
+    expect(both, `both cars beside the row at ${(both * DT).toFixed(2)} s`).toBe(-1);
+    expect(new Set(frames.flatMap((boxes) => boxes.map(({ id }) => id))))
+      .toEqual(new Set(entries.map(({ actor }) => actor.id)));
+  }, 30_000);
+
+  it('lets the two cars meet anywhere along the street, diagonals included, without touching or stalling', () => {
+    const [east, west] = ['car-two-way-east', 'car-two-way-west']
+      .map((id) => cars.find(({ actor }) => actor.id === id)!.actor);
+    const meetings: number[] = [];
+    for (let delayS = -7; delayS <= 9; delayS += 0.25) {
+      const schedule: ActorSchedule = { kind: 'ambient', entries: [
+        { actor: east!, startS: Math.max(0, -delayS), periodS: 1000 },
+        { actor: west!, startS: Math.max(0, delayS), periodS: 1000 },
+      ] };
+      const frames = simulate(schedule, away, 30);
+      const track = (id: string) => frames.map((boxes) => boxes.find((box) => box.id === id) ?? null);
+      const [eastTrack, westTrack] = [track(east!.id), track(west!.id)];
+      // Both appear, drive their whole path without turning back, and are gone well before 30 s.
+      for (const [actor, boxes, sign] of [[east!, eastTrack, 1], [west!, westTrack, -1]] as const) {
+        const xs = boxes.flatMap((box) => box ? [box.centerM[0]] : []);
+        expect(xs.length, `${actor.id} delay ${delayS}`).toBeGreaterThan(0);
+        expect(boxes.at(-1), `${actor.id} still on the street, delay ${delayS}`).toBeNull();
+        const reverses = xs.findIndex((x, i) => i > 0 && sign * (x - xs[i - 1]!) < -1e-9);
+        expect(reverses, `${actor.id} reverses, delay ${delayS}`).toBe(-1);
+        expect(sign * (xs.at(-1)! - xs[0]!), `${actor.id} delay ${delayS}`).toBeGreaterThan(55);
+      }
+      // Where they pass each other.
+      const i = eastTrack.findIndex((box, k) => box && westTrack[k] && box.centerM[0] >= westTrack[k]!.centerM[0]);
+      if (i >= 0) meetings.push(eastTrack[i]!.centerM[0]);
+    }
+    // The scan has them pass on the +X car's way out, beside the parked row and on its way back.
+    expect(meetings.some((x) => x >= -17 && x <= -12), meetings.join(', ')).toBe(true);
+    expect(meetings.filter((x) => x >= row.x0 && x <= row.x1).length, meetings.join(', ')).toBeGreaterThan(5);
+    expect(meetings.some((x) => x >= 18.5 && x <= 23), meetings.join(', ')).toBe(true);
+  }, 60_000);
 });

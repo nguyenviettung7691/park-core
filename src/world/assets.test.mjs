@@ -8,6 +8,8 @@ import { AssetLoadError, loadSceneAssets } from './assets.ts';
 import { collidersForEnvironment, prototypeYard } from './colliders.ts';
 import { alleyLayout } from './maps/alley.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
+import { PROP_SPECS } from './props.ts';
+import { createParkedVehicle } from '../render/parked-vehicle.ts';
 
 const assetBytes = {
   '/assets/vehicles/sedan.glb': buildGlb('sedan'),
@@ -341,6 +343,24 @@ describe('phase 5 scene asset loading', () => {
           }
         }
       }
+    } finally { assets.dispose(); }
+  });
+
+  it.each(['sedan', 'cuv'])('fits a parked or ambient %s clone, side mirrors included, inside its 1.8 m box', async (id) => {
+    // Layout clearances (two-way passing lines) are measured against these boxes, so the rendered
+    // clone must not be wider than its collider.
+    mockedFetch();
+    const assets = await loadSceneAssets('garage', id, new AbortController().signal);
+    try {
+      const halfExtentsM = PROP_SPECS['parked-car'].halfExtentsM;
+      const car = createParkedVehicle(assets.vehicle,
+        { id: 'parked', kind: 'obstacle', centerM: [0, halfExtentsM[1], 0], halfExtentsM, yawRad: 0 });
+      expect(car.getObjectByName('MirrorHousingLeft')).toBeTruthy();
+      expect(car.getObjectByName('MirrorHousingRight')).toBeTruthy();
+      car.updateMatrixWorld(true);
+      const size = new Box3().setFromObject(car).getSize(new Vector3());
+      expect(size.x).toBeLessThanOrEqual(halfExtentsM[0] * 2 + 1e-4);
+      expect(size.z).toBeLessThanOrEqual(halfExtentsM[2] * 2 + 1e-4);
     } finally { assets.dispose(); }
   });
 

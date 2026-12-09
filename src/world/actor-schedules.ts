@@ -67,16 +67,20 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
         [[13, -18.4], [13, -1], [-13, -1], [-13, 18.4]], turnBack), 5, 60),
       ambient(car('car-alley-ambient', [[-11, -2.3], [11, -2.3]], GARAGE_CAR_MPS, turnBack), 20, 40),
     ]),
-    // Traffic on the right: the +X car starts just ahead of the learner's spawn (never behind it,
-    // where it would wait on a parked learner) and edges out to the centre line past the parked
-    // row; the -X car keeps to its lane. Their starts are staggered so they never meet beside the
-    // row. Pedestrians cross at the zebra (x = 20) and mid-block (x = -14), walkers keep to the
-    // inner sidewalk, clear of the bikes.
+    // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.1
+    // past the parked row (x = -11.5..16.3) and the -X car keeps to z = -1.79: 0.18 m to the parked
+    // cars and 0.09 m between the two (the rendered cars, mirrors included, fit their boxes). The
+    // +X car's lane changes are gentle polylines whose yawed boxes stay at least 4 cm clear of
+    // the -X car's lane, so the two can pass anywhere without holding each other up. While the learner sits at the
+    // spawn the +X car waits off the map edge (its start is not clear). Pedestrians cross at the
+    // zebra (x = 20) and mid-block (x = -14); walkers keep to the inner sidewalk, clear of the bikes.
     'two-way': Object.freeze([
-      ambient(car('car-two-way-east',
-        [[-18, 1.5], [-16.5, 1.5], [-13.5, 0.2], [19.5, 0.2], [22.5, 1.5], [29.5, 1.5]],
-        ROADSIDE_CAR_MPS, turnBack), 2, 30),
-      ambient(car('car-two-way-west', [[29.5, -1.65], [-29.5, -1.65]], ROADSIDE_CAR_MPS, turnBack),
+      ambient(car('car-two-way-east', [
+        [-29.5, 1.5], [-19.11, 1.5], [-18.01, 1.1], [-16.41, 0.7], [-14.27, 0.4], [-11, 0.2],
+        [-6.23, 0.1], [11.03, 0.1], [15.8, 0.2], [19.07, 0.4], [21.21, 0.7], [22.81, 1.1],
+        [23.91, 1.5], [29.5, 1.5],
+      ], ROADSIDE_CAR_MPS, turnBack), 2, 30),
+      ambient(car('car-two-way-west', [[29.5, -1.79], [-29.5, -1.79]], ROADSIDE_CAR_MPS, turnBack),
         17, 30),
       ambient(pedestrian('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], turnBack), 4, 40),
       ambient(pedestrian('ped-two-way-zebra', [[20, 5.2], [20, -5.2]], turnBack), 12, 40),
