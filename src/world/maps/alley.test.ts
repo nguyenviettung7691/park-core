@@ -11,7 +11,8 @@ import { PROP_SPECS } from '../props';
 import { alleyLayout } from './alley';
 import { mapLayouts } from './index';
 import {
-  blockingColliders, colliderPolygon, footprintAt, narrowestGap, routeIsClear, spawnIsClear, yawOf,
+  blockingColliders, colliderPolygon, footprintAtAxle, kinematicPathIsClear, manoeuvre, narrowestGap,
+  routeIsClear, spawnIsClear, turningRadius, yawOf, type AxlePose,
 } from './layout-test-utils';
 
 const vehicles = Object.values(profiles);
@@ -122,59 +123,33 @@ describe('alley map layout', () => {
 describe('alley corners at full lock', () => {
   // A real car turns about a point level with its rear axle, not its centre of mass. Rear-axle
   // lines: lane A x = -12.35 into the cross lane at z = -2.35 (corner 1); the cross lane at
-  // z = -1.65 into lane C at x = 12.35 (corner 2).
-  type Pose = { readonly rear: GroundPoint; readonly heading: GroundPoint };
-  const yawOfHeading = ([hx, hz]: GroundPoint) => Math.atan2(-hx, -hz);
-  function sweep(profile: VehicleProfile, corner: 1 | 2): Pose[] {
-    const radius = profile.wheelbaseM / Math.tan(profile.steeringWheelLockRad / profile.steeringRatio);
-    const poses: Pose[] = [];
-    const [cx, cz] = corner === 1 ? [-12.35 + radius, -2.35 + radius] : [12.35 - radius, -1.65 - radius];
-    for (let d = 6; d >= 0; d -= 0.25) {
-      poses.push(corner === 1
-        ? { rear: [cx - radius, cz + d], heading: [0, -1] }
-        : { rear: [cx - d, cz + radius], heading: [1, 0] });
-    }
-    for (let deg = 0; deg <= 90; deg += 1) {
-      const angle = (corner === 1 ? 180 + deg : 90 - deg) * Math.PI / 180;
-      const rear: GroundPoint = [cx + radius * Math.cos(angle), cz + radius * Math.sin(angle)];
-      poses.push({ rear, heading: corner === 1
-        ? [-Math.sin(angle), Math.cos(angle)] : [Math.sin(angle), -Math.cos(angle)] });
-    }
-    for (let d = 0; d <= 6; d += 0.25) {
-      poses.push(corner === 1
-        ? { rear: [cx + d, cz - radius], heading: [1, 0] }
-        : { rear: [cx + radius, cz - d], heading: [0, -1] });
-    }
-    return poses;
+  // z = -1.65 into lane C at x = 12.35 (corner 2). Each sweep runs 6 m in, the quarter turn, 6 m out.
+  function sweep(profile: VehicleProfile, corner: 1 | 2): AxlePose[] {
+    const radius = turningRadius(profile);
+    const quarter = radius * Math.PI / 2;
+    return corner === 1
+      ? manoeuvre(profile, { rear: [-12.35, -2.35 + radius + 6], heading: [0, -1] },
+        [['straight', 6], ['right', quarter], ['straight', 6]])
+      : manoeuvre(profile, { rear: [12.35 - radius - 6, -1.65], heading: [1, 0] },
+        [['straight', 6], ['left', quarter], ['straight', 6]]);
   }
 
   it.each(vehicles.flatMap((profile) => ([1, 2] as const).map((corner) => [profile.id, corner, profile] as const)))(
     'lets the %s round corner %i in one sweep at full lock, mirrors included',
     (_id, corner, profile: VehicleProfile) => {
-      const ahead = profile.frontWeightFraction * profile.wheelbaseM;
-      const colliders = blockingColliders(alleyLayout);
-      for (const { rear, heading } of sweep(profile, corner)) {
-        const footprint = footprintAt(profile, rear[0] + heading[0] * ahead, rear[1] + heading[1] * ahead,
-          yawOfHeading(heading));
-        for (const box of colliders) {
-          expect(polygonsOverlap(footprint, colliderPolygon(box)), `${box.id} with the rear axle at ${rear}`)
-            .toBe(false);
-        }
-      }
+      expect(kinematicPathIsClear(alleyLayout, profile, sweep(profile, corner)))
+        .toEqual({ clear: true, firstHit: null });
     });
 
   it('touches the square inside corner when the turn starts from the lane centre', () => {
     // The careless line: rear axle down the middle of lane A, full lock early.
     const profile = profiles.sedan;
-    const radius = profile.wheelbaseM / Math.tan(profile.steeringWheelLockRad / profile.steeringRatio);
-    const [cx, cz] = [-11.7 + radius, -1.7 + radius];
-    const ahead = profile.frontWeightFraction * profile.wheelbaseM;
+    const radius = turningRadius(profile);
+    const poses = manoeuvre(profile, { rear: [-11.7, -1.7 + radius], heading: [0, -1] },
+      [['right', radius * Math.PI / 2]]);
     const hits = new Set<string>();
-    for (let deg = 0; deg <= 90; deg += 1) {
-      const angle = (180 + deg) * Math.PI / 180;
-      const heading: GroundPoint = [-Math.sin(angle), Math.cos(angle)];
-      const footprint = footprintAt(profile, cx + radius * Math.cos(angle) + heading[0] * ahead,
-        cz + radius * Math.sin(angle) + heading[1] * ahead, yawOfHeading(heading));
+    for (const pose of poses) {
+      const footprint = footprintAtAxle(profile, pose);
       for (const box of blockingColliders(alleyLayout)) {
         if (polygonsOverlap(footprint, colliderPolygon(box))) hits.add(box.id);
       }

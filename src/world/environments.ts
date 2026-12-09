@@ -5,7 +5,9 @@ export const PROMOTED_ENVIRONMENT_IDS: readonly EnvironmentId[] = ['roadside', '
 
 // Menu position of every environment: a Record, so widening `EnvironmentId` without listing the
 // new id here is a compile error.
-const MENU_ORDER: Readonly<Record<EnvironmentId, number>> = { garage: 0, roadside: 1, alley: 2 };
+const MENU_ORDER: Readonly<Record<EnvironmentId, number>> = {
+  garage: 0, roadside: 1, alley: 2, 'two-way': 3,
+};
 
 /** Every environment, in menu order. */
 export const ENVIRONMENT_IDS: readonly EnvironmentId[] = Object.freeze(
@@ -19,4 +21,5 @@ export const environmentDimensions: Readonly<Record<EnvironmentId, Vec3Data>> = 
   garage: [30, 6, 30],
   roadside: [50, 3, 32],
   alley: [40, 8, 40],
+  'two-way': [60, 6, 30],
 };

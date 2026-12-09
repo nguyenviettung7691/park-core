@@ -112,3 +112,72 @@ export function narrowestGap(layout: MapLayout, stepM = 0.5): { widthM: number; 
   }
   return best;
 }
+
+/** A rear-axle pose: the axle's ground point and its unit heading ((0, -1) at yaw 0). */
+export interface AxlePose { readonly rear: GroundPoint; readonly heading: GroundPoint }
+
+/** One leg of a manoeuvre: wheels straight or at full lock, `distanceM` of rear-axle travel (< 0 reverses). */
+export type ManoeuvreLeg = readonly ['straight' | 'left' | 'right', number];
+
+/** Rear-axle turning radius at full lock. */
+export const turningRadius = (profile: VehicleProfile): number =>
+  profile.wheelbaseM / Math.tan(profile.steeringWheelLockRad / profile.steeringRatio);
+
+/**
+ * Rear-axle poses of a car driving `legs` in turn from `start`, every `stepM` of travel. A real car
+ * turns about a point level with its rear axle, so at full lock the axle runs on a circle of
+ * `turningRadius` and the heading turns with it (left of travel is (hz, -hx)).
+ */
+export function manoeuvre(profile: VehicleProfile, start: AxlePose, legs: readonly ManoeuvreLeg[],
+  stepM = 0.05): AxlePose[] {
+  const radius = turningRadius(profile);
+  const poses: AxlePose[] = [start];
+  let pose = start;
+  for (const [steer, distanceM] of legs) {
+    const steps = Math.max(1, Math.ceil(Math.abs(distanceM) / stepM));
+    const from = pose;
+    const [hx, hz] = from.heading;
+    for (let s = 1; s <= steps; s += 1) {
+      const d = distanceM * s / steps;
+      if (steer === 'straight') {
+        pose = { rear: [from.rear[0] + hx * d, from.rear[1] + hz * d], heading: from.heading };
+      } else {
+        // Centre of the turn beside the rear axle; rotating by +a turns the heading to the right.
+        const side = steer === 'right' ? 1 : -1;
+        const [cx, cz] = [from.rear[0] - hz * radius * side, from.rear[1] + hx * radius * side];
+        const a = side * d / radius, cos = Math.cos(a), sin = Math.sin(a);
+        const rotate = ([x, z]: GroundPoint): GroundPoint => [x * cos - z * sin, x * sin + z * cos];
+        const [ox, oz] = rotate([from.rear[0] - cx, from.rear[1] - cz]);
+        pose = { rear: [cx + ox, cz + oz], heading: rotate(from.heading) };
+      }
+      poses.push(pose);
+    }
+  }
+  return poses;
+}
+
+/** The mirror-width footprint of a car whose rear axle is at `pose`. */
+export function footprintAtAxle(profile: VehicleProfile, { rear, heading }: AxlePose) {
+  const ahead = profile.frontWeightFraction * profile.wheelbaseM;
+  return footprintAt(profile, rear[0] + heading[0] * ahead, rear[1] + heading[1] * ahead,
+    Math.atan2(-heading[0], -heading[1]));
+}
+
+/**
+ * Sweeps the footprint through rear-axle `poses` (see `manoeuvre`) against every collider of the
+ * map except the ground and curbs; `firstHit` names the collider and the rear-axle point.
+ */
+export function kinematicPathIsClear(layout: MapLayout, profile: VehicleProfile,
+  poses: readonly AxlePose[]): { clear: boolean; firstHit: string | null } {
+  const colliders = blockingColliders(layout).map((box) => [box.id, colliderPolygon(box)] as const);
+  for (const pose of poses) {
+    const footprint = footprintAtAxle(profile, pose);
+    for (const [id, polygon] of colliders) {
+      if (polygonsOverlap(footprint, polygon)) {
+        return { clear: false,
+          firstHit: `${id} with the rear axle at (${pose.rear[0].toFixed(2)}, ${pose.rear[1].toFixed(2)})` };
+      }
+    }
+  }
+  return { clear: true, firstHit: null };
+}

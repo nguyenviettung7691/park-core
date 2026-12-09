@@ -67,6 +67,22 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
         [[13, -18.4], [13, -1], [-13, -1], [-13, 18.4]], turnBack), 5, 60),
       ambient(car('car-alley-ambient', [[-11, -2.3], [11, -2.3]], GARAGE_CAR_MPS, turnBack), 20, 40),
     ]),
+    // Traffic on the right: the +X car starts just ahead of the learner's spawn (never behind it,
+    // where it would wait on a parked learner) and edges out to the centre line past the parked
+    // row; the -X car keeps to its lane. Their starts are staggered so they never meet beside the
+    // row. Pedestrians cross at the zebra (x = 20) and mid-block (x = -14), walkers keep to the
+    // inner sidewalk, clear of the bikes.
+    'two-way': Object.freeze([
+      ambient(car('car-two-way-east',
+        [[-18, 1.5], [-16.5, 1.5], [-13.5, 0.2], [19.5, 0.2], [22.5, 1.5], [29.5, 1.5]],
+        ROADSIDE_CAR_MPS, turnBack), 2, 30),
+      ambient(car('car-two-way-west', [[29.5, -1.65], [-29.5, -1.65]], ROADSIDE_CAR_MPS, turnBack),
+        17, 30),
+      ambient(pedestrian('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], turnBack), 4, 40),
+      ambient(pedestrian('ped-two-way-zebra', [[20, 5.2], [20, -5.2]], turnBack), 12, 40),
+      ambient(pedestrian('ped-two-way-walk-north', [[24, 5.9], [-6, 5.9]], turnBack), 22, 60),
+      ambient(pedestrian('ped-two-way-walk-south', [[-26, -5.9], [4, -5.9]], turnBack), 50, 60),
+    ]),
   });
 
 export function scheduleForMode(

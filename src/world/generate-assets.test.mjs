@@ -10,7 +10,9 @@ import {
 } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
+import { environmentDimensions } from './environments.ts';
 import { alleyLayout } from './maps/alley.ts';
+import { twoWayLayout } from './maps/twoWay.ts';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -585,7 +587,7 @@ describe('candidate layout maps (issue #52)', () => {
     for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  const layouts = { alley: alleyLayout };
+  const layouts = { alley: alleyLayout, 'two-way': twoWayLayout };
   const triangleCount = (json) => json.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
     (part, primitive) => part + json.accessors[primitive.indices].count / 3, 0), 0);
   const childNames = (json, name) => {
@@ -606,7 +608,7 @@ describe('candidate layout maps (issue #52)', () => {
   };
 
   it('lists the candidate ids apart from the promoted ones', () => {
-    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['alley']);
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['alley', 'two-way']);
   });
 
   it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
@@ -614,7 +616,7 @@ describe('candidate layout maps (issue #52)', () => {
     expect(buildGlb(id)).toEqual(bytes);
     const json = readGlbBytes(bytes);
     expect(json.nodes[json.scenes[0].nodes[0]].name).toBe(`${id} asset`);
-    expect(json.nodes[json.scenes[0].nodes[0]].extras.dimensionsM).toEqual([40, 8, 40]);
+    expect(json.nodes[json.scenes[0].nodes[0]].extras.dimensionsM).toEqual(environmentDimensions[id]);
     const names = json.nodes.map((node) => node.name);
     for (const name of ['Ground', 'ParkingMarkings', 'WallsAndCurbs', 'PropTemplates', 'PedestrianTemplate']) {
       expect(names.filter((item) => item === name), name).toHaveLength(1);
@@ -663,24 +665,28 @@ describe('candidate layout maps (issue #52)', () => {
     }
   });
 
-  it('writes a candidate map only where --environment --out points, mirroring the repo layout', () => {
+  it.each(Object.keys(layouts))('writes the candidate %s only where --environment --out points, mirroring the repo layout', (id) => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-'));
     temporaryRoots.push(root);
-    const result = spawnSync(process.execPath, [generator, '--environment', 'alley', '--out', root],
+    const result = spawnSync(process.execPath, [generator, '--environment', id, '--out', root],
       { encoding: 'utf8' });
     expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(assetPath(root, 'alley'))).toEqual(Buffer.from(buildGlb('alley')));
-    for (const id of assetIds) expect(existsSync(assetPath(root, id)), id).toBe(false);
+    expect(readFileSync(assetPath(root, id))).toEqual(Buffer.from(buildGlb(id)));
+    for (const other of [...assetIds, ...Object.keys(layouts)].filter((name) => name !== id)) {
+      expect(existsSync(assetPath(root, other)), other).toBe(false);
+    }
   });
 
   it('keeps candidates out of the default generation and asset check', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-default-'));
     temporaryRoots.push(root);
     generate(root);
-    expect(existsSync(assetPath(root, 'alley'))).toBe(false);
     expect(checkAssets(projectRoot).map((report) => report.id)).toEqual(assetIds);
-    expect(() => checkAssets(projectRoot, ['alley'])).toThrow('Unknown asset: alley');
-    expect(existsSync(assetPath(projectRoot, 'alley'))).toBe(false);
+    for (const id of CANDIDATE_ENVIRONMENT_IDS) {
+      expect(existsSync(assetPath(root, id)), id).toBe(false);
+      expect(() => checkAssets(projectRoot, [id])).toThrow(`Unknown asset: ${id}`);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(false);
+    }
   });
 
   it('rejects an unknown --environment', () => {

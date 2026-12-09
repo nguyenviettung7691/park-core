@@ -19,11 +19,12 @@ describe('environment catalogue', () => {
     expect(environmentDimensions.garage).toEqual([30, 6, 30]);
     expect(environmentDimensions.roadside).toEqual([50, 3, 32]);
     expect(environmentDimensions.alley).toEqual([40, 8, 40]);
+    expect(environmentDimensions['two-way']).toEqual([60, 6, 30]);
   });
 
   it('lists promoted and menu-ordered ids', () => {
     expect(PROMOTED_ENVIRONMENT_IDS).toEqual(['roadside', 'garage']);
-    expect(ENVIRONMENT_IDS).toEqual(['garage', 'roadside', 'alley']);
+    expect(ENVIRONMENT_IDS).toEqual(['garage', 'roadside', 'alley', 'two-way']);
   });
 
   it('spawns free drive at the sandbox pose', () => {
