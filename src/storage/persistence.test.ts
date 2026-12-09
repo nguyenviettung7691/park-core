@@ -102,6 +102,16 @@ describe('versioned persistence', () => {
     expect(snapshot.recordStatus.progress).toBe('persistent');
   });
 
+  it('keeps the free-drive map when a stage success is recorded', () => {
+    const storage = memoryStorage();
+    const store = createPersistence(() => storage);
+    store.saveProgress({ ...initial, lastFreeDriveMap: 'park' });
+    store.recordConfirmedStageSuccess(1);
+    expect(createPersistence(() => storage).snapshot().progress).toEqual({
+      ...initial, completedStages: [1], lastFreeDriveMap: 'park',
+    });
+  });
+
   it('round-trips the chosen free-drive map', () => {
     const storage = memoryStorage();
     const progress: ProgressSaveV1 = { ...initial, lastFreeDriveMap: 'park' };

@@ -92,7 +92,10 @@ it('cards preview every stage and mark locked ones', () => {
 
 it('progress counts completed stages', () => {
   const { element } = mount({
-    progress: { version: 1, completedStages: [1, 2], lastVehicle: 'sedan', lastFreeDriveMap: 'garage' }, unlockedStageIds: [1, 2, 3],
+    progress: {
+      version: 1, completedStages: [1, 2], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
+    },
+    unlockedStageIds: [1, 2, 3],
   });
   expect(element.textContent).toContain(menuProgress(2));
 });

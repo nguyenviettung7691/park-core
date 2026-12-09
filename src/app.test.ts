@@ -910,7 +910,9 @@ it('loads the selected vehicle and Garage before creating a preview and releases
 
 it('free drive loads the chosen map, saves it, and lessons keep their own map', async () => {
   const f = fixture();
-  const persistence = appPersistence({});
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [1, 2], lastVehicle: 'sedan' }),
+  });
   const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
     _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
   const app = f.app({ loadSceneAssets, createPersistence: () => persistence.store });
@@ -925,10 +927,19 @@ it('free drive loads the chosen map, saves it, and lessons keep their own map', 
   await f.flush();
   expect(loadSceneAssets).toHaveBeenLastCalledWith('park', 'sedan', expect.any(AbortSignal), expect.any(Function));
   f.leaveRunning();
-  f.root.querySelector<HTMLButtonElement>('[data-stage-id="1"]')?.click();
+  f.root.querySelector<HTMLButtonElement>('[data-stage-id="3"]')?.click();
   f.root.querySelector<HTMLButtonElement>('#start-stage')?.click();
   await f.flush();
-  expect(loadSceneAssets.mock.calls.at(-1)?.[0]).not.toBe('park');
+  expect(loadSceneAssets).toHaveBeenLastCalledWith(
+    'roadside', 'sedan', expect.any(AbortSignal), expect.any(Function),
+  );
+  f.leaveRunning();
+  const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
+  vehicle.value = 'cuv';
+  vehicle.dispatchEvent(new Event('change'));
+  expect(persistence.saveProgress).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastVehicle: 'cuv', lastFreeDriveMap: 'park' }),
+  );
   app.dispose();
 });
 
