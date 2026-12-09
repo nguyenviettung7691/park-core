@@ -10,7 +10,8 @@ export interface LayoutSolid {
   readonly centerM: Vec3Data;
   readonly halfExtentsM: Vec3Data;
   readonly yawRad: number;
-  readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard';
+  readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard'
+    | 'bench';
 }
 
 /**

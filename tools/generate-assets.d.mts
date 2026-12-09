@@ -15,7 +15,7 @@ export interface BuildGlbOptions {
 }
 
 export function buildGlb(
-  assetId: 'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way', options?: BuildGlbOptions,
+  assetId: 'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way' | 'park', options?: BuildGlbOptions,
 ): Uint8Array;
 
 export function writeAssets(

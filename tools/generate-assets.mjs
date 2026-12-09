@@ -3,6 +3,7 @@ import { authorVehicle } from './asset-designs/vehicles.mjs';
 import { authorEnvironment } from './asset-designs/environments.mjs';
 import { authorAlley } from './asset-designs/alley.mjs';
 import { authorTwoWay } from './asset-designs/twoWay.mjs';
+import { authorPark } from './asset-designs/park.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,7 @@ import { profiles } from '../src/vehicle/profiles.ts';
 import { deriveVehicleAssetContract, MIRROR_HOUSING } from '../src/vehicle/asset-contract.ts';
 import { alleyLayout } from '../src/world/maps/alley.ts';
 import { twoWayLayout } from '../src/world/maps/twoWay.ts';
+import { parkLayout } from '../src/world/maps/park.ts';
 
 /**
  * Exterior lit-lamp nodes (issue #11) were approved by the developer (delegated approval,
@@ -58,12 +60,13 @@ function authoringProfile(id, { lamps, driverSeat, shifter }) {
  * default generation and `assets:check` cover promoted ids only, and no candidate is ever written
  * into this repository.
  */
-export const CANDIDATE_ENVIRONMENT_IDS = ['alley', 'two-way'];
+export const CANDIDATE_ENVIRONMENT_IDS = ['alley', 'two-way', 'park'];
 
 /** Layout maps' art: each author draws its map from the same layout the runtime collides. */
 const layoutAuthors = {
   alley: (writer, options) => authorAlley(writer, alleyLayout, options),
   'two-way': (writer, options) => authorTwoWay(writer, twoWayLayout, options),
+  park: (writer, options) => authorPark(writer, parkLayout, options),
 };
 
 const vehicleNames = new Set(['sedan', 'cuv']);
@@ -204,7 +207,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
 }
 
 /**
- * @param {'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way'} assetId
+ * @param {'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way' | 'park'} assetId
  * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options]
  *   lamps: author the exterior lit-lamp nodes; driverSeat: author the movable DriverSeat node;
  *   shifter: author the gated-shifter cockpit parts (vehicles only); pedestrians: add the hidden

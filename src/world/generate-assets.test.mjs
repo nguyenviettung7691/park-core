@@ -13,6 +13,7 @@ import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { alleyLayout } from './maps/alley.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
+import { parkLayout } from './maps/park.ts';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -587,7 +588,9 @@ describe('candidate layout maps (issue #52)', () => {
     for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  const layouts = { alley: alleyLayout, 'two-way': twoWayLayout };
+  /** The explicit canopy allowance for `tree-trunk` art (issue #52 park). */
+  const CANOPY_BASE_M = 2.2, CANOPY_RADIUS_M = 2.6;
+  const layouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout };
   const triangleCount = (json) => json.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
     (part, primitive) => part + json.accessors[primitive.indices].count / 3, 0), 0);
   const childNames = (json, name) => {
@@ -608,7 +611,7 @@ describe('candidate layout maps (issue #52)', () => {
   };
 
   it('lists the candidate ids apart from the promoted ones', () => {
-    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['alley', 'two-way']);
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['alley', 'two-way', 'park']);
   });
 
   it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
@@ -650,8 +653,15 @@ describe('candidate layout maps (issue #52)', () => {
       };
       const within = (solid, point, slack) => local(solid, point)
         .every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + slack);
+      // Tree canopies may overhang their trunk, but only above head height of any car (2.2 m),
+      // within CANOPY_RADIUS_M of the trunk's axis and under the map's height.
+      const [, mapHeightM] = environmentDimensions[id];
+      const inCanopy = (solid, point) => art === 'tree-trunk' && point[1] >= CANOPY_BASE_M
+        && point[1] <= mapHeightM && Math.hypot(point[0] - solid.centerM[0], point[2] - solid.centerM[2])
+          <= CANOPY_RADIUS_M;
       for (const point of points) {
-        expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4)), `${name} vertex ${point}`).toBe(true);
+        expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)),
+          `${name} vertex ${point}`).toBe(true);
       }
       for (const solid of solids) {
         // Every top corner of the box is drawn, so the art matches the collider's outline.

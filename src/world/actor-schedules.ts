@@ -87,6 +87,13 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       ambient(pedestrian('ped-two-way-walk-north', [[24, 5.9], [-6, 5.9]], turnBack), 22, 60),
       ambient(pedestrian('ped-two-way-walk-south', [[-26, -5.9], [4, -5.9]], turnBack), 50, 60),
     ]),
+    // Traffic on the right: one slow car heading -X on the far half of the road (z = -1.25),
+    // entering at the east edge so it never waits behind the learner at the spawn; a walker
+    // on the footpath (x = 6) entering through the north hedge gap and crossing the road.
+    park: Object.freeze([
+      ambient(car('car-park-ambient', [[29.5, -1.25], [-29.5, -1.25]], GARAGE_CAR_MPS, turnBack), 6, 40),
+      ambient(pedestrian('ped-park-footpath', [[6, 19.2], [6, -19.2]], turnBack), 3, 45),
+    ]),
   });
 
 export function scheduleForMode(

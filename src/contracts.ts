@@ -5,7 +5,7 @@ import type { vi } from './messages';
 export type { ShiftMove, ShifterState };
 
 export type VehicleId = 'sedan' | 'cuv';
-export type EnvironmentId = 'roadside' | 'garage' | 'alley' | 'two-way';
+export type EnvironmentId = 'roadside' | 'garage' | 'alley' | 'two-way' | 'park';
 export type StageId = 1 | 2 | 3 | 4 | 5;
 export type Gear = 'P' | 'R' | 'N' | 'D';
 export type CameraMode = 'driver' | 'chase';

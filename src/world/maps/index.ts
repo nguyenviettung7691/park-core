@@ -1,6 +1,7 @@
 import type { EnvironmentId } from '../../contracts';
 import { alleyLayout } from './alley';
 import type { MapLayout } from './layout';
+import { parkLayout } from './park';
 import { twoWayLayout } from './twoWay';
 
 // Runtime only (tools never import this module): layout maps register here as Tasks 3-5 land.
@@ -8,4 +9,5 @@ import { twoWayLayout } from './twoWay';
 export const mapLayouts: Readonly<Partial<Record<EnvironmentId, MapLayout>>> = {
   alley: alleyLayout,
   'two-way': twoWayLayout,
+  park: parkLayout,
 };

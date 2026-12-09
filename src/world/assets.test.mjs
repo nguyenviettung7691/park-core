@@ -8,7 +8,8 @@ import { AssetLoadError, loadSceneAssets } from './assets.ts';
 import { collidersForEnvironment, prototypeYard } from './colliders.ts';
 import { alleyLayout } from './maps/alley.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
-import { PROP_SPECS } from './props.ts';
+import { parkLayout } from './maps/park.ts';
+import { PROP_SPECS, templatesFor } from './props.ts';
 import { createParkedVehicle } from '../render/parked-vehicle.ts';
 
 const assetBytes = {
@@ -497,23 +498,28 @@ describe('phase 5 scene asset loading', () => {
     garage.dispose();
   });
 
-  const candidateLayouts = { alley: alleyLayout, 'two-way': twoWayLayout };
+  const candidateLayouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout };
 
   it.each(Object.keys(candidateLayouts))('loads the candidate %s with its prop templates hidden', async (id) => {
     testLayouts[id] = candidateLayouts[id];
     mockedFetch({ ...assetBytes, [`/assets/environments/${id}.glb`]: buildGlb(id) });
     const scene = await loadSceneAssets(id, 'sedan', new AbortController().signal);
     expect(scene.environment.getObjectByName('PropTemplates').visible).toBe(false);
-    expect(scene.environment.getObjectByName('MotorbikeTemplate')).toBeInstanceOf(Mesh);
-    expect(scene.environment.getObjectByName('MotorbikeTemplate').visible).toBe(false);
+    const templates = templatesFor(candidateLayouts[id].props);
+    expect(templates.length).toBeGreaterThan(0);
+    for (const name of templates) {
+      expect(scene.environment.getObjectByName(name), name).toBeInstanceOf(Mesh);
+      expect(scene.environment.getObjectByName(name).visible, name).toBe(false);
+    }
     expect(scene.environment.getObjectByName('PedestrianTemplate').visible).toBe(false);
     scene.dispose();
   });
 
-  it.each(Object.keys(candidateLayouts))('rejects a %s GLB lacking a template its layout places', async (id) => {
+  it.each(Object.keys(candidateLayouts).flatMap((id) => templatesFor(candidateLayouts[id].props)
+    .map((name) => [id, name])))('rejects a %s GLB lacking its %s', async (id, name) => {
     testLayouts[id] = candidateLayouts[id];
     const bytes = rewriteJson(buildGlb(id), (json) => {
-      json.nodes.find((node) => node.name === 'MotorbikeTemplate').name = 'Unused';
+      json.nodes.find((node) => node.name === name).name = 'Unused';
     });
     mockedFetch({ ...assetBytes, [`/assets/environments/${id}.glb`]: bytes });
     await expect(loadSceneAssets(id, 'sedan', new AbortController().signal))
