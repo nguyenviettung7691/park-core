@@ -35,7 +35,8 @@ export const prototypeYard: readonly ColliderBox[] = Object.freeze([
   { id: 'barrier', kind: 'obstacle', centerM: [0, 0.5, -10], halfExtentsM: [4, 0.5, 0.05], yawRad: 0 },
 ] satisfies ColliderBox[]);
 
-const environmentColliders: Readonly<Record<EnvironmentId, readonly ColliderBox[]>> = {
+// Hand-authored colliders for the maps without a layout (garage, roadside).
+const environmentColliders: Readonly<Partial<Record<EnvironmentId, readonly ColliderBox[]>>> = {
   garage: Object.freeze([
     { id: 'garage-ground', kind: 'ground', centerM: [0, -0.125, 0],
       halfExtentsM: [15, 0.125, 15], yawRad: 0 },
@@ -84,7 +85,11 @@ const layoutColliderCache = new Map<EnvironmentId, readonly ColliderBox[]>();
 
 export function collidersForEnvironment(id: EnvironmentId): readonly ColliderBox[] {
   const layout = mapLayouts[id];
-  if (!layout) return environmentColliders[id];
+  if (!layout) {
+    const boxes = environmentColliders[id];
+    if (!boxes) throw new Error(`No colliders for environment: ${id}`);
+    return boxes;
+  }
   let boxes = layoutColliderCache.get(id);
   if (!boxes) {
     boxes = layoutColliders(layout);

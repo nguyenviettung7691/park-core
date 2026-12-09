@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import { AssetLoadError, loadSceneAssets } from './assets.ts';
 import { collidersForEnvironment, prototypeYard } from './colliders.ts';
+import { alleyLayout } from './maps/alley.ts';
 
 const assetBytes = {
   '/assets/vehicles/sedan.glb': buildGlb('sedan'),
@@ -473,6 +474,27 @@ describe('phase 5 scene asset loading', () => {
     expect(garage.environment.getObjectByName('MotorbikeTemplate')).toBeInstanceOf(Mesh);
     expect(garage.environment.getObjectByName('PropTemplates').visible).toBe(false);
     garage.dispose();
+  });
+
+  it('loads the candidate alley with its prop templates hidden', async () => {
+    testLayouts.alley = alleyLayout;
+    mockedFetch({ ...assetBytes, '/assets/environments/alley.glb': buildGlb('alley') });
+    const alley = await loadSceneAssets('alley', 'sedan', new AbortController().signal);
+    expect(alley.environment.getObjectByName('PropTemplates').visible).toBe(false);
+    expect(alley.environment.getObjectByName('MotorbikeTemplate')).toBeInstanceOf(Mesh);
+    expect(alley.environment.getObjectByName('MotorbikeTemplate').visible).toBe(false);
+    expect(alley.environment.getObjectByName('PedestrianTemplate').visible).toBe(false);
+    alley.dispose();
+  });
+
+  it('rejects an alley GLB lacking a template its layout places', async () => {
+    testLayouts.alley = alleyLayout;
+    const bytes = rewriteJson(buildGlb('alley'), (json) => {
+      json.nodes.find((node) => node.name === 'MotorbikeTemplate').name = 'Unused';
+    });
+    mockedFetch({ ...assetBytes, '/assets/environments/alley.glb': bytes });
+    await expect(loadSceneAssets('alley', 'sedan', new AbortController().signal))
+      .rejects.toMatchObject({ resource: 'environment', reason: 'invalid-contract' });
   });
 
   it('reports an indeterminate transfer when content length is unavailable', async () => {

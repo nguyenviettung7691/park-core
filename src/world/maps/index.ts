@@ -1,6 +1,9 @@
 import type { EnvironmentId } from '../../contracts';
+import { alleyLayout } from './alley';
 import type { MapLayout } from './layout';
 
 // Runtime only (tools never import this module): layout maps register here as Tasks 3-5 land.
 // Garage and roadside keep their hand-authored colliders and have no layout.
-export const mapLayouts: Readonly<Partial<Record<EnvironmentId, MapLayout>>> = {};
+export const mapLayouts: Readonly<Partial<Record<EnvironmentId, MapLayout>>> = {
+  alley: alleyLayout,
+};

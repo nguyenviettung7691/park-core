@@ -5,9 +5,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
-import { DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb } from '../../tools/generate-assets.mjs';
+import {
+  CANDIDATE_ENVIRONMENT_IDS, DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb,
+} from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
-import { PROP_SPECS } from './props.ts';
+import { PROP_SPECS, templatesFor } from './props.ts';
+import { alleyLayout } from './maps/alley.ts';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -574,5 +577,117 @@ describe('prop template designs', () => {
     }
     // Handlebars and lamp rise at the front; the seat behind them stays lower.
     expect(Math.max(...front)).toBeGreaterThan(Math.max(...back));
+  });
+});
+
+describe('candidate layout maps (issue #52)', () => {
+  afterEach(() => {
+    for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  const layouts = { alley: alleyLayout };
+  const triangleCount = (json) => json.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
+    (part, primitive) => part + json.accessors[primitive.indices].count / 3, 0), 0);
+  const childNames = (json, name) => {
+    const node = json.nodes.find((item) => item.name === name);
+    return (node?.children ?? []).map((index) => json.nodes[index].name);
+  };
+  /** World-space positions of one mesh node (translations only; the generator never rotates them). */
+  const meshPositions = (json, bytes, name) => {
+    const index = json.nodes.findIndex((node) => node.name === name);
+    const node = json.nodes[index];
+    const accessor = json.accessors[json.meshes[node.mesh].primitives[0].attributes.POSITION];
+    const view = json.bufferViews[accessor.bufferView];
+    const buffer = Buffer.from(bytes);
+    const binaryStart = 20 + buffer.readUInt32LE(12) + 8;
+    const offset = node.translation ?? [0, 0, 0];
+    return Array.from({ length: accessor.count }, (_, i) => [0, 1, 2].map((axis) =>
+      buffer.readFloatLE(binaryStart + view.byteOffset + (i * 3 + axis) * 4) + offset[axis]));
+  };
+
+  it('lists the candidate ids apart from the promoted ones', () => {
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['alley']);
+  });
+
+  it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
+    const bytes = buildGlb(id);
+    expect(buildGlb(id)).toEqual(bytes);
+    const json = readGlbBytes(bytes);
+    expect(json.nodes[json.scenes[0].nodes[0]].name).toBe(`${id} asset`);
+    expect(json.nodes[json.scenes[0].nodes[0]].extras.dimensionsM).toEqual([40, 8, 40]);
+    const names = json.nodes.map((node) => node.name);
+    for (const name of ['Ground', 'ParkingMarkings', 'WallsAndCurbs', 'PropTemplates', 'PedestrianTemplate']) {
+      expect(names.filter((item) => item === name), name).toHaveLength(1);
+    }
+    expect(childNames(json, 'WallsAndCurbs')).toContain('PropTemplates');
+    expect(childNames(json, 'PropTemplates')).toEqual([...templatesFor(layouts[id].props)]);
+    expect(childNames(json, 'ParkingMarkings').length).toBeGreaterThan(0);
+    expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
+    expect(json.asset.extras.license).toBe('CC-BY-NC-4.0');
+    expect(triangleCount(json)).toBeLessThanOrEqual(30_000);
+    const largestVehicle = Math.max(buildGlb('sedan').length, buildGlb('cuv').length);
+    expect(bytes.length + largestVehicle).toBeLessThanOrEqual(5_000_000);
+  });
+
+  it.each(Object.keys(layouts))('draws each %s art class as one mesh at exactly its solids', (id) => {
+    const bytes = buildGlb(id);
+    const json = readGlbBytes(bytes);
+    const byArt = Map.groupBy(layouts[id].solids, (solid) => solid.art);
+    // One merged mesh per art class, all under WallsAndCurbs: few draw calls for the static art.
+    const solidMeshes = childNames(json, 'WallsAndCurbs').filter((name) => name.endsWith('Solids'));
+    expect(solidMeshes.sort()).toEqual([...byArt.keys()]
+      .map((art) => `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`)
+      .sort());
+    for (const [art, solids] of byArt) {
+      const name = `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
+      const points = meshPositions(json, bytes, name);
+      const local = (solid, [x, y, z]) => {
+        const [dx, dz] = [x - solid.centerM[0], z - solid.centerM[2]];
+        const cos = Math.cos(solid.yawRad), sin = Math.sin(solid.yawRad);
+        return [dx * cos - dz * sin, y - solid.centerM[1], dx * sin + dz * cos];
+      };
+      const within = (solid, point, slack) => local(solid, point)
+        .every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + slack);
+      for (const point of points) {
+        expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4)), `${name} vertex ${point}`).toBe(true);
+      }
+      for (const solid of solids) {
+        // Every top corner of the box is drawn, so the art matches the collider's outline.
+        for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const corner = [sx * solid.halfExtentsM[0], solid.halfExtentsM[1], sz * solid.halfExtentsM[2]];
+          expect(points.some((point) => local(solid, point)
+            .every((value, axis) => Math.abs(value - corner[axis]) <= 1e-3)), `${solid.id} corner ${corner}`)
+            .toBe(true);
+        }
+      }
+    }
+  });
+
+  it('writes a candidate map only where --environment --out points, mirroring the repo layout', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', 'alley', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(assetPath(root, 'alley'))).toEqual(Buffer.from(buildGlb('alley')));
+    for (const id of assetIds) expect(existsSync(assetPath(root, id)), id).toBe(false);
+  });
+
+  it('keeps candidates out of the default generation and asset check', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-default-'));
+    temporaryRoots.push(root);
+    generate(root);
+    expect(existsSync(assetPath(root, 'alley'))).toBe(false);
+    expect(checkAssets(projectRoot).map((report) => report.id)).toEqual(assetIds);
+    expect(() => checkAssets(projectRoot, ['alley'])).toThrow('Unknown asset: alley');
+    expect(existsSync(assetPath(projectRoot, 'alley'))).toBe(false);
+  });
+
+  it('rejects an unknown --environment', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-unknown-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', 'mall', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status).not.toBe(0);
   });
 });

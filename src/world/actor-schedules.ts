@@ -60,6 +60,13 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       ambient(car('car-roadside-b', [[2.1, -18.5], [2.1, 18.5]], ROADSIDE_CAR_MPS,
         turnBack), 18, 20),
     ]),
+    // A resident walking the whole Z (lane C, cross lane, lane A) beside the bike-free outer
+    // walls, and a car crawling along the cross lane on its south half so the two can pass.
+    alley: Object.freeze([
+      ambient(pedestrian('ped-alley-ambient',
+        [[13, -18.4], [13, -1], [-13, -1], [-13, 18.4]], turnBack), 5, 60),
+      ambient(car('car-alley-ambient', [[-11, -2.3], [11, -2.3]], GARAGE_CAR_MPS, turnBack), 20, 40),
+    ]),
   });
 
 export function scheduleForMode(
