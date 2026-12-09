@@ -10,6 +10,7 @@ import type {
   AttemptSummary,
   BodyPose,
   CameraMode,
+  EnvironmentId,
   ControllerCalibration,
   CompletedAttemptRecord,
   InputAction,
@@ -162,6 +163,7 @@ export interface ScreenContext {
   /** Lesson shown in the menu spotlight when it differs from the selection (a locked lesson). */
   readonly previewStageId?: StageId | null;
   readonly selectedVehicleId: VehicleId;
+  readonly selectedFreeDriveMap: EnvironmentId;
   readonly unlockedStageIds: readonly StageId[];
   readonly recordStatus: Readonly<Record<PersistenceRecord, RecordStatus>>;
   readonly resetRequested: PersistenceRecord | null;
@@ -205,7 +207,8 @@ export type ScreenAction =
   | { readonly type: 'open-preview' }
   | { readonly type: 'close-preview' }
   | { readonly type: 'reset-preview' }
-  | { readonly type: 'select-vehicle'; readonly vehicleId: VehicleId };
+  | { readonly type: 'select-vehicle'; readonly vehicleId: VehicleId }
+  | { readonly type: 'select-free-drive-map'; readonly environmentId: EnvironmentId };
 
 export type PreviewPhase = 'closed' | 'running' | 'paused';
 export type PreviewPauseReason = 'user' | 'focus' | 'controller' | 'contact';

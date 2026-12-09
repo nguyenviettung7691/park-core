@@ -10,7 +10,7 @@ afterEach(() => document.body.replaceChildren());
 const context: ScreenContext = {
   onboarding: { dismissed: true, status: 'persistent' },
   onboardingResetRequested: false,
-  progress: { version: 1, completedStages: [], lastVehicle: 'sedan' },
+  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage' },
   settings: {
     version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
     cameraMode: 'driver', overhead: false, trajectory: false,
@@ -20,6 +20,7 @@ const context: ScreenContext = {
   },
   selectedStageId: 1,
   selectedVehicleId: 'sedan',
+  selectedFreeDriveMap: 'garage',
   previewStageId: null,
   unlockedStageIds: [1],
   recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
@@ -91,7 +92,7 @@ it('cards preview every stage and mark locked ones', () => {
 
 it('progress counts completed stages', () => {
   const { element } = mount({
-    progress: { version: 1, completedStages: [1, 2], lastVehicle: 'sedan' }, unlockedStageIds: [1, 2, 3],
+    progress: { version: 1, completedStages: [1, 2], lastVehicle: 'sedan', lastFreeDriveMap: 'garage' }, unlockedStageIds: [1, 2, 3],
   });
   expect(element.textContent).toContain(menuProgress(2));
 });
@@ -120,6 +121,21 @@ it('setup keeps the existing controls', () => {
   expect(element.querySelector('#input-device')).not.toBeNull();
   expect(element.querySelector('[data-controller-profile]')).not.toBeNull();
   expect(element.querySelector('#calibrate-device')).not.toBeNull();
+});
+
+it('free-drive map picker lists every map in order and emits the choice', () => {
+  const { element, action } = mount({ selectedFreeDriveMap: 'park' });
+  const select = element.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+    ['garage', 'Hầm gửi xe B1'], ['roadside', 'Đỗ xe ven đường'], ['alley', 'Ngõ hẹp'],
+    ['two-way', 'Đường hai chiều'], ['park', 'Công viên – đường quê'],
+  ]);
+  expect(select.value).toBe('park');
+  const label = [...element.querySelectorAll('label')].find((node) => node.htmlFor === 'free-drive-map');
+  expect(label?.textContent).toBe('Bản đồ lái tự do');
+  select.value = 'alley';
+  select.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'alley' });
 });
 
 it('footer notes stay', () => {

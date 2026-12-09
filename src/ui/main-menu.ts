@@ -1,5 +1,6 @@
 import type { StageId } from '../contracts';
 import { menuProgress, vi } from '../messages';
+import { ENVIRONMENT_IDS, isEnvironmentId } from '../world/environments';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
 import { renderControlsFor } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
@@ -185,6 +186,23 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   select.addEventListener('change', () => {
     if (select.value !== 'sedan' && select.value !== 'cuv') throw new RangeError('Invalid vehicle selection');
     onAction({ type: 'select-vehicle', vehicleId: select.value });
+  }, { signal });
+  const mapLabel = el('label', '', setup, vi.freeDriveMapLabel);
+  mapLabel.htmlFor = 'free-drive-map';
+  const mapSelect = el('select', '', setup);
+  mapSelect.id = 'free-drive-map';
+  const mapNames = {
+    garage: vi.mapGarage, roadside: vi.mapRoadside, alley: vi.mapAlley,
+    'two-way': vi.mapTwoWay, park: vi.mapPark,
+  } as const;
+  for (const id of ENVIRONMENT_IDS) {
+    const option = el('option', '', mapSelect, mapNames[id]);
+    option.value = id;
+  }
+  mapSelect.value = context.selectedFreeDriveMap;
+  mapSelect.addEventListener('change', () => {
+    if (!isEnvironmentId(mapSelect.value)) throw new RangeError('Invalid map selection');
+    onAction({ type: 'select-free-drive-map', environmentId: mapSelect.value });
   }, { signal });
   deps.inputControls(setup);
   const details = el('details', 'full-controls', setup);

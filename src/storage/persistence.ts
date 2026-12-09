@@ -1,10 +1,11 @@
 import type {
-  ControllerCalibration, ProgressSaveV1, StageId, VehicleId,
+  ControllerCalibration, EnvironmentId, ProgressSaveV1, StageId, VehicleId,
 } from '../contracts';
 import { validateCalibration } from '../input/calibration';
 import {
   createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES, parseGraphicsSettings,
 } from '../views/graphics-settings';
+import { isEnvironmentId } from '../world/environments';
 import { parseSavedMirrorAdjustments } from '../views/mirror-adjust';
 import { parseSavedSeatPositions } from '../views/seat-position';
 import type {
@@ -19,7 +20,7 @@ const KEYS: Readonly<Record<PersistenceRecord, string>> = {
   calibration: 'park-core.calibration.v1',
 };
 const DEFAULT_PROGRESS: ProgressSaveV1 = {
-  version: 1, completedStages: [], lastVehicle: 'sedan',
+  version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
 };
 const DEFAULT_SETTINGS: SettingsSaveV1 = {
   version: 1,
@@ -69,6 +70,7 @@ function validateProgress(value: unknown): ProgressSaveV1 | null {
     version: 1,
     completedStages: [...value.completedStages],
     lastVehicle: value.lastVehicle,
+    lastFreeDriveMap: isEnvironmentId(value.lastFreeDriveMap) ? value.lastFreeDriveMap : 'garage',
   };
 }
 

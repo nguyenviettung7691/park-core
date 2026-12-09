@@ -264,6 +264,8 @@ export interface ProgressSaveV1 {
   readonly version: 1;
   readonly completedStages: readonly StageId[];
   readonly lastVehicle: VehicleId;
+  /** Added after v1 shipped; older saves lack it and read as 'garage'. */
+  readonly lastFreeDriveMap: EnvironmentId;
 }
 
 export interface PedalBinding {
