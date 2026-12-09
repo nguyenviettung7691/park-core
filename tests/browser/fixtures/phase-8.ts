@@ -4,7 +4,9 @@ import {
   PerspectiveCamera, PlaneGeometry, Raycaster, Scene,
   Vector3, WebGLRenderer, type Object3D, type WebGLRenderTarget,
 } from 'three';
-import type { ScenarioDefinition, SpawnPose, StageId, VehicleProfile } from '../../../src/contracts';
+import type {
+  EnvironmentId, ScenarioDefinition, SpawnPose, StageId, Vec3Data, VehicleProfile,
+} from '../../../src/contracts';
 import { scenarios } from '../../../src/lessons/scenarios';
 import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
@@ -18,6 +20,7 @@ import { engagedGear, type ShifterState } from '../../../src/vehicle/shifter';
 import { TYRE_HALF_WIDTH_M } from '../../../src/vehicle/tyre-edges';
 import { createViews } from '../../../src/views/cameras';
 import { loadSceneAssets } from '../../../src/world/assets';
+import { environmentDimensions, isEnvironmentId } from '../../../src/world/environments';
 import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
 } from '../../../src/world/actors';
@@ -29,7 +32,7 @@ import {
 } from '../../../src/world/colliders';
 
 export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
-  'driver-left' | 'driver-right' | 'overhead' | 'environment' | 'props' | 'alignment' |
+  'driver-left' | 'driver-right' | 'overhead' | 'environment' | 'overview' | 'props' | 'alignment' |
   'mirror-rear' | 'mirror-left' | 'mirror-right' | 'steering' | 'chase' | 'stop-closeup' |
   'lamps-rear' | 'lamps-front' | 'curb-closeup' | 'console';
 /** Exterior lamp states for review: telemetry-driven except all-lit, which shows every lit node. */
@@ -79,9 +82,42 @@ declare global {
       report(): CaptureReport;
       /** Driver camera at a seat offset and look pose; returns the eye and that frame's main pass. */
       setDriverPose(pose: DriverPose): { eyeLocalM: number[]; main: Pass };
+      /** Renders the gameplay view (driver at its current look, or chase) and returns its main pass. */
+      measureMain(mode: 'driver' | 'chase'): Pass;
     };
   }
 }
+
+/** A fixed camera: eye position and look-at point (world metres). */
+interface Viewpoint { readonly from: Vec3Data; readonly at: Vec3Data }
+/**
+ * Per-environment review framing. `environment` on the lesson maps is an offset from the lesson
+ * target (or the origin); on the free-drive-only maps it is a fixed viewpoint. `overview` is a high
+ * three-quarter view of the whole map; `wholeMapOverhead` frames the whole map from 25 m above.
+ */
+const reviewViews: Readonly<Record<EnvironmentId, {
+  readonly background: string;
+  readonly environment: { readonly offset: Vec3Data } | Viewpoint;
+  readonly props: Viewpoint;
+  readonly overview: Viewpoint;
+  readonly wholeMapOverhead: boolean;
+}>> = {
+  garage: { background: '#211e25', environment: { offset: [15, 14, 17] },
+    props: { from: [-5.8, 2.4, -4.8], at: [-9, 1.4, -8] },
+    overview: { from: [22, 26, 28], at: [0, 0, 0] }, wholeMapOverhead: false },
+  roadside: { background: '#b7b3af', environment: { offset: [-12, 14, 17] },
+    props: { from: [3.8, 2.4, 4], at: [7, 0.6, 0] },
+    overview: { from: [-30, 30, 36], at: [0, 0, 0] }, wholeMapOverhead: false },
+  alley: { background: '#b7c4cf', environment: { from: [-8, 21, 5], at: [-12, 0, -2.5] },
+    props: { from: [-11.6, 3, 3.5], at: [-10.8, 0.4, 12] },
+    overview: { from: [10, 56, 30], at: [0, 0, -1] }, wholeMapOverhead: true },
+  'two-way': { background: '#b7c4cf', environment: { from: [-17, 6, -5], at: [-2, 0.5, 2] },
+    props: { from: [-9.5, 2.2, -0.5], at: [-4.4, 0.5, 4.4] },
+    overview: { from: [34, 36, -36], at: [0, 0, 0] }, wholeMapOverhead: true },
+  park: { background: '#b7c4cf', environment: { from: [-6, 14, -20], at: [6, 0, 1] },
+    props: { from: [-25, 2.4, -2.5], at: [-17, 0.3, 3] },
+    overview: { from: [36, 40, -44], at: [0, 0, 0] }, wholeMapOverhead: true },
+};
 
 /** Spawn square to the target with the leading tyres at first-touch distance from the stop's near face. */
 function stopTouchSpawn(scenario: ScenarioDefinition, profile: VehicleProfile): SpawnPose {
@@ -107,7 +143,8 @@ async function setup() {
   if (quality !== 'high' && quality !== 'low') throw new Error('Invalid capture quality');
   if (![50, 60, 80].includes(fov)) throw new Error('Invalid capture FOV');
   if (vehicle !== 'sedan' && vehicle !== 'cuv') throw new Error('Invalid capture vehicle');
-  if (environment !== 'garage' && environment !== 'roadside') throw new Error('Invalid capture environment');
+  if (!isEnvironmentId(environment)) throw new Error('Invalid capture environment');
+  const framing = reviewViews[environment];
   const stage = params.has('stage') ? Number(params.get('stage')) : null;
   if (stage !== null && ![1, 2, 3, 4, 5].includes(stage)) throw new Error('Invalid capture stage');
   const atStop = params.get('pose') === 'stop-touch';
@@ -324,6 +361,13 @@ async function setup() {
   const consoleCamera = new PerspectiveCamera(55, width / height, 0.02, 50);
   consoleCamera.layers.enable(1);
   const overhead = new OrthographicCamera(-5.4 * width / height, 5.4 * width / height, 5.4, -5.4, 0.1, 100);
+  // Whole map, 1 m margin: the half-height fits the map's Z or (at this aspect) its X.
+  const [mapX, , mapZ] = environmentDimensions[environment];
+  const mapHalf = Math.max(mapZ / 2, mapX / 2 * height / width) + 1;
+  const mapOverhead = new OrthographicCamera(-mapHalf * width / height, mapHalf * width / height,
+    mapHalf, -mapHalf, 0.1, 100);
+  mapOverhead.position.set(0, 25, 0.01);
+  mapOverhead.lookAt(0, 0, 0);
   let time = 150;
   window.phase8Capture = {
     ready: true,
@@ -339,7 +383,7 @@ async function setup() {
       if (lesson) lesson.group.visible = true;
       studioFloor.visible = false;
       alignment.visible = false;
-      content.scene.background = new Color(environment === 'roadside' ? '#b7b3af' : '#211e25');
+      content.scene.background = new Color(framing.background);
       passes = [];
       mirrorIndex = 0;
       recording = true;
@@ -349,6 +393,17 @@ async function setup() {
       const main = passes.find((pass) => pass.name === 'main');
       if (!main) throw new Error('Driver pose rendered no main pass');
       return { eyeLocalM: [...views.driverEyeLocal()], main };
+    },
+    measureMain(mode) {
+      views.setCamera(mode);
+      passes = [];
+      mirrorIndex = 0;
+      recording = true;
+      views.render(frame, time += 100);
+      recording = false;
+      const main = passes.find((pass) => pass.name === 'main');
+      if (!main) throw new Error(`${mode} view rendered no main pass`);
+      return main;
     },
     setLamps(state) {
       const base = current.telemetry;
@@ -447,7 +502,7 @@ async function setup() {
       alignment.visible = shot === 'alignment';
       alignment.position.copy(assets.vehicle.position);
       alignment.quaternion.copy(assets.vehicle.quaternion);
-      content.scene.background = new Color(studio ? '#b8b0a5' : environment === 'roadside' ? '#b7b3af' : '#211e25');
+      content.scene.background = new Color(studio ? '#b8b0a5' : framing.background);
       if (shot.startsWith('mirror-')) {
         views.render(frame, time += 100);
         showMirror(shot.slice(7) as MirrorId);
@@ -479,6 +534,10 @@ async function setup() {
         return;
       }
       const origin = assets.vehicle.position;
+      if (shot === 'overhead' && framing.wholeMapOverhead) {
+        renderer.render(content.scene, mapOverhead);
+        return;
+      }
       if (shot === 'overhead') {
         overhead.position.copy(origin).add(new Vector3(0, 25, 0.01));
         overhead.lookAt(origin);
@@ -515,12 +574,14 @@ async function setup() {
         const wheel = new Vector3(...current.wheelPoses[1].positionM);
         camera.position.set(4.05 + 0.9, 0.45, wheel.z - 1.9);
         camera.lookAt(new Vector3(4.05 - 0.05, 0.12, wheel.z + 0.2));
-      } else if (shot === 'props') {
-        camera.position.set(environment === 'garage' ? -5.8 : 3.8, 2.4, environment === 'garage' ? -4.8 : 4);
-        camera.lookAt(environment === 'garage' ? new Vector3(-9, 1.4, -8) : new Vector3(7, 0.6, 0));
+      } else if (shot === 'props' || shot === 'overview' || !('offset' in framing.environment)) {
+        const view = shot === 'props' ? framing.props : shot === 'overview' ? framing.overview
+          : framing.environment as Viewpoint;
+        camera.position.set(...view.from);
+        camera.lookAt(new Vector3(...view.at));
       } else {
         const target = scenario ? new Vector3(...scenario.target.region.centerM) : new Vector3(0, 0, 0);
-        camera.position.copy(target).add(new Vector3(environment === 'garage' ? 15 : -12, 14, 17));
+        camera.position.copy(target).add(new Vector3(...framing.environment.offset));
         camera.lookAt(target);
       }
       renderer.render(content.scene, camera);

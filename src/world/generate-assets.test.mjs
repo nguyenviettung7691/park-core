@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
+import { checkAssets, reviewAssets, reviewEnvironment } from '../../tools/asset-workflow.mjs';
 import {
   CANDIDATE_ENVIRONMENT_IDS, DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb,
 } from '../../tools/generate-assets.mjs';
@@ -697,6 +697,35 @@ describe('candidate layout maps (issue #52)', () => {
       expect(() => checkAssets(projectRoot, [id])).toThrow(`Unknown asset: ${id}`);
       expect(existsSync(assetPath(projectRoot, id)), id).toBe(false);
     }
+  });
+
+  it('checks and reviews a candidate environment only from a candidate root', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-env-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', 'alley', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    const [report] = checkAssets(root, ['alley']);
+    expect(report.id).toBe('alley');
+    expect(report.triangles).toBeLessThanOrEqual(30000);
+    const workflow = join(projectRoot, 'tools', 'asset-workflow.mjs');
+    const withoutCandidate = spawnSync(process.execPath, [workflow, 'check', '--environment', 'alley'],
+      { encoding: 'utf8' });
+    expect(withoutCandidate.status).not.toBe(0);
+    expect(withoutCandidate.stderr).toContain('candidate environment');
+    const checked = spawnSync(process.execPath,
+      [workflow, 'check', '--environment', 'alley', '--candidate', root], { encoding: 'utf8' });
+    expect(checked.status, checked.stderr).toBe(0);
+    expect(JSON.parse(checked.stdout)[0].sha256).toBe(report.sha256);
+    // A map's review folder must be fresh; other maps may already share the review root.
+    const review = mkdtempSync(join(tmpdir(), 'park-core-env-review-'));
+    temporaryRoots.push(review);
+    mkdirSync(join(review, 'alley'));
+    writeFileSync(join(review, 'alley', 'report.json'), '{"automated":"passed"}');
+    expect(() => reviewEnvironment({ environment: 'alley', candidate: root, out: review }))
+      .toThrow('fresh directory');
+    expect(() => reviewEnvironment({ environment: 'mall', candidate: root, out: review }))
+      .toThrow('Unknown environment');
   });
 
   it('rejects an unknown --environment', () => {

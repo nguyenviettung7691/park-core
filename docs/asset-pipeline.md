@@ -108,6 +108,31 @@ npm run assets:check -- --vehicle sedan --candidate C:\asset-work\candidate
 npm run assets:review -- --vehicle sedan --candidate C:\asset-work\candidate --out C:\asset-work\review
 ```
 
+### Reviewing an environment candidate
+
+Candidate maps (`alley`, `two-way`, `park` until promoted) are generated only
+outside the repository and checked or reviewed only with `--candidate`; plain
+`npm run assets:check` stays promoted-only:
+
+```powershell
+npm run assets:generate -- --environment alley --out C:\asset-work\maps
+npm run assets:check -- --environment alley --candidate C:\asset-work\maps
+npm run assets:review -- --environment alley --candidate C:\asset-work\maps --out C:\asset-work\maps-review
+```
+
+Repeat the review per map with the same `--out`: each map gets a fresh
+`<out>\<id>\` (refused if not empty) with `report.json`, `metrics.json`
+(SHA-256, triangles, bytes, main-pass draw calls) and `review.html`, and
+`<out>\index.html` is rewritten to link every map with its hash and metrics.
+`tests\browser\environment-review.spec.ts` serves the candidate bytes to the
+phase-8 fixture with sedan and CUV at 1280x720, with the map's props and its
+free-drive ambient actors, captures overview, environment, whole-map overhead,
+props, chase, driver, driver-left/right and rear-mirror shots, and fails on
+page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
+and chase). The spec is skipped without the review environment variables.
+The developer approves each map by hash and captures; only then is the GLB
+promoted into `public\assets\environments` and the default asset set.
+
 A candidate feature that is not yet approved sits behind an opt-in generator
 option, off by default, so plain generation always reproduces the approved
 public GLBs (and `assets:check` and the sync test stay green). Promotion after
