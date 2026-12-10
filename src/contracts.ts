@@ -179,6 +179,8 @@ export interface ActorDefinition {
   readonly path: readonly GroundPoint[];
   readonly cruiseMps: number;
   readonly detour: ActorDetour;
+  /** Floor height the actor walks or drives on; absent = ground level (0). */
+  readonly floorY?: number;
 }
 
 export interface LessonActorEntry {

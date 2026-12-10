@@ -8,6 +8,13 @@ describe('prop placements', () => {
     ]);
   });
 
+  it('lifts a prop to its floor height when y is given', () => {
+    const [x, y, z] = propColliders([{ id: 'c1', kind: 'parked-car', x: 1, z: 2, y: 2.8, yawRad: 0 }])[0]!
+      .centerM;
+    expect([x, z]).toEqual([1, 2]);
+    expect(y).toBeCloseTo(3.6, 9);
+  });
+
   it('collides rocks and parked cars but not stones, branches or litter', () => {
     const placements: PropPlacement[] = [
       { id: 's', kind: 'stone', x: 0, z: 0, yawRad: 0 },

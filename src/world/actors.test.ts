@@ -543,4 +543,41 @@ describe('scripted actors', () => {
       expect(sawBraking && sawRecovery).toBe(true);
     });
   });
+
+  describe('floors', () => {
+    const onL0 = (): LearnerState => ({
+      footprint: [[-1, 0.52, -1], [1, 0.52, -1], [1, 0.52, 1], [-1, 0.52, 1]],
+      headingRad: 0, signedSpeedMps: 1, gear: 'D', parkingBrake: false, indicator: 'off',
+    });
+    const walker = (floorY?: number) => {
+      const base = entry('moving-off', { path: [[-5, 0], [5, 0]] });
+      return lesson(floorY === undefined ? base
+        : { ...base, actor: { ...base.actor, floorY } });
+    };
+
+    it('ignores a learner on another floor: no braking, no contact', () => {
+      let world = createActorWorld(walker(5.6), 'coach');
+      let contact = false, braked = false, centreY: number | null = null;
+      for (let i = 0; i < 1200; i += 1) {
+        const result = stepActors(world, onL0(), DT);
+        world = result.state;
+        contact ||= result.contactId !== null;
+        braked ||= actorPoses(world)[0]!.braking;
+        centreY ??= actorBoxes(world)[0]?.centerM[1] ?? null;
+      }
+      expect(contact).toBe(false);
+      expect(braked).toBe(false);
+      expect(centreY).toBeCloseTo(5.6 + 0.9, 9);
+    });
+
+    it('still brakes for a learner on the same floor when floorY is absent', () => {
+      let world = createActorWorld(walker(), 'coach');
+      let braked = false;
+      for (let i = 0; i < 1200; i += 1) {
+        world = stepActors(world, onL0(), DT).state;
+        braked ||= actorPoses(world)[0]!.braking;
+      }
+      expect(braked).toBe(true);
+    });
+  });
 });

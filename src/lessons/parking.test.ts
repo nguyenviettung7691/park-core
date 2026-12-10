@@ -267,4 +267,14 @@ describe('parking evaluation', () => {
       id: 'wrong-curb',
     }).eligible).toBe(false);
   });
+
+  it('counts an upper-floor target only for a car at that floor height', () => {
+    const upper = target({ region: { ...target().region, centerM: [0, 2.8, 0] } });
+    const at = (y: number): VehicleTelemetry => telemetry({
+      pose: { ...poseAt(0, 0, 0), positionM: [0, y, 0] },
+    });
+    const run = (y: number) => updateParking(at(y), profile, upper, null, 0, 0.1).eligible;
+    expect(run(profile.centerOfMassHeightM)).toBe(false);
+    expect(run(2.8 + profile.centerOfMassHeightM)).toBe(true);
+  });
 });

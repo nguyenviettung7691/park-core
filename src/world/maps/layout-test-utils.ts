@@ -3,12 +3,16 @@ import type { ColliderBox } from '../../runtime-types';
 import { vehicleFootprint } from '../../vehicle/geometry';
 import { collidersForEnvironment } from '../colliders';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
-import type { MapLayout } from './layout';
+import { ceilingAbove, toBoxWorld, type OrientedBox } from '../oriented-box';
+import type { MapLayout, RoutePoint } from './layout';
+
+/** Obstacles lower than this above the floor pass under the body (tyre-edge clearance). */
+const BODY_CLEARANCE_M = 0.15;
 
 // Shared checks for the layout maps' tests (alley, two-way, park). Yaw 0 faces -Z throughout.
 
 /** Yaw of travel from `from` to `to` (0 faces -Z, -PI/2 faces +X). */
-export const yawOf = (from: GroundPoint, to: GroundPoint): number =>
+export const yawOf = (from: RoutePoint, to: RoutePoint): number =>
   Math.atan2(-(to[0] - from[0]), -(to[1] - from[1]));
 
 export const colliderPolygon = (box: ColliderBox) =>
@@ -28,38 +32,73 @@ export function blockingColliders(layout: MapLayout): readonly ColliderBox[] {
 }
 
 /** Points every `stepM` along each route segment (both ends included), with that segment's yaw. */
-export function routeSamples(route: readonly GroundPoint[], stepM: number):
-  readonly { readonly x: number; readonly z: number; readonly yawRad: number }[] {
-  const samples: { x: number; z: number; yawRad: number }[] = [];
+export function routeSamples(route: readonly RoutePoint[], stepM: number):
+  readonly { readonly x: number; readonly z: number; readonly y: number; readonly yawRad: number }[] {
+  const samples: { x: number; z: number; y: number; yawRad: number }[] = [];
   for (let i = 1; i < route.length; i += 1) {
     const [from, to] = [route[i - 1]!, route[i]!];
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const steps = Math.max(1, Math.ceil(length / stepM));
     const yawRad = yawOf(from, to);
+    const [fromY, toY] = [from[2] ?? 0, to[2] ?? 0];
     for (let s = 0; s <= steps; s += 1) {
       const t = s / steps;
-      samples.push({ x: from[0] + (to[0] - from[0]) * t, z: from[1] + (to[1] - from[1]) * t, yawRad });
+      samples.push({
+        x: from[0] + (to[0] - from[0]) * t, z: from[1] + (to[1] - from[1]) * t,
+        y: fromY + (toY - fromY) * t, yawRad,
+      });
     }
   }
   return samples;
 }
 
+/** Lowest and highest world y of a box (all eight corners when pitched). */
+function verticalExtent(box: OrientedBox): readonly [low: number, high: number] {
+  const [hx, hy, hz] = box.halfExtentsM;
+  let low = Infinity, high = -Infinity;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    const y = toBoxWorld(box, [sx * hx, sy * hy, sz * hz])[1];
+    low = Math.min(low, y);
+    high = Math.max(high, y);
+  }
+  return [low, high];
+}
+
 /**
  * Sweeps the vehicle footprint along `layout.route`, yaw following each segment, against every
- * collider of the map except the ground and curbs.
+ * collider of the map except the ground and curbs whose vertical extent overlaps the body
+ * (`y + 0.15` to `y + body height`) at that point of the route.
  */
 export function routeIsClear(layout: MapLayout, profile: VehicleProfile, stepM = 0.25):
   { clear: boolean; firstHit: string | null } {
-  const colliders = blockingColliders(layout).map((box) => [box.id, colliderPolygon(box)] as const);
-  for (const { x, z, yawRad } of routeSamples(layout.route, stepM)) {
+  const colliders = blockingColliders(layout).map((box) =>
+    [box.id, colliderPolygon(box), verticalExtent(box)] as const);
+  for (const { x, z, y, yawRad } of routeSamples(layout.route, stepM)) {
     const footprint = footprintAt(profile, x, z, yawRad);
-    for (const [id, polygon] of colliders) {
-      if (polygonsOverlap(footprint, polygon)) {
+    const bottom = y + BODY_CLEARANCE_M, top = y + profile.bodySizeM[1];
+    for (const [id, polygon, [low, high]] of colliders) {
+      if (high > bottom && low < top && polygonsOverlap(footprint, polygon)) {
         return { clear: false, firstHit: `${id} at (${x.toFixed(2)}, ${z.toFixed(2)})` };
       }
     }
   }
   return { clear: true, firstHit: null };
+}
+
+/**
+ * The least headroom over the route: the minimum, over samples and footprint corners, of the
+ * ceiling above the corner minus the top of the body (`y + body height`). Infinity with no ceiling.
+ */
+export function roofClearanceM(layout: MapLayout, profile: VehicleProfile, stepM = 0.25): number {
+  const colliders = collidersForEnvironment(layout.id);
+  let least = Infinity;
+  for (const { x, z, y, yawRad } of routeSamples(layout.route, stepM)) {
+    for (const [cx, , cz] of footprintAt(profile, x, z, yawRad)) {
+      const ceiling = ceilingAbove(colliders, cx, y, cz);
+      if (ceiling !== null) least = Math.min(least, ceiling - (y + profile.bodySizeM[1]));
+    }
+  }
+  return least;
 }
 
 /** The spawn footprint is on the ground and touches no collider but the ground. */

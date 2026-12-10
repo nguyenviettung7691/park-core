@@ -61,7 +61,7 @@ export function createPropsScene(
     mesh.name = `props-${name}`;
     list.forEach((placement, index) => {
       rotation.setFromAxisAngle(UP, placement.yawRad);
-      position.set(placement.x, 0, placement.z);
+      position.set(placement.x, placement.y ?? 0, placement.z);
       mesh.setMatrixAt(index, matrix.compose(position, rotation, unit));
     });
     mesh.instanceMatrix.needsUpdate = true;

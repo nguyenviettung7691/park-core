@@ -42,3 +42,27 @@ describe('layout-driven environments', () => {
     expect(sandboxSpawn('roadside', profiles.sedan)).toEqual(prototypeSpawn(profiles.sedan));
   });
 });
+
+describe('floor-aware route checks', () => {
+  it('interpolates route y linearly, absent = 0', async () => {
+    const { routeSamples } = await import('./layout-test-utils');
+    const samples = routeSamples([[0, 0], [0, -4, 2]], 1);
+    expect(samples.map((sample) => sample.y)).toEqual([0, 0.5, 1, 1.5, 2]);
+  });
+
+  it('only sweeps obstacles that overlap the body at the route height', async () => {
+    const { routeIsClear } = await import('./layout-test-utils');
+    const { mapLayouts } = await import('./index');
+    const layout: MapLayout = {
+      ...mapLayouts.garage!, route: [[-6, 7], [6, 7]],
+      solids: [{ id: 'garage-house', kind: 'obstacle', centerM: [5, 3, -5],
+        halfExtentsM: [2, 3, 4], yawRad: 0.25, art: 'building' }],
+    };
+    expect(routeIsClear(layout, profiles.sedan)).toEqual({ clear: true, firstHit: null });
+    // Same plan position, but the route is far above the house's roof: still clear.
+    const overHouse: MapLayout = { ...layout, route: [[5, -9, 10], [5, -1, 10]] };
+    expect(routeIsClear(overHouse, profiles.sedan)).toEqual({ clear: true, firstHit: null });
+    const throughHouse: MapLayout = { ...layout, route: [[5, -9], [5, -1]] };
+    expect(routeIsClear(throughHouse, profiles.sedan).clear).toBe(false);
+  });
+});

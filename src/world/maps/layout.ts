@@ -16,6 +16,9 @@ export interface LayoutSolid {
     | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet';
 }
 
+/** A route vertex (x, z) with an optional floor height y (absent = 0). */
+export type RoutePoint = readonly [x: number, z: number, y?: number];
+
 /**
  * One map's shared geometry: the runtime builds colliders and props from it, the generator draws
  * its art from it. Ambient actors live in `ambientSchedules` (`src/world/actor-schedules.ts`).
@@ -27,7 +30,7 @@ export interface MapLayout {
   /** Free-drive spawn on the ground; yaw 0 faces -Z. */
   readonly spawn: { readonly x: number; readonly z: number; readonly yawRad: number };
   /** Polyline a car can drive end to end; used by the route-clearance test and the review captures. */
-  readonly route: readonly GroundPoint[];
+  readonly route: readonly RoutePoint[];
   /** At least two places to park (spec goal); not lesson targets yet. */
   readonly parkingSpots: readonly OrientedRegion[];
 }

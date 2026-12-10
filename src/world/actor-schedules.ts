@@ -22,10 +22,11 @@ export function pedestrian(
   id: string,
   path: readonly GroundPoint[],
   detour: ActorDetour,
+  floorY?: number,
 ): ActorDefinition {
   return {
     id, kind: 'pedestrian', halfExtentsM: PEDESTRIAN_HALF_EXTENTS_M, path,
-    cruiseMps: PEDESTRIAN_CRUISE_MPS, detour,
+    cruiseMps: PEDESTRIAN_CRUISE_MPS, detour, ...(floorY === undefined ? {} : { floorY }),
   };
 }
 
@@ -34,8 +35,12 @@ export function car(
   path: readonly GroundPoint[],
   cruiseMps: number,
   detour: ActorDetour,
+  floorY?: number,
 ): ActorDefinition {
-  return { id, kind: 'car', halfExtentsM: CAR_HALF_EXTENTS_M, path, cruiseMps, detour };
+  return {
+    id, kind: 'car', halfExtentsM: CAR_HALF_EXTENTS_M, path, cruiseMps, detour,
+    ...(floorY === undefined ? {} : { floorY }),
+  };
 }
 
 const turnBack: ActorDetour = { kind: 'turn-back' };

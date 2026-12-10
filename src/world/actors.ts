@@ -11,6 +11,7 @@ import type {
   Vec3Data,
 } from '../contracts';
 import { orientedRectangle, polygonsOverlap } from './footprint';
+import { sameFloor } from './oriented-box';
 
 const MOVING_SPEED_MPS = 0.2;
 const FIRST_STOP_DWELL_S = 0.5;
@@ -192,7 +193,7 @@ const spawnBounds = new Float64Array(4);
 function spawnClear(state: ActorWorldState, cursors: readonly ActorCursor[], index: number): boolean {
   const definition = definitionOf(state.schedule, index);
   const path = state.paths[index];
-  if (corridorBlocked(definition, path, 0, START_CLEAR_M,
+  if (learnerOnFloorOf(definition) && corridorBlocked(definition, path, 0, START_CLEAR_M,
     learnerScratch.points, 0, learnerScratch.count, learnerScratch.bounds)) return false;
   return cursors.every((cursor, other) => {
     if (other === index || !isVisible(cursor)) return true;
@@ -424,8 +425,13 @@ function writeCorridorBounds(
 
 const boxScratch = new Float64Array(8);
 const learnerScratch = {
-  points: new Float64Array(8), count: 0, bounds: new Float64Array(4),
+  points: new Float64Array(8), count: 0, bounds: new Float64Array(4), y: 0,
 };
+
+/** The loaded learner is on the actor's floor; an actor on another floor ignores it entirely. */
+function learnerOnFloorOf(definition: ActorDefinition): boolean {
+  return sameFloor(learnerScratch.y, definition.floorY ?? 0);
+}
 const corridorBoundsScratch = new Float64Array(4);
 
 function loadLearner(learner: LearnerState): void {
@@ -436,6 +442,9 @@ function loadLearner(learner: LearnerState): void {
     learnerScratch.points[2 * i + 1] = point[2];
   });
   learnerScratch.count = count;
+  let sumY = 0;
+  for (const point of learner.footprint) sumY += point[1];
+  learnerScratch.y = count === 0 ? 0 : sumY / count;
   writeBounds(learnerScratch.bounds, learnerScratch.points, 0, count);
 }
 
@@ -446,6 +455,7 @@ function overlapsLearner(
   distanceM: number,
   inflateM: number,
 ): boolean {
+  if (!learnerOnFloorOf(definition)) return false;
   writeBox(boxScratch, 0, definition, path, distanceM, inflateM);
   return flatOverlap(boxScratch, 0, 4, learnerScratch.points, 0, learnerScratch.count);
 }
@@ -683,8 +693,8 @@ function advanceActor(
 
   // Rule 1: corridor ahead.
   const aheadM = aheadOf(definition, cursor);
-  const learnerAhead = corridorBlocked(definition, path, cursor.distanceM, aheadM,
-    learnerScratch.points, 0, learnerScratch.count, learnerScratch.bounds);
+  const learnerAhead = learnerOnFloorOf(definition) && corridorBlocked(definition, path,
+    cursor.distanceM, aheadM, learnerScratch.points, 0, learnerScratch.count, learnerScratch.bounds);
   // Rule 1b: other actors in the corridor (never near misses or contacts). Deadlock-free:
   // - another actor's CURRENT box is always yielded to, whatever the schedule order;
   // - its projected boxes (next OTHER_HORIZON_S) only when it is an earlier schedule entry or is
@@ -862,7 +872,7 @@ export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
       id: definition.id,
       kind: definition.kind,
       visible: isVisible(cursor),
-      positionM: [at.x, definition.halfExtentsM[1], at.z] as const,
+      positionM: [at.x, (definition.floorY ?? 0) + definition.halfExtentsM[1], at.z] as const,
       yawRad: at.yawRad,
       braking: cursor.braking,
       strideM: cursor.strideBaseM + cursor.distanceM,
@@ -878,7 +888,7 @@ export function actorBoxes(state: ActorWorldState): readonly ActorBox[] {
     const at = pointAlong(pathOf(state, index, cursor), cursor.distanceM);
     boxes.push({
       id: definition.id,
-      centerM: [at.x, definition.halfExtentsM[1], at.z],
+      centerM: [at.x, (definition.floorY ?? 0) + definition.halfExtentsM[1], at.z],
       halfExtentsM: definition.halfExtentsM,
       yawRad: at.yawRad,
     });
