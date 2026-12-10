@@ -173,7 +173,9 @@ function relativeVelocity(a: CANNON.Body, b: CANNON.Body, p: CANNON.Vec3, dir: C
  * the braking/rolling impulse that targets zero contact velocity is divided by the number of
  * wheels on the ground. Without it every braked wheel independently cancels the whole chassis
  * velocity, and four braked wheels form a divergent per-step oscillation (measured gain ~-2.1,
- * limit cycle ~0.056 m/s with 0.0386 m drift in 3 s under P). All other logic is unchanged.
+ * limit cycle ~0.056 m/s with 0.0386 m drift in 3 s under P). On sloped (non-edge) ground the
+ * braked wheels also cancel this step's along-slope gravity (see the slope hold below), so P and
+ * the parking brake hold a stopped car on a ramp. All other logic is unchanged.
  */
 class CorrectedRaycastVehicle extends CANNON.RaycastVehicle {
   private readonly edgeBoxes: readonly ColliderBox[];
@@ -430,6 +432,9 @@ class CorrectedRaycastVehicle extends CANNON.RaycastVehicle {
       }
     });
     this.sliding = false;
+    const holdsOnSlope = (w: CANNON.WheelInfo) => w.brake > 0 && !!w.raycastResult.body
+      && !this.edgeBoxByBody.has(w.raycastResult.body);
+    const slopeHolders = wheels.filter(holdsOnSlope).length;
     wheels.forEach((w, i) => {
       const ground = w.raycastResult.body;
       let rolling = 0;
@@ -440,7 +445,14 @@ class CorrectedRaycastVehicle extends CANNON.RaycastVehicle {
         const vrel = relativeVelocity(chassis, ground, p, forwardWS[i]);
         const denom = impulseDenominator(chassis, p, forwardWS[i])
           + impulseDenominator(ground, p, forwardWS[i]);
-        rolling = clamp(-vrel / denom / this.numWheelsOnGround, -maxImpulse, maxImpulse);
+        let target = -vrel / denom / this.numWheelsOnGround;
+        // Slope hold: friction runs before the integrator adds this step's gravity, so a braked
+        // wheel that only cancels the current velocity lets the car creep downhill by g·sinθ·h
+        // every step. The braked wheels on (non-edge) ground also cancel gravity's pull along
+        // their rolling direction, within the same brake capacity. Zero on level ground.
+        const pull = holdsOnSlope(w) ? this.world!.gravity.dot(forwardWS[i]) : 0;
+        if (pull !== 0) target -= pull * timeStep / chassis.invMass / slopeHolders;
+        rolling = clamp(target, -maxImpulse, maxImpulse);
         rolling += w.engineForce * timeStep;
         w.slipInfo *= maxImpulse / rolling;
       }
