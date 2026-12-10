@@ -703,7 +703,7 @@ describe('candidate layout maps (issue #52)', () => {
     }
   });
 
-  it('checks and reviews a promoted map; review needs a fresh folder and a known environment', () => {
+  it('checks a generated map from the repository and a root, and review refuses a stale folder or unknown environment', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-env-'));
     temporaryRoots.push(root);
     const result = spawnSync(process.execPath, [generator, '--environment', 'alley', '--out', root],

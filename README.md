@@ -29,7 +29,9 @@ Vietnamese.
   with your progress; lessons keep their own environments.
 
   ![Alley free-drive map seen from above](docs/images/maps/alley.png)
+
   ![Two-way street free-drive map seen from above](docs/images/maps/two-way.png)
+
   ![Park country-road free-drive map seen from above](docs/images/maps/park.png)
 - **Vehicle physics:** Tyres meet 0.11 m roadside curbs and 0.11 m garage wheel
   stops through tyre-edge contact; touching a curb is a lesson warning and
@@ -233,8 +235,9 @@ for qualified instruction or supervised real-world practice.
 Application code, functional tooling and documentation are
 [MIT-licensed](LICENSE). New Phase 8 3D artwork, its
 [creative source definitions](tools/asset-designs/LICENSE) and
-[artwork images](docs/images/phase-8/LICENSE) and [map images](docs/images/maps/LICENSE) use
+[artwork images](docs/images/phase-8/LICENSE) use
 [CC BY-NC 4.0](public/assets/LICENSE): free noncommercial sharing/adaptation
 with attribution, not commercial use. The artwork is source-available, not
-OSI-open-source. Earlier MIT grants remain valid; third-party dependencies
+OSI-open-source. The [map images](docs/images/maps/LICENSE) use the same licence.
+Earlier MIT grants remain valid; third-party dependencies
 and tools retain their own licenses.
