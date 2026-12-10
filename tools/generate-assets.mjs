@@ -63,7 +63,7 @@ function authoringProfile(id, { lamps, driverSeat, shifter }) {
 export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ ([]);
 
 /** Layout maps' art: each author draws its map from the same layout the runtime collides. */
-const layoutAuthors = {
+export const layoutAuthors = {
   alley: (writer, options) => authorAlley(writer, alleyLayout, options),
   'two-way': (writer, options) => authorTwoWay(writer, twoWayLayout, options),
   park: (writer, options) => authorPark(writer, parkLayout, options),

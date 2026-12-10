@@ -82,8 +82,10 @@ export function checkAssets(root = projectRoot, selected = ids, options = {}) {
 
 // Resolved like an import, so a git worktree without its own node_modules finds the parent's.
 const requireFromHere = createRequire(import.meta.url);
-const VITEST = join(dirname(requireFromHere.resolve('vitest/package.json')), 'vitest.mjs');
-const PLAYWRIGHT = requireFromHere.resolve('@playwright/test/cli');
+// Resolved lazily: `check` runs without node_modules (CI asset-node-compatibility), so only the
+// review commands that spawn these tools may require them.
+const vitestCli = () => join(dirname(requireFromHere.resolve('vitest/package.json')), 'vitest.mjs');
+const playwrightCli = () => requireFromHere.resolve('@playwright/test/cli');
 
 function run(script, args, env = process.env) {
   const result = spawnSync(process.execPath, [script, ...args],
@@ -123,10 +125,10 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     report.assets = checkAssets(resolve(candidate), [vehicle]);
     // An unapproved feature must stay an opt-in generator option, so the checked-in sync test
     // (public GLBs vs default generation) holds before and after promotion.
-    run(VITEST, ['run', 'src/world/generate-assets.test.mjs',
+    run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
       'src/world/assets.test.mjs', 'src/world/head-clearance.test.ts', 'src/vehicle/asset-contract.test.ts',
       'src/views/views.test.ts', 'src/render/parked-vehicle.test.ts']);
-    run(PLAYWRIGHT, ['test', 'asset-review.spec.ts',
+    run(playwrightCli(), ['test', 'asset-review.spec.ts',
       '--output', join(output, 'browser')], {
       ...process.env, PARK_CORE_REVIEW_VEHICLE: vehicle,
       PARK_CORE_REVIEW_CANDIDATE: resolve(candidate), PARK_CORE_REVIEW_OUTPUT: output,
@@ -158,8 +160,8 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
   }
 }
 
-const mapModules = { alley: 'alley', 'two-way': 'twoWay', park: 'park' };
-/** What the developer should check in each candidate map's captures. */
+export const mapModules = { alley: 'alley', 'two-way': 'twoWay', park: 'park' };
+/** What the developer should check in each new map's review captures. */
 export const environmentReviewNotes = {
   alley: 'Corner set-back yards: the houses on the outside of both Z corners stand back 1.2-1.4 m so a car can turn in one go; check they read as small yards, plus the motorbike rows on lanes A and C and the parked car in the cross-lane bay.',
   'two-way': 'The passing car and the parked row: three cars bumper to bumper on the north kerb with two 7 m gaps, the ambient cars on the right-hand lanes, the zebra at x = 20 and the sidewalk motorbikes.',
@@ -229,10 +231,10 @@ export function reviewEnvironment({ environment, candidate, out }) {
     assets: [], error: null };
   try {
     report.assets = checkAssets(resolve(candidate), [environment]);
-    run(VITEST, ['run', 'src/world/generate-assets.test.mjs',
+    run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
       'src/world/assets.test.mjs', 'src/world/props.test.ts', 'src/world/actor-schedules.test.ts',
       'src/world/maps/']);
-    run(PLAYWRIGHT, ['test', 'environment-review.spec.ts',
+    run(playwrightCli(), ['test', 'environment-review.spec.ts',
       '--output', join(output, 'browser')], {
       ...process.env, PARK_CORE_REVIEW_ENVIRONMENT: environment,
       PARK_CORE_REVIEW_CANDIDATE: resolve(candidate), PARK_CORE_REVIEW_OUTPUT: root,

@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkAssets, reviewAssets, reviewEnvironment } from '../../tools/asset-workflow.mjs';
+import { checkAssets, mapModules, reviewAssets, reviewEnvironment } from '../../tools/asset-workflow.mjs';
 import {
   CANDIDATE_ENVIRONMENT_IDS, DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb,
+  layoutAuthors,
 } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
+import { mapLayouts } from './maps/index.ts';
 import { alleyLayout } from './maps/alley.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { parkLayout } from './maps/park.ts';
@@ -738,5 +740,13 @@ describe('candidate layout maps (issue #52)', () => {
     const result = spawnSync(process.execPath, [generator, '--environment', 'mall', '--out', root],
       { encoding: 'utf8' });
     expect(result.status).not.toBe(0);
+  });
+});
+
+describe('new-map registration', () => {
+  it('keeps the generator authors and review modules in step with the runtime map layouts', () => {
+    const ids = Object.keys(mapLayouts).sort();
+    expect(Object.keys(layoutAuthors).sort()).toEqual(ids);
+    expect(Object.keys(mapModules).sort()).toEqual(ids);
   });
 });
