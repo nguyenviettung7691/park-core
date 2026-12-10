@@ -1,0 +1,90 @@
+import { createHash } from 'node:crypto';
+import type { Buffer } from 'node:buffer';
+import process from 'node:process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+import type { Shot } from './fixtures/phase-8';
+
+// Environment candidate review: run through
+// `npm run assets:review -- --environment <id> --candidate <root> --out <dir>`, which sets these.
+const environment = process.env.PARK_CORE_REVIEW_ENVIRONMENT;
+const candidate = process.env.PARK_CORE_REVIEW_CANDIDATE;
+const outputRoot = process.env.PARK_CORE_REVIEW_OUTPUT;
+const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const vehicles = ['sedan', 'cuv'] as const;
+const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
+  'driver-left', 'driver-right', 'mirror-rear'];
+/** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
+const actorsAtS: Record<string, number> = { garage: 22, roadside: 19, alley: 26, 'two-way': 22, park: 12 };
+// Widest driver looks (positive yaw = left) at the default seat: the main pass is gated there too.
+const looks = [{ yawRad: 1.92, pitchRad: 0 }, { yawRad: -1.92, pitchRad: 0 }, { yawRad: -2.8, pitchRad: -0.09 }];
+
+test.skip(!environment || !candidate || !outputRoot,
+  'Runs only through npm run assets:review -- --environment <id> --candidate <root> --out <dir>');
+
+test(`${environment} environment candidate review @assets`, async ({ page, browser }) => {
+  test.setTimeout(240000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const id = environment!;
+  const output = join(resolve(outputRoot!), id);
+  mkdirSync(output, { recursive: true });
+  const bytes = readFileSync(join(resolve(candidate!), 'public', 'assets', 'environments', `${id}.glb`));
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  let served = 0;
+  await page.route(`**/assets/environments/${id}.glb`, async (route) => {
+    served++;
+    await route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes });
+  });
+  const drawCalls: Record<string, { frames: number[]; looks: number[]; chase: number; maxMain: number;
+    actorsVisible: number | null; renderer: string | null }> = {};
+  const captures: { vehicle: string; shot: string; file: string; sha256: string }[] = [];
+  for (const vehicle of vehicles) {
+    served = 0;
+    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
+      `&actorsAtS=${actorsAtS[id] ?? 0}`);
+    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
+      ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
+    expect(served, 'candidate environment bytes served once').toBe(1);
+    const report = await page.evaluate(() => window.phase8Capture.report());
+    expect(report.actorsVisible, `${vehicle} ambient actors on screen`).toBeGreaterThanOrEqual(1);
+    for (const shot of shots) {
+      await page.evaluate((value) => window.phase8Capture.setShot(value), shot);
+      const file = `${vehicle}-${shot}.png`;
+      const screenshot = await page.screenshot({ path: join(output, file) });
+      captures.push({ vehicle, shot, file, sha256: hash(screenshot) });
+    }
+    const frames = report.frames.map((frame) => frame.find((pass) => pass.name === 'main')!.calls);
+    const lookCalls: number[] = [];
+    for (const look of looks) {
+      const { main } = await page.evaluate((pose) => window.phase8Capture.setDriverPose(pose),
+        { foreAftM: 0, heightM: 0, ...look });
+      lookCalls.push(main.calls);
+    }
+    const chase = (await page.evaluate(() => window.phase8Capture.measureMain('chase'))).calls;
+    const maxMain = Math.max(...frames, ...lookCalls, chase);
+    drawCalls[vehicle] = { frames, looks: lookCalls, chase, maxMain, actorsVisible: report.actorsVisible,
+      renderer: report.renderer };
+    for (const calls of [...frames, ...lookCalls, chase]) {
+      expect(calls, `${vehicle} sandbox main-pass calls`).toBeGreaterThan(0);
+      expect(calls, `${vehicle} sandbox main-pass calls`).toBeLessThanOrEqual(100);
+    }
+  }
+  expect(errors).toEqual([]);
+  const metrics = { environment: id, sha256: hash(bytes), bytes: bytes.length, visualApproval: 'pending',
+    browser: browser.version(), actorsAtS: actorsAtS[id] ?? 0, drawCalls, captures };
+  writeFileSync(join(output, 'metrics.json'), JSON.stringify(metrics, null, 2) + '\n');
+  writeFileSync(join(output, 'review.html'), `<!doctype html><meta charset="utf-8">
+<title>${id} environment review</title>
+<style>body{font:16px sans-serif;background:#19161d;color:#eee;margin:24px}section{display:flex;gap:12px}figure{width:49%;margin:0}img{width:100%}pre{white-space:pre-wrap}h2{color:#c698d9}a{color:#c698d9}</style>
+<p><a href="../index.html">All maps</a></p>
+<h1>${id}: candidate environment</h1>
+<p>GLB sha256 <code>${metrics.sha256}</code>, ${bytes.length} bytes. Actual runtime renders at 1280x720 with the
+map's props and its free-drive ambient actors stepped to ${metrics.actorsAtS} s. Sandbox main-pass draw calls (worst
+driver or chase view): sedan ${drawCalls.sedan!.maxMain}, CUV ${drawCalls.cuv!.maxMain} (gate 100). Developer visual approval pending.</p>
+${shots.map((shot) => `<h2>${shot}</h2><section>${vehicles.map((vehicle) =>
+    `<figure><figcaption>${vehicle}</figcaption><img src="${vehicle}-${shot}.png" alt="${vehicle} ${shot}"></figure>`).join('')}</section>`).join('')}
+<pre>${escape(JSON.stringify(metrics, null, 2))}</pre>`);
+});

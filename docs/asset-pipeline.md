@@ -108,6 +108,33 @@ npm run assets:check -- --vehicle sedan --candidate C:\asset-work\candidate
 npm run assets:review -- --vehicle sedan --candidate C:\asset-work\candidate --out C:\asset-work\review
 ```
 
+### Reviewing an environment candidate
+
+Candidate maps (none at present: `alley`, `two-way` and `park` are promoted) are generated only
+outside the repository and checked or reviewed only with `--candidate`; plain
+`npm run assets:check` stays promoted-only:
+
+```powershell
+npm run assets:generate -- --environment alley --out C:\asset-work\maps
+npm run assets:check -- --environment alley --candidate C:\asset-work\maps
+npm run assets:review -- --environment alley --candidate C:\asset-work\maps --out C:\asset-work\maps-review
+```
+
+Repeat the review per map with the same `--out`: each map gets a fresh
+`<out>\<id>\` (refused if not empty) with `report.json`, `metrics.json`
+(SHA-256, triangles, bytes, main-pass draw calls) and `review.html`, and
+`<out>\index.html` is rewritten to link every map with its hash and metrics.
+`tests\browser\environment-review.spec.ts` serves the candidate bytes to the
+phase-8 fixture with sedan and CUV at 1280x720, with the map's props and its
+free-drive ambient actors, captures overview, environment, whole-map overhead,
+props, chase, driver, driver-left/right and rear-mirror shots, and fails on
+page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
+and chase). The spec is skipped without the review environment variables.
+The review fixture uses a light sky for legibility; the live app background
+(`src\render\asset-scene.ts`) is unchanged until the lighting subtask (#44 part 2).
+The developer approves each map by hash and captures; only then is the GLB
+promoted into `public\assets\environments` and the default asset set.
+
 A candidate feature that is not yet approved sits behind an opt-in generator
 option, off by default, so plain generation always reproduces the approved
 public GLBs (and `assets:check` and the sync test stay green). Promotion after
@@ -137,11 +164,16 @@ which remain the lamp-promotion record): sedan
 sampled eye (seat range corners x yaw -160 to +110 degrees) stays at least
 0.12 m from every vehicle triangle.
 
+Prop templates: a map's GLB may carry a `PropTemplates` group under `WallsAndCurbs`. The loader
+(`src\world\assets.ts`) hides every template and requires only those that
+`templatesFor(layout.props)` uses; each is a single-material Mesh authored at the identity
+transform, which `src\render\props-scene.ts` instances for the layout's props.
+
 The issue #25 pedestrian template went through the same gate and is promoted: the
 developer approved the candidate captures and hashes on 2026-11-28 (PR #29), so
 `PEDESTRIAN_TEMPLATE_DEFAULT` in `tools\generate-assets.mjs` is on and the former opt-in
 `--pedestrians` flag is retired. `buildGlb(id, { pedestrians: false })` remains as a
-programmatic opt-out. Both environment GLBs carry a hidden `PedestrianTemplate`: a
+programmatic opt-out. All five environment GLBs carry a hidden `PedestrianTemplate`: a
 ~460-triangle, 1.7 m, flat-shaded adult built from six mesh nodes (`PedestrianBody`,
 `PedestrianHead`, `PedestrianLegL/R` and `PedestrianArmL/R`, legs pivoting at the hip
 y = 0.8 and arms at the shoulder y = 1.4, facing -Z) that match `createPlaceholderPedestrian`
@@ -167,6 +199,19 @@ seat-promotion record): sedan
 `dfa9bb905ddd5eeb194b7e82c557009716b5135c2c7df11109f91e7c44df2deb`, CUV
 `51331713c89bd204013d73bff1bfdaf941187162346c56f736d287fd29aeafd8`. The environment GLBs are
 unchanged.
+
+The issue #52 maps went through the same gate and are promoted: the developer approved the
+`alley`, `two-way` and `park` environment candidates by hash and appearance (2026-12-10, PR #54 for
+#52), so `PROMOTED_ENVIRONMENT_IDS` in `src\world\environments.ts` lists all five maps and
+`CANDIDATE_ENVIRONMENT_IDS` in `tools\generate-assets.mjs` is empty (the candidate mechanism
+stays for the next map). The public GLBs were regenerated with `node tools\generate-assets.mjs`
+and match the approved hashes exactly; the garage and roadside GLBs are unchanged. Promoted
+environment GLB SHA-256: alley
+`65705eb60c584402fa420fc43265c065a8ea84d50f41dba96f00a0c92905ea51`, two-way
+`70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845`, park
+`d1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b`; garage
+`dde9f7489ae433dd00cc1644d0fe011a0cafa2aaae638c50b063d5f630eb93cc` and roadside
+`9811f1e7c5d9a36a543d2597b984e6e87bd2186033fb00d3b90815f8950a6eed` as before.
 
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with

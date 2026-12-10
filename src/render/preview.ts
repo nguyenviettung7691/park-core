@@ -33,13 +33,14 @@ import {
   collidersForEnvironment,
   collidersForScenario,
   createWorld,
-  prototypeSpawn,
+  sandboxSpawn,
 } from '../world/colliders';
 import {
   activeActorCount, actorPoses, createActorWorld, sensorBoxes, stepActors,
   type ActorPose, type ActorWorldState, type LearnerState,
 } from '../world/actors';
 import { scheduleForMode } from '../world/actor-schedules';
+import { mapLayouts } from '../world/maps/index';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { createViews, type ViewSystem } from '../views/cameras';
 import { headEyeLocal, ZERO_SEAT, type SeatOffset } from '../views/head-pose';
@@ -54,6 +55,7 @@ import { createActorsScene } from './actors-scene';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { fitDrawingBuffer } from './fit';
 import { createLessonScene, type LessonScene } from './lesson-scene';
+import { createPropsScene } from './props-scene';
 import { getOverheadInset } from '../views/layout';
 
 export type PreviewRenderer = RendererPort &
@@ -259,7 +261,7 @@ export function createPreview(
     cleanups.push(() => rig.dispose());
     rig.settle(mode.kind === 'lesson'
       ? mode.scenario.spawnByVehicle[prototype.vehicleId]
-      : prototypeSpawn(profile));
+      : sandboxSpawn(prototype.environmentId, profile));
     let current = rig.snapshot(0);
     let previous = current;
     // A fresh object every step: the actor world keeps the previous one for trigger edges.
@@ -296,6 +298,10 @@ export function createPreview(
     );
     sceneContent.scene.add(actorsScene.group);
     cleanups.push(() => actorsScene.dispose());
+    const propsScene = createPropsScene(mapLayouts[prototype.environmentId]?.props ?? [],
+      prototype.sceneAssets.environment, prototype.sceneAssets.vehicle);
+    sceneContent.scene.add(propsScene.group);
+    cleanups.push(() => propsScene.dispose());
     actorsScene.update(previousPoses, currentPoses, 0);
     const genericMarkings = prototype.sceneAssets.environment.getObjectByName('ParkingMarkings');
     if (genericMarkings) genericMarkings.visible = mode.kind === 'sandbox';

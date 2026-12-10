@@ -1,12 +1,19 @@
 import { boxGeometry } from './asset-geometry.mjs';
 import { authorVehicle } from './asset-designs/vehicles.mjs';
 import { authorEnvironment } from './asset-designs/environments.mjs';
+import { authorAlley } from './asset-designs/alley.mjs';
+import { authorTwoWay } from './asset-designs/twoWay.mjs';
+import { authorPark } from './asset-designs/park.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { environmentDimensions, PROMOTED_ENVIRONMENT_IDS } from '../src/world/environments.ts';
 import { profiles } from '../src/vehicle/profiles.ts';
 import { deriveVehicleAssetContract, MIRROR_HOUSING } from '../src/vehicle/asset-contract.ts';
+import { alleyLayout } from '../src/world/maps/alley.ts';
+import { twoWayLayout } from '../src/world/maps/twoWay.ts';
+import { parkLayout } from '../src/world/maps/park.ts';
 
 /**
  * Exterior lit-lamp nodes (issue #11) were approved by the developer (delegated approval,
@@ -47,8 +54,24 @@ function authoringProfile(id, { lamps, driverSeat, shifter }) {
     shifter };
 }
 
+/**
+ * Environments awaiting developer approval. `buildGlb` builds them and `--environment <id> --out <root>`
+ * writes one under `<root>/public/assets/environments`, but the default generation and `assets:check`
+ * cover promoted ids only, and no candidate is ever written into this repository. Empty since the
+ * alley, two-way and park maps were promoted (issue #52); a new map is added here until approved.
+ */
+export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ ([]);
+
+/** Layout maps' art: each author draws its map from the same layout the runtime collides. */
+export const layoutAuthors = {
+  alley: (writer, options) => authorAlley(writer, alleyLayout, options),
+  'two-way': (writer, options) => authorTwoWay(writer, twoWayLayout, options),
+  park: (writer, options) => authorPark(writer, parkLayout, options),
+};
+
 const vehicleNames = new Set(['sedan', 'cuv']);
-const allAssetIds = ['sedan', 'cuv', 'roadside', 'garage'];
+const allAssetIds = ['sedan', 'cuv', ...PROMOTED_ENVIRONMENT_IDS];
+const buildableIds = [...allAssetIds, ...CANDIDATE_ENVIRONMENT_IDS];
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function createGltf(assetId, dimensionsM, origin, options) {
@@ -145,6 +168,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
   const root = addNode(`${assetId} asset`, null, { extras: { dimensionsM, origin } });
   const writer = { root, addNode, addMesh, box };
   if (vehicleNames.has(assetId)) authorVehicle(writer, assetId, authoringProfile(assetId, options));
+  else if (layoutAuthors[assetId]) layoutAuthors[assetId](writer, { pedestrians: options.pedestrians });
   else authorEnvironment(writer, assetId, { pedestrians: options.pedestrians });
 
   const binary = Buffer.concat(binaryParts);
@@ -183,7 +207,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
 }
 
 /**
- * @param {'sedan' | 'cuv' | 'roadside' | 'garage'} assetId
+ * @param {'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way' | 'park'} assetId
  * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options]
  *   lamps: author the exterior lit-lamp nodes; driverSeat: author the movable DriverSeat node;
  *   shifter: author the gated-shifter cockpit parts (vehicles only); pedestrians: add the hidden
@@ -192,10 +216,10 @@ function createGltf(assetId, dimensionsM, origin, options) {
  */
 export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat = DRIVER_SEAT_DEFAULT,
   pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT } = {}) {
-  if (!allAssetIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
+  if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
-    : assetId === 'garage' ? [30, 6, 30] : [50, 3, 32];
+    : environmentDimensions[assetId];
   return createGltf(assetId, dimensionsM,
     vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
     { lamps, driverSeat, pedestrians, shifter });
@@ -206,7 +230,12 @@ export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat =
  * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options] */
 export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
   for (const assetId of assetIds) {
-    if (!allAssetIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
+    if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
+    if (CANDIDATE_ENVIRONMENT_IDS.includes(assetId) && resolve(outputRoot) === projectRoot) {
+      throw new Error(`${assetId} is a candidate: write it with --out <directory> outside the repository`);
+    }
+  }
+  for (const assetId of assetIds) {
     const folder = vehicleNames.has(assetId) ? 'vehicles' : 'environments';
     const path = join(outputRoot, 'public', 'assets', folder, `${assetId}.glb`);
     mkdirSync(dirname(path), { recursive: true });
@@ -217,7 +246,7 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, out: { type: 'string' } },
+    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -225,6 +254,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (values.vehicle && !vehicleNames.has(values.vehicle)) {
     throw new RangeError('--vehicle must be sedan or cuv');
   }
+  const environments = [...PROMOTED_ENVIRONMENT_IDS, ...CANDIDATE_ENVIRONMENT_IDS];
+  if (values.environment && !environments.includes(values.environment)) {
+    throw new RangeError(`--environment must be one of ${environments.join(', ')}`);
+  }
+  if (values.vehicle && values.environment) throw new Error('Use --vehicle or --environment, not both');
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
-  writeAssets(outputRoot, values.vehicle ? [values.vehicle] : allAssetIds);
+  const selected = values.vehicle ?? values.environment;
+  writeAssets(outputRoot, selected ? [selected] : allAssetIds);
 }

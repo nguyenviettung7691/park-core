@@ -574,7 +574,7 @@ it('persists vehicle and setting changes through only their matching records', a
   vehicle.value = 'cuv';
   vehicle.dispatchEvent(new Event('change'));
   expect(persistence.saveProgress).toHaveBeenCalledWith({
-    version: 1, completedStages: [], lastVehicle: 'cuv',
+    version: 1, completedStages: [], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
   });
   expect(persistence.saveSettings).not.toHaveBeenCalled();
 
@@ -905,6 +905,41 @@ it('loads the selected vehicle and Garage before creating a preview and releases
   expect((f.prototypes[0] as { sceneAssets: SceneAssets }).sceneAssets).toBe(assets);
   f.leaveRunning();
   expect(dispose).toHaveBeenCalledTimes(1);
+  app.dispose();
+});
+
+it('free drive loads the chosen map, saves it, and lessons keep their own map', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [1, 2], lastVehicle: 'sedan' }),
+  });
+  const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
+    _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
+  const app = f.app({ loadSceneAssets, createPersistence: () => persistence.store });
+  const picker = f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  picker.value = 'park';
+  picker.dispatchEvent(new Event('change'));
+  expect(persistence.saveProgress).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastFreeDriveMap: 'park' }),
+  );
+  expect(f.root.querySelector<HTMLSelectElement>('#free-drive-map')?.value).toBe('park');
+  f.click('Lái tự do');
+  await f.flush();
+  expect(loadSceneAssets).toHaveBeenLastCalledWith('park', 'sedan', expect.any(AbortSignal), expect.any(Function));
+  f.leaveRunning();
+  f.root.querySelector<HTMLButtonElement>('[data-stage-id="3"]')?.click();
+  f.root.querySelector<HTMLButtonElement>('#start-stage')?.click();
+  await f.flush();
+  expect(loadSceneAssets).toHaveBeenLastCalledWith(
+    'roadside', 'sedan', expect.any(AbortSignal), expect.any(Function),
+  );
+  f.leaveRunning();
+  const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
+  vehicle.value = 'cuv';
+  vehicle.dispatchEvent(new Event('change'));
+  expect(persistence.saveProgress).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastVehicle: 'cuv', lastFreeDriveMap: 'park' }),
+  );
   app.dispose();
 });
 

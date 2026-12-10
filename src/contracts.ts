@@ -5,7 +5,7 @@ import type { vi } from './messages';
 export type { ShiftMove, ShifterState };
 
 export type VehicleId = 'sedan' | 'cuv';
-export type EnvironmentId = 'roadside' | 'garage';
+export type EnvironmentId = 'roadside' | 'garage' | 'alley' | 'two-way' | 'park';
 export type StageId = 1 | 2 | 3 | 4 | 5;
 export type Gear = 'P' | 'R' | 'N' | 'D';
 export type CameraMode = 'driver' | 'chase';
@@ -264,6 +264,8 @@ export interface ProgressSaveV1 {
   readonly version: 1;
   readonly completedStages: readonly StageId[];
   readonly lastVehicle: VehicleId;
+  /** Added after v1 shipped; older saves lack it and read as 'garage'. */
+  readonly lastFreeDriveMap: EnvironmentId;
 }
 
 export interface PedalBinding {

@@ -7,6 +7,7 @@ const initial: ProgressSaveV1 = {
   version: 1,
   completedStages: [],
   lastVehicle: 'sedan',
+  lastFreeDriveMap: 'garage',
 };
 
 const initialSettings: SettingsSaveV1 = {
@@ -81,11 +82,48 @@ describe('sequential stage progression', () => {
 });
 
 describe('versioned persistence', () => {
+  it('defaults the free-drive map for older saves without resetting progress', () => {
+    const storage = memoryStorage();
+    storage.setItem(keys.progress, JSON.stringify({ version: 1, completedStages: [1, 2], lastVehicle: 'cuv' }));
+    const snapshot = createPersistence(() => storage).snapshot();
+    expect(snapshot.progress).toEqual({
+      version: 1, completedStages: [1, 2], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+    });
+    expect(snapshot.recordStatus.progress).toBe('persistent');
+  });
+
+  it('falls back to Garage for an unknown free-drive map and keeps stages', () => {
+    const storage = memoryStorage();
+    storage.setItem(keys.progress, JSON.stringify({
+      version: 1, completedStages: [1, 2], lastVehicle: 'cuv', lastFreeDriveMap: 'mall',
+    }));
+    const snapshot = createPersistence(() => storage).snapshot();
+    expect(snapshot.progress).toMatchObject({ completedStages: [1, 2], lastFreeDriveMap: 'garage' });
+    expect(snapshot.recordStatus.progress).toBe('persistent');
+  });
+
+  it('keeps the free-drive map when a stage success is recorded', () => {
+    const storage = memoryStorage();
+    const store = createPersistence(() => storage);
+    store.saveProgress({ ...initial, lastFreeDriveMap: 'park' });
+    store.recordConfirmedStageSuccess(1);
+    expect(createPersistence(() => storage).snapshot().progress).toEqual({
+      ...initial, completedStages: [1], lastFreeDriveMap: 'park',
+    });
+  });
+
+  it('round-trips the chosen free-drive map', () => {
+    const storage = memoryStorage();
+    const progress: ProgressSaveV1 = { ...initial, lastFreeDriveMap: 'park' };
+    expect(createPersistence(() => storage).saveProgress(progress).status).toBe('persistent');
+    expect(createPersistence(() => storage).snapshot().progress).toEqual(progress);
+  });
+
   it('uses documented defaults for missing records and persists explicit changes', () => {
     const storage = memoryStorage();
     const store = createPersistence(() => storage);
     const changedProgress: ProgressSaveV1 = {
-      version: 1, completedStages: [1], lastVehicle: 'cuv',
+      version: 1, completedStages: [1], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
     };
     const changedSettings = { ...initialSettings, volume: 0.75, cameraMode: 'chase' as const };
 

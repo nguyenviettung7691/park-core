@@ -60,6 +60,40 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       ambient(car('car-roadside-b', [[2.1, -18.5], [2.1, 18.5]], ROADSIDE_CAR_MPS,
         turnBack), 18, 20),
     ]),
+    // A resident walking the whole Z (lane C, cross lane, lane A) beside the bike-free outer
+    // walls, and a car crawling along the cross lane on its south half so the two can pass.
+    alley: Object.freeze([
+      ambient(pedestrian('ped-alley-ambient',
+        [[13, -18.4], [13, -1], [-13, -1], [-13, 18.4]], turnBack), 5, 60),
+      ambient(car('car-alley-ambient', [[-11, -2.3], [11, -2.3]], GARAGE_CAR_MPS, turnBack), 20, 40),
+    ]),
+    // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.1
+    // past the parked row (x = -11.5..16.3) and the -X car keeps to z = -1.79: 0.18 m to the parked
+    // cars and 0.09 m between the two (the rendered cars, mirrors included, fit their boxes). The
+    // +X car's lane changes are gentle polylines whose yawed boxes stay at least 4 cm clear of
+    // the -X car's lane, so the two can pass anywhere without holding each other up. While the learner sits at the
+    // spawn the +X car waits off the map edge (its start is not clear). Pedestrians cross at the
+    // zebra (x = 20) and mid-block (x = -14); walkers keep to the inner sidewalk, clear of the bikes.
+    'two-way': Object.freeze([
+      ambient(car('car-two-way-east', [
+        [-29.5, 1.5], [-19.11, 1.5], [-18.01, 1.1], [-16.41, 0.7], [-14.27, 0.4], [-11, 0.2],
+        [-6.23, 0.1], [11.03, 0.1], [15.8, 0.2], [19.07, 0.4], [21.21, 0.7], [22.81, 1.1],
+        [23.91, 1.5], [29.5, 1.5],
+      ], ROADSIDE_CAR_MPS, turnBack), 2, 30),
+      ambient(car('car-two-way-west', [[29.5, -1.79], [-29.5, -1.79]], ROADSIDE_CAR_MPS, turnBack),
+        17, 30),
+      ambient(pedestrian('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], turnBack), 4, 40),
+      ambient(pedestrian('ped-two-way-zebra', [[20, 5.2], [20, -5.2]], turnBack), 12, 40),
+      ambient(pedestrian('ped-two-way-walk-north', [[24, 5.9], [-6, 5.9]], turnBack), 22, 60),
+      ambient(pedestrian('ped-two-way-walk-south', [[-26, -5.9], [4, -5.9]], turnBack), 50, 60),
+    ]),
+    // Traffic on the right: one slow car heading -X on the far half of the road (z = -1.25),
+    // entering at the east edge so it never waits behind the learner at the spawn; a walker
+    // on the footpath (x = 6) entering through the north hedge gap and crossing the road.
+    park: Object.freeze([
+      ambient(car('car-park-ambient', [[29.5, -1.25], [-29.5, -1.25]], GARAGE_CAR_MPS, turnBack), 6, 40),
+      ambient(pedestrian('ped-park-footpath', [[6, 19.2], [6, -19.2]], turnBack), 3, 45),
+    ]),
   });
 
 export function scheduleForMode(

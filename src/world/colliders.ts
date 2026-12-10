@@ -6,6 +6,10 @@ import type {
   VehicleProfile,
 } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
+import { environmentDimensions } from './environments';
+import { mapLayouts } from './maps/index';
+import type { MapLayout } from './maps/layout';
+import { propColliders } from './props';
 
 export function createWorld(): CANNON.World {
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0), allowSleep: false });
@@ -31,7 +35,8 @@ export const prototypeYard: readonly ColliderBox[] = Object.freeze([
   { id: 'barrier', kind: 'obstacle', centerM: [0, 0.5, -10], halfExtentsM: [4, 0.5, 0.05], yawRad: 0 },
 ] satisfies ColliderBox[]);
 
-const environmentColliders: Readonly<Record<EnvironmentId, readonly ColliderBox[]>> = {
+// Hand-authored colliders for the maps without a layout (garage, roadside).
+const environmentColliders: Readonly<Partial<Record<EnvironmentId, readonly ColliderBox[]>>> = {
   garage: Object.freeze([
     { id: 'garage-ground', kind: 'ground', centerM: [0, -0.125, 0],
       halfExtentsM: [15, 0.125, 15], yawRad: 0 },
@@ -64,8 +69,33 @@ const environmentColliders: Readonly<Record<EnvironmentId, readonly ColliderBox[
   ] satisfies ColliderBox[]),
 };
 
+/** Layout maps: the flat ground slab (top at y = 0), then the layout solids, then solid props. */
+function layoutColliders(layout: MapLayout): readonly ColliderBox[] {
+  const [x, , z] = environmentDimensions[layout.id];
+  return Object.freeze([
+    { id: `${layout.id}-ground`, kind: 'ground', centerM: [0, -0.12, 0],
+      halfExtentsM: [x / 2, 0.12, z / 2], yawRad: 0 },
+    ...layout.solids.map(({ id, kind, centerM, halfExtentsM, yawRad }): ColliderBox =>
+      ({ id, kind, centerM, halfExtentsM, yawRad })),
+    ...propColliders(layout.props),
+  ] satisfies ColliderBox[]);
+}
+
+const layoutColliderCache = new Map<EnvironmentId, readonly ColliderBox[]>();
+
 export function collidersForEnvironment(id: EnvironmentId): readonly ColliderBox[] {
-  return environmentColliders[id];
+  const layout = mapLayouts[id];
+  if (!layout) {
+    const boxes = environmentColliders[id];
+    if (!boxes) throw new Error(`No colliders for environment: ${id}`);
+    return boxes;
+  }
+  let boxes = layoutColliderCache.get(id);
+  if (!boxes) {
+    boxes = layoutColliders(layout);
+    layoutColliderCache.set(id, boxes);
+  }
+  return boxes;
 }
 
 export function collidersForScenario(scenario: ScenarioDefinition): readonly ColliderBox[] {
@@ -78,8 +108,17 @@ export function collidersForScenario(scenario: ScenarioDefinition): readonly Col
   return boxes;
 }
 
+/** The development-yard spawn, also free drive's on garage and roadside (no layout). */
 export const prototypeSpawn = (profile: VehicleProfile): SpawnPose =>
   ({ positionM: [0, profile.centerOfMassHeightM, 4], yawRad: 0 });
+
+/** Free-drive spawn: the map layout's spawn when there is one, else the prototype spawn. */
+export function sandboxSpawn(id: EnvironmentId, profile: VehicleProfile): SpawnPose {
+  const spawn = mapLayouts[id]?.spawn;
+  return spawn
+    ? { positionM: [spawn.x, profile.centerOfMassHeightM, spawn.z], yawRad: spawn.yawRad }
+    : prototypeSpawn(profile);
+}
 
 export interface ColliderEdge { readonly box: ColliderBox; readonly body: CANNON.Body }
 

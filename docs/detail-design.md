@@ -54,7 +54,7 @@ spatial understanding over game scores or photorealism.
 | Category | Definition |
 |---|---|
 | Learning goals | Understand setup, gear changes, slow control, vehicle sweep, observation and safe correction in forward-bay, reverse-bay and parallel parking |
-| Functional goals | Two vehicle profiles, two environments, five sequential lessons, keyboard and calibrated Gamepad API input, mirrors, sensors, 360 view and local progress |
+| Functional goals | Two vehicle profiles, five free-drive environments (two used by the five lessons), five sequential lessons, keyboard and calibrated Gamepad API input, mirrors, sensors, 360 view and local progress |
 | Non-goals | Official Vietnam driving-test reproduction, road-law certification, high-speed handling, clutch/manual shifting, traffic AI, VR, networking, accounts, force feedback |
 | Anti-goals | Rewarding speed, pretending an aid guarantees clearance, exact-path grading, claiming a camera turn proves observation, hiding controller or save failures |
 | Fidelity limit | Raycast tires, simplified automatic drive, box colliders and approximate mirrors are educational approximations, not a validated driver-training or vehicle-dynamics model |

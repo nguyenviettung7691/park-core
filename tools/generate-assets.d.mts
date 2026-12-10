@@ -2,6 +2,8 @@
 export const EXTERIOR_LAMPS_DEFAULT: boolean;
 export const DRIVER_SEAT_DEFAULT: boolean;
 export const SHIFTER_DEFAULT: boolean;
+/** Layout maps buildable before developer approval; not generated or checked by default. */
+export const CANDIDATE_ENVIRONMENT_IDS: readonly string[];
 
 export interface BuildGlbOptions {
   /** Author the exterior lit-lamp nodes (vehicles only). */
@@ -13,7 +15,7 @@ export interface BuildGlbOptions {
 }
 
 export function buildGlb(
-  assetId: 'sedan' | 'cuv' | 'roadside' | 'garage', options?: BuildGlbOptions,
+  assetId: 'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way' | 'park', options?: BuildGlbOptions,
 ): Uint8Array;
 
 export function writeAssets(

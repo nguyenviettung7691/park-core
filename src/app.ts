@@ -87,6 +87,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     selectedStageId: unlockedStages(initial.progress)
       .find((stage) => !initial.progress.completedStages.includes(stage)) ?? 5,
     selectedVehicleId: initial.progress.lastVehicle,
+    selectedFreeDriveMap: initial.progress.lastFreeDriveMap,
     previewStageId: null,
     unlockedStageIds: unlockedStages(initial.progress),
     recordStatus: initial.recordStatus,
@@ -190,6 +191,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       settings: saved.settings,
       selectedStageId,
       selectedVehicleId: saved.progress.lastVehicle,
+      selectedFreeDriveMap: saved.progress.lastFreeDriveMap,
       unlockedStageIds,
       recordStatus: saved.recordStatus,
     };
@@ -583,7 +585,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const controller = new AbortController();
     assetLoadController = controller;
     const scenario = mode === 'lesson' ? scenarios[stageId] : null;
-    const environmentId: EnvironmentId = scenario?.environmentId ?? 'garage';
+    const environmentId: EnvironmentId = scenario?.environmentId ?? context.selectedFreeDriveMap;
     const vehicleId = context.selectedVehicleId;
     activeLessonStageId = mode === 'lesson' ? stageId : null;
     activeLessonVehicleId = mode === 'lesson' ? vehicleId : null;
@@ -745,6 +747,16 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       case 'confirm-onboarding-reset':
         if (!context.onboardingResetRequested) return;
         context = { ...context, onboarding: onboarding.reset(), onboardingResetRequested: false };
+        drawScreen();
+        break;
+      case 'select-free-drive-map':
+        context = {
+          ...context,
+          selectedFreeDriveMap: action.environmentId,
+          progress: { ...context.progress, lastFreeDriveMap: action.environmentId },
+        };
+        reportPersistence(persistence.saveProgress(context.progress));
+        refreshPersistence();
         drawScreen();
         break;
       case 'select-vehicle':

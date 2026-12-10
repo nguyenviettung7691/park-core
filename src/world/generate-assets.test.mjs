@@ -1,16 +1,26 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
-import { DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb } from '../../tools/generate-assets.mjs';
+import { checkAssets, mapModules, reviewAssets, reviewEnvironment } from '../../tools/asset-workflow.mjs';
+import {
+  CANDIDATE_ENVIRONMENT_IDS, DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb,
+  layoutAuthors,
+} from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
+import { PROP_SPECS, templatesFor } from './props.ts';
+import { environmentDimensions } from './environments.ts';
+import { mapLayouts } from './maps/index.ts';
+import { alleyLayout } from './maps/alley.ts';
+import { twoWayLayout } from './maps/twoWay.ts';
+import { parkLayout } from './maps/park.ts';
+import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const generator = join(projectRoot, 'tools', 'generate-assets.mjs');
-const assetIds = ['sedan', 'cuv', 'roadside', 'garage'];
+const assetIds = ['sedan', 'cuv', 'roadside', 'garage', 'alley', 'two-way', 'park'];
 const temporaryRoots = [];
 
 function generate(root) {
@@ -67,7 +77,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it('keeps checked-in GLBs in sync with their editable source', () => {
-    expect(checkAssets(projectRoot)).toHaveLength(4);
+    expect(checkAssets(projectRoot)).toHaveLength(7);
   });
 
   it('refuses to mix a new review with existing evidence', () => {
@@ -516,5 +526,227 @@ describe('phase 5 original GLB generator', () => {
       const result = spawnSync(process.execPath, [generator, '--pedestrians'], { encoding: 'utf8' });
       expect(result.status).not.toBe(0);
     });
+  });
+});
+
+describe('prop template designs', () => {
+  function authored(names) {
+    const nodes = [{ name: 'WallsAndCurbs', parent: null }];
+    const writer = {
+      root: 0,
+      addNode(name, parent) { nodes.push({ name, parent }); return nodes.length - 1; },
+      addMesh(name, parent, geometry, _color, translation = [0, 0, 0], rotation) {
+        nodes.push({ name, parent, geometry, translation, rotation });
+        return nodes.length - 1;
+      },
+    };
+    const group = authorPropTemplates(writer, writer.root, names);
+    expect(nodes[group]).toEqual({ name: 'PropTemplates', parent: writer.root });
+    return nodes.filter((node) => node.parent === group);
+  }
+
+  it('authors one ground-centred mesh per template under PropTemplates, sized to its prop spec', () => {
+    const specs = Object.values(PROP_SPECS).filter((spec) => spec.template);
+    const nodes = authored(specs.map((spec) => spec.template));
+    expect(nodes.map((node) => node.name)).toEqual(specs.map((spec) => spec.template));
+    for (const [index, spec] of specs.entries()) {
+      const { geometry, translation, rotation } = nodes[index];
+      expect(translation).toEqual([0, 0, 0]);
+      expect(rotation).toBeUndefined();
+      const triangles = geometry.indices.length / 3;
+      expect(triangles, spec.template).toBeLessThanOrEqual(spec.template === 'MotorbikeTemplate' ? 600 : 120);
+      expect(geometry.colors).toHaveLength(geometry.positions.length);
+      for (let axis = 0; axis < 3; axis++) {
+        const values = geometry.positions.filter((_, i) => i % 3 === axis);
+        const [low, high] = [Math.min(...values), Math.max(...values)];
+        const half = spec.halfExtentsM[axis];
+        const [expectLow, expectHigh] = axis === 1 ? [0, 2 * half] : [-half, half];
+        expect(Math.abs(low - expectLow), `${spec.template} axis ${axis} min`).toBeLessThanOrEqual(0.02);
+        expect(Math.abs(high - expectHigh), `${spec.template} axis ${axis} max`).toBeLessThanOrEqual(0.02);
+      }
+    }
+  });
+
+  it('authors only the requested templates and rejects unknown names', () => {
+    expect(authored(['RockTemplate']).map((node) => node.name)).toEqual(['RockTemplate']);
+    expect(authored([])).toEqual([]);
+    expect(() => authored(['SofaTemplate'])).toThrow('Unknown prop template: SofaTemplate');
+  });
+
+  it('points the motorbike front wheel and headlamp toward -Z', () => {
+    const [bike] = authored(['MotorbikeTemplate']);
+    const front = [], back = [];
+    for (let i = 0; i < bike.geometry.positions.length; i += 3) {
+      const [y, z] = [bike.geometry.positions[i + 1], bike.geometry.positions[i + 2]];
+      if (y > 0.6) (z < 0 ? front : back).push(y);
+    }
+    // Handlebars and lamp rise at the front; the seat behind them stays lower.
+    expect(Math.max(...front)).toBeGreaterThan(Math.max(...back));
+  });
+});
+
+describe('candidate layout maps (issue #52)', () => {
+  afterEach(() => {
+    for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  /** The explicit canopy allowance for `tree-trunk` art (issue #52 park). */
+  const CANOPY_BASE_M = 2.2, CANOPY_RADIUS_M = 2.6;
+  const layouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout };
+  const triangleCount = (json) => json.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
+    (part, primitive) => part + json.accessors[primitive.indices].count / 3, 0), 0);
+  const childNames = (json, name) => {
+    const node = json.nodes.find((item) => item.name === name);
+    return (node?.children ?? []).map((index) => json.nodes[index].name);
+  };
+  /** World-space positions of one mesh node (translations only; the generator never rotates them). */
+  const meshPositions = (json, bytes, name) => {
+    const index = json.nodes.findIndex((node) => node.name === name);
+    const node = json.nodes[index];
+    const accessor = json.accessors[json.meshes[node.mesh].primitives[0].attributes.POSITION];
+    const view = json.bufferViews[accessor.bufferView];
+    const buffer = Buffer.from(bytes);
+    const binaryStart = 20 + buffer.readUInt32LE(12) + 8;
+    const offset = node.translation ?? [0, 0, 0];
+    return Array.from({ length: accessor.count }, (_, i) => [0, 1, 2].map((axis) =>
+      buffer.readFloatLE(binaryStart + view.byteOffset + (i * 3 + axis) * 4) + offset[axis]));
+  };
+
+  it('has no candidate ids left once the three maps are promoted', () => {
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual([]);
+  });
+
+  it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
+    const bytes = buildGlb(id);
+    expect(buildGlb(id)).toEqual(bytes);
+    const json = readGlbBytes(bytes);
+    expect(json.nodes[json.scenes[0].nodes[0]].name).toBe(`${id} asset`);
+    expect(json.nodes[json.scenes[0].nodes[0]].extras.dimensionsM).toEqual(environmentDimensions[id]);
+    const names = json.nodes.map((node) => node.name);
+    for (const name of ['Ground', 'ParkingMarkings', 'WallsAndCurbs', 'PropTemplates', 'PedestrianTemplate']) {
+      expect(names.filter((item) => item === name), name).toHaveLength(1);
+    }
+    expect(childNames(json, 'WallsAndCurbs')).toContain('PropTemplates');
+    expect(childNames(json, 'PropTemplates')).toEqual([...templatesFor(layouts[id].props)]);
+    expect(childNames(json, 'ParkingMarkings').length).toBeGreaterThan(0);
+    expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
+    expect(json.asset.extras.license).toBe('CC-BY-NC-4.0');
+    expect(triangleCount(json)).toBeLessThanOrEqual(30_000);
+    const largestVehicle = Math.max(buildGlb('sedan').length, buildGlb('cuv').length);
+    expect(bytes.length + largestVehicle).toBeLessThanOrEqual(5_000_000);
+  });
+
+  it.each(Object.keys(layouts))('draws each %s art class as one mesh at exactly its solids', (id) => {
+    const bytes = buildGlb(id);
+    const json = readGlbBytes(bytes);
+    const byArt = Map.groupBy(layouts[id].solids, (solid) => solid.art);
+    // One merged mesh per art class, all under WallsAndCurbs: few draw calls for the static art.
+    const solidMeshes = childNames(json, 'WallsAndCurbs').filter((name) => name.endsWith('Solids'));
+    expect(solidMeshes.sort()).toEqual([...byArt.keys()]
+      .map((art) => `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`)
+      .sort());
+    for (const [art, solids] of byArt) {
+      const name = `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
+      const points = meshPositions(json, bytes, name);
+      const local = (solid, [x, y, z]) => {
+        const [dx, dz] = [x - solid.centerM[0], z - solid.centerM[2]];
+        const cos = Math.cos(solid.yawRad), sin = Math.sin(solid.yawRad);
+        return [dx * cos - dz * sin, y - solid.centerM[1], dx * sin + dz * cos];
+      };
+      const within = (solid, point, slack) => local(solid, point)
+        .every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + slack);
+      // Tree canopies may overhang their trunk, but only above head height of any car (2.2 m),
+      // within CANOPY_RADIUS_M of the trunk's axis and under the map's height.
+      const [, mapHeightM] = environmentDimensions[id];
+      const inCanopy = (solid, point) => art === 'tree-trunk' && point[1] >= CANOPY_BASE_M
+        && point[1] <= mapHeightM && Math.hypot(point[0] - solid.centerM[0], point[2] - solid.centerM[2])
+          <= CANOPY_RADIUS_M;
+      for (const point of points) {
+        expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)),
+          `${name} vertex ${point}`).toBe(true);
+      }
+      for (const solid of solids) {
+        // Every top corner of the box is drawn, so the art matches the collider's outline.
+        for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const corner = [sx * solid.halfExtentsM[0], solid.halfExtentsM[1], sz * solid.halfExtentsM[2]];
+          expect(points.some((point) => local(solid, point)
+            .every((value, axis) => Math.abs(value - corner[axis]) <= 1e-3)), `${solid.id} corner ${corner}`)
+            .toBe(true);
+        }
+      }
+    }
+  });
+
+  it.each(Object.keys(layouts))('writes the candidate %s only where --environment --out points, mirroring the repo layout', (id) => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', id, '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(assetPath(root, id))).toEqual(Buffer.from(buildGlb(id)));
+    for (const other of [...assetIds, ...Object.keys(layouts)].filter((name) => name !== id)) {
+      expect(existsSync(assetPath(root, other)), other).toBe(false);
+    }
+  });
+
+  it('keeps any candidate out of the default generation and asset check, and promoted maps in', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-default-'));
+    temporaryRoots.push(root);
+    generate(root);
+    expect(checkAssets(projectRoot).map((report) => report.id)).toEqual(assetIds);
+    for (const id of Object.keys(layouts)) {
+      expect(existsSync(assetPath(root, id)), id).toBe(true);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(true);
+    }
+    for (const id of CANDIDATE_ENVIRONMENT_IDS) {
+      expect(existsSync(assetPath(root, id)), id).toBe(false);
+      expect(() => checkAssets(projectRoot, [id])).toThrow(`Unknown asset: ${id}`);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(false);
+    }
+  });
+
+  it('checks a generated map from the repository and a root, and review refuses a stale folder or unknown environment', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-env-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', 'alley', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    const [report] = checkAssets(root, ['alley']);
+    expect(report.id).toBe('alley');
+    expect(report.triangles).toBeLessThanOrEqual(30000);
+    const workflow = join(projectRoot, 'tools', 'asset-workflow.mjs');
+    const inRepository = spawnSync(process.execPath, [workflow, 'check', '--environment', 'alley'],
+      { encoding: 'utf8' });
+    expect(inRepository.status, inRepository.stderr).toBe(0);
+    expect(JSON.parse(inRepository.stdout)[0].sha256).toBe(report.sha256);
+    const checked = spawnSync(process.execPath,
+      [workflow, 'check', '--environment', 'alley', '--candidate', root], { encoding: 'utf8' });
+    expect(checked.status, checked.stderr).toBe(0);
+    expect(JSON.parse(checked.stdout)[0].sha256).toBe(report.sha256);
+    // A map's review folder must be fresh; other maps may already share the review root.
+    const review = mkdtempSync(join(tmpdir(), 'park-core-env-review-'));
+    temporaryRoots.push(review);
+    mkdirSync(join(review, 'alley'));
+    writeFileSync(join(review, 'alley', 'report.json'), '{"automated":"passed"}');
+    expect(() => reviewEnvironment({ environment: 'alley', candidate: root, out: review }))
+      .toThrow('fresh directory');
+    expect(() => reviewEnvironment({ environment: 'mall', candidate: root, out: review }))
+      .toThrow('Unknown environment');
+  });
+
+  it('rejects an unknown --environment', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-unknown-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', 'mall', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status).not.toBe(0);
+  });
+});
+
+describe('new-map registration', () => {
+  it('keeps the generator authors and review modules in step with the runtime map layouts', () => {
+    const ids = Object.keys(mapLayouts).sort();
+    expect(Object.keys(layoutAuthors).sort()).toEqual(ids);
+    expect(Object.keys(mapModules).sort()).toEqual(ids);
   });
 });
