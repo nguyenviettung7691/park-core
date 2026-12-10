@@ -7,6 +7,7 @@ import type {
 } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
 import { rearAxleCenter, vehicleFootprint } from '../vehicle/geometry';
+import { groundBelow } from '../world/oriented-box';
 
 const MAX_DISTANCE_M = 3;
 const SAMPLE_STEP_M = 0.1;
@@ -150,4 +151,57 @@ export function sampleTrajectory(
     previous = sample;
   }
   return samples;
+}
+
+/** Height of the drawn estimate above the floor. */
+const LINE_LIFT_M = 0.03;
+
+export interface TrajectoryLines {
+  readonly left: readonly Vec3Data[];
+  readonly right: readonly Vec3Data[];
+  /** Line-segment endpoint pairs outlining the swept body envelope. */
+  readonly envelope: readonly Vec3Data[];
+}
+
+/**
+ * Draw points for the trajectory estimate: each lies LINE_LIFT_M above the highest floor under it
+ * that is not above the car (`carY`), or at LINE_LIFT_M when there is none (flat maps: always 0.03).
+ */
+export function trajectoryLines(
+  samples: readonly TrajectorySample[],
+  profile: VehicleProfile,
+  boxes: readonly ColliderBox[],
+  carY: number,
+): TrajectoryLines {
+  const lifted = (x: number, z: number): Vec3Data => {
+    const floor = groundBelow(boxes, x, carY, z);
+    return [x, (floor ?? 0) + LINE_LIFT_M, z];
+  };
+  const rearWheel = (sample: TrajectorySample, side: -1 | 1): Vec3Data => {
+    const right = sample.envelope[2];
+    const left = sample.envelope[3];
+    const rightX = (right[0] - left[0]) / profile.mirrorWidthM;
+    const rightZ = (right[2] - left[2]) / profile.mirrorWidthM;
+    return lifted(
+      sample.rearAxleM[0] + side * rightX * profile.trackM / 2,
+      sample.rearAxleM[2] + side * rightZ * profile.trackM / 2,
+    );
+  };
+  const envelope: Vec3Data[] = [];
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i];
+    if (!sample) continue;
+    for (let corner = 0; corner < 4; corner++) {
+      const start = sample.envelope[corner];
+      const end = sample.envelope[(corner + 1) % 4];
+      if (start && end) envelope.push(lifted(start[0], start[2]), lifted(end[0], end[2]));
+      const nextCorner = samples[i + 1]?.envelope[corner];
+      if (nextCorner && start) envelope.push(lifted(start[0], start[2]), lifted(nextCorner[0], nextCorner[2]));
+    }
+  }
+  return {
+    left: samples.map((sample) => rearWheel(sample, -1)),
+    right: samples.map((sample) => rearWheel(sample, 1)),
+    envelope,
+  };
 }

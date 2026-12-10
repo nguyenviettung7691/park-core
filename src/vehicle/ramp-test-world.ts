@@ -4,7 +4,7 @@
 import * as CANNON from 'cannon-es';
 import type { Gear, InputAction, InputFrame, Vec3Data, VehicleProfile } from '../contracts';
 import type { ColliderBox, PhysicsSnapshot } from '../runtime-types';
-import { addColliderBoxes, createWorld } from '../world/colliders';
+import { addColliderBoxes, createWorld, type ColliderCleanup } from '../world/colliders';
 import { groundBelow } from '../world/oriented-box';
 import { createVehicleRig, type VehicleRig } from './rig';
 
@@ -83,6 +83,8 @@ export interface RampStart { readonly x: number; readonly y: number; readonly z:
 
 export interface RampFixture {
   readonly rig: VehicleRig;
+  /** The collider bodies added for `boxes` (idForBody, edges, groundBodies). */
+  readonly colliders: ColliderCleanup;
   /** Applies one input for one fixed step and returns the snapshot after it. */
   step(input: InputFrame, actions?: readonly InputAction[]): PhysicsSnapshot;
   run(input: InputFrame, seconds: number): PhysicsSnapshot;
@@ -134,6 +136,7 @@ export function createRampFixture(
 
   const fixture: RampFixture = {
     rig,
+    colliders,
     contactIds,
     step(input, actions = []) {
       const notices = rig.applyInput(input, actions, H);

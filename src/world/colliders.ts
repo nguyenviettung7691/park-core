@@ -141,6 +141,8 @@ export interface ColliderCleanup {
   idForBody(body: CANNON.Body): string | null;
   /** Curb and wheel-stop boxes with their bodies, for the rig's tyre-edge contact. */
   readonly edges: readonly ColliderEdge[];
+  /** Bodies of `ground` boxes (floors, slabs, ramps), which the proximity sensors never report. */
+  readonly groundBodies: ReadonlySet<CANNON.Body>;
 }
 
 export function addColliderBoxes(
@@ -170,5 +172,6 @@ export function addColliderBoxes(
     edges: Object.freeze(boxes.flatMap((box, i): ColliderEdge[] =>
       box.kind === 'curb' || box.kind === 'wheel-stop'
         ? [Object.freeze({ box, body: bodies[i] })] : [])),
+    groundBodies: new Set(boxes.flatMap((box, i) => box.kind === 'ground' ? [bodies[i]] : [])),
   });
 }

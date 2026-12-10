@@ -281,7 +281,8 @@ export function createPreview(
     let currentPoses: readonly ActorPose[] = actorPoses(actorState);
     let previousPoses = currentPoses;
     let activeActors = activeActorCount(actorState);
-    const sensors = createSensors(world, rig.body, profile, wheelStopBodies(colliderCleanup.edges),
+    const sensors = createSensors(world, rig.body, profile,
+      new Set([...wheelStopBodies(colliderCleanup.edges), ...colliderCleanup.groundBodies]),
       () => sensorBoxes(actorState, learner));
     let simulationTime = 0;
     const sceneContent = createAssetScene(prototype.sceneAssets);

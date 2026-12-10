@@ -22,8 +22,10 @@ import type { CameraMode, Vec3Data, VehicleProfile, VehicleTelemetry } from '../
 import type { ColliderBox, RenderFrame, SceneAssets } from '../runtime-types';
 import type { GraphicsSettings } from './graphics-settings';
 import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
-import { rayOrientedBoxDistance } from '../world/oriented-box';
-import { sampleTrajectory, type TrajectorySample } from './trajectory';
+import {
+  bottomSurfaceY, ceilingAbove, rayOrientedBoxDistance, toBoxWorld,
+} from '../world/oriented-box';
+import { sampleTrajectory, trajectoryLines } from './trajectory';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 import { getOverheadInset } from './layout';
 import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
@@ -112,9 +114,50 @@ function rayBoxDistance(
   maxDistance: number,
   box: ColliderBox,
 ): number | null {
-  if (box.kind === 'ground') return null;
   return rayOrientedBoxDistance(
     [origin.x, origin.y, origin.z], [direction.x, direction.y, direction.z], maxDistance, box);
+}
+
+/** Lowest world y over the box's eight corners. */
+function lowestPointY(box: ColliderBox): number {
+  const [hx, hy, hz] = box.halfExtentsM;
+  let lowest = Infinity;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    lowest = Math.min(lowest, toBoxWorld(box, [sx * hx, sy * hy, sz * hz])[1]);
+  }
+  return lowest;
+}
+
+/**
+ * What the chase camera arm must not pass through: every solid, plus the floors above the car (a
+ * slab overhead). Ground boxes under the car or beside it at its level never occlude. A ground box
+ * that does not cover the car's plan position counts only when all of it is above the car.
+ */
+export function chaseOccluders(
+  boxes: readonly ColliderBox[], car: Vec3Data,
+): readonly ColliderBox[] {
+  return boxes.filter((box) => {
+    if (box.kind !== 'ground') return true;
+    const bottom = bottomSurfaceY(box, car[0], car[2]);
+    return bottom !== null ? bottom > car[1] : lowestPointY(box) > car[1];
+  });
+}
+
+const OVERHEAD_HEIGHT_M = 20;
+const OVERHEAD_MIN_NEAR_M = 0.1;
+const OVERHEAD_CLEARANCE_M = 0.05;
+
+/**
+ * Near plane for the overhead camera `heightAboveM` over the car: just past the underside of any
+ * floor above the car, so a slab overhead does not fill the inset. 0.1 when nothing is above.
+ */
+export function overheadNearM(
+  boxes: readonly ColliderBox[], car: Vec3Data, heightAboveM = OVERHEAD_HEIGHT_M,
+): number {
+  const ceiling = ceilingAbove(boxes, car[0], car[1], car[2]);
+  if (ceiling === null) return OVERHEAD_MIN_NEAR_M;
+  return Math.max(OVERHEAD_MIN_NEAR_M,
+    heightAboveM - (ceiling - car[1]) + OVERHEAD_CLEARANCE_M);
 }
 
 function closestChaseHit(
@@ -130,6 +173,7 @@ function closestChaseHit(
   if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
   else right.normalize();
   const up = new Vector3().crossVectors(direction, right).normalize();
+  const occluders = chaseOccluders(boxes, [target.x, target.y, target.z]);
   const offsets = [
     new Vector3(),
     right.clone().multiplyScalar(0.15),
@@ -140,49 +184,12 @@ function closestChaseHit(
   let closest = Infinity;
   for (const offset of offsets) {
     const rayOrigin = target.clone().add(offset);
-    for (const box of boxes) {
+    for (const box of occluders) {
       const hit = rayBoxDistance(rayOrigin, direction, armLength, box);
       if (hit !== null) closest = Math.min(closest, hit);
     }
   }
   return Number.isFinite(closest) ? closest : null;
-}
-
-function onGround(point: Vec3Data): Vec3Data {
-  return [point[0], 0.03, point[2]];
-}
-
-function rearWheelPath(
-  sample: TrajectorySample,
-  profile: VehicleProfile,
-  side: -1 | 1,
-): Vec3Data {
-  const right = sample.envelope[2];
-  const left = sample.envelope[3];
-  const rightX = (right[0] - left[0]) / profile.mirrorWidthM;
-  const rightZ = (right[2] - left[2]) / profile.mirrorWidthM;
-  return [
-    sample.rearAxleM[0] + side * rightX * profile.trackM / 2,
-    0.03,
-    sample.rearAxleM[2] + side * rightZ * profile.trackM / 2,
-  ];
-}
-
-function envelopeLines(samples: readonly TrajectorySample[]): Vec3Data[] {
-  const points: Vec3Data[] = [];
-  for (let i = 0; i < samples.length; i++) {
-    const sample = samples[i];
-    if (!sample) continue;
-    for (let corner = 0; corner < 4; corner++) {
-      const start = sample.envelope[corner];
-      const end = sample.envelope[(corner + 1) % 4];
-      if (start && end) points.push(onGround(start), onGround(end));
-      const next = samples[i + 1];
-      const nextCorner = next?.envelope[corner];
-      if (nextCorner && start) points.push(onGround(start), onGround(nextCorner));
-    }
-  }
-  return points;
 }
 
 export function createViews(
@@ -287,7 +294,7 @@ export function createViews(
   const target = new Vector3();
   const desired = new Vector3();
   const offset = new Vector3();
-  const overheadOffset = new Vector3(0, 20, 0);
+  const overheadOffset = new Vector3(0, OVERHEAD_HEIGHT_M, 0);
   const forward = new Vector3();
   const yawRotation = new Quaternion();
   const pitchRotation = new Quaternion();
@@ -382,7 +389,13 @@ export function createViews(
   }
 
   function updateOverheadCamera() {
-    overheadCamera.position.copy(assets.vehicle.position).add(overheadOffset);
+    const car = assets.vehicle.position;
+    const near = overheadNearM(boxes, [car.x, car.y, car.z]);
+    if (overheadCamera.near !== near) {
+      overheadCamera.near = near;
+      overheadCamera.updateProjectionMatrix();
+    }
+    overheadCamera.position.copy(car).add(overheadOffset);
     forward.set(0, 0, -1).applyQuaternion(assets.vehicle.quaternion);
     forward.y = 0;
     if (forward.lengthSq() < 1e-8) forward.set(0, 0, -1);
@@ -393,9 +406,10 @@ export function createViews(
 
   function updateTrajectory(telemetry: VehicleTelemetry) {
     const samples = sampleTrajectory(telemetry, profile, boxes);
-    leftPath.update(samples.map((sample) => rearWheelPath(sample, profile, -1)));
-    rightPath.update(samples.map((sample) => rearWheelPath(sample, profile, 1)));
-    envelope.update(envelopeLines(samples));
+    const lines = trajectoryLines(samples, profile, boxes, telemetry.pose.positionM[1]);
+    leftPath.update(lines.left);
+    rightPath.update(lines.right);
+    envelope.update(lines.envelope);
   }
 
   return {

@@ -590,4 +590,19 @@ describe('camera and auxiliary views', () => {
     for (const spy of dispose) expect(spy).toHaveBeenCalledTimes(1);
     fixture.content.dispose();
   });
+
+  it('moves the overhead near plane past a slab above the car and restores it on the roof', () => {
+    const slab: ColliderBox = {
+      id: 'l1', kind: 'ground', centerM: [0, 2.675, 0], halfExtentsM: [20, 0.125, 20], yawRad: 0,
+    };
+    const fixture = makeFixture([slab]);
+    fixtures.push(fixture);
+    fixture.views.setOverhead(true);
+    fixture.draw(0);
+    const camera = lastCameraCall(fixture.renderer, 'overhead-camera').camera as OrthographicCamera;
+    const y = fixture.content.assets.vehicle.position.y;
+    expect(camera.near).toBeCloseTo(20 - (2.55 - y) + 0.05, 6);
+    fixture.draw(100, makeFrame([0, 3.4, 0]));
+    expect(camera.near).toBe(0.1);
+  });
 });
