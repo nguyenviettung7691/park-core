@@ -201,7 +201,7 @@ seat-promotion record): sedan
 unchanged.
 
 The issue #52 maps went through the same gate and are promoted: the developer approved the
-`alley`, `two-way` and `park` environment candidates by hash and appearance (2026-12-10, PR for
+`alley`, `two-way` and `park` environment candidates by hash and appearance (2026-12-10, PR #54 for
 #52), so `PROMOTED_ENVIRONMENT_IDS` in `src\world\environments.ts` lists all five maps and
 `CANDIDATE_ENVIRONMENT_IDS` in `tools\generate-assets.mjs` is empty (the candidate mechanism
 stays for the next map). The public GLBs were regenerated with `node tools\generate-assets.mjs`
