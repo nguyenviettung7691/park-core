@@ -23,9 +23,9 @@ Vietnamese.
 - **Tutorial-first interface:** Illustrated lesson goals, a stable driving
   coach, paused settings, and constructive recaps with expandable metrics.
 - **Vehicles and scenery:** Distinct original Sedan/CUV artwork, cockpits,
-  roadside and garage environments, and visible parked lesson vehicles.
-  Free drive offers five maps (garage, roadside, narrow alley, two-way street
-  and park country road) chosen from a picker on the main menu and remembered
+  five original environments (garage, roadside, narrow alley, two-way street and park
+  country road), and visible parked lesson vehicles.
+  Free drive offers all five maps chosen from a picker on the main menu and remembered
   with your progress; lessons keep their own environments.
 
   ![Alley free-drive map seen from above](docs/images/maps/alley.png)

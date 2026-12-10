@@ -130,6 +130,8 @@ free-drive ambient actors, captures overview, environment, whole-map overhead,
 props, chase, driver, driver-left/right and rear-mirror shots, and fails on
 page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
 and chase). The spec is skipped without the review environment variables.
+The review fixture uses a light sky for legibility; the live app background
+(`src\render\asset-scene.ts`) is unchanged until the lighting subtask (#44 part 2).
 The developer approves each map by hash and captures; only then is the GLB
 promoted into `public\assets\environments` and the default asset set.
 
@@ -162,11 +164,16 @@ which remain the lamp-promotion record): sedan
 sampled eye (seat range corners x yaw -160 to +110 degrees) stays at least
 0.12 m from every vehicle triangle.
 
+Prop templates: a map's GLB may carry a `PropTemplates` group under `WallsAndCurbs`. The loader
+(`src\world\assets.ts`) hides every template and requires only those that
+`templatesFor(layout.props)` uses; each is a single-material Mesh authored at the identity
+transform, which `src\render\props-scene.ts` instances for the layout's props.
+
 The issue #25 pedestrian template went through the same gate and is promoted: the
 developer approved the candidate captures and hashes on 2026-11-28 (PR #29), so
 `PEDESTRIAN_TEMPLATE_DEFAULT` in `tools\generate-assets.mjs` is on and the former opt-in
 `--pedestrians` flag is retired. `buildGlb(id, { pedestrians: false })` remains as a
-programmatic opt-out. Both environment GLBs carry a hidden `PedestrianTemplate`: a
+programmatic opt-out. All five environment GLBs carry a hidden `PedestrianTemplate`: a
 ~460-triangle, 1.7 m, flat-shaded adult built from six mesh nodes (`PedestrianBody`,
 `PedestrianHead`, `PedestrianLegL/R` and `PedestrianArmL/R`, legs pivoting at the hip
 y = 0.8 and arms at the shoulder y = 1.4, facing -Z) that match `createPlaceholderPedestrian`
