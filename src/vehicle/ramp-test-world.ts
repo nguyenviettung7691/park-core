@@ -207,6 +207,22 @@ export interface RampDriveOptions {
   readonly until?: (state: RampDriveState) => boolean;
 }
 
+/**
+ * A join crossing: it opens on the first step a grade change lies between the axles and runs
+ * until the next crossing opens (or the drive ends), so the suspension's after-ride counts too.
+ */
+export interface RampJoinWindow {
+  /** Drive time at which the window opens. */
+  readonly startS: number;
+  /** Peak |angular velocity about the chassis's right axis| in the window. */
+  readonly peakPitchRateRadps: number;
+  /**
+   * Pitch rate the ground's shape alone forces, peak in the window: |signed speed| x the
+   * grade-angle difference between the ground under the front and rear axles / wheelbase.
+   */
+  readonly peakGeometricPitchRateRadps: number;
+}
+
 export interface RampDriveResult {
   /** `until` held before maxDurationS (always false without `until`). */
   readonly reachedUntil: boolean;
@@ -221,16 +237,14 @@ export interface RampDriveResult {
   readonly finalGroundY: number;
   readonly maxGroundY: number;
   readonly durationS: number;
-  /**
-   * Pitch rate the ground's shape alone forces: max over the drive of |signed speed| x the
-   * grade-angle difference between the ground under the front and rear axles / wheelbase. It is
-   * the grade change times speed / wheelbase while a join lies between the axles, else 0.
-   */
-  readonly peakGeometricPitchRateRadps: number;
+  /** One window per join crossing, in drive order (see RampJoinWindow). */
+  readonly joins: readonly RampJoinWindow[];
   readonly finalSnapshot: PhysicsSnapshot;
 }
 
 const GRADE_PROBE_M = 0.1;
+/** Axle grade difference above which a join counts as between the axles. */
+const GRADE_CHANGE_EPSILON_RAD = 1e-6;
 
 /**
  * Grade angle (rise along the car's forward direction) of the ground under the axle whose first
@@ -262,17 +276,29 @@ export function driveOverRamp(
   try {
     f.engage('D', false);
     let snapshot = f.rig.snapshot(0);
-    let lossSteps = 0, peakPitch = 0, peakGeometric = 0, maxGroundY = f.groundY(), reached = false;
+    let lossSteps = 0, peakPitch = 0, maxGroundY = f.groundY(), reached = false;
+    const joins: { startS: number; peakPitchRateRadps: number; peakGeometricPitchRateRadps: number }[] = [];
+    let onJoin = false;
     let steps = 0;
     const maxSteps = Math.round(options.maxDurationS / H);
     for (; steps < maxSteps && !reached; steps++) {
       const input = typeof options.input === 'function' ? options.input(snapshot, steps) : options.input;
       snapshot = f.step(input);
       if (!f.rig.supports().every(Boolean)) lossSteps++;
-      peakPitch = Math.max(peakPitch, Math.abs(f.pitchRateRadps()));
+      const pitchRate = Math.abs(f.pitchRateRadps());
+      peakPitch = Math.max(peakPitch, pitchRate);
       const gradeChange = Math.abs(axleGradeRad(f.rig, boxes, 0) - axleGradeRad(f.rig, boxes, 2));
-      peakGeometric = Math.max(peakGeometric,
-        Math.abs(snapshot.telemetry.signedSpeedMps) * gradeChange / profile.wheelbaseM);
+      const wasOnJoin = onJoin;
+      onJoin = gradeChange > GRADE_CHANGE_EPSILON_RAD;
+      if (onJoin && !wasOnJoin) {
+        joins.push({ startS: steps * H, peakPitchRateRadps: 0, peakGeometricPitchRateRadps: 0 });
+      }
+      const join = joins.at(-1);
+      if (join) {
+        join.peakPitchRateRadps = Math.max(join.peakPitchRateRadps, pitchRate);
+        join.peakGeometricPitchRateRadps = Math.max(join.peakGeometricPitchRateRadps,
+          Math.abs(snapshot.telemetry.signedSpeedMps) * gradeChange / profile.wheelbaseM);
+      }
       const groundY = f.groundY();
       maxGroundY = Math.max(maxGroundY, groundY);
       const [x, , z] = snapshot.telemetry.pose.positionM;
@@ -283,7 +309,7 @@ export function driveOverRamp(
       allWheelsContactEveryStep: lossSteps === 0,
       wheelContactLossSteps: lossSteps,
       peakPitchRateRadps: peakPitch,
-      peakGeometricPitchRateRadps: peakGeometric,
+      joins: Object.freeze(joins.map((j) => Object.freeze({ ...j }))),
       groundContacts: f.contactIds.filter((id) => id !== null && kinds.get(id) === 'ground').length,
       contactIds: Object.freeze([...f.contactIds]),
       finalGroundY: f.groundY(),

@@ -23,8 +23,11 @@ const MID_Y = RISE_M / 2;
 
 const measurements: string[] = [];
 const record = (line: string) => measurements.push(line);
+// Set PARK_CORE_RAMP_MEASURE=1 to print the measured values after the run.
 afterAll(() => {
-  if (measurements.length) console.info(`MEASUREMENTS\n${measurements.join('\n')}`);
+  if (process.env.PARK_CORE_RAMP_MEASURE === '1' && measurements.length) {
+    console.info(`MEASUREMENTS\n${measurements.join('\n')}`);
+  }
 });
 
 const idle: InputFrame = { source: 'gamepad', steering: 0, throttle: 0, brake: 0 };
@@ -32,7 +35,8 @@ const fullThrottle: InputFrame = { ...idle, throttle: 1 };
 
 const fmt = (r: RampDriveResult) =>
   `pitchRate=${r.peakPitchRateRadps.toFixed(3)} ` +
-  `geometric=${r.peakGeometricPitchRateRadps.toFixed(3)} wheelLoss=${r.wheelContactLossSteps} ` +
+  `joins=[${r.joins.map((j) => `${j.peakPitchRateRadps.toFixed(3)}/` +
+    `${j.peakGeometricPitchRateRadps.toFixed(3)}`).join(' ')}] wheelLoss=${r.wheelContactLossSteps} ` +
   `ground=${r.groundContacts} contacts=[${r.contactIds.join(',')}] ` +
   `y=${r.finalGroundY.toFixed(3)} t=${r.durationS.toFixed(2)}`;
 
@@ -132,20 +136,26 @@ describe.each(IDS)('ramp physics: %s', (id) => {
   /**
    * Join bound: a join tips the car by the grade-angle change while the wheelbase passes over it,
    * so the ground alone forces a pitch rate of about speed x grade change / wheelbase (the
-   * harness's peakGeometricPitchRateRadps). Flat-ground driving is no reference (its peaks,
-   * 0.01-0.03 rad/s, are far below any join crossing). A car thrown or caught at a join shows a
-   * peak well above that geometric rate; the bound allows 1.5x.
+   * harness's per-join peakGeometricPitchRateRadps). Flat-ground driving is no reference (its
+   * peaks, 0.01-0.03 rad/s, are far below any join crossing). A car thrown or caught at a join
+   * shows a peak well above that geometric rate; the bound allows 1.5x, join by join, so a kick at
+   * a slowly crossed join cannot hide under a fast-crossed join's reference.
    */
   function crossJoins(label: string, options: RampDriveOptions) {
     const r = driveOverRamp(boxes, profile, options);
-    const ratio = r.peakPitchRateRadps / r.peakGeometricPitchRateRadps;
-    record(`${id} joins ${label}: reached=${r.reachedUntil} ${fmt(r)} ratio=${ratio.toFixed(2)}`);
+    const ratios = r.joins.map((j) => j.peakPitchRateRadps / j.peakGeometricPitchRateRadps);
+    record(`${id} joins ${label}: reached=${r.reachedUntil} ${fmt(r)} ` +
+      `ratios=[${ratios.map((x) => x.toFixed(2)).join(' ')}]`);
     expect(r.reachedUntil).toBe(true);
     expect(r.allWheelsContactEveryStep).toBe(true);
     expect(r.groundContacts).toBe(0);
     expect(r.contactIds).toEqual([]);
-    expect(r.peakGeometricPitchRateRadps).toBeGreaterThan(0);
-    expect(r.peakPitchRateRadps).toBeLessThanOrEqual(1.5 * r.peakGeometricPitchRateRadps);
+    // One ramp crossing passes its foot join and its head join.
+    expect(r.joins.length).toBeGreaterThanOrEqual(2);
+    r.joins.forEach((j, i) => {
+      expect(j.peakGeometricPitchRateRadps, `join ${i}`).toBeGreaterThan(0);
+      expect(j.peakPitchRateRadps, `join ${i}`).toBeLessThanOrEqual(1.5 * j.peakGeometricPitchRateRadps);
+    });
   }
 
   it('crosses joins smoothly going up at full throttle', () => {
