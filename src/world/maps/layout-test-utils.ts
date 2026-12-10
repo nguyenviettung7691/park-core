@@ -1,6 +1,7 @@
 import type { GroundPoint, VehicleProfile } from '../../contracts';
 import type { ColliderBox } from '../../runtime-types';
 import { vehicleFootprint } from '../../vehicle/geometry';
+import { profiles } from '../../vehicle/profiles';
 import { collidersForEnvironment } from '../colliders';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { ceilingAbove, toBoxWorld, type OrientedBox } from '../oriented-box';
@@ -8,6 +9,8 @@ import type { MapLayout, RoutePoint } from './layout';
 
 /** Obstacles lower than this above the floor pass under the body (tyre-edge clearance). */
 const BODY_CLEARANCE_M = 0.15;
+/** The tallest body of any vehicle: the band a width or path check spans when no profile is given. */
+const TALLEST_BODY_M = Math.max(...Object.values(profiles).map(({ bodySizeM }) => bodySizeM[1]));
 
 // Shared checks for the layout maps' tests (alley, two-way, park). Yaw 0 faces -Z throughout.
 
@@ -64,6 +67,16 @@ function verticalExtent(box: OrientedBox): readonly [low: number, high: number] 
   return [low, high];
 }
 
+/** Blocking colliders with their plan polygon and vertical extent, for band-filtered sweeps. */
+function bandedColliders(layout: MapLayout) {
+  return blockingColliders(layout).map((box) =>
+    ({ box, polygon: colliderPolygon(box), extent: verticalExtent(box) }));
+}
+
+/** The collider's vertical extent overlaps a body standing on floor `y`, `heightM` tall. */
+const inBand = ([low, high]: readonly [number, number], y: number, heightM: number) =>
+  high > y + BODY_CLEARANCE_M && low < y + heightM;
+
 /**
  * Sweeps the vehicle footprint along `layout.route`, yaw following each segment, against every
  * collider of the map except the ground and curbs whose vertical extent overlaps the body
@@ -71,14 +84,12 @@ function verticalExtent(box: OrientedBox): readonly [low: number, high: number] 
  */
 export function routeIsClear(layout: MapLayout, profile: VehicleProfile, stepM = 0.25):
   { clear: boolean; firstHit: string | null } {
-  const colliders = blockingColliders(layout).map((box) =>
-    [box.id, colliderPolygon(box), verticalExtent(box)] as const);
+  const colliders = bandedColliders(layout);
   for (const { x, z, y, yawRad } of routeSamples(layout.route, stepM)) {
     const footprint = footprintAt(profile, x, z, yawRad);
-    const bottom = y + BODY_CLEARANCE_M, top = y + profile.bodySizeM[1];
-    for (const [id, polygon, [low, high]] of colliders) {
-      if (high > bottom && low < top && polygonsOverlap(footprint, polygon)) {
-        return { clear: false, firstHit: `${id} at (${x.toFixed(2)}, ${z.toFixed(2)})` };
+    for (const { box, polygon, extent } of colliders) {
+      if (inBand(extent, y, profile.bodySizeM[1]) && polygonsOverlap(footprint, polygon)) {
+        return { clear: false, firstHit: `${box.id} at (${x.toFixed(2)}, ${z.toFixed(2)})` };
       }
     }
   }
@@ -137,15 +148,19 @@ export function rayDistance(origin: GroundPoint, direction: GroundPoint, box: Co
 /**
  * The narrowest clear width across the route: at every `stepM` along each segment, the distance
  * to the nearest blocking collider to the left plus that to the right, perpendicular to travel.
+ * Only colliders in the body band at that point's floor height count (as in `routeIsClear`), for
+ * a body `bodyHeightM` tall (default: the tallest vehicle).
  */
-export function narrowestGap(layout: MapLayout, stepM = 0.5): { widthM: number; at: GroundPoint } {
-  const colliders = blockingColliders(layout);
+export function narrowestGap(layout: MapLayout, stepM = 0.5, bodyHeightM = TALLEST_BODY_M):
+  { widthM: number; at: GroundPoint } {
+  const colliders = bandedColliders(layout);
   let best = { widthM: Infinity, at: [0, 0] as GroundPoint };
-  for (const { x, z, yawRad } of routeSamples(layout.route, stepM)) {
+  for (const { x, z, y, yawRad } of routeSamples(layout.route, stepM)) {
     const left: GroundPoint = [-Math.cos(yawRad), Math.sin(yawRad)];
     const right: GroundPoint = [-left[0], -left[1]];
+    const near = colliders.filter(({ extent }) => inBand(extent, y, bodyHeightM));
     const nearest = (direction: GroundPoint) =>
-      Math.min(...colliders.map((box) => rayDistance([x, z], direction, box)));
+      Math.min(...near.map(({ box }) => rayDistance([x, z], direction, box)));
     const widthM = nearest(left) + nearest(right);
     if (widthM < best.widthM) best = { widthM, at: [x, z] };
   }
@@ -204,11 +219,14 @@ export function footprintAtAxle(profile: VehicleProfile, { rear, heading }: Axle
 
 /**
  * Sweeps the footprint through rear-axle `poses` (see `manoeuvre`) against every collider of the
- * map except the ground and curbs; `firstHit` names the collider and the rear-axle point.
+ * map except the ground and curbs that is in the body band on floor `floorY` (as in
+ * `routeIsClear`); `firstHit` names the collider and the rear-axle point.
  */
 export function kinematicPathIsClear(layout: MapLayout, profile: VehicleProfile,
-  poses: readonly AxlePose[]): { clear: boolean; firstHit: string | null } {
-  const colliders = blockingColliders(layout).map((box) => [box.id, colliderPolygon(box)] as const);
+  poses: readonly AxlePose[], floorY = 0): { clear: boolean; firstHit: string | null } {
+  const colliders = bandedColliders(layout)
+    .filter(({ extent }) => inBand(extent, floorY, profile.bodySizeM[1]))
+    .map(({ box, polygon }) => [box.id, polygon] as const);
   for (const pose of poses) {
     const footprint = footprintAtAxle(profile, pose);
     for (const [id, polygon] of colliders) {

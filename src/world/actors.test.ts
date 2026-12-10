@@ -570,6 +570,34 @@ describe('scripted actors', () => {
       expect(centreY).toBeCloseTo(5.6 + 0.9, 9);
     });
 
+    it('lets actors on different floors pass through each other in plan, at spawn and on the way', () => {
+      const far = learner();
+      const walk = (id: string, path: ActorDefinition['path'], floorY?: number): ActorDefinition =>
+        (floorY === undefined ? actor(id, path) : { ...actor(id, path), floorY });
+      // b walks head-on into a; c starts on a's start while a is still on its first START_CLEAR_M,
+      // then turns off a's line (away from b, on c's own floor).
+      const entries = [
+        { actor: walk('a', [[-5, 0], [5, 0]]), startS: 0, periodS: 1000 },
+        { actor: walk('b', [[5, 0], [-5, 0]], 5.6), startS: 0, periodS: 1000 },
+        { actor: walk('c', [[-5, 0], [-5, -8]], 5.6), startS: 0.5, periodS: 1000 },
+      ];
+      const trace = (chosen: typeof entries) => {
+        let world = createActorWorld({ kind: 'ambient', entries: chosen }, 'realistic');
+        const poses: string[][] = [];
+        for (let i = 0; i < 10 / DT; i += 1) {
+          world = stepActors(world, far, DT).state;
+          poses.push(actorPoses(world).map(({ id, visible, positionM }) =>
+            `${id} ${visible} ${positionM.map((v) => v.toFixed(6)).join(',')}`));
+        }
+        return poses;
+      };
+      const together = trace(entries);
+      const alone = entries.map((one) => trace([one]));
+      together.forEach((poses, step) => {
+        expect(poses, `step ${step}`).toEqual(alone.map((solo) => solo[step]![0]));
+      });
+    });
+
     it('still brakes for a learner on the same floor when floorY is absent', () => {
       let world = createActorWorld(walker(), 'coach');
       let braked = false;

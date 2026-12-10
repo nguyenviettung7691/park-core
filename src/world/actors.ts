@@ -190,13 +190,19 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
 const spawnBox = new Float64Array(8);
 const spawnBounds = new Float64Array(4);
 
+/** Actors meet only on one floor: their paths may overlap in plan on different floors. */
+function sameActorFloor(a: ActorDefinition, b: ActorDefinition): boolean {
+  return (a.floorY ?? 0) === (b.floorY ?? 0);
+}
+
 function spawnClear(state: ActorWorldState, cursors: readonly ActorCursor[], index: number): boolean {
   const definition = definitionOf(state.schedule, index);
   const path = state.paths[index];
   if (learnerOnFloorOf(definition) && corridorBlocked(definition, path, 0, START_CLEAR_M,
     learnerScratch.points, 0, learnerScratch.count, learnerScratch.bounds)) return false;
   return cursors.every((cursor, other) => {
-    if (other === index || !isVisible(cursor)) return true;
+    if (other === index || !isVisible(cursor)
+      || !sameActorFloor(definition, definitionOf(state.schedule, other))) return true;
     writeBox(spawnBox, 0, definitionOf(state.schedule, other), pathOf(state, other, cursor),
       cursor.distanceM, 0);
     writeBounds(spawnBounds, spawnBox, 0, 4);
@@ -706,6 +712,7 @@ function advanceActor(
   const own = frames[index];
   const yieldsTo = (other: ActorFrame | undefined): boolean => {
     if (own === undefined || other === undefined || other === own) return false;
+    if (!sameActorFloor(own.definition, other.definition)) return false;
     if (!own.onDetour && !other.onDetour
       && state.apart[index * state.cursors.length + other.index]) return false;
     ensureCorridor(own);
