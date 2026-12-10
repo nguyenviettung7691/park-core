@@ -110,7 +110,7 @@ npm run assets:review -- --vehicle sedan --candidate C:\asset-work\candidate --o
 
 ### Reviewing an environment candidate
 
-Candidate maps (`alley`, `two-way`, `park` until promoted) are generated only
+Candidate maps (none at present: `alley`, `two-way` and `park` are promoted) are generated only
 outside the repository and checked or reviewed only with `--candidate`; plain
 `npm run assets:check` stays promoted-only:
 
@@ -192,6 +192,19 @@ seat-promotion record): sedan
 `dfa9bb905ddd5eeb194b7e82c557009716b5135c2c7df11109f91e7c44df2deb`, CUV
 `51331713c89bd204013d73bff1bfdaf941187162346c56f736d287fd29aeafd8`. The environment GLBs are
 unchanged.
+
+The issue #52 maps went through the same gate and are promoted: the developer approved the
+`alley`, `two-way` and `park` environment candidates by hash and appearance (2026-12-10, PR for
+#52), so `PROMOTED_ENVIRONMENT_IDS` in `src\world\environments.ts` lists all five maps and
+`CANDIDATE_ENVIRONMENT_IDS` in `tools\generate-assets.mjs` is empty (the candidate mechanism
+stays for the next map). The public GLBs were regenerated with `node tools\generate-assets.mjs`
+and match the approved hashes exactly; the garage and roadside GLBs are unchanged. Promoted
+environment GLB SHA-256: alley
+`65705eb60c584402fa420fc43265c065a8ea84d50f41dba96f00a0c92905ea51`, two-way
+`70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845`, park
+`d1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b`; garage
+`dde9f7489ae433dd00cc1644d0fe011a0cafa2aaae638c50b063d5f630eb93cc` and roadside
+`9811f1e7c5d9a36a543d2597b984e6e87bd2186033fb00d3b90815f8950a6eed` as before.
 
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with

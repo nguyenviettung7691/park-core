@@ -18,7 +18,7 @@ import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const generator = join(projectRoot, 'tools', 'generate-assets.mjs');
-const assetIds = ['sedan', 'cuv', 'roadside', 'garage'];
+const assetIds = ['sedan', 'cuv', 'roadside', 'garage', 'alley', 'two-way', 'park'];
 const temporaryRoots = [];
 
 function generate(root) {
@@ -75,7 +75,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it('keeps checked-in GLBs in sync with their editable source', () => {
-    expect(checkAssets(projectRoot)).toHaveLength(4);
+    expect(checkAssets(projectRoot)).toHaveLength(7);
   });
 
   it('refuses to mix a new review with existing evidence', () => {
@@ -610,8 +610,8 @@ describe('candidate layout maps (issue #52)', () => {
       buffer.readFloatLE(binaryStart + view.byteOffset + (i * 3 + axis) * 4) + offset[axis]));
   };
 
-  it('lists the candidate ids apart from the promoted ones', () => {
-    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['alley', 'two-way', 'park']);
+  it('has no candidate ids left once the three maps are promoted', () => {
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual([]);
   });
 
   it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
@@ -687,11 +687,15 @@ describe('candidate layout maps (issue #52)', () => {
     }
   });
 
-  it('keeps candidates out of the default generation and asset check', () => {
+  it('keeps any candidate out of the default generation and asset check, and promoted maps in', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-default-'));
     temporaryRoots.push(root);
     generate(root);
     expect(checkAssets(projectRoot).map((report) => report.id)).toEqual(assetIds);
+    for (const id of Object.keys(layouts)) {
+      expect(existsSync(assetPath(root, id)), id).toBe(true);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(true);
+    }
     for (const id of CANDIDATE_ENVIRONMENT_IDS) {
       expect(existsSync(assetPath(root, id)), id).toBe(false);
       expect(() => checkAssets(projectRoot, [id])).toThrow(`Unknown asset: ${id}`);
@@ -699,7 +703,7 @@ describe('candidate layout maps (issue #52)', () => {
     }
   });
 
-  it('checks and reviews a candidate environment only from a candidate root', () => {
+  it('checks and reviews a promoted map; review needs a fresh folder and a known environment', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-env-'));
     temporaryRoots.push(root);
     const result = spawnSync(process.execPath, [generator, '--environment', 'alley', '--out', root],
@@ -709,10 +713,10 @@ describe('candidate layout maps (issue #52)', () => {
     expect(report.id).toBe('alley');
     expect(report.triangles).toBeLessThanOrEqual(30000);
     const workflow = join(projectRoot, 'tools', 'asset-workflow.mjs');
-    const withoutCandidate = spawnSync(process.execPath, [workflow, 'check', '--environment', 'alley'],
+    const inRepository = spawnSync(process.execPath, [workflow, 'check', '--environment', 'alley'],
       { encoding: 'utf8' });
-    expect(withoutCandidate.status).not.toBe(0);
-    expect(withoutCandidate.stderr).toContain('candidate environment');
+    expect(inRepository.status, inRepository.stderr).toBe(0);
+    expect(JSON.parse(inRepository.stdout)[0].sha256).toBe(report.sha256);
     const checked = spawnSync(process.execPath,
       [workflow, 'check', '--environment', 'alley', '--candidate', root], { encoding: 'utf8' });
     expect(checked.status, checked.stderr).toBe(0);

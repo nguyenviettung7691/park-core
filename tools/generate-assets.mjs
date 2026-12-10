@@ -55,12 +55,12 @@ function authoringProfile(id, { lamps, driverSeat, shifter }) {
 }
 
 /**
- * Layout maps awaiting developer approval (issue #52). `buildGlb` builds them and
- * `--environment <id> --out <root>` writes one under `<root>/public/assets/environments`, but the
- * default generation and `assets:check` cover promoted ids only, and no candidate is ever written
- * into this repository.
+ * Environments awaiting developer approval. `buildGlb` builds them and `--environment <id> --out <root>`
+ * writes one under `<root>/public/assets/environments`, but the default generation and `assets:check`
+ * cover promoted ids only, and no candidate is ever written into this repository. Empty since the
+ * alley, two-way and park maps were promoted (issue #52); a new map is added here until approved.
  */
-export const CANDIDATE_ENVIRONMENT_IDS = ['alley', 'two-way', 'park'];
+export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ ([]);
 
 /** Layout maps' art: each author draws its map from the same layout the runtime collides. */
 const layoutAuthors = {
