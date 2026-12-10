@@ -22,6 +22,7 @@ import type { CameraMode, Vec3Data, VehicleProfile, VehicleTelemetry } from '../
 import type { ColliderBox, RenderFrame, SceneAssets } from '../runtime-types';
 import type { GraphicsSettings } from './graphics-settings';
 import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
+import { rayOrientedBoxDistance } from '../world/oriented-box';
 import { sampleTrajectory, type TrajectorySample } from './trajectory';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 import { getOverheadInset } from './layout';
@@ -105,20 +106,6 @@ function createLine(
   };
 }
 
-function intersectAxis(
-  origin: number,
-  direction: number,
-  halfExtent: number,
-  range: [number, number],
-): boolean {
-  if (Math.abs(direction) < 1e-9) return Math.abs(origin) <= halfExtent;
-  const first = (-halfExtent - origin) / direction;
-  const second = (halfExtent - origin) / direction;
-  range[0] = Math.max(range[0], Math.min(first, second));
-  range[1] = Math.min(range[1], Math.max(first, second));
-  return range[0] <= range[1];
-}
-
 function rayBoxDistance(
   origin: Vector3,
   direction: Vector3,
@@ -126,21 +113,8 @@ function rayBoxDistance(
   box: ColliderBox,
 ): number | null {
   if (box.kind === 'ground') return null;
-  const dx = origin.x - box.centerM[0];
-  const dz = origin.z - box.centerM[2];
-  const cos = Math.cos(box.yawRad);
-  const sin = Math.sin(box.yawRad);
-  const localOriginX = dx * cos - dz * sin;
-  const localOriginZ = dx * sin + dz * cos;
-  const localDirectionX = direction.x * cos - direction.z * sin;
-  const localDirectionZ = direction.x * sin + direction.z * cos;
-  const range: [number, number] = [0, maxDistance];
-  if (!intersectAxis(localOriginX, localDirectionX, box.halfExtentsM[0], range) ||
-      !intersectAxis(origin.y - box.centerM[1], direction.y, box.halfExtentsM[1], range) ||
-      !intersectAxis(localOriginZ, localDirectionZ, box.halfExtentsM[2], range)) {
-    return null;
-  }
-  return range[0];
+  return rayOrientedBoxDistance(
+    [origin.x, origin.y, origin.z], [direction.x, direction.y, direction.z], maxDistance, box);
 }
 
 function closestChaseHit(

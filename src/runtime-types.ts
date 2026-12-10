@@ -50,6 +50,8 @@ export interface ColliderBox {
   readonly centerM: Vec3Data;
   readonly halfExtentsM: Vec3Data;
   readonly yawRad: number;
+  /** Tilt about the box's local X, applied before yaw; positive raises the local -Z end. */
+  readonly pitchRad?: number;
 }
 
 export interface AssetLoadProgress {

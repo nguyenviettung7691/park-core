@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
+import { toBoxWorld } from '../../src/world/oriented-box.ts';
 import { boxGeometry, mergeGeometry, transformGeometry } from '../asset-geometry.mjs';
 
 // Shared drawing helpers for the layout maps (issue #52: alley, two-way, park). A map design draws
@@ -14,8 +15,16 @@ const MAX_VERTICES = 65_535;
 export const solidsMeshName = (art) =>
   `${art.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join('')}Solids`;
 
-/** World point of a solid-local (lx, y, lz), rotating about Y by the solid's yaw like the colliders. */
+/**
+ * World point of a solid-local (lx, y, lz), rotating about Y by the solid's yaw like the colliders.
+ * Flat solids take `y` as an absolute world height. A pitched solid (`pitchRad`) takes `y` as the
+ * offset from the centre and applies pitch about local X, then yaw, exactly like `toBoxWorld`.
+ */
 export function toWorld(solid, [lx, y, lz]) {
+  if (solid.pitchRad) {
+    const [x, wy, z] = toBoxWorld(solid, [lx, y, lz]);
+    return [x, wy, z];
+  }
   const cos = Math.cos(solid.yawRad), sin = Math.sin(solid.yawRad);
   return [solid.centerM[0] + lx * cos + lz * sin, y, solid.centerM[2] - lx * sin + lz * cos];
 }
@@ -30,7 +39,8 @@ export function containsPoint(solid, x, z) {
 
 /** A box in solid-local coordinates (centre, size), placed in the world. */
 export function localBox(solid, center, size, color) {
-  return transformGeometry(boxGeometry(size, color), toWorld(solid, center), [0, solid.yawRad, 0]);
+  const rotation = solid.pitchRad ? [solid.pitchRad, solid.yawRad, 0] : [0, solid.yawRad, 0];
+  return transformGeometry(boxGeometry(size, color), toWorld(solid, center), rotation);
 }
 
 /**

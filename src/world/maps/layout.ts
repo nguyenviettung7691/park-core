@@ -6,12 +6,14 @@ import type { PropPlacement } from '../props';
 /** A box drawn by the generator and collided by the runtime at exactly the same pose. */
 export interface LayoutSolid {
   readonly id: string;
-  readonly kind: 'obstacle' | 'curb';
+  readonly kind: 'ground' | 'obstacle' | 'curb';
   readonly centerM: Vec3Data;
   readonly halfExtentsM: Vec3Data;
   readonly yawRad: number;
+  /** Tilt about the local X before yaw (ramps); omitted on flat solids. */
+  readonly pitchRad?: number;
   readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard'
-    | 'bench';
+    | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet';
 }
 
 /**
