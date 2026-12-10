@@ -605,4 +605,31 @@ describe('camera and auxiliary views', () => {
     fixture.draw(100, makeFrame([0, 3.4, 0]));
     expect(camera.near).toBe(0.1);
   });
+
+  it('shortens the chase arm under a slab overhead but not for the floor under the car', () => {
+    const under: ColliderBox = {
+      id: 'l0', kind: 'ground', centerM: [0, -0.125, 0], halfExtentsM: [20, 0.125, 20], yawRad: 0,
+    };
+    const over: ColliderBox = {
+      id: 'l1', kind: 'ground', centerM: [0, 2.675, 0], halfExtentsM: [20, 0.125, 20], yawRad: 0,
+    };
+    const arm = (boxes: ColliderBox[]) => {
+      const fixture = makeFixture(boxes);
+      fixtures.push(fixture);
+      fixture.views.setCamera('chase');
+      fixture.draw(0);
+      const camera = lastCameraCall(fixture.renderer, 'chase-camera').camera;
+      return camera.position.distanceTo(fixture.content.assets.vehicle.position);
+    };
+    // A steep ground slope rising behind the car: the arm would hit it if ground were an occluder.
+    const slope: ColliderBox = {
+      id: 'slope', kind: 'ground', centerM: [0, -0.36, 0], halfExtentsM: [20, 0.25, 20],
+      yawRad: 0, pitchRad: -0.8,
+    };
+    const full = Math.hypot(2.5, 5);
+    expect(arm([slope])).toBeCloseTo(full, 6);
+    expect(arm([])).toBeCloseTo(full, 6);
+    expect(arm([under])).toBeCloseTo(full, 6);
+    expect(arm([under, over])).toBeLessThan(full - 0.5);
+  });
 });

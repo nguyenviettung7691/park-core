@@ -7,7 +7,7 @@ import { profiles } from '../vehicle/profiles';
 import {
   RAMP_GRADE, createRampFixture, rampTestBoxes, type RampFixture,
 } from '../vehicle/ramp-test-world';
-import { createSensors, wheelStopBodies } from './proximity';
+import { createSensors, sensorIgnoredBodies } from './proximity';
 
 const profile = profiles.sedan;
 const RISE_M = 2.8;
@@ -21,9 +21,15 @@ const fullThrottle: InputFrame = { ...idle, throttle: 1 };
 const frontOffsetM = (p: VehicleProfile) =>
   (1 - p.frontWeightFraction) * p.wheelbaseM + p.frontOverhangM;
 
-function sample(f: RampFixture): SensorSnapshot {
-  const ignored = new Set([...wheelStopBodies(f.colliders.edges), ...f.colliders.groundBodies]);
+function sample(f: RampFixture, ignoreGround = true): SensorSnapshot {
+  const ignored = ignoreGround ? sensorIgnoredBodies(f.colliders) : new Set<CANNON.Body>();
   return createSensors(f.rig.body.world!, f.rig.body, profile, ignored).sample(0);
+}
+
+/** Collider id behind a reading's obstacleId (a stringified Cannon body id). */
+function colliderOf(f: RampFixture, obstacleId: string | null): string | null {
+  const body = f.rig.body.world!.bodies.find((b) => String(b.id) === obstacleId);
+  return body ? f.colliders.idForBody(body) : null;
 }
 
 describe('sensors on multi-floor ground', () => {
@@ -56,9 +62,32 @@ describe('sensors on multi-floor ground', () => {
       const [qx, qy, qz, qw] = f.rig.body.quaternion.toArray();
       const forward = new CANNON.Quaternion(qx, qy, qz, qw).vmult(new CANNON.Vec3(0, 0, -1));
       expect(forward.y).toBeGreaterThan(0.05); // pitched up the slope
-      const outer = sample(f).readings.find((r) => r.id === 'front-left-outer')!;
+      const { readings } = sample(f);
+      const outer = readings.find((r) => r.id === 'front-left-outer')!;
       expect(outer.band).not.toBe('clear');
       expect(outer.distanceM).toBeCloseTo(0.4 / Math.sin(Math.PI / 3), 1);
+      // The axis rays see nothing, and every other hit is a parapet, never a floor.
+      for (const id of ['front-center', 'rear-center']) {
+        expect(readings.find((r) => r.id === id)!.band, id).toBe('clear');
+      }
+      for (const r of readings.filter((x) => x.band !== 'clear')) {
+        expect(colliderOf(f, r.obstacleId), r.id).toMatch(/^ramp-parapet/);
+      }
+    } finally { f.dispose(); }
+  });
+
+  it('would read the ramp and slabs from a nose-down car on the ramp if ground were not ignored', () => {
+    const f = createRampFixture(boxes, profile, { x: 0, y: 0, z: 3, yawRad: 0 });
+    try {
+      f.driveAndStop(fullThrottle, (s) => s.telemetry.pose.positionM[2] < -RUN_M + 6);
+      const body = f.rig.body;
+      body.quaternion.mult(new CANNON.Quaternion().setFromEuler(-0.25, 0, 0), body.quaternion);
+      const without = sample(f, false).readings.filter((r) => r.band !== 'clear');
+      expect(without.some((r) => colliderOf(f, r.obstacleId) === 'ramp')).toBe(true);
+      const withIgnore = sample(f).readings.filter((r) => r.band !== 'clear');
+      for (const r of withIgnore) {
+        expect(colliderOf(f, r.obstacleId), r.id).toMatch(/^ramp-parapet/);
+      }
     } finally { f.dispose(); }
   });
 
