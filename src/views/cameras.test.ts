@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3Data } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
 import { RAMP_GRADE, rampTestBoxes } from '../vehicle/ramp-test-world';
-import { chaseOccluders, overheadNearM } from './cameras';
+import { collidersForEnvironment } from '../world/colliders';
+import { bottomSurfaceY } from '../world/oriented-box';
+import { chaseArmHitM, chaseOccluders, overheadNearM } from './cameras';
 
 const RISE_M = 2.8;
 const RUN_M = RISE_M / RAMP_GRADE;
@@ -15,7 +17,7 @@ const l0Slab: ColliderBox = {
   id: 'l0', kind: 'ground', centerM: [30, -0.125, 0], halfExtentsM: [10, 0.125, 10], yawRad: 0,
 };
 const multi = [l0Slab, l1Slab, ...ramp];
-const ids = (boxes: readonly ColliderBox[]) => boxes.map((b) => b.id);
+const ids = (occluders: readonly { box: ColliderBox }[]) => occluders.map((o) => o.box.id);
 
 describe('chaseOccluders', () => {
   it('includes the slab above a car on L0', () => {
@@ -44,7 +46,63 @@ describe('chaseOccluders', () => {
       { id: 'wall', kind: 'obstacle', centerM: [0, 1, -20], halfExtentsM: [20, 1, 0.05], yawRad: 0 },
       { id: 'curb', kind: 'curb', centerM: [3, 0.055, 0], halfExtentsM: [0.15, 0.055, 5], yawRad: 0 },
     ];
-    expect(chaseOccluders(flat, [0, 0.52, 4])).toEqual([flat[1], flat[2]]);
+    expect(chaseOccluders(flat, [0, 0.52, 4]).map((o) => o.box)).toEqual([flat[1], flat[2]]);
+  });
+});
+
+describe('chase arm in the car park', () => {
+  const boxes = collidersForEnvironment('carpark');
+  const byId = (id: string) => boxes.find((box) => box.id === id)!;
+  const SEDAN_CENTRE_M = 0.52;
+  /** The chase arm's far end for a car heading north (yaw 0) or south (yaw pi): 5 m back, 2.5 up. */
+  const armEnd = ([x, y, z]: Vec3Data, south = false): Vec3Data => [x, y + 2.5, south ? z - 5 : z + 5];
+  const armM = Math.hypot(2.5, 5);
+  /** Where the arm's far end ends up after a hit at `hitM` (less the 0.2 m camera margin). */
+  const cameraAt = (car: Vec3Data, hitM: number): Vec3Data => {
+    const t = (hitM - 0.2) / armM;
+    return [car[0], car[1] + 2.5 * t, car[2] + 5 * t];
+  };
+
+  it('stops at ramp 2 above the L1 arrival straight, past ramp 2\'s foot', () => {
+    const ramp2 = byId('carpark-ramp-2');
+    // Arriving on L1 off ramp 1's head (z = -11.2), heading north, before the turn east.
+    for (let z = -11.3; z >= -15.4; z -= 0.1) {
+      const car: Vec3Data = [-15.45, 2.8 + SEDAN_CENTRE_M, z];
+      const hit = chaseArmHitM(boxes, car, armEnd(car));
+      expect(hit, `z = ${z.toFixed(1)}`).not.toBeNull();
+      const camera = cameraAt(car, hit!);
+      const underside = bottomSurfaceY(ramp2, camera[0], camera[2]);
+      if (underside !== null) expect(camera[1], `z = ${z.toFixed(1)}`).toBeLessThan(underside);
+    }
+  });
+
+  it('stops at ramp 2 for the reviewed pose', () => {
+    const car: Vec3Data = [-15.45, 3.32, -12.5];
+    const hit = chaseArmHitM(boxes, car, armEnd(car));
+    expect(hit).toBeLessThan(armM);
+    const camera = cameraAt(car, hit!);
+    expect(camera[1]).toBeLessThan(bottomSurfaceY(byId('carpark-ramp-2'), camera[0], camera[2])!);
+  });
+
+  it('keeps the full arm on the open roof', () => {
+    for (let z = -12; z <= 12; z += 0.5) {
+      for (const x of [-5.9, 9.7]) {
+        const car: Vec3Data = [x, 5.6 + SEDAN_CENTRE_M, z];
+        expect(chaseArmHitM(boxes, car, armEnd(car, true)), `${x}, ${z}`).toBeNull();
+        expect(chaseArmHitM(boxes, car, armEnd(car)), `${x}, ${z}`).toBeNull();
+      }
+    }
+  });
+
+  it('on L0 stops only at the L1 deck over the aisles (the ramps change nothing)', () => {
+    const deckOnly = [byId('carpark-slab-l1-main')];
+    for (let z = -12; z <= 17; z += 0.5) {
+      for (const x of [-5.9, 9.7]) {
+        const car: Vec3Data = [x, SEDAN_CENTRE_M, z];
+        const end = armEnd(car, x < 0);
+        expect(chaseArmHitM(boxes, car, end), `${x}, ${z}`).toBeCloseTo(chaseArmHitM(deckOnly, car, end)!, 9);
+      }
+    }
   });
 });
 

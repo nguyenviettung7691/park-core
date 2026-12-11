@@ -119,29 +119,59 @@ function rayBoxDistance(
     [origin.x, origin.y, origin.z], [direction.x, direction.y, direction.z], maxDistance, box);
 }
 
-/** Lowest world y over the box's eight corners. */
-function lowestPointY(box: ColliderBox): number {
+/** Lowest and highest world y over the box's eight corners. */
+function heightRangeY(box: ColliderBox): readonly [number, number] {
   const [hx, hy, hz] = box.halfExtentsM;
-  let lowest = Infinity;
+  let lowest = Infinity, highest = -Infinity;
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
-    lowest = Math.min(lowest, toBoxWorld(box, [sx * hx, sy * hy, sz * hz])[1]);
+    const y = toBoxWorld(box, [sx * hx, sy * hy, sz * hz])[1];
+    lowest = Math.min(lowest, y);
+    highest = Math.max(highest, y);
   }
-  return lowest;
+  return [lowest, highest];
+}
+
+/**
+ * How far above the car's centre a ground box beside it (one not over or under the car) must be hit
+ * to block the chase arm: a ramp climbing away over the car's level blocks it, a deck or ramp at the
+ * car's own level never does.
+ */
+const CHASE_GROUND_CLEARANCE_M = 0.5;
+
+/** A box the chase arm must not pass through, counted only where the arm meets it above `minHitY`. */
+export interface ChaseOccluder {
+  readonly box: ColliderBox;
+  readonly minHitY: number;
 }
 
 /**
  * What the chase camera arm must not pass through: every solid, plus the floors above the car (a
- * slab overhead). Ground boxes under the car or beside it at its level never occlude. A ground box
- * that does not cover the car's plan position counts only when all of it is above the car.
+ * slab overhead). Ground boxes under the car never occlude. A ground box that does not cover the
+ * car's plan position occludes where the arm meets it more than CHASE_GROUND_CLEARANCE_M above the
+ * car: all of it when it lies wholly above the car, only the part that climbs above it otherwise (a
+ * ramp rising over the car past its foot), never when none of it reaches that high.
  */
 export function chaseOccluders(
   boxes: readonly ColliderBox[], car: Vec3Data,
-): readonly ColliderBox[] {
-  return boxes.filter((box) => {
-    if (box.kind !== 'ground') return true;
+): readonly ChaseOccluder[] {
+  const result: ChaseOccluder[] = [];
+  for (const box of boxes) {
+    if (box.kind !== 'ground') {
+      result.push({ box, minHitY: -Infinity });
+      continue;
+    }
     const bottom = bottomSurfaceY(box, car[0], car[2]);
-    return bottom !== null ? bottom > car[1] : lowestPointY(box) > car[1];
-  });
+    if (bottom !== null) {
+      if (bottom > car[1]) result.push({ box, minHitY: -Infinity });
+      continue;
+    }
+    const [lowest, highest] = heightRangeY(box);
+    if (lowest > car[1]) result.push({ box, minHitY: -Infinity });
+    else if (highest > car[1] + CHASE_GROUND_CLEARANCE_M) {
+      result.push({ box, minHitY: car[1] + CHASE_GROUND_CLEARANCE_M });
+    }
+  }
+  return result;
 }
 
 const OVERHEAD_HEIGHT_M = 20;
@@ -172,6 +202,13 @@ export function overheadNearM(
     heightAboveM - (ceiling - car[1]) + OVERHEAD_CEILING_MARGIN_M);
 }
 
+/** Distance along the chase arm from `target` to `desired` to the first occluder, or null. */
+export function chaseArmHitM(
+  boxes: readonly ColliderBox[], target: Vec3Data, desired: Vec3Data,
+): number | null {
+  return closestChaseHit(new Vector3(...target), new Vector3(...desired), boxes);
+}
+
 function closestChaseHit(
   target: Vector3,
   desired: Vector3,
@@ -196,9 +233,9 @@ function closestChaseHit(
   let closest = Infinity;
   for (const offset of offsets) {
     const rayOrigin = target.clone().add(offset);
-    for (const box of occluders) {
+    for (const { box, minHitY } of occluders) {
       const hit = rayBoxDistance(rayOrigin, direction, armLength, box);
-      if (hit !== null) closest = Math.min(closest, hit);
+      if (hit !== null && rayOrigin.y + direction.y * hit > minHitY) closest = Math.min(closest, hit);
     }
   }
   return Number.isFinite(closest) ? closest : null;
