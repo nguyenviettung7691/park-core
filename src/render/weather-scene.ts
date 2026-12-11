@@ -107,6 +107,9 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
   const sunTarget = new Object3D();
   sunTarget.name = 'weather-sun-target';
   sun.target = sunTarget;
+  // Indoors the sun's intensity is 0 anyway; on a map that is wholly indoors (the garage) hide it
+  // for the whole drive so it costs nothing per pixel. Per-session, so no shader churn.
+  sun.visible = !coversWholeMap(environmentId);
   scene.add(hemi, sun, sunTarget);
 
   const background = new Color();
@@ -134,9 +137,10 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     target.position.set(side * lampX, lampY - HEADLIGHT_AIM_M * Math.tan(HEADLIGHT_AIM_DOWN_RAD),
       frontZ - HEADLIGHT_AIM_M);
     spot.target = target;
-    // Always visible: toggling visibility changes the light count, which recompiles every lit
-    // shader. The headlight switch sets the intensity instead.
-    spot.intensity = 0;
+    // Hidden while off: three skips invisible lights, so off headlights cost nothing per pixel.
+    // On software rendering (CI) two spots cost more than all other lighting together. The first
+    // switch compiles the with-headlights shader variant once; three caches both afterwards.
+    spot.visible = false;
     vehicle.add(spot, target);
     return { spot, target };
   });
@@ -257,8 +261,7 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     },
     update(dtS, telemetry, camera) {
       if (disposed) return;
-      const headlightIntensity = telemetry.headlights ? HEADLIGHT_INTENSITY : 0;
-      for (const { spot } of headlights) spot.intensity = headlightIntensity;
+      for (const { spot } of headlights) spot.visible = telemetry.headlights;
       if (isStorm) {
         flashRemainingS = Math.max(0, flashRemainingS - dtS);
         nextFlashS -= dtS;

@@ -172,6 +172,14 @@ describe('createWeatherScene', () => {
     expect(find(scene, 'weather-rain').visible).toBe(true);
   });
 
+  it('hides the sun on a map that is wholly indoors', () => {
+    const garage = setup('garage', { timeOfDay: 'noon', weather: 'clear' });
+    const sunOf = (root: Object3D) => lights(root).find((l) => l instanceof DirectionalLight)!;
+    expect(sunOf(garage.scene).visible).toBe(false);
+    const roadside = setup('roadside', { timeOfDay: 'noon', weather: 'clear' });
+    expect(sunOf(roadside.scene).visible).toBe(true);
+  });
+
   it('turns the headlights on and off with telemetry and parents them to the vehicle', () => {
     const { scene, vehicle, weather, camera } = setup('roadside', { timeOfDay: 'night', weather: 'clear' });
     const spots = lights(scene).filter((l): l is SpotLight => l instanceof SpotLight);
@@ -182,13 +190,13 @@ describe('createWeatherScene', () => {
       expect(spot.target.position.z).toBeLessThan(spot.position.z);
       expect(spot.target.position.y).toBeLessThan(spot.position.y);
     }
-    // Always visible, so the light count (and every lit shader program) never changes; the switch
-    // only sets the intensity.
-    expect(spots.every((s) => s.visible && s.intensity === 0)).toBe(true);
+    // Off headlights are hidden, not just dimmed: a hidden light drops out of every lit shader,
+    // which matters most on software rendering, where two spots cost more than all other lighting.
+    expect(spots.every((s) => !s.visible)).toBe(true);
     weather.update(1 / 60, telemetry(true), camera);
     expect(spots.every((s) => s.visible && s.intensity > 0)).toBe(true);
     weather.update(1 / 60, telemetry(false), camera);
-    expect(spots.every((s) => s.visible && s.intensity === 0)).toBe(true);
+    expect(spots.every((s) => !s.visible)).toBe(true);
   });
 
   it('lights the overhead pass by the car position and keeps fog out of it', () => {
