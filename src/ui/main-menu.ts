@@ -239,6 +239,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   }, { signal });
   if (context.selectedFreeDriveMap === 'garage') {
     el('p', 'helper-note', setup, vi.indoorWeatherNote).id = 'indoor-weather-note';
+    mapSelect.setAttribute('aria-describedby', 'indoor-weather-note');
   }
   deps.inputControls(setup);
   const details = el('details', 'full-controls', setup);

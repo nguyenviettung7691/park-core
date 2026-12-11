@@ -350,7 +350,8 @@ export function createPreview(
     let drops = emptyDrops();
     // Weather only reaches a car that is not under cover; checked at the body each physics step.
     let carCovered = false;
-    let lastHint: MessageKey | null = null;
+    // Undefined until the first step reports, so every drive opens with its hint (or none).
+    let lastHint: MessageKey | null | undefined;
     function updateWeatherState(telemetry: VehicleTelemetry) {
       const { x, y, z } = rig.body.position;
       carCovered = isCovered(prototype.environmentId, [x, y, z]);

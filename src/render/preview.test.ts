@@ -2349,6 +2349,16 @@ describe('weather conditions in the preview', () => {
     p.dispose();
   });
 
+  it('reports the first hint even when it is none, so a new drive starts from a known state', () => {
+    const f = fixture();
+    const onWeatherHint = vi.fn();
+    const p = startPreview(f.canvas, f.container, { ...f.events, onWeatherHint },
+      { ...options(), environmentId: 'garage', conditions: { timeOfDay: 'night', weather: 'storm' } },
+      f.deps);
+    expect(onWeatherHint.mock.calls).toEqual([[null]]);
+    p.dispose();
+  });
+
   it('applies a toggle queued while paused on the first step after resume', () => {
     const f = fixture();
     const p = startPreview(f.canvas, f.container, f.events, options(), f.deps);

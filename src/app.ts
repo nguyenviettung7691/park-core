@@ -362,6 +362,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     hud.update(null, context.settings.inputSource);
     hud.updateSensors(null);
     hud.updateObservation(null, 'full');
+    hud.updateWeatherHint(null);
     audioUnavailable = false;
     if (closedEvent) deps.onObservation!(closedEvent);
   }

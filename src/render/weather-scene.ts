@@ -17,7 +17,7 @@ import {
 import type { EnvironmentId, VehicleProfile, VehicleTelemetry } from '../contracts';
 import type { GraphicsPreset } from '../views/graphics-settings';
 import { rainStrength, type Conditions } from '../world/weather/conditions';
-import { isCovered } from '../world/weather/covered';
+import { coversWholeMap, isCovered } from '../world/weather/covered';
 import { lightingFor, type LightingState } from './lighting-presets';
 import type { LitMaterials } from './lit-materials';
 
@@ -27,7 +27,10 @@ export interface WeatherSceneOptions {
   readonly lit: LitMaterials;
   readonly environmentId: EnvironmentId;
   readonly conditions: Conditions;
-  /** Rain streak count at full strength, from {@link rainCountFor}. */
+  /**
+   * Rain streak count at full strength, from {@link rainCountFor}. Fixed for the drive: the buffer
+   * is sized once here, so a graphics preset change applies from the next drive.
+   */
   readonly rainCount: number;
   /** Places the headlights at the front corners of the body. */
   readonly profile: VehicleProfile;
@@ -131,13 +134,17 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     target.position.set(side * lampX, lampY - HEADLIGHT_AIM_M * Math.tan(HEADLIGHT_AIM_DOWN_RAD),
       frontZ - HEADLIGHT_AIM_M);
     spot.target = target;
-    spot.visible = false;
+    // Always visible: toggling visibility changes the light count, which recompiles every lit
+    // shader. The headlight switch sets the intensity instead.
+    spot.intensity = 0;
     vehicle.add(spot, target);
     return { spot, target };
   });
 
-  // Rain: one LineSegments, two vertices per streak, recycled in place every frame.
-  const rainCount = Math.max(0, Math.round(options.rainCount * strength));
+  // Rain: one LineSegments, two vertices per streak, recycled in place every frame. The density
+  // is fixed at drive start; none at all where the car can never be outside (the garage).
+  const rainCount = coversWholeMap(environmentId)
+    ? 0 : Math.max(0, Math.round(options.rainCount * strength));
   const drops = new Float32Array(rainCount * 3);
   for (let i = 0; i < rainCount; i += 1) {
     drops[i * 3] = (random() * 2 - 1) * RAIN_HALF_WIDTH_M;
@@ -180,7 +187,8 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     return current.hemiIntensity * LIGHT_SCALE * (flashing ? FLASH_GAIN : 1);
   }
 
-  function apply(state: LightingState) {
+  /** `fogVisible` false keeps the fog set (same shader programs) but out of reach. */
+  function apply(state: LightingState, fogVisible = state === outdoor) {
     current = state;
     hemi.color.setHex(state.skyColor);
     hemi.groundColor.setHex(state.groundColor);
@@ -188,9 +196,8 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     sun.color.setHex(state.sunColor);
     sun.intensity = state.sunIntensity * LIGHT_SCALE;
     if (fog && fogFar !== null) {
-      const visible = state === outdoor;
-      fog.near = visible ? fogFar * FOG_NEAR_FRACTION : FOG_HIDDEN_M;
-      fog.far = visible ? fogFar : FOG_HIDDEN_M;
+      fog.near = fogVisible ? fogFar * FOG_NEAR_FRACTION : FOG_HIDDEN_M;
+      fog.far = fogVisible ? fogFar : FOG_HIDDEN_M;
     }
     lit.setEmissiveFloor(state.dashboardEmissive);
   }
@@ -237,17 +244,21 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
   return {
     beforeView(camera) {
       if (disposed) return;
-      // The overhead camera sits above roofs; light its view by where the car is instead.
-      const sample = (camera as { isOrthographicCamera?: boolean }).isOrthographicCamera
+      // The overhead camera sits ~20 m above roofs; light its view by where the car is instead,
+      // and keep the fog (measured from the camera) out of it so the car stays visible.
+      const overhead = (camera as { isOrthographicCamera?: boolean }).isOrthographicCamera === true;
+      const sample = overhead
         ? vehicle.getWorldPosition(vehiclePosition)
         : camera.getWorldPosition(cameraPosition);
       const covered = coveredAt(sample);
-      apply(covered ? indoor : outdoor);
+      const state = covered ? indoor : outdoor;
+      apply(state, !overhead && state === outdoor);
       rain.visible = rainCount > 0 && !covered;
     },
     update(dtS, telemetry, camera) {
       if (disposed) return;
-      for (const { spot } of headlights) spot.visible = telemetry.headlights;
+      const headlightIntensity = telemetry.headlights ? HEADLIGHT_INTENSITY : 0;
+      for (const { spot } of headlights) spot.intensity = headlightIntensity;
       if (isStorm) {
         flashRemainingS = Math.max(0, flashRemainingS - dtS);
         nextFlashS -= dtS;

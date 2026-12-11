@@ -594,6 +594,21 @@ it('lights the headlight and wiper lamps and shows the weather hint', () => {
   hud.dispose();
 });
 
+it('words the weather hint for the input source in use', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const hint = element.querySelector<HTMLElement>('.weather-hint')!;
+  hud.update(null, 'gamepad');
+  hud.updateWeatherHint('headlightsHint');
+  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
+  hud.updateWeatherHint('wipersHint');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng (View)');
+  // Switching source rewords the hint already showing.
+  hud.update(null, 'keyboard');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (K)');
+  hud.dispose();
+});
+
 it('shows separate gas and brake bars from pedal telemetry', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());

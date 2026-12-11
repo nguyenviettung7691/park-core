@@ -418,6 +418,8 @@ export const vi = {
   indicatorLeft: 'Xi-nhan trái',
   headlightsHint: 'Trời tối hoặc sương mù: bật đèn pha (L)',
   wipersHint: 'Trời mưa: bật gạt mưa (K)',
+  headlightsHintGamepad: 'Trời tối hoặc sương mù: bật đèn pha (L3)',
+  wipersHintGamepad: 'Trời mưa: bật gạt mưa trong bảng tạm dừng (View)',
   headlights: 'Đèn pha',
   wipers: 'Gạt mưa',
   indicatorRight: 'Xi-nhan phải',

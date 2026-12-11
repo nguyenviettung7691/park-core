@@ -150,6 +150,20 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const weatherHintNode = el('p', 'hud-hint weather-hint', telemetryNode);
   weatherHintNode.hidden = true;
   weatherHintNode.setAttribute('role', 'status');
+  // Hints name the control for the input source in use: the gamepad has L3 for the headlights and
+  // no wiper button (the wipers are in the pause panel, opened with View).
+  let weatherHintKey: MessageKey | null = null;
+  let hintSource: InputSource = 'keyboard';
+  const GAMEPAD_HINTS: Partial<Record<MessageKey, MessageKey>> = {
+    headlightsHint: 'headlightsHintGamepad',
+    wipersHint: 'wipersHintGamepad',
+  };
+  function renderWeatherHint() {
+    const key = weatherHintKey;
+    weatherHintNode.hidden = key === null;
+    const shown = key !== null && hintSource === 'gamepad' ? GAMEPAD_HINTS[key] ?? key : key;
+    setText(weatherHintNode, shown === null ? '' : vi[shown]);
+  }
   telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
   // Gas and brake are separate pedals and can be held together (gamepad triggers), so each
   // gets its own bar; one shared bar could not show both at once. The visible label is drawn
@@ -289,6 +303,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       });
     },
     update(telemetry, source) {
+      if (source !== hintSource) {
+        hintSource = source;
+        renderWeatherHint();
+      }
       telemetryNode.hidden = telemetry === null;
       if (!telemetry) {
         speedValue.data = '';
@@ -363,8 +381,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       }
     },
     updateWeatherHint(key) {
-      weatherHintNode.hidden = key === null;
-      setText(weatherHintNode, key === null ? '' : vi[key]);
+      weatherHintKey = key;
+      renderWeatherHint();
     },
     updateSettings(value) {
       hud.dataset.overhead = String(value.overhead);

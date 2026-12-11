@@ -2015,3 +2015,37 @@ it('a new session starts with the lamp buttons off', async () => {
   expect(f.root.querySelector('.pause-dock [data-car-lamp="wipers"]')?.textContent).toBe('Gạt mưa: Tắt');
   app.dispose();
 });
+
+it('clears a weather hint when the drive closes, so a following lesson starts without it', async () => {
+  const f = fixture();
+  const app = f.app();
+  await f.openPreview();
+  const hint = () => f.root.querySelector<HTMLElement>('.weather-hint')!;
+  f.events.onWeatherHint!('headlightsHint');
+  expect(hint().hidden).toBe(false);
+  f.leaveRunning();
+  expect(hint().hidden).toBe(true);
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  expect(hint().hidden).toBe(true);
+  expect(hint().textContent).toBe('');
+  app.dispose();
+});
+
+it('links the garage indoor-weather note to the map select, and only when it shows', () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage' }),
+  });
+  const app = f.app({ createPersistence: () => persistence.store });
+  const map = () => f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  expect(f.root.querySelector('#indoor-weather-note')).not.toBeNull();
+  expect(map().getAttribute('aria-describedby')).toBe('indoor-weather-note');
+  map().value = 'roadside';
+  map().dispatchEvent(new Event('change'));
+  expect(f.root.querySelector('#indoor-weather-note')).toBeNull();
+  expect(map().hasAttribute('aria-describedby')).toBe(false);
+  app.dispose();
+});

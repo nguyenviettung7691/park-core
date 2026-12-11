@@ -1,5 +1,6 @@
 import {
-  Color, DirectionalLight, Fog, Group, HemisphereLight, PerspectiveCamera, Scene, SpotLight,
+  Color, DirectionalLight, Fog, Group, HemisphereLight, OrthographicCamera, PerspectiveCamera, Scene,
+  SpotLight,
   type LineSegments, type Object3D,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -181,10 +182,49 @@ describe('createWeatherScene', () => {
       expect(spot.target.position.z).toBeLessThan(spot.position.z);
       expect(spot.target.position.y).toBeLessThan(spot.position.y);
     }
+    // Always visible, so the light count (and every lit shader program) never changes; the switch
+    // only sets the intensity.
+    expect(spots.every((s) => s.visible && s.intensity === 0)).toBe(true);
     weather.update(1 / 60, telemetry(true), camera);
-    expect(spots.every((s) => s.visible)).toBe(true);
+    expect(spots.every((s) => s.visible && s.intensity > 0)).toBe(true);
     weather.update(1 / 60, telemetry(false), camera);
-    expect(spots.every((s) => !s.visible)).toBe(true);
+    expect(spots.every((s) => s.visible && s.intensity === 0)).toBe(true);
+  });
+
+  it('lights the overhead pass by the car position and keeps fog out of it', () => {
+    const conditions: Conditions = { timeOfDay: 'noon', weather: 'fog' };
+    const { scene, weather, camera } = setup('roadside', conditions);
+    const overhead = new OrthographicCamera();
+    overhead.position.set(0, 20.6, 0);
+    scene.add(overhead);
+    overhead.updateMatrixWorld();
+    weather.beforeView(overhead);
+    const outdoor = lightingFor(conditions, false);
+    expect(fogHidden(scene)).toBe(true);
+    expect(find<DirectionalLight>(scene, 'weather-sun').intensity).toBeCloseTo(outdoor.sunIntensity * Math.PI, 6);
+    // The driver's pass right after still sees the fog.
+    camera.position.set(0, 1.2, 0);
+    camera.updateMatrixWorld();
+    weather.beforeView(camera);
+    expect((scene.fog as Fog).far).toBe(25);
+    expect((scene.fog as Fog).near).toBeLessThan(25);
+
+    // In the car park the overhead camera is above the roof, but the car on L1 is lit indoors.
+    const park = setup('carpark', { timeOfDay: 'noon', weather: 'clear' });
+    park.vehicle.position.set(0, CARPARK_FLOORS_Y[1] + 0.52, 0);
+    park.vehicle.updateMatrixWorld();
+    const above = new OrthographicCamera();
+    above.position.set(0, CARPARK_FLOORS_Y[1] + 20.6, 0);
+    park.scene.add(above);
+    above.updateMatrixWorld();
+    park.weather.beforeView(above);
+    expect(find<DirectionalLight>(park.scene, 'weather-sun').intensity).toBe(0);
+  });
+
+  it('allocates no rain streaks in the garage, which is wholly covered', () => {
+    const { scene, weather, camera } = setup('garage', { timeOfDay: 'noon', weather: 'heavy-rain' });
+    weather.update(1 / 60, telemetry(), camera);
+    expect(find<LineSegments>(scene, 'weather-rain').geometry.getAttribute('position').count).toBe(0);
   });
 
   it('flashes lightning in a storm within 20 s', () => {
