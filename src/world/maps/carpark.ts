@@ -17,7 +17,8 @@ import type { LayoutSolid, MapLayout, RoutePoint } from './layout';
  * row against the east edge, and cross aisles along the north and south edges (4.3 m). Pillars
  * stand at the row ends and in the gaps behind the bays; the stair and lift core fills the north
  * end of the west row. Parapets run round every deck edge; L0 opens to the street at aisle B,
- * where the car spawns facing in beside the ticket barrier.
+ * where the car spawns facing in beside the ticket barrier, its arm lowered across the opening
+ * behind the car.
  *
  * Every turn on the route is a full-lock quarter turn about a centre 2.04 m into the island past
  * the inside corner, so a careful driver clears the corner pillar and the far parapet, and a
@@ -61,6 +62,8 @@ const TURN_M = 4.04;
 const PILLAR_M = 0.4;
 const PILLAR_TOP = L2 - SLAB_M;
 const CORE = { x: [WALL_X[1], -9.9], z: [-17, -13.2], top: 8 } as const;
+/** Top of the entrance barrier's lowered boom. */
+const BOOM_TOP_M = 1;
 
 /** An axis-aligned box from x0..x1, y0..y1, z0..z1. */
 function box(id: string, kind: LayoutSolid['kind'], art: LayoutSolid['art'],
@@ -213,9 +216,14 @@ const solids: readonly LayoutSolid[] = [
   ...edgeParapets('l2', L2, { westOpen: true, southGap: null }),
   ...pillars,
   box('carpark-core', 'obstacle', 'building', CORE.x, [L0, CORE.top], CORE.z),
-  // Ticket barrier housing at the entrance, on the island side of aisle B's street end.
+  // Ticket barrier housing at the entrance, on the island side of aisle B's street end, against the
+  // building line.
   box('carpark-barrier', 'obstacle', 'bollard', [AISLE_B[0] - 0.75, AISLE_B[0] - 0.2], [L0, 1.1],
-    [20.2, 20.8]),
+    [IN_Z - 0.6, IN_Z]),
+  // Its arm, lowered across the street opening behind the spawn: the boom is drawn at 0.9-1.0 m but
+  // the collider reaches the deck, so a car reversing from the spawn stops before the south edge.
+  box('carpark-barrier-arm', 'obstacle', 'boom', [AISLE_B[0] - 0.2, AISLE_B[1]], [L0, BOOM_TOP_M],
+    [IN_Z - 0.15, IN_Z - 0.05]),
 ];
 
 const BIKE_HALF_M = 0.95;

@@ -14,8 +14,8 @@ import { authorPropTemplates } from './props.mjs';
 // Original low-poly multi-storey car park (issue #53): bare concrete decks and ramps with grip
 // grooves, pillars with yellow-and-black hazard bands at their feet, parapets with a pale coping,
 // a plastered stair and lift core with a door on every deck, a ticket-barrier housing at the street
-// entrance, painted 60-degree bays, floor numbers ("L1", "L2") at the ramp landings and flow
-// arrows in the aisles. Ceiling beams under the covered decks stay well above any car's roof.
+// entrance with its striped arm lowered, painted 60-degree bays, floor numbers ("L1", "L2") at the
+// ramp landings and flow arrows in the aisles. Ceiling beams under the covered decks stay well above any car's roof.
 
 const W = DECOR_MAX_M;
 const PAINT_Y = 0.005;
@@ -135,9 +135,9 @@ function wall(solid) {
   return parts;
 }
 
-/** Ticket-barrier housing: a yellow box with a black band, a ticket slot and the folded arm. */
+/** Ticket-barrier housing: a yellow box with a black band and a ticket slot (its arm is the boom). */
 function barrier(solid) {
-  const [hx, hy, hz] = solid.halfExtentsM;
+  const [, hy] = solid.halfExtentsM;
   const bottom = solid.centerM[1] - hy, top = solid.centerM[1] + hy;
   const parts = [exactBox(solid, palette.kerbPaint)];
   for (const face of sideFaces(solid)) {
@@ -145,9 +145,31 @@ function barrier(solid) {
   }
   const east = sideFaces(solid).find(({ axis, sign }) => axis === 0 && sign === 1);
   parts.push(faceBox(solid, east, [0, bottom + 0.85, 0.015], [0.24, 0.16, 0.03], palette.glass));
-  // The arm folded up on the housing's top, inside the box.
-  parts.push(exactBox({ ...solid, centerM: [solid.centerM[0], solid.centerM[1] + hy - 0.04, solid.centerM[2]],
-    halfExtentsM: [hx - 0.05, 0.035, hz - 0.05] }, palette.roadWhite));
+  return parts;
+}
+
+const BOOM_M = 0.1;
+const BOOM_STRIPE_M = 0.5;
+/**
+ * The barrier's lowered arm along the solid's x extent: a 0.1 m red-and-white striped boom at the
+ * collider's top, resting on a slim post at its free (east) end. The collider below it reaches the
+ * deck; nothing is drawn there.
+ */
+function boom(solid) {
+  const [cx, cy, cz] = solid.centerM;
+  const [hx, hy, hz] = solid.halfExtentsM;
+  const x0 = cx - hx, x1 = cx + hx, top = cy + hy, bottom = cy - hy;
+  const y = top - BOOM_M / 2;
+  const parts = [];
+  const stripes = Math.max(1, Math.round((x1 - x0) / BOOM_STRIPE_M));
+  const stripe = (x1 - x0) / stripes;
+  for (let i = 0; i < stripes; i += 1) {
+    parts.push(transformGeometry(boxGeometry([stripe, BOOM_M, 2 * hz], i % 2 === 0 ? palette.signRed : palette.roadWhite),
+      [x0 + stripe * (i + 0.5), y, cz]));
+  }
+  const postM = 0.06, restY = top - BOOM_M;
+  parts.push(transformGeometry(boxGeometry([postM, restY - bottom, postM], palette.trim),
+    [x1 - 0.15, (bottom + restY) / 2, cz]));
   return parts;
 }
 
@@ -199,6 +221,7 @@ export function authorCarpark({ root, addNode, addMesh, box }, layout, { pedestr
     wall,
     building: core,
     bollard: barrier,
+    boom,
   };
   const arts = [...new Set(layout.solids.map(({ art }) => art))].sort();
   for (const art of arts) {

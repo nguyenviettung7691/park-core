@@ -131,6 +131,25 @@ describe('carpark map layout', () => {
       });
     });
 
+  it.each(vehicles.map((profile) => [profile.id, profile] as const))(
+    'stops the %s reversing from the spawn at the lowered barrier arm, before the south edge',
+    (_id, profile: VehicleProfile) => {
+      const { x, z } = carparkLayout.spawn;
+      const arm = colliders().find(({ id }) => id === 'carpark-barrier-arm')!;
+      expect(arm.kind).toBe('obstacle');
+      // Across the whole street opening (aisle B), from the deck to boom height.
+      const [bottom, top] = verticalExtent(arm);
+      expect(bottom).toBeCloseTo(0, 9);
+      expect(top).toBeGreaterThanOrEqual(0.9);
+      expect(arm.centerM[0] - arm.halfExtentsM[0]).toBeLessThanOrEqual(7.5);
+      expect(arm.centerM[0] + arm.halfExtentsM[0]).toBeGreaterThanOrEqual(11.9);
+      expect(arm.centerM[2] + arm.halfExtentsM[2]).toBeLessThanOrEqual(dimZ / 2);
+      // Straight back from the spawn, the first thing the car meets is the arm, still on the deck.
+      const start: AxlePose = { rear: [x, z + profile.frontWeightFraction * profile.wheelbaseM], heading: [0, -1] };
+      const poses = manoeuvre(profile, start, [['straight', -1]]);
+      expect(kinematicPathIsClear(carparkLayout, profile, poses).firstHit).toMatch(/^carpark-barrier-arm with/);
+    });
+
   it('runs the route from the spawn up both ramps to the roof and back down to L0', () => {
     const route = carparkLayout.route;
     expect(route[0]).toEqual([carparkLayout.spawn.x, carparkLayout.spawn.z]);
