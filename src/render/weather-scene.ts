@@ -56,12 +56,17 @@ const HEADLIGHT_INSET_M = 0.2;
 const HEADLIGHT_AIM_DOWN_RAD = (3 * Math.PI) / 180;
 const HEADLIGHT_AIM_M = 10;
 const HEADLIGHT_COLOR = 0xfff2dc;
-const HEADLIGHT_INTENSITY = 60;
+const HEADLIGHT_INTENSITY = 400;
 const HEADLIGHT_DISTANCE_M = 40;
 const HEADLIGHT_ANGLE_RAD = 0.45;
 const HEADLIGHT_PENUMBRA = 0.4;
 
 const SUN_DISTANCE_M = 50;
+/**
+ * Presets are in "flat colour" units (1 = the unlit look). three.js lights are physical: a
+ * Lambert face reflects irradiance / pi, so scale by pi to match.
+ */
+const LIGHT_SCALE = Math.PI;
 
 // Rain streaks live in a box centred on the camera; streaks leaving it wrap to the other side.
 const RAIN_HALF_WIDTH_M = 15;
@@ -105,6 +110,8 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
   const fogFar = outdoor.fogFarM;
   const fog = fogFar === null ? null : new Fog(outdoor.fogColor, fogFar * FOG_NEAR_FRACTION, fogFar);
   const previousBackground = scene.background;
+  // The sky is outside: covered decks and the garage see it through their openings too.
+  background.setHex(outdoor.background);
   scene.background = background;
   // Set once for the session: toggling scene.fog per pass would switch shader programs.
   scene.fog = fog;
@@ -170,7 +177,7 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
 
   function hemiIntensity(): number {
     const flashing = flashRemainingS > 0 && current !== indoor;
-    return current.hemiIntensity * (flashing ? FLASH_GAIN : 1);
+    return current.hemiIntensity * LIGHT_SCALE * (flashing ? FLASH_GAIN : 1);
   }
 
   function apply(state: LightingState) {
@@ -179,8 +186,7 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     hemi.groundColor.setHex(state.groundColor);
     hemi.intensity = hemiIntensity();
     sun.color.setHex(state.sunColor);
-    sun.intensity = state.sunIntensity;
-    background.setHex(state.background);
+    sun.intensity = state.sunIntensity * LIGHT_SCALE;
     if (fog && fogFar !== null) {
       const visible = state === outdoor;
       fog.near = visible ? fogFar * FOG_NEAR_FRACTION : FOG_HIDDEN_M;

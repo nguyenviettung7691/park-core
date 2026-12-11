@@ -87,9 +87,9 @@ describe('lightingFor', () => {
   it('lifts dashboard emissive at night and dusk/dawn only', () => {
     const e = (timeOfDay: TimeOfDay) =>
       lightingFor({ timeOfDay, weather: 'clear' }, false).dashboardEmissive;
-    expect(e('night')).toBe(0.15);
-    expect(e('sunset')).toBe(0.08);
-    expect(e('daybreak')).toBe(0.08);
+    expect(e('night')).toBe(0.05);
+    expect(e('sunset')).toBe(0.02);
+    expect(e('daybreak')).toBe(0.02);
     expect(e('noon')).toBe(0);
   });
 

@@ -35,38 +35,39 @@ interface TimePreset {
   readonly dashboardEmissive: number;
 }
 
-// Tune by eye. On a horizontal face noon gives roughly
-// hemiIntensity + sunIntensity * sin(elevation) ~= 1.
+// Tuned by eye on all six maps. Units are "flat colour" (weather-scene scales by pi): on a
+// horizontal face noon gives hemiIntensity + sunIntensity * sin(elevation) ~= 1. The light
+// ground colours keep vertical faces, the cockpit and the pedestrian readable in daylight.
 const TIME_PRESETS: Record<TimeOfDay, TimePreset> = {
   daybreak: {
-    elevationDeg: 12, azimuthDeg: 100, sunColor: 0xffb98a, sunIntensity: 0.9,
-    skyColor: 0xb8c4e0, groundColor: 0x5a5560, hemiIntensity: 0.45,
-    background: 0xf2c9a8, dashboardEmissive: 0.08,
+    elevationDeg: 12, azimuthDeg: 100, sunColor: 0xffb98a, sunIntensity: 0.45,
+    skyColor: 0xb8c4e0, groundColor: 0x8a8490, hemiIntensity: 0.45,
+    background: 0xf2c9a8, dashboardEmissive: 0.02,
   },
   daytime: {
-    elevationDeg: 45, azimuthDeg: 120, sunColor: 0xfff4e0, sunIntensity: 0.9,
-    skyColor: 0xcfe6ff, groundColor: 0x6b6b66, hemiIntensity: 0.4,
+    elevationDeg: 45, azimuthDeg: 120, sunColor: 0xfff4e0, sunIntensity: 0.5,
+    skyColor: 0xcfe6ff, groundColor: 0xb8b4ac, hemiIntensity: 0.6,
     background: 0xbfe0f5, dashboardEmissive: 0,
   },
   noon: {
-    elevationDeg: 72, azimuthDeg: 150, sunColor: 0xfffaf0, sunIntensity: 0.9,
-    skyColor: 0xdbeeff, groundColor: 0x77756f, hemiIntensity: 0.2,
+    elevationDeg: 72, azimuthDeg: 150, sunColor: 0xfffaf0, sunIntensity: 0.5,
+    skyColor: 0xdbeeff, groundColor: 0xc8c4bc, hemiIntensity: 0.55,
     background: 0xbfe0f5, dashboardEmissive: 0,
   },
   afternoon: {
-    elevationDeg: 38, azimuthDeg: 220, sunColor: 0xffe6bf, sunIntensity: 0.75,
-    skyColor: 0xc8dcf0, groundColor: 0x6b6862, hemiIntensity: 0.38,
+    elevationDeg: 38, azimuthDeg: 220, sunColor: 0xffe6bf, sunIntensity: 0.45,
+    skyColor: 0xc8dcf0, groundColor: 0xb0aaa0, hemiIntensity: 0.55,
     background: 0xb4d4ea, dashboardEmissive: 0,
   },
   sunset: {
-    elevationDeg: 8, azimuthDeg: 255, sunColor: 0xff8a4a, sunIntensity: 0.6,
-    skyColor: 0xc89aa8, groundColor: 0x4a424c, hemiIntensity: 0.32,
-    background: 0xe8946a, dashboardEmissive: 0.08,
+    elevationDeg: 8, azimuthDeg: 255, sunColor: 0xff8a4a, sunIntensity: 0.4,
+    skyColor: 0xc89aa8, groundColor: 0x6a5e66, hemiIntensity: 0.4,
+    background: 0xe8946a, dashboardEmissive: 0.02,
   },
   night: {
     elevationDeg: 35, azimuthDeg: 200, sunColor: 0x8aa4d8, sunIntensity: 0.12,
     skyColor: 0x1c2848, groundColor: 0x0c0e18, hemiIntensity: 0.14,
-    background: 0x0a1020, dashboardEmissive: 0.15,
+    background: 0x0a1020, dashboardEmissive: 0.05,
   },
 };
 
@@ -133,7 +134,7 @@ export const INDOOR_LIGHTING: LightingState = Object.freeze({
   sunColor: 0xffffff,
   sunIntensity: 0,
   skyColor: 0xf2f0ea,
-  groundColor: 0x8a8780,
+  groundColor: 0xc8c4bc,
   hemiIntensity: 1,
   background: 0x2a2c30,
   fogColor: 0x2a2c30,

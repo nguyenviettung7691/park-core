@@ -56,3 +56,16 @@ it('setEmissiveFloor lifts only Dashboard materials', () => {
   lit.setEmissiveFloor(0);
   expect(d.emissive.getHex()).toBe(0);
 });
+
+it('tints the dashboard glow by its vertex colours so the cluster stays readable at night', () => {
+  const root = new Group();
+  const dash = mesh('Dashboard', new MeshBasicMaterial({ color: '#ffffff', vertexColors: true }));
+  const wall = mesh('Wall', new MeshBasicMaterial({ color: '#ffffff', vertexColors: true }));
+  root.add(dash, wall);
+  makeLit(root);
+  const shader = { fragmentShader: 'a\n#include <emissivemap_fragment>\nb' };
+  const d = dash.material as MeshLambertMaterial;
+  d.onBeforeCompile(shader as never, undefined as never);
+  expect(shader.fragmentShader).toMatch(/#include <emissivemap_fragment>\s*#ifdef USE_COLOR\s*totalEmissiveRadiance \*= vColor\.rgb;/);
+  expect(d.customProgramCacheKey()).not.toBe((wall.material as MeshLambertMaterial).customProgramCacheKey());
+});

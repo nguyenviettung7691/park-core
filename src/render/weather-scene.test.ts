@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Fog, Group, HemisphereLight, PerspectiveCamera, Scene, SpotLight,
+  Color, DirectionalLight, Fog, Group, HemisphereLight, PerspectiveCamera, Scene, SpotLight,
   type LineSegments, type Object3D,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -75,6 +75,24 @@ describe('createWeatherScene', () => {
     expect(scene.fog).toBe(fog);
     expect(fog.far).toBe(40);
     expect(fog.near).toBeLessThan(40);
+  });
+
+  it('scales preset intensities by pi so 1 reads as flat full colour on Lambert', () => {
+    const conditions: Conditions = { timeOfDay: 'noon', weather: 'clear' };
+    const { scene, weather, camera } = setup('roadside', conditions);
+    weather.beforeView(camera);
+    const state = lightingFor(conditions, false);
+    expect(find<HemisphereLight>(scene, 'weather-hemi').intensity).toBeCloseTo(state.hemiIntensity * Math.PI, 6);
+    expect(find<DirectionalLight>(scene, 'weather-sun').intensity).toBeCloseTo(state.sunIntensity * Math.PI, 6);
+  });
+
+  it('keeps the outdoor sky as the background under cover, seen beyond the parapets', () => {
+    const conditions: Conditions = { timeOfDay: 'sunset', weather: 'clear' };
+    const { scene, weather, camera } = setup('carpark', conditions);
+    camera.position.set(...CARPARK_INSIDE);
+    camera.updateMatrixWorld();
+    weather.beforeView(camera);
+    expect((scene.background as Color).getHex()).toBe(lightingFor(conditions, false).background);
   });
 
   it('leaves the fog unset in weather without fog', () => {
