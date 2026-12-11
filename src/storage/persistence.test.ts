@@ -119,6 +119,13 @@ describe('versioned persistence', () => {
     expect(createPersistence(() => storage).snapshot().progress).toEqual(progress);
   });
 
+  it('round-trips the multi-storey car park as the free-drive map', () => {
+    const storage = memoryStorage();
+    const progress: ProgressSaveV1 = { ...initial, lastFreeDriveMap: 'carpark' };
+    expect(createPersistence(() => storage).saveProgress(progress).status).toBe('persistent');
+    expect(createPersistence(() => storage).snapshot().progress).toEqual(progress);
+  });
+
   it('uses documented defaults for missing records and persists explicit changes', () => {
     const storage = memoryStorage();
     const store = createPersistence(() => storage);

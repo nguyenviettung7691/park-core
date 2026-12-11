@@ -141,6 +141,16 @@ it('free-drive map picker lists every map in order and emits the choice', () => 
   expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'alley' });
 });
 
+it('selecting the multi-storey car park emits its map id', () => {
+  const { element, action } = mount();
+  const select = element.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  expect(select.options).toHaveLength(6);
+  expect(select.options[5]).toMatchObject({ value: 'carpark', textContent: 'Bãi đỗ xe nhiều tầng' });
+  select.value = 'carpark';
+  select.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'carpark' });
+});
+
 it('footer notes stay', () => {
   const { element } = mount();
   expect(element.textContent).toContain(messages.sandboxLabel);

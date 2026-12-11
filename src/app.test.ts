@@ -943,6 +943,27 @@ it('free drive loads the chosen map, saves it, and lessons keep their own map', 
   app.dispose();
 });
 
+it('free drive loads the multi-storey car park and remembers it', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [], lastVehicle: 'sedan' }),
+  });
+  const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
+    _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
+  const app = f.app({ loadSceneAssets, createPersistence: () => persistence.store });
+  const picker = f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  picker.value = 'carpark';
+  picker.dispatchEvent(new Event('change'));
+  expect(persistence.saveProgress).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastFreeDriveMap: 'carpark' }),
+  );
+  f.click('Lái tự do');
+  await f.flush();
+  expect(loadSceneAssets).toHaveBeenLastCalledWith('carpark', 'sedan', expect.any(AbortSignal), expect.any(Function));
+  f.leaveRunning();
+  app.dispose();
+});
+
 it('aborts loading on Menu and disposes a late result without attaching it', async () => {
   const f = fixture();
   const assets = makeSceneAssets();
