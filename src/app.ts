@@ -14,6 +14,7 @@ import {
 import { AssetLoadError, loadSceneAssets } from './world/assets';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
+import { LESSON_CONDITIONS } from './world/weather/conditions';
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
@@ -482,6 +483,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
             observe(token, { kind: 'telemetry', telemetry: value });
           }
         },
+        onWeatherHint(key) {
+          if (!disposed && token === generation) hud.updateWeatherHint(key);
+        },
         onSensors(value) {
           if (!disposed && token === generation) hud.updateSensors(value);
         },
@@ -552,6 +556,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         sceneAssets: assets, source: context.settings.inputSource,
         gamepadIndex, calibration: pad ? calibrations.get(pad.id) ?? null : null,
         getGamepads: deps.getGamepads, settings: context.settings,
+        // Lessons are always noon and clear; free drive uses the saved choice.
+        conditions: mode.kind === 'lesson' ? LESSON_CONDITIONS : {
+          timeOfDay: context.progress.lastTimeOfDay, weather: context.progress.lastWeather,
+        },
       }, undefined, mode);
       if (disposed || token !== generation) opened.dispose();
       else {

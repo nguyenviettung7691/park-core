@@ -399,6 +399,11 @@ body {
   animation: hud-indicator-blink 1s steps(1, end) infinite;
 }
 
+.indicator-lamp[data-lamp='headlights'][data-on='true'],
+.indicator-lamp[data-lamp='wipers'][data-on='true'] {
+  animation: none;
+}
+
 @keyframes hud-indicator-blink {
   50% {
     opacity: 0.35;

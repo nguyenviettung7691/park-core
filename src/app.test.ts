@@ -1927,3 +1927,27 @@ it('applies the stage guidance: reduced stages show only the short observation l
   expect(f.root.querySelector('#observation-checklist')?.textContent).toBe('Quan sát xung quanh');
   app.dispose();
 });
+
+it('runs lessons in LESSON_CONDITIONS and free drive in the saved conditions', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({
+      version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'roadside',
+      lastTimeOfDay: 'night', lastWeather: 'storm',
+    }),
+  });
+  const app = f.app({ createPersistence: () => persistence.store });
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  expect(f.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'noon', weather: 'clear' } });
+  app.dispose();
+
+  const g = fixture();
+  const second = g.app({ createPersistence: () => persistence.store });
+  g.click('Lái tự do');
+  await g.flush();
+  expect(g.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'night', weather: 'storm' } });
+  second.dispose();
+});

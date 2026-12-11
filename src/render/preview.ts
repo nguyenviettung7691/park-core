@@ -54,7 +54,10 @@ import type { RendererPort } from '../views/auxiliary';
 import { createActorsScene } from './actors-scene';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { createWeatherScene, rainCountFor } from './weather-scene';
-import { LESSON_CONDITIONS, type Conditions } from '../world/weather/conditions';
+import { gripMultiplier, rainStrength, type Conditions } from '../world/weather/conditions';
+import { isCovered } from '../world/weather/covered';
+import { weatherHint } from '../world/weather/hints';
+import { createWindscreenOverlay, emptyDrops, stepDrops } from './windscreen';
 import { fitDrawingBuffer } from './fit';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
@@ -85,8 +88,8 @@ export interface PrototypeOptions {
   readonly calibration: ControllerCalibration | null;
   readonly getGamepads: () => readonly (Gamepad | null)[];
   readonly settings: SettingsSaveV1;
-  /** Time of day and weather; lessons use LESSON_CONDITIONS (the default). */
-  readonly conditions?: Conditions;
+  /** Time of day and weather; lessons pass LESSON_CONDITIONS. */
+  readonly conditions: Conditions;
 }
 export interface PreviewFrameSample {
   readonly completedAtMs: number;
@@ -111,6 +114,8 @@ export interface PreviewEvents {
   onActors?(activeCount: number): void;
   /** Lessons only: the pending observation check changed; null when none (or the attempt ended). */
   onObservationPrompt?(prompt: ObservationPrompt | null): void;
+  /** The weather hint for the car's position changed (emitted on change only); null when none. */
+  onWeatherHint?(key: MessageKey | null): void;
 }
 export type PreviewSessionMode =
   | { readonly kind: 'sandbox' }
@@ -228,6 +233,8 @@ export function createPreview(
   const pointerLockWaiters = new Set<(acquired: boolean) => void>();
   const clock = createClock();
   let pending: InputAction[] = [];
+  // Toggles queued while paused (the pause menu buttons); they apply on the first step after resume.
+  let deferred: InputAction[] = [];
   function settlePointerLockWaiters(acquired: boolean) {
     for (const settle of [...pointerLockWaiters]) settle(acquired);
   }
@@ -333,11 +340,28 @@ export function createPreview(
       vehicle: prototype.sceneAssets.vehicle,
       lit: sceneContent.lit,
       environmentId: prototype.environmentId,
-      conditions: prototype.conditions ?? LESSON_CONDITIONS,
+      conditions: prototype.conditions,
       rainCount: rainCountFor(prototype.settings.preset),
       profile,
     });
     cleanups.push(() => weather.dispose());
+    const windscreen = createWindscreenOverlay(container, canvas);
+    cleanups.push(() => windscreen.dispose());
+    let drops = emptyDrops();
+    // Weather only reaches a car that is not under cover; checked at the body each physics step.
+    let carCovered = false;
+    let lastHint: MessageKey | null = null;
+    function updateWeatherState(telemetry: VehicleTelemetry) {
+      const { x, y, z } = rig.body.position;
+      carCovered = isCovered(prototype.environmentId, [x, y, z]);
+      rig.setGrip(gripMultiplier(prototype.conditions.weather, carCovered));
+      const hint = weatherHint(prototype.conditions, carCovered, telemetry);
+      if (hint !== lastHint) {
+        lastHint = hint;
+        events.onWeatherHint?.(hint);
+      }
+    }
+    updateWeatherState(current.telemetry);
     const views: ViewSystem = createViews(
       renderer, sceneContent.scene, prototype.sceneAssets, profile, boxes,
       {
@@ -546,6 +570,7 @@ export function createPreview(
           previous = current;
           current = rig.snapshot(simulationTime);
           learner = learnerOf(current.telemetry);
+          updateWeatherState(current.telemetry);
           // A contact pause inside world.step has already flushed this drive's audio.
           if (running) collectStepEvents(drivingEventState, previous, current, drivingEvents);
           const actorStep = stepActors(actorState, learner, 1 / 120);
@@ -708,6 +733,10 @@ export function createPreview(
           const renderDtS = Number.isFinite(lastRenderTime)
             ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0;
           weather.update(renderDtS, current.telemetry, views.mainCamera());
+          drops = stepDrops(drops, renderDtS,
+            carCovered ? 0 : rainStrength(prototype.conditions.weather),
+            current.telemetry.wipers, Math.random);
+          windscreen.draw(drops, currentSettings.cameraMode === 'driver');
           views.render({ previous, current, alpha }, time);
           lastRenderTime = time;
           events.onFrame?.({
@@ -834,7 +863,8 @@ export function createPreview(
           return false;
         }
         input.clear();
-        pending = [];
+        pending = deferred;
+        deferred = [];
         mouseDx = 0;
         mouseDy = 0;
         // The clock restarts at alpha 0, so continue from the stepped pose the paused view shows.
@@ -847,7 +877,13 @@ export function createPreview(
         return true;
       },
       pause: () => pause('user'),
-      enqueue: (action) => { if (running && !disposed && !faulted) input.enqueue(action); },
+      enqueue: (action) => {
+        if (disposed || faulted) return;
+        if (running) input.enqueue(action);
+        else if (action.type === 'toggle-headlights' || action.type === 'toggle-wipers') {
+          deferred.push(action);
+        }
+      },
       selectSource(value, index) {
         if (running) throw new Error('Input source can only change while paused');
         // Stop first: once the source changes, the old pad is no longer the active one.

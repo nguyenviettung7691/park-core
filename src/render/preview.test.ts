@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
 import { BufferGeometry, Color, Group, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import * as clockModule from '../clock';
+import { LESSON_CONDITIONS } from '../world/weather/conditions';
+import * as rigModule from '../vehicle/rig';
 import { collidersForEnvironment, createWorld } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { deriveGeometry } from '../vehicle/geometry';
@@ -64,6 +66,7 @@ function options(settingsOverride: PrototypeOptions['settings'] = settings) {
     environmentId: 'garage' as const, vehicleId: 'sedan' as const,
     sceneAssets, source: 'keyboard' as const, gamepadIndex: null,
     calibration: null, getGamepads: () => [], settings: settingsOverride,
+    conditions: LESSON_CONDITIONS,
   };
 }
 
@@ -115,6 +118,8 @@ function shiftTo(f: { key(code: string, type?: string): void }, gear: keyof type
 }
 
 function fixture() {
+  // jsdom has no 2D canvas; the windscreen overlay copes with a null context.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   const canvas = document.createElement('canvas');
   const container = document.createElement('div');
@@ -2283,5 +2288,89 @@ describe('controller rumble in the preview', () => {
     tapParkingBrake(f, pad, 80);
     expect(play.mock.calls.length).toBe(calls);
     p.dispose();
+  });
+});
+
+describe('weather conditions in the preview', () => {
+  function spyGrip() {
+    const grips: number[] = [];
+    const real = rigModule.createVehicleRig;
+    vi.spyOn(rigModule, 'createVehicleRig').mockImplementation((...args) => {
+      const rig = real(...args);
+      const setGrip = rig.setGrip.bind(rig);
+      rig.setGrip = (m) => { grips.push(m); setGrip(m); };
+      return rig;
+    });
+    return grips;
+  }
+  function start(f: ReturnType<typeof fixture>, environmentId: 'roadside' | 'garage', weather: 'storm' | 'clear') {
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...options(), environmentId, conditions: { timeOfDay: 'noon', weather } }, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    return p;
+  }
+
+  it('applies wet grip outdoors in a storm', () => {
+    const grips = spyGrip();
+    const f = fixture();
+    const p = start(f, 'roadside', 'storm');
+    f.frame(20);
+    expect(grips.length).toBeGreaterThan(0);
+    expect(grips.at(-1)).toBe(0.55);
+    p.dispose();
+  });
+
+  it('keeps full grip in the covered garage in a storm', () => {
+    const grips = spyGrip();
+    const f = fixture();
+    const p = start(f, 'garage', 'storm');
+    f.frame(20);
+    expect(grips.length).toBeGreaterThan(0);
+    expect(grips.at(-1)).toBe(1);
+    p.dispose();
+  });
+
+  it('reports the headlight hint only on change', () => {
+    const f = fixture();
+    const onWeatherHint = vi.fn();
+    const p = startPreview(f.canvas, f.container, { ...f.events, onWeatherHint },
+      { ...options(), environmentId: 'roadside', conditions: { timeOfDay: 'night', weather: 'clear' } },
+      f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    f.frame(20); f.frame(40); f.frame(60);
+    expect(onWeatherHint.mock.calls).toEqual([['headlightsHint']]);
+    p.enqueue({ type: 'toggle-headlights' });
+    f.frame(80);
+    expect(onWeatherHint.mock.calls).toEqual([['headlightsHint'], [null]]);
+    p.dispose();
+  });
+
+  it('applies a toggle queued while paused on the first step after resume', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events, options(), f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.enqueue({ type: 'toggle-headlights' });
+    expect(p.resume()).toBe(true);
+    f.frame(20);
+    expect(f.events.onTelemetry.mock.calls[0]?.[0].headlights).toBe(true);
+    p.dispose();
+  });
+
+  it('shows the windscreen overlay only in driver view and removes it on dispose', () => {
+    const f = fixture();
+    const p = start(f, 'roadside', 'storm');
+    f.frame(20);
+    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
+    expect(overlay.hidden).toBe(false);
+    p.updateSettings({ ...settings, cameraMode: 'chase' });
+    f.frame(40);
+    expect(overlay.hidden).toBe(true);
+    p.dispose();
+    expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
   });
 });

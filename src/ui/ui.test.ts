@@ -570,6 +570,29 @@ it('shows only real telemetry and no clickable drive or session buttons in the H
   hud.dispose();
 });
 
+it('lights the headlight and wiper lamps and shows the weather hint', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const telemetry: VehicleTelemetry = {
+    simulationTimeS: 1, vehicleId: 'sedan',
+    pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'P',
+    parkingBrake: true, headlights: true, wipers: false, indicator: 'off', brake: 0,
+  };
+  hud.update(telemetry, 'keyboard');
+  expect(element.querySelector<HTMLElement>('[data-lamp="headlights"]')?.dataset.on).toBe('true');
+  expect(element.querySelector<HTMLElement>('[data-lamp="wipers"]')?.dataset.on).toBe('false');
+  const hint = element.querySelector<HTMLElement>('.weather-hint')!;
+  expect(hint.hidden).toBe(true);
+  hud.updateWeatherHint('wipersHint');
+  expect(hint.hidden).toBe(false);
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (K)');
+  hud.updateWeatherHint(null);
+  expect(hint.hidden).toBe(true);
+  hud.dispose();
+});
+
 it('shows separate gas and brake bars from pedal telemetry', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());

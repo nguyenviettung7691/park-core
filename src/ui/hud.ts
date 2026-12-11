@@ -1,5 +1,5 @@
 import type {
-  InputSource, LessonRuntime, ScenarioDefinition, SensorBand, SensorId,
+  InputSource, MessageKey, LessonRuntime, ScenarioDefinition, SensorBand, SensorId,
   SensorSnapshot, VehicleTelemetry,
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
@@ -17,6 +17,7 @@ export interface Hud {
   updateObservation(prompt: ObservationPrompt | null, guidance: ScenarioDefinition['guidance']): void;
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
   updateSensors(sensors: SensorSnapshot | null): void;
+  updateWeatherHint(key: MessageKey | null): void;
   updateSettings(settings: SettingsSaveV1): void;
   setSession(phase: PreviewPhase): void;
   dispose(): void;
@@ -60,6 +61,20 @@ function indicatorLamp(side: 'left' | 'right'): HTMLSpanElement {
   const arrow = document.createElementNS(SVG_NS, 'path');
   arrow.setAttribute('d', side === 'left' ? 'M2 8 L9 2.5 V5.5 H14 V10.5 H9 V13.5 Z' : 'M14 8 L7 2.5 V5.5 H2 V10.5 H7 V13.5 Z');
   svg.append(arrow);
+  lamp.append(svg);
+  return lamp;
+}
+
+function symbolLamp(name: 'headlights' | 'wipers', path: string, label: string): HTMLSpanElement {
+  const lamp = el('span', 'indicator-lamp');
+  lamp.dataset.lamp = name;
+  lamp.dataset.on = 'false';
+  lamp.title = label;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  const shape = document.createElementNS(SVG_NS, 'path');
+  shape.setAttribute('d', path);
+  svg.append(shape);
   lamp.append(svg);
   return lamp;
 }
@@ -120,6 +135,11 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const lamps = ariaHidden(el('div', 'indicator-lamps'));
   const lampNodes = { left: indicatorLamp('left'), right: indicatorLamp('right') };
   lamps.append(lampNodes.left, lampNodes.right);
+  const carLamps = {
+    headlights: symbolLamp('headlights', 'M2 4 H7 Q13 4 13 8 Q13 12 7 12 H2 Z', vi.headlights),
+    wipers: symbolLamp('wipers', 'M2 13 L12.5 3 L13.5 4 L3 14 Z M3 9 L7 5 L7.7 5.7 L3.7 9.7 Z', vi.wipers),
+  };
+  lamps.append(carLamps.headlights, carLamps.wipers);
   const gearRack = ariaHidden(el('div', 'gear-rack'));
   const gearCells = GATE_GEARS.map((gear) => {
     const cell = el('span', 'gear-cell', gearRack);
@@ -127,6 +147,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     return cell;
   });
   telemetryMain.append(telemetryFields.get('speed')!, lamps, gearRack, telemetryFields.get('gear')!);
+  const weatherHintNode = el('p', 'hud-hint weather-hint', telemetryNode);
+  weatherHintNode.hidden = true;
+  weatherHintNode.setAttribute('role', 'status');
   telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
   // Gas and brake are separate pedals and can be held together (gamepad triggers), so each
   // gets its own bar; one shared bar could not show both at once. The visible label is drawn
@@ -274,6 +297,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         gearCells.forEach((cell) => { setText(cell, ''); cell.dataset.active = 'false'; });
         lampNodes.left.dataset.on = 'false';
         lampNodes.right.dataset.on = 'false';
+        carLamps.headlights.dataset.on = 'false';
+        carLamps.wipers.dataset.on = 'false';
         throttleMeter.value = 0;
         brakeMeter.value = 0;
         return;
@@ -288,6 +313,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       });
       lampNodes.left.dataset.on = String(telemetry.indicator === 'left');
       lampNodes.right.dataset.on = String(telemetry.indicator === 'right');
+      carLamps.headlights.dataset.on = String(telemetry.headlights);
+      carLamps.wipers.dataset.on = String(telemetry.wipers);
       telemetryFields.get('parking-brake')!.dataset.on = String(telemetry.parkingBrake);
       setText(telemetryFields.get('gear')!, gearLabel(telemetry));
       setText(telemetryFields.get('parking-brake')!, `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`);
@@ -334,6 +361,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         setText(sensorAnnouncement, announcements.join('. '));
         announcedWarnings = nextWarnings;
       }
+    },
+    updateWeatherHint(key) {
+      weatherHintNode.hidden = key === null;
+      setText(weatherHintNode, key === null ? '' : vi[key]);
     },
     updateSettings(value) {
       hud.dataset.overhead = String(value.overhead);
