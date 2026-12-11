@@ -1,6 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  type Camera,
   DynamicDrawUsage,
   EdgesGeometry,
   Group,
@@ -51,6 +52,11 @@ const LOCAL_RIGHT = new Vector3(1, 0, 0);
 const MIRROR_IDS = ['rear', 'left', 'right'] as const;
 type MirrorId = typeof MIRROR_IDS[number];
 
+export interface ViewOptions {
+  /** Called before each scene pass (mirrors, main view, overhead) with that pass's camera. */
+  readonly beforeView?: (camera: Camera) => void;
+}
+
 export interface ViewSystem {
   render(frame: RenderFrame, nowMs: number): void;
   /** Sets the glance/look pose; yaw is positive to the left and is clamped to the look limits. */
@@ -62,6 +68,8 @@ export interface ViewSystem {
   /** Current vehicle-local eye point after seat, head lean and clearance clamp. */
   driverEyeLocal(): Vec3Data;
   setCamera(mode: CameraMode): void;
+  /** The main view camera for the current mode (driver or chase). */
+  mainCamera(): Camera;
   setOverhead(enabled: boolean): void;
   setTrajectory(enabled: boolean): void;
   setFov(degrees: number): void;
@@ -248,7 +256,9 @@ export function createViews(
   profile: VehicleProfile,
   boxes: readonly ColliderBox[],
   quality: Pick<GraphicsSettings, 'mirrorQuality' | 'overheadQuality'>,
+  options: ViewOptions = {},
 ): ViewSystem {
+  const beforeView = options.beforeView ?? (() => {});
   const driverCamera = new PerspectiveCamera(60, 1, 0.1, 100);
   driverCamera.name = 'driver-camera';
   driverCamera.layers.mask = VIEW_LAYERS;
@@ -475,6 +485,7 @@ export function createViews(
 
       if (nowMs - lastMirrorTime >= MIRROR_INTERVAL_MS) {
         for (const id of MIRROR_IDS) {
+          beforeView(mirrorCameras[id]);
           renderAuxiliaryPass(renderer, {
             scene,
             camera: mirrorCameras[id],
@@ -489,11 +500,13 @@ export function createViews(
       }
 
       const mainCamera = cameraMode === 'driver' ? driverCamera : chaseCamera;
+      beforeView(mainCamera);
       renderer.render(scene, mainCamera);
 
       if (overheadEnabled) {
         updateOverheadCamera();
         if (nowMs - lastOverheadTime >= OVERHEAD_INTERVAL_MS) {
+          beforeView(overheadCamera);
           renderAuxiliaryPass(renderer, {
             scene,
             camera: overheadCamera,
@@ -535,6 +548,9 @@ export function createViews(
     },
     driverEyeLocal() {
       return eyeLocal;
+    },
+    mainCamera() {
+      return cameraMode === 'driver' ? driverCamera : chaseCamera;
     },
     setCamera(mode) {
       cameraMode = mode;

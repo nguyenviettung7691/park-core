@@ -53,6 +53,8 @@ import { deriveVehicleAssetContract, type MirrorId } from '../vehicle/asset-cont
 import type { RendererPort } from '../views/auxiliary';
 import { createActorsScene } from './actors-scene';
 import { createAssetScene, type AssetScene } from './asset-scene';
+import { createWeatherScene, rainCountFor } from './weather-scene';
+import { LESSON_CONDITIONS, type Conditions } from '../world/weather/conditions';
 import { fitDrawingBuffer } from './fit';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
@@ -83,6 +85,8 @@ export interface PrototypeOptions {
   readonly calibration: ControllerCalibration | null;
   readonly getGamepads: () => readonly (Gamepad | null)[];
   readonly settings: SettingsSaveV1;
+  /** Time of day and weather; lessons use LESSON_CONDITIONS (the default). */
+  readonly conditions?: Conditions;
 }
 export interface PreviewFrameSample {
   readonly completedAtMs: number;
@@ -324,12 +328,23 @@ export function createPreview(
       lessonScene.update(lessonRuntime);
       cleanups.push(() => lessonScene.dispose());
     }
+    const weather = createWeatherScene({
+      scene: sceneContent.scene,
+      vehicle: prototype.sceneAssets.vehicle,
+      lit: sceneContent.lit,
+      environmentId: prototype.environmentId,
+      conditions: prototype.conditions ?? LESSON_CONDITIONS,
+      rainCount: rainCountFor(prototype.settings.preset),
+      profile,
+    });
+    cleanups.push(() => weather.dispose());
     const views: ViewSystem = createViews(
       renderer, sceneContent.scene, prototype.sceneAssets, profile, boxes,
       {
         mirrorQuality: prototype.settings.mirrorQuality,
         overheadQuality: prototype.settings.overheadQuality,
       },
+      { beforeView: (camera) => weather.beforeView(camera) },
     );
     cleanups.push(() => views.dispose());
     let currentSettings = prototype.settings;
@@ -690,6 +705,9 @@ export function createPreview(
           sceneContent.apply({ previous, current, alpha });
           actorsScene.update(previousPoses, currentPoses, alpha);
           views.setLookPose(renderedLookPose(alpha));
+          const renderDtS = Number.isFinite(lastRenderTime)
+            ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0;
+          weather.update(renderDtS, current.telemetry, views.mainCamera());
           views.render({ previous, current, alpha }, time);
           lastRenderTime = time;
           events.onFrame?.({
