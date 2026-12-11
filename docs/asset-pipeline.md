@@ -110,7 +110,7 @@ npm run assets:review -- --vehicle sedan --candidate C:\asset-work\candidate --o
 
 ### Reviewing an environment candidate
 
-Candidate maps (at present `carpark`; `alley`, `two-way` and `park` are promoted) are generated only
+Candidate maps (none at present; `alley`, `two-way`, `park` and `carpark` are promoted) are generated only
 outside the repository and checked or reviewed only with `--candidate`; plain
 `npm run assets:check` stays promoted-only:
 
@@ -218,6 +218,15 @@ environment GLB SHA-256: alley
 `d1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b`; garage
 `dde9f7489ae433dd00cc1644d0fe011a0cafa2aaae638c50b063d5f630eb93cc` and roadside
 `9811f1e7c5d9a36a543d2597b984e6e87bd2186033fb00d3b90815f8950a6eed` as before.
+
+The issue #53 multi-storey car park went through the same gate and is promoted: the developer
+approved the `carpark` environment candidate by hash and appearance, including the per-floor
+captures (2026-12-11, PR #55 for #53), so `PROMOTED_ENVIRONMENT_IDS` lists all six maps and
+`CANDIDATE_ENVIRONMENT_IDS` is empty again. The public GLB was generated with
+`node tools\generate-assets.mjs` and matches the approved hash exactly; the other five
+environment GLBs are unchanged. Promoted environment GLB SHA-256: carpark
+`413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11` (6,764 triangles,
+546,240 bytes, worst sandbox main pass 80 sedan / 78 CUV).
 
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with

@@ -35,11 +35,11 @@ const ramps = carparkLayout.solids.filter(({ art }) => art === 'ramp');
 const { footZ, headZ, laneX } = carparkRamps;
 
 describe('carpark map layout', () => {
-  it('is registered as a candidate layout map, 36 x 8 x 44 m, with three decks', () => {
+  it('is registered as a promoted layout map, 36 x 8 x 44 m, with three decks', () => {
     expect(environmentDimensions.carpark).toEqual([36, 8, 44]);
     expect(mapLayouts.carpark).toBe(carparkLayout);
     expect(carparkLayout.id).toBe('carpark');
-    expect(PROMOTED_ENVIRONMENT_IDS).not.toContain('carpark');
+    expect(PROMOTED_ENVIRONMENT_IDS).toContain('carpark');
     expect(CARPARK_FLOORS_Y).toEqual([0, 2.8, 5.6]);
   });
 

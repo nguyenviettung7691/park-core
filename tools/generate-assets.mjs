@@ -62,7 +62,7 @@ function authoringProfile(id, { lamps, driverSeat, shifter }) {
  * cover promoted ids only, and no candidate is ever written into this repository. The multi-storey
  * car park (issue #53) stays here until the developer approves it.
  */
-export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ (['carpark']);
+export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ ([]);
 
 /** Layout maps' art: each author draws its map from the same layout the runtime collides. */
 export const layoutAuthors = {

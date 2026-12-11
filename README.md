@@ -23,9 +23,9 @@ Vietnamese.
 - **Tutorial-first interface:** Illustrated lesson goals, a stable driving
   coach, paused settings, and constructive recaps with expandable metrics.
 - **Vehicles and scenery:** Distinct original Sedan/CUV artwork, cockpits,
-  five original environments (garage, roadside, narrow alley, two-way street and park
-  country road), and visible parked lesson vehicles.
-  Free drive offers all five maps chosen from a picker on the main menu and remembered
+  six original environments (garage, roadside, narrow alley, two-way street, park
+  country road and a multi-storey car park with 1:8 ramps), and visible parked lesson vehicles.
+  Free drive offers all six maps chosen from a picker on the main menu and remembered
   with your progress; lessons keep their own environments.
 
   ![Alley free-drive map seen from above](docs/images/maps/alley.png)
@@ -33,6 +33,8 @@ Vietnamese.
   ![Two-way street free-drive map seen from above](docs/images/maps/two-way.png)
 
   ![Park country-road free-drive map seen from above](docs/images/maps/park.png)
+
+  ![Multi-storey car park free-drive map seen from above](docs/images/maps/carpark.png)
 - **Vehicle physics:** Tyres meet 0.11 m roadside curbs and 0.11 m garage wheel
   stops through tyre-edge contact; touching a curb is a lesson warning and
   climbing one fails. Telemetry-driven exterior brake, reverse and indicator lamps

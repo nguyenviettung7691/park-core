@@ -24,7 +24,7 @@ describe('environment catalogue', () => {
   });
 
   it('lists promoted and menu-ordered ids', () => {
-    expect(PROMOTED_ENVIRONMENT_IDS).toEqual(['roadside', 'garage', 'alley', 'two-way', 'park']);
+    expect(PROMOTED_ENVIRONMENT_IDS).toEqual(['roadside', 'garage', 'alley', 'two-way', 'park', 'carpark']);
     expect(ENVIRONMENT_IDS).toEqual(['garage', 'roadside', 'alley', 'two-way', 'park', 'carpark']);
   });
 

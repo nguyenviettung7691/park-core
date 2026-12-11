@@ -1,7 +1,7 @@
 import type { EnvironmentId, Vec3Data } from '../contracts';
 
 /** Environments with a promoted GLB asset, in asset-generation order. */
-export const PROMOTED_ENVIRONMENT_IDS: readonly EnvironmentId[] = ['roadside', 'garage', 'alley', 'two-way', 'park'];
+export const PROMOTED_ENVIRONMENT_IDS: readonly EnvironmentId[] = ['roadside', 'garage', 'alley', 'two-way', 'park', 'carpark'];
 
 // Menu position of every environment: a Record, so widening `EnvironmentId` without listing the
 // new id here is a compile error.

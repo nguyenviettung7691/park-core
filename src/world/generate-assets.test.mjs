@@ -22,7 +22,7 @@ import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const generator = join(projectRoot, 'tools', 'generate-assets.mjs');
-const assetIds = ['sedan', 'cuv', 'roadside', 'garage', 'alley', 'two-way', 'park'];
+const assetIds = ['sedan', 'cuv', 'roadside', 'garage', 'alley', 'two-way', 'park', 'carpark'];
 const temporaryRoots = [];
 
 function generate(root) {
@@ -79,7 +79,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it('keeps checked-in GLBs in sync with their editable source', () => {
-    expect(checkAssets(projectRoot)).toHaveLength(7);
+    expect(checkAssets(projectRoot)).toHaveLength(8);
   });
 
   it('refuses to mix a new review with existing evidence', () => {
@@ -587,15 +587,15 @@ describe('prop template designs', () => {
   });
 });
 
-describe('layout maps (issue #52) and the candidate carpark (issue #53)', () => {
+describe('layout maps (issue #52) and the carpark (issue #53)', () => {
   afterEach(() => {
     for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
   /** The explicit canopy allowance for `tree-trunk` art (issue #52 park). */
   const CANOPY_BASE_M = 2.2, CANOPY_RADIUS_M = 2.6;
-  const promotedLayouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout };
-  const layouts = { ...promotedLayouts, carpark: carparkLayout };
+  const promotedLayouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout, carpark: carparkLayout };
+  const layouts = promotedLayouts;
   const triangleCount = (json) => json.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
     (part, primitive) => part + json.accessors[primitive.indices].count / 3, 0), 0);
   const childNames = (json, name) => {
@@ -615,8 +615,8 @@ describe('layout maps (issue #52) and the candidate carpark (issue #53)', () => 
       buffer.readFloatLE(binaryStart + view.byteOffset + (i * 3 + axis) * 4) + offset[axis]));
   };
 
-  it('lists the carpark as the only candidate until it is approved', () => {
-    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['carpark']);
+  it('lists no candidate once the carpark is approved', () => {
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual([]);
   });
 
   it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
