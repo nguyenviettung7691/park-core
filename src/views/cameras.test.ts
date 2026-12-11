@@ -49,8 +49,8 @@ describe('chaseOccluders', () => {
 });
 
 describe('overheadNearM', () => {
-  it('clips the slab above a car on L0', () => {
-    expect(overheadNearM(multi, [30, 0.6, 0])).toBeCloseTo(20 - 1.95 + 0.05, 9);
+  it('cuts 0.4 m under the slab above a car on L0 (below any ceiling beam)', () => {
+    expect(overheadNearM(multi, [30, 0.6, 0])).toBeCloseTo(20 - 1.95 + 0.4, 9);
   });
 
   it('is 0.1 on the open roof and on maps without an upper floor', () => {
@@ -59,6 +59,25 @@ describe('overheadNearM', () => {
   });
 
   it('never goes below 0.1', () => {
-    expect(overheadNearM(multi, [30, 0.6, 0], 1)).toBe(0.1);
+    expect(overheadNearM(multi, [30, 0.6, 0], [], 1)).toBe(0.1);
+  });
+
+  it('cuts under the lowest ceiling over the footprint when the ramp above is parallel', () => {
+    // A second ramp one storey up over the first, both climbing towards -Z.
+    const lower = ramp.find((box) => box.id === 'ramp')!;
+    const upper: ColliderBox = { ...lower, id: 'ramp-above',
+      centerM: [lower.centerM[0], lower.centerM[1] + RISE_M, lower.centerM[2]] };
+    const z = -RUN_M / 2, y = RISE_M / 2 + 0.52;
+    const car: Vec3Data = [0, y, z];
+    // Front corners 2.3 m up-slope (higher), rear corners 2.3 m down-slope (lower).
+    const footprint: Vec3Data[] = [[-1, y + 2.3 * RAMP_GRADE, z - 2.3], [1, y + 2.3 * RAMP_GRADE, z - 2.3],
+      [1, y - 2.3 * RAMP_GRADE, z + 2.3], [-1, y - 2.3 * RAMP_GRADE, z + 2.3]];
+    const boxes = [...ramp, upper];
+    const centre = overheadNearM(boxes, car);
+    const near = overheadNearM(boxes, car, footprint);
+    // The underside behind the car is 2.3 / 8 m lower than over its centre.
+    expect(near - centre).toBeCloseTo(2.3 * RAMP_GRADE, 6);
+    expect(near).toBeCloseTo(20 - (RISE_M + RISE_M / 2 - 0.25 / Math.cos(Math.atan(RAMP_GRADE)) -
+      2.3 * RAMP_GRADE - y) + 0.4, 6);
   });
 });

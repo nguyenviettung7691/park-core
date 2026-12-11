@@ -26,6 +26,7 @@ import {
   bottomSurfaceY, ceilingAbove, rayOrientedBoxDistance, toBoxWorld,
 } from '../world/oriented-box';
 import { sampleTrajectory, trajectoryLines } from './trajectory';
+import { vehicleFootprint } from '../vehicle/geometry';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 import { getOverheadInset } from './layout';
 import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
@@ -145,19 +146,30 @@ export function chaseOccluders(
 
 const OVERHEAD_HEIGHT_M = 20;
 const OVERHEAD_MIN_NEAR_M = 0.1;
-const OVERHEAD_CLEARANCE_M = 0.05;
+/**
+ * How far under the lowest ceiling the overhead inset cuts: past the art-only ceiling beams (at most
+ * 0.3 m deep) and still above any car's roof (CUV 1.62 m under at least 2.55 m of headroom).
+ */
+const OVERHEAD_CEILING_MARGIN_M = 0.4;
 
 /**
- * Near plane for the overhead camera `heightAboveM` over the car: just past the underside of any
- * floor above the car, so a slab overhead does not fill the inset. 0.1 when nothing is above.
+ * Near plane for the overhead camera `heightAboveM` over the car: the cut lies
+ * OVERHEAD_CEILING_MARGIN_M under the lowest floor underside above the car's centre or any of its
+ * `footprint` corners (a pitched ramp overhead dips lowest over one end), so no deck above fills
+ * the inset. 0.1 when nothing is above.
  */
 export function overheadNearM(
-  boxes: readonly ColliderBox[], car: Vec3Data, heightAboveM = OVERHEAD_HEIGHT_M,
+  boxes: readonly ColliderBox[], car: Vec3Data, footprint: readonly Vec3Data[] = [],
+  heightAboveM = OVERHEAD_HEIGHT_M,
 ): number {
-  const ceiling = ceilingAbove(boxes, car[0], car[1], car[2]);
+  let ceiling: number | null = null;
+  for (const [x, y, z] of [car, ...footprint]) {
+    const above = ceilingAbove(boxes, x, y, z);
+    if (above !== null && (ceiling === null || above < ceiling)) ceiling = above;
+  }
   if (ceiling === null) return OVERHEAD_MIN_NEAR_M;
   return Math.max(OVERHEAD_MIN_NEAR_M,
-    heightAboveM - (ceiling - car[1]) + OVERHEAD_CLEARANCE_M);
+    heightAboveM - (ceiling - car[1]) + OVERHEAD_CEILING_MARGIN_M);
 }
 
 function closestChaseHit(
@@ -390,7 +402,10 @@ export function createViews(
 
   function updateOverheadCamera() {
     const car = assets.vehicle.position;
-    const near = overheadNearM(boxes, [car.x, car.y, car.z]);
+    const { x, y, z, w } = assets.vehicle.quaternion;
+    const positionM: Vec3Data = [car.x, car.y, car.z];
+    const footprint = vehicleFootprint({ positionM, rotation: [x, y, z, w] }, profile);
+    const near = overheadNearM(boxes, positionM, footprint);
     if (overheadCamera.near !== near) {
       overheadCamera.near = near;
       overheadCamera.updateProjectionMatrix();
