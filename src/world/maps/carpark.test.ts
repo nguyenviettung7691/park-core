@@ -11,7 +11,7 @@ import { environmentDimensions, PROMOTED_ENVIRONMENT_IDS } from '../environments
 import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { topSurfaceY } from '../oriented-box';
 import { propCollider } from '../props';
-import { CARPARK_FLOORS_Y, carparkLayout, carparkRamps } from './carpark';
+import { CARPARK_FLOORS_Y, carparkBayRows, carparkLayout, carparkRamps } from './carpark';
 import { mapLayouts } from './index';
 import {
   colliderPolygon, kinematicPathIsClear, manoeuvre, narrowestGap, roofClearanceM, routeIsClear,
@@ -149,6 +149,37 @@ describe('carpark map layout', () => {
     expect(widthM, `at ${at.join(', ')}`).toBeLessThanOrEqual(4.6);
   });
 
+  it('drives every aisle one way, the way its bays are angled, on every deck', () => {
+    // Aisle A (x = -8.1..-3.7) and aisle B (x = 7.5..11.9): the travel direction along z must match
+    // the forward z of every bay row on the aisle. The cross aisles between A and B: the north one
+    // westbound (B to A), the south one eastbound (A to B).
+    const aisles = [[-8.1, -3.7], [7.5, 11.9]] as const;
+    const route = carparkLayout.route;
+    let checked = 0;
+    for (let i = 1; i < route.length; i += 1) {
+      const [from, to] = [route[i - 1]!, route[i]!];
+      if ((from[2] ?? 0) !== (to[2] ?? 0)) continue;
+      const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+      if (Math.hypot(dx, dz) < 2) continue;
+      const deck = `deck ${from[2] ?? 0} (${from[0]}, ${from[1]}) -> (${to[0]}, ${to[1]})`;
+      if (Math.abs(dx) < 1e-6) {
+        const aisle = aisles.find(([x0, x1]) => from[0] > x0 && from[0] < x1);
+        if (!aisle) continue;
+        const rows = carparkBayRows.filter(({ edgeX }) => edgeX === aisle[0] || edgeX === aisle[1]);
+        expect(rows.length, deck).toBeGreaterThan(0);
+        for (const row of rows) {
+          expect(Math.sign(dz), `${deck} vs row ${row.id}`).toBe(Math.sign(-Math.cos(row.headingRad)));
+        }
+        checked += 1;
+      } else if (Math.abs(dz) < 1e-6 && Math.min(from[0], to[0]) < aisles[1][0]
+        && Math.max(from[0], to[0]) > aisles[0][1]) {
+        expect(Math.sign(dx), deck).toBe(from[1] < 0 ? -1 : 1);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(8);
+  });
+
   it('offers at least two angled bays per deck, each 2.4 x 5.0 m or more and clear on its deck', () => {
     for (const y of CARPARK_FLOORS_Y) {
       expect(carparkLayout.parkingSpots.filter((spot) => spot.centerM[1] === y).length, `deck ${y}`)
@@ -194,13 +225,14 @@ describe('carpark turns at full lock', () => {
         [['straight', 6.46], ['right', q], ['straight', 1.47], ['right', q], ['straight', 6]]],
       ['ramp head to aisle A', [2.8, 5.6], { rear: [-15.45, -9], heading: [0, -1] },
         [['straight', 6.46], ['right', q], ['straight', 1.47], ['right', q], ['straight', 6]]],
-      ['aisle A to the ramp head', [2.8, 5.6], { rear: [-5.9, -9], heading: [0, -1] },
-        [['straight', 6.46], ['left', q], ['straight', 1.47], ['left', q], ['straight', 6]]],
-      ['ramp foot to aisle A', [0, 2.8], { rear: [-15.45, 9], heading: [0, 1] },
-        [['straight', 6.46], ['left', q], ['straight', 1.47], ['left', q], ['straight', 6]]],
-      ['roof loop round the island', [5.6], { rear: [2, -19.5], heading: [1, 0] },
-        [['straight', 3.66], ['right', q], ['straight', 30.92], ['right', q], ['straight', 7.52],
-          ['right', q], ['straight', 6]]],
+      ['ramp foot east, up aisle B, west to the ramp head', [2.8], { rear: [-15.45, 9], heading: [0, 1] },
+        [['straight', 6.46], ['left', q], ['straight', 17.07], ['left', q], ['straight', 30.92],
+          ['left', q], ['straight', 17.07], ['left', q], ['straight', 6]]],
+      ['ramp foot east to the route end, short of the barrier', [0], { rear: [-15.45, 9], heading: [0, 1] },
+        [['straight', 6.46], ['left', q], ['straight', 13]]],
+      ['roof: down aisle A, east, up aisle B, west to the ramp head', [5.6], { rear: [-5.9, 9], heading: [0, 1] },
+        [['straight', 6.46], ['left', q], ['straight', 7.52], ['left', q], ['straight', 30.92],
+          ['left', q], ['straight', 17.07], ['left', q], ['straight', 6]]],
     ];
   };
 

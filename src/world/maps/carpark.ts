@@ -262,9 +262,13 @@ const upFromAisleA = (y: number): RoutePoint[] => [
 const arriveNorth = (y: number): RoutePoint[] => arc(RAMP_CX, NORTH_CZ, 180, 270, y);
 /** Arriving at the foot on deck `y`: the turn east into the south aisle. */
 const arriveSouth = (y: number): RoutePoint[] => arc(RAMP_CX, SOUTH_CZ, 180, 90, y);
-/** From aisle A northbound into the north aisle, west, and down the ramp from deck `y`. */
-const downFromAisleA = (y: number): RoutePoint[] => [
-  ...arc(A_WEST_CX, NORTH_CZ, 0, -90, y),
+/**
+ * From the south aisle eastbound: north up aisle B, west along the north aisle, and down the ramp
+ * from deck `y`.
+ */
+const downViaAisleB = (y: number): RoutePoint[] => [
+  ...arc(B_WEST_CX, SOUTH_CZ, 90, 0, y),
+  ...arc(B_WEST_CX, NORTH_CZ, 0, -90, y),
   ...arc(RAMP_CX, NORTH_CZ, 270, 180, y),
   at(LANE_LINE_X, HEAD_Z, y),
   at(LANE_LINE_X, FOOT_Z, y - STOREY_M),
@@ -272,6 +276,9 @@ const downFromAisleA = (y: number): RoutePoint[] => [
 
 const SPAWN = { x: B_X, z: 19, yawRad: 0 } as const;
 
+// One-way flow on every deck, matching the bay angles: aisle A southbound, aisle B northbound,
+// the north aisle westbound and the south aisle eastbound between them. Only the short stretches
+// between the ramp lane and aisle A carry both directions (the single-lane ramp forces it).
 const route: readonly RoutePoint[] = [
   // L0: in at the street, up aisle B, west, down aisle A, west, and up ramp 1.
   at(SPAWN.x, SPAWN.z, L0),
@@ -282,16 +289,14 @@ const route: readonly RoutePoint[] = [
   ...arriveNorth(L1),
   ...arc(A_WEST_CX, NORTH_CZ, 270, 360, L1),
   ...upFromAisleA(L1),
-  // L2 (roof): east, down aisle B, west, up aisle A, west, and down ramp 2.
+  // L2 (roof): east, down aisle A, east, up aisle B, west, and down ramp 2.
   ...arriveNorth(L2),
-  ...arc(B_WEST_CX, NORTH_CZ, 270, 360, L2),
-  ...arc(B_WEST_CX, SOUTH_CZ, 0, 90, L2),
-  ...arc(A_EAST_CX, SOUTH_CZ, 90, 180, L2),
-  ...downFromAisleA(L2),
-  // L1: east, up aisle A, west, and down ramp 1.
+  ...arc(A_WEST_CX, NORTH_CZ, 270, 360, L2),
+  ...arc(A_EAST_CX, SOUTH_CZ, 180, 90, L2),
+  ...downViaAisleB(L2),
+  // L1: east along the south aisle, up aisle B, west, and down ramp 1.
   ...arriveSouth(L1),
-  ...arc(A_WEST_CX, SOUTH_CZ, 90, 0, L1),
-  ...downFromAisleA(L1),
+  ...downViaAisleB(L1),
   // L0: east along the south aisle towards the street.
   ...arriveSouth(L0),
   at(4, SOUTH_Z, L0),
