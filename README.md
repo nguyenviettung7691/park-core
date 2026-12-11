@@ -55,7 +55,11 @@ Vietnamese.
 
   ![Roadside in an afternoon storm with rain streaks and drops on the windscreen](docs/images/weather/roadside-afternoon-storm.png)
 
+  ![Roadside in fog at noon with the 360-degree inset on: the car stays clear from above while the street ahead fades](docs/images/weather/roadside-fog-overhead.png)
+
   ![Car park level 1 at night under indoor light, outside dark beyond the parapets](docs/images/weather/carpark-l1-night.png)
+
+  ![Car park upper ramp from level 1 to the roof in heavy rain: open sky, rain falling on the ramp](docs/images/weather/carpark-ramp-heavy-rain.png)
 
   ![Garage at night: indoor light, unchanged by the weather](docs/images/weather/garage-night.png)
 - **Vehicle physics:** Tyres meet 0.11 m roadside curbs and 0.11 m garage wheel
