@@ -110,7 +110,7 @@ npm run assets:review -- --vehicle sedan --candidate C:\asset-work\candidate --o
 
 ### Reviewing an environment candidate
 
-Candidate maps (none at present: `alley`, `two-way` and `park` are promoted) are generated only
+Candidate maps (at present `carpark`; `alley`, `two-way` and `park` are promoted) are generated only
 outside the repository and checked or reviewed only with `--candidate`; plain
 `npm run assets:check` stays promoted-only:
 
@@ -129,7 +129,13 @@ phase-8 fixture with sedan and CUV at 1280x720, with the map's props and its
 free-drive ambient actors, captures overview, environment, whole-map overhead,
 props, chase, driver, driver-left/right and rear-mirror shots, and fails on
 page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
-and chase). The spec is skipped without the review environment variables.
+and chase). A map with `reviewPoses` in its layout (the multi-storey `carpark`)
+also gets per-floor captures: for each pose (each deck and mid-ramp) the
+fixture settles the car there in P with the parking brake (`pose=<id>`), and
+the spec captures chase, driver and `overhead-inset` (the in-game overhead
+inset at full size, whose near plane stops under the deck above) and gates
+that pose's main pass too. The spec is skipped without the review environment
+variables.
 The review fixture uses a light sky for legibility; the live app background
 (`src\render\asset-scene.ts`) is unchanged until the lighting subtask (#44 part 2).
 The developer approves each map by hash and captures; only then is the GLB

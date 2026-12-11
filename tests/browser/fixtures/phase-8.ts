@@ -34,7 +34,7 @@ import {
 export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
   'driver-left' | 'driver-right' | 'overhead' | 'environment' | 'overview' | 'props' | 'alignment' |
   'mirror-rear' | 'mirror-left' | 'mirror-right' | 'steering' | 'chase' | 'stop-closeup' |
-  'lamps-rear' | 'lamps-front' | 'curb-closeup' | 'console';
+  'lamps-rear' | 'lamps-front' | 'curb-closeup' | 'console' | 'overhead-inset';
 /** Exterior lamp states for review: telemetry-driven except all-lit, which shows every lit node. */
 export type LampState = 'unlit' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
 export const LAMP_NODES = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
@@ -65,6 +65,8 @@ interface CaptureReport {
   actorsVisible: number | null;
   /** Most actors visible on any step up to `actorsAtS` (null without the parameter). */
   actorsMaxVisible: number | null;
+  /** Settled chassis position (world metres). */
+  positionM: number[];
 }
 /** Seat offset (metres, +Z rearward) and look pose (radians, +yaw left) for seat review shots. */
 export interface DriverPose { foreAftM: number; heightM: number; yawRad: number; pitchRad: number }
@@ -152,6 +154,9 @@ async function setup() {
   if (stage !== null && ![1, 2, 3, 4, 5].includes(stage)) throw new Error('Invalid capture stage');
   const atStop = params.get('pose') === 'stop-touch';
   const atCurb = params.get('pose') === 'curb-touch';
+  // A map review pose (floor or mid-ramp): the settle holds the car there in P with the parking brake.
+  const reviewPose = mapLayouts[environment]?.reviewPoses?.find(({ id }) => id === params.get('pose')) ?? null;
+  if (params.has('pose') && !atStop && !atCurb && !reviewPose) throw new Error('Invalid capture pose');
   const actorsAtS = params.has('actorsAtS') ? Number(params.get('actorsAtS')) : null;
   if (actorsAtS !== null && !(Number.isFinite(actorsAtS) && actorsAtS >= 0 && actorsAtS <= 300)) {
     throw new Error('Invalid capture actorsAtS');
@@ -172,9 +177,13 @@ async function setup() {
   if (atCurb && (scenario || environment !== 'roadside')) {
     throw new Error('A curb-touch capture needs the roadside sandbox');
   }
+  if (reviewPose && scenario) throw new Error('A review-pose capture needs the sandbox');
   rig.settle(atCurb ? curbTouchSpawn(profiles[vehicle]) : scenario ? atStop
     ? stopTouchSpawn(scenario, profiles[vehicle])
-    : scenario.spawnByVehicle[vehicle] : sandboxSpawn(environment, profiles[vehicle]));
+    : scenario.spawnByVehicle[vehicle] : reviewPose
+    ? { positionM: [reviewPose.x, reviewPose.y + profiles[vehicle].centerOfMassHeightM, reviewPose.z],
+      yawRad: reviewPose.yawRad }
+    : sandboxSpawn(environment, profiles[vehicle]));
   let current = rig.snapshot(0);
   if (atCurb) {
     // One held step so the tyre-edge contact reflects the settled pose (settle resets x/z).
@@ -247,6 +256,7 @@ async function setup() {
   let recording = true, passes: Pass[] = [], mirrorIndex = 0;
   const mirrorTargets = new Map<string, WebGLRenderTarget>();
   const mirrorCameras = new Map<string, PerspectiveCamera>();
+  let overheadTarget: WebGLRenderTarget | null = null;
   const render = renderer.render.bind(renderer);
   renderer.info.autoReset = false;
   renderer.render = (scene, camera) => {
@@ -257,6 +267,7 @@ async function setup() {
       mirrorTargets.set(camera.name, target);
       if (camera instanceof PerspectiveCamera) mirrorCameras.set(camera.name, camera);
     }
+    if (target && camera.name === 'overhead-camera') overheadTarget = target;
     if (recording) {
       const name = target ? camera.name === 'overhead-camera' ? 'overhead' : `mirror-${mirrorIndex++}`
         : scene === content.scene ? 'main' : 'inset-composite';
@@ -290,7 +301,8 @@ async function setup() {
   const gpu: unknown = debug ? context.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null;
   const report: CaptureReport = { passes: frames[2]!, frames, parkedTriangles, wheelStopTriangles, wheelEdges,
     renderer: typeof gpu === 'string' ? gpu : null,
-    mirrorVisibility: { rear: 0, left: 0, right: 0 }, actorsVisible, actorsMaxVisible };
+    mirrorVisibility: { rear: 0, left: 0, right: 0 }, actorsVisible, actorsMaxVisible,
+    positionM: [...current.telemetry.pose.positionM] };
   const contract = deriveVehicleAssetContract(profiles[vehicle]);
   function mirrorVisibility() {
     assets.vehicle.updateMatrixWorld(true);
@@ -353,6 +365,15 @@ async function setup() {
     mirrorMaterial.map = target.texture;
     mirrorMaterial.needsUpdate = true;
     renderer.render(mirrorScene, mirrorCamera);
+  }
+  /** The in-game overhead inset (square target) at full height, centred. */
+  function showOverheadInset() {
+    if (!overheadTarget) throw new Error('Missing overhead target');
+    mirrorMaterial.map = overheadTarget.texture;
+    mirrorMaterial.needsUpdate = true;
+    mirrorPlane.scale.x = height / width;
+    renderer.render(mirrorScene, mirrorCamera);
+    mirrorPlane.scale.x = 1;
   }
   const studioFloor = new Mesh(new PlaneGeometry(100, 100), new MeshBasicMaterial({ color: '#b8b0a5' }));
   studioFloor.rotation.x = -Math.PI / 2;
@@ -509,6 +530,12 @@ async function setup() {
       if (shot.startsWith('mirror-')) {
         views.render(frame, time += 100);
         showMirror(shot.slice(7) as MirrorId);
+        return;
+      }
+      if (shot === 'overhead-inset') {
+        // The overhead pass is due (30 FPS) at this time step, so the target shows this pose.
+        views.render(frame, time += 100);
+        showOverheadInset();
         return;
       }
       if (shot === 'chase') {
