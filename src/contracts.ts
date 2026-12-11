@@ -42,6 +42,8 @@ export type InputAction =
   | { readonly type: 'shift'; readonly move: ShiftMove }
   | { readonly type: 'toggle-parking-brake' }
   | { readonly type: 'set-indicator'; readonly indicator: Indicator }
+  | { readonly type: 'toggle-headlights' }
+  | { readonly type: 'toggle-wipers' }
   | { readonly type: 'set-camera'; readonly mode: CameraMode }
   | { readonly type: 'toggle-360' }
   | { readonly type: 'recenter-view' }
@@ -98,6 +100,8 @@ export interface VehicleTelemetry {
   readonly shifter?: ShifterState;
   readonly parkingBrake: boolean;
   readonly indicator: Indicator;
+  readonly headlights: boolean;
+  readonly wipers: boolean;
   readonly brake: number;
   /** Driver's accelerator pedal position (0-1), for cockpit display only. */
   readonly throttle?: number;

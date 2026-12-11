@@ -338,6 +338,36 @@ describe.each(IDS)('real Cannon rig: %s', (id) => {
     expect(f.rig.snapshot(f.t).telemetry.indicator).toBe('left');
   });
 
+  it('toggles headlights and wipers as plain state, reset by settle', () => {
+    const f = setup(id);
+    const read = () => f.rig.snapshot(f.t).telemetry;
+    expect(read().headlights).toBe(false);
+    expect(read().wipers).toBe(false);
+    step(f, idle, [{ type: 'toggle-headlights' }]);
+    expect(read().headlights).toBe(true);
+    step(f, idle, [{ type: 'toggle-headlights' }]);
+    expect(read().headlights).toBe(false);
+    step(f, idle, [{ type: 'toggle-wipers' }, { type: 'toggle-headlights' }]);
+    expect(read().wipers).toBe(true);
+    expect(read().headlights).toBe(true);
+    f.rig.settle(prototypeSpawn(profiles[id]));
+    expect(read().headlights).toBe(false);
+    expect(read().wipers).toBe(false);
+  });
+
+  it('scales every wheel friction from the profile with setGrip', () => {
+    const f = setup(id);
+    f.rig.setGrip(0.55);
+    for (const w of f.rig.vehicle.wheelInfos) {
+      expect(w.frictionSlip).toBeCloseTo(profiles[id].frictionSlip * 0.55, 10);
+    }
+    f.rig.setGrip(1);
+    for (const w of f.rig.vehicle.wheelInfos) expect(w.frictionSlip).toBe(profiles[id].frictionSlip);
+    expect(() => f.rig.setGrip(0)).toThrow(RangeError);
+    expect(() => f.rig.setGrip(1.2)).toThrow(RangeError);
+    expect(() => f.rig.setGrip(Number.NaN)).toThrow(RangeError);
+  });
+
   it('moves the stick one gate step per shift action', () => {
     const f = setup(id);
     const move = (m: ShiftMove) => step(f, frame({ brake: 0.2 }), [{ type: 'shift', move: m }]);

@@ -576,6 +576,17 @@ describe('shared discrete learner controls', () => {
     expect(controller.poll().actions).toEqual([]);
   });
 
+  it('maps L to headlights and K to wipers, ignoring repeats', () => {
+    const { target, controller } = setup();
+    expect(key(target, 'keydown', 'KeyL').defaultPrevented).toBe(true);
+    key(target, 'keydown', 'KeyL', { repeat: true });
+    key(target, 'keydown', 'KeyK');
+    key(target, 'keydown', 'KeyK', { repeat: true });
+    expect(controller.poll().actions).toEqual([
+      { type: 'toggle-headlights' }, { type: 'toggle-wipers' }]);
+    expect(controller.poll().actions).toEqual([]);
+  });
+
   it('accepts F, ArrowUp, Space and E in calibrated gamepad mode without keyboard movement', () => {
     const { target, controller, world } = gamepadController();
     world.pads = [makePad({ axes: [-0.25, 0, 0, 0] })];
@@ -772,6 +783,26 @@ describe('gamepad source', () => {
     controller.poll();
     world.pads = [makePad({ buttons: [0, 0, 0, 0, 0, 1, 0, 0] })];
     expect(controller.poll().actions).toEqual([{ type: 'request-gear', gear: 'D' }]);
+  });
+
+  it('toggles headlights on a rising edge of button 10 only', () => {
+    const pad = (pressed: boolean) => makePad({ buttons: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, pressed ? 1 : 0] });
+    const { controller, world } = gamepadController(pad(false));
+    expect(controller.poll().actions).toEqual([]);
+    world.pads = [pad(true)];
+    expect(controller.poll().actions).toEqual([{ type: 'toggle-headlights' }]);
+    expect(controller.poll().actions).toEqual([]);
+    world.pads = [pad(false)];
+    expect(controller.poll().actions).toEqual([]);
+  });
+
+  it('ignores button 10 when the calibration maps it to another action', () => {
+    const mapped: ControllerCalibration = { ...wheel, pauseButton: 10 };
+    const { controller, world } = gamepadController(makePad({ buttons: new Array<number>(11).fill(0) }));
+    controller.setCalibration(mapped);
+    controller.poll();
+    world.pads = [makePad({ buttons: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] })];
+    expect(controller.poll().actions).toEqual([{ type: 'pause' }]);
   });
 
   const dpadPad = (pressed: number[] = [], over: { mapping?: GamepadMappingType } = {}) => {

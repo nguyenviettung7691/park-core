@@ -131,6 +131,8 @@ function makeFrame(
     frontWheelAnglesRad: [0, 0],
     gear,
     parkingBrake: false,
+    headlights: false,
+    wipers: false,
     indicator: 'off',
     brake: 0,
   };

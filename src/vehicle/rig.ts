@@ -57,6 +57,8 @@ export interface VehicleRig {
   applyInput(frame: InputFrame, actions: readonly InputAction[], h: number): readonly ControlNotice[];
   /** Drop any queued gear travel silently (no notice); the stick stays where it is. */
   cancelTravel(): void;
+  /** Scales every wheel's friction from the profile value; multiplier in (0, 1]. */
+  setGrip(multiplier: number): void;
   snapshot(simulationTimeS: number): PhysicsSnapshot;
   supports(): readonly [boolean, boolean, boolean, boolean];
   onContact(listener: (colliderId: string | null) => void): () => void;
@@ -549,6 +551,8 @@ export function createVehicleRig(
   let travelClockS = 0;
   let parkingBrake = true;
   let indicator: Indicator = 'off';
+  let headlights = false;
+  let wipers = false;
   let steering = 0;
   let serviceBrake = 0;
   let pedalThrottle = 0;
@@ -629,7 +633,7 @@ export function createVehicleRig(
       if (disposed) throw new Error('Vehicle rig is disposed');
       armed = false;
       shifter = PARKED_SHIFTER; travel = []; travelClockS = 0;
-      parkingBrake = true; indicator = 'off'; steering = 0; serviceBrake = 0;
+      parkingBrake = true; indicator = 'off'; headlights = false; wipers = false; steering = 0; serviceBrake = 0;
       pedalThrottle = 0;
       const [x, y, z] = spawn.positionM;
       body.position.set(x, y, z);
@@ -687,6 +691,10 @@ export function createVehicleRig(
           parkingBrake = !parkingBrake;
         } else if (action.type === 'set-indicator') {
           indicator = action.indicator;
+        } else if (action.type === 'toggle-headlights') {
+          headlights = !headlights;
+        } else if (action.type === 'toggle-wipers') {
+          wipers = !wipers;
         }
       }
       if (travel.length > 0) {
@@ -737,6 +745,11 @@ export function createVehicleRig(
       travelClockS = 0;
     },
 
+    setGrip(multiplier) {
+      if (!(multiplier > 0 && multiplier <= 1)) throw new RangeError('Grip multiplier must be in (0, 1]');
+      for (const w of vehicle.wheelInfos) w.frictionSlip = profile.frictionSlip * multiplier;
+    },
+
     snapshot(simulationTimeS) {
       if (!Number.isFinite(simulationTimeS)) throw new SimulationStateError('non-finite');
       assertFinite();
@@ -766,6 +779,8 @@ export function createVehicleRig(
           shifter,
           parkingBrake,
           indicator,
+          headlights,
+          wipers,
           brake: serviceBrake,
           throttle: pedalThrottle,
         }),

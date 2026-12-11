@@ -457,7 +457,7 @@ export const vi = {
   sensorRearCenter: 'giữa',
   sensorRearRight: 'phải',
   sensorRearRightOuter: 'phải ngoài',
-  controlsHelp: 'W: ga; S: phanh (không phải lùi); A/D: lái; chuột: nhìn quanh. Giữ phanh, dùng phím mũi tên gạt cần số theo rãnh: P→D là → ↓ ↓ ↓ ←. Space: phanh tay; Q/E: xi-nhan; F: xác nhận khi đã dừng hẳn; M: chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số P hoặc kéo phanh tay); C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; Escape: tạm dừng.',
+  controlsHelp: 'W: ga; S: phanh (không phải lùi); A/D: lái; chuột: nhìn quanh. Giữ phanh, dùng phím mũi tên gạt cần số theo rãnh: P→D là → ↓ ↓ ↓ ←. Space: phanh tay; Q/E: xi-nhan; L: đèn pha; K: gạt mưa; F: xác nhận khi đã dừng hẳn; M: chọn gương, sau đó mũi tên mới chỉnh gương (khi xe đã dừng, ở số P hoặc kéo phanh tay); C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; Escape: tạm dừng.',
   helpControlsHeading: 'Phím điều khiển',
   settingsTabsLabel: 'Nhóm cài đặt',
   settingsGroupView: 'Góc nhìn & ghế lái',

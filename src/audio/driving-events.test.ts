@@ -25,7 +25,7 @@ function snapshot(
     simulationTimeS: t, vehicleId: 'sedan', pose, headingRad: 0,
     signedSpeedMps: speed, totalSpeedMps: Math.abs(speed), angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: options.gear ?? 'D',
-    parkingBrake: options.parkingBrake ?? false, indicator: options.indicator ?? 'off', brake: 0,
+    parkingBrake: options.parkingBrake ?? false, headlights: false, wipers: false, indicator: options.indicator ?? 'off', brake: 0,
   };
   return {
     telemetry,

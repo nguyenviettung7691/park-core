@@ -24,6 +24,8 @@ function telemetry(signedSpeedMps = 0): VehicleTelemetry {
     frontWheelAnglesRad: [0, 0],
     gear: 'D',
     parkingBrake: false,
+    headlights: false,
+    wipers: false,
     indicator: 'off',
     brake: 0,
   };

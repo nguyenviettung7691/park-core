@@ -20,6 +20,8 @@ function makeTelemetry(overrides: Partial<VehicleTelemetry> = {}): VehicleTeleme
     frontWheelAnglesRad: [0, 0],
     gear: 'D',
     parkingBrake: false,
+    headlights: false,
+    wipers: false,
     indicator: 'off',
     brake: 0,
     ...overrides,

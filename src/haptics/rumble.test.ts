@@ -13,7 +13,7 @@ function snapshot(rubbing = false): PhysicsSnapshot {
   const telemetry: VehicleTelemetry = {
     simulationTimeS: 0, vehicleId: 'sedan', pose, headingRad: 0, signedSpeedMps: 1, totalSpeedMps: 1,
     angularSpeedRadps: 0, steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
-    parkingBrake: false, indicator: 'off', brake: 0,
+    parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0,
   };
   return { telemetry, wheelPoses: [pose, pose, pose, pose], wheelEdges: [rubbing ? curb : none, none, none, none] };
 }

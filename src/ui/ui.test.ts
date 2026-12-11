@@ -552,7 +552,7 @@ it('shows only real telemetry and no clickable drive or session buttons in the H
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0.83, totalSpeedMps: 0.83, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
-    parkingBrake: false, indicator: 'left', brake: 0,
+    parkingBrake: false, headlights: false, wipers: false, indicator: 'left', brake: 0,
   };
   hud.update(telemetry, 'gamepad');
   hud.updateSettings(context.settings);
@@ -578,7 +578,7 @@ it('shows separate gas and brake bars from pedal telemetry', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
-    parkingBrake: false, indicator: 'off', brake: 0.4, throttle: 0.7,
+    parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0.4, throttle: 0.7,
   };
   hud.update(base, 'gamepad');
   const meter = (name: string) => element.querySelector<HTMLMeterElement>(`meter[data-telemetry="${name}"]`)!;
@@ -612,7 +612,7 @@ it('shows the transit label while the stick is between gates', () => {
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'N',
     shifter: { row: 3, seated: false },
-    parkingBrake: false, indicator: 'off', brake: 0.5,
+    parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0.5,
   }, 'keyboard');
   expect(element.querySelector('[data-telemetry="gear"]')?.textContent).toBe('D…');
   hud.dispose();
@@ -624,7 +624,7 @@ describe('batch 06 HUD corners', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0.83, totalSpeedMps: 0.83, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'R',
-    parkingBrake: false, indicator: 'right', brake: 0.25,
+    parkingBrake: false, headlights: false, wipers: false, indicator: 'right', brake: 0.25,
   };
 
   it('hud groups panels into corners', () => {

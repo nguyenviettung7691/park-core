@@ -1491,6 +1491,8 @@ const observedTelemetry: VehicleTelemetry = {
   pose: { positionM: [1, 0, 2], rotation: [0, 0, 0, 1] },
   headingRad: 0, signedSpeedMps: 1, totalSpeedMps: 1, angularSpeedRadps: 0,
   steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D', parkingBrake: false,
+  headlights: false,
+  wipers: false,
   indicator: 'off', brake: 0,
 };
 
