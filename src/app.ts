@@ -3,7 +3,9 @@ import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, LessonRuntime, MessageKey, StageId,
   VehicleId,
 } from './contracts';
-import type { OnboardingStore, ScreenAction, ScreenContext, ShellOrigin, ShellView } from './runtime-types';
+import type {
+  CarLamps, OnboardingStore, ScreenAction, ScreenContext, ShellOrigin, ShellView,
+} from './runtime-types';
 import type {
   AttemptHistorySnapshot, AttemptHistoryStatus, AttemptHistoryStore, PersistenceRecord,
   PersistenceResult,
@@ -15,6 +17,7 @@ import { AssetLoadError, loadSceneAssets } from './world/assets';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
 import { LESSON_CONDITIONS } from './world/weather/conditions';
+
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
@@ -34,6 +37,8 @@ import { seatFromSaved, savedFromSeat } from './views/seat-position';
 import { ZERO_SEAT } from './views/head-pose';
 import { deriveVehicleAssetContract } from './vehicle/asset-contract';
 import { profiles as vehicleProfiles } from './vehicle/profiles';
+
+const LAMPS_OFF: CarLamps = { headlights: false, wipers: false };
 
 export interface AppDeps {
   createOnboarding: () => OnboardingStore;
@@ -89,6 +94,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       .find((stage) => !initial.progress.completedStages.includes(stage)) ?? 5,
     selectedVehicleId: initial.progress.lastVehicle,
     selectedFreeDriveMap: initial.progress.lastFreeDriveMap,
+    selectedConditions: {
+      timeOfDay: initial.progress.lastTimeOfDay, weather: initial.progress.lastWeather,
+    },
     previewStageId: null,
     unlockedStageIds: unlockedStages(initial.progress),
     recordStatus: initial.recordStatus,
@@ -105,6 +113,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   let activeLessonVehicleId: VehicleId | null = null;
   /** Vehicle of the open preview; its seat is the one the settings panel adjusts. */
   let previewVehicleId: VehicleId | null = null;
+  /** Lamp switches of the open session, for the pause panel; toggles queued while paused show here. */
+  let carLamps: CarLamps = LAMPS_OFF;
   let historySnapshot: AttemptHistorySnapshot | null = null;
   let historyRequest = 0;
   let canvas: HTMLCanvasElement | null = null;
@@ -193,6 +203,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       selectedStageId,
       selectedVehicleId: saved.progress.lastVehicle,
       selectedFreeDriveMap: saved.progress.lastFreeDriveMap,
+      selectedConditions: {
+        timeOfDay: saved.progress.lastTimeOfDay, weather: saved.progress.lastWeather,
+      },
       unlockedStageIds,
       recordStatus: saved.recordStatus,
     };
@@ -277,7 +290,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       unmountScreen = undefined;
     } else {
       unmountScreen = mountScreen(
-        layer, view.state, context, onAction, { ...view, seat: seatView() }, inputSetup(),
+        layer, view.state, context, onAction, { ...view, seat: seatView(), carLamps }, inputSetup(),
         () => context.settings,
       );
     }
@@ -479,6 +492,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         },
         onTelemetry(value) {
           if (!disposed && token === generation && view.preview === 'running') {
+            carLamps = { headlights: value.headlights, wipers: value.wipers };
             hud.update(value, context.settings.inputSource);
             observe(token, { kind: 'telemetry', telemetry: value });
           }
@@ -557,9 +571,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         gamepadIndex, calibration: pad ? calibrations.get(pad.id) ?? null : null,
         getGamepads: deps.getGamepads, settings: context.settings,
         // Lessons are always noon and clear; free drive uses the saved choice.
-        conditions: mode.kind === 'lesson' ? LESSON_CONDITIONS : {
-          timeOfDay: context.progress.lastTimeOfDay, weather: context.progress.lastWeather,
-        },
+        conditions: mode.kind === 'lesson' ? LESSON_CONDITIONS : context.selectedConditions,
       }, undefined, mode);
       if (disposed || token !== generation) opened.dispose();
       else {
@@ -596,6 +608,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const environmentId: EnvironmentId = scenario?.environmentId ?? context.selectedFreeDriveMap;
     const vehicleId = context.selectedVehicleId;
     activeLessonStageId = mode === 'lesson' ? stageId : null;
+    carLamps = LAMPS_OFF;
     activeLessonVehicleId = mode === 'lesson' ? vehicleId : null;
     view = {
       state: { kind: 'loading', stageId, mode },
@@ -767,6 +780,30 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         refreshPersistence();
         drawScreen();
         break;
+      case 'select-conditions':
+        context = {
+          ...context,
+          selectedConditions: action.conditions,
+          progress: {
+            ...context.progress,
+            lastTimeOfDay: action.conditions.timeOfDay, lastWeather: action.conditions.weather,
+          },
+        };
+        reportPersistence(persistence.saveProgress(context.progress));
+        refreshPersistence();
+        drawScreen();
+        break;
+      case 'toggle-headlights':
+      case 'toggle-wipers': {
+        // Pause panel only: the preview queues the toggle and applies it on resume.
+        if (!preview || view.preview !== 'paused' || view.calibrating || resumePending) return;
+        preview.enqueue({ type: action.type });
+        const lamp = action.type === 'toggle-headlights' ? 'headlights' : 'wipers';
+        carLamps = { ...carLamps, [lamp]: !carLamps[lamp] };
+        drawScreen();
+        layer.querySelector<HTMLElement>(`[data-car-lamp="${lamp}"]`)?.focus();
+        break;
+      }
       case 'select-vehicle':
         context = {
           ...context,

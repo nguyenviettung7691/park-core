@@ -24,6 +24,7 @@ const context: ScreenContext = {
   selectedStageId: 1,
   selectedVehicleId: 'sedan',
   selectedFreeDriveMap: 'garage',
+  selectedConditions: { timeOfDay: 'noon', weather: 'clear' },
   unlockedStageIds: [1],
   recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
   resetRequested: null,
@@ -42,21 +43,26 @@ const CHIP_NAMES = [
   messages.audioTab,
 ];
 
-function mountLessonPause(input: InputSetup | undefined = keyboard) {
+const LAMPS_OFF = { headlights: false, wipers: false };
+const LAMP_NAMES = [`${messages.headlights}: ${messages.off}`, `${messages.wipers}: ${messages.off}`];
+
+function mountLessonPause(input: InputSetup | undefined = keyboard, carLamps = LAMPS_OFF) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
   const state = { kind: 'paused', lesson, reason: 'user' } as const;
-  mountScreen(element, state, context, action, { state, preview: 'paused' }, input);
+  mountScreen(element, state, context, action, { state, preview: 'paused', carLamps }, input);
   return { element, action, screen: element.querySelector<HTMLElement>('main')! };
 }
 
-function mountDrivePause(pauseReason?: 'contact', input: InputSetup | undefined = keyboard) {
+function mountDrivePause(
+  pauseReason?: 'contact', input: InputSetup | undefined = keyboard, carLamps = LAMPS_OFF,
+) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
   const state = { kind: 'menu' } as const;
-  const view: ShellView = { state, preview: 'paused', ...(pauseReason ? { pauseReason } : {}) };
+  const view: ShellView = { state, preview: 'paused', carLamps, ...(pauseReason ? { pauseReason } : {}) };
   mountScreen(element, state, { ...context, selectedVehicleId: 'cuv' }, action, view, input);
   return { element, action, screen: element.querySelector<HTMLElement>('main')! };
 }
@@ -72,7 +78,7 @@ it('lesson pause: eyebrow, lesson title, actions, chips and controls in order', 
   expect(screen.querySelector('.eyebrow')?.textContent).toBe(messages.pauseLessonEyebrow);
   expect(screen.querySelector('h1')?.textContent).toBe(messages[scenarios[2].titleKey]);
   expect(buttonNames(screen)).toEqual([
-    messages.resumeLesson, messages.settingsTitle, messages.help, ...CHIP_NAMES,
+    messages.resumeLesson, messages.settingsTitle, messages.help, ...LAMP_NAMES, ...CHIP_NAMES,
     messages.retryLesson, messages.closePreview,
   ]);
   // Chips come before the input controls, which come before retry.
@@ -95,7 +101,7 @@ it('free-drive pause: badge title, vehicle chip, controls before resume, chips l
   expect(screen.querySelector('.vehicle-chip')?.textContent).toBe(messages.cuv);
   expect(buttonNames(screen)).toEqual([
     messages.resumePreview, messages.settingsTitle, messages.help, messages.resetPreview,
-    messages.closePreview, ...CHIP_NAMES,
+    messages.closePreview, ...LAMP_NAMES, ...CHIP_NAMES,
   ]);
   const source = screen.querySelector('#input-source')!;
   const resume = [...screen.querySelectorAll('button')].find((b) => b.textContent === messages.resumePreview)!;
@@ -166,6 +172,26 @@ it('dispatches the pause actions', () => {
   expect(contact.action).toHaveBeenCalledWith({ type: 'reset-preview' });
 });
 
+it('headlight and wiper buttons show the car state and dispatch their toggles', () => {
+  for (const mounted of [
+    mountLessonPause(keyboard, { headlights: true, wipers: false }),
+    mountDrivePause(undefined, keyboard, { headlights: true, wipers: false }),
+  ]) {
+    const headlights = mounted.screen.querySelector<HTMLButtonElement>('[data-car-lamp="headlights"]')!;
+    const wipers = mounted.screen.querySelector<HTMLButtonElement>('[data-car-lamp="wipers"]')!;
+    expect(headlights.textContent).toBe('Đèn pha: Bật');
+    expect(headlights.getAttribute('aria-pressed')).toBe('true');
+    expect(wipers.textContent).toBe('Gạt mưa: Tắt');
+    expect(wipers.getAttribute('aria-pressed')).toBe('false');
+    headlights.click();
+    wipers.click();
+    expect(mounted.action.mock.calls.map(([value]) => value)).toEqual([
+      { type: 'toggle-headlights' }, { type: 'toggle-wipers' },
+    ]);
+    document.body.replaceChildren();
+  }
+});
+
 it('a chip click dispatches the quick setting and chips reflect the settings', () => {
   const { screen, action } = mountLessonPause();
   const overhead = screen.querySelector<HTMLButtonElement>('[data-quick-setting="overhead"]')!;
@@ -180,6 +206,7 @@ it('renders the chips from deps.settings and the controls through the deps', () 
   const signal = new AbortController().signal;
   const deps: PauseDeps = {
     onAction: vi.fn(), signal, settings: { ...context.settings, trajectory: true },
+    carLamps: { headlights: false, wipers: false },
     inputControls: vi.fn((parent: HTMLElement) => { parent.append('input-controls'); }),
     controlsHelp: vi.fn((parent: HTMLElement) => { parent.append('controls-help'); }),
     resumeDisabled: false,

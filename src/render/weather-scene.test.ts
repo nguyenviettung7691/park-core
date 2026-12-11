@@ -1,10 +1,12 @@
 import {
-  DirectionalLight, Fog, Group, HemisphereLight, PerspectiveCamera, Scene, SpotLight, type Object3D,
+  DirectionalLight, Fog, Group, HemisphereLight, PerspectiveCamera, Scene, SpotLight,
+  type LineSegments, type Object3D,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { EnvironmentId, VehicleTelemetry } from '../contracts';
 import type { Conditions } from '../world/weather/conditions';
 import { profiles } from '../vehicle/profiles';
+import { CARPARK_FLOORS_Y } from '../world/maps/carpark';
 import { lightingFor } from './lighting-presets';
 import { createWeatherScene, rainCountFor } from './weather-scene';
 
@@ -44,7 +46,72 @@ function find<T extends Object3D>(root: Object3D, name: string): T {
   return node as T;
 }
 
+/** No visible fog: none at all, or pushed out of reach. */
+function fogHidden(scene: Scene): boolean {
+  const fog = scene.fog as Fog | null;
+  return fog === null || fog.near >= 1e5;
+}
+
+const CARPARK_INSIDE: [number, number, number] = [0, CARPARK_FLOORS_Y[1] + 1.2, 0];
+const CARPARK_ROOF: [number, number, number] = [0, CARPARK_FLOORS_Y[2] + 1.2, 0];
+
 describe('createWeatherScene', () => {
+  it('keeps one fog for the session and only pushes it out under cover', () => {
+    const { scene, weather, camera } = setup('carpark', { timeOfDay: 'noon', weather: 'storm' });
+    camera.position.set(...CARPARK_ROOF);
+    camera.updateMatrixWorld();
+    weather.beforeView(camera);
+    const fog = scene.fog as Fog;
+    expect(fog).toBeInstanceOf(Fog);
+    expect(fog.far).toBe(40);
+    camera.position.set(...CARPARK_INSIDE);
+    camera.updateMatrixWorld();
+    weather.beforeView(camera);
+    expect(scene.fog).toBe(fog);
+    expect(fogHidden(scene)).toBe(true);
+    camera.position.set(...CARPARK_ROOF);
+    camera.updateMatrixWorld();
+    weather.beforeView(camera);
+    expect(scene.fog).toBe(fog);
+    expect(fog.far).toBe(40);
+    expect(fog.near).toBeLessThan(40);
+  });
+
+  it('leaves the fog unset in weather without fog', () => {
+    const { scene, weather, camera } = setup('carpark', { timeOfDay: 'noon', weather: 'cloudy' });
+    camera.position.set(...CARPARK_ROOF);
+    camera.updateMatrixWorld();
+    weather.beforeView(camera);
+    expect(scene.fog).toBeNull();
+  });
+
+  it('keeps the rain falling while the main camera is under cover', () => {
+    const { scene, weather, camera } = setup('carpark', { timeOfDay: 'noon', weather: 'heavy-rain' });
+    camera.position.set(...CARPARK_INSIDE);
+    camera.updateMatrixWorld();
+    const rain = find<LineSegments>(scene, 'weather-rain');
+    weather.update(1 / 60, telemetry(), camera);
+    const before = Float32Array.from(rain.geometry.getAttribute('position').array);
+    weather.update(1 / 60, telemetry(), camera);
+    const after = rain.geometry.getAttribute('position').array;
+    expect(after).not.toEqual(before);
+  });
+
+  it('places the sun from the outdoor preset even after a covered pass', () => {
+    const conditions: Conditions = { timeOfDay: 'noon', weather: 'clear' };
+    const { scene, weather, camera } = setup('carpark', conditions);
+    camera.position.set(...CARPARK_INSIDE);
+    camera.updateMatrixWorld();
+    weather.beforeView(camera);
+    weather.update(1 / 60, telemetry(), camera);
+    const sun = find<DirectionalLight>(scene, 'weather-sun');
+    const direction = sun.target.position.clone().sub(sun.position).normalize();
+    const [dx, dy, dz] = lightingFor(conditions, false).sunDirection;
+    expect(direction.x).toBeCloseTo(dx, 5);
+    expect(direction.y).toBeCloseTo(dy, 5);
+    expect(direction.z).toBeCloseTo(dz, 5);
+  });
+
   it('adds exactly four lights', () => {
     const { scene } = setup('roadside', { timeOfDay: 'noon', weather: 'clear' });
     const found = lights(scene);
@@ -60,7 +127,7 @@ describe('createWeatherScene', () => {
     camera.updateMatrixWorld();
     weather.beforeView(camera);
     weather.update(1 / 60, telemetry(), camera);
-    expect(scene.fog).toBeNull();
+    expect(fogHidden(scene)).toBe(true);
     expect(find<DirectionalLight>(scene, 'weather-sun').intensity).toBe(0);
     expect(find(scene, 'weather-rain').visible).toBe(false);
     expect(lit.setEmissiveFloor).toHaveBeenLastCalledWith(0);

@@ -49,7 +49,12 @@ export function stepDrops(
 }
 
 export interface WindscreenOverlay {
+  /** Paints the drops; a glass that was and stays dry is left alone. */
   draw(state: DropsState, visible: boolean): void;
+  /** Sizes the backing store to the CSS size times the device pixel ratio. */
+  resize(widthPx: number, heightPx: number, pixelRatio: number): void;
+  /** Hides the overlay, e.g. while paused. */
+  hide(): void;
   dispose(): void;
 }
 
@@ -63,15 +68,18 @@ export function createWindscreenOverlay(parent: HTMLElement, after?: Element): W
   if (after && after.parentElement === parent) after.after(canvas);
   else parent.append(canvas);
   const context = canvas.getContext('2d');
+  // CSS size; the backing store is this times the pixel ratio.
+  let width = 300;
+  let height = 150;
+  let painted = false;
   return {
     draw(state, visible) {
       canvas.hidden = !visible;
       if (!visible || !context) return;
-      const width = canvas.clientWidth || 300;
-      const height = canvas.clientHeight || 150;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
+      if (state.drops.length === 0 && !painted) return;
       context.clearRect(0, 0, width, height);
+      painted = state.drops.length > 0;
+      if (!painted) return;
       context.fillStyle = 'rgba(200, 220, 235, 0.28)';
       context.strokeStyle = 'rgba(255, 255, 255, 0.35)';
       context.lineWidth = 1;
@@ -82,6 +90,17 @@ export function createWindscreenOverlay(parent: HTMLElement, after?: Element): W
         context.stroke();
       }
     },
+    resize(widthPx, heightPx, pixelRatio) {
+      width = Math.max(1, widthPx);
+      height = Math.max(1, heightPx);
+      const ratio = pixelRatio > 0 ? pixelRatio : 1;
+      // Resizing clears the backing store, so the next frame with drops repaints in full.
+      canvas.width = Math.max(1, Math.round(width * ratio));
+      canvas.height = Math.max(1, Math.round(height * ratio));
+      context?.setTransform(ratio, 0, 0, ratio, 0, 0);
+      painted = false;
+    },
+    hide() { canvas.hidden = true; },
     dispose() { canvas.remove(); },
   };
 }

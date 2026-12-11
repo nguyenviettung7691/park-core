@@ -2361,6 +2361,33 @@ describe('weather conditions in the preview', () => {
     p.dispose();
   });
 
+  it('drops a non-toggle action queued while paused and applies a queued wiper toggle on resume', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events, options(), f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.enqueue({ type: 'toggle-parking-brake' });
+    p.enqueue({ type: 'toggle-wipers' });
+    expect(p.resume()).toBe(true);
+    f.frame(20);
+    const first = f.events.onTelemetry.mock.calls[0]?.[0];
+    expect(first?.wipers).toBe(true);
+    // The parking brake starts on; a replayed toggle would have released it.
+    expect(first?.parkingBrake).toBe(true);
+    p.dispose();
+  });
+
+  it('hides the windscreen overlay while paused', () => {
+    const f = fixture();
+    const p = start(f, 'roadside', 'storm');
+    f.frame(20);
+    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
+    expect(overlay.hidden).toBe(false);
+    p.pause();
+    expect(overlay.hidden).toBe(true);
+    p.dispose();
+  });
+
   it('shows the windscreen overlay only in driver view and removes it on dispose', () => {
     const f = fixture();
     const p = start(f, 'roadside', 'storm');

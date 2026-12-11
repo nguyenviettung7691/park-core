@@ -75,6 +75,8 @@ const FLASH_MAX_S = 20;
 const FLASH_DURATION_S = 0.12;
 const FLASH_GAIN = 4;
 const FOG_NEAR_FRACTION = 0.1;
+/** Under cover the fog stays set (same shader programs) but is pushed out of reach. */
+const FOG_HIDDEN_M = 1e6;
 
 function wrap(value: number, centre: number, half: number): number {
   const span = half * 2;
@@ -100,11 +102,12 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
   scene.add(hemi, sun, sunTarget);
 
   const background = new Color();
-  const fog = outdoor.fogFarM === null
-    ? null
-    : new Fog(outdoor.fogColor, outdoor.fogFarM * FOG_NEAR_FRACTION, outdoor.fogFarM);
+  const fogFar = outdoor.fogFarM;
+  const fog = fogFar === null ? null : new Fog(outdoor.fogColor, fogFar * FOG_NEAR_FRACTION, fogFar);
   const previousBackground = scene.background;
   scene.background = background;
+  // Set once for the session: toggling scene.fog per pass would switch shader programs.
+  scene.fog = fog;
 
   // Headlights at the front corners; vehicle-local frame has its origin at the centre of mass and
   // the nose towards -z (see vehicleFootprint).
@@ -178,22 +181,28 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     sun.color.setHex(state.sunColor);
     sun.intensity = state.sunIntensity;
     background.setHex(state.background);
-    scene.fog = state === outdoor ? fog : null;
+    if (fog && fogFar !== null) {
+      const visible = state === outdoor;
+      fog.near = visible ? fogFar * FOG_NEAR_FRACTION : FOG_HIDDEN_M;
+      fog.far = visible ? fogFar : FOG_HIDDEN_M;
+    }
     lit.setEmissiveFloor(state.dashboardEmissive);
   }
 
   function placeSun() {
     vehicle.getWorldPosition(vehiclePosition);
     sunTarget.position.copy(vehiclePosition);
-    const [dx, dy, dz] = current.sunDirection;
+    // Only the outdoor state lights anything with the sun; indoors its intensity is 0.
+    const [dx, dy, dz] = outdoor.sunDirection;
     sun.position.set(vehiclePosition.x - dx * SUN_DISTANCE_M, vehiclePosition.y - dy * SUN_DISTANCE_M,
       vehiclePosition.z - dz * SUN_DISTANCE_M);
     sunTarget.updateMatrixWorld();
   }
 
-  function updateRain(dtS: number, covered: boolean) {
-    rain.visible = rainCount > 0 && !covered;
-    if (!rain.visible) return;
+  // Always advance: a mirror or the overhead view may show the rain outdoors while the main
+  // camera is covered. beforeView decides per pass whether it is drawn.
+  function updateRain(dtS: number) {
+    if (rainCount === 0) return;
     const cx = cameraPosition.x, cy = cameraPosition.y, cz = cameraPosition.z;
     const out = rainPositions.array as Float32Array;
     for (let i = 0; i < rainCount; i += 1) {
@@ -244,7 +253,7 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
       }
       placeSun();
       camera.getWorldPosition(cameraPosition);
-      updateRain(dtS, coveredAt(cameraPosition));
+      updateRain(dtS);
     },
     dispose() {
       if (disposed) return;

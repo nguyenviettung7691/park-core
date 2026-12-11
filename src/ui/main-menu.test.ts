@@ -21,6 +21,7 @@ const context: ScreenContext = {
   selectedStageId: 1,
   selectedVehicleId: 'sedan',
   selectedFreeDriveMap: 'garage',
+  selectedConditions: { timeOfDay: 'noon', weather: 'clear' },
   previewStageId: null,
   unlockedStageIds: [1],
   recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
@@ -150,6 +151,50 @@ it('selecting the multi-storey car park emits its map id', () => {
   select.value = 'carpark';
   select.dispatchEvent(new Event('change'));
   expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'carpark' });
+});
+
+it('time and weather selects list every choice in order, preselected, and emit the pair', () => {
+  const { element, action } = mount({
+    selectedFreeDriveMap: 'roadside', selectedConditions: { timeOfDay: 'night', weather: 'storm' },
+  });
+  const time = element.querySelector<HTMLSelectElement>('#free-drive-time')!;
+  const weather = element.querySelector<HTMLSelectElement>('#free-drive-weather')!;
+  expect([...time.options].map((option) => [option.value, option.textContent])).toEqual([
+    ['daybreak', 'Bình minh'], ['daytime', 'Buổi sáng'], ['noon', 'Giữa trưa'],
+    ['afternoon', 'Buổi chiều'], ['sunset', 'Hoàng hôn'], ['night', 'Ban đêm'],
+  ]);
+  expect([...weather.options].map((option) => [option.value, option.textContent])).toEqual([
+    ['clear', 'Trời quang'], ['cloudy', 'Nhiều mây'], ['fog', 'Sương mù'],
+    ['light-rain', 'Mưa nhỏ'], ['heavy-rain', 'Mưa to'], ['storm', 'Giông bão'],
+  ]);
+  expect(time.value).toBe('night');
+  expect(weather.value).toBe('storm');
+  const labelFor = (id: string) =>
+    [...element.querySelectorAll('label')].find((node) => node.htmlFor === id)?.textContent;
+  expect(labelFor('free-drive-time')).toBe('Thời điểm');
+  expect(labelFor('free-drive-weather')).toBe('Thời tiết');
+  // Both follow the map select.
+  const map = element.querySelector('#free-drive-map')!;
+  expect(map.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(time.compareDocumentPosition(weather) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  time.value = 'sunset';
+  time.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({
+    type: 'select-conditions', conditions: { timeOfDay: 'sunset', weather: 'storm' },
+  });
+  weather.value = 'fog';
+  weather.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({
+    type: 'select-conditions', conditions: { timeOfDay: 'night', weather: 'fog' },
+  });
+});
+
+it('notes that weather does not reach the indoor garage, and only there', () => {
+  expect(mount({ selectedFreeDriveMap: 'garage' }).element.textContent)
+    .toContain('Bản đồ trong nhà: thời tiết không ảnh hưởng');
+  document.body.replaceChildren();
+  expect(mount({ selectedFreeDriveMap: 'roadside' }).element.textContent)
+    .not.toContain('Bản đồ trong nhà: thời tiết không ảnh hưởng');
 });
 
 it('footer notes stay', () => {

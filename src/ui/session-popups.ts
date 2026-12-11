@@ -1,7 +1,7 @@
 import type { AppState, FailureReason, StageId, VehicleId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
-import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
+import type { CarLamps, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { failureText, historyStatusText, summaryRows } from './attempt-summary';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
@@ -19,6 +19,8 @@ export interface PauseDeps {
   /** Controls guide for the selected input source. */
   controlsHelp(parent: HTMLElement): void;
   readonly resumeDisabled: boolean;
+  /** Headlight and wiper switches the lamp buttons show. */
+  readonly carLamps: CarLamps;
 }
 
 export type PauseVariant =
@@ -55,6 +57,17 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
       interactive: true, signal, onToggle: (setting) => onAction({ type: 'quick-setting', setting }),
     }).element);
   }
+  /** Headlight and wiper switches; driving is under pointer lock, so they live here too. */
+  function lamps() {
+    const group = el('div', 'pause-dock__actions pause-dock__lamps', screen);
+    for (const [lamp, label] of [['headlights', vi.headlights], ['wipers', vi.wipers]] as const) {
+      const on = deps.carLamps[lamp];
+      const button = action(group, `${label}: ${on ? vi.on : vi.off}`,
+        { type: lamp === 'headlights' ? 'toggle-headlights' : 'toggle-wipers' });
+      button.dataset.carLamp = lamp;
+      button.setAttribute('aria-pressed', String(on));
+    }
+  }
   function controls() {
     const section = el('section', 'pause-dock__controls', screen);
     deps.inputControls(section);
@@ -76,6 +89,7 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
     action(top, vi.resumeLesson, { type: 'resume' }, true).disabled = deps.resumeDisabled;
     action(top, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
     action(top, vi.help, { type: 'open-help' });
+    lamps();
     chips();
     controls();
     const bottom = actions();
@@ -106,6 +120,7 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
   action(list, vi.help, { type: 'open-help' });
   action(list, vi.resetPreview, { type: 'reset-preview' });
   action(list, vi.closePreview, { type: 'menu' });
+  lamps();
   chips();
 }
 

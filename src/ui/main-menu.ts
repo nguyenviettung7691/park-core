@@ -1,6 +1,9 @@
 import type { StageId } from '../contracts';
 import { menuProgress, vi } from '../messages';
 import { ENVIRONMENT_IDS, isEnvironmentId } from '../world/environments';
+import {
+  isTimeOfDay, isWeather, TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather,
+} from '../world/weather/conditions';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
 import { renderControlsFor } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
@@ -57,6 +60,15 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const pad = (stageId: StageId) => `0${stageId}`;
+
+const TIME_NAMES: Readonly<Record<TimeOfDay, string>> = {
+  daybreak: vi.timeDaybreak, daytime: vi.timeDaytime, noon: vi.timeNoon,
+  afternoon: vi.timeAfternoon, sunset: vi.timeSunset, night: vi.timeNight,
+};
+const WEATHER_NAMES: Readonly<Record<Weather, string>> = {
+  clear: vi.weatherClear, cloudy: vi.weatherCloudy, fog: vi.weatherFog,
+  'light-rain': vi.weatherLightRain, 'heavy-rain': vi.weatherHeavyRain, storm: vi.weatherStorm,
+};
 
 /** The lesson shown in the spotlight: a previewed (locked) lesson, else the selection. */
 export function spotlightStage(context: ScreenContext): StageId {
@@ -204,6 +216,30 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
     if (!isEnvironmentId(mapSelect.value)) throw new RangeError('Invalid map selection');
     onAction({ type: 'select-free-drive-map', environmentId: mapSelect.value });
   }, { signal });
+  const conditions = context.selectedConditions;
+  const timeLabel = el('label', '', setup, vi.timeOfDayLabel);
+  timeLabel.htmlFor = 'free-drive-time';
+  const timeSelect = el('select', '', setup);
+  timeSelect.id = 'free-drive-time';
+  for (const id of TIMES_OF_DAY) el('option', '', timeSelect, TIME_NAMES[id]).value = id;
+  timeSelect.value = conditions.timeOfDay;
+  timeSelect.addEventListener('change', () => {
+    if (!isTimeOfDay(timeSelect.value)) throw new RangeError('Invalid time of day selection');
+    onAction({ type: 'select-conditions', conditions: { ...conditions, timeOfDay: timeSelect.value } });
+  }, { signal });
+  const weatherLabel = el('label', '', setup, vi.weatherLabel);
+  weatherLabel.htmlFor = 'free-drive-weather';
+  const weatherSelect = el('select', '', setup);
+  weatherSelect.id = 'free-drive-weather';
+  for (const id of WEATHERS) el('option', '', weatherSelect, WEATHER_NAMES[id]).value = id;
+  weatherSelect.value = conditions.weather;
+  weatherSelect.addEventListener('change', () => {
+    if (!isWeather(weatherSelect.value)) throw new RangeError('Invalid weather selection');
+    onAction({ type: 'select-conditions', conditions: { ...conditions, weather: weatherSelect.value } });
+  }, { signal });
+  if (context.selectedFreeDriveMap === 'garage') {
+    el('p', 'helper-note', setup, vi.indoorWeatherNote).id = 'indoor-weather-note';
+  }
   deps.inputControls(setup);
   const details = el('details', 'full-controls', setup);
   el('summary', '', details, vi.fullControls);

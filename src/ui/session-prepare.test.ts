@@ -22,6 +22,7 @@ const context: ScreenContext = {
   selectedStageId: 1,
   selectedVehicleId: 'sedan',
   selectedFreeDriveMap: 'garage',
+  selectedConditions: { timeOfDay: 'noon', weather: 'clear' },
   unlockedStageIds: [1],
   recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
   resetRequested: null,

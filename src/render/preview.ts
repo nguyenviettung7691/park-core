@@ -484,6 +484,7 @@ export function createPreview(
       rig.cancelTravel();
       input.clear();
       syncMirror(0);
+      windscreen.hide();
       flushDrivingFeedback();
       audio?.suspend();
       rumble.stop();
@@ -504,6 +505,7 @@ export function createPreview(
     function resize() {
       const rect = container.getBoundingClientRect();
       container.style.setProperty('--overhead-inset-size', `${getOverheadInset(rect.width, rect.height).size}px`);
+      windscreen.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       const requestedPixelRatio = window.devicePixelRatio * currentSettings.resolutionScale;
       const size = fitDrawingBuffer(rect.width, rect.height, requestedPixelRatio);
       if (!size) {
