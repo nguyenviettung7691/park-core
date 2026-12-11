@@ -575,6 +575,7 @@ it('persists vehicle and setting changes through only their matching records', a
   vehicle.dispatchEvent(new Event('change'));
   expect(persistence.saveProgress).toHaveBeenCalledWith({
     version: 1, completedStages: [], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+    lastTimeOfDay: 'noon', lastWeather: 'clear',
   });
   expect(persistence.saveSettings).not.toHaveBeenCalled();
 

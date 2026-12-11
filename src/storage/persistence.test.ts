@@ -8,6 +8,8 @@ const initial: ProgressSaveV1 = {
   completedStages: [],
   lastVehicle: 'sedan',
   lastFreeDriveMap: 'garage',
+  lastTimeOfDay: 'noon',
+  lastWeather: 'clear',
 };
 
 const initialSettings: SettingsSaveV1 = {
@@ -88,8 +90,30 @@ describe('versioned persistence', () => {
     const snapshot = createPersistence(() => storage).snapshot();
     expect(snapshot.progress).toEqual({
       version: 1, completedStages: [1, 2], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+      lastTimeOfDay: 'noon', lastWeather: 'clear',
     });
     expect(snapshot.recordStatus.progress).toBe('persistent');
+  });
+
+  it('defaults conditions for saves without them or with an unknown weather', () => {
+    for (const extra of [{}, { lastWeather: 'snow', lastTimeOfDay: 'noon' }]) {
+      const storage = memoryStorage();
+      storage.setItem(keys.progress, JSON.stringify({
+        version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', ...extra,
+      }));
+      expect(createPersistence(() => storage).snapshot().progress).toMatchObject({
+        lastTimeOfDay: 'noon', lastWeather: 'clear',
+      });
+    }
+  });
+
+  it('round-trips a valid conditions pair', () => {
+    const storage = memoryStorage();
+    const store = createPersistence(() => storage);
+    store.saveProgress({ ...initial, lastTimeOfDay: 'sunset', lastWeather: 'storm' });
+    expect(createPersistence(() => storage).snapshot().progress).toMatchObject({
+      lastTimeOfDay: 'sunset', lastWeather: 'storm',
+    });
   });
 
   it('falls back to Garage for an unknown free-drive map and keeps stages', () => {
@@ -131,6 +155,7 @@ describe('versioned persistence', () => {
     const store = createPersistence(() => storage);
     const changedProgress: ProgressSaveV1 = {
       version: 1, completedStages: [1], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+      lastTimeOfDay: 'noon', lastWeather: 'clear',
     };
     const changedSettings = { ...initialSettings, volume: 0.75, cameraMode: 'chase' as const };
 

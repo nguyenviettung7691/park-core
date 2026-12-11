@@ -1,6 +1,7 @@
 // Type-only: shifter.ts imports Gear from here, so a value import would be a runtime cycle.
 import type { ShiftMove, ShifterState } from './vehicle/shifter';
 import type { vi } from './messages';
+import type { TimeOfDay, Weather } from './world/weather/conditions';
 
 export type { ShiftMove, ShifterState };
 
@@ -268,6 +269,9 @@ export interface ProgressSaveV1 {
   readonly lastVehicle: VehicleId;
   /** Added after v1 shipped; older saves lack it and read as 'garage'. */
   readonly lastFreeDriveMap: EnvironmentId;
+  /** Added with weather; older saves lack them and read as noon / clear. */
+  readonly lastTimeOfDay: TimeOfDay;
+  readonly lastWeather: Weather;
 }
 
 export interface PedalBinding {
