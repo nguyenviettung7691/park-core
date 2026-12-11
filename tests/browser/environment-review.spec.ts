@@ -21,9 +21,9 @@ const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
 const actorsAtS: Record<string, number> = { garage: 22, roadside: 19, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
-// Widest driver looks (positive yaw = left) at the default seat: the main pass is gated there too.
 /** Per-floor captures at each of the map's `reviewPoses` (multi-storey maps). */
 const poseShots: Shot[] = ['chase', 'driver', 'overhead-inset'];
+// Widest driver looks (positive yaw = left) at the default seat: the main pass is gated there too.
 const looks = [{ yawRad: 1.92, pitchRad: 0 }, { yawRad: -1.92, pitchRad: 0 }, { yawRad: -2.8, pitchRad: -0.09 }];
 
 test.skip(!environment || !candidate || !outputRoot,

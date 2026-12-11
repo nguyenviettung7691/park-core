@@ -16,14 +16,14 @@
 - `pitchRad` convention: `q = yaw(yawRad) * pitch(pitchRad)`. The box is pitched about its local X, then yawed about world Y. Positive pitch raises the box's local −Z end. Yaw 0 faces −Z.
 - `pitchRad` is allowed only on `ground` and `obstacle`. A non-zero pitch on `curb`/`wheel-stop` throws `Error('Pitched edge collider: <id>')`.
 - No `curb` or `wheel-stop` colliders above L0 or on ramps (tyre-edge code is flat-only: `lowestEdgeBottomY` in `src/vehicle/rig.ts`).
-- `carpark`: dimensions `[36, 8, 40]` (starting value, Task 4 may refine within 40 x 10 x 44). Floors: L0 top y = 0, L1 top y = 2.8, L2 (open roof) top y = 5.6. Slabs 0.25 m thick. Ramp grade 1:8 or gentler, ramp lane about 3.6 m between parapets, aisles 4.0–4.5 m, angled bays 60° or 45° and about 2.5 x 5.0 m, parapets 1.0–1.1 m.
+- `carpark`: dimensions `[36, 8, 40]` (starting value, Task 4 may refine within 40 x 10 x 44; refined to `[36, 8, 44]`). Floors: L0 top y = 0, L1 top y = 2.8, L2 (open roof) top y = 5.6. Slabs 0.25 m thick. Ramp grade 1:8 or gentler, ramp lane about 3.6 m between parapets, aisles 4.0–4.5 m, angled bays 60° or 45° and about 2.5 x 5.0 m, parapets 1.0–1.1 m.
 - No change to vehicle profiles, creep (`CREEP_MAX_ACCEL_MPS2 = 0.5`), drive force or brakes. No hill-hold.
 - Body contact with any static body, ground included, stays a contact (`contactStop` / `collision`).
 - Same-floor rules: a parking region counts only when `|vehicle ground-contact y − region.centerM[1]| ≤ 0.5`, where ground-contact y = `pose.positionM[1] − profile.centerOfMassHeightM`. An actor reacts to the learner only when `floorY − 0.5 ≤ learnerY ≤ floorY + 1.5`, where `learnerY` is the mean y of `LearnerState.footprint` (body-centre height, about floor + 0.5–0.6).
 - Gates: ≤30,000 triangles per environment GLB, ≤5,000,000 bytes per vehicle+environment pair, ≤100 sandbox main-pass draw calls.
 - Root `carpark asset`. `Ground` at y = −0.12 spanning the map (the L0 slab). `ParkingMarkings`, `WallsAndCurbs`, hidden `PedestrianTemplate`, `WallsAndCurbs/PropTemplates` as the placements need. No garage-only nodes.
 - Art original, CC-BY-NC-4.0, flat-shaded vertex colours from `palette.mjs`, deterministic.
-- `carpark` is a **candidate** until the developer approves it. It is in `CANDIDATE_ENVIRONMENT_IDS`, not `PROMOTED_ENVIRONMENT_IDS`, and not written to `public/` before Task 8.
+- `carpark` is a **candidate** until the developer approves it. It is in `CANDIDATE_ENVIRONMENT_IDS`, not `PROMOTED_ENVIRONMENT_IDS`, and not written to `public/` before Task 7.
 - UI copy: map label `mapCarpark: 'Bãi đỗ xe nhiều tầng'`, menu position after `park`.
 - Commits reference `#53` and end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. PR "Closes #53 · Part of #44"; PR-body images use absolute commit-pinned `?raw=true` URLs.
 
@@ -103,13 +103,13 @@
 - Consumes: `groundBelow`, `ceilingAbove`, `rayOrientedBoxDistance` (Task 1); `rampTestBoxes` (Task 1b).
 - Produces (`cameras.ts`, exported for tests):
   - `export function chaseOccluders(boxes: readonly ColliderBox[], car: Vec3Data): readonly ColliderBox[]`: every non-ground box, plus ground boxes whose `bottomSurfaceY` at the car's (x, z) is > `car[1]`. A ground box that doesn't cover the car's (x, z) is included only when its lowest point (min over its 8 corners) is > `car[1]`.
-  - `export function overheadNearM(boxes: readonly ColliderBox[], car: Vec3Data, heightAboveM = 20): number`: `heightAboveM − (ceilingAbove(boxes, x, y, z) − y) + 0.05` when a ceiling exists, else 0.1. Never below 0.1.
+  - `export function overheadNearM(boxes: readonly ColliderBox[], car: Vec3Data, footprint: readonly Vec3Data[] = [], heightAboveM = 20): number`: takes the lowest `ceilingAbove` over the car's centre and its `footprint` corners (a pitched ramp overhead dips lowest over one end) and cuts 0.4 m below it, under the art-only ceiling beams: `heightAboveM − (lowestCeiling − y) + 0.4`; 0.1 when nothing is above. Never below 0.1. (Ruling R11; the first draft cut 0.05 m above the ceiling over the centre only.)
 - Garage keeps its `OVERHEAD_EXCLUDED_LAYER` ceiling. Its colliders have no ground above the car, so `overheadNearM` returns 0.1 there (unchanged).
 
 - [ ] **Step 1: Write failing tests:**
   - proximity: car on L0 of `rampTestBoxes`, facing the ramp foot 1.0 m away. All ten readings are `clear`. Moved sideways so a parapet is 0.4 m from a front corner sensor, that sensor reads non-`clear`. Same on the ramp crest, pitched.
   - cameras: `chaseOccluders` with the car on L0 under the L1 slab includes the slab. With the car on the ramp it excludes the ramp. On a flat map it returns exactly the non-ground boxes.
-  - cameras: `overheadNearM` on L0 under an L1 slab (bottom 2.55, car y 0.6) equals `20 − 1.95 + 0.05`. On the roof it equals 0.1.
+  - cameras: `overheadNearM` on L0 under an L1 slab (bottom 2.55, car y 0.6) equals `20 − 1.95 + 0.4`. On the roof it equals 0.1.
   - trajectory: points sampled over L1 are drawn at y = 2.83. On flat maps they're at 0.03 exactly as before.
   - lesson-scene: a region with `centerM[1] = 2.8` produces a mesh at `y = 2.8 + 0.015`. Existing regions stay at 0.015.
 - [ ] **Step 2: Run** the four test files. Expect FAIL.
