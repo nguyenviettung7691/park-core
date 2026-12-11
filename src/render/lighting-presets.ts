@@ -101,8 +101,23 @@ function mix(a: number, b: number, t: number): number {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 
+/** Perceived brightness 0..1 of a 0xRRGGBB colour. */
+export function luminance(color: number): number {
+  const r = (color >> 16) & 0xff;
+  const g = (color >> 8) & 0xff;
+  const b = color & 0xff;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+/**
+ * Greys and darkens a sky colour for bad weather. The grey target is scaled by
+ * the colour's own luminance so a dark sky (night, dusk) stays dark: bad
+ * weather never brightens the sky.
+ */
 function weatherSky(color: number, m: WeatherModifier): number {
-  return mix(mix(color, GREY, m.grey), 0x000000, m.darken);
+  const lum = luminance(color);
+  const grey = mix(0x000000, GREY, Math.min(1, lum));
+  return mix(mix(color, grey, m.grey), 0x000000, m.darken);
 }
 
 function sunDirectionFor(elevationDeg: number, azimuthDeg: number): Vec3Data {
@@ -113,8 +128,8 @@ function sunDirectionFor(elevationDeg: number, azimuthDeg: number): Vec3Data {
 }
 
 /** Lighting inside garages and car park decks: no sun, no fog, flat ambient. */
-export const INDOOR_LIGHTING: LightingState = {
-  sunDirection: [0, -1, 0],
+export const INDOOR_LIGHTING: LightingState = Object.freeze({
+  sunDirection: Object.freeze([0, -1, 0] as const),
   sunColor: 0xffffff,
   sunIntensity: 0,
   skyColor: 0xf2f0ea,
@@ -124,7 +139,7 @@ export const INDOOR_LIGHTING: LightingState = {
   fogColor: 0x2a2c30,
   fogFarM: null,
   dashboardEmissive: 0,
-};
+});
 
 export function lightingFor(conditions: Conditions, covered: boolean): LightingState {
   if (covered) return INDOOR_LIGHTING;

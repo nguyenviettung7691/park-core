@@ -6,7 +6,7 @@ import {
   type Conditions,
   type TimeOfDay,
 } from '../world/weather/conditions';
-import { INDOOR_LIGHTING, lightingFor } from './lighting-presets';
+import { INDOOR_LIGHTING, lightingFor, luminance } from './lighting-presets';
 
 const sun = (timeOfDay: TimeOfDay) => lightingFor({ timeOfDay, weather: 'clear' }, false).sunIntensity;
 
@@ -98,5 +98,28 @@ describe('lightingFor', () => {
     const horizontal = s.hemiIntensity + s.sunIntensity * -s.sunDirection[1];
     expect(horizontal).toBeGreaterThan(0.9);
     expect(horizontal).toBeLessThan(1.15);
+  });
+
+  it('never brightens the sky or background in bad weather', () => {
+    for (const timeOfDay of TIMES_OF_DAY) {
+      const clear = lightingFor({ timeOfDay, weather: 'clear' }, false);
+      for (const weather of WEATHERS) {
+        const s = lightingFor({ timeOfDay, weather }, false);
+        expect(luminance(s.background)).toBeLessThanOrEqual(luminance(clear.background) * 1.1);
+        expect(luminance(s.skyColor)).toBeLessThanOrEqual(luminance(clear.skyColor) * 1.1);
+      }
+    }
+  });
+
+  it('keeps night backgrounds dark in every weather', () => {
+    for (const weather of WEATHERS) {
+      const s = lightingFor({ timeOfDay: 'night', weather }, false);
+      expect(luminance(s.background)).toBeLessThan(0.15);
+    }
+  });
+
+  it('freezes INDOOR_LIGHTING', () => {
+    expect(Object.isFrozen(INDOOR_LIGHTING)).toBe(true);
+    expect(Object.isFrozen(INDOOR_LIGHTING.sunDirection)).toBe(true);
   });
 });
