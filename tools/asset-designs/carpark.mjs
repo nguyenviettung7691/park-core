@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: CC-BY-NC-4.0
+import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
+import { environmentDimensions } from '../../src/world/environments.ts';
+import { templatesFor } from '../../src/world/props.ts';
+import { CARPARK_FLOORS_Y, carparkBay, carparkBayRows } from '../../src/world/maps/carpark.ts';
+import {
+  DECOR_MAX_M, exactBox, faceBox, mergeChecked, parapetParts, pillarParts, rampParts, sideFaces,
+  slabParts, solidsMeshName,
+} from './layout-art.mjs';
+import { palette } from './palette.mjs';
+import { authorPedestrianTemplate } from './pedestrian.mjs';
+import { authorPropTemplates } from './props.mjs';
+
+// Original low-poly multi-storey car park (issue #53): bare concrete decks and ramps with grip
+// grooves, pillars with yellow-and-black hazard bands at their feet, parapets with a pale coping,
+// a plastered stair and lift core with a door on every deck, a ticket-barrier housing at the street
+// entrance, painted 60-degree bays, floor numbers ("L1", "L2") at the ramp landings and flow
+// arrows in the aisles. Ceiling beams under the covered decks stay well above any car's roof.
+
+const W = DECOR_MAX_M;
+const PAINT_Y = 0.005;
+const LINE_M = 0.1;
+/** Beams hang this far under a deck's underside; their bottom stays >= CUV height + 0.15 m. */
+export const BEAM_DEPTH_M = 0.3;
+const BEAM_WIDTH_M = 0.3;
+const SLAB_M = 0.25;
+
+/** A flat painted box on a deck at height `y`, centred at (x, z), turned by `yaw`. */
+const paint = (x, y, z, [sx, sz], color, yaw = 0) =>
+  transformGeometry(boxGeometry([sx, 0.006, sz], color), [x, y + PAINT_Y, z], [0, yaw, 0]);
+
+/**
+ * Paint in a frame facing `yaw` (yaw 0 faces -Z): u to the right, v ahead, from `anchor` [x, z].
+ * Each stroke is [u, v, width (u), length (v)].
+ */
+function strokes(anchor, y, yaw, list, color) {
+  const right = [Math.cos(yaw), -Math.sin(yaw)], ahead = [-Math.sin(yaw), -Math.cos(yaw)];
+  return list.map(([u, v, su, sv]) => paint(anchor[0] + u * right[0] + v * ahead[0], y,
+    anchor[1] + u * right[1] + v * ahead[1], [su, sv], color, yaw));
+}
+
+// Block glyphs 1.0 x 1.6 m, stroke 0.18 m, in the frame above (v up the glyph).
+const S = 0.18;
+const GLYPHS = {
+  L: [[-0.41, 0, S, 1.6], [0, -0.71, 1, S]],
+  1: [[0.1, 0, S, 1.6], [-0.12, 0.62, 0.4, S]],
+  2: [[0, 0.71, 1, S], [0.41, 0.36, S, 0.7], [0, 0, 1, S], [-0.41, -0.36, S, 0.7], [0, -0.71, 1, S]],
+};
+
+/** A floor number such as "L1", read by a driver heading `yaw`, centred at `anchor`. */
+function floorNumber(text, anchor, y, yaw, color) {
+  const advance = 1.4;
+  return [...text].flatMap((char, i) => strokes(anchor, y, yaw,
+    GLYPHS[char].map(([u, v, su, sv]) => [u + (i - (text.length - 1) / 2) * advance, v, su, sv]), color));
+}
+
+/** A flow arrow 2.6 m long pointing along `yaw`, centred at `anchor`. */
+function arrow(anchor, y, yaw, color) {
+  const parts = strokes(anchor, y, yaw, [[0, -0.3, 0.22, 2.0]], color);
+  const tip = [anchor[0] - Math.sin(yaw) * 1.0, anchor[1] - Math.cos(yaw) * 1.0];
+  for (const side of [-1, 1]) {
+    const barYaw = yaw + side * 0.65;
+    parts.push(...strokes([tip[0] + Math.sin(barYaw) * 0.38, tip[1] + Math.cos(barYaw) * 0.38], y,
+      barYaw, [[0, 0, 0.22, 0.8]], color));
+  }
+  return parts;
+}
+
+/** Bay side lines on every deck: the shared long sides of each row's 60-degree bays. */
+function bayLines() {
+  const parts = [];
+  for (const y of CARPARK_FLOORS_Y) {
+    for (const row of carparkBayRows) {
+      row.slots.forEach((slot, i) => {
+        const bay = carparkBay(row.id, slot, y);
+        const { centerM: [cx, , cz], halfWidthM, halfLengthM, headingRad } = bay;
+        const right = [Math.cos(headingRad), -Math.sin(headingRad)];
+        const sides = i === 0 ? [-1, 1] : [1];
+        for (const side of sides) {
+          parts.push(paint(cx + side * halfWidthM * right[0], y, cz + side * halfWidthM * right[1],
+            [LINE_M, 2 * halfLengthM + LINE_M], palette.roadWhite, headingRad));
+        }
+      });
+    }
+  }
+  return parts;
+}
+
+/** Flow arrows on the long flat straights of the route (1 m right of the line), and floor numbers. */
+function floorSigns(layout) {
+  const parts = [];
+  const { route } = layout;
+  for (let i = 1; i < route.length; i++) {
+    const [from, to] = [route[i - 1], route[i]];
+    const [fromY, toY] = [from[2] ?? 0, to[2] ?? 0];
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (fromY !== toY || length < 6) continue;
+    const yaw = Math.atan2(-(to[0] - from[0]), -(to[1] - from[1]));
+    const mid = [(from[0] + to[0]) / 2 + Math.cos(yaw) * 1, (from[1] + to[1]) / 2 - Math.sin(yaw) * 1];
+    parts.push(...arrow(mid, fromY, yaw, palette.roadYellow));
+  }
+  // Floor numbers on the ramp landings: read on arrival from below (heading north) and above.
+  const [, l1, l2] = CARPARK_FLOORS_Y;
+  parts.push(...floorNumber('L1', [-15.75, -14.6], l1, 0, palette.roadYellow));
+  parts.push(...floorNumber('L1', [-15.75, 14.6], l1, Math.PI, palette.roadYellow));
+  parts.push(...floorNumber('L2', [-15.75, -14.6], l2, 0, palette.roadYellow));
+  return parts;
+}
+
+/** Stair and lift core: plastered mass, a stair door and a lift door on every deck, a sign above. */
+function core(solid) {
+  const parts = [exactBox(solid, palette.plasterCream)];
+  const east = sideFaces(solid).find(({ axis, sign }) => axis === 0 && sign === 1);
+  // Face heights are absolute for flat solids.
+  for (const y of CARPARK_FLOORS_Y) {
+    parts.push(faceBox(solid, east, [-0.9, y + 1.05, 0.015], [0.95, 2.1, 0.03], palette.doorWood));
+    parts.push(faceBox(solid, east, [0.8, y + 1.05, 0.015], [1.1, 2.1, 0.03], palette.metal));
+    parts.push(faceBox(solid, east, [0, y + 2.3, 0.02], [2.6, 0.3, 0.04], palette.signBlue));
+    parts.push(faceBox(solid, east, [0, y + 0.1, W / 2], [3.6, 0.2, W], palette.grime));
+  }
+  return parts;
+}
+
+/** A plain concrete wall with a dark skirting at every deck on its east face, and at L0 elsewhere. */
+function wall(solid) {
+  const parts = [exactBox(solid, palette.yardConcrete)];
+  const bottom = solid.centerM[1] - solid.halfExtentsM[1], top = solid.centerM[1] + solid.halfExtentsM[1];
+  for (const face of sideFaces(solid).filter(({ halfU }) => halfU > 1)) {
+    const decks = face.axis === 0 && face.sign === 1 ? CARPARK_FLOORS_Y : [bottom];
+    for (const floorY of decks) {
+      if (floorY < bottom - 1e-9 || floorY + 0.3 > top) continue;
+      parts.push(faceBox(solid, face, [0, floorY + 0.15, 0.01], [2 * face.halfU, 0.3, 0.02], palette.grime));
+    }
+  }
+  return parts;
+}
+
+/** Ticket-barrier housing: a yellow box with a black band, a ticket slot and the folded arm. */
+function barrier(solid) {
+  const [hx, hy, hz] = solid.halfExtentsM;
+  const bottom = solid.centerM[1] - hy, top = solid.centerM[1] + hy;
+  const parts = [exactBox(solid, palette.kerbPaint)];
+  for (const face of sideFaces(solid)) {
+    parts.push(faceBox(solid, face, [0, top - 0.12, 0.01], [2 * face.halfU, 0.1, 0.02], palette.trim));
+  }
+  const east = sideFaces(solid).find(({ axis, sign }) => axis === 0 && sign === 1);
+  parts.push(faceBox(solid, east, [0, bottom + 0.85, 0.015], [0.24, 0.16, 0.03], palette.glass));
+  // The arm folded up on the housing's top, inside the box.
+  parts.push(exactBox({ ...solid, centerM: [solid.centerM[0], solid.centerM[1] + hy - 0.04, solid.centerM[2]],
+    halfExtentsM: [hx - 0.05, 0.035, hz - 0.05] }, palette.roadWhite));
+  return parts;
+}
+
+/** Ceiling beams under each covered deck, over the pillar lines; never over the ramp strip. */
+function beams(layout) {
+  const parts = [];
+  const pillars = layout.solids.filter(({ art }) => art === 'pillar');
+  const zs = [...new Set(pillars.map(({ centerM }) => Math.round(centerM[2] * 100) / 100))].sort((a, b) => a - b);
+  const xs = [...new Set(pillars.filter(({ id }) => id.includes('back') || id.includes('spine'))
+    .map(({ centerM }) => Math.round(centerM[0] * 100) / 100))].sort((a, b) => a - b);
+  const [dimX, , dimZ] = environmentDimensions[layout.id];
+  const west = Math.min(...xs) - 0.2, east = dimX / 2 - 0.25, north = -dimZ / 2 + 0.25, south = dimZ / 2 - 0.25;
+  for (const deckY of CARPARK_FLOORS_Y.slice(1)) {
+    const y = deckY - SLAB_M - BEAM_DEPTH_M / 2;
+    for (const z of zs) {
+      parts.push(transformGeometry(boxGeometry([east - west, BEAM_DEPTH_M, BEAM_WIDTH_M], palette.yardConcrete),
+        [(east + west) / 2, y, z]));
+    }
+    for (const x of xs) {
+      parts.push(transformGeometry(boxGeometry([BEAM_WIDTH_M, BEAM_DEPTH_M, south - north], palette.yardConcrete),
+        [x, y, (north + south) / 2]));
+    }
+  }
+  return parts;
+}
+
+/**
+ * Authors the car park under `root`: Ground (the L0 slab), ParkingMarkings (bay lines, floor
+ * numbers and arrows), WallsAndCurbs (one merged mesh per art class, the ceiling beams, then
+ * PropTemplates) and the hidden PedestrianTemplate.
+ * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
+ * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
+ * @param {{ pedestrians?: boolean }} [options]
+ */
+export function authorCarpark({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
+  const dims = environmentDimensions[layout.id];
+  box('Ground', root, [0, -0.12, 0], [dims[0], 0.24, dims[2]], palette.laneConcrete);
+  const markings = addNode('ParkingMarkings', root);
+  addMesh('BayLines', markings, mergeChecked('BayLines', bayLines()), palette.roadWhite);
+  addMesh('FloorSigns', markings, mergeChecked('FloorSigns', floorSigns(layout)), palette.roadYellow);
+  const walls = addNode('WallsAndCurbs', root);
+  const [l0, l1] = CARPARK_FLOORS_Y;
+  const draw = {
+    slab: (solid) => slabParts(solid, palette.yardConcrete),
+    ramp: (solid) => rampParts(solid, { color: palette.yardConcrete, groove: palette.gutter, edge: palette.roadYellow }),
+    pillar: (solid) => pillarParts(solid, { color: palette.edgeStone, bandA: palette.kerbPaint, bandB: palette.trim },
+      [l0, l1]),
+    parapet: (solid) => parapetParts(solid, { color: palette.yardConcrete, coping: palette.coping }),
+    wall,
+    building: core,
+    bollard: barrier,
+  };
+  const arts = [...new Set(layout.solids.map(({ art }) => art))].sort();
+  for (const art of arts) {
+    if (!draw[art]) throw new RangeError(`carpark: no drawing for art class ${art}`);
+    const parts = layout.solids.filter((solid) => solid.art === art).flatMap((solid) => draw[art](solid));
+    addMesh(solidsMeshName(art), walls, mergeChecked(solidsMeshName(art), parts), palette.concrete);
+  }
+  addMesh('Beams', walls, mergeChecked('Beams', beams(layout)), palette.yardConcrete);
+  authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));
+  if (pedestrians) authorPedestrianTemplate({ addNode, addMesh }, root);
+}

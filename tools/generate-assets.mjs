@@ -4,6 +4,7 @@ import { authorEnvironment } from './asset-designs/environments.mjs';
 import { authorAlley } from './asset-designs/alley.mjs';
 import { authorTwoWay } from './asset-designs/twoWay.mjs';
 import { authorPark } from './asset-designs/park.mjs';
+import { authorCarpark } from './asset-designs/carpark.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,7 @@ import { deriveVehicleAssetContract, MIRROR_HOUSING } from '../src/vehicle/asset
 import { alleyLayout } from '../src/world/maps/alley.ts';
 import { twoWayLayout } from '../src/world/maps/twoWay.ts';
 import { parkLayout } from '../src/world/maps/park.ts';
+import { carparkLayout } from '../src/world/maps/carpark.ts';
 
 /**
  * Exterior lit-lamp nodes (issue #11) were approved by the developer (delegated approval,
@@ -57,16 +59,17 @@ function authoringProfile(id, { lamps, driverSeat, shifter }) {
 /**
  * Environments awaiting developer approval. `buildGlb` builds them and `--environment <id> --out <root>`
  * writes one under `<root>/public/assets/environments`, but the default generation and `assets:check`
- * cover promoted ids only, and no candidate is ever written into this repository. Empty since the
- * alley, two-way and park maps were promoted (issue #52); a new map is added here until approved.
+ * cover promoted ids only, and no candidate is ever written into this repository. The multi-storey
+ * car park (issue #53) stays here until the developer approves it.
  */
-export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ ([]);
+export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ (['carpark']);
 
 /** Layout maps' art: each author draws its map from the same layout the runtime collides. */
 export const layoutAuthors = {
   alley: (writer, options) => authorAlley(writer, alleyLayout, options),
   'two-way': (writer, options) => authorTwoWay(writer, twoWayLayout, options),
   park: (writer, options) => authorPark(writer, parkLayout, options),
+  carpark: (writer, options) => authorCarpark(writer, carparkLayout, options),
 };
 
 const vehicleNames = new Set(['sedan', 'cuv']);
@@ -207,7 +210,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
 }
 
 /**
- * @param {'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way' | 'park'} assetId
+ * @param {'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way' | 'park' | 'carpark'} assetId
  * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options]
  *   lamps: author the exterior lit-lamp nodes; driverSeat: author the movable DriverSeat node;
  *   shifter: author the gated-shifter cockpit parts (vehicles only); pedestrians: add the hidden

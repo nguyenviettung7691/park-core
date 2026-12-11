@@ -16,6 +16,8 @@ import { mapLayouts } from './maps/index.ts';
 import { alleyLayout } from './maps/alley.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { parkLayout } from './maps/park.ts';
+import { carparkLayout } from './maps/carpark.ts';
+import { toBoxLocal } from './oriented-box.ts';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -585,14 +587,15 @@ describe('prop template designs', () => {
   });
 });
 
-describe('candidate layout maps (issue #52)', () => {
+describe('layout maps (issue #52) and the candidate carpark (issue #53)', () => {
   afterEach(() => {
     for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
   /** The explicit canopy allowance for `tree-trunk` art (issue #52 park). */
   const CANOPY_BASE_M = 2.2, CANOPY_RADIUS_M = 2.6;
-  const layouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout };
+  const promotedLayouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout };
+  const layouts = { ...promotedLayouts, carpark: carparkLayout };
   const triangleCount = (json) => json.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
     (part, primitive) => part + json.accessors[primitive.indices].count / 3, 0), 0);
   const childNames = (json, name) => {
@@ -612,8 +615,8 @@ describe('candidate layout maps (issue #52)', () => {
       buffer.readFloatLE(binaryStart + view.byteOffset + (i * 3 + axis) * 4) + offset[axis]));
   };
 
-  it('has no candidate ids left once the three maps are promoted', () => {
-    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual([]);
+  it('lists the carpark as the only candidate until it is approved', () => {
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual(['carpark']);
   });
 
   it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
@@ -648,11 +651,8 @@ describe('candidate layout maps (issue #52)', () => {
     for (const [art, solids] of byArt) {
       const name = `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
       const points = meshPositions(json, bytes, name);
-      const local = (solid, [x, y, z]) => {
-        const [dx, dz] = [x - solid.centerM[0], z - solid.centerM[2]];
-        const cos = Math.cos(solid.yawRad), sin = Math.sin(solid.yawRad);
-        return [dx * cos - dz * sin, y - solid.centerM[1], dx * sin + dz * cos];
-      };
+      // The solid's own frame (yaw, and pitch for the carpark's ramps and ramp parapets).
+      const local = (solid, point) => toBoxLocal(solid, point);
       const within = (solid, point, slack) => local(solid, point)
         .every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + slack);
       // Tree canopies may overhang their trunk, but only above head height of any car (2.2 m),
@@ -677,6 +677,17 @@ describe('candidate layout maps (issue #52)', () => {
     }
   });
 
+  it('hangs the carpark ceiling beams at least CUV height + 0.15 m over each covered deck', () => {
+    const bytes = buildGlb('carpark');
+    const points = meshPositions(readGlbBytes(bytes), bytes, 'Beams');
+    expect(points.length).toBeGreaterThan(0);
+    const floors = [0, 2.8];
+    for (const [, y] of points) {
+      const floor = Math.max(...floors.filter((f) => f <= y));
+      expect(y - floor, `beam vertex at ${y}`).toBeGreaterThanOrEqual(profiles.cuv.bodySizeM[1] + 0.15);
+    }
+  });
+
   it.each(Object.keys(layouts))('writes the candidate %s only where --environment --out points, mirroring the repo layout', (id) => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-'));
     temporaryRoots.push(root);
@@ -694,7 +705,7 @@ describe('candidate layout maps (issue #52)', () => {
     temporaryRoots.push(root);
     generate(root);
     expect(checkAssets(projectRoot).map((report) => report.id)).toEqual(assetIds);
-    for (const id of Object.keys(layouts)) {
+    for (const id of Object.keys(promotedLayouts)) {
       expect(existsSync(assetPath(root, id)), id).toBe(true);
       expect(existsSync(assetPath(projectRoot, id)), id).toBe(true);
     }

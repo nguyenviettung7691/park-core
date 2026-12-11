@@ -160,12 +160,13 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
   }
 }
 
-export const mapModules = { alley: 'alley', 'two-way': 'twoWay', park: 'park' };
+export const mapModules = { alley: 'alley', 'two-way': 'twoWay', park: 'park', carpark: 'carpark' };
 /** What the developer should check in each new map's review captures. */
 export const environmentReviewNotes = {
   alley: 'Corner set-back yards: the houses on the outside of both Z corners stand back 1.2-1.4 m so a car can turn in one go; check they read as small yards, plus the motorbike rows on lanes A and C and the parked car in the cross-lane bay.',
   'two-way': 'The passing car and the parked row: three cars bumper to bumper on the north kerb with two 7 m gaps, the ambient cars on the right-hand lanes, the zebra at x = 20 and the sidewalk motorbikes.',
   park: 'The two gravel lay-bys (north at x = -10..4, south at x = 8..22) and the scattered props: boulders on the verge edges, stones, branches and litter on the verges and road edges, the footpath with its benches.',
+  carpark: 'The stacked 1:8 ramps in the walled west strip (lane 3.6 m) and their joins at each deck, headroom under L1 and L2 on every deck and ramp, the corner pillars round each 90-degree turn, the 60-degree bays and the three parked cars (one per deck), the stair core, the barrier housing at the entrance, and the floor numbers and arrows.',
 };
 
 const escapeHtml = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

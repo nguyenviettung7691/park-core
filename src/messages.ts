@@ -264,6 +264,7 @@ export const vi = {
   mapAlley: 'Ngõ hẹp',
   mapTwoWay: 'Đường hai chiều',
   mapPark: 'Công viên – đường quê',
+  mapCarpark: 'Bãi đỗ xe nhiều tầng',
   vehicleLabel: 'Chọn xe',
   sedan: 'Sedan (xe 4 chỗ)',
   cuv: 'CUV (xe gầm cao)',

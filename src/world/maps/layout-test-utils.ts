@@ -4,7 +4,7 @@ import { vehicleFootprint } from '../../vehicle/geometry';
 import { profiles } from '../../vehicle/profiles';
 import { collidersForEnvironment } from '../colliders';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
-import { ceilingAbove, toBoxWorld, type OrientedBox } from '../oriented-box';
+import { ceilingAbove, groundBelow, toBoxWorld, type OrientedBox } from '../oriented-box';
 import type { MapLayout, RoutePoint } from './layout';
 
 /** Obstacles lower than this above the floor pass under the body (tyre-edge clearance). */
@@ -56,7 +56,7 @@ export function routeSamples(route: readonly RoutePoint[], stepM: number):
 }
 
 /** Lowest and highest world y of a box (all eight corners when pitched). */
-function verticalExtent(box: OrientedBox): readonly [low: number, high: number] {
+export function verticalExtent(box: OrientedBox): readonly [low: number, high: number] {
   const [hx, hy, hz] = box.halfExtentsM;
   let low = Infinity, high = -Infinity;
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
@@ -96,17 +96,24 @@ export function routeIsClear(layout: MapLayout, profile: VehicleProfile, stepM =
   return { clear: true, firstHit: null };
 }
 
+/** How far the ground under a footprint corner may rise above the route height (slopes, joins). */
+const CORNER_RISE_M = 0.5;
+
 /**
  * The least headroom over the route: the minimum, over samples and footprint corners, of the
- * ceiling above the corner minus the top of the body (`y + body height`). Infinity with no ceiling.
+ * ceiling above the corner minus the top of the body standing there. The corner stands on the
+ * highest ground at most CORNER_RISE_M above the route height (on a ramp the corners ride the
+ * slope, and near a ramp's head the deck the car is driving onto is a floor, not a ceiling).
+ * Infinity with no ceiling.
  */
 export function roofClearanceM(layout: MapLayout, profile: VehicleProfile, stepM = 0.25): number {
   const colliders = collidersForEnvironment(layout.id);
   let least = Infinity;
   for (const { x, z, y, yawRad } of routeSamples(layout.route, stepM)) {
     for (const [cx, , cz] of footprintAt(profile, x, z, yawRad)) {
-      const ceiling = ceilingAbove(colliders, cx, y, cz);
-      if (ceiling !== null) least = Math.min(least, ceiling - (y + profile.bodySizeM[1]));
+      const floor = groundBelow(colliders, cx, y + CORNER_RISE_M, cz) ?? y;
+      const ceiling = ceilingAbove(colliders, cx, floor, cz);
+      if (ceiling !== null) least = Math.min(least, ceiling - (floor + profile.bodySizeM[1]));
     }
   }
   return least;

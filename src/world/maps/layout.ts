@@ -33,4 +33,9 @@ export interface MapLayout {
   readonly route: readonly RoutePoint[];
   /** At least two places to park (spec goal); not lesson targets yet. */
   readonly parkingSpots: readonly OrientedRegion[];
+  /** Named camera poses for the asset review captures; `y` is the floor or ramp surface height. */
+  readonly reviewPoses?: readonly {
+    readonly id: string; readonly x: number; readonly y: number; readonly z: number;
+    readonly yawRad: number;
+  }[];
 }

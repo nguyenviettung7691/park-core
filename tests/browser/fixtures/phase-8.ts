@@ -117,6 +117,9 @@ const reviewViews: Readonly<Record<EnvironmentId, {
   park: { background: '#b7c4cf', environment: { from: [-6, 14, -20], at: [6, 0, 1] },
     props: { from: [-25, 2.4, -2.5], at: [-17, 0.3, 3] },
     overview: { from: [36, 40, -44], at: [0, 0, 0] }, wholeMapOverhead: true },
+  carpark: { background: '#b7c4cf', environment: { from: [16, 2.1, 21], at: [2, 1, 8] },
+    props: { from: [-8.6, 2.1, -8], at: [-12, 0.4, -12.2] },
+    overview: { from: [34, 36, 40], at: [0, 2.8, 0] }, wholeMapOverhead: true },
 };
 
 /** Spawn square to the target with the leading tyres at first-touch distance from the stop's near face. */
