@@ -128,7 +128,7 @@ export function ceilingAbove(
   return best;
 }
 
-/** A body at `groundY` (body-centre height) shares the floor whose top is `floorY`. */
-export function sameFloor(groundY: number, floorY: number): boolean {
-  return groundY >= floorY - 0.5 && groundY <= floorY + 1.5;
+/** A body whose centre is at height `bodyY` shares the floor whose top is `floorY`. */
+export function sameFloor(bodyY: number, floorY: number): boolean {
+  return bodyY >= floorY - 0.5 && bodyY <= floorY + 1.5;
 }
