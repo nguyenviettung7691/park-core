@@ -26,7 +26,7 @@ behaves, so a drive at night in heavy rain is a harder drive than at noon in cle
     ≈ 60 m, light rain ≈ 120 m, otherwise no fog). Night outdoors is dark apart from what the
     headlights reach and a dim moonlight.
   - Headlights: a new on/off control. Two real spot lights from the front of the car (low beam).
-    The dashboard shows a headlight lamp when on.
+    The HUD shows a headlight indicator when on (the car model has no headlight lamp node).
   - Wipers: a new on/off control. In rain, drops build up on the windscreen in the driver view
     until the wipers are on; with wipers on they are swept away about once a second. Rate of
     build-up follows the rain strength.
@@ -89,7 +89,13 @@ behaves, so a drive at night in heavy rain is a harder drive than at noon in cle
   props, actors, parked vehicles) is replaced with `MeshLambertMaterial` of the same colour,
   map, vertex colours, transparency and side. Lamp nodes that are meant to glow (the vehicle's
   `*Lit` nodes, gear/indicator lamps, ceiling fixtures) stay unlit / emissive so they read in
-  the dark. Lesson overlays (`lesson-scene.ts`) stay unlit.
+  the dark. Lesson overlays (`lesson-scene.ts`) stay unlit. The mirror glass (`MirrorSurface*`)
+  must stay `MeshBasicMaterial`: the loader contract (`src/world/assets.ts`) and mirror setup
+  (`src/views/cameras.ts`) require it, so the swap runs after the contract check and skips them.
+- **Night cockpit** (builder-check call): the cluster is merged into the one `Dashboard` mesh,
+  so the dashboard gets a small emissive floor (its own colour x ~0.15, raised at night, sunset
+  and daybreak) instead of an extra light. `SpeedometerNeedle` and the lamp nodes stay unlit.
+  The cockpit stays readable within the light budget.
 - **Lighting presets**: a table per time of day giving sun direction, sun colour/intensity,
   hemisphere sky/ground colours/intensity, and sky background colour. Weather modifies it:
   cloudy and rain grey the sky and move light from sun to hemisphere; storm darker still with
@@ -101,6 +107,12 @@ behaves, so a drive at night in heavy rain is a harder drive than at noon in cle
   preset) takes over; rain particles are not drawn inside covered areas; grip uses the car's
   position. With no shadows this is the honest approximation: it is judged per view by where
   that view's camera is.
+  Indoors ignores time of day and weather (builder-check call): steady indoor light, no fog,
+  no rain, dry grip, no headlight/wiper hints, as in real enclosed parking. The garage is wholly
+  covered, so there the selects only change what is seen through its openings; the main menu
+  notes "Bản đồ trong nhà: thời tiết không ảnh hưởng" when the garage is picked. The car park's
+  covered decks still see the weather beyond the parapets. The garage's `CeilingFixtures` become
+  Lambert like everything else; the car park has no fixtures and relies on the indoor preset.
 - **Fog**: `scene.fog` linear fog coloured to the sky, distance from the weather; fog and sky
   darken with the time of day.
 - **Rain**: one instanced/points streak system following the active camera, count by graphics
@@ -109,9 +121,10 @@ behaves, so a drive at night in heavy rain is a harder drive than at noon in cle
   rain strength, cleared by wiper sweeps.
 - **Headlights / wipers**: new input actions `toggle-headlights`, `toggle-wipers`; state lives in
   the session (not the rig physics). Keyboard: `L` headlights, `K` wipers. Pause panel gets
-  both as toggles. Gamepad: pause-panel toggles by default (all standard buttons are taken).
+  both as toggles. Gamepad: L3 (button 10, free in the default
+  mapping) toggles headlights; wipers are toggled from the pause panel.
   Headlights are two `SpotLight`s parented to the vehicle at the front corners, aimed slightly
-  down, ~40 m reach. Dashboard: a headlight indicator and a wiper indicator in the HUD.
+  down, ~40 m reach. HUD: a headlight indicator and a wiper indicator.
 - **Grip**: the rig gets a grip multiplier each step from conditions + whether the car is
   covered; it scales each wheel's `frictionSlip` from the profile value.
 - **Light budget**: at most 2 headlight spots + 1 directional + 1 hemisphere at any time.
