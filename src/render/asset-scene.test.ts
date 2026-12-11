@@ -27,6 +27,8 @@ function snapshot(pose: BodyPose, wheelPoses: readonly [BodyPose, BodyPose, Body
     frontWheelAnglesRad: [0, 0],
     gear: 'P',
     parkingBrake: false,
+    headlights: false,
+    wipers: false,
     indicator: 'off',
     brake: 0,
   };
@@ -278,4 +280,21 @@ it('lifts any ParkingBrakeLever', () => {
   const released = telemetryFrame({ vehicleId: 'sedan', parkingBrake: false });
   sceneContent.apply({ previous: applied, current: released, alpha: 1 });
   expect(node('ParkingBrakeLever').rotation.x).toBe(0);
+});
+
+it('swaps scene materials to lit but keeps mirror surfaces basic', async () => {
+  const { MeshBasicMaterial, MeshLambertMaterial, Mesh, BoxGeometry } = await import('three');
+  const { vehicleTemplate } = await import('../test/vehicle-template');
+  const vehicle = vehicleTemplate();
+  const mirror = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+  mirror.name = 'MirrorSurfaceRear';
+  vehicle.add(mirror);
+  const wheels = vehicle.children.filter((c) => c.name.startsWith('Wheel')) as never;
+  const sceneContent = createAssetScene({
+    environment: new Group(), vehicle, wheelNodes: wheels, dispose: vi.fn(),
+  } as unknown as SceneAssets);
+  expect(mirror.material).toBeInstanceOf(MeshBasicMaterial);
+  expect((vehicle.getObjectByName('Exterior') as InstanceType<typeof Mesh>).material)
+    .toBeInstanceOf(MeshLambertMaterial);
+  expect(typeof sceneContent.lit.setEmissiveFloor).toBe('function');
 });

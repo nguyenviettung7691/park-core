@@ -575,6 +575,7 @@ it('persists vehicle and setting changes through only their matching records', a
   vehicle.dispatchEvent(new Event('change'));
   expect(persistence.saveProgress).toHaveBeenCalledWith({
     version: 1, completedStages: [], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+    lastTimeOfDay: 'noon', lastWeather: 'clear',
   });
   expect(persistence.saveSettings).not.toHaveBeenCalled();
 
@@ -1490,6 +1491,8 @@ const observedTelemetry: VehicleTelemetry = {
   pose: { positionM: [1, 0, 2], rotation: [0, 0, 0, 1] },
   headingRad: 0, signedSpeedMps: 1, totalSpeedMps: 1, angularSpeedRadps: 0,
   steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D', parkingBrake: false,
+  headlights: false,
+  wipers: false,
   indicator: 'off', brake: 0,
 };
 
@@ -1922,5 +1925,127 @@ it('applies the stage guidance: reduced stages show only the short observation l
     moment: 'reverse', side: null, required: ['mirror-rear', 'mirror-left'], done: ['mirror-rear'],
   });
   expect(f.root.querySelector('#observation-checklist')?.textContent).toBe('Quan sát xung quanh');
+  app.dispose();
+});
+
+it('runs lessons in LESSON_CONDITIONS and free drive in the saved conditions', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({
+      version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'roadside',
+      lastTimeOfDay: 'night', lastWeather: 'storm',
+    }),
+  });
+  const app = f.app({ createPersistence: () => persistence.store });
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  expect(f.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'noon', weather: 'clear' } });
+  app.dispose();
+
+  const g = fixture();
+  const second = g.app({ createPersistence: () => persistence.store });
+  g.click('Lái tự do');
+  await g.flush();
+  expect(g.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'night', weather: 'storm' } });
+  second.dispose();
+});
+
+it('saves the chosen time and weather and restores them after a reload', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'roadside' }),
+  });
+  const app = f.app({ createPersistence: () => persistence.store });
+  const time = f.root.querySelector<HTMLSelectElement>('#free-drive-time')!;
+  expect(time.value).toBe('noon');
+  time.value = 'night';
+  time.dispatchEvent(new Event('change'));
+  const weather = f.root.querySelector<HTMLSelectElement>('#free-drive-weather')!;
+  weather.value = 'heavy-rain';
+  weather.dispatchEvent(new Event('change'));
+  expect(persistence.saveProgress).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastTimeOfDay: 'night', lastWeather: 'heavy-rain', lastFreeDriveMap: 'roadside' }),
+  );
+  expect(f.root.querySelector<HTMLSelectElement>('#free-drive-weather')?.value).toBe('heavy-rain');
+  app.dispose();
+
+  const g = fixture();
+  const reloaded = g.app({ createPersistence: () => persistence.store });
+  expect(g.root.querySelector<HTMLSelectElement>('#free-drive-time')?.value).toBe('night');
+  expect(g.root.querySelector<HTMLSelectElement>('#free-drive-weather')?.value).toBe('heavy-rain');
+  g.click('Lái tự do');
+  await g.flush();
+  expect(g.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'night', weather: 'heavy-rain' } });
+  reloaded.dispose();
+});
+
+it('pause panel lamp buttons follow telemetry and queue their toggles for resume', async () => {
+  const f = fixture();
+  const app = f.app();
+  await f.openPreview();
+  f.events.onTelemetry({ ...observedTelemetry, headlights: true });
+  f.events.onPaused('user');
+  const lamp = (name: string) =>
+    f.root.querySelector<HTMLButtonElement>(`.pause-dock [data-car-lamp="${name}"]`)!;
+  expect(lamp('headlights').textContent).toBe('Đèn pha: Bật');
+  expect(lamp('wipers').textContent).toBe('Gạt mưa: Tắt');
+  lamp('wipers').focus();
+  lamp('wipers').click();
+  expect(f.previews[0]!.enqueue).toHaveBeenLastCalledWith({ type: 'toggle-wipers' });
+  // The toggle applies on resume; the panel already shows where it will land.
+  expect(lamp('wipers').textContent).toBe('Gạt mưa: Bật');
+  expect(document.activeElement).toBe(lamp('wipers'));
+  lamp('headlights').click();
+  expect(f.previews[0]!.enqueue).toHaveBeenLastCalledWith({ type: 'toggle-headlights' });
+  expect(lamp('headlights').textContent).toBe('Đèn pha: Tắt');
+  app.dispose();
+});
+
+it('a new session starts with the lamp buttons off', async () => {
+  const f = fixture();
+  const app = f.app();
+  await f.openPreview();
+  f.events.onTelemetry({ ...observedTelemetry, headlights: true, wipers: true });
+  f.leaveRunning();
+  await f.openPreview();
+  f.events.onPaused('user');
+  expect(f.root.querySelector('.pause-dock [data-car-lamp="headlights"]')?.textContent).toBe('Đèn pha: Tắt');
+  expect(f.root.querySelector('.pause-dock [data-car-lamp="wipers"]')?.textContent).toBe('Gạt mưa: Tắt');
+  app.dispose();
+});
+
+it('clears a weather hint when the drive closes, so a following lesson starts without it', async () => {
+  const f = fixture();
+  const app = f.app();
+  await f.openPreview();
+  const hint = () => f.root.querySelector<HTMLElement>('.weather-hint')!;
+  f.events.onWeatherHint!('headlightsHint');
+  expect(hint().hidden).toBe(false);
+  f.leaveRunning();
+  expect(hint().hidden).toBe(true);
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  expect(hint().hidden).toBe(true);
+  expect(hint().textContent).toBe('');
+  app.dispose();
+});
+
+it('links the garage indoor-weather note to the map select, and only when it shows', () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage' }),
+  });
+  const app = f.app({ createPersistence: () => persistence.store });
+  const map = () => f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  expect(f.root.querySelector('#indoor-weather-note')).not.toBeNull();
+  expect(map().getAttribute('aria-describedby')).toBe('indoor-weather-note');
+  map().value = 'roadside';
+  map().dispatchEvent(new Event('change'));
+  expect(f.root.querySelector('#indoor-weather-note')).toBeNull();
+  expect(map().hasAttribute('aria-describedby')).toBe(false);
   app.dispose();
 });

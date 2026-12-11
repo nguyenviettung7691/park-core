@@ -3,6 +3,7 @@ import type { BodyPose, Gear, VehicleTelemetry } from '../contracts';
 import type { RenderFrame, SceneAssets } from '../runtime-types';
 import type { SeatOffset } from '../views/head-pose';
 import { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M } from '../vehicle/asset-contract';
+import { makeLit, type LitMaterials } from './lit-materials';
 import { GATE_GEARS, shifterOf, type ShifterState } from '../vehicle/shifter';
 
 export { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M };
@@ -87,12 +88,22 @@ export interface AssetScene {
   apply(frame: RenderFrame): void;
   /** Moves the optional `DriverSeat` to its authored position plus the seat offset. */
   setSeatOffset(seat: SeatOffset): void;
+  /** Lit-material controls for the swapped asset materials. */
+  readonly lit: LitMaterials;
   dispose(): void;
 }
 
 export function createAssetScene(assets: SceneAssets): AssetScene {
   const scene = new Scene();
   scene.background = new Color('#151318');
+  const environmentLit = makeLit(assets.environment);
+  const vehicleLit = makeLit(assets.vehicle);
+  const lit: LitMaterials = {
+    setEmissiveFloor(fraction) {
+      environmentLit.setEmissiveFloor(fraction);
+      vehicleLit.setEmissiveFloor(fraction);
+    },
+  };
   scene.add(assets.environment, assets.vehicle);
   const currentPosition = new Vector3();
   const worldPosition = new Vector3();
@@ -113,6 +124,7 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
 
   return {
     scene,
+    lit,
     apply(frame) {
       if (disposed) return;
       const { previous, current, alpha } = frame;

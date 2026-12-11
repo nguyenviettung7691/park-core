@@ -56,6 +56,8 @@ function telemetry(overrides: Partial<VehicleTelemetry> = {}): VehicleTelemetry 
     frontWheelAnglesRad: [0, 0],
     gear: 'P',
     parkingBrake: true,
+    headlights: false,
+    wipers: false,
     indicator: 'off',
     brake: 1,
     ...overrides,

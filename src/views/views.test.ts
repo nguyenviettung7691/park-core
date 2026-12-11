@@ -131,6 +131,8 @@ function makeFrame(
     frontWheelAnglesRad: [0, 0],
     gear,
     parkingBrake: false,
+    headlights: false,
+    wipers: false,
     indicator: 'off',
     brake: 0,
   };
@@ -388,6 +390,40 @@ describe('camera and auxiliary views', () => {
     expect(mirrorCount()).toBe(6);
     fixture.draw(20);
     expect(mirrorCount()).toBe(6);
+  });
+
+  it('calls beforeView once per scene pass with that pass camera, just before it renders', () => {
+    const profile = profiles.sedan;
+    const content = buildPrototypeScene(profile, []);
+    const renderer = new FakeRenderer();
+    const seen: string[] = [];
+    const rendered: string[] = [];
+    renderer.onRender = () => {
+      const call = renderer.calls[renderer.calls.length - 1];
+      if (call) rendered.push(call.camera.name);
+    };
+    const views = createViews(renderer, content.scene, content.assets, profile, [], {
+      mirrorQuality: 'high', overheadQuality: 'high',
+    }, {
+      beforeView: (camera) => {
+        // Each beforeView must come right before its own pass.
+        expect(rendered).toHaveLength(seen.length);
+        seen.push(camera.name);
+      },
+    });
+    fixtures.push({ content, renderer, views, draw: () => {}, boxes: [] });
+    views.setCamera('chase');
+    views.setOverhead(true);
+    views.resize(1280, 720, 1);
+    const frame = makeFrame();
+    content.apply(frame, new PerspectiveCamera());
+    views.render(frame, 0);
+
+    expect(seen).toEqual([
+      'mirror-rear-camera', 'mirror-left-camera', 'mirror-right-camera',
+      'chase-camera', 'overhead-camera',
+    ]);
+    expect(rendered.filter((name) => name !== 'overhead-composite')).toEqual(seen);
   });
 
   it('halves mirror and overhead render-target dimensions at low quality', () => {

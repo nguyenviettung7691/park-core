@@ -6,6 +6,7 @@ import {
   createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES, parseGraphicsSettings,
 } from '../views/graphics-settings';
 import { isEnvironmentId } from '../world/environments';
+import { isTimeOfDay, isWeather } from '../world/weather/conditions';
 import { parseSavedMirrorAdjustments } from '../views/mirror-adjust';
 import { parseSavedSeatPositions } from '../views/seat-position';
 import type {
@@ -21,6 +22,7 @@ const KEYS: Readonly<Record<PersistenceRecord, string>> = {
 };
 const DEFAULT_PROGRESS: ProgressSaveV1 = {
   version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
+  lastTimeOfDay: 'noon', lastWeather: 'clear',
 };
 const DEFAULT_SETTINGS: SettingsSaveV1 = {
   version: 1,
@@ -71,6 +73,8 @@ function validateProgress(value: unknown): ProgressSaveV1 | null {
     completedStages: [...value.completedStages],
     lastVehicle: value.lastVehicle,
     lastFreeDriveMap: isEnvironmentId(value.lastFreeDriveMap) ? value.lastFreeDriveMap : 'garage',
+    lastTimeOfDay: isTimeOfDay(value.lastTimeOfDay) ? value.lastTimeOfDay : 'noon',
+    lastWeather: isWeather(value.lastWeather) ? value.lastWeather : 'clear',
   };
 }
 

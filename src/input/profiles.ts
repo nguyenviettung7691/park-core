@@ -40,6 +40,9 @@ export const XBOX_BUTTONS = {
   recenterButton: 11,
 } as const;
 
+/** Default pad button (L3) for the headlights; read only while calibration leaves it unmapped. */
+export const DEFAULT_HEADLIGHTS_BUTTON = 10;
+
 /** Xbox labels for the default optional buttons, named in the calibration prompts. */
 export const XBOX_BUTTON_NAMES: Record<OptionalButtonKey, string> = {
   indicatorLeftButton: 'LB',

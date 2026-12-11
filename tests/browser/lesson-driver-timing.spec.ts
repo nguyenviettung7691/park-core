@@ -10,7 +10,7 @@ const snapshot: ObservationSnapshot = {
     simulationTimeS: 4.2, vehicleId: 'cuv',
     pose: { positionM: [0.1, 0.5, -3.25], rotation: [0, 0, 0, 1] },
     headingRad: 0.123, signedSpeedMps: -0.4, totalSpeedMps: 0.4, angularSpeedRadps: 0,
-    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'R', parkingBrake: false, indicator: 'right', brake: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'R', parkingBrake: false, headlights: false, wipers: false, indicator: 'right', brake: 0,
   },
   lesson: { stageId: 3, stepIndex: 2, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] },
   outcome: null, paused: null, closed: false, actorsActive: 0, telemetryAgeMs: 5, sinceStartMs: 4000, telemetryCount: 10, ignored: 0,

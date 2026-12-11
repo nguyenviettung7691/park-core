@@ -201,6 +201,7 @@ export function mountScreen(
         renderControlsFor(input?.source ?? context.settings.inputSource, input?.guideKind),
       ),
       resumeDisabled: input ? !input.ready : false,
+      carLamps: view?.carLamps ?? { headlights: false, wipers: false },
     });
     // Escape cannot re-acquire pointer lock, so it does nothing while paused.
     trapFocus(screen, () => {}, listeners.signal);

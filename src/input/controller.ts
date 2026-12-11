@@ -2,6 +2,7 @@ import type {
   ControllerCalibration, InputAction, InputFrame, InputSource, Indicator, MessageKey, ShiftMove,
 } from '../contracts';
 import type { InputPoll } from '../runtime-types';
+import { DEFAULT_HEADLIGHTS_BUTTON } from './profiles';
 import { normalizePedal, normalizeSteering, validateCalibration } from './calibration';
 import type { MirrorId } from '../vehicle/asset-contract';
 import type { Glance } from '../views/look';
@@ -77,6 +78,7 @@ type GamepadRead =
   | { readonly issue: null; readonly frame: InputFrame;
       readonly reverse: boolean; readonly drive: boolean; readonly parkingBrake: boolean;
       readonly indicatorLeft: boolean; readonly indicatorRight: boolean;
+      readonly headlights: boolean;
       readonly pause: boolean; readonly mirror: boolean;
       readonly glances: readonly Glance[]; readonly recenter: boolean;
       readonly stickX: number; readonly stickY: number;
@@ -107,8 +109,8 @@ export function createInputController(
   const suppressed = new Set<string>();
   let gamepadEdges: {
     reverse: boolean; drive: boolean; parkingBrake: boolean;
-    indicatorLeft: boolean; indicatorRight: boolean; pause: boolean; mirror: boolean;
-    dpad: readonly boolean[];
+    indicatorLeft: boolean; indicatorRight: boolean; headlights: boolean; pause: boolean;
+    mirror: boolean; dpad: readonly boolean[];
   } | null = null;
   let look: LookInput = NEUTRAL_LOOK;
   let lookOrder: Glance[] = [];
@@ -207,7 +209,8 @@ export function createInputController(
       return;
     }
     const indicator = indicatorKeys[code];
-    if (code !== 'Space' && code !== 'KeyF' && code !== 'KeyM' && indicator === undefined) return;
+    if (code !== 'Space' && code !== 'KeyF' && code !== 'KeyM' && code !== 'KeyL'
+      && code !== 'KeyK' && indicator === undefined) return;
     event.preventDefault();
     if (event.repeat) return;
     if (code === 'KeyM') {
@@ -215,6 +218,10 @@ export function createInputController(
       else mirrorBlocked = true;
     } else if (code === 'KeyF') {
       enqueue({ type: 'acknowledge-step' });
+    } else if (code === 'KeyL') {
+      enqueue({ type: 'toggle-headlights' });
+    } else if (code === 'KeyK') {
+      enqueue({ type: 'toggle-wipers' });
     } else if (code === 'Space') {
       enqueue({ type: 'toggle-parking-brake' });
     } else if (indicator !== undefined) {
@@ -332,6 +339,7 @@ export function createInputController(
         parkingBrake: parkingBrake.pressed === true,
         indicatorLeft: pressedAt(cal.indicatorLeftButton),
         indicatorRight: pressedAt(cal.indicatorRightButton),
+        headlights: !claimed.has(DEFAULT_HEADLIGHTS_BUTTON) && pressedAt(DEFAULT_HEADLIGHTS_BUTTON),
         pause: pressedAt(cal.pauseButton),
         mirror: pressedAt(cal.mirrorButton),
         glances,
@@ -381,6 +389,7 @@ export function createInputController(
           actions.push({ type: 'set-indicator', indicator: indicatorIntent });
         }
       }
+      if (read.headlights && !gamepadEdges.headlights) actions.push({ type: 'toggle-headlights' });
       if (read.pause && !gamepadEdges.pause) actions.push({ type: 'pause' });
       if (read.mirror && !gamepadEdges.mirror) {
         if (mirrorAllowed) selectNextMirror();
@@ -405,7 +414,7 @@ export function createInputController(
     gamepadEdges = {
       reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake,
       indicatorLeft: read.indicatorLeft, indicatorRight: read.indicatorRight,
-      pause: read.pause, mirror: read.mirror, dpad: read.dpad,
+      headlights: read.headlights, pause: read.pause, mirror: read.mirror, dpad: read.dpad,
     };
     // Like recenter, a glance button already held at a reset stays inert until released.
     if (glanceBlocked === null) glanceBlocked = new Set(read.glances);

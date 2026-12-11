@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+import { enterLessonMenu } from '../ui-journey';
+
+test.use({ viewport: { width: 1280, height: 720 } });
+
+test('night heavy rain on the roadside: L and K light the HUD headlight and wiper lamps', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await page.locator('#free-drive-map').selectOption('roadside');
+  await page.locator('#free-drive-time').selectOption('night');
+  await page.locator('#free-drive-weather').selectOption('heavy-rain');
+  await expect(page.locator('#indoor-weather-note')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await expect(page.locator('#simulation')).toBeFocused();
+  await expect(page.locator('#telemetry')).toBeVisible();
+
+  const headlights = page.locator('[data-lamp="headlights"]');
+  const wipers = page.locator('[data-lamp="wipers"]');
+  await expect(headlights).toHaveAttribute('data-on', 'false');
+  await expect(wipers).toHaveAttribute('data-on', 'false');
+  await page.keyboard.press('l');
+  await page.keyboard.press('k');
+  await expect(headlights).toHaveAttribute('data-on', 'true');
+  await expect(wipers).toHaveAttribute('data-on', 'true');
+
+  // The choice is remembered for the next visit.
+  await page.reload();
+  await enterLessonMenu(page);
+  await expect(page.locator('#free-drive-time')).toHaveValue('night');
+  await expect(page.locator('#free-drive-weather')).toHaveValue('heavy-rain');
+  expect(errors).toEqual([]);
+});

@@ -8,13 +8,14 @@ import { vi as messages } from '../messages';
 
 afterEach(() => document.body.replaceChildren());
 const context: ScreenContext = {
-  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage' },
+  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', lastTimeOfDay: 'noon', lastWeather: 'clear' },
   settings: { version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
     cameraMode: 'driver', overhead: false, trajectory: false,
     inputSource: 'keyboard', preset: 'high', resolutionScale: 1,
     frameRateCap: 'display', antialias: true,
     mirrorQuality: 'high', overheadQuality: 'high' },
-  selectedStageId: 1, selectedVehicleId: 'sedan', selectedFreeDriveMap: 'garage', unlockedStageIds: [1],
+  selectedStageId: 1, selectedVehicleId: 'sedan', selectedFreeDriveMap: 'garage',
+  selectedConditions: { timeOfDay: 'noon', weather: 'clear' }, unlockedStageIds: [1],
   recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
   resetRequested: null, onboarding: { dismissed: false, status: 'persistent' },
   onboardingResetRequested: false,

@@ -5,6 +5,7 @@ import type { SavedMirrorOffsets } from './views/mirror-adjust';
 import type { SavedSeatPosition } from './views/seat-position';
 import type { HeadClearance } from './views/head-pose';
 import type { QuickSetting } from './ui/quick-settings';
+import type { Conditions } from './world/weather/conditions';
 import type {
   AppState,
   AttemptSummary,
@@ -166,6 +167,8 @@ export interface ScreenContext {
   readonly previewStageId?: StageId | null;
   readonly selectedVehicleId: VehicleId;
   readonly selectedFreeDriveMap: EnvironmentId;
+  /** Time of day and weather for free drive, from the main-menu selects. */
+  readonly selectedConditions: Conditions;
   readonly unlockedStageIds: readonly StageId[];
   readonly recordStatus: Readonly<Record<PersistenceRecord, RecordStatus>>;
   readonly resetRequested: PersistenceRecord | null;
@@ -210,7 +213,16 @@ export type ScreenAction =
   | { readonly type: 'close-preview' }
   | { readonly type: 'reset-preview' }
   | { readonly type: 'select-vehicle'; readonly vehicleId: VehicleId }
-  | { readonly type: 'select-free-drive-map'; readonly environmentId: EnvironmentId };
+  | { readonly type: 'select-free-drive-map'; readonly environmentId: EnvironmentId }
+  | { readonly type: 'select-conditions'; readonly conditions: Conditions }
+  /** Car lamps from the pause panel; queued and applied when driving resumes. */
+  | { readonly type: 'toggle-headlights' | 'toggle-wipers' };
+
+/** Headlight and wiper switches as last reported (or as queued while paused). */
+export interface CarLamps {
+  readonly headlights: boolean;
+  readonly wipers: boolean;
+}
 
 export type PreviewPhase = 'closed' | 'running' | 'paused';
 export type PreviewPauseReason = 'user' | 'focus' | 'controller' | 'contact';
@@ -235,4 +247,6 @@ export interface ShellView {
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   readonly assetLoadProgress?: AssetLoadProgress | null;
+  /** Lamp switches the pause panel shows; absent means both off. */
+  readonly carLamps?: CarLamps;
 }

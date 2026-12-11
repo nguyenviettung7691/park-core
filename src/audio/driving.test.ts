@@ -16,7 +16,7 @@ function snapshot(t: number, overrides: Partial<VehicleTelemetry> = {}, wheel0 =
     telemetry: {
       simulationTimeS: t, vehicleId: 'sedan', pose, headingRad: 0, signedSpeedMps: 1,
       totalSpeedMps: 1, angularSpeedRadps: 0, steeringWheelRad: 0, frontWheelAnglesRad: [0, 0],
-      gear: 'D', parkingBrake: false, indicator: 'off', brake: 0, throttle: 0.5, ...overrides,
+      gear: 'D', parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0, throttle: 0.5, ...overrides,
     },
     wheelPoses: [pose, pose, pose, pose],
     wheelEdges: [wheel0, none, none, none],

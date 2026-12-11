@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, type Material, type Object3D,
+  BoxGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry, type Material, type Object3D,
 } from 'three';
 import type { ActorDefinition } from '../contracts';
 import type { ActorPose } from '../world/actors';
@@ -30,7 +30,7 @@ function limb(name: string, size: [number, number, number], pivotY: number, x: n
 export function createPlaceholderPedestrian(): Group {
   const root = new Group();
   root.name = 'PedestrianPlaceholder';
-  const material = new MeshStandardMaterial({ color: '#4f6d8f', roughness: 0.8 });
+  const material = new MeshLambertMaterial({ color: '#4f6d8f' });
   const body = new Mesh(new BoxGeometry(0.4, 0.6, 0.22), material);
   body.name = 'PedestrianBody';
   body.position.y = (HIP_Y + SHOULDER_Y) / 2;

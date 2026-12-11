@@ -35,6 +35,33 @@ Vietnamese.
   ![Park country-road free-drive map seen from above](docs/images/maps/park.png)
 
   ![Multi-storey car park free-drive map seen from above](docs/images/maps/carpark.png)
+- **Time of day and weather:** Free drive adds two main-menu choices, *Thời điểm*
+  (daybreak, morning, noon, afternoon, sunset, night) and *Thời tiết* (clear, cloudy,
+  fog, light rain, heavy rain, storm), remembered with your progress; lessons always
+  run at clear noon. Scenes are lit by a sky light and a sun or moon, fog and rain
+  shorten the view, wet roads cut tyre grip (x0.75 / x0.6 / x0.55), and rain builds
+  drops on the windscreen in the driver view. `L` (gamepad L3) toggles the headlights
+  and `K` the wipers, also from the pause panel; the HUD shows both and hints when
+  they are needed. The garage and the car park's covered decks stay dry under steady
+  ceiling light.
+
+  ![Roadside at clear noon, chase view](docs/images/weather/roadside-noon-clear.png)
+
+  ![Roadside at a cloudy sunset, chase view](docs/images/weather/roadside-sunset-cloudy.png)
+
+  ![Roadside at night with the headlights lighting the road ahead](docs/images/weather/roadside-night-headlights.png)
+
+  ![Roadside in fog at noon, the far end of the street fading out](docs/images/weather/roadside-noon-fog.png)
+
+  ![Roadside in an afternoon storm with rain streaks and drops on the windscreen](docs/images/weather/roadside-afternoon-storm.png)
+
+  ![Roadside in fog at noon with the 360-degree inset on: the car stays clear from above while the street ahead fades](docs/images/weather/roadside-fog-overhead.png)
+
+  ![Car park level 1 at night under indoor light, outside dark beyond the parapets](docs/images/weather/carpark-l1-night.png)
+
+  ![Car park upper ramp from level 1 to the roof in heavy rain: open sky, rain falling on the ramp](docs/images/weather/carpark-ramp-heavy-rain.png)
+
+  ![Garage at night: indoor light, unchanged by the weather](docs/images/weather/garage-night.png)
 - **Vehicle physics:** Tyres meet 0.11 m roadside curbs and 0.11 m garage wheel
   stops through tyre-edge contact; touching a curb is a lesson warning and
   climbing one fails. Telemetry-driven exterior brake, reverse and indicator lamps
