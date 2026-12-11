@@ -25,7 +25,7 @@ import { DEFAULT_DRIVING_VOLUME } from '../audio/mix';
 import { createAudio, type AudioOutput } from '../sensors/audio';
 import { createRumble } from '../haptics/rumble';
 import { DEFAULT_RUMBLE_INTENSITY, type RumbleSettings } from '../haptics/rumble-model';
-import { createSensors, wheelStopBodies } from '../sensors/proximity';
+import { createSensors, sensorIgnoredBodies } from '../sensors/proximity';
 import { profiles } from '../vehicle/profiles';
 import { createVehicleRig, GEAR_SPEED_MPS, SimulationStateError } from '../vehicle/rig';
 import {
@@ -281,7 +281,7 @@ export function createPreview(
     let currentPoses: readonly ActorPose[] = actorPoses(actorState);
     let previousPoses = currentPoses;
     let activeActors = activeActorCount(actorState);
-    const sensors = createSensors(world, rig.body, profile, wheelStopBodies(colliderCleanup.edges),
+    const sensors = createSensors(world, rig.body, profile, sensorIgnoredBodies(colliderCleanup),
       () => sensorBoxes(actorState, learner));
     let simulationTime = 0;
     const sceneContent = createAssetScene(prototype.sceneAssets);

@@ -22,7 +22,11 @@ import type { CameraMode, Vec3Data, VehicleProfile, VehicleTelemetry } from '../
 import type { ColliderBox, RenderFrame, SceneAssets } from '../runtime-types';
 import type { GraphicsSettings } from './graphics-settings';
 import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
-import { sampleTrajectory, type TrajectorySample } from './trajectory';
+import {
+  bottomSurfaceY, ceilingAbove, rayOrientedBoxDistance, toBoxWorld,
+} from '../world/oriented-box';
+import { sampleTrajectory, trajectoryLines } from './trajectory';
+import { vehicleFootprint } from '../vehicle/geometry';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 import { getOverheadInset } from './layout';
 import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
@@ -105,42 +109,104 @@ function createLine(
   };
 }
 
-function intersectAxis(
-  origin: number,
-  direction: number,
-  halfExtent: number,
-  range: [number, number],
-): boolean {
-  if (Math.abs(direction) < 1e-9) return Math.abs(origin) <= halfExtent;
-  const first = (-halfExtent - origin) / direction;
-  const second = (halfExtent - origin) / direction;
-  range[0] = Math.max(range[0], Math.min(first, second));
-  range[1] = Math.min(range[1], Math.max(first, second));
-  return range[0] <= range[1];
-}
-
 function rayBoxDistance(
   origin: Vector3,
   direction: Vector3,
   maxDistance: number,
   box: ColliderBox,
 ): number | null {
-  if (box.kind === 'ground') return null;
-  const dx = origin.x - box.centerM[0];
-  const dz = origin.z - box.centerM[2];
-  const cos = Math.cos(box.yawRad);
-  const sin = Math.sin(box.yawRad);
-  const localOriginX = dx * cos - dz * sin;
-  const localOriginZ = dx * sin + dz * cos;
-  const localDirectionX = direction.x * cos - direction.z * sin;
-  const localDirectionZ = direction.x * sin + direction.z * cos;
-  const range: [number, number] = [0, maxDistance];
-  if (!intersectAxis(localOriginX, localDirectionX, box.halfExtentsM[0], range) ||
-      !intersectAxis(origin.y - box.centerM[1], direction.y, box.halfExtentsM[1], range) ||
-      !intersectAxis(localOriginZ, localDirectionZ, box.halfExtentsM[2], range)) {
-    return null;
+  return rayOrientedBoxDistance(
+    [origin.x, origin.y, origin.z], [direction.x, direction.y, direction.z], maxDistance, box);
+}
+
+/** Lowest and highest world y over the box's eight corners. */
+function heightRangeY(box: ColliderBox): readonly [number, number] {
+  const [hx, hy, hz] = box.halfExtentsM;
+  let lowest = Infinity, highest = -Infinity;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    const y = toBoxWorld(box, [sx * hx, sy * hy, sz * hz])[1];
+    lowest = Math.min(lowest, y);
+    highest = Math.max(highest, y);
   }
-  return range[0];
+  return [lowest, highest];
+}
+
+/**
+ * How far above the car's centre a ground box beside it (one not over or under the car) must be hit
+ * to block the chase arm: a ramp climbing away over the car's level blocks it, a deck or ramp at the
+ * car's own level never does.
+ */
+const CHASE_GROUND_CLEARANCE_M = 0.5;
+
+/** A box the chase arm must not pass through, counted only where the arm meets it above `minHitY`. */
+export interface ChaseOccluder {
+  readonly box: ColliderBox;
+  readonly minHitY: number;
+}
+
+/**
+ * What the chase camera arm must not pass through: every solid, plus the floors above the car (a
+ * slab overhead). Ground boxes under the car never occlude. A ground box that does not cover the
+ * car's plan position occludes where the arm meets it more than CHASE_GROUND_CLEARANCE_M above the
+ * car: all of it when it lies wholly above the car, only the part that climbs above it otherwise (a
+ * ramp rising over the car past its foot), never when none of it reaches that high.
+ */
+export function chaseOccluders(
+  boxes: readonly ColliderBox[], car: Vec3Data,
+): readonly ChaseOccluder[] {
+  const result: ChaseOccluder[] = [];
+  for (const box of boxes) {
+    if (box.kind !== 'ground') {
+      result.push({ box, minHitY: -Infinity });
+      continue;
+    }
+    const bottom = bottomSurfaceY(box, car[0], car[2]);
+    if (bottom !== null) {
+      if (bottom > car[1]) result.push({ box, minHitY: -Infinity });
+      continue;
+    }
+    const [lowest, highest] = heightRangeY(box);
+    if (lowest > car[1]) result.push({ box, minHitY: -Infinity });
+    else if (highest > car[1] + CHASE_GROUND_CLEARANCE_M) {
+      result.push({ box, minHitY: car[1] + CHASE_GROUND_CLEARANCE_M });
+    }
+  }
+  return result;
+}
+
+const OVERHEAD_HEIGHT_M = 20;
+const OVERHEAD_MIN_NEAR_M = 0.1;
+/**
+ * How far under the lowest ceiling the overhead inset cuts: past the art-only ceiling beams (at most
+ * 0.3 m deep) and still above any car's roof (CUV 1.62 m under at least 2.55 m of headroom).
+ */
+const OVERHEAD_CEILING_MARGIN_M = 0.4;
+
+/**
+ * Near plane for the overhead camera `heightAboveM` over the car: the cut lies
+ * OVERHEAD_CEILING_MARGIN_M under the lowest floor underside above the car's centre or any of its
+ * `footprint` corners (a pitched ramp overhead dips lowest over one end), so no deck above fills
+ * the inset. 0.1 when nothing is above.
+ */
+export function overheadNearM(
+  boxes: readonly ColliderBox[], car: Vec3Data, footprint: readonly Vec3Data[] = [],
+  heightAboveM = OVERHEAD_HEIGHT_M,
+): number {
+  let ceiling: number | null = null;
+  for (const [x, y, z] of [car, ...footprint]) {
+    const above = ceilingAbove(boxes, x, y, z);
+    if (above !== null && (ceiling === null || above < ceiling)) ceiling = above;
+  }
+  if (ceiling === null) return OVERHEAD_MIN_NEAR_M;
+  return Math.max(OVERHEAD_MIN_NEAR_M,
+    heightAboveM - (ceiling - car[1]) + OVERHEAD_CEILING_MARGIN_M);
+}
+
+/** Distance along the chase arm from `target` to `desired` to the first occluder, or null. */
+export function chaseArmHitM(
+  boxes: readonly ColliderBox[], target: Vec3Data, desired: Vec3Data,
+): number | null {
+  return closestChaseHit(new Vector3(...target), new Vector3(...desired), boxes);
 }
 
 function closestChaseHit(
@@ -156,6 +222,7 @@ function closestChaseHit(
   if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
   else right.normalize();
   const up = new Vector3().crossVectors(direction, right).normalize();
+  const occluders = chaseOccluders(boxes, [target.x, target.y, target.z]);
   const offsets = [
     new Vector3(),
     right.clone().multiplyScalar(0.15),
@@ -166,49 +233,12 @@ function closestChaseHit(
   let closest = Infinity;
   for (const offset of offsets) {
     const rayOrigin = target.clone().add(offset);
-    for (const box of boxes) {
+    for (const { box, minHitY } of occluders) {
       const hit = rayBoxDistance(rayOrigin, direction, armLength, box);
-      if (hit !== null) closest = Math.min(closest, hit);
+      if (hit !== null && rayOrigin.y + direction.y * hit > minHitY) closest = Math.min(closest, hit);
     }
   }
   return Number.isFinite(closest) ? closest : null;
-}
-
-function onGround(point: Vec3Data): Vec3Data {
-  return [point[0], 0.03, point[2]];
-}
-
-function rearWheelPath(
-  sample: TrajectorySample,
-  profile: VehicleProfile,
-  side: -1 | 1,
-): Vec3Data {
-  const right = sample.envelope[2];
-  const left = sample.envelope[3];
-  const rightX = (right[0] - left[0]) / profile.mirrorWidthM;
-  const rightZ = (right[2] - left[2]) / profile.mirrorWidthM;
-  return [
-    sample.rearAxleM[0] + side * rightX * profile.trackM / 2,
-    0.03,
-    sample.rearAxleM[2] + side * rightZ * profile.trackM / 2,
-  ];
-}
-
-function envelopeLines(samples: readonly TrajectorySample[]): Vec3Data[] {
-  const points: Vec3Data[] = [];
-  for (let i = 0; i < samples.length; i++) {
-    const sample = samples[i];
-    if (!sample) continue;
-    for (let corner = 0; corner < 4; corner++) {
-      const start = sample.envelope[corner];
-      const end = sample.envelope[(corner + 1) % 4];
-      if (start && end) points.push(onGround(start), onGround(end));
-      const next = samples[i + 1];
-      const nextCorner = next?.envelope[corner];
-      if (nextCorner && start) points.push(onGround(start), onGround(nextCorner));
-    }
-  }
-  return points;
 }
 
 export function createViews(
@@ -313,7 +343,7 @@ export function createViews(
   const target = new Vector3();
   const desired = new Vector3();
   const offset = new Vector3();
-  const overheadOffset = new Vector3(0, 20, 0);
+  const overheadOffset = new Vector3(0, OVERHEAD_HEIGHT_M, 0);
   const forward = new Vector3();
   const yawRotation = new Quaternion();
   const pitchRotation = new Quaternion();
@@ -408,7 +438,16 @@ export function createViews(
   }
 
   function updateOverheadCamera() {
-    overheadCamera.position.copy(assets.vehicle.position).add(overheadOffset);
+    const car = assets.vehicle.position;
+    const { x, y, z, w } = assets.vehicle.quaternion;
+    const positionM: Vec3Data = [car.x, car.y, car.z];
+    const footprint = vehicleFootprint({ positionM, rotation: [x, y, z, w] }, profile);
+    const near = overheadNearM(boxes, positionM, footprint);
+    if (overheadCamera.near !== near) {
+      overheadCamera.near = near;
+      overheadCamera.updateProjectionMatrix();
+    }
+    overheadCamera.position.copy(car).add(overheadOffset);
     forward.set(0, 0, -1).applyQuaternion(assets.vehicle.quaternion);
     forward.y = 0;
     if (forward.lengthSq() < 1e-8) forward.set(0, 0, -1);
@@ -419,9 +458,10 @@ export function createViews(
 
   function updateTrajectory(telemetry: VehicleTelemetry) {
     const samples = sampleTrajectory(telemetry, profile, boxes);
-    leftPath.update(samples.map((sample) => rearWheelPath(sample, profile, -1)));
-    rightPath.update(samples.map((sample) => rearWheelPath(sample, profile, 1)));
-    envelope.update(envelopeLines(samples));
+    const lines = trajectoryLines(samples, profile, boxes, telemetry.pose.positionM[1]);
+    leftPath.update(lines.left);
+    rightPath.update(lines.right);
+    envelope.update(lines.envelope);
   }
 
   return {

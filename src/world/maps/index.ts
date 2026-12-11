@@ -1,5 +1,6 @@
 import type { EnvironmentId } from '../../contracts';
 import { alleyLayout } from './alley';
+import { carparkLayout } from './carpark';
 import type { MapLayout } from './layout';
 import { parkLayout } from './park';
 import { twoWayLayout } from './twoWay';
@@ -10,4 +11,5 @@ export const mapLayouts: Readonly<Partial<Record<EnvironmentId, MapLayout>>> = {
   alley: alleyLayout,
   'two-way': twoWayLayout,
   park: parkLayout,
+  carpark: carparkLayout,
 };

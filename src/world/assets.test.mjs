@@ -9,6 +9,7 @@ import { collidersForEnvironment, prototypeYard } from './colliders.ts';
 import { alleyLayout } from './maps/alley.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { parkLayout } from './maps/park.ts';
+import { carparkLayout } from './maps/carpark.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { createParkedVehicle } from '../render/parked-vehicle.ts';
 
@@ -498,7 +499,7 @@ describe('phase 5 scene asset loading', () => {
     garage.dispose();
   });
 
-  const candidateLayouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout };
+  const candidateLayouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout, carpark: carparkLayout };
 
   it.each(Object.keys(candidateLayouts))('loads the candidate %s with its prop templates hidden', async (id) => {
     testLayouts[id] = candidateLayouts[id];

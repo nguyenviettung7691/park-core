@@ -11,6 +11,8 @@ export interface PropPlacement {
   readonly kind: PropKind;
   readonly x: number;
   readonly z: number;
+  /** Floor height the prop stands on; absent = ground level (0). */
+  readonly y?: number;
   readonly yawRad: number;
 }
 
@@ -31,13 +33,13 @@ export const PROP_SPECS: Readonly<Record<PropKind, PropSpec>> = {
   'parked-car': { template: null, solid: true, halfExtentsM: [0.9, 0.8, 2.3] },
 };
 
-/** The obstacle box resting on the ground under one placement, whatever its kind. */
+/** The obstacle box resting on its floor under one placement, whatever its kind. */
 export function propCollider(placement: PropPlacement): ColliderBox {
   const halfExtentsM = PROP_SPECS[placement.kind].halfExtentsM;
   return {
     id: placement.id,
     kind: 'obstacle',
-    centerM: [placement.x, halfExtentsM[1], placement.z],
+    centerM: [placement.x, (placement.y ?? 0) + halfExtentsM[1], placement.z],
     halfExtentsM,
     yawRad: placement.yawRad,
   };

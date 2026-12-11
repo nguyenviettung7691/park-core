@@ -5,7 +5,7 @@ import type { vi } from './messages';
 export type { ShiftMove, ShifterState };
 
 export type VehicleId = 'sedan' | 'cuv';
-export type EnvironmentId = 'roadside' | 'garage' | 'alley' | 'two-way' | 'park';
+export type EnvironmentId = 'roadside' | 'garage' | 'alley' | 'two-way' | 'park' | 'carpark';
 export type StageId = 1 | 2 | 3 | 4 | 5;
 export type Gear = 'P' | 'R' | 'N' | 'D';
 export type CameraMode = 'driver' | 'chase';
@@ -179,6 +179,8 @@ export interface ActorDefinition {
   readonly path: readonly GroundPoint[];
   readonly cruiseMps: number;
   readonly detour: ActorDetour;
+  /** Floor height the actor walks or drives on; absent = ground level (0). */
+  readonly floorY?: number;
 }
 
 export interface LessonActorEntry {

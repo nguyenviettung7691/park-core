@@ -3,7 +3,7 @@ import type { VehicleTelemetry } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
 import { rearAxleCenter } from '../vehicle/geometry';
 import { profiles } from '../vehicle/profiles';
-import { sampleTrajectory } from './trajectory';
+import { sampleTrajectory, trajectoryLines } from './trajectory';
 
 const profile = profiles.sedan;
 
@@ -125,5 +125,34 @@ describe('sampleTrajectory', () => {
     };
 
     expect(sampleTrajectory(telemetry, profile, [barrier])).toHaveLength(1);
+  });
+});
+
+describe('trajectoryLines', () => {
+  const l1: ColliderBox = {
+    id: 'l1', kind: 'ground', centerM: [0, 2.7, 0], halfExtentsM: [20, 0.1, 20], yawRad: 0,
+  };
+
+  it('draws every point at 0.03 above the floor under the car, on L1 too', () => {
+    const telemetry = makeTelemetry({ pose: { positionM: [0, 3.32, 0], rotation: [0, 0, 0, 1] } });
+    const samples = sampleTrajectory(telemetry, profile, [l1]);
+    const lines = trajectoryLines(samples, profile, [l1], 3.32);
+    const ys = [...lines.left, ...lines.right, ...lines.envelope].map((p) => p[1]);
+    expect(ys.length).toBeGreaterThan(0);
+    for (const y of ys) expect(y).toBeCloseTo(2.83, 9);
+  });
+
+  it('keeps flat maps at exactly 0.03', () => {
+    const telemetry = makeTelemetry();
+    const samples = sampleTrajectory(telemetry, profile, [ground]);
+    const lines = trajectoryLines(samples, profile, [ground], 0.52);
+    for (const p of [...lines.left, ...lines.right, ...lines.envelope]) expect(p[1]).toBe(0.03);
+  });
+
+  it('falls back to 0.03 where no floor lies under a point', () => {
+    const telemetry = makeTelemetry();
+    const samples = sampleTrajectory(telemetry, profile, []);
+    const lines = trajectoryLines(samples, profile, [], 0.52);
+    for (const p of [...lines.left, ...lines.right, ...lines.envelope]) expect(p[1]).toBe(0.03);
   });
 });

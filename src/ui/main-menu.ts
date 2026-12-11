@@ -193,7 +193,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   mapSelect.id = 'free-drive-map';
   const mapNames = {
     garage: vi.mapGarage, roadside: vi.mapRoadside, alley: vi.mapAlley,
-    'two-way': vi.mapTwoWay, park: vi.mapPark,
+    'two-way': vi.mapTwoWay, park: vi.mapPark, carpark: vi.mapCarpark,
   } as const;
   for (const id of ENVIRONMENT_IDS) {
     const option = el('option', '', mapSelect, mapNames[id]);

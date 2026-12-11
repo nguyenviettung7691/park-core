@@ -11,6 +11,7 @@ import { rotate, vehicleFootprint } from '../vehicle/geometry';
 const LINEAR_SPEED_LIMIT_MPS = 0.1;
 const ANGULAR_SPEED_LIMIT_RADPS = 0.05;
 const GEOMETRY_EPSILON = 1e-8;
+const SAME_FLOOR_TOLERANCE_M = 0.5;
 
 export interface ParkingUpdate {
   readonly eligible: boolean;
@@ -30,6 +31,9 @@ function containedInTarget(
   const halfWidthM = target.region.halfWidthM - target.insetM;
   const halfLengthM = target.region.halfLengthM - target.insetM;
   if (halfWidthM < 0 || halfLengthM < 0) return false;
+  // Same floor: the car's ground-contact height must match the region's floor height.
+  const groundY = pose.positionM[1] - profile.centerOfMassHeightM;
+  if (Math.abs(groundY - target.region.centerM[1]) > SAME_FLOOR_TOLERANCE_M) return false;
   const cos = Math.cos(target.region.headingRad);
   const sin = Math.sin(target.region.headingRad);
   return vehicleFootprint(pose, profile).every((corner) => {

@@ -1,6 +1,6 @@
 import * as CANNON from 'cannon-es';
 import type { SensorBand, SensorId, SensorReading, SensorSnapshot, VehicleProfile } from '../contracts';
-import type { ColliderEdge } from '../world/colliders';
+import type { ColliderCleanup, ColliderEdge } from '../world/colliders';
 import type { ActorBox } from '../world/actors';
 import { rayBoxDistance } from './actor-rays';
 
@@ -44,6 +44,13 @@ export function classifyDistance(distanceM: number | null, previous: SensorBand)
 /** The wheel-stop bodies among the edge colliders (for createSensors' `ignored`). */
 export function wheelStopBodies(edges: readonly ColliderEdge[]): ReadonlySet<CANNON.Body> {
   return new Set(edges.filter(({ box }) => box.kind === 'wheel-stop').map(({ body }) => body));
+}
+
+/** Bodies the parking sensors never report: wheel stops and every ground body (floors, ramps). */
+export function sensorIgnoredBodies(
+  cleanup: Pick<ColliderCleanup, 'edges' | 'groundBodies'>,
+): ReadonlySet<CANNON.Body> {
+  return new Set([...wheelStopBodies(cleanup.edges), ...cleanup.groundBodies]);
 }
 
 /**

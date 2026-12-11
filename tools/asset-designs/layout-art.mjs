@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
+import { toBoxWorld } from '../../src/world/oriented-box.ts';
 import { boxGeometry, mergeGeometry, transformGeometry } from '../asset-geometry.mjs';
 
 // Shared drawing helpers for the layout maps (issue #52: alley, two-way, park). A map design draws
@@ -14,8 +15,16 @@ const MAX_VERTICES = 65_535;
 export const solidsMeshName = (art) =>
   `${art.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join('')}Solids`;
 
-/** World point of a solid-local (lx, y, lz), rotating about Y by the solid's yaw like the colliders. */
+/**
+ * World point of a solid-local (lx, y, lz), rotating about Y by the solid's yaw like the colliders.
+ * Flat solids take `y` as an absolute world height. A pitched solid (`pitchRad`) takes `y` as the
+ * offset from the centre and applies pitch about local X, then yaw, exactly like `toBoxWorld`.
+ */
 export function toWorld(solid, [lx, y, lz]) {
+  if (solid.pitchRad) {
+    const [x, wy, z] = toBoxWorld(solid, [lx, y, lz]);
+    return [x, wy, z];
+  }
   const cos = Math.cos(solid.yawRad), sin = Math.sin(solid.yawRad);
   return [solid.centerM[0] + lx * cos + lz * sin, y, solid.centerM[2] - lx * sin + lz * cos];
 }
@@ -30,7 +39,8 @@ export function containsPoint(solid, x, z) {
 
 /** A box in solid-local coordinates (centre, size), placed in the world. */
 export function localBox(solid, center, size, color) {
-  return transformGeometry(boxGeometry(size, color), toWorld(solid, center), [0, solid.yawRad, 0]);
+  const rotation = solid.pitchRad ? [solid.pitchRad, solid.yawRad, 0] : [0, solid.yawRad, 0];
+  return transformGeometry(boxGeometry(size, color), toWorld(solid, center), rotation);
 }
 
 /**
@@ -133,4 +143,65 @@ export function hashOf(text) {
   let hash = 7;
   for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) % 1_000_003;
   return hash;
+}
+
+// Decks, ramps, pillars and parapets (issue #53, the multi-storey car park). Each draws its solid's
+// exact box (pitched ramps and ramp parapets included) plus decoration within DECOR_MAX_M of it.
+// Positions here are solid-local offsets from the box centre (lx, ly, lz), flat or pitched alike.
+
+/** A box at solid-local offset `offset` from the centre, `size` in the solid's own axes. */
+function boxAt(solid, [lx, ly, lz], size, color) {
+  return localBox(solid, [lx, solid.pitchRad ? ly : solid.centerM[1] + ly, lz], size, color);
+}
+
+/** The solid's exact box. */
+export const exactBox = (solid, color) =>
+  boxAt(solid, [0, 0, 0], solid.halfExtentsM.map((half) => 2 * half), color);
+
+/** A deck slab (`slab` art): the exact box. */
+export function slabParts(solid, color) {
+  return [exactBox(solid, color)];
+}
+
+/**
+ * A ramp (`ramp` art): the exact box with grip grooves across its top every `stepM` along the
+ * slope and painted edge lines `edgeInsetM` in from its long sides.
+ */
+export function rampParts(solid, { color, groove, edge }, stepM = 1.2, edgeInsetM = 0.35) {
+  const [hx, hy, hz] = solid.halfExtentsM;
+  const parts = [exactBox(solid, color)];
+  for (let lz = -hz + stepM / 2; lz < hz - stepM / 4; lz += stepM) {
+    parts.push(boxAt(solid, [0, hy + 0.004, lz], [2 * hx - 2 * edgeInsetM - 0.3, 0.008, 0.14], groove));
+  }
+  for (const side of [-1, 1]) {
+    parts.push(boxAt(solid, [side * (hx - edgeInsetM), hy + 0.004, 0], [0.12, 0.008, 2 * hz], edge));
+  }
+  return parts;
+}
+
+/**
+ * A pillar (`pillar` art): the exact box with alternating hazard bands wrapped round its foot on
+ * every deck in `floorsY` it stands on (absolute heights).
+ */
+export function pillarParts(solid, { color, bandA, bandB }, floorsY, bandM = 0.25, bands = 4) {
+  const [hx, hy, hz] = solid.halfExtentsM;
+  const bottom = solid.centerM[1] - hy, top = solid.centerM[1] + hy;
+  const parts = [exactBox(solid, color)];
+  for (const floorY of floorsY) {
+    if (floorY < bottom - 1e-9 || floorY + bands * bandM > top) continue;
+    for (let i = 0; i < bands; i++) {
+      const y = floorY + (i + 0.5) * bandM - solid.centerM[1];
+      parts.push(boxAt(solid, [0, y, 0], [2 * hx + 0.02, bandM, 2 * hz + 0.02], i % 2 === 0 ? bandA : bandB));
+    }
+  }
+  return parts;
+}
+
+/** A parapet (`parapet` art): the exact box under a coping that overhangs it by 2 cm a side. */
+export function parapetParts(solid, { color, coping }) {
+  const [hx, hy, hz] = solid.halfExtentsM;
+  return [
+    exactBox(solid, color),
+    boxAt(solid, [0, hy - 0.03, 0], [2 * hx + 0.04, 0.08, 2 * hz + 0.04], coping),
+  ];
 }

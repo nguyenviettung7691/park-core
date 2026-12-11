@@ -22,10 +22,11 @@ export function pedestrian(
   id: string,
   path: readonly GroundPoint[],
   detour: ActorDetour,
+  floorY?: number,
 ): ActorDefinition {
   return {
     id, kind: 'pedestrian', halfExtentsM: PEDESTRIAN_HALF_EXTENTS_M, path,
-    cruiseMps: PEDESTRIAN_CRUISE_MPS, detour,
+    cruiseMps: PEDESTRIAN_CRUISE_MPS, detour, ...(floorY === undefined ? {} : { floorY }),
   };
 }
 
@@ -34,8 +35,12 @@ export function car(
   path: readonly GroundPoint[],
   cruiseMps: number,
   detour: ActorDetour,
+  floorY?: number,
 ): ActorDefinition {
-  return { id, kind: 'car', halfExtentsM: CAR_HALF_EXTENTS_M, path, cruiseMps, detour };
+  return {
+    id, kind: 'car', halfExtentsM: CAR_HALF_EXTENTS_M, path, cruiseMps, detour,
+    ...(floorY === undefined ? {} : { floorY }),
+  };
 }
 
 const turnBack: ActorDetour = { kind: 'turn-back' };
@@ -93,6 +98,13 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     park: Object.freeze([
       ambient(car('car-park-ambient', [[29.5, -1.25], [-29.5, -1.25]], GARAGE_CAR_MPS, turnBack), 6, 40),
       ambient(pedestrian('ped-park-footpath', [[6, 19.2], [6, -19.2]], turnBack), 3, 45),
+    ]),
+    // Multi-storey car park: on L0 a walker from the stair core's door, past the motorbikes, down
+    // the west bays towards the parked car; on the roof (L2) one along the island spine. Both stay
+    // on their deck (no actor uses a ramp).
+    carpark: Object.freeze([
+      ambient(pedestrian('ped-carpark-l0', [[-9.4, -15.6], [-9.4, -1.6]], turnBack), 8, 40),
+      ambient(pedestrian('ped-carpark-roof', [[1.9, -15.6], [1.9, 15.6]], turnBack, 5.6), 2, 45),
     ]),
   });
 

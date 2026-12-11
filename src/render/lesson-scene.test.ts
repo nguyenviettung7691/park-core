@@ -92,4 +92,33 @@ describe('lesson scene', () => {
     expect(() => createLessonScene(scenarios[2], vehicleTemplate(), null)).toThrow(/WheelStopTemplate/);
     expect(() => createLessonScene(scenarios[3], vehicleTemplate(), null)).not.toThrow();
   });
+
+  it('lifts the region meshes and highlight to the floor the region is on', () => {
+    const base = scenarios[1]!;
+    const firstStepRegion = base.steps.find((step) => step.highlightId)!.highlightId!;
+    const lift = (region: typeof base.target.region) =>
+      ({ ...region, centerM: [region.centerM[0], 2.8, region.centerM[2]] as const });
+    const scenario = {
+      ...base,
+      target: { ...base.target, region: lift(base.target.region) },
+      regions: { ...base.regions, [firstStepRegion]: lift(base.regions[firstStepRegion]!) },
+    };
+    const lessonScene = createLessonScene(scenario, vehicleTemplate(), wheelStopTemplate());
+    expect(lessonScene.group.getObjectByName('lesson-target')!.position.y).toBeCloseTo(2.815, 9);
+    expect(lessonScene.group.getObjectByName(`lesson-region-${firstStepRegion}`)!.position.y)
+      .toBeCloseTo(2.815, 9);
+    lessonScene.update(runtime(base.steps.findIndex((step) => step.highlightId === firstStepRegion)));
+    expect(lessonScene.group.getObjectByName('lesson-current-step')!.position.y).toBeCloseTo(2.84, 9);
+    lessonScene.dispose();
+  });
+
+  it.each([1, 2, 3, 4] as const)('keeps stage %s regions at the flat 0.015 height', (stageId) => {
+    const scenario = scenarios[stageId];
+    const lessonScene = createLessonScene(scenario, vehicleTemplate(), wheelStopTemplate());
+    const regionMeshes = lessonScene.group.children.filter(
+      (c) => c.name === 'lesson-target' || c.name.startsWith('lesson-region-'));
+    expect(regionMeshes.length).toBeGreaterThan(0);
+    for (const mesh of regionMeshes) expect(mesh.position.y).toBe(0.015);
+    lessonScene.dispose();
+  });
 });

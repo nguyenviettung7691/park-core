@@ -9,6 +9,7 @@ const glbPaths = [
   '/assets/environments/alley.glb',
   '/assets/environments/two-way.glb',
   '/assets/environments/park.glb',
+  '/assets/environments/carpark.glb',
 ];
 
 test('built app serves the shared menu logo and favicon', async ({ page, request }) => {

@@ -9,6 +9,7 @@ import type { ColliderBox } from '../runtime-types';
 import { environmentDimensions } from './environments';
 import { mapLayouts } from './maps/index';
 import type { MapLayout } from './maps/layout';
+import { boxQuaternion } from './oriented-box';
 import { propColliders } from './props';
 
 export function createWorld(): CANNON.World {
@@ -69,14 +70,27 @@ const environmentColliders: Readonly<Partial<Record<EnvironmentId, readonly Coll
   ] satisfies ColliderBox[]),
 };
 
+/** Only ground and obstacle boxes may be tilted; the rig's tyre-edge contact assumes level edges. */
+function assertLevelEdge(box: ColliderBox): void {
+  if ((box.kind === 'curb' || box.kind === 'wheel-stop') && box.pitchRad !== undefined &&
+      box.pitchRad !== 0) {
+    throw new Error(`Pitched edge collider: ${box.id}`);
+  }
+}
+
 /** Layout maps: the flat ground slab (top at y = 0), then the layout solids, then solid props. */
 function layoutColliders(layout: MapLayout): readonly ColliderBox[] {
   const [x, , z] = environmentDimensions[layout.id];
   return Object.freeze([
     { id: `${layout.id}-ground`, kind: 'ground', centerM: [0, -0.12, 0],
       halfExtentsM: [x / 2, 0.12, z / 2], yawRad: 0 },
-    ...layout.solids.map(({ id, kind, centerM, halfExtentsM, yawRad }): ColliderBox =>
-      ({ id, kind, centerM, halfExtentsM, yawRad })),
+    ...layout.solids.map(({ id, kind, centerM, halfExtentsM, yawRad, pitchRad }): ColliderBox => {
+      const box: ColliderBox = pitchRad === undefined
+        ? { id, kind, centerM, halfExtentsM, yawRad }
+        : { id, kind, centerM, halfExtentsM, yawRad, pitchRad };
+      assertLevelEdge(box);
+      return box;
+    }),
     ...propColliders(layout.props),
   ] satisfies ColliderBox[]);
 }
@@ -127,6 +141,8 @@ export interface ColliderCleanup {
   idForBody(body: CANNON.Body): string | null;
   /** Curb and wheel-stop boxes with their bodies, for the rig's tyre-edge contact. */
   readonly edges: readonly ColliderEdge[];
+  /** Bodies of `ground` boxes (floors, slabs, ramps), which the proximity sensors never report. */
+  readonly groundBodies: ReadonlySet<CANNON.Body>;
 }
 
 export function addColliderBoxes(
@@ -137,10 +153,11 @@ export function addColliderBoxes(
   const material = new CANNON.Material({ friction: 1, restitution: 0 });
   const colliderIds = new WeakMap<CANNON.Body, string>();
   const bodies = boxes.map((box) => {
+    assertLevelEdge(box);
     const body = new CANNON.Body({ type: CANNON.Body.STATIC, mass: 0, material });
     body.addShape(new CANNON.Box(new CANNON.Vec3(...box.halfExtentsM)));
     body.position.set(...box.centerM);
-    body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), box.yawRad);
+    body.quaternion.set(...boxQuaternion(box.yawRad, box.pitchRad));
     world.addBody(body);
     colliderIds.set(body, box.id);
     return body;
@@ -155,5 +172,6 @@ export function addColliderBoxes(
     edges: Object.freeze(boxes.flatMap((box, i): ColliderEdge[] =>
       box.kind === 'curb' || box.kind === 'wheel-stop'
         ? [Object.freeze({ box, body: bodies[i] })] : [])),
+    groundBodies: new Set(boxes.flatMap((box, i) => box.kind === 'ground' ? [bodies[i]] : [])),
   });
 }

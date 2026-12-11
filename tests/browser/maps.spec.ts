@@ -22,7 +22,7 @@ async function startFreeDrive(page: Page, id: string): Promise<string[]> {
   return [...requested];
 }
 
-for (const id of ['alley', 'two-way', 'park']) {
+for (const id of ['alley', 'two-way', 'park', 'carpark']) {
   test(`${id} free-drive map loads only itself, survives reload, and stays within 100 main-pass draw calls in the phase-8 render fixture`, { tag: '@smoke' }, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));

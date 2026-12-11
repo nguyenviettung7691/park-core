@@ -7,7 +7,7 @@ import type {} from './fixtures/phase-8';
 test.use({ viewport: { width: 1280, height: 720 } });
 
 for (const vehicle of ['sedan', 'cuv']) {
-  for (const environment of ['garage', 'roadside', 'alley', 'two-way', 'park']) {
+  for (const environment of ['garage', 'roadside', 'alley', 'two-way', 'park', 'carpark']) {
     test(`${vehicle}-${environment} original assets render within per-pass budgets`, async ({ page }, info) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -131,9 +131,9 @@ for (const stage of [1, 2, 3, 4, 5] as const) {
 }
 
 // Busiest ambient moments: three actors on the roadside at 19 s and on the two-way street at 52 s,
-// two in the garage at 22 s, in the alley at 22 s and in the park at 12 s.
+// two in the garage at 22 s, in the alley at 22 s, in the park at 12 s and in the car park at 14 s.
 for (const [environment, actorsAtS, busiest] of [['garage', 22, 2], ['roadside', 19, 3],
-  ['alley', 22, 2], ['two-way', 52, 3], ['park', 12, 2]] as const) {
+  ['alley', 22, 2], ['two-way', 52, 3], ['park', 12, 2], ['carpark', 14, 2]] as const) {
   test(`${environment} ambient actors stay within the sandbox budget`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));

@@ -6,13 +6,18 @@ import type { PropPlacement } from '../props';
 /** A box drawn by the generator and collided by the runtime at exactly the same pose. */
 export interface LayoutSolid {
   readonly id: string;
-  readonly kind: 'obstacle' | 'curb';
+  readonly kind: 'ground' | 'obstacle' | 'curb';
   readonly centerM: Vec3Data;
   readonly halfExtentsM: Vec3Data;
   readonly yawRad: number;
+  /** Tilt about the local X before yaw (ramps); omitted on flat solids. */
+  readonly pitchRad?: number;
   readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard'
-    | 'bench';
+    | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet' | 'boom';
 }
+
+/** A route vertex (x, z) with an optional floor height y (absent = 0). */
+export type RoutePoint = readonly [x: number, z: number, y?: number];
 
 /**
  * One map's shared geometry: the runtime builds colliders and props from it, the generator draws
@@ -25,7 +30,12 @@ export interface MapLayout {
   /** Free-drive spawn on the ground; yaw 0 faces -Z. */
   readonly spawn: { readonly x: number; readonly z: number; readonly yawRad: number };
   /** Polyline a car can drive end to end; used by the route-clearance test and the review captures. */
-  readonly route: readonly GroundPoint[];
+  readonly route: readonly RoutePoint[];
   /** At least two places to park (spec goal); not lesson targets yet. */
   readonly parkingSpots: readonly OrientedRegion[];
+  /** Named camera poses for the asset review captures; `y` is the floor or ramp surface height. */
+  readonly reviewPoses?: readonly {
+    readonly id: string; readonly x: number; readonly y: number; readonly z: number;
+    readonly yawRad: number;
+  }[];
 }

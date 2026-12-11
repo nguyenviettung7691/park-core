@@ -131,7 +131,7 @@ it('free-drive map picker lists every map in order and emits the choice', () => 
   const select = element.querySelector<HTMLSelectElement>('#free-drive-map')!;
   expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
     ['garage', 'Hầm gửi xe B1'], ['roadside', 'Đỗ xe ven đường'], ['alley', 'Ngõ hẹp'],
-    ['two-way', 'Đường hai chiều'], ['park', 'Công viên – đường quê'],
+    ['two-way', 'Đường hai chiều'], ['park', 'Công viên – đường quê'], ['carpark', 'Bãi đỗ xe nhiều tầng'],
   ]);
   expect(select.value).toBe('park');
   const label = [...element.querySelectorAll('label')].find((node) => node.htmlFor === 'free-drive-map');
@@ -139,6 +139,16 @@ it('free-drive map picker lists every map in order and emits the choice', () => 
   select.value = 'alley';
   select.dispatchEvent(new Event('change'));
   expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'alley' });
+});
+
+it('selecting the multi-storey car park emits its map id', () => {
+  const { element, action } = mount();
+  const select = element.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  expect(select.options).toHaveLength(6);
+  expect(select.options[5]).toMatchObject({ value: 'carpark', textContent: 'Bãi đỗ xe nhiều tầng' });
+  select.value = 'carpark';
+  select.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'carpark' });
 });
 
 it('footer notes stay', () => {

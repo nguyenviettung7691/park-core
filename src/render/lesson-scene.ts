@@ -12,6 +12,8 @@ import type { ColliderBox } from '../runtime-types';
 import { createParkedVehicle } from './parked-vehicle';
 
 const PURPLE = '#9B59B6';
+const REGION_LIFT_M = 0.015;
+const HIGHLIGHT_LIFT_M = 0.04;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
 
@@ -21,8 +23,9 @@ export interface LessonScene {
   dispose(): void;
 }
 
-function orient(mesh: Mesh, region: OrientedRegion): void {
-  mesh.position.set(region.centerM[0], mesh.position.y, region.centerM[2]);
+/** Lays the plane on the region's floor: `liftM` above `centerM[1]`. */
+function orient(mesh: Mesh, region: OrientedRegion, liftM: number): void {
+  mesh.position.set(region.centerM[0], region.centerM[1] + liftM, region.centerM[2]);
   mesh.quaternion.setFromAxisAngle(UP, region.headingRad).multiply(FLAT);
 }
 
@@ -37,9 +40,8 @@ function createRegionMesh(
     new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
   );
   mesh.name = name;
-  mesh.position.y = 0.015;
   mesh.renderOrder = 1;
-  orient(mesh, region);
+  orient(mesh, region, REGION_LIFT_M);
   return mesh;
 }
 
@@ -75,7 +77,7 @@ export function createLessonScene(
     new MeshBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.3, depthWrite: false }),
   );
   highlight.name = 'lesson-current-step';
-  highlight.position.y = 0.04;
+  highlight.position.y = HIGHLIGHT_LIFT_M;
   highlight.renderOrder = 2;
   group.add(highlight);
   for (const collider of scenario.obstacles) {
@@ -100,7 +102,7 @@ export function createLessonScene(
       }
       highlight.visible = true;
       highlight.scale.set(region.halfWidthM * 2, region.halfLengthM * 2, 1);
-      orient(highlight, region);
+      orient(highlight, region, HIGHLIGHT_LIFT_M);
     },
     dispose() {
       if (disposed) return;
