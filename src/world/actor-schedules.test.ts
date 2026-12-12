@@ -4,7 +4,8 @@ import { scenarios } from '../lessons/scenarios';
 import { profiles } from '../vehicle/profiles';
 import { rotate, vehicleFootprint } from '../vehicle/geometry';
 import {
-  ambientSchedules, car, NPC_CAR_HALF_EXTENTS_M, pedestrian, ROADSIDE_CAR_MPS, scheduleForMode, turnBackDetour,
+  ambientSchedules, car, NPC_CAR_HALF_EXTENTS_M, pathDistanceBetweenX, pedestrian, ROADSIDE_CAR_MPS,
+  scheduleForMode, turnBackDetour,
 } from './actor-schedules';
 import {
   activeActorCount,
@@ -729,6 +730,42 @@ describe('actor schedules', () => {
         });
       }
     });
+  });
+});
+
+describe('two-way pinch give-way stretch', () => {
+  const cars = ambientSchedules['two-way'].filter(({ actor }) => actor.kind === 'car')
+    .map(({ actor }) => actor);
+  const east = cars.find(({ id }) => id === 'car-two-way-east')!;
+  const west = cars.find(({ id }) => id === 'car-two-way-west')!;
+
+  it('pathDistanceBetweenX throws for an x the path never reaches', () => {
+    const path = [[0, 0], [10, 0], [20, 1]] as const;
+    expect(pathDistanceBetweenX(path, 5, 15)[0]).toBeCloseTo(5, 9);
+    expect(() => pathDistanceBetweenX(path, 5, 25)).toThrow();
+    expect(() => pathDistanceBetweenX(path, -1, 15)).toThrow();
+    expect(() => pathDistanceBetweenX(path, 15, 5)).toThrow();
+  });
+
+  it("covers every point where the +X car's yawed box meets the -X car's lane", () => {
+    const [fromM, toM] = east.giveWayM!;
+    const westLane = orientedRectangle([0, 0, west.path[0][1]], west.halfExtentsM[0], 40, -Math.PI / 2);
+    let travelled = 0;
+    for (let i = 1; i < east.path.length; i += 1) {
+      const [[x0, z0], [x1, z1]] = [east.path[i - 1], east.path[i]];
+      const lengthM = Math.hypot(x1 - x0, z1 - z0);
+      const yawRad = Math.atan2(-(x1 - x0), -(z1 - z0));
+      for (let d = 0; d <= lengthM; d += 0.05) {
+        const t = d / lengthM;
+        const box = orientedRectangle([x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t],
+          east.halfExtentsM[0], east.halfExtentsM[2], yawRad);
+        if (polygonsOverlap(box, westLane)) {
+          expect(travelled + d, `at x = ${(x0 + (x1 - x0) * t).toFixed(2)}`).toBeGreaterThanOrEqual(fromM);
+          expect(travelled + d, `at x = ${(x0 + (x1 - x0) * t).toFixed(2)}`).toBeLessThanOrEqual(toM);
+        }
+      }
+      travelled += lengthM;
+    }
   });
 });
 

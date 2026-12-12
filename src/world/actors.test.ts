@@ -22,6 +22,7 @@ import {
   LESSON_LIFETIME_S,
   NEAR_MISS_REARM_S,
   COMFORT_DECEL_MPS2,
+  GIVE_WAY_MAX_S,
   type ActorWorldState,
   type LearnerState,
 } from './actors';
@@ -584,17 +585,84 @@ describe('scripted actors', () => {
       expect(gwOf(world).distanceM).toBeGreaterThan(STRETCH[0] - 3);
     });
 
-    it('proceeds through the stretch once the other car has cleared', () => {
-      // The other car is a short run that ends after 1 s, inside the stretch.
-      const brief = driver([[1.5, -40], [1.5, -45]], 5, {}, 'car-brief');
+    it('stops short of the stretch, then proceeds through it once the other car has cleared', () => {
+      // The other car runs through the stretch at 2 m/s and leaves it (front past z = -54.4) at
+      // about 12 s, long after the give-way car has stopped at the line (about 4 s).
+      const brief = driver([[1.5, -30], [1.5, -56]], 2, {}, 'car-brief');
       let world = createActorWorld(ambient(brief, 0), 'realistic');
-      let sawStopped = false;
-      for (let i = 0; i < 14 * 120; i += 1) {
+      let stoppedAtS: number | null = null;
+      let movedOnAtS: number | null = null;
+      for (let i = 0; i < 25 * 120; i += 1) {
         world = stepActors(world, learner(), DT).state;
-        if (gwOf(world).speedMps === 0 && gwOf(world).distanceM < STRETCH[0]) sawStopped = true;
+        const cursor = gwOf(world);
+        if (cursor.speedMps === 0 && cursor.distanceM < STRETCH[0]) stoppedAtS ??= (i + 1) * DT;
+        if (stoppedAtS !== null && cursor.speedMps > 0) movedOnAtS ??= (i + 1) * DT;
       }
-      expect(sawStopped || gwOf(world).distanceM > STRETCH[1]).toBe(true);
+      expect(stoppedAtS).not.toBeNull();
+      expect(movedOnAtS).not.toBeNull();
+      expect(movedOnAtS! - stoppedAtS!).toBeGreaterThan(5);
+      expect(gwOf(world).detour).toBeNull();
       expect(gwOf(world).distanceM).toBeGreaterThan(STRETCH[1]);
+    });
+
+    it('waits for an oncoming car it could not clear the stretch before, counting its pull-away', () => {
+      // Held at the line by a car that vanishes in the stretch at 10 s. Then an oncoming car is
+      // ~6.6 s of cruise from the stretch: crossing 30 m from rest at 2 m/s^2 takes ~6.8 s, so the
+      // give-way car must keep waiting (a cruise-only estimate, ~5.4 s, would let it go).
+      const blocker = driver([[1.5, -40], [1.5, -41]], 0.1, {}, 'car-blocker');
+      const oncoming = driver([[1.5, -140], [1.5, -30]], CRUISE, {}, 'car-oncoming');
+      const schedule: ActorSchedule = {
+        kind: 'ambient', entries: [
+          { actor: driver([[0, 0], [0, -80]], CRUISE, { giveWayM: STRETCH }), startS: 0, periodS: 1000 },
+          { actor: blocker, startS: 0, periodS: 1000 },
+          { actor: oncoming, startS: 1.19, periodS: 1000 },
+        ],
+      };
+      let world = createActorWorld(schedule, 'realistic');
+      world = run(world, learner(), 10 * 120);
+      expect(world.cursors[1].finished).toBe(true);
+      expect(gwOf(world).speedMps).toBe(0);
+      world = run(world, learner(), 2 * 120);
+      expect(gwOf(world).distanceM).toBeLessThan(STRETCH[0]);
+      expect(gwOf(world).speedMps).toBe(0);
+    });
+
+    it('gives up after GIVE_WAY_MAX_S and takes its detour', () => {
+      let world = createActorWorld(ambient(slowInStretch('car-slow'), 0), 'realistic');
+      let stoppedAtS: number | null = null;
+      let detourAtS: number | null = null;
+      for (let i = 0; i < 40 * 120 && detourAtS === null; i += 1) {
+        world = stepActors(world, learner(), DT).state;
+        const cursor = gwOf(world);
+        if (cursor.speedMps < 0.05) stoppedAtS ??= (i + 1) * DT;
+        if (cursor.detour !== null) detourAtS = (i + 1) * DT;
+      }
+      expect(stoppedAtS).not.toBeNull();
+      expect(detourAtS).not.toBeNull();
+      expect(detourAtS! - stoppedAtS!).toBeGreaterThanOrEqual(GIVE_WAY_MAX_S - 2 * DT);
+      expect(detourAtS! - stoppedAtS!).toBeLessThanOrEqual(GIVE_WAY_MAX_S + 2 * DT);
+    });
+
+    it('does not count give-way time towards a later hold by another actor', () => {
+      // Held at the line for about 8 s, the give-way car then has a walker cross just ahead of its
+      // bumper for about 2 s: it waits for the walker (less than BLOCKED_WAIT_S), not turns back.
+      const walker = actor('ped-gw-cross', [[-4, -22.4], [4, -22.4]]);
+      const schedule: ActorSchedule = {
+        kind: 'ambient', entries: [
+          { actor: driver([[0, 0], [0, -80]], CRUISE, { giveWayM: STRETCH }), startS: 0, periodS: 1000 },
+          { actor: slowInStretch('car-slow'), startS: 0, periodS: 1000 },
+          { actor: walker, startS: 10, periodS: 1000 },
+        ],
+      };
+      let world = createActorWorld(schedule, 'realistic');
+      let sawWalkerAhead = false;
+      for (let i = 0; i < 16 * 120; i += 1) {
+        world = stepActors(world, learner(), DT).state;
+        const walkerX = actorPoses(world)[2].positionM[0];
+        if (actorPoses(world)[2].visible && Math.abs(walkerX) < 1) sawWalkerAhead = true;
+        expect(gwOf(world).detour, `at ${((i + 1) * DT).toFixed(2)} s`).toBeNull();
+      }
+      expect(sawWalkerAhead).toBe(true);
     });
 
     it('never stops for the rule once inside the stretch', () => {

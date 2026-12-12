@@ -121,6 +121,8 @@ interface ActorCursor {
   readonly clearS: number;
   /** Time held (stopped by the learner or another actor); paused while the learner stays in the corridor. */
   readonly blockedS: number;
+  /** Time stopped since a give-way hold began (kept apart from blockedS); reset once moving. */
+  readonly giveWayS: number;
   /** Path taken after being blocked; null while on the scheduled path. */
   readonly detour: PathGeometry | null;
   /** Distance walked on earlier paths, so strides stay continuous. */
@@ -213,6 +215,7 @@ const idleCursor: ActorCursor = {
   encounterLatched: false,
   clearS: 0,
   blockedS: 0,
+  giveWayS: 0,
   detour: null,
   strideBaseM: 0,
   learnerHeld: false,
@@ -246,6 +249,7 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
     encounterLatched: false,
     clearS: 0,
     blockedS: 0,
+    giveWayS: 0,
     detour: null,
     strideBaseM: 0,
     learnerHeld: false,
@@ -514,6 +518,16 @@ const GIVE_WAY_SAMPLE_M = 1;
 let giveWayStretch = new Float64Array(8 * 64);
 const giveWayOther = new Float64Array(8);
 
+/** Time to drive `distanceM` from `speedMps`, accelerating at `accelMps2` up to `cruiseMps`. */
+function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, accelMps2: number): number {
+  if (speedMps >= cruiseMps) return distanceM / cruiseMps;
+  const accelM = (cruiseMps * cruiseMps - speedMps * speedMps) / (2 * accelMps2);
+  if (distanceM <= accelM) {
+    return (Math.sqrt(speedMps * speedMps + 2 * accelMps2 * distanceM) - speedMps) / accelMps2;
+  }
+  return (cruiseMps - speedMps) / accelMps2 + (distanceM - accelM) / cruiseMps;
+}
+
 /**
  * Narrow-stretch give-way (ActorDefinition.giveWayM). True while this car, not yet at the start of
  * its stretch, is within braking range of it and another car on its floor is in the stretch or
@@ -530,7 +544,8 @@ function giveWayHeld(
   if (stretch === undefined || cursor.detour !== null || cursor.distanceM >= stretch[0]) return false;
   const stopM = (cursor.speedMps * cursor.speedMps) / (2 * decelOf(definition));
   if (cursor.distanceM + stopM + GIVE_WAY_MARGIN_M < stretch[0]) return false;
-  const crossS = (stretch[1] - cursor.distanceM) / definition.cruiseMps + GIVE_WAY_SLACK_S;
+  const crossS = crossTimeS(stretch[1] - cursor.distanceM, cursor.speedMps, definition.cruiseMps,
+    ACCEL_MPS2.car) + GIVE_WAY_SLACK_S;
   let count = 0;
   const addOwn = (distanceM: number) => {
     if (giveWayStretch.length < 8 * (count + 1)) {
@@ -1132,23 +1147,29 @@ function advanceActor(
   // stopped it pauses; it resets only once neither holds the actor. Detour after BLOCKED_WAIT_S
   // when the learner is truly stopped (or another actor holds it), or after HELD_BY_LEARNER_MAX_S
   // whatever the learner does (a creeping or rocking learner cannot hold an actor for ever).
+  // A give-way hold counts apart, in giveWayS: it grows while stopped for the give-way, is kept
+  // while the car stays stopped for any cause, and resets once the car moves (so an actor crossing
+  // ahead of a car waiting at a pinch starts its own BLOCKED_WAIT_S, and alternating causes
+  // cannot hold the car for ever).
   const stopped = speedMps < STOPPED_SPEED_MPS;
   const learnerHolds = learnerAhead || coachHeld;
-  const blockedS = stopped && (learnerHolds || actorAhead || giveWay)
+  const blockedS = stopped && (learnerHolds || actorAhead)
     ? cursor.blockedS + dtS
     : learnerHolds ? cursor.blockedS : 0;
+  const giveWayS = !stopped ? 0 : giveWay ? cursor.giveWayS + dtS : cursor.giveWayS;
   const moved: ActorCursor = {
     ...cursor, distanceM, speedMps, finished,
     // Slowing for Rule 1/1b or give-way, or easing for a corner or the weather (or the coach
     // guard's stop); reaching the path end zeroes the speed without braking.
     braking: slowing || (!finished && speedMps < cursor.speedMps),
-    encounterLatched, clearS, blockedS, learnerHeld: learnerAhead,
+    encounterLatched, clearS, blockedS, giveWayS, learnerHeld: learnerAhead,
   };
   // A give-way hold is not cut short at BLOCKED_WAIT_S: it waits for a whole car to cross a pinch.
   // Yield-or-go walkers wait out the learner for HELD_BY_LEARNER_MAX_S, not BLOCKED_WAIT_S.
-  const waited = !giveWay && blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
+  const waited = blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
     && (actorAhead || (decision === null && learnerSpeed < MOVING_SPEED_MPS));
-  const timedOut = blockedS >= (giveWay ? GIVE_WAY_MAX_S : HELD_BY_LEARNER_MAX_S) - TIME_EPSILON_S;
+  const timedOut = blockedS >= HELD_BY_LEARNER_MAX_S - TIME_EPSILON_S
+    || (giveWay && giveWayS >= GIVE_WAY_MAX_S - TIME_EPSILON_S);
   if (!finished && (waited || timedOut)) {
     if (yields !== undefined && !waited) {
       if (decision !== 'yield') {
@@ -1184,7 +1205,7 @@ function advanceActor(
       : offsetPath(path, distanceM, definition.detour.lateralM);
     return {
       cursor: {
-        ...moved, distanceM: 0, speedMps: 0, blockedS: 0, detour, stepAside: false,
+        ...moved, distanceM: 0, speedMps: 0, blockedS: 0, giveWayS: 0, detour, stepAside: false,
         strideBaseM: cursor.strideBaseM + distanceM,
       },
       nearMiss,

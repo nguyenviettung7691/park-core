@@ -84,23 +84,26 @@ const EAST_PATH: readonly GroundPoint[] = [
         [25.2, 1.5], [29.5, 1.5],
       ];
 
-/** Distances along a +X-going path at which it first reaches x = fromX and x = toX. */
-function pathDistanceBetweenX(path: readonly GroundPoint[], fromX: number, toX: number):
+/** Distances along a +X-going path at which it first reaches x = fromX and x = toX (fromX < toX). */
+export function pathDistanceBetweenX(path: readonly GroundPoint[], fromX: number, toX: number):
 readonly [number, number] {
-  let travelled = 0;
-  const found: number[] = [];
-  for (let i = 1; i < path.length && found.length < 2; i += 1) {
-    const [x0, z0] = path[i - 1]!;
-    const [x1, z1] = path[i]!;
-    const lengthM = Math.hypot(x1 - x0, z1 - z0);
-    for (const x of found.length === 0 ? [fromX, toX] : [toX]) {
-      if (x >= x0 && x <= x1 && found.length === (x === fromX ? 0 : 1)) {
-        found.push(travelled + lengthM * (x - x0) / (x1 - x0));
+  const distanceAt = (x: number): number => {
+    let travelled = 0;
+    for (let i = 1; i < path.length; i += 1) {
+      const [x0, z0] = path[i - 1]!;
+      const [x1, z1] = path[i]!;
+      const lengthM = Math.hypot(x1 - x0, z1 - z0);
+      if (x1 !== x0 && x >= Math.min(x0, x1) && x <= Math.max(x0, x1)) {
+        return travelled + lengthM * (x - x0) / (x1 - x0);
       }
+      travelled += lengthM;
     }
-    travelled += lengthM;
-  }
-  return [found[0]!, found[1]!];
+    throw new Error(`Path never reaches x = ${x}`);
+  };
+  const from = distanceAt(fromX);
+  const to = distanceAt(toX);
+  if (to <= from) throw new Error(`x = ${toX} is not reached after x = ${fromX}`);
+  return [from, to];
 }
 
 export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientActorEntry[]>> =
@@ -126,16 +129,18 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
         { yields: [along('right'), crossing, along('right')] }), 5, 60),
       ambient(car('car-alley-ambient', [[-11, -2.3], [11, -2.3]], GARAGE_CAR_MPS, turnBack), 20, 40),
     ]),
-    // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.1
-    // past the parked row (x = -11.5..16.3) and the -X car keeps to z = -1.79: 0.18 m to the parked
-    // cars and 0.09 m between the two (the rendered cars, mirrors included, fit their boxes). The
-    // +X car's lane changes are gentle polylines whose yawed boxes stay at least 4 cm clear of
-    // the -X car's lane, so the two can pass anywhere without holding each other up. While the learner sits at the
-    // spawn the +X car waits off the map edge (its start is not clear). Pedestrians cross at the
-    // zebra (x = 20) and mid-block (x = -14); walkers keep to the inner sidewalk, clear of the bikes.
+    // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.12
+    // past the parked row (x = -11.5..16.3) and the -X car keeps to z = -1.79, 0.18 m from the
+    // parked cars. With true box widths (mirrors included) the two no longer fit side by side
+    // there: from x = -19 to x = 24, where its yawed box clears the -X car's lane, the +X car
+    // gives way (`giveWayM`), waiting short of the stretch while the -X car is in it or would reach
+    // it before the +X car has crossed. While the learner sits at the spawn the +X car waits off
+    // the map edge (its start is not clear). Pedestrians cross at the zebra (x = 20) and mid-block
+    // (x = -14); walkers keep to the sidewalks (|z| = 5.8), clear of the bikes, and step aside
+    // towards the shop fronts.
     'two-way': Object.freeze([
       ambient(car('car-two-way-east', EAST_PATH, ROADSIDE_CAR_MPS, turnBack,
-        { giveWayM: pathDistanceBetweenX(EAST_PATH, -19, 20) }), 2, 30),
+        { giveWayM: pathDistanceBetweenX(EAST_PATH, -19, 24) }), 2, 30),
       ambient(car('car-two-way-west', [[29.5, -1.79], [-29.5, -1.79]], ROADSIDE_CAR_MPS, turnBack, { model: 'cuv' }),
         17, 30),
       ambient(pedestrian('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], turnBack, { yields: [crossing] }), 4, 40),
