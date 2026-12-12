@@ -414,7 +414,7 @@ describe('phase 5 scene asset loading', () => {
       (value) => progress.push(value));
 
     expect(new Set(calls.map((call) => call.path))).toEqual(new Set([
-      '/assets/vehicles/sedan.glb', '/assets/environments/garage.glb',
+      '/assets/vehicles/sedan.glb', '/assets/vehicles/cuv.glb', '/assets/environments/garage.glb',
     ]));
     expect(assets.vehicle.getObjectByName('Body')).toBeTruthy();
     expect(assets.environment.getObjectByName('Ground')).toBeTruthy();
@@ -435,6 +435,29 @@ describe('phase 5 scene asset loading', () => {
     assets.dispose();
     assets.dispose();
     expect(tracked.disposed).toHaveLength(tracked.expected);
+  });
+
+  it('loadSceneAssets loads the other vehicle as an NPC template and disposes it', async () => {
+    const calls = mockedFetch();
+    const assets = await loadSceneAssets('garage', 'sedan', new AbortController().signal);
+    expect(calls.map((call) => call.path)).toContain('/assets/vehicles/cuv.glb');
+    expect(assets.npcVehicles.sedan).toBe(assets.vehicle);
+    expect(assets.npcVehicles.cuv).not.toBe(assets.vehicle);
+    expect(assets.npcVehicles.cuv.getObjectByName('Body')).toBeTruthy();
+    const geometries = [];
+    assets.npcVehicles.cuv.traverse((object) => {
+      if (object instanceof Mesh) {
+        object.geometry.addEventListener('dispose', () => geometries.push(object.geometry));
+      }
+    });
+    expect(geometries).toHaveLength(0);
+    assets.dispose();
+    expect(geometries.length).toBeGreaterThan(0);
+    mockedFetch();
+    const cuv = await loadSceneAssets('garage', 'cuv', new AbortController().signal);
+    expect(cuv.npcVehicles.cuv).toBe(cuv.vehicle);
+    expect(cuv.npcVehicles.sedan).not.toBe(cuv.vehicle);
+    cuv.dispose();
   });
 
   it('loads the garage wheel-stop template hidden under WallsAndCurbs, 1.8 x 0.11 x 0.15 m', async () => {

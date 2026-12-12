@@ -57,6 +57,7 @@ import { createAssetScene, type AssetScene } from './asset-scene';
 import { createWeatherScene, rainCountFor } from './weather-scene';
 import { gripMultiplier, rainStrength, type Conditions } from '../world/weather/conditions';
 import { isCovered } from '../world/weather/covered';
+import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
 import { createWindscreenOverlay, emptyDrops, stepDrops } from './windscreen';
 import { fitDrawingBuffer } from './fit';
@@ -293,7 +294,14 @@ export function createPreview(
         kind: 'sandbox', environmentId: prototype.environmentId,
         worldElements: prototype.worldElements,
       });
-    let actorState: ActorWorldState = createActorWorld(actorPlan.schedule, actorPlan.rules);
+    // Ambient cars slow for corners and rain; lessons keep their timing (no speed scale).
+    let actorState: ActorWorldState = createActorWorld(actorPlan.schedule, actorPlan.rules,
+      mode.kind === 'sandbox'
+        ? {
+          speedScaleAt: (x, z, y) => weatherSpeedScale(
+            prototype.conditions.weather, isCovered(prototype.environmentId, [x, y, z])),
+        }
+        : {});
     let learner = learnerOf(current.telemetry);
     let currentPoses: readonly ActorPose[] = actorPoses(actorState);
     let previousPoses = currentPoses;
@@ -310,8 +318,12 @@ export function createPreview(
       : null;
     const actorsScene = createActorsScene(
       actorPlan.schedule.entries.map((entry) => entry.actor),
-      { sedan: prototype.sceneAssets.vehicle, cuv: prototype.sceneAssets.vehicle },
+      prototype.sceneAssets.npcVehicles,
       prototype.sceneAssets.environment.getObjectByName('PedestrianTemplate') ?? null,
+      {
+        conditions: prototype.conditions,
+        isCovered: (point) => isCovered(prototype.environmentId, point),
+      },
     );
     sceneContent.scene.add(actorsScene.group);
     cleanups.push(() => actorsScene.dispose());

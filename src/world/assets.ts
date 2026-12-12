@@ -537,16 +537,21 @@ export async function loadSceneAssets(
 ): Promise<SceneAssets> {
   let vehicleRoot: Group | null = null;
   let environmentRoot: Group | null = null;
+  let otherVehicleRoot: Group | null = null;
+  const otherVehicle: VehicleId = vehicle === 'sedan' ? 'cuv' : 'sedan';
   try {
     vehicleRoot = await loadAsset('vehicle', vehicle, signal, onProgress);
     environmentRoot = await loadAsset('environment', environment, signal, onProgress);
+    // The NPC cars need the other model too; it loads silently (no progress report).
+    otherVehicleRoot = await loadAsset('vehicle', otherVehicle, signal);
   } catch (error) {
     if (vehicleRoot) disposeTree(vehicleRoot);
     if (environmentRoot) disposeTree(environmentRoot);
+    if (otherVehicleRoot) disposeTree(otherVehicleRoot);
     throw error;
   }
 
-  if (!vehicleRoot || !environmentRoot) {
+  if (!vehicleRoot || !environmentRoot || !otherVehicleRoot) {
     throw new Error('Scene asset loader completed without both selected resources');
   }
   const eye = requiredObject(vehicleRoot, 'DriverEye', 'vehicle');
@@ -577,6 +582,7 @@ export async function loadSceneAssets(
   return {
     environment: environmentRoot,
     vehicle: vehicleRoot,
+    npcVehicles: { [vehicle]: vehicleRoot, [otherVehicle]: otherVehicleRoot } as Record<VehicleId, Group>,
     wheelNodes,
     anchors,
     dispose() {
@@ -584,6 +590,7 @@ export async function loadSceneAssets(
       disposed = true;
       disposeTree(environmentRoot);
       disposeTree(vehicleRoot);
+      disposeTree(otherVehicleRoot!);
     },
   };
 }

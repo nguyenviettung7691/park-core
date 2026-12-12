@@ -75,6 +75,8 @@ export interface VehicleAnchors {
 export interface SceneAssets {
   readonly environment: THREE.Group;
   readonly vehicle: THREE.Group;
+  /** Both car models as NPC templates; the learner's own is the `vehicle` root. */
+  readonly npcVehicles: Readonly<Record<VehicleId, THREE.Group>>;
   readonly wheelNodes: readonly [
     THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D
   ];
