@@ -17,6 +17,7 @@ import {
   stepActors,
   ACCEL_MPS2,
   BLOCKED_WAIT_S,
+  HELD_BY_LEARNER_MAX_S,
   CAR_DECEL_MPS2,
   LESSON_LIFETIME_S,
   NEAR_MISS_REARM_S,
@@ -817,5 +818,174 @@ describe('car motion', () => {
       }
     }
     expect(sawDetourLeft).toBe(true);
+  });
+});
+
+describe('ambient pedestrian yield-or-go', () => {
+  const WALK_PATH: ActorDefinition['path'] = [[0, -15], [0, 15]];
+  const CRUISE = 1.4;
+  const walker = (extra: Partial<ActorDefinition> = {}): ActorDefinition => ({
+    id: 'ped-y', kind: 'pedestrian', halfExtentsM: [0.25, 0.9, 0.2], path: WALK_PATH,
+    cruiseMps: CRUISE, detour: { kind: 'turn-back' },
+    yields: [{ kind: 'along', side: 'right', lateralM: 1 }], ...extra,
+  });
+  const ambientWalker = (extra: Partial<ActorDefinition> = {}): ActorSchedule => ({
+    kind: 'ambient', entries: [{ actor: walker(extra), startS: 0, periodS: 999 }],
+  });
+  /** Axis-aligned learner footprint, heading -z (0) or -x (pi / 2). */
+  const box = (minX: number, maxX: number, minZ: number, maxZ: number, speed: number,
+    headingRad = 0): LearnerState => ({
+    footprint: [[minX, 0, minZ], [maxX, 0, minZ], [maxX, 0, maxZ], [minX, 0, maxZ]],
+    headingRad, signedSpeedMps: speed, gear: speed === 0 ? 'P' : 'D', parkingBrake: speed === 0,
+    indicator: 'off',
+  });
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+  /** A 1 m wide learner driving -z along x = 0 at 6 m/s, front starting at z = 25. */
+  const fastCar = (step: number) => {
+    const front = 25 - 6 * step * DT;
+    return box(-0.5, 0.5, front, front + 4, 6);
+  };
+  const fastScenario = () => {
+    let world = createActorWorld(ambientWalker(), 'realistic');
+    const trace: { pose: ReturnType<typeof actorPoses>[number]; front: number; contact: boolean }[] = [];
+    for (let step = 1; step <= 40 / DT; step += 1) {
+      const input = fastCar(step);
+      const result = stepActors(world, input, DT);
+      world = result.state;
+      trace.push({
+        pose: actorPoses(world)[0], front: input.footprint[0][2], contact: result.contactId !== null,
+      });
+    }
+    return { world, trace };
+  };
+
+  it('walker steps aside for a fast car and walks on after it passes', () => {
+    const { world, trace } = fastScenario();
+    expect(trace.some(({ contact }) => contact)).toBe(false);
+    // Before the learner's front reaches the walker, the walker is a metre to the right (-x).
+    const reached = trace.findIndex(({ pose, front }) =>
+      pose.visible && front <= pose.positionM[2] + 0.2);
+    expect(reached).toBeGreaterThan(0);
+    expect(Math.abs(trace[reached].pose.positionM[0])).toBeGreaterThanOrEqual(0.9);
+    expect(trace[reached].pose.positionM[0]).toBeLessThan(0);
+    expect(world.cursors[0].finished).toBe(true);
+    // It walked on past where it stepped aside.
+    const last = trace.filter(({ pose }) => pose.visible).at(-1)!;
+    expect(last.pose.positionM[2]).toBeCloseTo(15, 1);
+    expect(last.pose.positionM[0]).toBe(0);
+  });
+
+  it('walker goes confidently past a slow distant car', () => {
+    let world = createActorWorld(ambientWalker(), 'realistic');
+    for (let step = 1; step <= 25 / DT && !world.cursors[0].finished; step += 1) {
+      // Crossing the walker's line at z = 0, heading -x at 1 m/s: still 15 m off when the walker
+      // crosses (about 10 s in).
+      const front = 25 - step * DT;
+      world = stepActors(world, box(front, front + 4, -1, 1, 1, Math.PI / 2), DT).state;
+      const [pose] = actorPoses(world);
+      if (!pose.visible) break;
+      expect(pose.positionM[0]).toBe(0);
+      expect(pose.braking).toBe(false);
+    }
+    expect(world.cursors[0].finished).toBe(true);
+  });
+
+  it('walker stopped beside a stopped car walks on', () => {
+    let world = createActorWorld(ambientWalker(), 'realistic');
+    let step = 1;
+    // Drive in until the walker is stepped aside and stopped.
+    for (; step <= 20 / DT; step += 1) {
+      world = stepActors(world, fastCar(step), DT).state;
+      const cursor = world.cursors[0];
+      if (cursor.stepAside && cursor.speedMps === 0) break;
+    }
+    expect(world.cursors[0].stepAside).toBe(true);
+    const [pose] = actorPoses(world);
+    expect(pose.positionM[0]).toBeLessThan(-0.9);
+    // The learner stops level with the walker.
+    const z = pose.positionM[2];
+    const parked = box(-0.5, 0.5, z - 2, z + 2, 0);
+    const before = world.cursors[0].distanceM;
+    world = run(world, parked, Math.round(2 / DT));
+    expect(world.cursors[0].distanceM).toBeGreaterThan(before + 0.5);
+  });
+
+  it('walker blocked by a car parked on its path walks round', () => {
+    let world = createActorWorld(ambientWalker(), 'realistic');
+    // Across x = 0, its near edge 0.2 m to the right: a 1 m step to the right clears it.
+    const parked = box(-0.2, 3, 4, 6, 0);
+    const visible: ReturnType<typeof actorPoses>[number][] = [];
+    let stoppedAtS = -1;
+    let leftAtS = -1;
+    let finishedAtS = -1;
+    for (let step = 1; step <= 60 / DT; step += 1) {
+      const result = stepActors(world, parked, DT);
+      world = result.state;
+      expect(result.contactId).toBeNull();
+      const [pose] = actorPoses(world);
+      if (!pose.visible) { finishedAtS = actorTimeS(world); break; }
+      visible.push(pose);
+      if (stoppedAtS < 0 && world.cursors[0].speedMps === 0) stoppedAtS = actorTimeS(world);
+      if (leftAtS < 0 && Math.abs(pose.positionM[0]) > 1e-9) leftAtS = actorTimeS(world);
+    }
+    expect(stoppedAtS).toBeGreaterThan(0);
+    // The hold counts from below the stopped speed, a few steps before it reaches 0.
+    expect(leftAtS - stoppedAtS).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.1);
+    expect(visible.some((p) => p.positionM[2] > 6)).toBe(true);
+    expect(world.cursors[0].finished).toBe(true);
+    expect(visible.at(-1)!.positionM[2]).toBeCloseTo(15, 1);
+    expect(finishedAtS).toBeLessThanOrEqual(30 / CRUISE + HELD_BY_LEARNER_MAX_S + 3);
+    for (let i = 1; i < visible.length; i += 1) {
+      expect(Math.abs(wrap(visible[i].yawRad - visible[0].yawRad))).toBeLessThan(Math.PI / 2);
+    }
+  });
+
+  it('committed walker speeds up and keeps going', () => {
+    let world = createActorWorld(ambientWalker(), 'realistic');
+    while (actorPoses(world)[0].positionM[2] < -0.5) world = stepActors(world, learner(), DT).state;
+    // A fast learner crossing the walker's line, heading -x: the walker is inside its sweep.
+    const crossing = box(3, 7.4, -1, 1, 5, Math.PI / 2);
+    let peak = 0;
+    for (let step = 0; step < 3 / DT; step += 1) {
+      world = stepActors(world, crossing, DT).state;
+      const [pose] = actorPoses(world);
+      const committed = pose.positionM[2] - 0.2 < 1;
+      if (!committed) break;
+      expect(world.cursors[0].speedMps).toBeGreaterThan(1.3);
+      peak = Math.max(peak, world.cursors[0].speedMps);
+    }
+    expect(peak).toBeGreaterThan(1.4);
+    expect(peak).toBeLessThanOrEqual(1.4 * 1.3 + 1e-9);
+  });
+
+  it('lesson walkers keep the old rule even with yields', () => {
+    const schedule: ActorSchedule = {
+      kind: 'lesson',
+      entries: [{
+        actor: {
+          ...actor('ped-1', [[0, 0], [30, 0]], 2),
+          yields: [{ kind: 'along', side: 'right', lateralM: 1 }],
+        },
+        trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off', side: 'left',
+      }],
+    };
+    let world = createActorWorld(schedule, 'realistic', { forceTriggersAtS: 0 });
+    const blocker = box(4, 5, 0.2, 0.6, 0);
+    let stoppedStep = -1;
+    let switchStep = -1;
+    for (let step = 1; step <= 1800 && activeActorCount(world) === 1; step += 1) {
+      world = stepActors(world, blocker, DT).state;
+      if (stoppedStep < 0 && world.cursors[0].speedMps < 0.05) stoppedStep = step;
+      if (switchStep < 0 && world.cursors[0].detour !== null) switchStep = step;
+    }
+    expect(stoppedStep).toBeGreaterThan(0);
+    expect(Math.abs(switchStep - stoppedStep - BLOCKED_WAIT_S / DT)).toBeLessThanOrEqual(1);
+    expect(world.cursors[0].stepAside).toBe(false);
+  });
+
+  it('determinism: the same ambient scenario gives the same poses', () => {
+    const first = fastScenario().trace.map(({ pose }) => pose);
+    const second = fastScenario().trace.map(({ pose }) => pose);
+    expect(second).toEqual(first);
   });
 });

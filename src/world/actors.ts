@@ -7,6 +7,7 @@ import type {
   Gear,
   GroundPoint,
   Indicator,
+  PedestrianYield,
   StageId,
   Vec3Data,
 } from '../contracts';
@@ -14,6 +15,9 @@ import { profiles } from '../vehicle/profiles';
 import { orientedRectangle, polygonsOverlap } from './footprint';
 import { COMFORT_DECEL_MPS2, cornerSpeedLimit, vertexTurnRad } from './npc-speed';
 import { sameFloor } from './oriented-box';
+import {
+  convexHull, gapDecision, GAP_LOOKAHEAD_M, type GapDecision, type Point,
+} from './pedestrian-gap';
 
 const MOVING_SPEED_MPS = 0.2;
 const FIRST_STOP_DWELL_S = 0.5;
@@ -27,6 +31,12 @@ const OTHER_PATH_MARGIN_M = 3;
 const DETOUR_MIN_TRANSITION_M = 2;
 /** Side-steps never yaw the actor more than this. */
 const DETOUR_MAX_YAW_RAD = Math.PI / 9;
+/** Ambient walkers: a committed walker clears the learner's lane at this multiple of cruise. */
+const COMMITTED_PACE = 1.3;
+/** A step-aside stays at the edge this far before rejoining the route. */
+const STEP_ASIDE_HOLD_M = 4;
+/** A crossing walker held too long walks round to its left (+) by this much. */
+const CROSSING_STEP_ASIDE_M = 1;
 
 export const PEDESTRIAN_STOP_DISTANCE_M = 0.5;
 export const CAR_DECEL_MPS2 = 6;
@@ -110,12 +120,16 @@ interface ActorCursor {
   readonly strideBaseM: number;
   /** True while braking for the learner (not for another actor); lets earlier actors yield to it. */
   readonly learnerHeld: boolean;
+  /** Ambient walkers: `detour` is a step-aside path (stepAsidePath). */
+  readonly stepAside: boolean;
 }
 
 interface PathGeometry {
   readonly points: readonly GroundPoint[];
   readonly cumulativeM: readonly number[];
   readonly lengthM: number;
+  /** Step-aside paths: the stretch [fromM, toM] walked at the edge, and its lateral offset. */
+  readonly aside?: { readonly fromM: number; readonly toM: number; readonly lateralM: number };
 }
 
 export interface ActorWorldState {
@@ -180,6 +194,7 @@ const idleCursor: ActorCursor = {
   detour: null,
   strideBaseM: 0,
   learnerHeld: false,
+  stepAside: false,
 };
 
 /**
@@ -211,7 +226,8 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
     detour: null,
     strideBaseM: 0,
     learnerHeld: false,
-    };
+    stepAside: false,
+  };
 }
 
 /**
@@ -784,6 +800,81 @@ function offsetPath(path: PathGeometry, distanceM: number, lateralM: number): Pa
   return buildPath(points);
 }
 
+/**
+ * A step to the edge and back: shifts lateralM (left of travel is +) over offsetPath's transition,
+ * stays offset for holdM, shifts back over the same length, then follows the path to its end.
+ */
+function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
+  holdM: number): PathGeometry {
+  const shifted = (at: number): GroundPoint => {
+    const p = pointAlong(path, at);
+    return [p.x - Math.cos(p.yawRad) * lateralM, p.z + Math.sin(p.yawRad) * lateralM];
+  };
+  const transitionM = Math.max(DETOUR_MIN_TRANSITION_M,
+    Math.abs(lateralM) / Math.tan(DETOUR_MAX_YAW_RAD));
+  const outM = Math.min(distanceM + transitionM, path.lengthM);
+  const holdEndM = Math.min(outM + holdM, path.lengthM);
+  const backM = Math.min(holdEndM + transitionM, path.lengthM);
+  const here = pointAlong(path, distanceM);
+  const points: GroundPoint[] = [[here.x, here.z], shifted(outM)];
+  for (let i = 1; i < path.points.length - 1; i += 1) {
+    const atM = path.cumulativeM[i];
+    if (atM > outM + 1e-9 && atM < holdEndM - 1e-9) points.push(shifted(atM));
+  }
+  if (holdEndM > outM + 1e-9) points.push(shifted(holdEndM));
+  const holdEnd = points.length - 1;
+  if (backM > holdEndM + 1e-9) {
+    const back = pointAlong(path, backM);
+    points.push([back.x, back.z]);
+  }
+  for (let i = 0; i < path.points.length; i += 1) {
+    if (path.cumulativeM[i] > backM + 1e-9) points.push(path.points[i]);
+  }
+  const built = buildPath(points);
+  return {
+    ...built,
+    aside: { fromM: built.cumulativeM[1], toM: built.cumulativeM[holdEnd], lateralM },
+  };
+}
+
+/** Plan corners of the actor's box at distanceM. */
+function planBox(definition: ActorDefinition, path: PathGeometry, distanceM: number): Point[] {
+  writeBox(boxScratch, 0, definition, path, distanceM, 0);
+  return [0, 2, 4, 6].map((k) => [boxScratch[k], boxScratch[k + 1]] as const);
+}
+
+const toVec3 = ([x, z]: Point): Vec3Data => [x, 0, z];
+
+/** gapDecision for a walker at distanceM: its box and the hull of its next GAP_LOOKAHEAD_M. */
+function walkerGap(definition: ActorDefinition, path: PathGeometry, distanceM: number,
+  learner: LearnerState): GapDecision {
+  const own = planBox(definition, path, distanceM);
+  const endM = Math.min(distanceM + GAP_LOOKAHEAD_M, path.lengthM);
+  const points = [...own, ...planBox(definition, path, endM)];
+  for (let i = 1; i < path.points.length - 1; i += 1) {
+    const atM = path.cumulativeM[i];
+    if (atM > distanceM && atM < endM) points.push(...planBox(definition, path, atM));
+  }
+  return gapDecision(own.map(toVec3), convexHull(points).map(toVec3), definition.floorY ?? 0,
+    learner);
+}
+
+/**
+ * Signed step-aside offset (left of travel +) for where a walker is, or null on a crossing.
+ * A stepped-aside walker keeps its side; on any other detour it treats the ground as a crossing.
+ */
+function stepAsideLateral(yields: readonly PedestrianYield[], scheduled: PathGeometry,
+  cursor: ActorCursor): number | null {
+  if (cursor.stepAside && cursor.detour?.aside !== undefined) return cursor.detour.aside.lateralM;
+  if (cursor.detour !== null) return null;
+  let segment = 0;
+  while (segment < scheduled.points.length - 2
+    && cursor.distanceM > scheduled.cumulativeM[segment + 1]) segment += 1;
+  const rule = yields[Math.min(segment, yields.length - 1)];
+  if (rule === undefined || rule.kind === 'crossing') return null;
+  return rule.side === 'left' ? rule.lateralM : -rule.lateralM;
+}
+
 interface ActorAdvance {
   readonly cursor: ActorCursor;
   readonly nearMiss: boolean;
@@ -793,21 +884,46 @@ interface ActorAdvance {
 function advanceActor(
   state: ActorWorldState,
   index: number,
-  cursor: ActorCursor,
+  stepStart: ActorCursor,
   learner: LearnerState,
   timeS: number,
   dtS: number,
   frames: readonly (ActorFrame | undefined)[],
 ): ActorAdvance {
   const definition = definitionOf(state.schedule, index);
-  const path = pathOf(state, index, cursor);
+  let cursor = stepStart;
+  let path = pathOf(state, index, cursor);
   const learnerSpeed = Math.abs(learner.signedSpeedMps);
   const decel = decelOf(definition);
 
+  // Ambient walkers with yields: Rule 1's learner check is the yield-or-go gap decision.
+  const yields = state.schedule.kind === 'ambient' && definition.kind === 'pedestrian'
+    ? definition.yields : undefined;
+  const decision = yields === undefined ? null
+    : walkerGap(definition, path, cursor.distanceM, learner);
+  if (yields !== undefined && decision === 'yield' && !cursor.stepAside) {
+    const lateralM = stepAsideLateral(yields, state.paths[index], cursor);
+    if (lateralM !== null) {
+      // Along a lane: step to the edge now and stop there.
+      const detour = stepAsidePath(path, cursor.distanceM, lateralM, STEP_ASIDE_HOLD_M);
+      cursor = {
+        ...cursor, distanceM: 0, blockedS: 0, detour, stepAside: true,
+        strideBaseM: cursor.strideBaseM + cursor.distanceM,
+      };
+      path = detour;
+    }
+  }
+  // A stepped-aside walker yielding is still walking out to (or waiting at) the edge.
+  const yieldingAside = decision === 'yield' && cursor.stepAside && path.aside !== undefined
+    && cursor.distanceM <= path.aside.toM;
+  const approachingEdge = yieldingAside && cursor.distanceM < path.aside!.fromM;
+
   // Rule 1: corridor ahead.
   const aheadM = aheadOf(definition, cursor);
-  const learnerAhead = learnerOnFloorOf(definition) && corridorBlocked(definition, path,
-    cursor.distanceM, aheadM, learnerScratch.points, 0, learnerScratch.count, learnerScratch.bounds);
+  const learnerAhead = decision !== null
+    ? decision === 'yield' || decision === 'blocked'
+    : learnerOnFloorOf(definition) && corridorBlocked(definition, path, cursor.distanceM, aheadM,
+      learnerScratch.points, 0, learnerScratch.count, learnerScratch.bounds);
   // Rule 1b: other actors in the corridor (never near misses or contacts). Deadlock-free:
   // - another actor's CURRENT box is always yielded to, whatever the schedule order;
   // - its projected boxes (next OTHER_HORIZON_S) only when it is an earlier schedule entry or is
@@ -838,11 +954,12 @@ function advanceActor(
     }
     return true;
   };
-  const actorAhead = !learnerAhead && frames.some(yieldsTo);
+  // A yield-or-go walker still yields to other actors while it waits for the learner.
+  const actorAhead = (decision !== null || !learnerAhead) && frames.some(yieldsTo);
   const giveWay = !learnerAhead && !actorAhead
     && giveWayHeld(state, index, cursor, definition, path);
   const braking = learnerAhead;
-  const slowing = learnerAhead || actorAhead || giveWay;
+  const slowing = (learnerAhead && !approachingEdge) || actorAhead || giveWay;
   // Rule 3: near miss on entering the corridor while the learner is moving.
   // Latched per encounter; re-armed only after the corridor has been clear for NEAR_MISS_REARM_S.
   const nearMiss = braking && !cursor.encounterLatched && learnerSpeed > MOVING_SPEED_MPS;
@@ -851,7 +968,12 @@ function advanceActor(
     || (cursor.encounterLatched && clearS < NEAR_MISS_REARM_S - TIME_EPSILON_S);
   // Rule 1/1b and give-way brake hard; otherwise ease towards the target speed (above it only
   // for an ambient car capped by a corner or the weather, which slows at the comfort rate).
-  const targetMps = slowing ? 0 : targetSpeed(state, definition, path, cursor.distanceM);
+  // A walker walking out to the edge brakes to stop there; a committed walker hurries across.
+  const targetMps = slowing ? 0
+    : approachingEdge ? Math.min(definition.cruiseMps,
+      Math.sqrt(2 * decel * (path.aside!.fromM - cursor.distanceM)))
+      : decision === 'committed' ? definition.cruiseMps * COMMITTED_PACE
+        : targetSpeed(state, definition, path, cursor.distanceM);
   let speedMps = slowing
     ? Math.max(0, cursor.speedMps - decel * dtS)
     : cursor.speedMps > targetMps
@@ -895,7 +1017,9 @@ function advanceActor(
   // whatever the learner does (a creeping or rocking learner cannot hold an actor for ever).
   const stopped = speedMps < STOPPED_SPEED_MPS;
   const learnerHolds = learnerAhead || coachHeld;
-  const blockedS = stopped && (learnerHolds || actorAhead || giveWay)
+  // Waiting at the edge of a step-aside is out of the lane, so it is not a hold (it pauses).
+  const heldInLane = learnerHolds && !yieldingAside;
+  const blockedS = stopped && (heldInLane || actorAhead || giveWay)
     ? cursor.blockedS + dtS
     : learnerHolds ? cursor.blockedS : 0;
   const moved: ActorCursor = {
@@ -906,10 +1030,26 @@ function advanceActor(
     encounterLatched, clearS, blockedS, learnerHeld: learnerAhead,
   };
   // A give-way hold is not cut short at BLOCKED_WAIT_S: it waits for a whole car to cross a pinch.
+  // Yield-or-go walkers wait out the learner for HELD_BY_LEARNER_MAX_S, not BLOCKED_WAIT_S.
   const waited = !giveWay && blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
-    && (learnerSpeed < MOVING_SPEED_MPS || actorAhead);
+    && (actorAhead || (decision === null && learnerSpeed < MOVING_SPEED_MPS));
   const timedOut = blockedS >= (giveWay ? GIVE_WAY_MAX_S : HELD_BY_LEARNER_MAX_S) - TIME_EPSILON_S;
   if (!finished && (waited || timedOut)) {
+    if (yields !== undefined && !waited) {
+      // Held by the learner too long: walk round it to the segment's side (crossings to the
+      // left). Never turn back, and a stepped-aside walker is never finished by the learner.
+      const lateralM = stepAsideLateral(yields, state.paths[index], cursor)
+        ?? CROSSING_STEP_ASIDE_M;
+      return {
+        cursor: {
+          ...moved, distanceM: 0, speedMps: 0, blockedS: 0, stepAside: true,
+          detour: stepAsidePath(path, distanceM, lateralM, STEP_ASIDE_HOLD_M),
+          strideBaseM: cursor.strideBaseM + distanceM,
+        },
+        nearMiss,
+        contact,
+      };
+    }
     if (cursor.detour !== null) {
       return { cursor: { ...moved, finished: true }, nearMiss, contact };
     }
@@ -918,7 +1058,7 @@ function advanceActor(
       : offsetPath(path, distanceM, definition.detour.lateralM);
     return {
       cursor: {
-        ...moved, distanceM: 0, speedMps: 0, blockedS: 0, detour,
+        ...moved, distanceM: 0, speedMps: 0, blockedS: 0, detour, stepAside: false,
         strideBaseM: cursor.strideBaseM + distanceM,
       },
       nearMiss,

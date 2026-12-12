@@ -10,14 +10,14 @@ export const LEARNER_SLOW_MPS = 0.5;
 
 export type GapDecision = 'go' | 'yield' | 'committed' | 'blocked';
 
-type Point = readonly [number, number];
+export type Point = readonly [number, number];
 
 function cross(o: Point, a: Point, b: Point): number {
   return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 }
 
 /** Monotone-chain convex hull of plan points, counter-clockwise. */
-function convexHull(points: readonly Point[]): Point[] {
+export function convexHull(points: readonly Point[]): Point[] {
   const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const build = (input: readonly Point[]): Point[] => {
     const chain: Point[] = [];
