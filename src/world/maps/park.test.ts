@@ -252,13 +252,21 @@ describe('park ambient actors', () => {
     for (const { z } of routeSamples(actor.path, 0.25)) expect(z).toBe(-parkRoad.laneZ);
   });
 
-  it('walks one pedestrian along the footpath across the road, entering at a map edge', () => {
-    expect(pedestrians).toHaveLength(1);
-    const { actor } = pedestrians[0]!;
-    expect(new Set(actor.path.map(([x]) => x))).toEqual(new Set([parkFootpath.x]));
-    expect(Math.abs(actor.path[0]![1])).toBeGreaterThanOrEqual(dimZ / 2 - 1);
-    expect(Math.sign(actor.path[0]![1])).toBe(-Math.sign(actor.path.at(-1)![1]));
-    expect(Math.abs(actor.path.at(-1)![1])).toBeGreaterThanOrEqual(dimZ / 2 - 1);
+  it('walks 3-5 pedestrians along the footpath across the road, entering at a map edge', () => {
+    expect(pedestrians.length).toBeGreaterThanOrEqual(3);
+    expect(pedestrians.length).toBeLessThanOrEqual(5);
+    for (const { actor } of pedestrians) {
+      // One straight line, the whole box on the footpath.
+      expect(new Set(actor.path.map(([x]) => x)).size, actor.id).toBe(1);
+      expect(Math.abs(actor.path[0]![0] - parkFootpath.x) + actor.halfExtentsM[0], actor.id)
+        .toBeLessThanOrEqual(parkFootpath.halfWidthM);
+      expect(Math.abs(actor.path[0]![1]), actor.id).toBeGreaterThanOrEqual(dimZ / 2 - 1);
+      expect(Math.sign(actor.path[0]![1]), actor.id).toBe(-Math.sign(actor.path.at(-1)![1]));
+      expect(Math.abs(actor.path.at(-1)![1]), actor.id).toBeGreaterThanOrEqual(dimZ / 2 - 1);
+    }
+    // Some walk each way.
+    expect(new Set(pedestrians.map(({ actor }) => Math.sign(actor.path[0]![1]))))
+      .toEqual(new Set([-1, 1]));
   });
 
   it('keeps every path point on the ground and no pedestrian point inside a solid', () => {

@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorDefinition } from '../contracts';
 import type { ActorPose } from '../world/actors';
@@ -13,7 +13,8 @@ const definitions: ActorDefinition[] = [
 function pose(id: string, patch: Partial<ActorPose> = {}): ActorPose {
   const car = id.startsWith('car');
   return { id, kind: car ? 'car' : 'pedestrian', visible: true,
-    positionM: [0, car ? 0.7 : 0.85, 0], yawRad: 0, braking: false, strideM: 0, ...patch };
+    positionM: [0, car ? 0.7 : 0.85, 0], yawRad: 0, braking: false, strideM: 0,
+    steerRad: 0, indicator: 'off', ...patch };
 }
 
 function build() {
@@ -21,7 +22,27 @@ function build() {
   const lamp = new Object3D();
   lamp.name = 'BrakeLampsLit';
   template.getObjectByName('Exterior')!.add(lamp);
-  return createActorsScene(definitions, template, null);
+  return createActorsScene(definitions, templates(template), null);
+}
+
+function templates(template: Object3D = vehicleTemplate()) {
+  return { sedan: template, cuv: template };
+}
+
+/** World bounds of the car's meshes, leaving out lit lamp panels. */
+function bodyBounds(root: Object3D): Box3 {
+  root.updateMatrixWorld(true);
+  const bounds = new Box3();
+  const visit = (node: Object3D) => {
+    if (node.name.endsWith('Lit')) return;
+    if (node instanceof Mesh) {
+      node.geometry.computeBoundingBox();
+      bounds.union(node.geometry.boundingBox!.clone().applyMatrix4(node.matrixWorld));
+    }
+    for (const child of node.children) visit(child);
+  };
+  visit(root);
+  return bounds;
 }
 
 describe('actors scene', () => {
@@ -41,8 +62,8 @@ describe('actors scene', () => {
     const template = createPlaceholderPedestrian();
     template.name = 'PedestrianTemplate';
     template.visible = false; // assets.ts hides the template in the environment
-    const scene = createActorsScene([definitions[0]], vehicleTemplate(), template);
-    scene.update([pose('ped-1')], [pose('ped-1')], 1);
+    const scene = createActorsScene([definitions[0]], templates(), template);
+    scene.update([pose('ped-1')], [pose('ped-1')], 1, 0);
     const clone = scene.group.children[0].children[0];
     expect(clone.name).toBe('PedestrianTemplate');
     expect(clone.visible).toBe(true);
@@ -53,7 +74,7 @@ describe('actors scene', () => {
     const scene = build();
     expect(scene.group.name).toBe('lesson-actors');
     const poses = [pose('ped-1', { visible: false }), pose('car-1')];
-    scene.update(poses, poses, 1);
+    scene.update(poses, poses, 1, 0);
     expect(scene.group.children.map((c) => c.visible)).toEqual([false, true]);
   });
 
@@ -61,7 +82,7 @@ describe('actors scene', () => {
     const scene = build();
     const prev = [pose('ped-1', { positionM: [0, 0.85, 0], yawRad: 3.0 }), pose('car-1')];
     const cur = [pose('ped-1', { positionM: [2, 0.85, 4], yawRad: -3.0 }), pose('car-1')];
-    scene.update(prev, cur, 0.5);
+    scene.update(prev, cur, 0.5, 0);
     const g = scene.group.children[0]!;
     expect(g.position.x).toBeCloseTo(1);
     expect(g.position.z).toBeCloseTo(2);
@@ -73,7 +94,7 @@ describe('actors scene', () => {
     const scene = build();
     const prev = [pose('ped-1', { positionM: [0, 0.85, 0], visible: false }), pose('car-1')];
     const cur = [pose('ped-1', { positionM: [10, 0.85, 8], visible: true }), pose('car-1')];
-    scene.update(prev, cur, 0.5);
+    scene.update(prev, cur, 0.5, 0);
     const g = scene.group.children[0]!;
     expect(g.visible).toBe(true);
     expect(g.position.x).toBeCloseTo(10);
@@ -84,10 +105,10 @@ describe('actors scene', () => {
     const scene = build();
     const lamp = scene.group.getObjectByName('BrakeLampsLit')!;
     const calm = [pose('ped-1'), pose('car-1')];
-    scene.update(calm, calm, 1);
+    scene.update(calm, calm, 1, 0);
     expect(lamp.visible).toBe(false);
     const braking = [pose('ped-1'), pose('car-1', { braking: true })];
-    scene.update(braking, braking, 1);
+    scene.update(braking, braking, 1, 0);
     expect(lamp.visible).toBe(true);
   });
 
@@ -96,13 +117,13 @@ describe('actors scene', () => {
     const leg = scene.group.getObjectByName('PedestrianLegL')!;
     const a = [pose('ped-1', { strideM: 0 }), pose('car-1')];
     const b = [pose('ped-1', { strideM: 0.175 }), pose('car-1')];
-    scene.update(a, b, 1);
+    scene.update(a, b, 1, 0);
     expect(leg.rotation.x).toBeCloseTo(0.5 * Math.sin(Math.PI * 0.175 / 0.7));
     const moving = leg.rotation.x;
-    scene.update(b, b, 1);
+    scene.update(b, b, 1, 0);
     expect(leg.rotation.x).toBe(0);
     expect(moving).not.toBe(0);
-    scene.update(b, b, 1);
+    scene.update(b, b, 1, 0);
     expect(leg.rotation.x).toBe(0);
   });
 
@@ -123,11 +144,48 @@ describe('actors scene', () => {
     const mesh = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
     mesh.name = 'PedestrianBody';
     tpl.add(mesh);
-    const scene = createActorsScene(definitions, vehicleTemplate(), tpl);
+    const scene = createActorsScene(definitions, templates(), tpl);
     const clone = scene.group.getObjectByName('PedestrianBody') as Mesh;
     expect(clone.geometry).not.toBe(mesh.geometry);
     const spy = vi.spyOn(mesh.geometry, 'dispose');
     scene.dispose();
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('gives a CUV definition a CUV-length car', () => {
+    const cuv = { ...definitions[1], id: 'car-2', model: 'cuv' } as ActorDefinition;
+    const scene = createActorsScene([definitions[1], cuv], templates(), null);
+    const poses = [pose('car-1'), pose('car-2')];
+    scene.update(poses, poses, 1, 0);
+    const [sedan, crossover] = scene.group.children;
+    expect(bodyBounds(sedan!).getSize(new Vector3()).z).toBeCloseTo(4.6, 6);
+    expect(bodyBounds(crossover!).getSize(new Vector3()).z).toBeCloseTo(4.35, 6);
+  });
+
+  it('lights headlamps from the conditions and leaves them off without lighting', () => {
+    const night = createActorsScene([definitions[1]], templates(), null, {
+      conditions: { timeOfDay: 'night', weather: 'clear' }, isCovered: () => false });
+    const noon = createActorsScene([definitions[1]], templates(), null, {
+      conditions: { timeOfDay: 'noon', weather: 'clear' }, isCovered: () => false });
+    const unlit = createActorsScene([definitions[1]], templates(), null);
+    const covered = createActorsScene([definitions[1]], templates(), null, {
+      conditions: { timeOfDay: 'noon', weather: 'clear' }, isCovered: () => true });
+    const poses = [pose('car-1')];
+    for (const scene of [night, noon, unlit, covered]) scene.update(poses, poses, 1, 0);
+    const lit = (scene: typeof night) => scene.group.getObjectByName('HeadlampsLit')!.visible;
+    expect(lit(night)).toBe(true);
+    expect(lit(noon)).toBe(false);
+    expect(lit(unlit)).toBe(false);
+    expect(lit(covered)).toBe(true);
+  });
+
+  it('rolls and steers car wheels from the pose', () => {
+    const scene = build();
+    const a = [pose('ped-1'), pose('car-1', { strideM: 0 })];
+    const b = [pose('ped-1'), pose('car-1', { strideM: 0.31 * Math.PI, steerRad: 0.2 })];
+    scene.update(a, b, 0.5, 0);
+    const front = scene.group.getObjectByName('WheelFL')!;
+    expect(front.rotation.x).toBeCloseTo(-Math.PI / 2, 6);
+    expect(front.parent!.rotation.y).toBeCloseTo(0.1, 6);
   });
 });

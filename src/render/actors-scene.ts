@@ -1,13 +1,15 @@
 import {
   BoxGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry, type Material, type Object3D,
 } from 'three';
-import type { ActorDefinition } from '../contracts';
+import type { ActorDefinition, Vec3Data, VehicleId } from '../contracts';
 import type { ActorPose } from '../world/actors';
-import { createParkedVehicle } from './parked-vehicle';
+import { npcHeadlightsOn, type Conditions } from '../world/weather/conditions';
+import { createNpcCar, type NpcCar } from './npc-car';
 
 export interface ActorsScene {
   readonly group: Group;
-  update(previous: readonly ActorPose[], current: readonly ActorPose[], alpha: number): void;
+  update(previous: readonly ActorPose[], current: readonly ActorPose[], alpha: number,
+    timeS: number): void;
   dispose(): void;
 }
 
@@ -66,7 +68,7 @@ interface ActorVisual {
   readonly wrapper: Group;
   readonly halfHeightM: number;
   readonly kind: ActorDefinition['kind'];
-  readonly lamps: Object3D | undefined;
+  readonly car: NpcCar | undefined;
   readonly legL: Object3D | undefined;
   readonly legR: Object3D | undefined;
   readonly armL: Object3D | undefined;
@@ -75,8 +77,9 @@ interface ActorVisual {
 
 export function createActorsScene(
   definitions: readonly ActorDefinition[],
-  vehicleTemplate: Object3D,
+  vehicleTemplates: Readonly<Record<VehicleId, Object3D>>,
   pedestrianTemplate: Object3D | null,
+  lighting?: { readonly conditions: Conditions; isCovered(point: Vec3Data): boolean },
 ): ActorsScene {
   const group = new Group();
   group.name = 'lesson-actors';
@@ -87,9 +90,11 @@ export function createActorsScene(
     wrapper.visible = false;
     const [, halfHeight] = definition.halfExtentsM;
     let body: Object3D;
+    let car: NpcCar | undefined;
     if (definition.kind === 'car') {
-      body = createParkedVehicle(vehicleTemplate, { id: definition.id, kind: 'obstacle',
-        centerM: [0, halfHeight, 0], halfExtentsM: definition.halfExtentsM, yawRad: 0 });
+      const model = definition.model ?? 'sedan';
+      car = createNpcCar(vehicleTemplates[model], model);
+      body = car.root;
     } else {
       if (pedestrianTemplate) {
         body = cloneOwned(pedestrianTemplate);
@@ -102,7 +107,7 @@ export function createActorsScene(
     group.add(wrapper);
     visuals.set(definition.id, {
       wrapper, halfHeightM: halfHeight, kind: definition.kind,
-      lamps: body.getObjectByName('BrakeLampsLit') ?? undefined,
+      car,
       legL: body.getObjectByName('PedestrianLegL') ?? undefined,
       legR: body.getObjectByName('PedestrianLegR') ?? undefined,
       armL: body.getObjectByName('PedestrianArmL') ?? undefined,
@@ -113,7 +118,7 @@ export function createActorsScene(
   let disposed = false;
   return {
     group,
-    update(previous, current, alpha) {
+    update(previous, current, alpha, timeS) {
       if (disposed) return;
       const before = new Map(previous.map((pose) => [pose.id, pose]));
       for (const pose of current) {
@@ -129,7 +134,16 @@ export function createActorsScene(
           from.positionM[1] + (pose.positionM[1] - from.positionM[1]) * alpha - visual.halfHeightM,
           from.positionM[2] + (pose.positionM[2] - from.positionM[2]) * alpha);
         wrapper.rotation.y = shortestYaw(from.yawRad, pose.yawRad, alpha);
-        if (visual.lamps) visual.lamps.visible = pose.braking;
+        if (visual.car) {
+          const headlights = lighting
+            ? npcHeadlightsOn(lighting.conditions, lighting.isCovered(pose.positionM)) : false;
+          visual.car.update({
+            strideM: from.strideM + (pose.strideM - from.strideM) * alpha,
+            steerRad: from.steerRad + (pose.steerRad - from.steerRad) * alpha,
+            braking: pose.braking,
+            indicator: pose.indicator,
+          }, headlights, timeS);
+        }
         if (visual.kind === 'pedestrian') {
           const moving = pose.strideM !== from.strideM;
           const stride = from.strideM + (pose.strideM - from.strideM) * alpha;

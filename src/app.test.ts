@@ -901,7 +901,7 @@ it('loads the selected vehicle and Garage before creating a preview and releases
   await f.flush();
 
   expect(loadSceneAssets).toHaveBeenCalledWith(
-    'garage', 'sedan', expect.any(AbortSignal), expect.any(Function),
+    'garage', 'sedan', expect.any(AbortSignal), expect.any(Function), { npcModels: ['sedan'] },
   );
   expect(f.prototypes[0]).toMatchObject({ environmentId: 'garage', vehicleId: 'sedan' });
   expect((f.prototypes[0] as { sceneAssets: SceneAssets }).sceneAssets).toBe(assets);
@@ -927,13 +927,14 @@ it('free drive loads the chosen map, saves it, and lessons keep their own map', 
   expect(f.root.querySelector<HTMLSelectElement>('#free-drive-map')?.value).toBe('park');
   f.click('Lái tự do');
   await f.flush();
-  expect(loadSceneAssets).toHaveBeenLastCalledWith('park', 'sedan', expect.any(AbortSignal), expect.any(Function));
+  expect(loadSceneAssets).toHaveBeenLastCalledWith('park', 'sedan', expect.any(AbortSignal), expect.any(Function),
+    { npcModels: ['sedan'] });
   f.leaveRunning();
   f.root.querySelector<HTMLButtonElement>('[data-stage-id="3"]')?.click();
   f.root.querySelector<HTMLButtonElement>('#start-stage')?.click();
   await f.flush();
   expect(loadSceneAssets).toHaveBeenLastCalledWith(
-    'roadside', 'sedan', expect.any(AbortSignal), expect.any(Function),
+    'roadside', 'sedan', expect.any(AbortSignal), expect.any(Function), { npcModels: ['sedan'] },
   );
   f.leaveRunning();
   const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
@@ -961,7 +962,9 @@ it('free drive loads the multi-storey car park and remembers it', async () => {
   );
   f.click('Lái tự do');
   await f.flush();
-  expect(loadSceneAssets).toHaveBeenLastCalledWith('carpark', 'sedan', expect.any(AbortSignal), expect.any(Function));
+  // No NPC cars in the car park: the other car model is not needed.
+  expect(loadSceneAssets).toHaveBeenLastCalledWith('carpark', 'sedan', expect.any(AbortSignal), expect.any(Function),
+    { npcModels: [] });
   f.leaveRunning();
   app.dispose();
 });
@@ -1035,6 +1038,40 @@ it('shows a retryable localized error for a typed vehicle asset failure', async 
   await f.openPreview();
 
   expect(f.root.textContent).toContain('Không thể tải mẫu xe đã chọn');
+  expect([...f.root.querySelectorAll('#screen-layer button:not(.popup-close)')].map((node) => node.textContent))
+    .toEqual(['Thử lại', 'Quay lại menu']);
+  app.dispose();
+});
+
+it('asks for both car models on the two-way road, and the other one only with cars on', async () => {
+  const f = fixture();
+  const persistence = appPersistence({
+    progress: JSON.stringify({ version: 1, completedStages: [], lastVehicle: 'cuv' }),
+  });
+  const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
+    _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
+  const app = f.app({ loadSceneAssets, createPersistence: () => persistence.store });
+  const picker = f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  picker.value = 'two-way';
+  picker.dispatchEvent(new Event('change'));
+  f.click('Lái tự do');
+  await f.flush();
+  expect(loadSceneAssets).toHaveBeenLastCalledWith('two-way', 'cuv', expect.any(AbortSignal), expect.any(Function),
+    { npcModels: ['sedan', 'cuv'] });
+  f.leaveRunning();
+  app.dispose();
+});
+
+it('shows its own retryable error when an NPC car model fails, not the chosen car\'s', async () => {
+  const f = fixture();
+  const app = f.app({
+    loadSceneAssets: async () => { throw new AssetLoadError('npc-vehicle', 'network'); },
+  });
+
+  await f.openPreview();
+
+  expect(f.root.textContent).toContain('Không thể tải mẫu xe lưu thông');
+  expect(f.root.textContent).not.toContain('Không thể tải mẫu xe đã chọn');
   expect([...f.root.querySelectorAll('#screen-layer button:not(.popup-close)')].map((node) => node.textContent))
     .toEqual(['Thử lại', 'Quay lại menu']);
   app.dispose();
