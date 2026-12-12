@@ -34,3 +34,21 @@ test('night heavy rain on the roadside: L and K light the HUD headlight and wipe
   await expect(page.locator('#free-drive-weather')).toHaveValue('heavy-rain');
   expect(errors).toEqual([]);
 });
+
+test('alley with every world element switched off still starts a drive', { tag: '@smoke' }, async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await page.locator('#free-drive-map').selectOption('alley');
+  for (const id of ['world-pedestrians', 'world-cars', 'world-obstacles']) {
+    await page.locator(`label[for="${id}"]`).click();
+    await expect(page.locator(`#${id}`)).not.toBeChecked();
+  }
+  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await expect(page.locator('#simulation')).toBeFocused();
+  await expect(page.locator('#telemetry')).toBeVisible();
+  expect(errors).toEqual([]);
+});

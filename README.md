@@ -62,6 +62,14 @@ Vietnamese.
   ![Car park upper ramp from level 1 to the roof in heavy rain: open sky, rain falling on the ramp](docs/images/weather/carpark-ramp-heavy-rain.png)
 
   ![Garage at night: indoor light, unchanged by the weather](docs/images/weather/garage-night.png)
+- **World elements:** Free drive also has a *Thế giới* group of switches on the main
+  menu, *Người đi bộ* (pedestrians), *Xe đang chạy* (moving cars) and *Vật cản*
+  (obstacles such as parked cars, bikes and rocks). They are remembered with your
+  progress and applied when the drive starts; lessons are unaffected and always keep
+  their authored actors and obstacles. The obstacle switch is disabled on the garage
+  and roadside, which have none.
+
+  ![Free-drive menu with the Thế giới switches, cars switched off on the alley map](docs/images/test-drive-world/menu-world-elements.png)
 - **Vehicle physics:** Tyres meet 0.11 m roadside curbs and 0.11 m garage wheel
   stops through tyre-edge contact; touching a curb is a lesson warning and
   climbing one fails. Telemetry-driven exterior brake, reverse and indicator lamps

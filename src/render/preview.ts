@@ -41,6 +41,7 @@ import {
 } from '../world/actors';
 import { scheduleForMode } from '../world/actor-schedules';
 import { mapLayouts } from '../world/maps/index';
+import { filterProps, type WorldElements } from '../world/world-elements';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { createViews, type ViewSystem } from '../views/cameras';
 import { headEyeLocal, ZERO_SEAT, type SeatOffset } from '../views/head-pose';
@@ -90,6 +91,8 @@ export interface PrototypeOptions {
   readonly settings: SettingsSaveV1;
   /** Time of day and weather; lessons pass LESSON_CONDITIONS. */
   readonly conditions: Conditions;
+  /** Free-drive world switches; lessons ignore them. */
+  readonly worldElements: WorldElements;
 }
 export interface PreviewFrameSample {
   readonly completedAtMs: number;
@@ -263,7 +266,7 @@ export function createPreview(
     const world = deps.createWorld();
     const boxes = mode.kind === 'lesson'
       ? collidersForScenario(mode.scenario)
-      : collidersForEnvironment(prototype.environmentId);
+      : collidersForEnvironment(prototype.environmentId, prototype.worldElements);
     const colliderCleanup = addColliderBoxes(world, boxes);
     cleanups.push(colliderCleanup);
     const profile = profiles[prototype.vehicleId];
@@ -286,7 +289,10 @@ export function createPreview(
     });
     const actorPlan = scheduleForMode(mode.kind === 'lesson'
       ? { kind: 'lesson', scenario: mode.scenario }
-      : { kind: 'sandbox', environmentId: prototype.environmentId });
+      : {
+        kind: 'sandbox', environmentId: prototype.environmentId,
+        worldElements: prototype.worldElements,
+      });
     let actorState: ActorWorldState = createActorWorld(actorPlan.schedule, actorPlan.rules);
     let learner = learnerOf(current.telemetry);
     let currentPoses: readonly ActorPose[] = actorPoses(actorState);
@@ -309,7 +315,9 @@ export function createPreview(
     );
     sceneContent.scene.add(actorsScene.group);
     cleanups.push(() => actorsScene.dispose());
-    const propsScene = createPropsScene(mapLayouts[prototype.environmentId]?.props ?? [],
+    const propsScene = createPropsScene(mode.kind === 'lesson'
+      ? mapLayouts[prototype.environmentId]?.props ?? []
+      : filterProps(mapLayouts[prototype.environmentId]?.props ?? [], prototype.worldElements),
       prototype.sceneAssets.environment, prototype.sceneAssets.vehicle);
     sceneContent.scene.add(propsScene.group);
     cleanups.push(() => propsScene.dispose());

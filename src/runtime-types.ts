@@ -6,6 +6,7 @@ import type { SavedSeatPosition } from './views/seat-position';
 import type { HeadClearance } from './views/head-pose';
 import type { QuickSetting } from './ui/quick-settings';
 import type { Conditions } from './world/weather/conditions';
+import type { WorldElements } from './world/world-elements';
 import type {
   AppState,
   AttemptSummary,
@@ -169,6 +170,7 @@ export interface ScreenContext {
   readonly selectedFreeDriveMap: EnvironmentId;
   /** Time of day and weather for free drive, from the main-menu selects. */
   readonly selectedConditions: Conditions;
+  readonly selectedWorldElements: WorldElements;
   readonly unlockedStageIds: readonly StageId[];
   readonly recordStatus: Readonly<Record<PersistenceRecord, RecordStatus>>;
   readonly resetRequested: PersistenceRecord | null;
@@ -215,6 +217,7 @@ export type ScreenAction =
   | { readonly type: 'select-vehicle'; readonly vehicleId: VehicleId }
   | { readonly type: 'select-free-drive-map'; readonly environmentId: EnvironmentId }
   | { readonly type: 'select-conditions'; readonly conditions: Conditions }
+  | { readonly type: 'select-world-elements'; readonly elements: WorldElements }
   /** Car lamps from the pause panel; queued and applied when driving resumes. */
   | { readonly type: 'toggle-headlights' | 'toggle-wipers' };
 

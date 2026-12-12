@@ -97,6 +97,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     selectedConditions: {
       timeOfDay: initial.progress.lastTimeOfDay, weather: initial.progress.lastWeather,
     },
+    selectedWorldElements: initial.progress.lastWorldElements,
     previewStageId: null,
     unlockedStageIds: unlockedStages(initial.progress),
     recordStatus: initial.recordStatus,
@@ -206,6 +207,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       selectedConditions: {
         timeOfDay: saved.progress.lastTimeOfDay, weather: saved.progress.lastWeather,
       },
+      selectedWorldElements: saved.progress.lastWorldElements,
       unlockedStageIds,
       recordStatus: saved.recordStatus,
     };
@@ -573,6 +575,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         getGamepads: deps.getGamepads, settings: context.settings,
         // Lessons are always noon and clear; free drive uses the saved choice.
         conditions: mode.kind === 'lesson' ? LESSON_CONDITIONS : context.selectedConditions,
+        worldElements: context.selectedWorldElements,
       }, undefined, mode);
       if (disposed || token !== generation) opened.dispose();
       else {
@@ -789,6 +792,16 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
             ...context.progress,
             lastTimeOfDay: action.conditions.timeOfDay, lastWeather: action.conditions.weather,
           },
+        };
+        reportPersistence(persistence.saveProgress(context.progress));
+        refreshPersistence();
+        drawScreen();
+        break;
+      case 'select-world-elements':
+        context = {
+          ...context,
+          selectedWorldElements: action.elements,
+          progress: { ...context.progress, lastWorldElements: action.elements },
         };
         reportPersistence(persistence.saveProgress(context.progress));
         refreshPersistence();

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountOnboarding } from './onboarding';
 import type { ScreenContext } from '../runtime-types';
@@ -8,14 +9,15 @@ import { vi as messages } from '../messages';
 
 afterEach(() => document.body.replaceChildren());
 const context: ScreenContext = {
-  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', lastTimeOfDay: 'noon', lastWeather: 'clear' },
+  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS },
   settings: { version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
     cameraMode: 'driver', overhead: false, trajectory: false,
     inputSource: 'keyboard', preset: 'high', resolutionScale: 1,
     frameRateCap: 'display', antialias: true,
     mirrorQuality: 'high', overheadQuality: 'high' },
   selectedStageId: 1, selectedVehicleId: 'sedan', selectedFreeDriveMap: 'garage',
-  selectedConditions: { timeOfDay: 'noon', weather: 'clear' }, unlockedStageIds: [1],
+  selectedConditions: { timeOfDay: 'noon', weather: 'clear' },
+  selectedWorldElements: DEFAULT_WORLD_ELEMENTS, unlockedStageIds: [1],
   recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
   resetRequested: null, onboarding: { dismissed: false, status: 'persistent' },
   onboardingResetRequested: false,

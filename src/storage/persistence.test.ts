@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ControllerCalibration, ProgressSaveV1, StageId } from '../contracts';
 import type { SettingsSaveV1 } from '../runtime-types';
+import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { createPersistence, recordStageSuccess, unlockedStages } from './persistence';
 
 const initial: ProgressSaveV1 = {
@@ -10,6 +11,7 @@ const initial: ProgressSaveV1 = {
   lastFreeDriveMap: 'garage',
   lastTimeOfDay: 'noon',
   lastWeather: 'clear',
+  lastWorldElements: { pedestrians: true, cars: true, obstacles: true },
 };
 
 const initialSettings: SettingsSaveV1 = {
@@ -90,7 +92,7 @@ describe('versioned persistence', () => {
     const snapshot = createPersistence(() => storage).snapshot();
     expect(snapshot.progress).toEqual({
       version: 1, completedStages: [1, 2], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
-      lastTimeOfDay: 'noon', lastWeather: 'clear',
+      lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
     });
     expect(snapshot.recordStatus.progress).toBe('persistent');
   });
@@ -114,6 +116,36 @@ describe('versioned persistence', () => {
     expect(createPersistence(() => storage).snapshot().progress).toMatchObject({
       lastTimeOfDay: 'sunset', lastWeather: 'storm',
     });
+  });
+
+  it('defaults world elements for old or malformed saves and keeps progress', () => {
+    for (const extra of [{}, { lastWorldElements: { pedestrians: 1 } }, { lastWorldElements: 'x' }]) {
+      const storage = memoryStorage();
+      storage.setItem(keys.progress, JSON.stringify({
+        version: 1, completedStages: [1], lastVehicle: 'cuv', ...extra,
+      }));
+      expect(createPersistence(() => storage).snapshot().progress).toMatchObject({
+        completedStages: [1], lastVehicle: 'cuv', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
+      });
+    }
+  });
+
+  it('drops unknown keys from stored world elements', () => {
+    const storage = memoryStorage();
+    storage.setItem(keys.progress, JSON.stringify({
+      version: 1, completedStages: [], lastVehicle: 'cuv',
+      lastWorldElements: { pedestrians: false, cars: true, obstacles: true, extra: 1 },
+    }));
+    expect(createPersistence(() => storage).snapshot().progress.lastWorldElements).toStrictEqual({
+      pedestrians: false, cars: true, obstacles: true,
+    });
+  });
+
+  it('round-trips world elements', () => {
+    const storage = memoryStorage();
+    const elements = { pedestrians: false, cars: true, obstacles: false };
+    createPersistence(() => storage).saveProgress({ ...initial, lastWorldElements: elements });
+    expect(createPersistence(() => storage).snapshot().progress.lastWorldElements).toEqual(elements);
   });
 
   it('falls back to Garage for an unknown free-drive map and keeps stages', () => {
@@ -155,7 +187,7 @@ describe('versioned persistence', () => {
     const store = createPersistence(() => storage);
     const changedProgress: ProgressSaveV1 = {
       version: 1, completedStages: [1], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
-      lastTimeOfDay: 'noon', lastWeather: 'clear',
+      lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
     };
     const changedSettings = { ...initialSettings, volume: 0.75, cameraMode: 'chase' as const };
 
