@@ -119,8 +119,13 @@ interface ActorCursor {
   readonly encounterLatched: boolean;
   /** Continuous time the corridor has been clear while latched. */
   readonly clearS: number;
-  /** Time held (stopped by the learner or another actor); paused while the learner stays in the corridor. */
+  /**
+   * Time held (stopped by the learner or another actor); paused while the learner stays in the
+   * corridor. A yield-or-go walker's 'yield' waits count apart, in yieldS.
+   */
   readonly blockedS: number;
+  /** Ambient walkers: time stopped yielding to a moving learner; kept and reset as blockedS. */
+  readonly yieldS: number;
   /** Time stopped since a give-way hold began (kept apart from blockedS); reset once moving. */
   readonly giveWayS: number;
   /** Path taken after being blocked; null while on the scheduled path. */
@@ -219,6 +224,7 @@ const idleCursor: ActorCursor = {
   encounterLatched: false,
   clearS: 0,
   blockedS: 0,
+  yieldS: 0,
   giveWayS: 0,
   detour: null,
   strideBaseM: 0,
@@ -253,6 +259,7 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
     encounterLatched: false,
     clearS: 0,
     blockedS: 0,
+    yieldS: 0,
     giveWayS: 0,
     detour: null,
     strideBaseM: 0,
@@ -1120,7 +1127,7 @@ function advanceActor(
       const detour = stepAsidePath(path, cursor.distanceM, lateralM, STEP_ASIDE_HOLD_M,
         { kind: 'yield', sideLateralM: lateralM, routeOffsetM: routeOffsetOf(cursor, path) });
       cursor = {
-        ...cursor, distanceM: 0, blockedS: 0, detour, stepAside: true, walkOnAtEdge: false,
+        ...cursor, distanceM: 0, blockedS: 0, yieldS: 0, detour, stepAside: true, walkOnAtEdge: false,
         strideBaseM: cursor.strideBaseM + cursor.distanceM,
       };
       path = detour;
@@ -1239,24 +1246,31 @@ function advanceActor(
   // while the car stays stopped for any cause, and resets once the car moves (so an actor crossing
   // ahead of a car waiting at a pinch starts its own BLOCKED_WAIT_S, and alternating causes
   // cannot hold the car for ever).
+  // A yield-or-go walker's 'yield' waits count in yieldS, not blockedS: its walk-round round a
+  // stopped learner needs HELD_BY_LEARNER_MAX_S of genuine 'blocked' (a learner rocking through
+  // zero pauses it, never resets it), while its edge wait times out on the two together.
   const stopped = speedMps < STOPPED_SPEED_MPS;
   const learnerHolds = learnerAhead || coachHeld;
-  const blockedS = stopped && (learnerHolds || actorAhead)
+  const yielding = decision === 'yield';
+  const blockedS = stopped && ((learnerHolds && !yielding) || actorAhead)
     ? cursor.blockedS + dtS
     : learnerHolds ? cursor.blockedS : 0;
+  const yieldS = stopped && yielding ? cursor.yieldS + dtS
+    : learnerHolds ? cursor.yieldS : 0;
   const giveWayS = !stopped ? 0 : giveWay ? cursor.giveWayS + dtS : cursor.giveWayS;
   const moved: ActorCursor = {
     ...cursor, distanceM, speedMps, finished,
     // Slowing for Rule 1/1b or give-way, or easing for a corner or the weather (or the coach
     // guard's stop); reaching the path end zeroes the speed without braking.
     braking: slowing || (!finished && speedMps < cursor.speedMps),
-    encounterLatched, clearS, blockedS, giveWayS, learnerHeld: learnerAhead,
+    encounterLatched, clearS, blockedS, yieldS, giveWayS, learnerHeld: learnerAhead,
   };
   // A give-way hold is not cut short at BLOCKED_WAIT_S: it waits for a whole car to cross a pinch.
   // Yield-or-go walkers wait out the learner for HELD_BY_LEARNER_MAX_S, not BLOCKED_WAIT_S.
   const waited = blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
     && (actorAhead || (decision === null && learnerSpeed < MOVING_SPEED_MPS));
-  const timedOut = blockedS >= HELD_BY_LEARNER_MAX_S - TIME_EPSILON_S
+  const heldS = yielding ? blockedS + yieldS : blockedS;
+  const timedOut = heldS >= HELD_BY_LEARNER_MAX_S - TIME_EPSILON_S
     || (giveWay && giveWayS >= GIVE_WAY_MAX_S - TIME_EPSILON_S);
   if (!finished && (waited || timedOut)) {
     if (yields !== undefined && !waited) {
@@ -1275,7 +1289,8 @@ function advanceActor(
         }
         return {
           cursor: {
-            ...moved, distanceM: 0, speedMps: 0, blockedS: 0, giveWayS: 0, walkOnAtEdge: false,
+            ...moved, distanceM: 0, speedMps: 0, blockedS: 0, yieldS: 0, giveWayS: 0,
+            walkOnAtEdge: false,
             stepAside: round !== null,
             detour: round ?? routeTurnBackPath(state.paths[index], path, cursor, distanceM,
               routeOffsetOf(cursor, path)),
@@ -1289,7 +1304,7 @@ function advanceActor(
       // anywhere else (at a kerb, or in the lane) keep waiting: walking on there would step into
       // a moving car's sweep. That wait lasts only while the learner moves within reach.
       return {
-        cursor: yieldingAside ? { ...moved, blockedS: 0, walkOnAtEdge: true } : moved,
+        cursor: yieldingAside ? { ...moved, blockedS: 0, yieldS: 0, walkOnAtEdge: true } : moved,
         nearMiss,
         contact,
       };
@@ -1302,7 +1317,8 @@ function advanceActor(
       : offsetPath(path, distanceM, definition.detour.lateralM);
     return {
       cursor: {
-        ...moved, distanceM: 0, speedMps: 0, blockedS: 0, giveWayS: 0, detour, stepAside: false,
+        ...moved, distanceM: 0, speedMps: 0, blockedS: 0, yieldS: 0, giveWayS: 0, detour,
+        stepAside: false,
         strideBaseM: cursor.strideBaseM + distanceM,
       },
       nearMiss,

@@ -1053,6 +1053,33 @@ describe('ambient pedestrian yield-or-go', () => {
     }
   });
 
+  it('a walk-round needs HELD_BY_LEARNER_MAX_S of genuine blocked time, not yield time', () => {
+    // A crossing walker held at the kerb by a learner across its line that rocks through zero:
+    // creeping at 0.6 m/s it is a 'yield' (the walker waits, without end), stopped a 'blocked'.
+    let world = createActorWorld(ambientWalker({
+      path: [[0, -25], [0, 15]], yields: [{ kind: 'crossing', roomM: [4.5, 4.5] }],
+    }), 'realistic');
+    const across = (speed: number) => box(-2.3, 2.3, -14, -12.2, speed, Math.PI / 2);
+    let blockedHeldS = 0;
+    let leftAfterS: number | null = null;
+    // Stopped first for 2 s, then 11 s creeping, then alternating 1 s stopped / 1 s creeping.
+    const speedAt = (t: number) => t < 2 ? 0 : t < 13 ? 0.6 : Math.floor(t - 13) % 2 === 0 ? 0 : 0.6;
+    for (let step = 1; step <= 60 / DT && leftAfterS === null; step += 1) {
+      const t = step * DT;
+      const input = across(speedAt(t));
+      const walkerStopped = world.cursors[0].activeSinceS !== null && world.cursors[0].speedMps < 0.05;
+      world = stepActors(world, input, DT).state;
+      expect(world.cursors[0].finished).toBe(false);
+      if (world.cursors[0].detour !== null) leftAfterS = blockedHeldS;
+      else if (walkerStopped && input.signedSpeedMps === 0) blockedHeldS += DT;
+    }
+    expect(leftAfterS).not.toBeNull();
+    // It waited at the kerb (stopped, short of the learner) the whole time it was blocked.
+    expect(leftAfterS!).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.2);
+    // ...and walked round once that reached HELD_BY_LEARNER_MAX_S: the hold stays bounded.
+    expect(leftAfterS!).toBeLessThanOrEqual(HELD_BY_LEARNER_MAX_S + 0.5);
+  });
+
   it('walker steps aside for each of two fast cars in turn', () => {
     let world = createActorWorld(ambientWalker({ path: [[0, -15], [0, 40]] }), 'realistic');
     let secondFront: number | null = null;
