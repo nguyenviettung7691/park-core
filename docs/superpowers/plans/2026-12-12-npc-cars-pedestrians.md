@@ -29,8 +29,8 @@ The render side gets a dedicated NPC car factory: uniform scale, wheels, lamps a
 **Car models and boxes**
 - NPC car model is fixed per definition (`model`), never derived from the learner's car. Within each schedule, car actors alternate sedan, CUV, sedan… in entry order.
 - NPC car actor half extents, `[mirrorWidthM/2, bodyHeight/2, bodyLength/2]`:
-  - sedan `[1.02, 0.725, 2.3]`
-  - CUV `[1.03, 0.81, 2.175]`
+  - sedan `[1.06, 0.725, 2.3]`
+  - CUV `[1.07, 0.81, 2.175]`
 
 **Constants** (in `actors.ts` unless noted)
 
@@ -104,8 +104,8 @@ The render side gets a dedicated NPC car factory: uniform scale, wheels, lamps a
 
 - [ ] **Step 1: Write the failing tests** in `actor-schedules.test.ts`:
   - `npc car boxes are the model's true size with mirrors`:
-    - `NPC_CAR_HALF_EXTENTS_M.sedan` toEqual `[1.02, 0.725, 2.3]`
-    - `.cuv` toEqual `[1.03, 0.81, 2.175]`
+    - `NPC_CAR_HALF_EXTENTS_M.sedan` toEqual `[1.06, 0.725, 2.3]`
+    - `.cuv` toEqual `[1.07, 0.81, 2.175]`
     - `car('car-x', path, 5, turnBackDetour, { model: 'cuv' }).halfExtentsM` equals the CUV value
   - `car models alternate sedan, cuv in entry order within every schedule`: for each ambient schedule and each lesson scenario, the car actors' `model` list equals `['sedan', 'cuv', 'sedan', …]` sliced to its length.
   - `pedestrian yields have one entry per path segment`: every definition with `yields` has `yields.length === path.length - 1`, and every `lateralM` is in `[0.4, 1.5]`.

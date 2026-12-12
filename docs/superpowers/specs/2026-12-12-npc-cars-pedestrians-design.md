@@ -94,8 +94,12 @@ so there is no single obvious loop. Some routes run in the opposite direction.
 - Each is scaled **uniformly** to its real `profiles[id].bodySizeM`.
 - The car's **actor box** is that model's true length and height, and its **mirror width**
   (`mirrorWidthM`), so that mirrors count in every clearance:
-  - sedan `[1.02, 0.725, 2.3]`;
-  - CUV `[1.03, 0.81, 2.175]`.
+  - sedan `[1.06, 0.725, 2.3]`;
+  - CUV `[1.07, 0.81, 2.175]`.
+
+  *(Final-review update: the measured mirror housings stick out about 4 cm past
+  `mirrorWidthM / 2`, so the half widths carry a 0.04 m pad,
+  `NPC_MIRROR_HOUSING_PAD_M`.)*
 
   *(Builder-check call.)* On the two-way road, the oncoming NPC cars can then no longer both
   squeeze through where the parked row narrows the road. As on a real narrow street, one gives
