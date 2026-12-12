@@ -413,9 +413,12 @@ describe('phase 5 scene asset loading', () => {
     const assets = await loadSceneAssets('garage', 'sedan', new AbortController().signal,
       (value) => progress.push(value));
 
+    // No NPC car model asked for: the other car's GLB is never fetched.
     expect(new Set(calls.map((call) => call.path))).toEqual(new Set([
-      '/assets/vehicles/sedan.glb', '/assets/vehicles/cuv.glb', '/assets/environments/garage.glb',
+      '/assets/vehicles/sedan.glb', '/assets/environments/garage.glb',
     ]));
+    expect(assets.npcVehicles.sedan).toBe(assets.vehicle);
+    expect(assets.npcVehicles.cuv).toBe(assets.vehicle);
     expect(assets.vehicle.getObjectByName('Body')).toBeTruthy();
     expect(assets.environment.getObjectByName('Ground')).toBeTruthy();
     expect(assets.vehicle.isGroup).toBe(true);
@@ -437,10 +440,20 @@ describe('phase 5 scene asset loading', () => {
     expect(tracked.disposed).toHaveLength(tracked.expected);
   });
 
-  it('loadSceneAssets loads the other vehicle as an NPC template and disposes it', async () => {
+  it('loadSceneAssets loads the other vehicle as an NPC template, reports it, and disposes it', async () => {
     const calls = mockedFetch();
-    const assets = await loadSceneAssets('garage', 'sedan', new AbortController().signal);
-    expect(calls.map((call) => call.path)).toContain('/assets/vehicles/cuv.glb');
+    const progress = [];
+    const assets = await loadSceneAssets('garage', 'sedan', new AbortController().signal,
+      (value) => progress.push(value), { npcModels: ['sedan', 'cuv'] });
+    expect(calls.map((call) => call.path)).toEqual([
+      '/assets/vehicles/sedan.glb', '/assets/environments/garage.glb', '/assets/vehicles/cuv.glb',
+    ]);
+    expect(progress.map((item) => item.resource)).toEqual(['vehicle', 'environment', 'npc-vehicle']);
+    expect(progress[2]).toEqual({
+      resource: 'npc-vehicle',
+      loadedBytes: assetBytes['/assets/vehicles/cuv.glb'].byteLength,
+      totalBytes: assetBytes['/assets/vehicles/cuv.glb'].byteLength,
+    });
     expect(assets.npcVehicles.sedan).toBe(assets.vehicle);
     expect(assets.npcVehicles.cuv).not.toBe(assets.vehicle);
     expect(assets.npcVehicles.cuv.getObjectByName('Body')).toBeTruthy();
@@ -454,10 +467,39 @@ describe('phase 5 scene asset loading', () => {
     assets.dispose();
     expect(geometries.length).toBeGreaterThan(0);
     mockedFetch();
-    const cuv = await loadSceneAssets('garage', 'cuv', new AbortController().signal);
+    const cuv = await loadSceneAssets('garage', 'cuv', new AbortController().signal, undefined,
+      { npcModels: ['sedan'] });
     expect(cuv.npcVehicles.cuv).toBe(cuv.vehicle);
     expect(cuv.npcVehicles.sedan).not.toBe(cuv.vehicle);
     cuv.dispose();
+  });
+
+  it('skips the other vehicle when the NPC cars only use the learner\'s model', async () => {
+    const calls = mockedFetch();
+    const progress = [];
+    const assets = await loadSceneAssets('roadside', 'cuv', new AbortController().signal,
+      (value) => progress.push(value), { npcModels: ['cuv'] });
+    expect(calls.map((call) => call.path)).not.toContain('/assets/vehicles/sedan.glb');
+    expect(progress).toHaveLength(2);
+    expect(assets.npcVehicles.sedan).toBe(assets.vehicle);
+    expect(assets.npcVehicles.cuv).toBe(assets.vehicle);
+    assets.dispose();
+  });
+
+  it('fails an NPC car model as its own resource, never as the learner\'s car', async () => {
+    const records = { ...assetBytes };
+    delete records['/assets/vehicles/cuv.glb'];
+    mockedFetch(records);
+    await expect(loadSceneAssets('garage', 'sedan', new AbortController().signal, undefined,
+      { npcModels: ['cuv'] })).rejects.toMatchObject({
+      name: AssetLoadError.name, resource: 'npc-vehicle', reason: 'network',
+    });
+    mockedFetch({ ...assetBytes, '/assets/vehicles/cuv.glb': rewriteJson(
+      assetBytes['/assets/vehicles/cuv.glb'],
+      (json) => { json.nodes = json.nodes.filter((node) => node.name !== 'WheelFL'); },
+    ) });
+    await expect(loadSceneAssets('garage', 'sedan', new AbortController().signal, undefined,
+      { npcModels: ['cuv'] })).rejects.toMatchObject({ resource: 'npc-vehicle' });
   });
 
   it('loads the garage wheel-stop template hidden under WallsAndCurbs, 1.8 x 0.11 x 0.15 m', async () => {

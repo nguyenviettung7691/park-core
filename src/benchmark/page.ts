@@ -502,7 +502,7 @@ export function createBenchmarkPage(
     try {
       loading = loadSceneAssets('garage', next.vehicleId, abort.signal, (progress) => {
         if (id === attempt && state === 'loading') {
-          setStatus(`Đang tải ${progress.resource === 'vehicle' ? 'mẫu xe' : 'bãi đỗ'}…`);
+          setStatus(`Đang tải ${progress.resource === 'environment' ? 'bãi đỗ' : 'mẫu xe'}…`);
         }
       });
     } catch (error) {

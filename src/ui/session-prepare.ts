@@ -86,6 +86,10 @@ export function renderBriefingPopup(
   actionButton(actions, 'quiet-action', vi.closePreview, menu, signal);
 }
 
+const LOADING_KEY = {
+  vehicle: 'loadingVehicle', environment: 'loadingEnvironment', 'npc-vehicle': 'loadingNpcVehicle',
+} as const satisfies Record<AssetLoadProgress['resource'], MessageKey>;
+
 export function renderLoadingPopup(
   screen: HTMLElement, mode: 'lesson' | 'sandbox', progress: AssetLoadProgress | null, deps: PrepareDeps,
 ): void {
@@ -100,7 +104,7 @@ export function renderLoadingPopup(
 
   el('h1', 'sr-only', body, vi.appTitle);
   const status = el('p', 'loading-status', body, progress
-    ? vi[progress.resource === 'vehicle' ? 'loadingVehicle' : 'loadingEnvironment']
+    ? vi[LOADING_KEY[progress.resource]]
     : mode === 'lesson' ? vi.loadingLesson : vi.loadingAssets);
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');

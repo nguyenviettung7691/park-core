@@ -24,7 +24,7 @@ import { environmentDimensions, isEnvironmentId } from '../../../src/world/envir
 import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
 } from '../../../src/world/actors';
-import { scheduleForMode } from '../../../src/world/actor-schedules';
+import { npcCarModels, scheduleForMode } from '../../../src/world/actor-schedules';
 import { mapLayouts } from '../../../src/world/maps/index';
 import { wheelStops, wheelStopTouchingPose } from '../../../src/test/wheel-stop-pose';
 import {
@@ -163,7 +163,11 @@ async function setup() {
   }
   const scenario = stage === null ? null : scenarios[stage as StageId];
   if (scenario && scenario.environmentId !== environment) throw new Error('Capture stage/environment mismatch');
-  const assets = await loadSceneAssets(environment, vehicle, new AbortController().signal);
+  // Actor captures load the other car model when the NPC cars use it, as the app does.
+  const npcModels = actorsAtS === null ? [] : npcCarModels(scheduleForMode(scenario
+    ? { kind: 'lesson', scenario } : { kind: 'sandbox', environmentId: environment }).schedule);
+  const assets = await loadSceneAssets(environment, vehicle, new AbortController().signal, undefined,
+    { npcModels });
   const canvas = document.querySelector<HTMLCanvasElement>('#asset-renderer')!;
   const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   const width = window.innerWidth, height = window.innerHeight;

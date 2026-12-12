@@ -264,4 +264,14 @@ export function scheduleForMode(
   };
 }
 
+/** The car models a schedule's car actors use, each once, in entry order. */
+export function npcCarModels(schedule: ActorSchedule): readonly VehicleId[] {
+  const models: VehicleId[] = [];
+  for (const { actor } of schedule.entries) {
+    const model = actor.model ?? 'sedan';
+    if (actor.kind === 'car' && !models.includes(model)) models.push(model);
+  }
+  return models;
+}
+
 export { offset as offsetDetour, turnBack as turnBackDetour };

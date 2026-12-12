@@ -5,7 +5,7 @@ import { profiles } from '../vehicle/profiles';
 import { rotate, vehicleFootprint } from '../vehicle/geometry';
 import {
   ambientSchedules, car, NPC_CAR_HALF_EXTENTS_M, pathDistanceBetweenX, pedestrian, ROADSIDE_CAR_MPS,
-  scheduleForMode, turnBackDetour,
+  npcCarModels, scheduleForMode, turnBackDetour,
 } from './actor-schedules';
 import {
   activeActorCount,
@@ -1268,5 +1268,33 @@ describe('npc car models and pedestrian yield data', () => {
         }
       }
     }
+  });
+});
+
+describe('npcCarModels', () => {
+  const sandbox = (environmentId: EnvironmentId, cars = true) => npcCarModels(scheduleForMode({
+    kind: 'sandbox', environmentId,
+    worldElements: { pedestrians: true, cars, obstacles: true },
+  }).schedule);
+
+  it('lists each car model a free-drive map uses, once, in schedule order', () => {
+    expect(sandbox('two-way')).toEqual(['sedan', 'cuv']);
+    expect(sandbox('roadside')).toEqual(['sedan', 'cuv']);
+    expect(sandbox('garage')).toEqual(['sedan']);
+    expect(sandbox('carpark')).toEqual([]);
+  });
+
+  it('is empty with cars switched off', () => {
+    expect(sandbox('two-way', false)).toEqual([]);
+  });
+
+  it('lists the models of a lesson\'s car actors, and none for walkers only', () => {
+    for (const scenario of Object.values(scenarios)) {
+      const expected = [...new Set(scenario.actors
+        .filter(({ actor }) => actor.kind === 'car').map(({ actor }) => actor.model ?? 'sedan'))];
+      expect(npcCarModels(scheduleForMode({ kind: 'lesson', scenario }).schedule)).toEqual(expected);
+    }
+    expect(npcCarModels(scheduleForMode({ kind: 'lesson', scenario: scenarios[3] }).schedule))
+      .toEqual(['sedan']);
   });
 });
