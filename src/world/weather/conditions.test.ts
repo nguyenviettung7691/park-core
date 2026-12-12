@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fogFarM, gripMultiplier, isTimeOfDay, isWeather, LESSON_CONDITIONS, rainStrength,
+  fogFarM, gripMultiplier, isTimeOfDay, isWeather, LESSON_CONDITIONS, npcHeadlightsOn, rainStrength,
   TIMES_OF_DAY, WEATHERS,
 } from './conditions';
 
@@ -46,5 +46,16 @@ describe('conditions', () => {
     expect(rainStrength('light-rain')).toBe(0.35);
     expect(rainStrength('heavy-rain')).toBe(0.7);
     expect(rainStrength('storm')).toBe(1);
+  });
+
+  it('turns NPC headlights on at night, dawn and dusk, in murk, and under cover', () => {
+    expect(npcHeadlightsOn({ timeOfDay: 'noon', weather: 'clear' }, false)).toBe(false);
+    expect(npcHeadlightsOn({ timeOfDay: 'night', weather: 'clear' }, false)).toBe(true);
+    expect(npcHeadlightsOn({ timeOfDay: 'sunset', weather: 'clear' }, false)).toBe(true);
+    expect(npcHeadlightsOn({ timeOfDay: 'daybreak', weather: 'clear' }, false)).toBe(true);
+    expect(npcHeadlightsOn({ timeOfDay: 'noon', weather: 'fog' }, false)).toBe(true);
+    expect(npcHeadlightsOn({ timeOfDay: 'noon', weather: 'light-rain' }, false)).toBe(true);
+    expect(npcHeadlightsOn({ timeOfDay: 'noon', weather: 'clear' }, true)).toBe(true);
+    expect(npcHeadlightsOn({ timeOfDay: 'afternoon', weather: 'cloudy' }, false)).toBe(false);
   });
 });

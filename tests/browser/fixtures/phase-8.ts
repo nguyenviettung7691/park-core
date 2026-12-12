@@ -233,10 +233,10 @@ async function setup() {
     }
     actorsVisible = activeActorCount(state);
     actorsMaxVisible = maxVisible;
-    const scene = createActorsScene(plan.schedule.entries.map((entry) => entry.actor), assets.vehicle,
-      assets.environment.getObjectByName('PedestrianTemplate') ?? null);
+    const scene = createActorsScene(plan.schedule.entries.map((entry) => entry.actor),
+      { sedan: assets.vehicle, cuv: assets.vehicle }, assets.environment.getObjectByName('PedestrianTemplate') ?? null);
     const poses = actorPoses(state);
-    scene.update(poses, poses, 1);
+    scene.update(poses, poses, 1, 0);
     content.scene.add(scene.group);
     return scene;
   })();

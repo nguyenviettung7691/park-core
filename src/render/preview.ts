@@ -310,7 +310,7 @@ export function createPreview(
       : null;
     const actorsScene = createActorsScene(
       actorPlan.schedule.entries.map((entry) => entry.actor),
-      prototype.sceneAssets.vehicle,
+      { sedan: prototype.sceneAssets.vehicle, cuv: prototype.sceneAssets.vehicle },
       prototype.sceneAssets.environment.getObjectByName('PedestrianTemplate') ?? null,
     );
     sceneContent.scene.add(actorsScene.group);
@@ -321,7 +321,7 @@ export function createPreview(
       prototype.sceneAssets.environment, prototype.sceneAssets.vehicle);
     sceneContent.scene.add(propsScene.group);
     cleanups.push(() => propsScene.dispose());
-    actorsScene.update(previousPoses, currentPoses, 0);
+    actorsScene.update(previousPoses, currentPoses, 0, simulationTime);
     const genericMarkings = prototype.sceneAssets.environment.getObjectByName('ParkingMarkings');
     if (genericMarkings) genericMarkings.visible = mode.kind === 'sandbox';
     let lessonRuntime: LessonRuntime | null = mode.kind === 'lesson'
@@ -739,7 +739,7 @@ export function createPreview(
         const frameRateCap = currentSettings.frameRateCap;
         if (frameRateCap === 'display' || time - lastRenderTime >= 1000 / frameRateCap) {
           sceneContent.apply({ previous, current, alpha });
-          actorsScene.update(previousPoses, currentPoses, alpha);
+          actorsScene.update(previousPoses, currentPoses, alpha, simulationTime);
           views.setLookPose(renderedLookPose(alpha));
           const renderDtS = Number.isFinite(lastRenderTime)
             ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0;
