@@ -12,6 +12,8 @@ import { parkLayout } from './maps/park.ts';
 import { carparkLayout } from './maps/carpark.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { createParkedVehicle } from '../render/parked-vehicle.ts';
+import { createNpcCar } from '../render/npc-car.ts';
+import { NPC_CAR_HALF_EXTENTS_M } from './actor-schedules.ts';
 
 const assetBytes = {
   '/assets/vehicles/sedan.glb': buildGlb('sedan'),
@@ -472,6 +474,22 @@ describe('phase 5 scene asset loading', () => {
     expect(cuv.npcVehicles.cuv).toBe(cuv.vehicle);
     expect(cuv.npcVehicles.sedan).not.toBe(cuv.vehicle);
     cuv.dispose();
+  });
+
+  it.each(['sedan', 'cuv'])('an NPC %s built from the generated GLB fits its actor box, mirrors included', async (id) => {
+    mockedFetch();
+    const assets = await loadSceneAssets('garage', id, new AbortController().signal);
+    try {
+      const car = createNpcCar(assets.vehicle, id);
+      car.root.updateMatrixWorld(true);
+      const bounds = new Box3().setFromObject(car.root);
+      const [halfWidthM, halfHeightM] = NPC_CAR_HALF_EXTENTS_M[id];
+      // Centred across, base at y = 0: every part, mirror housings included, inside the box.
+      expect(Math.max(-bounds.min.x, bounds.max.x)).toBeLessThanOrEqual(halfWidthM);
+      expect(bounds.max.y).toBeLessThanOrEqual(2 * halfHeightM);
+      // ...and not padded by more than a few centimetres.
+      expect(halfWidthM - Math.max(-bounds.min.x, bounds.max.x)).toBeLessThan(0.05);
+    } finally { assets.dispose(); }
   });
 
   it('skips the other vehicle when the NPC cars only use the learner\'s model', async () => {

@@ -18,11 +18,18 @@ import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './wor
 const PEDESTRIAN_HALF_EXTENTS_M = [0.25, 0.85, 0.25] as const;
 const PEDESTRIAN_CRUISE_MPS = 1.4;
 
-/** Per-model NPC car box: mirror width, true body height and length (half extents). */
+/**
+ * How far an NPC car's mirror housings (shell, rim and arm, as the GLB generator builds them)
+ * stand out beyond mirrorWidthM, the mirror mounts' span, either side: 3.9 cm on the sedan and
+ * 3.2 cm on the CUV, measured on the generated cars (assets.test.mjs checks they fit).
+ */
+export const NPC_MIRROR_HOUSING_PAD_M = 0.04;
+
+/** Per-model NPC car box: width across the mirror housings, true body height and length (half extents). */
 export const NPC_CAR_HALF_EXTENTS_M: Readonly<Record<VehicleId, Vec3Data>> = Object.freeze({
-  sedan: [profiles.sedan.mirrorWidthM / 2, profiles.sedan.bodySizeM[1] / 2,
+  sedan: [profiles.sedan.mirrorWidthM / 2 + NPC_MIRROR_HOUSING_PAD_M, profiles.sedan.bodySizeM[1] / 2,
     profiles.sedan.bodySizeM[2] / 2],
-  cuv: [profiles.cuv.mirrorWidthM / 2, profiles.cuv.bodySizeM[1] / 2,
+  cuv: [profiles.cuv.mirrorWidthM / 2 + NPC_MIRROR_HOUSING_PAD_M, profiles.cuv.bodySizeM[1] / 2,
     profiles.cuv.bodySizeM[2] / 2],
 });
 
@@ -85,12 +92,12 @@ function ambient(actor: ActorDefinition, startS: number, periodS: number): Ambie
  * fits beside the -X car there, so it gives way over that stretch (see `giveWayM`).
  */
 const EAST_PATH: readonly GroundPoint[] = [
-        [-29.5, 1.5], [-20.11, 1.5], [-19.01, 1.1], [-17.41, 0.7], [-15.27, 0.4], [-12.5, 0.12],
-        [-6.23, 0.12], [11.03, 0.12], [18.8, 0.12], [20.6, 0.4], [22.5, 0.7], [24.1, 1.1],
+        [-29.5, 1.5], [-20.11, 1.5], [-19.01, 1.1], [-17.41, 0.7], [-15.27, 0.4], [-12.5, 0.08],
+        [-6.23, 0.08], [11.03, 0.08], [18.8, 0.08], [20.6, 0.4], [22.5, 0.7], [24.1, 1.1],
         [25.2, 1.5], [29.5, 1.5],
       ];
 
-/** The -X car keeps to z = -1.79; its box can meet the +X car's from x = 23.2 to x = -17.9. */
+/** The -X car keeps to z = -1.79; its box can meet the +X car's from x = 23.5 to x = -18.3. */
 const WEST_PATH: readonly GroundPoint[] = [[29.5, -1.79], [-29.5, -1.79]];
 
 /** Distances along a path at which it first reaches x = fromX and then x = toX. */
@@ -124,7 +131,7 @@ function walker(id: string, path: readonly GroundPoint[], yields: readonly Pedes
 
 // Ambient walkers keep to the walls, sidewalks and footpaths of each map and step aside (`along`)
 // towards the wall side, by just enough that the stepped-aside walker clears a full-width car
-// (half width 1.03 m) centred in the lane beside it and every solid; where they cross a lane they
+// (half width 1.07 m) centred in the lane beside it and every solid; where they cross a lane they
 // wait at its edge (`crossing`). Walkers sharing a line walk it the same way. Each segment's
 // `roomM` is how far the walker's box, turned up to the walk-round's 75 degrees (0.31 m across),
 // can move off the line either side over the whole segment and touch no solid (OPEN_M: at least
@@ -164,7 +171,7 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // side. Each steps to the wall (the lanes are too narrow to clear a car otherwise: a car
     // centred in a 3.2 m lane leaves 0.58 m) and crosses the lane junctions. The car crawls along
     // the cross lane's south half between the junctions (its boxes clear of lanes A and C, so it
-    // never appears in front of a walker crossing there), 0.38 m clear of the walkers' line on the
+    // never appears in front of a walker crossing there), 0.3 m clear of the walkers' line on the
     // north side: room for a walker's box turning as it steps aside.
     alley: Object.freeze([
       walker('ped-alley-ambient', [[12.83, -18.4], [12.83, -9.7], [12.83, -3.7], [10.7, -1.17],
@@ -172,7 +179,7 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       [along('left', 0.41, [0.44, 1.38]), along('left', 0.41, [0.44, 2.1]),
         crossing([2.4, 1.48]), along('left', 0.41, [0.44, 2.1]), crossing([0.5, 3.84]),
         along('right', 0.41, [2.1, 0.44]), along('right', 0.41, [1.38, 0.44])], 5, 60),
-      ambient(car('car-alley-ambient', [[-8.1, -2.55], [10.2, -2.55]], GARAGE_CAR_MPS, turnBack),
+      ambient(car('car-alley-ambient', [[-8.1, -2.53], [10.2, -2.53]], GARAGE_CAR_MPS, turnBack),
         20, 40),
       walker('ped-alley-deadend', [[-12.83, -8.4], [-12.83, -3.7], [-12.83, -0.7], [-12.83, 5.2],
         [-12.83, 11.5]],
@@ -182,9 +189,9 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
         [along('right', 0.41, [2.1, 0.44]), crossing([2.1, 0.44]),
           along('right', 0.41, [2.1, 0.44])], 50, 60),
     ]),
-    // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.12
-    // past the parked row (x = -11.5..16.3) and the -X car keeps to z = -1.79, 0.18 m from the
-    // parked cars. With true box widths (mirrors included) the two no longer fit side by side
+    // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.08
+    // past the parked row (x = -11.5..16.3), its mirror housings 4 cm off the parked cars, and the
+    // -X car keeps to z = -1.79. With true box widths (mirrors included) the two no longer fit side by side
     // there: from x = -19 to x = 24, where its yawed box clears the -X car's lane, the +X car
     // gives way (`giveWayM`), waiting short of the stretch while the -X car is in it or would reach
     // it before the +X car has crossed. The -X car waits short of its own stretch only while the
@@ -197,7 +204,7 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       ambient(car('car-two-way-east', EAST_PATH, ROADSIDE_CAR_MPS, turnBack,
         { giveWayM: pathDistanceBetweenX(EAST_PATH, -19, 24) }), 2, 30),
       ambient(car('car-two-way-west', WEST_PATH, ROADSIDE_CAR_MPS, turnBack, {
-        model: 'cuv', giveWayM: pathDistanceBetweenX(WEST_PATH, 23.5, -18.2), giveWayCurrentOnly: true,
+        model: 'cuv', giveWayM: pathDistanceBetweenX(WEST_PATH, 23.5, -18.3), giveWayCurrentOnly: true,
       }), 17, 30),
       walker('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], [crossing([2.18, OPEN_M])], 4,
         40),

@@ -4,7 +4,7 @@ import { scenarios } from '../lessons/scenarios';
 import { profiles } from '../vehicle/profiles';
 import { rotate, vehicleFootprint } from '../vehicle/geometry';
 import {
-  ambientSchedules, car, NPC_CAR_HALF_EXTENTS_M, pathDistanceBetweenX, pedestrian, ROADSIDE_CAR_MPS,
+  ambientSchedules, car, NPC_CAR_HALF_EXTENTS_M, NPC_MIRROR_HOUSING_PAD_M, pathDistanceBetweenX, pedestrian, ROADSIDE_CAR_MPS,
   npcCarModels, scheduleForMode, turnBackDetour,
 } from './actor-schedules';
 import {
@@ -1238,8 +1238,10 @@ describe('npc car models and pedestrian yield data', () => {
   const alternating = (n: number) => Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'sedan' : 'cuv'));
 
   it("npc car boxes are the model's true size with mirrors", () => {
-    expect(NPC_CAR_HALF_EXTENTS_M.sedan).toEqual([1.02, 0.725, 2.3]);
-    expect(NPC_CAR_HALF_EXTENTS_M.cuv).toEqual([1.03, 0.81, 2.175]);
+    // Half width: half the mirror span plus the housings standing out beyond it.
+    expect(NPC_MIRROR_HOUSING_PAD_M).toBe(0.04);
+    expect(NPC_CAR_HALF_EXTENTS_M.sedan).toEqual([expect.closeTo(1.06, 12), 0.725, 2.3]);
+    expect(NPC_CAR_HALF_EXTENTS_M.cuv).toEqual([expect.closeTo(1.07, 12), 0.81, 2.175]);
     expect(car('car-x', path, 5, turnBackDetour, { model: 'cuv' }).halfExtentsM)
       .toEqual(NPC_CAR_HALF_EXTENTS_M.cuv);
   });
