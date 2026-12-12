@@ -356,6 +356,7 @@ describe('carpark ambient actors', () => {
       expect(result.contactId).toBeNull();
       seen = Math.max(seen, actorBoxes(state).length);
     }
-    expect(seen).toBeGreaterThanOrEqual(2);
+    // One walker per deck: all three are out together at the peak.
+    expect(seen).toBe(3);
   });
 });
