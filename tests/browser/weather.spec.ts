@@ -35,7 +35,7 @@ test('night heavy rain on the roadside: L and K light the HUD headlight and wipe
   expect(errors).toEqual([]);
 });
 
-test('alley with every world element switched off still starts a drive', async ({ page }) => {
+test('alley with every world element switched off still starts a drive', { tag: '@smoke' }, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });

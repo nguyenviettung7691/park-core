@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
 import { BufferGeometry, Color, Group, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import * as clockModule from '../clock';
-import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
+import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
+import { mapLayouts } from '../world/maps/index';
+import { propColliders } from '../world/props';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
-import { collidersForEnvironment, createWorld } from '../world/colliders';
+import { collidersForEnvironment, collidersForScenario, createWorld } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { deriveGeometry } from '../vehicle/geometry';
 import { SHIFT_STEP_S } from '../vehicle/rig';
@@ -1594,6 +1596,59 @@ describe('preview actors', () => {
 
     expect(f.events.onActors.mock.calls).toEqual([[1], [0]]);
     p.dispose();
+  });
+});
+
+describe('preview world elements', () => {
+  const ALL_OFF: WorldElements = { pedestrians: false, cars: false, obstacles: false };
+  const staticBodies = (world: CANNON.World) =>
+    world.bodies.filter((body) => body.type === CANNON.Body.STATIC);
+
+  it('a free drive on a layout map with every element off has no props, prop colliders or actors', () => {
+    const f = fixture();
+    const config = { ...options(), environmentId: 'alley' as const, worldElements: ALL_OFF };
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps);
+    const scene = config.sceneAssets.vehicle.parent!;
+
+    const expected = collidersForEnvironment('alley', ALL_OFF);
+    const full = collidersForEnvironment('alley', DEFAULT_WORLD_ELEMENTS);
+    expect(full.length).toBeGreaterThan(expected.length);
+    expect(propColliders(mapLayouts.alley!.props).length).toBeGreaterThan(0);
+    expect(staticBodies(f.world)).toHaveLength(expected.length);
+    expect(scene.getObjectByName('map-props')!.children).toHaveLength(0);
+    expect(scene.getObjectByName('lesson-actors')!.children).toHaveLength(0);
+    p.dispose();
+  });
+
+  it('a lesson ignores the free-drive switches and keeps its colliders and actors', () => {
+    const base = scenarios[1]!;
+    const actor = pedestrian('ped-world-test', [[-9, -12], [9, -12]], turnBackDetour);
+    const scenario = {
+      ...base,
+      actors: [{
+        actor, trigger: 'moving-off' as const, delayS: 0,
+        checkMoment: 'moving-off' as const, side: 'left' as const,
+      }],
+    };
+    const run = (worldElements: WorldElements) => {
+      const f = fixture();
+      const config = { ...options(), environmentId: scenario.environmentId, worldElements };
+      const p = startPreview(f.canvas, f.container, f.events, config, f.deps,
+        { kind: 'lesson', scenario });
+      const scene = config.sceneAssets.vehicle.parent!;
+      const result = {
+        bodies: staticBodies(f.world).length,
+        props: scene.getObjectByName('map-props')!.children.length,
+        actors: scene.getObjectByName('lesson-actors')!.children.length,
+      };
+      p.dispose();
+      return result;
+    };
+
+    const off = run(ALL_OFF);
+    expect(off).toEqual(run(DEFAULT_WORLD_ELEMENTS));
+    expect(off.bodies).toBe(collidersForScenario(scenario).length);
+    expect(off.actors).toBe(1);
   });
 });
 

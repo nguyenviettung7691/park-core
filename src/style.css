@@ -2248,6 +2248,12 @@ svg {
   color: #e4e4e7;
 }
 
+.world-elements .setting-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #e4e4e7;
+}
+
 .world-elements .switch-input {
   position: absolute;
   inset: 0;

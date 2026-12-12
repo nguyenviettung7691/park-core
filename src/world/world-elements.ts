@@ -1,4 +1,4 @@
-import type { AmbientActorEntry, EnvironmentId } from '../contracts';
+import type { ActorKind, AmbientActorEntry, EnvironmentId } from '../contracts';
 import { mapLayouts } from './maps/index';
 import type { PropPlacement } from './props';
 
@@ -24,13 +24,22 @@ export function isWorldElements(value: unknown): value is WorldElements {
     typeof record.obstacles === 'boolean';
 }
 
+function assertNever(value: never): never {
+  throw new Error(`Unhandled actor kind: ${String(value)}`);
+}
+
 export function filterAmbient(
   entries: readonly AmbientActorEntry[],
   elements: WorldElements,
 ): readonly AmbientActorEntry[] {
-  return entries.filter(({ actor }) =>
-    actor.kind === 'pedestrian' ? elements.pedestrians
-      : actor.kind === 'car' ? elements.cars : true);
+  return entries.filter(({ actor }) => {
+    const kind: ActorKind = actor.kind;
+    switch (kind) {
+      case 'pedestrian': return elements.pedestrians;
+      case 'car': return elements.cars;
+      default: return assertNever(kind);
+    }
+  });
 }
 
 export function filterProps(

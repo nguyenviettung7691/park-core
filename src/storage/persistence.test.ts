@@ -130,6 +130,17 @@ describe('versioned persistence', () => {
     }
   });
 
+  it('drops unknown keys from stored world elements', () => {
+    const storage = memoryStorage();
+    storage.setItem(keys.progress, JSON.stringify({
+      version: 1, completedStages: [], lastVehicle: 'cuv',
+      lastWorldElements: { pedestrians: false, cars: true, obstacles: true, extra: 1 },
+    }));
+    expect(createPersistence(() => storage).snapshot().progress.lastWorldElements).toStrictEqual({
+      pedestrians: false, cars: true, obstacles: true,
+    });
+  });
+
   it('round-trips world elements', () => {
     const storage = memoryStorage();
     const elements = { pedestrians: false, cars: true, obstacles: false };

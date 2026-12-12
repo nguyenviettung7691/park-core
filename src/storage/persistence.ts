@@ -78,7 +78,12 @@ function validateProgress(value: unknown): ProgressSaveV1 | null {
     lastTimeOfDay: isTimeOfDay(value.lastTimeOfDay) ? value.lastTimeOfDay : 'noon',
     lastWeather: isWeather(value.lastWeather) ? value.lastWeather : 'clear',
     lastWorldElements: isWorldElements(value.lastWorldElements)
-      ? { ...value.lastWorldElements } : DEFAULT_WORLD_ELEMENTS,
+      ? {
+        pedestrians: value.lastWorldElements.pedestrians,
+        cars: value.lastWorldElements.cars,
+        obstacles: value.lastWorldElements.obstacles,
+      }
+      : DEFAULT_WORLD_ELEMENTS,
   };
 }
 
