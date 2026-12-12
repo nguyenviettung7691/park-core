@@ -1436,6 +1436,21 @@ function indicatorOf(definition: ActorDefinition, cursor: ActorCursor, path: Pat
   return 'off';
 }
 
+/**
+ * Pose yaw: along the path, except that a walker stopped at its step-aside edge waiting for a car
+ * turns to face the lane it stepped out of. Its box keeps the path's yaw.
+ */
+function poseYaw(cursor: ActorCursor, path: PathGeometry, pathYawRad: number): number {
+  const aside = cursor.stepAside ? path.aside : undefined;
+  if (aside === undefined || aside.kind !== 'yield' || cursor.speedMps >= STOPPED_SPEED_MPS
+    || cursor.distanceM < aside.fromM - 1e-9 || cursor.distanceM > aside.toM + 1e-9) {
+    return pathYawRad;
+  }
+  // Left of travel is + yaw; the lane lies on the side opposite the step.
+  const yaw = pathYawRad - Math.sign(aside.lateralM) * Math.PI / 2;
+  return Math.atan2(Math.sin(yaw), Math.cos(yaw));
+}
+
 export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
   return state.cursors.map((cursor, index) => {
     const definition = definitionOf(state.schedule, index);
@@ -1448,7 +1463,7 @@ export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
       kind: definition.kind,
       visible: isVisible(cursor),
       positionM: [at.x, (definition.floorY ?? 0) + definition.halfExtentsM[1], at.z] as const,
-      yawRad: at.yawRad,
+      yawRad: poseYaw(cursor, path, at.yawRad),
       braking: cursor.braking,
       strideM: cursor.strideBaseM + cursor.distanceM,
       steerRad,

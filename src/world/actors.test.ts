@@ -985,6 +985,30 @@ describe('ambient pedestrian yield-or-go', () => {
     expect(last.pose.positionM[0]).toBe(0);
   });
 
+  it('a walker waiting at its step-aside edge faces the lane, then walks on facing its path', () => {
+    let world = createActorWorld(ambientWalker(), 'realistic');
+    let waited = 0;
+    let walkedOn = 0;
+    for (let step = 1; step <= 40 / DT && !world.cursors[0].finished; step += 1) {
+      world = stepActors(world, fastCar(step), DT).state;
+      const cursor = world.cursors[0];
+      const [pose] = actorPoses(world);
+      if (!pose.visible) continue;
+      const atEdge = cursor.stepAside && Math.abs(pose.positionM[0] + 1) < 1e-9;
+      if (atEdge && cursor.speedMps === 0) {
+        // Stepped right (-x) off a +z path: the lane is to its left, +x (yaw -pi / 2).
+        expect(wrap(pose.yawRad + Math.PI / 2), `step ${step}`).toBeCloseTo(0, 9);
+        waited += 1;
+      } else if (cursor.speedMps > 0.05) {
+        // Moving: facing along its path (or the step out and back), never the lane.
+        expect(Math.abs(wrap(pose.yawRad - Math.PI)), `step ${step}`).toBeLessThan(Math.PI / 4);
+        if (waited > 0) walkedOn += 1;
+      }
+    }
+    expect(waited).toBeGreaterThan(0);
+    expect(walkedOn).toBeGreaterThan(0);
+  });
+
   it('walker goes confidently past a slow distant car', () => {
     let world = createActorWorld(ambientWalker(), 'realistic');
     for (let step = 1; step <= 25 / DT && !world.cursors[0].finished; step += 1) {
