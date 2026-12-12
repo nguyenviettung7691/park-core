@@ -9,6 +9,7 @@ import type {
   ScenarioDefinition,
 } from '../contracts';
 import { rulesForStage } from './actors';
+import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './world-elements';
 
 const PEDESTRIAN_HALF_EXTENTS_M = [0.25, 0.85, 0.25] as const;
 const PEDESTRIAN_CRUISE_MPS = 1.4;
@@ -111,7 +112,11 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
 export function scheduleForMode(
   mode:
     | { readonly kind: 'lesson'; readonly scenario: ScenarioDefinition }
-    | { readonly kind: 'sandbox'; readonly environmentId: EnvironmentId },
+    | {
+      readonly kind: 'sandbox';
+      readonly environmentId: EnvironmentId;
+      readonly worldElements?: WorldElements;
+    },
 ): { readonly schedule: ActorSchedule; readonly rules: ActorRules } {
   if (mode.kind === 'lesson') {
     return {
@@ -120,7 +125,11 @@ export function scheduleForMode(
     };
   }
   return {
-    schedule: { kind: 'ambient', entries: ambientSchedules[mode.environmentId] },
+    schedule: {
+      kind: 'ambient',
+      entries: filterAmbient(ambientSchedules[mode.environmentId],
+        mode.worldElements ?? DEFAULT_WORLD_ELEMENTS),
+    },
     rules: 'realistic',
   };
 }

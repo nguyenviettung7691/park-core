@@ -11,6 +11,7 @@ import { mapLayouts } from './maps/index';
 import type { MapLayout } from './maps/layout';
 import { boxQuaternion } from './oriented-box';
 import { propColliders } from './props';
+import { DEFAULT_WORLD_ELEMENTS, filterProps, type WorldElements } from './world-elements';
 
 export function createWorld(): CANNON.World {
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0), allowSleep: false });
@@ -79,7 +80,7 @@ function assertLevelEdge(box: ColliderBox): void {
 }
 
 /** Layout maps: the flat ground slab (top at y = 0), then the layout solids, then solid props. */
-function layoutColliders(layout: MapLayout): readonly ColliderBox[] {
+function layoutColliders(layout: MapLayout, elements: WorldElements): readonly ColliderBox[] {
   const [x, , z] = environmentDimensions[layout.id];
   return Object.freeze([
     { id: `${layout.id}-ground`, kind: 'ground', centerM: [0, -0.12, 0],
@@ -91,23 +92,27 @@ function layoutColliders(layout: MapLayout): readonly ColliderBox[] {
       assertLevelEdge(box);
       return box;
     }),
-    ...propColliders(layout.props),
+    ...propColliders(filterProps(layout.props, elements)),
   ] satisfies ColliderBox[]);
 }
 
-const layoutColliderCache = new Map<EnvironmentId, readonly ColliderBox[]>();
+const layoutColliderCache = new Map<string, readonly ColliderBox[]>();
 
-export function collidersForEnvironment(id: EnvironmentId): readonly ColliderBox[] {
+export function collidersForEnvironment(
+  id: EnvironmentId,
+  elements: WorldElements = DEFAULT_WORLD_ELEMENTS,
+): readonly ColliderBox[] {
   const layout = mapLayouts[id];
   if (!layout) {
     const boxes = environmentColliders[id];
     if (!boxes) throw new Error(`No colliders for environment: ${id}`);
     return boxes;
   }
-  let boxes = layoutColliderCache.get(id);
+  const key = `${id}:${elements.obstacles}`;
+  let boxes = layoutColliderCache.get(key);
   if (!boxes) {
-    boxes = layoutColliders(layout);
-    layoutColliderCache.set(id, boxes);
+    boxes = layoutColliders(layout, elements);
+    layoutColliderCache.set(key, boxes);
   }
   return boxes;
 }
