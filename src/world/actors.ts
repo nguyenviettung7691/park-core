@@ -430,6 +430,79 @@ function writeCorridorBounds(
 }
 
 const boxScratch = new Float64Array(8);
+
+/** Give-way: the stop point sits this far before the stretch, and the crossing check runs this much long. */
+const GIVE_WAY_MARGIN_M = 0.3;
+const GIVE_WAY_SLACK_S = 0.5;
+/** A give-way hold waits for a whole car to cross a pinch; it still times out into the detour. */
+export const GIVE_WAY_MAX_S = 20;
+const GIVE_WAY_SAMPLE_M = 1;
+let giveWayStretch = new Float64Array(8 * 64);
+const giveWayOther = new Float64Array(8);
+
+/**
+ * Narrow-stretch give-way (ActorDefinition.giveWayM). True while this car, not yet at the start of
+ * its stretch, is within braking range of it and another car on its floor is in the stretch or
+ * would reach it before this car has crossed (the other at its cruise or current speed).
+ */
+function giveWayHeld(
+  state: ActorWorldState,
+  index: number,
+  cursor: ActorCursor,
+  definition: ActorDefinition,
+  path: PathGeometry,
+): boolean {
+  const stretch = definition.giveWayM;
+  if (stretch === undefined || cursor.detour !== null || cursor.distanceM >= stretch[0]) return false;
+  const stopM = (cursor.speedMps * cursor.speedMps) / (2 * decelOf(definition));
+  if (cursor.distanceM + stopM + GIVE_WAY_MARGIN_M < stretch[0]) return false;
+  const crossS = (stretch[1] - cursor.distanceM) / definition.cruiseMps + GIVE_WAY_SLACK_S;
+  let count = 0;
+  const addOwn = (distanceM: number) => {
+    if (giveWayStretch.length < 8 * (count + 1)) {
+      const grown = new Float64Array(giveWayStretch.length * 2);
+      grown.set(giveWayStretch);
+      giveWayStretch = grown;
+    }
+    writeBox(giveWayStretch, 8 * count, definition, path, distanceM, 0);
+    count += 1;
+  };
+  for (let at = stretch[0]; at < stretch[1]; at += GIVE_WAY_SAMPLE_M) addOwn(at);
+  addOwn(stretch[1]);
+  for (let j = 0; j < state.cursors.length; j += 1) {
+    const other = state.cursors[j];
+    const otherDefinition = definitionOf(state.schedule, j);
+    if (j === index || otherDefinition.kind !== 'car' || !sameActorFloor(definition, otherDefinition)) {
+      continue;
+    }
+    // A car that is not on the road yet but is due to appear before this one has crossed counts
+    // from its start, so a car cannot slip in behind the decision.
+    let startsInS = 0;
+    if (!isVisible(other)) {
+      const entry = state.schedule.entries[j];
+      if (state.schedule.kind !== 'ambient' || !('periodS' in entry)) continue;
+      const due = Math.floor((state.timeS - entry.startS) / entry.periodS + TIME_EPSILON_S);
+      startsInS = state.timeS < entry.startS
+        ? entry.startS - state.timeS
+        : due > other.cycle ? 0 : entry.startS + (due + 1) * entry.periodS - state.timeS;
+      if (startsInS >= crossS) continue;
+    }
+    const visible = isVisible(other);
+    const otherPath = visible ? pathOf(state, j, other) : state.paths[j];
+    const fromM = visible ? other.distanceM : 0;
+    const reachM = Math.min(otherPath.lengthM, fromM
+      + (visible ? Math.max(other.speedMps, otherDefinition.cruiseMps) * crossS
+        : otherDefinition.cruiseMps * (crossS - startsInS)));
+    for (let at = fromM; ; at += GIVE_WAY_SAMPLE_M) {
+      writeBox(giveWayOther, 0, otherDefinition, otherPath, Math.min(at, reachM), 0);
+      for (let k = 0; k < count; k += 1) {
+        if (flatOverlap(giveWayStretch, 8 * k, 4, giveWayOther, 0, 4)) return true;
+      }
+      if (at >= reachM) break;
+    }
+  }
+  return false;
+}
 const learnerScratch = {
   points: new Float64Array(8), count: 0, bounds: new Float64Array(4), y: 0,
 };
@@ -732,8 +805,10 @@ function advanceActor(
     return true;
   };
   const actorAhead = !learnerAhead && frames.some(yieldsTo);
+  const giveWay = !learnerAhead && !actorAhead
+    && giveWayHeld(state, index, cursor, definition, path);
   const braking = learnerAhead;
-  const slowing = learnerAhead || actorAhead;
+  const slowing = learnerAhead || actorAhead || giveWay;
   // Rule 3: near miss on entering the corridor while the learner is moving.
   // Latched per encounter; re-armed only after the corridor has been clear for NEAR_MISS_REARM_S.
   const nearMiss = braking && !cursor.encounterLatched && learnerSpeed > MOVING_SPEED_MPS;
@@ -781,16 +856,17 @@ function advanceActor(
   // whatever the learner does (a creeping or rocking learner cannot hold an actor for ever).
   const stopped = speedMps < STOPPED_SPEED_MPS;
   const learnerHolds = learnerAhead || coachHeld;
-  const blockedS = stopped && (learnerHolds || actorAhead)
+  const blockedS = stopped && (learnerHolds || actorAhead || giveWay)
     ? cursor.blockedS + dtS
     : learnerHolds ? cursor.blockedS : 0;
   const moved: ActorCursor = {
     ...cursor, distanceM, speedMps, finished, braking: slowing, encounterLatched, clearS,
     blockedS, learnerHeld: learnerAhead,
   };
-  const waited = blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
+  // A give-way hold is not cut short at BLOCKED_WAIT_S: it waits for a whole car to cross a pinch.
+  const waited = !giveWay && blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
     && (learnerSpeed < MOVING_SPEED_MPS || actorAhead);
-  const timedOut = blockedS >= HELD_BY_LEARNER_MAX_S - TIME_EPSILON_S;
+  const timedOut = blockedS >= (giveWay ? GIVE_WAY_MAX_S : HELD_BY_LEARNER_MAX_S) - TIME_EPSILON_S;
   if (!finished && (waited || timedOut)) {
     if (cursor.detour !== null) {
       return { cursor: { ...moved, finished: true }, nearMiss, contact };

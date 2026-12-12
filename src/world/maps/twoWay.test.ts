@@ -362,10 +362,10 @@ describe('two-way ambient actors', () => {
       .toEqual(new Set(entries.map(({ actor }) => actor.id)));
   }, 30_000);
 
-  it('lets the two cars meet anywhere along the street, diagonals included, without touching or stalling', () => {
+  it('one car gives way at the pinch: at every meeting offset the boxes never overlap and both cars reach their path ends', () => {
     const [east, west] = ['car-two-way-east', 'car-two-way-west']
       .map((id) => cars.find(({ actor }) => actor.id === id)!.actor);
-    const meetings: number[] = [];
+    let gaveWay = false;
     for (let delayS = -7; delayS <= 9; delayS += 0.25) {
       const schedule: ActorSchedule = { kind: 'ambient', entries: [
         { actor: east!, startS: Math.max(0, -delayS), periodS: 1000 },
@@ -383,13 +383,10 @@ describe('two-way ambient actors', () => {
         expect(reverses, `${actor.id} reverses, delay ${delayS}`).toBe(-1);
         expect(sign * (xs.at(-1)! - xs[0]!), `${actor.id} delay ${delayS}`).toBeGreaterThan(55);
       }
-      // Where they pass each other.
-      const i = eastTrack.findIndex((box, k) => box && westTrack[k] && box.centerM[0] >= westTrack[k]!.centerM[0]);
-      if (i >= 0) meetings.push(eastTrack[i]!.centerM[0]);
+      // The +X car (the one beside the parked row) waits short of the narrow stretch for the other.
+      const eastXs = eastTrack.flatMap((box) => box ? [box.centerM[0]] : []);
+      gaveWay ||= eastXs.some((x, k) => k >= 120 && x < -18 && x === eastXs[k - 120]);
     }
-    // The scan has them pass on the +X car's way out, beside the parked row and on its way back.
-    expect(meetings.some((x) => x >= -17 && x <= -12), meetings.join(', ')).toBe(true);
-    expect(meetings.filter((x) => x >= row.x0 && x <= row.x1).length, meetings.join(', ')).toBeGreaterThan(5);
-    expect(meetings.some((x) => x >= 18.5 && x <= 23), meetings.join(', ')).toBe(true);
+    expect(gaveWay, 'the +X car gave way at least once').toBe(true);
   }, 60_000);
 });

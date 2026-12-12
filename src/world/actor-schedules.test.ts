@@ -4,7 +4,7 @@ import { scenarios } from '../lessons/scenarios';
 import { profiles } from '../vehicle/profiles';
 import { rotate, vehicleFootprint } from '../vehicle/geometry';
 import {
-  ambientSchedules, car, pedestrian, ROADSIDE_CAR_MPS, scheduleForMode, turnBackDetour,
+  ambientSchedules, car, NPC_CAR_HALF_EXTENTS_M, pedestrian, ROADSIDE_CAR_MPS, scheduleForMode, turnBackDetour,
 } from './actor-schedules';
 import {
   activeActorCount,
@@ -729,5 +729,43 @@ describe('actor schedules', () => {
         });
       }
     });
+  });
+});
+
+describe('npc car models and pedestrian yield data', () => {
+  const path = [[0, 0], [0, 10]] as const;
+  const alternating = (n: number) => Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'sedan' : 'cuv'));
+
+  it("npc car boxes are the model's true size with mirrors", () => {
+    expect(NPC_CAR_HALF_EXTENTS_M.sedan).toEqual([1.02, 0.725, 2.3]);
+    expect(NPC_CAR_HALF_EXTENTS_M.cuv).toEqual([1.03, 0.81, 2.175]);
+    expect(car('car-x', path, 5, turnBackDetour, { model: 'cuv' }).halfExtentsM)
+      .toEqual(NPC_CAR_HALF_EXTENTS_M.cuv);
+  });
+
+  it('car models alternate sedan, cuv in entry order within every schedule', () => {
+    const lists = [
+      ...Object.values(ambientSchedules).map((entries) => entries.map((e) => e.actor)),
+      ...Object.values(scenarios).map((scenario) => scenario.actors.map((e) => e.actor)),
+    ];
+    for (const actors of lists) {
+      const cars = actors.filter((actor) => actor.kind === 'car');
+      expect(cars.map((actor) => actor.model)).toEqual(alternating(cars.length));
+    }
+  });
+
+  it('pedestrian yields have one entry per path segment', () => {
+    const actors = Object.values(ambientSchedules).flatMap((entries) => entries.map((e) => e.actor));
+    const withYields = actors.filter((actor) => actor.yields !== undefined);
+    expect(withYields.length).toBeGreaterThan(0);
+    for (const actor of withYields) {
+      expect(actor.yields).toHaveLength(actor.path.length - 1);
+      for (const y of actor.yields ?? []) {
+        if (y.kind === 'along') {
+          expect(y.lateralM).toBeGreaterThanOrEqual(0.4);
+          expect(y.lateralM).toBeLessThanOrEqual(1.5);
+        }
+      }
+    }
   });
 });

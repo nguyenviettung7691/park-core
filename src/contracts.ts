@@ -176,6 +176,10 @@ export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-rig
 export type ActorDetour = { readonly kind: 'turn-back' }
   | { readonly kind: 'offset'; readonly lateralM: number };
 
+export type PedestrianYield =
+  | { readonly kind: 'along'; readonly side: 'left' | 'right'; readonly lateralM: number }
+  | { readonly kind: 'crossing' };
+
 export interface ActorDefinition {
   readonly id: string;
   readonly kind: ActorKind;
@@ -187,6 +191,17 @@ export interface ActorDefinition {
   readonly detour: ActorDetour;
   /** Floor height the actor walks or drives on; absent = ground level (0). */
   readonly floorY?: number;
+  /** Cars only: the vehicle model this NPC is drawn and boxed as. */
+  readonly model?: VehicleId;
+  /**
+   * Cars only: a narrow stretch of this actor's own path, as distances [fromM, toM] along it.
+   * Before it has reached fromM the actor stops short of the stretch while another car is in it
+   * or will be by the time this actor crosses; once inside it never stops for this rule.
+   * Only one of two cars sharing a pinch carries it, so the give-way is one-sided.
+   */
+  readonly giveWayM?: readonly [fromM: number, toM: number];
+  /** Ambient pedestrians: how each path segment yields, one entry per segment. */
+  readonly yields?: readonly PedestrianYield[];
 }
 
 export interface LessonActorEntry {

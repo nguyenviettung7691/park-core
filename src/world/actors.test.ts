@@ -544,6 +544,68 @@ describe('scripted actors', () => {
     });
   });
 
+  describe('give-way stretch (giveWayM)', () => {
+    const CRUISE = 20 / 3.6;
+    const STRETCH: readonly [number, number] = [20, 50];
+    const driver = (path: ActorDefinition['path'], cruiseMps: number, extra: Partial<ActorDefinition> = {},
+      id = 'car-gw'): ActorDefinition => ({
+      id, kind: 'car', halfExtentsM: [0.9, 0.7, 2.2], path, cruiseMps,
+      detour: { kind: 'turn-back' }, ...extra,
+    });
+    /** The give-way car runs z = 0 -> -80 at x = 0; the other overlaps its lane laterally (x = 1.5). */
+    const ambient = (other: ActorDefinition, otherStartS: number, gw: readonly [number, number] = STRETCH):
+    ActorSchedule => ({
+      kind: 'ambient', entries: [
+        { actor: driver([[0, 0], [0, -80]], CRUISE, { giveWayM: gw }), startS: 0, periodS: 1000 },
+        { actor: other, startS: otherStartS, periodS: 1000 },
+      ],
+    });
+    const slowInStretch = (id: string) => driver([[1.5, -40], [1.5, -79]], 0.2, {}, id);
+    const gwOf = (world: ActorWorldState) => world.cursors[0];
+
+    it('waits short of the stretch while another car is in it, braking normally', () => {
+      let world = createActorWorld(ambient(slowInStretch('car-other'), 0), 'realistic');
+      let previous = gwOf(world).speedMps;
+      let braked = 0;
+      for (let i = 0; i < 20 * 120; i += 1) {
+        world = stepActors(world, learner(), DT).state;
+        const cursor = gwOf(world);
+        if (cursor.braking && previous > 0.06) {
+          expect(previous - cursor.speedMps).toBeCloseTo(CAR_DECEL_MPS2 * DT, 9);
+          braked += 1;
+        }
+        previous = cursor.speedMps;
+        expect(cursor.distanceM).toBeLessThan(STRETCH[0]);
+      }
+      expect(braked).toBeGreaterThan(30);
+      expect(gwOf(world).speedMps).toBe(0);
+      expect(gwOf(world).distanceM).toBeGreaterThan(STRETCH[0] - 3);
+    });
+
+    it('proceeds through the stretch once the other car has cleared', () => {
+      // The other car is a short run that ends after 1 s, inside the stretch.
+      const brief = driver([[1.5, -40], [1.5, -45]], 5, {}, 'car-brief');
+      let world = createActorWorld(ambient(brief, 0), 'realistic');
+      let sawStopped = false;
+      for (let i = 0; i < 14 * 120; i += 1) {
+        world = stepActors(world, learner(), DT).state;
+        if (gwOf(world).speedMps === 0 && gwOf(world).distanceM < STRETCH[0]) sawStopped = true;
+      }
+      expect(sawStopped || gwOf(world).distanceM > STRETCH[1]).toBe(true);
+      expect(gwOf(world).distanceM).toBeGreaterThan(STRETCH[1]);
+    });
+
+    it('never stops for the rule once inside the stretch', () => {
+      // The give-way car is already inside the stretch when the other car appears ahead of it.
+      let world = createActorWorld(ambient(slowInStretch('car-late'), 1.5, [0, 50]), 'realistic');
+      world = run(world, learner(), 2 * 120);
+      expect(actorPoses(world).filter(({ visible }) => visible)).toHaveLength(2);
+      expect(gwOf(world).distanceM).toBeGreaterThan(8);
+      expect(gwOf(world).braking).toBe(false);
+      expect(gwOf(world).speedMps).toBe(CRUISE);
+    });
+  });
+
   describe('floors', () => {
     const onL0 = (): LearnerState => ({
       footprint: [[-1, 0.52, -1], [1, 0.52, -1], [1, 0.52, 1], [-1, 0.52, 1]],
