@@ -4,6 +4,7 @@ import { ENVIRONMENT_IDS, isEnvironmentId } from '../world/environments';
 import {
   isTimeOfDay, isWeather, TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather,
 } from '../world/weather/conditions';
+import { hasObstacles, type WorldElements } from '../world/world-elements';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
 import { renderControlsFor } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
@@ -240,6 +241,34 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   if (context.selectedFreeDriveMap === 'garage') {
     el('p', 'helper-note', setup, vi.indoorWeatherNote).id = 'indoor-weather-note';
     mapSelect.setAttribute('aria-describedby', 'indoor-weather-note');
+  }
+  const worldSet = el('fieldset', 'world-elements', setup);
+  el('legend', '', worldSet, vi.worldElementsLabel);
+  const elements = context.selectedWorldElements;
+  const worldSwitches: readonly [keyof WorldElements, string, string][] = [
+    ['pedestrians', 'world-pedestrians', vi.worldPedestrians],
+    ['cars', 'world-cars', vi.worldCars],
+    ['obstacles', 'world-obstacles', vi.worldObstacles],
+  ];
+  for (const [key, id, text] of worldSwitches) {
+    const row = el('label', 'setting-row setting-switch', worldSet);
+    row.htmlFor = id;
+    el('span', 'setting-label', row, text);
+    const input = el('input', 'switch-input', row);
+    input.type = 'checkbox';
+    input.id = id;
+    input.name = id;
+    input.setAttribute('role', 'switch');
+    input.checked = elements[key];
+    el('span', 'switch-track', row).setAttribute('aria-hidden', 'true');
+    input.addEventListener('change', () => {
+      onAction({ type: 'select-world-elements', elements: { ...elements, [key]: input.checked } });
+    }, { signal });
+    if (key === 'obstacles' && !hasObstacles(context.selectedFreeDriveMap)) {
+      input.disabled = true;
+      el('p', 'helper-note', worldSet, vi.noObstaclesNote).id = 'world-obstacles-note';
+      input.setAttribute('aria-describedby', 'world-obstacles-note');
+    }
   }
   deps.inputControls(setup);
   const details = el('details', 'full-controls', setup);

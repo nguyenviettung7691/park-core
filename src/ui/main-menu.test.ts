@@ -212,3 +212,44 @@ it('gamepad source shows the gamepad guide in the full controls disclosure', () 
   const wheel = mount({}, { ...keyboard, source: 'gamepad', guideKind: 'wheel' });
   expect(wheel.element.querySelector('.gamepad-guide svg[data-controller-kind="wheel"]')).not.toBeNull();
 });
+
+it('world fieldset holds three switches checked from the saved elements', () => {
+  const { element } = mount({
+    selectedFreeDriveMap: 'alley', selectedWorldElements: { pedestrians: true, cars: false, obstacles: true },
+  });
+  const set = element.querySelector<HTMLFieldSetElement>('fieldset.world-elements')!;
+  expect(set.querySelector('legend')?.textContent).toBe('Thế giới');
+  const box = (id: string) => set.querySelector<HTMLInputElement>(`#${id}`)!;
+  expect(box('world-pedestrians').checked).toBe(true);
+  expect(box('world-cars').checked).toBe(false);
+  expect(box('world-obstacles').checked).toBe(true);
+  expect(set.textContent).toContain('Người đi bộ');
+  expect(set.textContent).toContain('Xe đang chạy');
+  expect(set.textContent).toContain('Vật cản');
+});
+
+it('unchecking a world switch emits the new elements', () => {
+  const { element, action } = mount({ selectedFreeDriveMap: 'alley' });
+  const cars = element.querySelector<HTMLInputElement>('#world-cars')!;
+  cars.checked = false;
+  cars.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenCalledWith({
+    type: 'select-world-elements', elements: { pedestrians: true, cars: false, obstacles: true },
+  });
+});
+
+it('obstacle switch is disabled with a note on maps without props, and keeps its saved value', () => {
+  const off = { pedestrians: true, cars: true, obstacles: false };
+  const garage = mount({ selectedFreeDriveMap: 'garage', selectedWorldElements: off }).element;
+  const box = garage.querySelector<HTMLInputElement>('#world-obstacles')!;
+  expect(box.disabled).toBe(true);
+  expect(box.checked).toBe(false);
+  const note = garage.querySelector<HTMLElement>(`#${box.getAttribute('aria-describedby')}`)!;
+  expect(note.textContent).toBe('Bản đồ này không có vật cản');
+  document.body.replaceChildren();
+  const alley = mount({ selectedFreeDriveMap: 'alley', selectedWorldElements: off }).element;
+  const open = alley.querySelector<HTMLInputElement>('#world-obstacles')!;
+  expect(open.disabled).toBe(false);
+  expect(open.hasAttribute('aria-describedby')).toBe(false);
+  expect(alley.textContent).not.toContain('Bản đồ này không có vật cản');
+});
