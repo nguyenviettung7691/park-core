@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen } from './screens';
 import type { AssetLoadProgress, ScreenContext, ShellView } from '../runtime-types';
@@ -11,7 +12,7 @@ afterEach(() => document.body.replaceChildren());
 const context: ScreenContext = {
   onboarding: { dismissed: true, status: 'persistent' },
   onboardingResetRequested: false,
-  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', lastTimeOfDay: 'noon', lastWeather: 'clear' },
+  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS },
   settings: {
     version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
     cameraMode: 'driver', overhead: false, trajectory: false,
@@ -23,6 +24,7 @@ const context: ScreenContext = {
   selectedVehicleId: 'sedan',
   selectedFreeDriveMap: 'garage',
   selectedConditions: { timeOfDay: 'noon', weather: 'clear' },
+  selectedWorldElements: DEFAULT_WORLD_ELEMENTS,
   unlockedStageIds: [1],
   recordStatus: { progress: 'persistent', settings: 'persistent', calibration: 'persistent' },
   resetRequested: null,

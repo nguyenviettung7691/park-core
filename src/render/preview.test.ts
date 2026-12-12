@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
 import { BufferGeometry, Color, Group, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import * as clockModule from '../clock';
+import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
 import { collidersForEnvironment, createWorld } from '../world/colliders';
@@ -67,6 +68,7 @@ function options(settingsOverride: PrototypeOptions['settings'] = settings) {
     sceneAssets, source: 'keyboard' as const, gamepadIndex: null,
     calibration: null, getGamepads: () => [], settings: settingsOverride,
     conditions: LESSON_CONDITIONS,
+    worldElements: DEFAULT_WORLD_ELEMENTS,
   };
 }
 

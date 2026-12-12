@@ -576,6 +576,7 @@ it('persists vehicle and setting changes through only their matching records', a
   expect(persistence.saveProgress).toHaveBeenCalledWith({
     version: 1, completedStages: [], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
     lastTimeOfDay: 'noon', lastWeather: 'clear',
+    lastWorldElements: { pedestrians: true, cars: true, obstacles: true },
   });
   expect(persistence.saveSettings).not.toHaveBeenCalled();
 
@@ -1979,6 +1980,21 @@ it('saves the chosen time and weather and restores them after a reload', async (
   await g.flush();
   expect(g.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'night', weather: 'heavy-rain' } });
   reloaded.dispose();
+});
+
+it('saves the chosen world elements and passes them to a free drive', async () => {
+  const f = fixture();
+  const persistence = appPersistence();
+  const app = f.app({ createPersistence: () => persistence.store });
+  const elements = { pedestrians: false, cars: true, obstacles: true };
+  dispatched.onAction!({ type: 'select-world-elements', elements });
+  expect(persistence.saveProgress).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastWorldElements: elements }),
+  );
+  f.click('Lái tự do');
+  await f.flush();
+  expect(f.prototypes[0]).toMatchObject({ worldElements: elements });
+  app.dispose();
 });
 
 it('pause panel lamp buttons follow telemetry and queue their toggles for resume', async () => {

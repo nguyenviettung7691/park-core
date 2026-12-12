@@ -2,6 +2,7 @@
 import type { ShiftMove, ShifterState } from './vehicle/shifter';
 import type { vi } from './messages';
 import type { TimeOfDay, Weather } from './world/weather/conditions';
+import type { WorldElements } from './world/world-elements';
 
 export type { ShiftMove, ShifterState };
 
@@ -276,6 +277,8 @@ export interface ProgressSaveV1 {
   /** Added with weather; older saves lack them and read as noon / clear. */
   readonly lastTimeOfDay: TimeOfDay;
   readonly lastWeather: Weather;
+  /** Added with world elements; older saves lack it and read as all on. */
+  readonly lastWorldElements: WorldElements;
 }
 
 export interface PedalBinding {

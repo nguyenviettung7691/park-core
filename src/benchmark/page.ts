@@ -2,6 +2,7 @@ import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/previ
 import { createPreview as defaultCreatePreview } from '../render/preview';
 import type { SceneAssets, SettingsSaveV1 } from '../runtime-types';
 import { loadSceneAssets as defaultLoadSceneAssets } from '../world/assets';
+import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import { createMeasurement, type Measurement, type MeasurementTiming } from './metrics';
 import { getGraphicsSuggestions, isReferenceComparable } from './results';
@@ -541,6 +542,7 @@ export function createBenchmarkPage(
       preview = createPreview(canvas, stage, events, {
         environmentId: 'garage', vehicleId: definition.vehicleId, sceneAssets: owned,
         conditions: LESSON_CONDITIONS,
+        worldElements: DEFAULT_WORLD_ELEMENTS,
         source: 'keyboard', gamepadIndex: null, calibration: null, getGamepads: () => [],
         settings: {
           ...workloadSettings(definition.cameraMode),
