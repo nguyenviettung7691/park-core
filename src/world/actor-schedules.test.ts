@@ -909,18 +909,25 @@ describe('ambient walker routes', () => {
     }
   }, 60_000);
 
-  // One walker alone for 90 s with a learner stopped at (x, z): every solid and the learner
-  // checked each step. Reports whether it walked round or turned back (and when), where it was
-  // last, and when it was first held up.
+  const learnerAt = (x: number, y: number, z: number, yawRad: number,
+    speedMps = 0): LearnerState => ({
+    footprint: vehicleFootprint({ positionM: [x, y, z],
+      rotation: [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)] }, profiles.sedan),
+    headingRad: yawRad, signedSpeedMps: speedMps, gear: speedMps === 0 ? 'P' : 'D',
+    parkingBrake: speedMps === 0, indicator: 'off',
+  });
+  /** A learner driving past before it stops: its state until untilS. */
+  interface PassBy { readonly untilS: number; readonly at: (atS: number) => LearnerState }
+
+  // One walker alone for 90 s with a learner stopped at (x, z) (after an optional pass-by): every
+  // solid and the learner checked each step. Reports whether it walked round, stepped aside and
+  // got back on its line, or turned back (and when), where it was last, and when it was first
+  // held up by the stopped learner.
   const holdWalker = (environmentId: EnvironmentId, walkerId: string, x: number, z: number,
-    yawRad: number, y = 0) => {
+    yawRad: number, y = 0, passBy?: PassBy) => {
     const walker = walkersOf(environmentId).find(({ id }) => id === walkerId)!;
     const label = `${environmentId} ${walkerId} learner at (${x}, ${z})`;
-    const learner: LearnerState = {
-      footprint: vehicleFootprint({ positionM: [x, y, z],
-        rotation: [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)] }, profiles.sedan),
-      headingRad: yawRad, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
-    };
+    const learner = learnerAt(x, y, z, yawRad);
     const floorY = walker.floorY ?? 0;
     const blockers = walkerBlockers(environmentId, floorY, walker.halfExtentsM[1] * 2);
     // The learner itself stands clear of every solid.
@@ -931,17 +938,23 @@ describe('ambient walker routes', () => {
     let state = createActorWorld(
       { kind: 'ambient', entries: [{ actor: walker, startS: 0, periodS: 1000 }] }, 'realistic');
     let walkedRound = false;
+    let backFromStepAside = false;
     let heldAtS: number | null = null;
     let turnedBackAtS: number | null = null;
     let last: readonly number[] | null = null;
     for (let i = 0; i < 90 / DT; i += 1) {
-      const result = stepActors(state, learner, DT);
+      const passing = passBy !== undefined && i * DT < passBy.untilS;
+      const result = stepActors(state, passing ? passBy.at(i * DT) : learner, DT);
       state = result.state;
       const atS = (i + 1) * DT;
       if (result.contactId !== null) expect.fail(`${label}: contact at ${atS.toFixed(2)} s`);
       const cursor = state.cursors[0];
-      if (cursor.detour?.aside?.kind === 'round') walkedRound = true;
-      if (heldAtS === null && cursor.blockedS > 0) heldAtS = atS;
+      const aside = cursor.detour?.aside;
+      if (aside?.kind === 'round') walkedRound = true;
+      if (aside?.kind === 'yield' && cursor.stepAside && cursor.distanceM > aside.backM) {
+        backFromStepAside = true;
+      }
+      if (heldAtS === null && !passing && cursor.blockedS > 0) heldAtS = atS;
       if (turnedBackAtS === null && cursor.detour !== null && cursor.detour.aside === undefined) {
         turnedBackAtS = atS;
       }
@@ -956,7 +969,9 @@ describe('ambient walker routes', () => {
         }
       }
     }
-    return { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last: last! };
+    return {
+      walker, label, state, walkedRound, backFromStepAside, heldAtS, turnedBackAtS, last: last!,
+    };
   };
 
   it('a stopped learner on a wall-side walker\'s line is walked round on the lane side', () => {
@@ -1001,6 +1016,28 @@ describe('ambient walker routes', () => {
       expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its start`)
         .toBeLessThan(0.1);
     }
+  }, 60_000);
+
+  it('a walker back from a step-aside turns back all the way to its route start', () => {
+    // The learner first drives fast down lane A past the northbound walker (which steps to the
+    // wall and back onto its line, keeping the step-aside as its path), then stands across the
+    // lane beside the bike rows. The walker's turn-back follows its route, not just the
+    // step-aside: it leaves where it entered (the lane's dead end), not mid-map.
+    // 6 m/s south along lane A's east half from z = 20 to z = -14 (meeting the walker near
+    // z = -6.5), then the learner stands across the lane at z = 9.
+    const passBy: PassBy = {
+      untilS: (20 + 14) / 6,
+      at: (atS) => learnerAt(-11.7, 0, 20 - 6 * atS, 0, 6),
+    };
+    const { walker, label, state, walkedRound, backFromStepAside, heldAtS, turnedBackAtS, last } =
+      holdWalker('alley', 'ped-alley-deadend', -12.3, 9, 0, 0, passBy);
+    expect(backFromStepAside, `${label} stepped aside and got back on its line`).toBe(true);
+    expect(walkedRound, label).toBe(false);
+    expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);
+    expect(state.cursors[0].finished, label).toBe(true);
+    const start = walker.path[0];
+    expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its start`)
+      .toBeLessThan(0.1);
   }, 60_000);
 
   it('every walker segment authors its room, clear of every solid either side', () => {
@@ -1095,6 +1132,8 @@ describe('two-way pinch give-way stretch', () => {
     // The learner stops in the +X lane at x = -8, just clear of the -X car's lane (its box
     // bottom at z = -0.67), holds the +X car inside its stretch, then drives away just as the
     // -X car arrives (before the fix these offsets ran the two cars into each other head-on).
+    // A learner that never leaves runs out the +X car's hold (HELD_BY_LEARNER_MAX_S): it turns
+    // back, and both cars still clear the map.
     const held: LearnerState = {
       footprint: vehicleFootprint({ positionM: [-8, 0, 0.35],
         rotation: [0, Math.sin(Math.PI / 4), 0, Math.cos(Math.PI / 4)] }, profiles.sedan),
@@ -1104,18 +1143,20 @@ describe('two-way pinch give-way stretch', () => {
       footprint: vehicleFootprint({ positionM: [0, 0, 100], rotation: [0, 0, 0, 1] },
         profiles.sedan) };
     for (let westStartS = 8; westStartS <= 12; westStartS += 0.5) {
-      for (let leaveS = 5; leaveS <= 9; leaveS += 0.5) {
+      for (const leaveS of [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, Infinity]) {
         const label = `west at ${westStartS} s, learner leaves at ${leaveS} s`;
         let state = createActorWorld({ kind: 'ambient', entries: [
           { actor: east, startS: 0, periodS: 1000 },
           { actor: west, startS: westStartS, periodS: 1000 },
         ] }, 'realistic');
         const stoppedS = [0, 0];
+        let eastTurnedBack = false;
         for (let i = 0; i < 70 / DT; i += 1) {
           const timeS = (i + 1) * DT;
           const result = stepActors(state, timeS < leaveS ? held : far, DT);
           state = result.state;
           if (result.contactId !== null) expect.fail(`${label}: contact at ${timeS.toFixed(2)} s`);
+          if (state.cursors[0].detour !== null) eastTurnedBack = true;
           state.cursors.forEach((cursor, k) => {
             stoppedS[k] = cursor.activeSinceS !== null && !cursor.finished && cursor.speedMps < 0.05
               ? stoppedS[k]! + DT : 0;
@@ -1129,6 +1170,7 @@ describe('two-way pinch give-way stretch', () => {
           }
         }
         expect(actorBoxes(state), `${label}: both gone`).toHaveLength(0);
+        if (leaveS === Infinity) expect(eastTurnedBack, `${label}: +X car turned back`).toBe(true);
       }
     }
   }, 120_000);

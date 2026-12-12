@@ -838,6 +838,24 @@ function turnBackPath(path: PathGeometry, distanceM: number): PathGeometry {
   return buildPath(walked);
 }
 
+/**
+ * A walker's turn-back, from where it is all the way to its route's start: back along the route
+ * when on it, else back along the step-aside to where it left the route and on along the route.
+ * Off the route with no known route distance, just the current path reversed.
+ */
+function routeTurnBackPath(scheduled: PathGeometry, path: PathGeometry, cursor: ActorCursor,
+  distanceM: number, routeOffsetM: number | null): PathGeometry {
+  if (routeOffsetM !== null) return turnBackPath(scheduled, distanceM + routeOffsetM);
+  const startRouteM = cursor.stepAside ? path.aside?.startRouteM ?? null : null;
+  const back = turnBackPath(path, distanceM);
+  if (startRouteM === null) return back;
+  const points: GroundPoint[] = [...back.points];
+  for (let i = scheduled.points.length - 1; i >= 0; i -= 1) {
+    if (scheduled.cumulativeM[i] < startRouteM - 1e-9) points.push(scheduled.points[i]);
+  }
+  return buildPath(points);
+}
+
 /** The remaining path shifted to the left of travel, after a short transition. */
 function offsetPath(path: PathGeometry, distanceM: number, lateralM: number): PathGeometry {
   const shifted = (at: number): GroundPoint => {
@@ -1258,7 +1276,9 @@ function advanceActor(
         return {
           cursor: {
             ...moved, distanceM: 0, speedMps: 0, blockedS: 0, giveWayS: 0, walkOnAtEdge: false,
-            stepAside: round !== null, detour: round ?? turnBackPath(path, distanceM),
+            stepAside: round !== null,
+            detour: round ?? routeTurnBackPath(state.paths[index], path, cursor, distanceM,
+              routeOffsetOf(cursor, path)),
             strideBaseM: cursor.strideBaseM + distanceM,
           },
           nearMiss,
