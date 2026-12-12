@@ -197,9 +197,15 @@ export interface ActorDefinition {
    * Cars only: a narrow stretch of this actor's own path, as distances [fromM, toM] along it.
    * Before it has reached fromM the actor stops short of the stretch while another car is in it
    * or will be by the time this actor crosses; once inside it never stops for this rule.
-   * Only one of two cars sharing a pinch carries it, so the give-way is one-sided.
+   * Of two cars sharing a pinch, one gives way in full; the other carries `giveWayCurrentOnly`.
    */
   readonly giveWayM?: readonly [fromM: number, toM: number];
+  /**
+   * Cars with `giveWayM` only: stop short of the stretch only while another car's current box is
+   * in it (never for a car about to enter). The other car of the pinch, which gives way in full,
+   * never waits once inside, so the two cannot wait for each other.
+   */
+  readonly giveWayCurrentOnly?: boolean;
   /** Ambient pedestrians: how each path segment yields, one entry per segment. */
   readonly yields?: readonly PedestrianYield[];
 }

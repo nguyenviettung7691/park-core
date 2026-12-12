@@ -531,7 +531,8 @@ function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, acce
 /**
  * Narrow-stretch give-way (ActorDefinition.giveWayM). True while this car, not yet at the start of
  * its stretch, is within braking range of it and another car on its floor is in the stretch or
- * would reach it before this car has crossed (the other at its cruise or current speed).
+ * would reach it before this car has crossed (the other at its cruise or current speed). With
+ * giveWayCurrentOnly, only another car's current box in the stretch holds it.
  */
 function giveWayHeld(
   state: ActorWorldState,
@@ -558,10 +559,19 @@ function giveWayHeld(
   };
   for (let at = stretch[0]; at < stretch[1]; at += GIVE_WAY_SAMPLE_M) addOwn(at);
   addOwn(stretch[1]);
+  const currentOnly = definition.giveWayCurrentOnly === true;
   for (let j = 0; j < state.cursors.length; j += 1) {
     const other = state.cursors[j];
     const otherDefinition = definitionOf(state.schedule, j);
     if (j === index || otherDefinition.kind !== 'car' || !sameActorFloor(definition, otherDefinition)) {
+      continue;
+    }
+    if (currentOnly) {
+      if (!isVisible(other)) continue;
+      writeBox(giveWayOther, 0, otherDefinition, pathOf(state, j, other), other.distanceM, 0);
+      for (let k = 0; k < count; k += 1) {
+        if (flatOverlap(giveWayStretch, 8 * k, 4, giveWayOther, 0, 4)) return true;
+      }
       continue;
     }
     // A car that is not on the road yet but is due to appear before this one has crossed counts
@@ -904,9 +914,10 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
 }
 
 /**
- * Walk round the (stopped) learner: step out steeply to its side of the authored step-aside,
- * far enough that the walker's box clears the footprint by WALK_ROUND_MARGIN_M, and stay out
- * until past the footprint's far end.
+ * Walk round the (stopped) learner: step out steeply, far enough that the walker's box clears the
+ * footprint by WALK_ROUND_MARGIN_M, and stay out until past the footprint's far end. It goes to
+ * the authored step-aside side when that clears within the authored offset (the room the route
+ * leaves to the wall there); otherwise to the other side, into the lane the stopped learner holds.
  */
 function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distanceM: number,
   sideLateralM: number, routeOffsetM: number | null): PathGeometry {
@@ -914,16 +925,19 @@ function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distance
   const x0 = atX, z0 = atZ;
   const leftX = -Math.cos(atYaw), leftZ = Math.sin(atYaw);
   const aheadX = -Math.sin(atYaw), aheadZ = -Math.cos(atYaw);
-  const sign = sideLateralM < 0 ? -1 : 1;
-  let sideM = 0, aheadM = 0;
+  const authored = sideLateralM < 0 ? -1 : 1;
+  let leftM = 0, rightM = 0, aheadM = 0;
   for (let i = 0; i < learnerScratch.count; i += 1) {
     const dx = learnerScratch.points[2 * i] - x0, dz = learnerScratch.points[2 * i + 1] - z0;
-    sideM = Math.max(sideM, sign * (dx * leftX + dz * leftZ));
+    const across = dx * leftX + dz * leftZ;
+    leftM = Math.max(leftM, across);
+    rightM = Math.max(rightM, -across);
     aheadM = Math.max(aheadM, dx * aheadX + dz * aheadZ);
   }
   const [halfWidthM, , halfLengthM] = definition.halfExtentsM;
-  const lateralM = sign * Math.max(Math.abs(sideLateralM),
-    sideM + halfWidthM + WALK_ROUND_MARGIN_M);
+  const clearM = (sign: number) => (sign > 0 ? leftM : rightM) + halfWidthM + WALK_ROUND_MARGIN_M;
+  const sign = clearM(authored) <= Math.abs(sideLateralM) + 1e-9 ? authored : -authored;
+  const lateralM = sign * Math.max(sign === authored ? Math.abs(sideLateralM) : 0, clearM(sign));
   const outM = Math.abs(lateralM) / Math.tan(WALK_ROUND_OUT_YAW_RAD);
   const holdM = Math.max(STEP_ASIDE_HOLD_M, aheadM + halfLengthM + WALK_ROUND_MARGIN_M - outM);
   return stepAsidePath(path, distanceM, lateralM, holdM,
