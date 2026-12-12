@@ -13,7 +13,7 @@ import type {
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { orientedRectangle, polygonsOverlap } from './footprint';
-import { COMFORT_DECEL_MPS2, cornerSpeedLimit, vertexTurnRad } from './npc-speed';
+import { COMFORT_DECEL_MPS2, cornerSpeedLimit, pathBends } from './npc-speed';
 import { sameFloor } from './oriented-box';
 import {
   convexHull, gapDecision, GAP_LOOKAHEAD_M, type GapDecision, type Point,
@@ -1373,26 +1373,36 @@ function pointAlong(path: PathGeometry, distanceM: number): {
   return { x: atX, z: atZ, yawRad: atYaw };
 }
 
-function wrapRad(angle: number): number {
-  if (angle > Math.PI) return angle - 2 * Math.PI;
-  if (angle <= -Math.PI) return angle + 2 * Math.PI;
-  return angle;
-}
-
-/** Front-wheel steer of a car at distanceM: atan(wheelbase * curvature over STEER_WINDOW_M). */
+/**
+ * Front-wheel steer of a car at distanceM: atan(wheelbase * curvature), the curvature eased with a
+ * triangular weight per turning vertex, half as wide as its bend (at least STEER_WINDOW_M), so
+ * the wheels turn in and out smoothly and a lane change's opposite turns soften each other.
+ */
 function steerOf(definition: ActorDefinition, path: PathGeometry, distanceM: number): number {
   if (definition.kind !== 'car') return 0;
-  locate(path, distanceM + STEER_WINDOW_M / 2);
-  const aheadYaw = atYaw;
-  locate(path, distanceM - STEER_WINDOW_M / 2);
-  const turnRad = wrapRad(aheadYaw - atYaw);
-  if (turnRad === 0) return 0;
+  let curvature = 0;
+  for (const bend of pathBends(path.points, path.cumulativeM)) {
+    const halfM = Math.max(STEER_WINDOW_M, (bend.endM - bend.startM) / 2);
+    if (distanceM < bend.startM - halfM || distanceM > bend.endM + halfM) continue;
+    for (const { index, turnRad } of bend.vertices) {
+      const offM = Math.abs(distanceM - path.cumulativeM[index]);
+      if (offM < halfM) curvature += turnRad * (halfM - offM) / (halfM * halfM);
+    }
+  }
+  if (curvature === 0) return 0;
   const wheelbaseM = profiles[definition.model ?? 'sedan'].wheelbaseM;
-  const steer = Math.atan(wheelbaseM * turnRad / STEER_WINDOW_M);
+  const steer = Math.atan(wheelbaseM * curvature);
   return Math.min(STEER_MAX_RAD, Math.max(-STEER_MAX_RAD, steer));
 }
 
-/** A car indicates through an offset detour's side-step and before a turn of the path ahead. */
+/** A lane change shifting less than this is not signalled. */
+const INDICATE_LATERAL_M = 0.5;
+
+/**
+ * A car indicates through an offset detour's side-step, and from INDICATE_AHEAD_M before a bend
+ * of its path until the bend's last vertex: to the side of its net turn when that exceeds
+ * INDICATE_YAW_RAD (a corner), else to the side it moves across (a lane change).
+ */
 function indicatorOf(definition: ActorDefinition, cursor: ActorCursor, path: PathGeometry): Indicator {
   if (definition.kind !== 'car') return 'off';
   if (cursor.detour !== null && definition.detour.kind === 'offset'
@@ -1400,14 +1410,14 @@ function indicatorOf(definition: ActorDefinition, cursor: ActorCursor, path: Pat
     const { lateralM } = definition.detour;
     return lateralM > 0 ? 'left' : lateralM < 0 ? 'right' : 'off';
   }
-  let turnRad = 0;
-  for (let i = 1; i < path.points.length - 1; i += 1) {
-    const atM = path.cumulativeM[i];
-    if (atM <= cursor.distanceM) continue;
-    if (atM > cursor.distanceM + INDICATE_AHEAD_M) break;
-    turnRad += vertexTurnRad(path.points, i);
+  for (const bend of pathBends(path.points, path.cumulativeM)) {
+    if (bend.endM <= cursor.distanceM) continue;
+    if (bend.startM > cursor.distanceM + INDICATE_AHEAD_M) break;
+    const side = Math.abs(bend.netTurnRad) > INDICATE_YAW_RAD ? bend.netTurnRad
+      : Math.abs(bend.lateralM) >= INDICATE_LATERAL_M ? bend.lateralM : 0;
+    if (side !== 0) return side > 0 ? 'left' : 'right';
   }
-  return turnRad > INDICATE_YAW_RAD ? 'left' : turnRad < -INDICATE_YAW_RAD ? 'right' : 'off';
+  return 'off';
 }
 
 export function actorPoses(state: ActorWorldState): readonly ActorPose[] {

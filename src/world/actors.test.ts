@@ -26,6 +26,7 @@ import {
   type ActorWorldState,
   type LearnerState,
 } from './actors';
+import { ambientSchedules } from './actor-schedules';
 
 const DT = 1 / 120;
 
@@ -835,15 +836,20 @@ describe('car motion', () => {
   });
 
   it('steer follows the wheelbase of the car model on a gentle bend', () => {
-    // A 10 degree bend: the window sees the whole turn, so curvature = turn / 2 m.
+    // A 10 degree bend: its turn is spread over a triangular weight 2 m either side, so the
+    // curvature d metres from the vertex is turn * (2 - d) / 4 (turn / 2 m at the vertex).
     const bend = 10 * Math.PI / 180;
     const path: ActorDefinition['path'] = [[0, 0], [0, -20], [-20 * Math.sin(bend), -20 - 20 * Math.cos(bend)]];
-    const steerAtVertex = (model: 'sedan' | 'cuv') => {
+    const steerNearVertex = (model: 'sedan' | 'cuv', wheelbaseM: number) => {
       const samples = trace(createActorWorld(ambientOf(driver(path, { model })), 'realistic'));
-      return samples.find(({ d }) => Math.abs(d - VERTEX_M) < 0.5)!.steer;
+      const near = samples.filter(({ d }) => Math.abs(d - VERTEX_M) < 2);
+      expect(near.length).toBeGreaterThan(10);
+      for (const { d, steer } of near) {
+        expect(steer, `at ${d}`).toBeCloseTo(Math.atan(wheelbaseM * bend * (2 - Math.abs(d - VERTEX_M)) / 4), 9);
+      }
     };
-    expect(steerAtVertex('sedan')).toBeCloseTo(Math.atan(2.7 * bend / 2), 9);
-    expect(steerAtVertex('cuv')).toBeCloseTo(Math.atan(2.61 * bend / 2), 9);
+    steerNearVertex('sedan', 2.7);
+    steerNearVertex('cuv', 2.61);
   });
 
   it('pose indicates before a turn', () => {
@@ -856,6 +862,42 @@ describe('car motion', () => {
     const right = trace(createActorWorld(ambientOf(driver(RIGHT_CORNER)), 'realistic'));
     expect(right.filter(({ d }) => d >= VERTEX_M - 12 && d < VERTEX_M)
       .every(({ indicator }) => indicator === 'right')).toBe(true);
+  });
+
+  describe('two-way +X car lane changes', () => {
+    const east = ambientSchedules['two-way'].find(({ actor }) => actor.id === 'car-two-way-east')!.actor;
+    const points = east.path;
+    const cum = [0];
+    for (let i = 1; i < points.length; i += 1) {
+      cum.push(cum[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+    }
+    // Vertices 1..5 move it left (towards -z) past the parked row; 8..12 move it back right.
+    const out = { fromM: cum[1], toM: cum[5] };
+    const back = { fromM: cum[8], toM: cum[12] };
+    const samples = trace(createActorWorld(ambientOf(east), 'realistic'));
+
+    it('indicates the side of each lane change before it and stops once it is done', () => {
+      expect(samples.length).toBeGreaterThan(0);
+      for (const { d, indicator } of samples) {
+        if (d >= out.fromM - 12 && d < out.toM) expect(indicator, `at ${d}`).toBe('left');
+        else if (d >= back.fromM - 12 && d < back.toM) expect(indicator, `at ${d}`).toBe('right');
+        else expect(indicator, `at ${d}`).toBe('off');
+      }
+      expect(samples.some(({ d }) => d >= back.toM)).toBe(true);
+    });
+
+    it('slows at most mildly through its lane changes in clear weather', () => {
+      expect(Math.min(...samples.map(({ v }) => v))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('eases the wheels through its lane changes: modest peak, no flick', () => {
+      const peak = Math.max(...samples.map(({ steer }) => Math.abs(steer)));
+      expect(peak).toBeGreaterThan(0.05);
+      expect(peak).toBeLessThanOrEqual(15 * Math.PI / 180);
+      samples.forEach((sample, i) => {
+        if (i > 0) expect(Math.abs(sample.steer - samples[i - 1].steer), `at ${sample.d}`).toBeLessThanOrEqual(0.01);
+      });
+    });
   });
 
   it('pedestrians never steer or indicate', () => {
