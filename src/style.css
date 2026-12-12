@@ -583,6 +583,11 @@ body {
   .proximity-warning {
     padding: 8px 12px;
   }
+  /* Speed, four lamps, the gate and the gear label stay on one row: a wrapped gear label
+     adds a line and pushes the stack into the overhead inset. */
+  .telemetry-main { column-gap: 8px; }
+  .indicator-lamp { width: 20px; height: 20px; }
+  .gear-cell { width: 24px; }
 }
 
 /* Phones: no arc, reminder or hint row, so the stack clears the overhead inset. */

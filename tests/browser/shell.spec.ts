@@ -135,7 +135,7 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   await expect(resume).toBeVisible();
   await resume.click();
   await expect(resume).toHaveCount(0);
-  const supported = await page.locator('canvas').evaluate((element: HTMLCanvasElement) => {
+  const supported = await page.locator('#simulation').evaluate((element: HTMLCanvasElement) => {
     const extension = element.getContext('webgl2')?.getExtension('WEBGL_lose_context');
     if (!extension) return false;
     extension.loseContext();
@@ -146,7 +146,7 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   await expect(page.getByRole('button', { name: 'Tải lại trang', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   await open.click();
-  await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.locator('#simulation')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
