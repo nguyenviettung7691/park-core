@@ -55,7 +55,7 @@ export const HELD_BY_LEARNER_MAX_S = 10;
 /** Free drive: an ambient start waits while the learner overlaps this much of the start of its path. */
 export const START_CLEAR_M = 3;
 /** Free-drive cap: an ambient start waits while this many ambient actors are visible. */
-export const MAX_AMBIENT_ACTIVE = 3;
+export const MAX_AMBIENT_ACTIVE = 5;
 /** Corridor must stay clear this long before a new encounter can record another near miss. */
 export const NEAR_MISS_REARM_S = 1;
 export const LESSON_LIFETIME_S = 15;

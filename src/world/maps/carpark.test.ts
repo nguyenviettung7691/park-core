@@ -304,9 +304,9 @@ describe('carpark ambient actors', () => {
     orientedRectangle([centre[0], 0, centre[1]], half[0], half[2], yawRad);
   const yawOf = (from: GroundPoint, to: GroundPoint) => Math.atan2(-(to[0] - from[0]), -(to[1] - from[1]));
 
-  it('has one pedestrian on L0 and one on the roof, each period >= 30 s', () => {
+  it('has one pedestrian on each deck (L0, L1 and the roof), each period >= 30 s', () => {
     expect(entries.map(({ actor }) => [actor.kind, actor.floorY])).toEqual([
-      ['pedestrian', undefined], ['pedestrian', 5.6],
+      ['pedestrian', undefined], ['pedestrian', 2.8], ['pedestrian', 5.6],
     ]);
     for (const { actor, periodS } of entries) expect(periodS, actor.id).toBeGreaterThanOrEqual(30);
   });
@@ -356,6 +356,6 @@ describe('carpark ambient actors', () => {
       expect(result.contactId).toBeNull();
       seen = Math.max(seen, actorBoxes(state).length);
     }
-    expect(seen).toBe(2);
+    expect(seen).toBeGreaterThanOrEqual(2);
   });
 });

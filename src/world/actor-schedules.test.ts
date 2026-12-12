@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LessonActorEntry, StageId, VehicleProfile } from '../contracts';
+import type { EnvironmentId, LessonActorEntry, StageId, VehicleProfile } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { profiles } from '../vehicle/profiles';
 import { rotate, vehicleFootprint } from '../vehicle/geometry';
@@ -22,6 +22,7 @@ import {
 } from './actors';
 import { collidersForEnvironment, collidersForScenario, prototypeSpawn } from './colliders';
 import { orientedRectangle, polygonsOverlap } from './footprint';
+import { colliderPolygon, verticalExtent } from './maps/layout-test-utils';
 
 const DT = 1 / 120;
 /** Kerb checks use the wheel footprint of a car, not its body box (bodies overhang a kerb). */
@@ -366,7 +367,7 @@ describe('actor schedules', () => {
       }
     });
 
-    it('at most 3 active at once over 240 s', () => {
+    it('at most MAX_AMBIENT_ACTIVE active at once over 240 s', () => {
       for (const environmentId of ['garage', 'roadside'] as const) {
         let state = sandboxWorld(environmentId);
         let peak = 0;
@@ -374,8 +375,8 @@ describe('actor schedules', () => {
           state = stepActors(state, prototypeLearner(), DT).state;
           peak = Math.max(peak, activeActorCount(state));
         }
-        expect(peak, environmentId).toBeLessThanOrEqual(3);
-        expect(peak, environmentId).toBeGreaterThanOrEqual(1);
+        expect(peak, environmentId).toBeLessThanOrEqual(MAX_AMBIENT_ACTIVE);
+        expect(peak, environmentId).toBeGreaterThanOrEqual(2);
       }
     });
 
@@ -426,8 +427,7 @@ describe('actor schedules', () => {
     }, 60_000);
 
     it('a blocking learner never lifts the visible ambient actors above the cap or into each other', () => {
-      expect(MAX_AMBIENT_ACTIVE).toBe(3);
-      
+      expect(MAX_AMBIENT_ACTIVE).toBe(5);
       const poses: readonly (readonly [number, number])[] = [
         [-2.2, -8], [-2.9, -8], [2.9, 0], [-2.2, 0],
       ];
@@ -507,8 +507,10 @@ describe('actor schedules', () => {
               }
             }
           }
-          // Both garage actors last appeared at 95 s and 100 s (next at 125 s and 140 s); both are done by 124 s.
-          expect(state.cursors.map((cursor) => cursor.finished), label).toEqual([true, true]);
+          // Every garage actor last appeared at 95 s or 100 s (next at 125 s or later): all are
+          // done by 124 s.
+          expect(state.cursors.map((cursor) => cursor.finished), label)
+            .toEqual(ambientSchedules.garage.map(() => true));
         }
       }
     }, 120_000);
@@ -616,8 +618,9 @@ describe('actor schedules', () => {
       type Case = { environmentId: 'garage' | 'roadside'; x: number; z: number; leaveS: number;
         speed?: number; seconds: number };
       const cases: Case[] = [
+        // A learner on the start of the left-wall walker's path (-13.9, 14.2).
         ...[15, 20, 25, 30, 32].map((leaveS) => ({
-          environmentId: 'garage' as const, x: -6, z: 12, leaveS, seconds: 80 })),
+          environmentId: 'garage' as const, x: -13.4, z: 12, leaveS, seconds: 80 })),
         { environmentId: 'roadside', x: -2.35, z: 16, leaveS: 20, seconds: 60 },
         // A learner holding car-roadside-a in its lane (creeping in place) across period boundaries.
         { environmentId: 'roadside', x: -2.35, z: 0, leaveS: 70, speed: 0.5, seconds: 80 },
@@ -676,8 +679,13 @@ describe('actor schedules', () => {
             signedSpeedMps: Math.hypot(vx, vz), gear: 'D' as const, parkingBrake: false };
           state = stepActors(state, learner, DT).state;
           const boxes = actorBoxes(state);
-          if (boxes.length === 2 && polygonsOverlap(boxPolygon(boxes[0]), boxPolygon(boxes[1]))) {
-            throw new Error(`run ${run} ${boxes[0].id}/${boxes[1].id} overlap at ${((i + 1) * DT).toFixed(2)} s`);
+          for (let a = 0; a < boxes.length; a += 1) {
+            for (let b = a + 1; b < boxes.length; b += 1) {
+              if (polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b]))) {
+                throw new Error(`run ${run} ${boxes[a].id}/${boxes[b].id} overlap`
+                  + ` at ${((i + 1) * DT).toFixed(2)} s`);
+              }
+            }
           }
         }
       }
@@ -731,6 +739,140 @@ describe('actor schedules', () => {
       }
     });
   });
+});
+
+describe('ambient walker routes', () => {
+  const environmentIds = Object.keys(ambientSchedules) as EnvironmentId[];
+  const walkersOf = (environmentId: EnvironmentId) => ambientSchedules[environmentId]
+    .filter(({ actor }) => actor.kind === 'pedestrian').map(({ actor }) => actor);
+  const carHalf = Math.max(...Object.values(NPC_CAR_HALF_EXTENTS_M).map(([x]) => x));
+  const carHalfLength = Math.max(...Object.values(NPC_CAR_HALF_EXTENTS_M).map(([, , z]) => z));
+  type Line = readonly (readonly [number, number])[];
+  /**
+   * Drivable lane centre lines beside the walkers (besides every ambient car path): a full-width
+   * car centred on one of them must not touch a stepped-aside walker. Alley lanes are 3.2 m
+   * between the house fronts; carpark aisles are on every deck.
+   */
+  const LANES: Readonly<Partial<Record<EnvironmentId, readonly Line[]>>> = {
+    alley: [[[-12, -6.9], [-12, 16.7]], [[-12, -2], [16.9, -2]], [[12, -16.7], [12, -2]]],
+    'two-way': [[[-29.5, 1.5], [29.5, 1.5]], [[-29.5, -1.5], [29.5, -1.5]]],
+    park: [[[-29.5, 1.25], [29.5, 1.25]], [[-29.5, -1.25], [29.5, -1.25]]],
+    carpark: [[[-5.9, -19.5], [-5.9, 19.5]], [[9.7, -19.5], [9.7, 19.5]],
+      [[-15.45, -19.5], [9.7, -19.5]], [[-15.45, 19.5], [9.7, 19.5]]],
+  };
+  /** Every straight stretch of every lane as the rectangle a full-width car sweeps along it. */
+  const laneSweeps = (environmentId: EnvironmentId) => [
+    ...(LANES[environmentId] ?? []),
+    ...ambientSchedules[environmentId].filter(({ actor }) => actor.kind === 'car')
+      .map(({ actor }) => actor.path),
+  ].flatMap((line) => line.slice(1).map((to, i) => {
+    const from = line[i]!;
+    const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    return orientedRectangle([(from[0] + to[0]) / 2, 0, (from[1] + to[1]) / 2], carHalf,
+      lengthM / 2 + carHalfLength, Math.atan2(-(to[0] - from[0]), -(to[1] - from[1])));
+  }));
+  /** Colliders a walker standing on `floorY` can hit (vertical filter, as on the carpark). */
+  const walkerBlockers = (environmentId: EnvironmentId, floorY: number, heightM: number) =>
+    collidersForEnvironment(environmentId).filter((box) => {
+      if (box.kind === 'ground' || box.kind === 'curb') return false;
+      const [low, high] = verticalExtent(box);
+      return high > floorY + 0.05 && low < floorY + heightM;
+    });
+
+  it('every ambient walker has yields and 3-5 walkers per map', () => {
+    for (const environmentId of environmentIds) {
+      const walkers = walkersOf(environmentId);
+      expect(walkers.length, environmentId).toBeGreaterThanOrEqual(3);
+      expect(walkers.length, environmentId).toBeLessThanOrEqual(5);
+      for (const walker of walkers) {
+        expect(walker.yields, walker.id).toBeDefined();
+        expect(walker.yields, walker.id).toHaveLength(walker.path.length - 1);
+      }
+      const entries = ambientSchedules[environmentId].filter(({ actor }) => actor.kind === 'pedestrian');
+      expect(new Set(entries.map(({ startS }) => startS)).size, environmentId).toBe(entries.length);
+      expect(new Set(entries.map(({ periodS }) => periodS)).size, environmentId).toBeGreaterThan(1);
+    }
+  });
+
+  it('step-aside spots and edge lines are clear', () => {
+    for (const environmentId of environmentIds) {
+      const lanes = laneSweeps(environmentId);
+      for (const walker of walkersOf(environmentId)) {
+        const floorY = walker.floorY ?? 0;
+        const blockers = walkerBlockers(environmentId, floorY, walker.halfExtentsM[1] * 2)
+          .map((box) => [box.id, colliderPolygon(box)] as const);
+        walker.yields!.forEach((rule, segment) => {
+          if (rule.kind !== 'along') return;
+          const [from, to] = [walker.path[segment]!, walker.path[segment + 1]!];
+          const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+          const [dx, dz] = [(to[0] - from[0]) / lengthM, (to[1] - from[1]) / lengthM];
+          // Left of travel is (dz, -dx).
+          const sign = rule.side === 'left' ? 1 : -1;
+          const yawRad = Math.atan2(-dx, -dz);
+          for (let d = 0; d <= lengthM + 1e-9; d += 0.25) {
+            const x: number = from[0] + dx * d + dz * sign * rule.lateralM;
+            const z: number = from[1] + dz * d - dx * sign * rule.lateralM;
+            const shifted = orientedRectangle([x, 0, z], walker.halfExtentsM[0],
+              walker.halfExtentsM[2], yawRad);
+            const label: string = `${environmentId} ${walker.id} segment ${segment}`
+              + ` at (${x.toFixed(2)}, ${z.toFixed(2)})`;
+            for (const [id, polygon] of blockers) {
+              if (polygonsOverlap(shifted, polygon)) expect.fail(`${label} hits ${id}`);
+            }
+            lanes.forEach((lane, k) => {
+              if (polygonsOverlap(shifted, lane)) expect.fail(`${label} is in lane ${k}`);
+            });
+          }
+        });
+      }
+    }
+  });
+
+  it('crossing segments on two-way are only at the zebra and mid-block (park: the hedge gap)', () => {
+    const allowed: Readonly<Partial<Record<EnvironmentId, readonly number[]>>> = {
+      'two-way': [20, -14], park: [6],
+    };
+    for (const environmentId of ['two-way', 'park'] as const) {
+      for (const walker of walkersOf(environmentId)) {
+        walker.yields!.forEach((rule, segment) => {
+          if (rule.kind !== 'crossing') return;
+          for (const [x] of [walker.path[segment]!, walker.path[segment + 1]!]) {
+            expect(allowed[environmentId]!.some((at) => Math.abs(x - at) <= 1),
+              `${walker.id} segment ${segment} at x = ${x}`).toBe(true);
+          }
+        });
+      }
+    }
+  });
+
+  it('two-way NPC cars meeting at the pinch never overlap and both finish', () => {
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    const entries = ambientSchedules['two-way'];
+    const lcm = entries.map(({ periodS }) => periodS).reduce((a, b) => (a * b) / gcd(a, b));
+    const carIndices = entries.flatMap(({ actor }, i) => (actor.kind === 'car' ? [i] : []));
+    expect(carIndices).toHaveLength(2);
+    const far: LearnerState = {
+      footprint: vehicleFootprint({ positionM: [0, 0, 100], rotation: [0, 0, 0, 1] }, profiles.sedan),
+      headingRad: 0, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
+    };
+    let state = createActorWorld(scheduleForMode({ kind: 'sandbox', environmentId: 'two-way' }).schedule,
+      'realistic');
+    const reachedEnd = new Set<number>();
+    for (let i = 0; i < lcm / DT; i += 1) {
+      const before = state;
+      state = stepActors(state, far, DT).state;
+      for (const index of carIndices) {
+        const cursor = state.cursors[index];
+        if (cursor.finished && !before.cursors[index].finished && cursor.detour === null
+          && cursor.distanceM >= state.paths[index].lengthM - 1e-6) reachedEnd.add(index);
+      }
+      const boxes = actorBoxes(state).filter(({ id }) => id.startsWith('car-'));
+      if (boxes.length === 2 && polygonsOverlap(boxPolygon(boxes[0]), boxPolygon(boxes[1]))) {
+        expect.fail(`cars overlap at ${((i + 1) * DT).toFixed(2)} s`);
+      }
+    }
+    expect([...reachedEnd].sort()).toEqual(carIndices);
+  }, 60_000);
 });
 
 describe('two-way pinch give-way stretch', () => {
