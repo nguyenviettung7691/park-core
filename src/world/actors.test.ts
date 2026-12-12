@@ -910,10 +910,13 @@ describe('ambient pedestrian yield-or-go', () => {
     expect(world.cursors[0].distanceM).toBeGreaterThan(before + 0.5);
   });
 
-  it('walker blocked by a car parked on its path walks round', () => {
+  // Full-size cars (1.8 x 4.6) centred on the walker's line, along and across its path.
+  const parkedCars: readonly [string, LearnerState][] = [
+    ['along', box(-0.9, 0.9, 4, 8.6, 0)],
+    ['across', box(-2.3, 2.3, 4, 5.8, 0)],
+  ];
+  it.each(parkedCars)('walker blocked by a car parked %s its path walks round', (_, parked) => {
     let world = createActorWorld(ambientWalker(), 'realistic');
-    // Across x = 0, its near edge 0.2 m to the right: a 1 m step to the right clears it.
-    const parked = box(-0.2, 3, 4, 6, 0);
     const visible: ReturnType<typeof actorPoses>[number][] = [];
     let stoppedAtS = -1;
     let leftAtS = -1;
@@ -931,13 +934,98 @@ describe('ambient pedestrian yield-or-go', () => {
     expect(stoppedAtS).toBeGreaterThan(0);
     // The hold counts from below the stopped speed, a few steps before it reaches 0.
     expect(leftAtS - stoppedAtS).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.1);
-    expect(visible.some((p) => p.positionM[2] > 6)).toBe(true);
+    expect(visible.some((p) => p.positionM[2] > parked.footprint[2][2])).toBe(true);
     expect(world.cursors[0].finished).toBe(true);
     expect(visible.at(-1)!.positionM[2]).toBeCloseTo(15, 1);
     expect(finishedAtS).toBeLessThanOrEqual(30 / CRUISE + HELD_BY_LEARNER_MAX_S + 3);
     for (let i = 1; i < visible.length; i += 1) {
       expect(Math.abs(wrap(visible[i].yawRad - visible[0].yawRad))).toBeLessThan(Math.PI / 2);
     }
+  });
+
+  it('walker steps aside for each of two fast cars in turn', () => {
+    let world = createActorWorld(ambientWalker({ path: [[0, -15], [0, 40]] }), 'realistic');
+    let secondFront: number | null = null;
+    let secondStartStep = 0;
+    const detours = new Set<unknown>();
+    const reachedX: number[] = [];
+    let reachedFirst = false;
+    for (let step = 1; step <= 60 / DT && !world.cursors[0].finished; step += 1) {
+      const cursor = world.cursors[0];
+      // Car 2 sets off once the walker is back on its line after the first step-aside.
+      if (secondFront === null && cursor.stepAside && cursor.detour !== null
+        && cursor.distanceM > cursor.detour.aside!.backM) {
+        secondFront = actorPoses(world)[0].positionM[2] + 30;
+        secondStartStep = step;
+      }
+      const input = secondFront === null ? fastCar(step) : (() => {
+        const front = secondFront - 6 * (step - secondStartStep) * DT;
+        return box(-0.5, 0.5, front, front + 4, 6);
+      })();
+      const result = stepActors(world, input, DT);
+      world = result.state;
+      expect(result.contactId).toBeNull();
+      const [pose] = actorPoses(world);
+      if (!pose.visible) break;
+      if (world.cursors[0].stepAside) detours.add(world.cursors[0].detour);
+      const front = input.footprint[0][2];
+      const reaching = front <= pose.positionM[2] + 0.2;
+      if (reaching && (secondFront === null ? !reachedFirst : reachedX.length < 2)) {
+        reachedX.push(pose.positionM[0]);
+        reachedFirst = true;
+      }
+    }
+    expect(secondFront).not.toBeNull();
+    expect(detours.size).toBe(2);
+    expect(reachedX).toHaveLength(2);
+    for (const x of reachedX) expect(x).toBeLessThanOrEqual(-0.9);
+    expect(world.cursors[0].finished).toBe(true);
+  });
+
+  it('walker waiting at the edge for a rocking car walks on along the edge', () => {
+    let world = createActorWorld(ambientWalker(), 'realistic');
+    for (let step = 1; step <= 20 / DT; step += 1) {
+      world = stepActors(world, fastCar(step), DT).state;
+      if (world.cursors[0].stepAside && world.cursors[0].speedMps === 0) break;
+    }
+    const z = actorPoses(world)[0].positionM[2];
+    const startM = world.cursors[0].distanceM;
+    const edgeEndM = world.cursors[0].detour!.aside!.toM;
+    // The learner rocks back and forth at 0.6 m/s right beside the walker.
+    let movedAtS = -1;
+    const t0 = actorTimeS(world);
+    for (let step = 1; step <= (HELD_BY_LEARNER_MAX_S + 5) / DT; step += 1) {
+      const speed = Math.floor(step * DT) % 2 === 0 ? 0.6 : -0.6;
+      const result = stepActors(world, box(-0.5, 0.5, z - 2, z + 2, speed), DT);
+      world = result.state;
+      expect(result.contactId).toBeNull();
+      const cursor = world.cursors[0];
+      if (movedAtS < 0 && cursor.distanceM > startM + 0.1) movedAtS = actorTimeS(world) - t0;
+      // Out of the lane all along the edge.
+      if (cursor.distanceM <= edgeEndM) expect(actorPoses(world)[0].positionM[0]).toBeLessThan(-0.9);
+    }
+    expect(movedAtS).toBeGreaterThan(HELD_BY_LEARNER_MAX_S - 0.1);
+    expect(movedAtS).toBeLessThan(HELD_BY_LEARNER_MAX_S + 1);
+    expect(world.cursors[0].distanceM).toBeGreaterThanOrEqual(edgeEndM);
+  });
+
+  it('crossing walker waits at the kerb for a creeping car, never stepping into its sweep', () => {
+    let world = createActorWorld(ambientWalker({ yields: [{ kind: 'crossing' }] }), 'realistic');
+    // Heading -x across the walker's line at 0.6 m/s: its 3 s sweep reaches x = -0.3.
+    const creeping = box(1.5, 5.9, -1, 1, 0.6, Math.PI / 2);
+    let stopped = false;
+    for (let step = 1; step <= 25 / DT; step += 1) {
+      const result = stepActors(world, creeping, DT);
+      world = result.state;
+      expect(result.contactId).toBeNull();
+      const [pose] = actorPoses(world);
+      // The walker's box stays short of the sweep band z in [-1, 1].
+      expect(pose.positionM[2] + 0.2).toBeLessThan(-1);
+      expect(Math.abs(pose.positionM[0])).toBeLessThan(1e-9);
+      if (world.cursors[0].speedMps === 0) stopped = true;
+    }
+    expect(stopped).toBe(true);
+    expect(world.cursors[0].finished).toBe(false);
   });
 
   it('committed walker speeds up and keeps going', () => {

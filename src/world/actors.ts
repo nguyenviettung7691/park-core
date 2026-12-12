@@ -35,8 +35,15 @@ const DETOUR_MAX_YAW_RAD = Math.PI / 9;
 const COMMITTED_PACE = 1.3;
 /** A step-aside stays at the edge this far before rejoining the route. */
 const STEP_ASIDE_HOLD_M = 4;
-/** A crossing walker held too long walks round to its left (+) by this much. */
+/** A crossing walker held too long walks round to its left (+), at least this far. */
 const CROSSING_STEP_ASIDE_M = 1;
+/** A walk-round clears the blocking learner's footprint by this much beyond the walker's box. */
+const WALK_ROUND_MARGIN_M = 0.2;
+/**
+ * A walk-round steps out this steeply: the walker stands about 1.7 m short of the car it walks
+ * round, so it must be fully out before its box reaches the car (and its gap stretch stays clear).
+ */
+const WALK_ROUND_OUT_YAW_RAD = 75 * Math.PI / 180;
 
 export const PEDESTRIAN_STOP_DISTANCE_M = 0.5;
 export const CAR_DECEL_MPS2 = 6;
@@ -122,14 +129,29 @@ interface ActorCursor {
   readonly learnerHeld: boolean;
   /** Ambient walkers: `detour` is a step-aside path (stepAsidePath). */
   readonly stepAside: boolean;
+  /** Ambient walkers: the edge wait timed out; walk on along the edge despite a 'yield'. */
+  readonly walkOnAtEdge: boolean;
 }
 
 interface PathGeometry {
   readonly points: readonly GroundPoint[];
   readonly cumulativeM: readonly number[];
   readonly lengthM: number;
-  /** Step-aside paths: the stretch [fromM, toM] walked at the edge, and its lateral offset. */
-  readonly aside?: { readonly fromM: number; readonly toM: number; readonly lateralM: number };
+  /** Step-aside paths only. */
+  readonly aside?: StepAside;
+}
+
+interface StepAside {
+  /** 'yield': stepped to the edge for a moving car; 'round': walking round a stopped one. */
+  readonly kind: 'yield' | 'round';
+  /** The stretch [fromM, toM] walked fully offset, and where the path is back on the route. */
+  readonly fromM: number;
+  readonly toM: number;
+  readonly backM: number;
+  /** The authored step-aside offset (left of travel +) this walker keeps using. */
+  readonly sideLateralM: number;
+  /** Past backM, route distance = distance + routeOffsetM (null: not on the scheduled route). */
+  readonly routeOffsetM: number | null;
 }
 
 export interface ActorWorldState {
@@ -195,6 +217,7 @@ const idleCursor: ActorCursor = {
   strideBaseM: 0,
   learnerHeld: false,
   stepAside: false,
+  walkOnAtEdge: false,
 };
 
 /**
@@ -227,6 +250,7 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
     strideBaseM: 0,
     learnerHeld: false,
     stepAside: false,
+    walkOnAtEdge: false,
   };
 }
 
@@ -691,8 +715,11 @@ function actorFrames(state: ActorWorldState): readonly (ActorFrame | undefined)[
     frame.path = pathOf(state, index, cursor);
     frame.distanceM = cursor.distanceM;
     frame.aheadM = aheadOf(frame.definition, cursor);
-    frame.committed = cursor.learnerHeld || cursor.detour !== null;
-    frame.onDetour = cursor.detour !== null;
+    // A walker past its step-aside's rejoin is back on its route: no longer detouring.
+    const aside = cursor.stepAside ? cursor.detour?.aside : undefined;
+    frame.onDetour = cursor.detour !== null
+      && !(aside !== undefined && cursor.distanceM > aside.backM);
+    frame.committed = cursor.learnerHeld || frame.onDetour;
     frame.corridorBuilt = false;
     const { path } = frame;
     const reachM = Math.min(path.lengthM, cursor.distanceM + cursor.speedMps * OTHER_HORIZON_S);
@@ -800,19 +827,33 @@ function offsetPath(path: PathGeometry, distanceM: number, lateralM: number): Pa
   return buildPath(points);
 }
 
+interface StepAsideOptions {
+  readonly kind: StepAside['kind'];
+  readonly sideLateralM: number;
+  /** Route distance = source distance + this, from the step-aside's start on (null: unknown). */
+  readonly routeOffsetM: number | null;
+  /** Length of the step out; offsetPath's transition rule when absent. */
+  readonly outM?: number;
+}
+
+/** offsetPath's transition: a 2 m minimum, never yawing more than DETOUR_MAX_YAW_RAD. */
+function detourTransitionM(lateralM: number): number {
+  return Math.max(DETOUR_MIN_TRANSITION_M, Math.abs(lateralM) / Math.tan(DETOUR_MAX_YAW_RAD));
+}
+
 /**
- * A step to the edge and back: shifts lateralM (left of travel is +) over offsetPath's transition,
- * stays offset for holdM, shifts back over the same length, then follows the path to its end.
+ * A step to the edge and back: shifts lateralM (left of travel is +) over offsetPath's transition
+ * (or options.outM), stays offset for holdM, shifts back over offsetPath's transition, then
+ * follows the path to its end.
  */
 function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
-  holdM: number): PathGeometry {
+  holdM: number, options: StepAsideOptions): PathGeometry {
   const shifted = (at: number): GroundPoint => {
     const p = pointAlong(path, at);
     return [p.x - Math.cos(p.yawRad) * lateralM, p.z + Math.sin(p.yawRad) * lateralM];
   };
-  const transitionM = Math.max(DETOUR_MIN_TRANSITION_M,
-    Math.abs(lateralM) / Math.tan(DETOUR_MAX_YAW_RAD));
-  const outM = Math.min(distanceM + transitionM, path.lengthM);
+  const transitionM = detourTransitionM(lateralM);
+  const outM = Math.min(distanceM + (options.outM ?? transitionM), path.lengthM);
   const holdEndM = Math.min(outM + holdM, path.lengthM);
   const backM = Math.min(holdEndM + transitionM, path.lengthM);
   const here = pointAlong(path, distanceM);
@@ -827,14 +868,51 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
     const back = pointAlong(path, backM);
     points.push([back.x, back.z]);
   }
+  const back = points.length - 1;
   for (let i = 0; i < path.points.length; i += 1) {
     if (path.cumulativeM[i] > backM + 1e-9) points.push(path.points[i]);
   }
   const built = buildPath(points);
+  const backOnPathM = built.cumulativeM[back];
   return {
     ...built,
-    aside: { fromM: built.cumulativeM[1], toM: built.cumulativeM[holdEnd], lateralM },
+    aside: {
+      kind: options.kind,
+      fromM: built.cumulativeM[1],
+      toM: built.cumulativeM[holdEnd],
+      backM: backOnPathM,
+      sideLateralM: options.sideLateralM,
+      routeOffsetM: options.routeOffsetM === null ? null
+        : backM + options.routeOffsetM - backOnPathM,
+    },
   };
+}
+
+/**
+ * Walk round the (stopped) learner: step out steeply to its side of the authored step-aside,
+ * far enough that the walker's box clears the footprint by WALK_ROUND_MARGIN_M, and stay out
+ * until past the footprint's far end.
+ */
+function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distanceM: number,
+  sideLateralM: number, routeOffsetM: number | null): PathGeometry {
+  locate(path, distanceM);
+  const x0 = atX, z0 = atZ;
+  const leftX = -Math.cos(atYaw), leftZ = Math.sin(atYaw);
+  const aheadX = -Math.sin(atYaw), aheadZ = -Math.cos(atYaw);
+  const sign = sideLateralM < 0 ? -1 : 1;
+  let sideM = 0, aheadM = 0;
+  for (let i = 0; i < learnerScratch.count; i += 1) {
+    const dx = learnerScratch.points[2 * i] - x0, dz = learnerScratch.points[2 * i + 1] - z0;
+    sideM = Math.max(sideM, sign * (dx * leftX + dz * leftZ));
+    aheadM = Math.max(aheadM, dx * aheadX + dz * aheadZ);
+  }
+  const [halfWidthM, , halfLengthM] = definition.halfExtentsM;
+  const lateralM = sign * Math.max(Math.abs(sideLateralM),
+    sideM + halfWidthM + WALK_ROUND_MARGIN_M);
+  const outM = Math.abs(lateralM) / Math.tan(WALK_ROUND_OUT_YAW_RAD);
+  const holdM = Math.max(STEP_ASIDE_HOLD_M, aheadM + halfLengthM + WALK_ROUND_MARGIN_M - outM);
+  return stepAsidePath(path, distanceM, lateralM, holdM,
+    { kind: 'round', sideLateralM, routeOffsetM, outM });
 }
 
 /** Plan corners of the actor's box at distanceM. */
@@ -845,31 +923,59 @@ function planBox(definition: ActorDefinition, path: PathGeometry, distanceM: num
 
 const toVec3 = ([x, z]: Point): Vec3Data => [x, 0, z];
 
-/** gapDecision for a walker at distanceM: its box and the hull of its next GAP_LOOKAHEAD_M. */
+const DECISION_RANK: Readonly<Record<GapDecision, number>> = {
+  go: 0, blocked: 1, yield: 2, committed: 3,
+};
+
+/**
+ * gapDecision for a walker at distanceM: its box, and its next GAP_LOOKAHEAD_M as the hull of
+ * the boxes at each end of every path segment within it. Across a vertex each segment's piece is
+ * checked on its own (a hull over the corner would cut it), and the strongest decision wins.
+ */
 function walkerGap(definition: ActorDefinition, path: PathGeometry, distanceM: number,
   learner: LearnerState): GapDecision {
   const own = planBox(definition, path, distanceM);
+  const ownBox = own.map(toVec3);
+  const floorY = definition.floorY ?? 0;
   const endM = Math.min(distanceM + GAP_LOOKAHEAD_M, path.lengthM);
-  const points = [...own, ...planBox(definition, path, endM)];
+  let decision: GapDecision = 'go';
+  let from = own;
+  const piece = (to: Point[]) => {
+    const next = gapDecision(ownBox, convexHull([...from, ...to]).map(toVec3), floorY, learner);
+    if (DECISION_RANK[next] > DECISION_RANK[decision]) decision = next;
+    from = to;
+  };
   for (let i = 1; i < path.points.length - 1; i += 1) {
     const atM = path.cumulativeM[i];
-    if (atM > distanceM && atM < endM) points.push(...planBox(definition, path, atM));
+    if (atM > distanceM && atM < endM) piece(planBox(definition, path, atM));
   }
-  return gapDecision(own.map(toVec3), convexHull(points).map(toVec3), definition.floorY ?? 0,
-    learner);
+  piece(planBox(definition, path, endM));
+  return decision;
+}
+
+/** Route distance = path distance + this, or null off the scheduled route (or not yet back). */
+function routeOffsetOf(cursor: ActorCursor, path: PathGeometry): number | null {
+  if (cursor.detour === null) return 0;
+  const aside = path.aside;
+  return cursor.stepAside && aside !== undefined && aside.routeOffsetM !== null
+    && cursor.distanceM >= aside.backM ? aside.routeOffsetM : null;
 }
 
 /**
- * Signed step-aside offset (left of travel +) for where a walker is, or null on a crossing.
- * A stepped-aside walker keeps its side; on any other detour it treats the ground as a crossing.
+ * Signed authored step-aside offset (left of travel +) where the walker is, or null on a crossing.
+ * Inside a step-aside it keeps that step's side; back on the route it reads the route segment;
+ * on any other detour it treats the ground as a crossing.
  */
 function stepAsideLateral(yields: readonly PedestrianYield[], scheduled: PathGeometry,
-  cursor: ActorCursor): number | null {
-  if (cursor.stepAside && cursor.detour?.aside !== undefined) return cursor.detour.aside.lateralM;
-  if (cursor.detour !== null) return null;
+  cursor: ActorCursor, path: PathGeometry): number | null {
+  const offset = routeOffsetOf(cursor, path);
+  if (offset === null) {
+    return cursor.stepAside && path.aside !== undefined ? path.aside.sideLateralM : null;
+  }
+  const routeM = cursor.distanceM + offset;
   let segment = 0;
   while (segment < scheduled.points.length - 2
-    && cursor.distanceM > scheduled.cumulativeM[segment + 1]) segment += 1;
+    && routeM > scheduled.cumulativeM[segment + 1]) segment += 1;
   const rule = yields[Math.min(segment, yields.length - 1)];
   if (rule === undefined || rule.kind === 'crossing') return null;
   return rule.side === 'left' ? rule.lateralM : -rule.lateralM;
@@ -901,22 +1007,30 @@ function advanceActor(
     ? definition.yields : undefined;
   const decision = yields === undefined ? null
     : walkerGap(definition, path, cursor.distanceM, learner);
-  if (yields !== undefined && decision === 'yield' && !cursor.stepAside) {
-    const lateralM = stepAsideLateral(yields, state.paths[index], cursor);
+  // Back on its line (never stepped aside, or past the last step-aside's rejoin), a walker on an
+  // along segment steps to the edge now and stops there.
+  const backOnLine = !cursor.stepAside
+    || (path.aside !== undefined && cursor.distanceM > path.aside.backM);
+  if (yields !== undefined && decision === 'yield' && backOnLine) {
+    const lateralM = stepAsideLateral(yields, state.paths[index], cursor, path);
     if (lateralM !== null) {
-      // Along a lane: step to the edge now and stop there.
-      const detour = stepAsidePath(path, cursor.distanceM, lateralM, STEP_ASIDE_HOLD_M);
+      const detour = stepAsidePath(path, cursor.distanceM, lateralM, STEP_ASIDE_HOLD_M,
+        { kind: 'yield', sideLateralM: lateralM, routeOffsetM: routeOffsetOf(cursor, path) });
       cursor = {
-        ...cursor, distanceM: 0, blockedS: 0, detour, stepAside: true,
+        ...cursor, distanceM: 0, blockedS: 0, detour, stepAside: true, walkOnAtEdge: false,
         strideBaseM: cursor.strideBaseM + cursor.distanceM,
       };
       path = detour;
     }
   }
-  // A stepped-aside walker yielding is still walking out to (or waiting at) the edge.
-  const yieldingAside = decision === 'yield' && cursor.stepAside && path.aside !== undefined
-    && cursor.distanceM <= path.aside.toM;
-  const approachingEdge = yieldingAside && cursor.distanceM < path.aside!.fromM;
+  // A stepped-aside walker yielding is walking out to, waiting at, or (once that wait has timed
+  // out) walking on along the edge. Only a 'yield' step-aside walks out to the edge for a moving
+  // car; on a walk-round the walker waits where it is until it is fully out.
+  const aside = cursor.stepAside ? path.aside : undefined;
+  const yieldingAside = decision === 'yield' && aside !== undefined
+    && cursor.distanceM <= aside.toM && (aside.kind === 'yield' || cursor.distanceM >= aside.fromM);
+  const approachingEdge = yieldingAside && cursor.distanceM < aside!.fromM;
+  const walkingOn = yieldingAside && cursor.walkOnAtEdge;
 
   // Rule 1: corridor ahead.
   const aheadM = aheadOf(definition, cursor);
@@ -943,8 +1057,11 @@ function advanceActor(
     if (corridorMeets(own, other, 0)) return true;
     if (own.onDetour) return false;
     if (!(other.index < index || other.committed)) return false;
+    // A yield-or-go walker also yields to the other's path just ahead of its projection: an
+    // actor pulling away from a stop projects almost nothing at first, and a walker brakes late.
+    const projectionEnd = yields !== undefined ? other.pathEnd : other.projectionEnd;
     let projected = false;
-    for (let k = 1; k < other.projectionEnd && !projected; k += 1) {
+    for (let k = 1; k < projectionEnd && !projected; k += 1) {
       projected = corridorMeets(own, other, k);
     }
     if (!projected) return false;
@@ -959,7 +1076,7 @@ function advanceActor(
   const giveWay = !learnerAhead && !actorAhead
     && giveWayHeld(state, index, cursor, definition, path);
   const braking = learnerAhead;
-  const slowing = (learnerAhead && !approachingEdge) || actorAhead || giveWay;
+  const slowing = (learnerAhead && !approachingEdge && !walkingOn) || actorAhead || giveWay;
   // Rule 3: near miss on entering the corridor while the learner is moving.
   // Latched per encounter; re-armed only after the corridor has been clear for NEAR_MISS_REARM_S.
   const nearMiss = braking && !cursor.encounterLatched && learnerSpeed > MOVING_SPEED_MPS;
@@ -970,8 +1087,8 @@ function advanceActor(
   // for an ambient car capped by a corner or the weather, which slows at the comfort rate).
   // A walker walking out to the edge brakes to stop there; a committed walker hurries across.
   const targetMps = slowing ? 0
-    : approachingEdge ? Math.min(definition.cruiseMps,
-      Math.sqrt(2 * decel * (path.aside!.fromM - cursor.distanceM)))
+    : approachingEdge && !walkingOn ? Math.min(definition.cruiseMps,
+      Math.sqrt(2 * decel * (aside!.fromM - cursor.distanceM)))
       : decision === 'committed' ? definition.cruiseMps * COMMITTED_PACE
         : targetSpeed(state, definition, path, cursor.distanceM);
   let speedMps = slowing
@@ -1017,9 +1134,7 @@ function advanceActor(
   // whatever the learner does (a creeping or rocking learner cannot hold an actor for ever).
   const stopped = speedMps < STOPPED_SPEED_MPS;
   const learnerHolds = learnerAhead || coachHeld;
-  // Waiting at the edge of a step-aside is out of the lane, so it is not a hold (it pauses).
-  const heldInLane = learnerHolds && !yieldingAside;
-  const blockedS = stopped && (heldInLane || actorAhead || giveWay)
+  const blockedS = stopped && (learnerHolds || actorAhead || giveWay)
     ? cursor.blockedS + dtS
     : learnerHolds ? cursor.blockedS : 0;
   const moved: ActorCursor = {
@@ -1036,16 +1151,27 @@ function advanceActor(
   const timedOut = blockedS >= (giveWay ? GIVE_WAY_MAX_S : HELD_BY_LEARNER_MAX_S) - TIME_EPSILON_S;
   if (!finished && (waited || timedOut)) {
     if (yields !== undefined && !waited) {
-      // Held by the learner too long: walk round it to the segment's side (crossings to the
-      // left). Never turn back, and a stepped-aside walker is never finished by the learner.
-      const lateralM = stepAsideLateral(yields, state.paths[index], cursor)
-        ?? CROSSING_STEP_ASIDE_M;
+      if (decision !== 'yield') {
+        // Blocked by a stopped learner too long: walk round it to the authored side (crossings
+        // to the left). Never turn back, and a stepped-aside walker is never finished by it.
+        const sideLateralM = stepAsideLateral(yields, state.paths[index], cursor, path)
+          ?? CROSSING_STEP_ASIDE_M;
+        return {
+          cursor: {
+            ...moved, distanceM: 0, speedMps: 0, blockedS: 0, stepAside: true, walkOnAtEdge: false,
+            detour: walkRoundPath(definition, path, distanceM, sideLateralM,
+              routeOffsetOf(cursor, path)),
+            strideBaseM: cursor.strideBaseM + distanceM,
+          },
+          nearMiss,
+          contact,
+        };
+      }
+      // Yielding to a moving learner too long. At the edge, walk on along it (out of the lane);
+      // anywhere else (at a kerb, or in the lane) keep waiting: walking on there would step into
+      // a moving car's sweep. That wait lasts only while the learner moves within reach.
       return {
-        cursor: {
-          ...moved, distanceM: 0, speedMps: 0, blockedS: 0, stepAside: true,
-          detour: stepAsidePath(path, distanceM, lateralM, STEP_ASIDE_HOLD_M),
-          strideBaseM: cursor.strideBaseM + distanceM,
-        },
+        cursor: yieldingAside ? { ...moved, blockedS: 0, walkOnAtEdge: true } : moved,
         nearMiss,
         contact,
       };
