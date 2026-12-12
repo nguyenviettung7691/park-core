@@ -20,6 +20,7 @@ import {
   CAR_DECEL_MPS2,
   LESSON_LIFETIME_S,
   NEAR_MISS_REARM_S,
+  COMFORT_DECEL_MPS2,
   type ActorWorldState,
   type LearnerState,
 } from './actors';
@@ -669,5 +670,152 @@ describe('scripted actors', () => {
       }
       expect(braked).toBe(true);
     });
+  });
+});
+
+describe('car motion', () => {
+  const CRUISE = 5.56;
+  const far = learner();
+  const RIGHT_CORNER: ActorDefinition['path'] = [[0, 0], [0, -20], [20, -20]];
+  const LEFT_CORNER: ActorDefinition['path'] = [[0, 0], [0, -20], [-20, -20]];
+  const VERTEX_M = 20;
+  const driver = (path: ActorDefinition['path'], extra: Partial<ActorDefinition> = {}): ActorDefinition => ({
+    id: 'car-m', kind: 'car', halfExtentsM: [1.02, 0.725, 2.3], path, cruiseMps: CRUISE,
+    detour: { kind: 'turn-back' }, model: 'sedan', ...extra,
+  });
+  const ambientOf = (...actors: ActorDefinition[]): ActorSchedule => ({
+    kind: 'ambient', entries: actors.map((a) => ({ actor: a, startS: 0, periodS: 1000 })),
+  });
+  /** Steps until the first actor finishes, recording its distance, speed and pose each step. */
+  const trace = (world: ActorWorldState, maxS = 30) => {
+    const samples: { d: number; v: number; braking: boolean; steer: number; indicator: Indicator }[] = [];
+    let current = world;
+    for (let i = 0; i < maxS / DT && actorPoses(current)[0].visible; i += 1) {
+      current = stepActors(current, far, DT).state;
+      const [pose] = actorPoses(current);
+      if (!pose.visible) break;
+      const cursor = current.cursors[0];
+      samples.push({
+        d: cursor.distanceM, v: cursor.speedMps, braking: pose.braking, steer: pose.steerRad,
+        indicator: pose.indicator,
+      });
+    }
+    return samples;
+  };
+
+  it('ambient car slows before a corner and lights brake lamps while easing', () => {
+    const samples = trace(createActorWorld(ambientOf(driver(RIGHT_CORNER)), 'realistic'));
+    expect(samples.some(({ d, braking }) => braking && d < VERTEX_M)).toBe(true);
+    const nearVertex = samples.filter(({ d }) => d >= VERTEX_M - 2 && d < VERTEX_M);
+    expect(nearVertex.length).toBeGreaterThan(0);
+    expect(Math.max(...nearVertex.map(({ v }) => v))).toBeLessThan(CRUISE);
+    // Comfort deceleration, not the hard emergency rate.
+    samples.forEach((sample, i) => {
+      if (i > 0) expect(samples[i - 1].v - sample.v).toBeLessThanOrEqual(COMFORT_DECEL_MPS2 * DT + 1e-9);
+    });
+    // Back up to cruise on the straight after the corner.
+    expect(samples[samples.length - 1].v).toBeCloseTo(CRUISE, 9);
+  });
+
+  it('ambient car speed scales by speedScaleAt', () => {
+    const world = createActorWorld(ambientOf(driver([[0, 0], [0, -200]])), 'realistic', {
+      speedScaleAt: () => 0.5,
+    });
+    const samples = trace(world, 10);
+    expect(samples[samples.length - 1].v).toBeCloseTo(CRUISE * 0.5, 9);
+    expect(Math.max(...samples.map(({ v }) => v))).toBeLessThanOrEqual(CRUISE * 0.5 + 1e-9);
+  });
+
+  it('speedScaleAt gets the car position and floor', () => {
+    const calls: [number, number, number][] = [];
+    const world = createActorWorld(ambientOf(driver([[3, 0], [3, -200]], { floorY: 2.5 })), 'realistic', {
+      speedScaleAt: (x, z, floorY) => { calls.push([x, z, floorY]); return 1; },
+    });
+    stepActors(world, far, DT);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(([x, z, y]) => x === 3 && z <= 0 && y === 2.5)).toBe(true);
+  });
+
+  it('lesson car ignores corner and weather caps', () => {
+    const schedule: ActorSchedule = {
+      kind: 'lesson',
+      entries: [{
+        actor: driver(RIGHT_CORNER), trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off',
+        side: 'left',
+      }],
+    };
+    const world = createActorWorld(schedule, 'realistic', {
+      forceTriggersAtS: 0, speedScaleAt: () => 0.5,
+    });
+    const samples = trace(world);
+    expect(samples.every(({ v }) => v === CRUISE)).toBe(true);
+    expect(samples.some(({ d }) => d >= VERTEX_M - 0.1 && d < VERTEX_M)).toBe(true);
+  });
+
+  it('pose steers into a corner and back', () => {
+    const samples = trace(createActorWorld(ambientOf(driver(LEFT_CORNER)), 'realistic'));
+    const STEER_MAX = 35 * Math.PI / 180;
+    for (const { d, steer } of samples) {
+      expect(Math.abs(steer)).toBeLessThanOrEqual(STEER_MAX + 1e-12);
+      if (Math.abs(d - VERTEX_M) < 1) expect(steer).toBeGreaterThan(0.1);
+      if (Math.abs(d - VERTEX_M) > 2) expect(steer).toBe(0);
+    }
+    expect(samples.some(({ d }) => Math.abs(d - VERTEX_M) < 1)).toBe(true);
+    const right = trace(createActorWorld(ambientOf(driver(RIGHT_CORNER)), 'realistic'));
+    expect(right.filter(({ d }) => Math.abs(d - VERTEX_M) < 1).every(({ steer }) => steer < -0.1)).toBe(true);
+  });
+
+  it('steer follows the wheelbase of the car model on a gentle bend', () => {
+    // A 10 degree bend: the window sees the whole turn, so curvature = turn / 2 m.
+    const bend = 10 * Math.PI / 180;
+    const path: ActorDefinition['path'] = [[0, 0], [0, -20], [-20 * Math.sin(bend), -20 - 20 * Math.cos(bend)]];
+    const steerAtVertex = (model: 'sedan' | 'cuv') => {
+      const samples = trace(createActorWorld(ambientOf(driver(path, { model })), 'realistic'));
+      return samples.find(({ d }) => Math.abs(d - VERTEX_M) < 0.5)!.steer;
+    };
+    expect(steerAtVertex('sedan')).toBeCloseTo(Math.atan(2.7 * bend / 2), 9);
+    expect(steerAtVertex('cuv')).toBeCloseTo(Math.atan(2.61 * bend / 2), 9);
+  });
+
+  it('pose indicates before a turn', () => {
+    const samples = trace(createActorWorld(ambientOf(driver(LEFT_CORNER)), 'realistic'));
+    for (const { d, indicator } of samples) {
+      if (d >= VERTEX_M - 12 && d < VERTEX_M) expect(indicator, `at ${d}`).toBe('left');
+      else expect(indicator, `at ${d}`).toBe('off');
+    }
+    expect(samples.some(({ d }) => d < VERTEX_M - 12)).toBe(true);
+    const right = trace(createActorWorld(ambientOf(driver(RIGHT_CORNER)), 'realistic'));
+    expect(right.filter(({ d }) => d >= VERTEX_M - 12 && d < VERTEX_M)
+      .every(({ indicator }) => indicator === 'right')).toBe(true);
+  });
+
+  it('pedestrians never steer or indicate', () => {
+    const walker: ActorDefinition = {
+      id: 'ped-m', kind: 'pedestrian', halfExtentsM: [0.25, 0.9, 0.2], path: LEFT_CORNER,
+      cruiseMps: 1.4, detour: { kind: 'turn-back' },
+    };
+    const samples = trace(createActorWorld(ambientOf(walker), 'realistic'));
+    expect(samples.every(({ steer, indicator }) => steer === 0 && indicator === 'off')).toBe(true);
+  });
+
+  it('indicates to the offset side during an offset detour transition', () => {
+    // A car blocked by a stopped learner detours 3 m to the left of travel.
+    const definition = driver([[0, 0], [0, -80]], { detour: { kind: 'offset', lateralM: 3 } });
+    let world = createActorWorld(ambientOf(definition), 'realistic');
+    const blocker: LearnerState = {
+      footprint: [[-1, 0, -25], [1, 0, -25], [1, 0, -21], [-1, 0, -21]],
+      headingRad: 0, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
+    };
+    let sawDetourLeft = false;
+    for (let i = 0; i < 20 / DT; i += 1) {
+      world = stepActors(world, blocker, DT).state;
+      const cursor = world.cursors[0];
+      const [pose] = actorPoses(world);
+      if (cursor.detour !== null && pose.visible && cursor.distanceM < cursor.detour.cumulativeM[1]) {
+        expect(pose.indicator).toBe('left');
+        sawDetourLeft = true;
+      }
+    }
+    expect(sawDetourLeft).toBe(true);
   });
 });

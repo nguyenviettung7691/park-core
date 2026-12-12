@@ -13,7 +13,8 @@ const definitions: ActorDefinition[] = [
 function pose(id: string, patch: Partial<ActorPose> = {}): ActorPose {
   const car = id.startsWith('car');
   return { id, kind: car ? 'car' : 'pedestrian', visible: true,
-    positionM: [0, car ? 0.7 : 0.85, 0], yawRad: 0, braking: false, strideM: 0, ...patch };
+    positionM: [0, car ? 0.7 : 0.85, 0], yawRad: 0, braking: false, strideM: 0,
+    steerRad: 0, indicator: 'off', ...patch };
 }
 
 function build() {

@@ -10,7 +10,9 @@ import type {
   StageId,
   Vec3Data,
 } from '../contracts';
+import { profiles } from '../vehicle/profiles';
 import { orientedRectangle, polygonsOverlap } from './footprint';
+import { COMFORT_DECEL_MPS2, cornerSpeedLimit, vertexTurnRad } from './npc-speed';
 import { sameFloor } from './oriented-box';
 
 const MOVING_SPEED_MPS = 0.2;
@@ -41,6 +43,18 @@ export const MAX_AMBIENT_ACTIVE = 3;
 export const NEAR_MISS_REARM_S = 1;
 export const LESSON_LIFETIME_S = 15;
 export const ACCEL_MPS2 = { pedestrian: 1, car: 2 } as const;
+export { COMFORT_DECEL_MPS2, CORNER_LATERAL_MPS2, CORNER_MIN_MPS } from './npc-speed';
+/** Front-wheel steer limit drawn on NPC cars. */
+export const STEER_MAX_RAD = 35 * Math.PI / 180;
+/** Steer is read from the yaw change over a window this long, centred on the car. */
+export const STEER_WINDOW_M = 2;
+/** A car indicates when the path turns more than INDICATE_YAW_RAD within this distance ahead. */
+export const INDICATE_AHEAD_M = 12;
+export const INDICATE_YAW_RAD = 15 * Math.PI / 180;
+
+/** Ambient-car speed factor at a position (weather and cover); lessons never use it. */
+export type SpeedScaleAt = (x: number, z: number, floorY: number) => number;
+const FULL_SPEED: SpeedScaleAt = () => 1;
 
 export interface LearnerState {
   readonly footprint: readonly Vec3Data[];
@@ -59,6 +73,10 @@ export interface ActorPose {
   readonly yawRad: number;
   readonly braking: boolean;
   readonly strideM: number;
+  /** Front-wheel steer, + = left; 0 for pedestrians. */
+  readonly steerRad: number;
+  /** Always 'off' for pedestrians. */
+  readonly indicator: Indicator;
 }
 
 export interface ActorBox {
@@ -104,6 +122,7 @@ export interface ActorWorldState {
   readonly schedule: ActorSchedule;
   readonly rules: ActorRules;
   readonly forceTriggersAtS: number | null;
+  readonly speedScaleAt: SpeedScaleAt;
   readonly paths: readonly PathGeometry[];
   /** apart[i * n + j]: the scheduled paths of entries i and j can never bring their boxes together. */
   readonly apart: readonly boolean[];
@@ -163,12 +182,25 @@ const idleCursor: ActorCursor = {
   learnerHeld: false,
 };
 
+/**
+ * Speed the actor drives towards at distanceM: cruise, except that an ambient car is capped by
+ * speedScaleAt and by the corners ahead. Lesson actors and pedestrians keep cruise.
+ */
+function targetSpeed(state: ActorWorldState, definition: ActorDefinition, path: PathGeometry,
+  distanceM: number): number {
+  if (state.schedule.kind !== 'ambient' || definition.kind !== 'car') return definition.cruiseMps;
+  locate(path, distanceM);
+  const scaled = definition.cruiseMps * state.speedScaleAt(atX, atZ, definition.floorY ?? 0);
+  return Math.min(scaled,
+    cornerSpeedLimit(path.points, path.cumulativeM, distanceM, definition.cruiseMps));
+}
+
 function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: number,
-  cycle: number): ActorCursor {
+  cycle: number, speedMps: number): ActorCursor {
   return {
     ...cursor,
     distanceM: 0,
-    speedMps: definition.cruiseMps,
+    speedMps,
     activeSinceS: timeS,
     finished: false,
     cycle,
@@ -219,7 +251,7 @@ function startDueActors(state: ActorWorldState, cursors: ActorCursor[],
       if (cursor.activeSinceS !== null || cursor.triggeredAtS === null) return;
       const startS = cursor.triggeredAtS + entry.delayS;
       if (timeS >= startS - TIME_EPSILON_S) {
-        cursors[index] = activate(cursor, entry.actor, timeS, 0);
+        cursors[index] = activate(cursor, entry.actor, timeS, 0, entry.actor.cruiseMps);
       }
     });
     return;
@@ -237,7 +269,8 @@ function startDueActors(state: ActorWorldState, cursors: ActorCursor[],
       // Spawn clear: same retry while the learner or another visible actor sits on the first
       // START_CLEAR_M of the path.
       if (before !== null && !spawnClear(state, cursors, index)) return;
-      cursors[index] = activate(cursors[index], entry.actor, timeS, cycle);
+      cursors[index] = activate(cursors[index], entry.actor, timeS, cycle,
+        targetSpeed(state, entry.actor, state.paths[index], 0));
     }
   });
 }
@@ -245,7 +278,7 @@ function startDueActors(state: ActorWorldState, cursors: ActorCursor[],
 export function createActorWorld(
   schedule: ActorSchedule,
   rules: ActorRules,
-  options: { readonly forceTriggersAtS?: number } = {},
+  options: { readonly forceTriggersAtS?: number; readonly speedScaleAt?: SpeedScaleAt } = {},
 ): ActorWorldState {
   const forceS = options.forceTriggersAtS ?? null;
   const cursors: ActorCursor[] = schedule.entries.map(() => ({
@@ -256,6 +289,7 @@ export function createActorWorld(
     schedule,
     rules,
     forceTriggersAtS: forceS,
+    speedScaleAt: options.speedScaleAt ?? FULL_SPEED,
     paths: schedule.entries.map((entry) => buildPath(entry.actor.path)),
     apart: Object.freeze(schedule.entries.flatMap((a, i) => schedule.entries.map((b, j) =>
       i !== j && pathsApart(a.actor, b.actor)))),
@@ -815,9 +849,14 @@ function advanceActor(
   const clearS = braking ? 0 : cursor.clearS + dtS;
   const encounterLatched = braking
     || (cursor.encounterLatched && clearS < NEAR_MISS_REARM_S - TIME_EPSILON_S);
+  // Rule 1/1b and give-way brake hard; otherwise ease towards the target speed (above it only
+  // for an ambient car capped by a corner or the weather, which slows at the comfort rate).
+  const targetMps = slowing ? 0 : targetSpeed(state, definition, path, cursor.distanceM);
   let speedMps = slowing
     ? Math.max(0, cursor.speedMps - decel * dtS)
-    : Math.min(definition.cruiseMps, cursor.speedMps + ACCEL_MPS2[definition.kind] * dtS);
+    : cursor.speedMps > targetMps
+      ? Math.max(targetMps, cursor.speedMps - COMFORT_DECEL_MPS2 * dtS)
+      : Math.min(targetMps, cursor.speedMps + ACCEL_MPS2[definition.kind] * dtS);
   let distanceM = cursor.distanceM + speedMps * dtS;
 
   // Rule 2: coach guard.
@@ -860,8 +899,11 @@ function advanceActor(
     ? cursor.blockedS + dtS
     : learnerHolds ? cursor.blockedS : 0;
   const moved: ActorCursor = {
-    ...cursor, distanceM, speedMps, finished, braking: slowing, encounterLatched, clearS,
-    blockedS, learnerHeld: learnerAhead,
+    ...cursor, distanceM, speedMps, finished,
+    // Slowing for Rule 1/1b or give-way, or easing for a corner or the weather (or the coach
+    // guard's stop); reaching the path end zeroes the speed without braking.
+    braking: slowing || (!finished && speedMps < cursor.speedMps),
+    encounterLatched, clearS, blockedS, learnerHeld: learnerAhead,
   };
   // A give-way hold is not cut short at BLOCKED_WAIT_S: it waits for a whole car to cross a pinch.
   const waited = !giveWay && blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
@@ -947,10 +989,50 @@ function pointAlong(path: PathGeometry, distanceM: number): {
   return { x: atX, z: atZ, yawRad: atYaw };
 }
 
+function wrapRad(angle: number): number {
+  if (angle > Math.PI) return angle - 2 * Math.PI;
+  if (angle <= -Math.PI) return angle + 2 * Math.PI;
+  return angle;
+}
+
+/** Front-wheel steer of a car at distanceM: atan(wheelbase * curvature over STEER_WINDOW_M). */
+function steerOf(definition: ActorDefinition, path: PathGeometry, distanceM: number): number {
+  if (definition.kind !== 'car') return 0;
+  locate(path, distanceM + STEER_WINDOW_M / 2);
+  const aheadYaw = atYaw;
+  locate(path, distanceM - STEER_WINDOW_M / 2);
+  const turnRad = wrapRad(aheadYaw - atYaw);
+  if (turnRad === 0) return 0;
+  const wheelbaseM = profiles[definition.model ?? 'sedan'].wheelbaseM;
+  const steer = Math.atan(wheelbaseM * turnRad / STEER_WINDOW_M);
+  return Math.min(STEER_MAX_RAD, Math.max(-STEER_MAX_RAD, steer));
+}
+
+/** A car indicates through an offset detour's side-step and before a turn of the path ahead. */
+function indicatorOf(definition: ActorDefinition, cursor: ActorCursor, path: PathGeometry): Indicator {
+  if (definition.kind !== 'car') return 'off';
+  if (cursor.detour !== null && definition.detour.kind === 'offset'
+    && cursor.distanceM < path.cumulativeM[1]) {
+    const { lateralM } = definition.detour;
+    return lateralM > 0 ? 'left' : lateralM < 0 ? 'right' : 'off';
+  }
+  let turnRad = 0;
+  for (let i = 1; i < path.points.length - 1; i += 1) {
+    const atM = path.cumulativeM[i];
+    if (atM <= cursor.distanceM) continue;
+    if (atM > cursor.distanceM + INDICATE_AHEAD_M) break;
+    turnRad += vertexTurnRad(path.points, i);
+  }
+  return turnRad > INDICATE_YAW_RAD ? 'left' : turnRad < -INDICATE_YAW_RAD ? 'right' : 'off';
+}
+
 export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
   return state.cursors.map((cursor, index) => {
     const definition = definitionOf(state.schedule, index);
-    const at = pointAlong(pathOf(state, index, cursor), cursor.distanceM);
+    const path = pathOf(state, index, cursor);
+    const steerRad = steerOf(definition, path, cursor.distanceM);
+    const indicator = indicatorOf(definition, cursor, path);
+    const at = pointAlong(path, cursor.distanceM);
     return {
       id: definition.id,
       kind: definition.kind,
@@ -959,6 +1041,8 @@ export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
       yawRad: at.yawRad,
       braking: cursor.braking,
       strideM: cursor.strideBaseM + cursor.distanceM,
+      steerRad,
+      indicator,
     };
   });
 }
