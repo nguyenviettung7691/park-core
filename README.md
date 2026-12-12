@@ -70,6 +70,23 @@ Vietnamese.
   and roadside, which have none.
 
   ![Free-drive menu with the Thế giới switches, cars switched off on the alley map](docs/images/test-drive-world/menu-world-elements.png)
+- **Other road users:** In free drive the moving cars and walkers behave like real ones.
+  - NPC cars are a fixed sedan or CUV at true size; their wheels roll and steer.
+  - Their brake and indicator lamps work, and their headlamps glow at night, at sunset,
+    at daybreak, in rain or fog, and on covered decks.
+  - They slow for corners and for rain, fog and storms.
+  - On the two-way street, one car gives way to the other at the narrow stretch beside
+    the parked row.
+  - Walkers keep to the sidewalks, wall sides and footpaths of each map.
+  - Walkers follow a yield-or-go rule. For a fast or close car they step aside to the
+    wall or kerb, or wait at the edge of a crossing. Past a slow or distant car they
+    walk on, and they walk round a car stopped in their way, or turn back if there is
+    no room.
+  - Lesson pedestrians and lesson car timing are unchanged.
+
+  ![Two-way street at night: an oncoming NPC CUV with its headlamps on, true to size with its wheels showing](docs/images/npc/night-traffic.png)
+
+  ![Alley: two walkers stepped aside against the house wall as the learner's car passes](docs/images/npc/step-aside.png)
 - **Vehicle physics:** Tyres meet 0.11 m roadside curbs and 0.11 m garage wheel
   stops through tyre-edge contact; touching a curb is a lesson warning and
   climbing one fails. Telemetry-driven exterior brake, reverse and indicator lamps
