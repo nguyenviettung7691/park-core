@@ -152,6 +152,10 @@ interface StepAside {
   readonly backM: number;
   /** The authored step-aside offset (left of travel +) this walker keeps using. */
   readonly sideLateralM: number;
+  /** The offset (left of travel +) actually taken. */
+  readonly lateralM: number;
+  /** Route distance where the step-aside began (null: not on the scheduled route). */
+  readonly startRouteM: number | null;
   /** Past backM, route distance = distance + routeOffsetM (null: not on the scheduled route). */
   readonly routeOffsetM: number | null;
 }
@@ -907,20 +911,26 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
       toM: built.cumulativeM[holdEnd],
       backM: backOnPathM,
       sideLateralM: options.sideLateralM,
+      lateralM,
+      startRouteM: options.routeOffsetM === null ? null : distanceM + options.routeOffsetM,
       routeOffsetM: options.routeOffsetM === null ? null
         : backM + options.routeOffsetM - backOnPathM,
     },
   };
 }
 
+/** Room (left, right) off the line over the next spanM of route, from where the walker is. */
+type RoomAhead = (spanM: number) => readonly [number, number];
+
 /**
  * Walk round the (stopped) learner: step out steeply, far enough that the walker's box clears the
  * footprint by WALK_ROUND_MARGIN_M, and stay out until past the footprint's far end. It goes to
- * the authored step-aside side when that clears within the authored offset (the room the route
- * leaves to the wall there); otherwise to the other side, into the lane the stopped learner holds.
+ * the authored step-aside side when that clears within the room there over the whole walk-round,
+ * else to the other side when that does; null when neither does (the walker turns back instead).
  */
 function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distanceM: number,
-  sideLateralM: number, routeOffsetM: number | null): PathGeometry {
+  sideLateralM: number, roomAhead: RoomAhead, routeOffsetM: number | null,
+): PathGeometry | null {
   locate(path, distanceM);
   const x0 = atX, z0 = atZ;
   const leftX = -Math.cos(atYaw), leftZ = Math.sin(atYaw);
@@ -936,12 +946,16 @@ function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distance
   }
   const [halfWidthM, , halfLengthM] = definition.halfExtentsM;
   const clearM = (sign: number) => (sign > 0 ? leftM : rightM) + halfWidthM + WALK_ROUND_MARGIN_M;
-  const sign = clearM(authored) <= Math.abs(sideLateralM) + 1e-9 ? authored : -authored;
-  const lateralM = sign * Math.max(sign === authored ? Math.abs(sideLateralM) : 0, clearM(sign));
-  const outM = Math.abs(lateralM) / Math.tan(WALK_ROUND_OUT_YAW_RAD);
-  const holdM = Math.max(STEP_ASIDE_HOLD_M, aheadM + halfLengthM + WALK_ROUND_MARGIN_M - outM);
-  return stepAsidePath(path, distanceM, lateralM, holdM,
-    { kind: 'round', sideLateralM, routeOffsetM, outM });
+  for (const sign of [authored, -authored]) {
+    const lateralM = sign * Math.max(clearM(sign), sign === authored ? Math.abs(sideLateralM) : 0);
+    const outM = Math.abs(lateralM) / Math.tan(WALK_ROUND_OUT_YAW_RAD);
+    const holdM = Math.max(STEP_ASIDE_HOLD_M, aheadM + halfLengthM + WALK_ROUND_MARGIN_M - outM);
+    const room = roomAhead(outM + holdM + detourTransitionM(lateralM));
+    if (Math.abs(lateralM) > (sign > 0 ? room[0] : room[1]) + 1e-9) continue;
+    return stepAsidePath(path, distanceM, lateralM, holdM,
+      { kind: 'round', sideLateralM, routeOffsetM, outM });
+  }
+  return null;
 }
 
 /** Plan corners of the actor's box at distanceM. */
@@ -991,23 +1005,65 @@ function routeOffsetOf(cursor: ActorCursor, path: PathGeometry): number | null {
 }
 
 /**
+ * The route segment's yield rule where the walker is: 'aside' inside a step-aside (it keeps that
+ * step's side and room), null on any other detour (off the route).
+ */
+function yieldRuleAt(yields: readonly PedestrianYield[], scheduled: PathGeometry,
+  cursor: ActorCursor, path: PathGeometry): PedestrianYield | 'aside' | null {
+  const offset = routeOffsetOf(cursor, path);
+  if (offset === null) return cursor.stepAside && path.aside !== undefined ? 'aside' : null;
+  const routeM = cursor.distanceM + offset;
+  let segment = 0;
+  while (segment < scheduled.points.length - 2
+    && routeM > scheduled.cumulativeM[segment + 1]) segment += 1;
+  return yields[Math.min(segment, yields.length - 1)] ?? null;
+}
+
+/**
  * Signed authored step-aside offset (left of travel +) where the walker is, or null on a crossing.
  * Inside a step-aside it keeps that step's side; back on the route it reads the route segment;
  * on any other detour it treats the ground as a crossing.
  */
 function stepAsideLateral(yields: readonly PedestrianYield[], scheduled: PathGeometry,
   cursor: ActorCursor, path: PathGeometry): number | null {
-  const offset = routeOffsetOf(cursor, path);
-  if (offset === null) {
-    return cursor.stepAside && path.aside !== undefined ? path.aside.sideLateralM : null;
-  }
-  const routeM = cursor.distanceM + offset;
-  let segment = 0;
-  while (segment < scheduled.points.length - 2
-    && routeM > scheduled.cumulativeM[segment + 1]) segment += 1;
-  const rule = yields[Math.min(segment, yields.length - 1)];
-  if (rule === undefined || rule.kind === 'crossing') return null;
+  const rule = yieldRuleAt(yields, scheduled, cursor, path);
+  if (rule === 'aside') return path.aside!.sideLateralM;
+  if (rule === null || rule.kind === 'crossing') return null;
   return rule.side === 'left' ? rule.lateralM : -rule.lateralM;
+}
+
+const ROUTE_SLACK_M = 0.5;
+
+/**
+ * Room (left, right) the walker has off its line over the route from where it is to spanM on:
+ * the least of the segments' authored roomM there (by default the step-aside offset on the
+ * step-aside side, unbounded on the other). Inside a step-aside the walker's route distance is
+ * known only to lie between the step-aside's start and that plus the distance walked, so the
+ * whole of it counts, and the room on its side shrinks by the offset already taken. Off the
+ * route (a turn-back) there is no room: a walker blocked there leaves.
+ */
+function roomAheadOf(yields: readonly PedestrianYield[], scheduled: PathGeometry,
+  cursor: ActorCursor, path: PathGeometry): RoomAhead {
+  const offset = routeOffsetOf(cursor, path);
+  const aside = cursor.stepAside ? path.aside : undefined;
+  const fromM = offset !== null ? cursor.distanceM + offset : aside?.startRouteM ?? null;
+  const reachedM = offset !== null ? fromM : fromM === null ? null : fromM + cursor.distanceM;
+  const takenM = offset === null && aside !== undefined ? aside.lateralM : 0;
+  return (spanM) => {
+    if (fromM === null || reachedM === null) return [0, 0];
+    let left = Infinity, right = Infinity;
+    for (let segment = 0; segment < scheduled.points.length - 1; segment += 1) {
+      if (scheduled.cumulativeM[segment + 1] < fromM - ROUTE_SLACK_M) continue;
+      if (scheduled.cumulativeM[segment] > reachedM + spanM + ROUTE_SLACK_M) break;
+      const rule = yields[Math.min(segment, yields.length - 1)];
+      const room: readonly [number, number] = rule.roomM
+        ?? (rule.kind === 'crossing' ? [Infinity, Infinity]
+          : rule.side === 'left' ? [rule.lateralM, Infinity] : [Infinity, rule.lateralM]);
+      left = Math.min(left, room[0]);
+      right = Math.min(right, room[1]);
+    }
+    return [left - Math.max(0, takenM), right - Math.max(0, -takenM)];
+  };
 }
 
 interface ActorAdvance {
@@ -1187,15 +1243,22 @@ function advanceActor(
   if (!finished && (waited || timedOut)) {
     if (yields !== undefined && !waited) {
       if (decision !== 'yield') {
-        // Blocked by a stopped learner too long: walk round it to the authored side (crossings
-        // to the left). Never turn back, and a stepped-aside walker is never finished by it.
+        // Blocked by a stopped learner too long: walk round it, to the authored side (crossings
+        // to the left) or else the other, within the room there. With no room either side (a
+        // car stopped across a narrow lane) turn back, as a person would. A stepped-aside walker
+        // is never finished by it.
         const sideLateralM = stepAsideLateral(yields, state.paths[index], cursor, path)
           ?? CROSSING_STEP_ASIDE_M;
+        const round = walkRoundPath(definition, path, distanceM, sideLateralM,
+          roomAheadOf(yields, state.paths[index], cursor, path), routeOffsetOf(cursor, path));
+        // Blocked again after turning back: leave, as any other twice-blocked actor does.
+        if (round === null && cursor.detour !== null && !cursor.stepAside) {
+          return { cursor: { ...moved, finished: true }, nearMiss, contact };
+        }
         return {
           cursor: {
-            ...moved, distanceM: 0, speedMps: 0, blockedS: 0, stepAside: true, walkOnAtEdge: false,
-            detour: walkRoundPath(definition, path, distanceM, sideLateralM,
-              routeOffsetOf(cursor, path)),
+            ...moved, distanceM: 0, speedMps: 0, blockedS: 0, giveWayS: 0, walkOnAtEdge: false,
+            stepAside: round !== null, detour: round ?? turnBackPath(path, distanceM),
             strideBaseM: cursor.strideBaseM + distanceM,
           },
           nearMiss,

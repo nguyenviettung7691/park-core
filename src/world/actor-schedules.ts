@@ -67,9 +67,13 @@ export function car(
 }
 
 const turnBack: ActorDetour = { kind: 'turn-back' };
-const along = (side: 'left' | 'right', lateralM = 1): PedestrianYield =>
-  ({ kind: 'along', side, lateralM });
-const crossing: PedestrianYield = { kind: 'crossing' };
+/** Room (left, right of travel) a walker has off its line, clear of every solid. */
+type Room = readonly [left: number, right: number];
+/** Clear for at least this far: wider than any walk-round round a learner car. */
+const OPEN_M = 4.5;
+const along = (side: 'left' | 'right', lateralM: number, roomM: Room): PedestrianYield =>
+  ({ kind: 'along', side, lateralM, roomM });
+const crossing = (roomM: Room): PedestrianYield => ({ kind: 'crossing', roomM });
 const offset = (lateralM: number): ActorDetour => ({ kind: 'offset', lateralM });
 
 function ambient(actor: ActorDefinition, startS: number, periodS: number): AmbientActorEntry {
@@ -121,30 +125,39 @@ function walker(id: string, path: readonly GroundPoint[], yields: readonly Pedes
 // Ambient walkers keep to the walls, sidewalks and footpaths of each map and step aside (`along`)
 // towards the wall side, by just enough that the stepped-aside walker clears a full-width car
 // (half width 1.03 m) centred in the lane beside it and every solid; where they cross a lane they
-// wait at its edge (`crossing`). Walkers sharing a line walk it the same way.
+// wait at its edge (`crossing`). Walkers sharing a line walk it the same way. Each segment's
+// `roomM` is how far the walker's box, turned up to the walk-round's 75 degrees (0.31 m across),
+// can move off the line either side over the whole segment and touch no solid (OPEN_M: at least
+// that far): a walker held by a stopped learner walks round only within it, else turns back.
 export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientActorEntry[]>> =
   Object.freeze({
     // Underground garage, open to the south (+Z): walkers along the side and back walls, crossing
     // the car's aisle (z = -1) beside its ends (the car's boxes stop 0.15 m short of them).
     garage: Object.freeze([
       walker('ped-garage-ambient', [[-13.8, 14.2], [-13.8, 0.3], [-13.8, -2.3], [-13.8, -13.8]],
-        [along('left', 0.4), crossing, along('left', 0.4)], 5, 30),
+        [along('left', 0.4, [0.48, 4.12]), crossing([0.48, OPEN_M]),
+          along('left', 0.4, [0.48, 4.12])], 5, 30),
       ambient(car('car-garage-ambient', [[-11.1, -1], [11.1, -1]], GARAGE_CAR_MPS, turnBack),
         20, 40),
       walker('ped-garage-right', [[13.8, -13.8], [13.8, -2.3], [13.8, 0.3], [13.8, 14.2]],
-        [along('left', 0.4), crossing, along('left', 0.4)], 35, 60),
-      walker('ped-garage-back', [[-12.5, -13.8], [12.5, -13.8]], [along('left', 0.4)], 40, 60),
+        [along('left', 0.4, [0.48, 4.12]), crossing([0.48, OPEN_M]),
+          along('left', 0.4, [0.48, 4.12])], 35, 60),
+      walker('ped-garage-back', [[-12.5, -13.8], [12.5, -13.8]],
+        [along('left', 0.4, [0.48, OPEN_M])], 40, 60),
     ]),
     // Sidewalks either side of the road: each walker steps away from the kerb (on the left, short
     // of the concrete block; on the right, short of the fence and of the fence-side walker's line).
     roadside: Object.freeze([
-      walker('ped-roadside-right', [[5.2, -15], [5.2, 15]], [along('left', 0.6)], 0, 30),
-      walker('ped-roadside-left', [[-5.7, 15], [-5.7, -15]], [along('left', 0.5)], 15, 30),
+      walker('ped-roadside-right', [[5.2, -15], [5.2, 15]],
+        [along('left', 0.6, [2.38, OPEN_M])], 0, 30),
+      walker('ped-roadside-left', [[-5.7, 15], [-5.7, -15]],
+        [along('left', 0.5, [0.58, OPEN_M])], 15, 30),
       ambient(car('car-roadside-a', [[-2.35, 18.5], [-2.35, -18.5]], ROADSIDE_CAR_MPS,
         turnBack), 8, 20),
       ambient(car('car-roadside-b', [[2.1, -18.5], [2.1, 18.5]], ROADSIDE_CAR_MPS,
         turnBack, { model: 'cuv' }), 18, 20),
-      walker('ped-roadside-fence', [[7.1, -13.5], [7.1, 13.5]], [along('left', 0.4)], 40, 60),
+      walker('ped-roadside-fence', [[7.1, -13.5], [7.1, 13.5]],
+        [along('left', 0.4, [0.48, OPEN_M])], 40, 60),
     ]),
     // Residents beside the house fronts: northbound up lane C's east side, westbound along the
     // cross lane's north side and northbound up lane A's west side; southbound on lane A's east
@@ -154,15 +167,20 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // never appears in front of a walker crossing there), 0.38 m clear of the walkers' line on the
     // north side: room for a walker's box turning as it steps aside.
     alley: Object.freeze([
-      walker('ped-alley-ambient', [[12.83, -18.4], [12.83, -3.7], [10.7, -1.17], [-10.7, -1.17],
-        [-12.83, -0.7], [-12.83, 11.5]],
-      [along('left', 0.41), crossing, along('left', 0.41), crossing, along('right', 0.41)], 5, 60),
+      walker('ped-alley-ambient', [[12.83, -18.4], [12.83, -9.7], [12.83, -3.7], [10.7, -1.17],
+        [-10.7, -1.17], [-12.83, -0.7], [-12.83, 5.2], [-12.83, 11.5]],
+      [along('left', 0.41, [0.44, 1.38]), along('left', 0.41, [0.44, 2.1]),
+        crossing([2.4, 1.48]), along('left', 0.41, [0.44, 2.1]), crossing([0.5, 3.84]),
+        along('right', 0.41, [2.1, 0.44]), along('right', 0.41, [1.38, 0.44])], 5, 60),
       ambient(car('car-alley-ambient', [[-8.1, -2.55], [10.2, -2.55]], GARAGE_CAR_MPS, turnBack),
         20, 40),
-      walker('ped-alley-deadend', [[-12.83, -8.4], [-12.83, -3.7], [-12.83, -0.7], [-12.83, 11.5]],
-        [along('right', 0.41), crossing, along('right', 0.41)], 30, 40),
+      walker('ped-alley-deadend', [[-12.83, -8.4], [-12.83, -3.7], [-12.83, -0.7], [-12.83, 5.2],
+        [-12.83, 11.5]],
+      [along('right', 0.41, [2.1, 0.44]), crossing([2.1, 1.84]),
+        along('right', 0.41, [2.1, 0.44]), along('right', 0.41, [1.38, 0.44])], 30, 40),
       walker('ped-alley-east', [[-11.17, 5], [-11.17, -0.7], [-11.17, -5.1], [-11.17, -8.4]],
-        [along('right', 0.41), crossing, along('right', 0.41)], 50, 60),
+        [along('right', 0.41, [2.1, 0.44]), crossing([2.1, 0.44]),
+          along('right', 0.41, [2.1, 0.44])], 50, 60),
     ]),
     // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.12
     // past the parked row (x = -11.5..16.3) and the -X car keeps to z = -1.79, 0.18 m from the
@@ -181,10 +199,15 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       ambient(car('car-two-way-west', WEST_PATH, ROADSIDE_CAR_MPS, turnBack, {
         model: 'cuv', giveWayM: pathDistanceBetweenX(WEST_PATH, 23.5, -18.2), giveWayCurrentOnly: true,
       }), 17, 30),
-      walker('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], [crossing], 4, 40),
-      walker('ped-two-way-zebra', [[20, 5.2], [20, -5.2]], [crossing], 12, 40),
-      walker('ped-two-way-walk-north', [[24, 5.74], [-6.6, 5.74]], [along('left', 0.4)], 22, 60),
-      walker('ped-two-way-walk-south', [[-26, -5.74], [4, -5.74]], [along('left', 0.4)], 50, 60),
+      walker('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], [crossing([2.18, OPEN_M])], 4,
+        40),
+      walker('ped-two-way-zebra', [[20, 5.2], [20, -5.2]], [crossing([3.38, 3.92])], 12, 40),
+      walker('ped-two-way-walk-north', [[24, 5.74], [23.6, 5.74], [-2.9, 5.74], [-6.6, 5.74]],
+        [along('left', 0.4, [0.44, 0.02]), along('left', 0.4, [0.44, 2.44]),
+          along('left', 0.4, [0.44, 0.02])], 22, 60),
+      walker('ped-two-way-walk-south', [[-26, -5.74], [-21.7, -5.74], [-19.5, -5.74], [4, -5.74]],
+        [along('left', 0.4, [0.44, OPEN_M]), along('left', 0.4, [0.44, 0.02]),
+          along('left', 0.4, [0.44, OPEN_M])], 50, 60),
     ]),
     // Traffic on the right: one slow car heading -X on the far half of the road (z = -1.25),
     // entering at the east edge so it never waits behind the learner at the spawn. Walkers keep
@@ -193,20 +216,26 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       ambient(car('car-park-ambient', [[29.5, -1.25], [-29.5, -1.25]], GARAGE_CAR_MPS, turnBack),
         6, 40),
       walker('ped-park-footpath', [[6.24, 19.2], [6.24, 2.8], [6.24, -2.8], [6.24, -19.2]],
-        [along('right', 0.4), crossing, along('right', 0.4)], 3, 45),
+        [along('right', 0.4, [0.92, 0.44]), crossing([OPEN_M, OPEN_M]),
+          along('right', 0.4, [0.92, 0.44])], 3, 45),
       walker('ped-park-northbound', [[5.7, -19.2], [5.7, -2.8], [5.7, 2.8], [5.7, 19.2]],
-        [along('left', 0.4), crossing, along('left', 0.4)], 20, 60),
+        [along('left', 0.4, [0.98, 0.38]), crossing([OPEN_M, 4.48]),
+          along('left', 0.4, [0.98, 0.38])], 20, 60),
       walker('ped-park-stroller', [[6.24, 19.2], [6.24, 2.8], [6.24, -2.8], [6.24, -19.2]],
-        [along('right', 0.4), crossing, along('right', 0.4)], 33, 90),
+        [along('right', 0.4, [0.92, 0.44]), crossing([OPEN_M, OPEN_M]),
+          along('right', 0.4, [0.92, 0.44])], 33, 90),
     ]),
     // Multi-storey car park, one walker per deck (none uses a ramp): on L0 from the stair core's
     // door, past the motorbikes, down the west bays towards the parked car; on L1 south along
     // aisle B's east edge, stepping into the bay fronts; on the roof (L2) north along aisle A's
     // east edge, stepping into the island's bay fronts.
     carpark: Object.freeze([
-      walker('ped-carpark-l0', [[-9.4, -15.6], [-9.4, -1.6]], [along('left')], 8, 40),
-      walker('ped-carpark-l1', [[11.3, 16.5], [11.3, -16.5]], [along('right', 0.4)], 20, 50, 2.8),
-      walker('ped-carpark-roof', [[-4, -16.5], [-4, 16.5]], [along('left', 0.4)], 2, 45, 5.6),
+      walker('ped-carpark-l0', [[-9.4, -15.6], [-9.4, -1.6]],
+        [along('left', 1, [OPEN_M, 0.18])], 8, 40),
+      walker('ped-carpark-l1', [[11.3, 16.5], [11.3, -16.5]],
+        [along('right', 0.4, [OPEN_M, 0.62])], 20, 50, 2.8),
+      walker('ped-carpark-roof', [[-4, -16.5], [-4, 16.5]],
+        [along('left', 0.4, [OPEN_M, OPEN_M])], 2, 45, 5.6),
     ]),
   });
 

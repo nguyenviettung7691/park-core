@@ -176,9 +176,18 @@ export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-rig
 export type ActorDetour = { readonly kind: 'turn-back' }
   | { readonly kind: 'offset'; readonly lateralM: number };
 
+/**
+ * How an ambient walker yields on one path segment. `roomM`: the furthest the walker may move off
+ * the segment's line to its left and right (left of travel) and stay clear of every solid; a
+ * walk-round round a stopped learner never goes further, and turns back when neither side has
+ * room. Absent: the step-aside side has `lateralM`, other sides are unbounded.
+ */
 export type PedestrianYield =
-  | { readonly kind: 'along'; readonly side: 'left' | 'right'; readonly lateralM: number }
-  | { readonly kind: 'crossing' };
+  | {
+    readonly kind: 'along'; readonly side: 'left' | 'right'; readonly lateralM: number;
+    readonly roomM?: readonly [left: number, right: number];
+  }
+  | { readonly kind: 'crossing'; readonly roomM?: readonly [left: number, right: number] };
 
 export interface ActorDefinition {
   readonly id: string;

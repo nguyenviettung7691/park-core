@@ -909,6 +909,56 @@ describe('ambient walker routes', () => {
     }
   }, 60_000);
 
+  // One walker alone for 90 s with a learner stopped at (x, z): every solid and the learner
+  // checked each step. Reports whether it walked round or turned back (and when), where it was
+  // last, and when it was first held up.
+  const holdWalker = (environmentId: EnvironmentId, walkerId: string, x: number, z: number,
+    yawRad: number, y = 0) => {
+    const walker = walkersOf(environmentId).find(({ id }) => id === walkerId)!;
+    const label = `${environmentId} ${walkerId} learner at (${x}, ${z})`;
+    const learner: LearnerState = {
+      footprint: vehicleFootprint({ positionM: [x, y, z],
+        rotation: [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)] }, profiles.sedan),
+      headingRad: yawRad, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
+    };
+    const floorY = walker.floorY ?? 0;
+    const blockers = walkerBlockers(environmentId, floorY, walker.halfExtentsM[1] * 2);
+    // The learner itself stands clear of every solid.
+    for (const box of blockers) {
+      expect(polygonsOverlap(learner.footprint, colliderPolygon(box)), `${label} ${box.id}`)
+        .toBe(false);
+    }
+    let state = createActorWorld(
+      { kind: 'ambient', entries: [{ actor: walker, startS: 0, periodS: 1000 }] }, 'realistic');
+    let walkedRound = false;
+    let heldAtS: number | null = null;
+    let turnedBackAtS: number | null = null;
+    let last: readonly number[] | null = null;
+    for (let i = 0; i < 90 / DT; i += 1) {
+      const result = stepActors(state, learner, DT);
+      state = result.state;
+      const atS = (i + 1) * DT;
+      if (result.contactId !== null) expect.fail(`${label}: contact at ${atS.toFixed(2)} s`);
+      const cursor = state.cursors[0];
+      if (cursor.detour?.aside?.kind === 'round') walkedRound = true;
+      if (heldAtS === null && cursor.blockedS > 0) heldAtS = atS;
+      if (turnedBackAtS === null && cursor.detour !== null && cursor.detour.aside === undefined) {
+        turnedBackAtS = atS;
+      }
+      const box = actorBoxes(state)[0];
+      if (!box) continue;
+      last = box.centerM;
+      const polygon = boxPolygon(box);
+      for (const solid of blockers) {
+        if (polygonsOverlap(polygon, colliderPolygon(solid))) {
+          expect.fail(`${label}: walker hits ${solid.id} at (${box.centerM[0].toFixed(2)},`
+            + ` ${box.centerM[2].toFixed(2)}), ${atS.toFixed(2)} s`);
+        }
+      }
+    }
+    return { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last: last! };
+  };
+
   it('a stopped learner on a wall-side walker\'s line is walked round on the lane side', () => {
     const cases = [
       { environmentId: 'garage', walkerId: 'ped-garage-ambient', x: -13.4, z: 8, yawRad: 0 },
@@ -919,47 +969,72 @@ describe('ambient walker routes', () => {
       { environmentId: 'carpark', walkerId: 'ped-carpark-l1', x: 11.6, z: 0, yawRad: 0, y: 2.8 },
     ] as const;
     for (const { environmentId, walkerId, x, z, yawRad, ...rest } of cases) {
-      const y = 'y' in rest ? rest.y : 0;
-      const walker = walkersOf(environmentId).find(({ id }) => id === walkerId)!;
-      const label = `${environmentId} ${walkerId} learner at (${x}, ${z})`;
-      const learner: LearnerState = {
-        footprint: vehicleFootprint({ positionM: [x, y, z],
-          rotation: [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)] }, profiles.sedan),
-        headingRad: yawRad, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
-      };
-      const floorY = walker.floorY ?? 0;
-      const blockers = walkerBlockers(environmentId, floorY, walker.halfExtentsM[1] * 2);
-      // The learner itself stands clear of every solid.
-      for (const box of blockers) {
-        expect(polygonsOverlap(learner.footprint, colliderPolygon(box)), `${label} ${box.id}`)
-          .toBe(false);
-      }
-      let state = createActorWorld(
-        { kind: 'ambient', entries: [{ actor: walker, startS: 0, periodS: 1000 }] }, 'realistic');
-      let walkedRound = false;
-      let last: readonly number[] | null = null;
-      for (let i = 0; i < 90 / DT; i += 1) {
-        const result = stepActors(state, learner, DT);
-        state = result.state;
-        if (result.contactId !== null) expect.fail(`${label}: contact at ${(i * DT).toFixed(2)} s`);
-        const cursor = state.cursors[0];
-        if (cursor.detour?.aside?.kind === 'round') walkedRound = true;
-        const box = actorBoxes(state)[0];
-        if (!box) continue;
-        last = box.centerM;
-        const polygon = boxPolygon(box);
-        for (const solid of blockers) {
-          if (polygonsOverlap(polygon, colliderPolygon(solid))) {
-            expect.fail(`${label}: walker hits ${solid.id} at (${box.centerM[0].toFixed(2)},`
-              + ` ${box.centerM[2].toFixed(2)}), ${(i * DT).toFixed(2)} s`);
-          }
-        }
-      }
+      const { walker, label, state, walkedRound, last } =
+        holdWalker(environmentId, walkerId, x, z, yawRad, 'y' in rest ? rest.y : 0);
       expect(walkedRound, label).toBe(true);
       expect(state.cursors[0].finished, label).toBe(true);
       const end = walker.path.at(-1)!;
-      expect(Math.hypot(last![0] - end[0], last![2] - end[1]), `${label} reached its end`)
+      expect(Math.hypot(last[0] - end[0], last[2] - end[1]), `${label} reached its end`)
         .toBeLessThan(0.1);
+    }
+  }, 60_000);
+
+  it('a learner stopped across an alley lane beside the bike rows is turned back from', () => {
+    // A car centred between the house wall and the parked bikes leaves no room either side: the
+    // walker waits HELD_BY_LEARNER_MAX_S, then turns back the way it came (no walk-round into the
+    // bikes or the wall) and leaves the map where it entered.
+    const cases = [
+      { walkerId: 'ped-alley-deadend', x: -12.3, z: 9, yawRad: 0 },
+      { walkerId: 'ped-alley-ambient', x: -12.3, z: 9, yawRad: Math.PI },
+      { walkerId: 'ped-alley-ambient', x: 12.3, z: -14, yawRad: 0 },
+    ] as const;
+    for (const { walkerId, x, z, yawRad } of cases) {
+      const { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last } =
+        holdWalker('alley', walkerId, x, z, yawRad);
+      expect(walkedRound, label).toBe(false);
+      expect(heldAtS, label).not.toBeNull();
+      expect(turnedBackAtS, label).not.toBeNull();
+      expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);
+      expect(turnedBackAtS! - heldAtS!, label).toBeLessThan(HELD_BY_LEARNER_MAX_S + 1);
+      expect(state.cursors[0].finished, label).toBe(true);
+      const start = walker.path[0];
+      expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its start`)
+        .toBeLessThan(0.1);
+    }
+  }, 60_000);
+
+  it('every walker segment authors its room, clear of every solid either side', () => {
+    // The walker's box turned to the walk-round's 75 degrees spans 0.31 m across its line; at the
+    // authored room either side, swept along the whole segment, it touches nothing.
+    const halfAcrossM = 0.25 * (Math.cos(75 * Math.PI / 180) + Math.sin(75 * Math.PI / 180));
+    for (const environmentId of environmentIds) {
+      for (const walker of walkersOf(environmentId)) {
+        const blockers = walkerBlockers(environmentId, walker.floorY ?? 0,
+          walker.halfExtentsM[1] * 2).map((box) => [box.id, colliderPolygon(box)] as const);
+        walker.yields!.forEach((rule, segment) => {
+          const label = `${environmentId} ${walker.id} segment ${segment}`;
+          expect(rule.roomM, label).toBeDefined();
+          const [leftM, rightM] = rule.roomM!;
+          if (rule.kind === 'along') {
+            expect(rule.lateralM, label).toBeLessThanOrEqual(rule.side === 'left' ? leftM : rightM);
+          }
+          const [x0, z0] = walker.path[segment]!, [x1, z1] = walker.path[segment + 1]!;
+          const lengthM = Math.hypot(x1 - x0, z1 - z0);
+          const dx = (x1 - x0) / lengthM, dz = (z1 - z0) / lengthM;
+          const yawRad = Math.atan2(-dx, -dz);
+          for (const [sign, roomM] of [[1, leftM], [-1, rightM]] as const) {
+            for (let t = 0; t <= lengthM + 1e-9; t += 0.1) {
+              const x = x0 + dx * t + sign * dz * roomM, z = z0 + dz * t - sign * dx * roomM;
+              const box = orientedRectangle([x, 0, z], halfAcrossM, halfAcrossM, yawRad);
+              const hit = blockers.find(([, polygon]) => polygonsOverlap(box, polygon));
+              if (hit) {
+                expect.fail(`${label}: room ${sign > 0 ? 'left' : 'right'} ${roomM} m hits`
+                  + ` ${hit[0]} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+              }
+            }
+          }
+        });
+      }
     }
   }, 60_000);
 
