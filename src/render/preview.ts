@@ -1,4 +1,4 @@
-import { WebGLRenderer, WebGLRenderTarget } from 'three';
+import { WebGLRenderer, WebGLRenderTarget, type Object3D } from 'three';
 import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
@@ -412,6 +412,18 @@ export function createPreview(
       }, weather.headlights, actorsScene.beams);
     } finally {
       prewarmTarget.dispose();
+    }
+    if (import.meta.env.DEV) {
+      // Dev-only browser-test hook (tree-shaken from production builds): compiled shader programs
+      // and NPC beams that actually light the scene (beam and every ancestor visible).
+      const hook = window as unknown as { __parkCoreRenderStats?: () => unknown };
+      const info = (renderer as Partial<Pick<WebGLRenderer, 'info'>>).info;
+      const lit = (node: Object3D | null): boolean => !node || (node.visible && lit(node.parent));
+      hook.__parkCoreRenderStats = () => ({
+        programs: info?.programs?.length ?? 0,
+        npcBeams: actorsScene.beams.filter(lit).length,
+      });
+      cleanups.push(() => { delete hook.__parkCoreRenderStats; });
     }
     let currentSettings = prototype.settings;
     const seatRange = deriveVehicleAssetContract(profile).seatRangeM;
