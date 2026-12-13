@@ -25,15 +25,15 @@ export function prewarmLightVariants(
     for (let node: Object3D | null = beam; node; node = node.parent) remember(node);
   }
   try {
+    for (const beam of npcBeams) {
+      for (let node: Object3D | null = beam.parent; node; node = node.parent) node.visible = true;
+    }
     const learnerStates = learnerLights.length > 0 ? [false, true] : [false];
     for (const learnerOn of learnerStates) {
       for (const light of learnerLights) light.visible = learnerOn;
       for (let shown = 0; shown <= npcBeams.length; shown++) {
         npcBeams.forEach((beam, index) => {
           const on = index < shown;
-          for (let node: Object3D | null = beam.parent; node; node = node.parent) {
-            node.visible = true;
-          }
           beam.visible = on;
         });
         compile();

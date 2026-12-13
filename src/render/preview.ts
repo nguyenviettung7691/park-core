@@ -1,4 +1,4 @@
-import { WebGLRenderer } from 'three';
+import { WebGLRenderer, WebGLRenderTarget } from 'three';
 import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
@@ -395,8 +395,24 @@ export function createPreview(
     cleanups.push(() => views.dispose());
     // Compile every visible-light-count shader variant now, before the first frame, so NPC beams
     // and the learner's headlight switch never compile a program mid-drive.
-    prewarmLightVariants(() => renderer.compile(sceneContent.scene, views.mainCamera()),
-      weather.headlights, actorsScene.beams);
+    // Programs are also keyed on the render target's colour space, and the mirror and overhead
+    // passes draw into default-option render targets, so every variant is compiled for both.
+    const prewarmTarget = new WebGLRenderTarget(1, 1);
+    try {
+      prewarmLightVariants(() => {
+        const camera = views.mainCamera();
+        renderer.compile(sceneContent.scene, camera);
+        const previous = renderer.getRenderTarget();
+        renderer.setRenderTarget(prewarmTarget);
+        try {
+          renderer.compile(sceneContent.scene, camera);
+        } finally {
+          renderer.setRenderTarget(previous);
+        }
+      }, weather.headlights, actorsScene.beams);
+    } finally {
+      prewarmTarget.dispose();
+    }
     let currentSettings = prototype.settings;
     const seatRange = deriveVehicleAssetContract(profile).seatRangeM;
     const anchors = prototype.sceneAssets.anchors;

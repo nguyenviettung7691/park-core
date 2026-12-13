@@ -47,4 +47,14 @@ describe('prewarmLightVariants', () => {
     prewarmLightVariants(compile, [], []);
     expect(compile).toHaveBeenCalledOnce();
   });
+
+  it('restores visibility when compile throws', () => {
+    const learner = [new Object3D()];
+    const beams = [npcBeam()];
+    expect(() => prewarmLightVariants(() => { throw new Error('boom'); }, learner, beams))
+      .toThrow('boom');
+    expect(learner[0].visible).toBe(true);
+    expect(beams[0].visible).toBe(false);
+    expect(beams[0].parent!.visible).toBe(false);
+  });
 });
