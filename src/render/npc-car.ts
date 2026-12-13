@@ -16,12 +16,15 @@ const HEADLAMP_INSET_M = 0.3;
 const HEADLAMP_HEIGHT_M = 0.65;
 const HEADLAMP_PROUD_M = 0.01;
 
-// One combined beam, mirroring the learner's two lamps (weather-scene.ts): 2 x 400 intensity.
+// One combined beam standing in for the learner's two lamps (weather-scene.ts: 2 x 400, 0.45 rad,
+// penumbra 0.4, 1.4 m apart). Angle 0.5 gives the same ~11 m wide pool at 10 m as their union;
+// the wider penumbra stands in for its soft overlapping edge. Intensity sits below 2 x 400 because
+// an oncoming pool is seen whole (the learner's car hides part of its own) and 800 saturated it.
 const BEAM_COLOR = 0xfff2dc;
-const BEAM_INTENSITY = 800;
+const BEAM_INTENSITY = 650;
 const BEAM_DISTANCE_M = 40;
 const BEAM_ANGLE_RAD = 0.5;
-const BEAM_PENUMBRA = 0.4;
+const BEAM_PENUMBRA = 0.55;
 const BEAM_AIM_DOWN_RAD = (3 * Math.PI) / 180;
 const BEAM_AIM_M = 10;
 const GLARE_SIZE_M = 0.9;
