@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
-import { waitForAnimationFrames, waitForFrames } from './frames';
+import { untilSimulated, waitForAnimationFrames, waitForFrames } from './frames';
 import { vi } from '../../src/messages';
 
 interface TestPad {
@@ -147,6 +147,14 @@ async function keyboardDrive(page: Page, { fromPark = true } = {}) {
   await page.keyboard.press('Space');
   await expect(page.locator('[data-telemetry="gear"]')).toHaveText('D');
   await page.keyboard.up('s');
+}
+
+// Idle creep in D reaches the garage wall's sensor range after about 20 s of drive time.
+async function creepToWall(page: Page) {
+  const front = page.locator('#proximity-front');
+  await untilSimulated(page, 30, async () => /\d,\d{2} m/.test(await front.textContent() ?? ''),
+    'the front sensor reading a distance');
+  await expect(front).toContainText(/\d,\d{2} m/);
 }
 
 async function setButton(page: Page, index: number, value: number) {
@@ -400,7 +408,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
 });
 
 test('unlocks audio on start, pauses silently, and requires explicit pointer-lock resume', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(4 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -411,8 +419,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await waitForPointerLock(page);
   await expect.poll(() => page.evaluate(() => window.testAudioStats.resumes)).toBe(1);
   await keyboardDrive(page);
-  const front = page.locator('#proximity-front');
-  await expect(front).toContainText(/\d,\d{2} m/, { timeout: 25000 });
+  await creepToWall(page);
   await page.keyboard.down('s');
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
   await page.keyboard.press('Space');
@@ -439,7 +446,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
 });
 
 test('keeps front and rear distance labels visible while warnings are muted', async ({ page }) => {
-  test.setTimeout(45000);
+  test.setTimeout(4 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -454,7 +461,7 @@ test('keeps front and rear distance labels visible while warnings are muted', as
   await page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true }).click();
   await waitForPointerLock(page);
   await keyboardDrive(page);
-  await expect(page.locator('#proximity-front')).toContainText(/\d,\d{2} m/, { timeout: 25000 });
+  await creepToWall(page);
   await page.keyboard.down('s');
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);

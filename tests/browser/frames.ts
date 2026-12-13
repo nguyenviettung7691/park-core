@@ -28,13 +28,38 @@ export async function waitForFrames(page: Page, count: number): Promise<void> {
     .toBeGreaterThanOrEqual(start + count);
 }
 
+/**
+ * Wall time allowed per simulated second. A frame advances the simulation by at most 1/15 s
+ * (src/clock.ts), so at low frame rates it falls behind wall time: CI's software GL measured about
+ * 0.47x. Five times leaves room for a slower runner while a stalled drive still fails.
+ */
+export const WALL_MS_PER_SIMULATED_S = 5000;
+
 /** Waits until `seconds` more of simulated drive time have passed. */
 export async function waitForSimulation(page: Page, seconds: number): Promise<void> {
   const start = (await renderStats(page)).simulationS;
-  // Simulation time can fall behind wall time on slow frames: allow 15x, at least 5 s.
   await expect.poll(async () => (await renderStats(page)).simulationS,
-    { intervals: [16, 32, 50], timeout: Math.max(5000, seconds * 15_000) })
+    { intervals: [16, 32, 50], timeout: Math.max(5000, seconds * WALL_MS_PER_SIMULATED_S) })
     .toBeGreaterThanOrEqual(start + seconds);
+}
+
+/**
+ * Polls `met` until it holds. Fails once `seconds` of simulated drive time pass without it, so the
+ * budget is the app's time, not the runner's (wall time is capped only to catch a stalled drive).
+ */
+export async function untilSimulated(
+  page: Page, seconds: number, met: () => Promise<boolean>, what: string,
+): Promise<void> {
+  const start = (await renderStats(page)).simulationS;
+  let state: 'waiting' | 'met' | 'expired' = 'waiting';
+  const message = `${what} within ${seconds} simulated seconds`;
+  await expect.poll(async () => {
+    if (await met()) state = 'met';
+    else if ((await renderStats(page)).simulationS - start > seconds) state = 'expired';
+    return state;
+  }, { intervals: [50, 100, 250], timeout: Math.max(5000, seconds * WALL_MS_PER_SIMULATED_S), message })
+    .not.toBe('waiting');
+  expect(state, message).toBe('met');
 }
 
 /**
