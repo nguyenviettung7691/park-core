@@ -600,6 +600,7 @@ it('words the weather hint for the input source in use', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   const hint = element.querySelector<HTMLElement>('.weather-hint')!;
+  hud.setLampButtons({ headlights: 10, wipers: null, holdForWipers: true });
   hud.update(null, 'gamepad');
   hud.updateWeatherHint('headlightsHint');
   expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
@@ -609,6 +610,25 @@ it('words the weather hint for the input source in use', () => {
   // Switching source rewords the hint already showing.
   hud.update(null, 'keyboard');
   expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (K)');
+  hud.dispose();
+});
+
+it('names the pause panel when L3 is not the lamp button', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const hint = element.querySelector<HTMLElement>('.weather-hint')!;
+  hud.update(null, 'gamepad');
+  // No lamp button resolved (wheel, claimed or rebound L3).
+  hud.setLampButtons({ headlights: null, wipers: null, holdForWipers: false });
+  hud.updateWeatherHint('headlightsHint');
+  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha trong bảng tạm dừng');
+  hud.updateWeatherHint('wipersHint');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+  // Headlights on L3 with a separate wipers button: the wipers hint cannot say hold L3.
+  hud.setLampButtons({ headlights: 10, wipers: 3, holdForWipers: false });
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+  hud.updateWeatherHint('headlightsHint');
+  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
   hud.dispose();
 });
 

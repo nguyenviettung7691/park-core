@@ -2,7 +2,7 @@ import type {
   ControllerCalibration, InputAction, InputFrame, InputSource, Indicator, MessageKey, ShiftMove,
 } from '../contracts';
 import type { InputPoll } from '../runtime-types';
-import { LAMP_PRESS_IDLE, lampBinding, stepLampPress, type LampPressState } from './lamp-buttons';
+import { LAMP_PRESS_IDLE, claimedButtons, lampBinding, stepLampPress, type LampPressState } from './lamp-buttons';
 import { normalizePedal, normalizeSteering, validateCalibration } from './calibration';
 import type { MirrorId } from '../vehicle/asset-contract';
 import type { Glance } from '../views/look';
@@ -316,14 +316,7 @@ export function createInputController(
     if (pressedAt(cal.lookLeftButton)) glances.push('left');
     if (pressedAt(cal.lookRightButton)) glances.push('right');
     if (pressedAt(cal.lookBackButton)) glances.push('back');
-    const claimed = new Set<number>([0]);
-    for (const index of [cal.reverseButton, cal.driveButton, cal.recenterButton,
-      cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton, cal.indicatorLeftButton,
-      cal.indicatorRightButton, cal.pauseButton, cal.mirrorButton, cal.headlightsButton,
-      cal.wipersButton]) {
-      if (index !== undefined) claimed.add(index);
-    }
-    for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);
+    const claimed = claimedButtons(cal);
     // All-or-nothing: if calibration claims any D-pad button, a partial D-pad could push the
     // stick into the channel but never seat it, so D-pad shifting is disabled entirely.
     const lamps = lampBinding(cal, pad.mapping === 'standard', claimed);

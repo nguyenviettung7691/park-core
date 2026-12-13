@@ -30,6 +30,22 @@ export function lampBinding(
   return { headlights, wipers, holdForWipers: wipers === null && headlights !== null };
 }
 
+/** Every button index the calibration binds to a control (including button pedals). */
+export function claimedButtons(cal: ControllerCalibration): Set<number> {
+  const claimed = new Set<number>([0]);
+  for (const index of [cal.reverseButton, cal.driveButton, cal.recenterButton,
+    cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton, cal.indicatorLeftButton,
+    cal.indicatorRightButton, cal.pauseButton, cal.mirrorButton, cal.headlightsButton,
+    cal.wipersButton]) {
+    if (index !== undefined) claimed.add(index);
+  }
+  for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);
+  return claimed;
+}
+
+/** The standard-mapping L3 button: the HUD hints only name it when it really is the lamp button. */
+export const L3_BUTTON = FALLBACK_HEADLIGHTS_BUTTON;
+
 export interface LampPressState {
   /** When the current press began; null while released. */
   readonly downS: number | null;

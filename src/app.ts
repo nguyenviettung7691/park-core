@@ -28,6 +28,7 @@ import { createPersistence, unlockedStages, type PersistenceStore } from './stor
 import { createAttemptHistoryStore } from './storage/attempt-history';
 import { scenarios } from './lessons/scenarios';
 import type { AppObservation, AppObservationPayload } from './app-observation';
+import { claimedButtons, lampBinding } from './input/lamp-buttons';
 import { controllerProfiles, findControllerProfile } from './input/profiles';
 import {
   DEFAULT_GRAPHICS_CAPABILITIES,
@@ -502,7 +503,11 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           }
         },
         onWeatherHint(key) {
-          if (!disposed && token === generation) hud.updateWeatherHint(key);
+          if (disposed || token !== generation) return;
+          const active = pad ? calibrations.get(pad.id) : undefined;
+          hud.setLampButtons(active && pad
+            ? lampBinding(active, pad.mapping === 'standard', claimedButtons(active)) : null);
+          hud.updateWeatherHint(key);
         },
         onSensors(value) {
           if (!disposed && token === generation) hud.updateSensors(value);

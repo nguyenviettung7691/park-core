@@ -4,6 +4,7 @@ import type {
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
+import { L3_BUTTON, type LampBinding } from '../input/lamp-buttons';
 import { GATE_GEARS, shifterOf } from '../vehicle/shifter';
 import { selectMostSevereWarning } from '../sensors/warnings';
 import type { ObservationPrompt } from '../lessons/observation';
@@ -18,6 +19,8 @@ export interface Hud {
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
   updateSensors(sensors: SensorSnapshot | null): void;
   updateWeatherHint(key: MessageKey | null): void;
+  /** The resolved lamp buttons of the active gamepad calibration; null until known. */
+  setLampButtons(binding: LampBinding | null): void;
   updateSettings(settings: SettingsSaveV1): void;
   setSession(phase: PreviewPhase): void;
   dispose(): void;
@@ -150,18 +153,26 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const weatherHintNode = el('p', 'hud-hint weather-hint', telemetryNode);
   weatherHintNode.hidden = true;
   weatherHintNode.setAttribute('role', 'status');
-  // Hints name the control for the input source in use: the gamepad has L3 for the headlights
-  // (tap) and the wipers (hold L3).
+  // Hints name the control for the input source in use. The gamepad wording names L3 only when
+  // the active calibration really makes L3 the headlights (tap) or the hold-for-wipers button;
+  // otherwise (wheels, rebound or claimed L3) it points to the pause panel switches.
   let weatherHintKey: MessageKey | null = null;
   let hintSource: InputSource = 'keyboard';
-  const GAMEPAD_HINTS: Partial<Record<MessageKey, MessageKey>> = {
-    headlightsHint: 'headlightsHintGamepad',
-    wipersHint: 'wipersHintGamepad',
-  };
+  let lampButtons: LampBinding | null = null;
+  function gamepadHint(key: MessageKey): MessageKey {
+    if (key === 'headlightsHint') {
+      return lampButtons?.headlights === L3_BUTTON ? 'headlightsHintGamepad' : 'headlightsHintPause';
+    }
+    if (key === 'wipersHint') {
+      return lampButtons?.headlights === L3_BUTTON && lampButtons.holdForWipers
+        ? 'wipersHintGamepad' : 'wipersHintPause';
+    }
+    return key;
+  }
   function renderWeatherHint() {
     const key = weatherHintKey;
     weatherHintNode.hidden = key === null;
-    const shown = key !== null && hintSource === 'gamepad' ? GAMEPAD_HINTS[key] ?? key : key;
+    const shown = key !== null && hintSource === 'gamepad' ? gamepadHint(key) : key;
     setText(weatherHintNode, shown === null ? '' : vi[shown]);
   }
   telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
@@ -382,6 +393,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     },
     updateWeatherHint(key) {
       weatherHintKey = key;
+      renderWeatherHint();
+    },
+    setLampButtons(binding) {
+      lampButtons = binding;
       renderWeatherHint();
     },
     updateSettings(value) {
