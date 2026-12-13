@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "test:unit:changed": "vitest run --changed origin/main --passWithNoTests",
+    "test:unit:changed": "vitest run --changed refs/remotes/origin/main --passWithNoTests",
     "test:browser": "playwright test",
     "test:production": "playwright test -c playwright.production.config.ts",
     "assets:generate": "node tools/generate-assets.mjs",
