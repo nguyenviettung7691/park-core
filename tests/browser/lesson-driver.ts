@@ -422,6 +422,8 @@ export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<
 export interface DriveOptions {
   /** Reverse without the observation checks; a failed attempt is then returned instead of thrown. */
   readonly skipObservation?: boolean;
+  /** Wall time without the simulation advancing before the drive fails as stalled (default 15 s). */
+  readonly stallMs?: number;
 }
 
 export interface DriveResult {
@@ -534,8 +536,8 @@ export async function driveLesson(
     if (lastSimS === null || tel.simulationTimeS > lastSimS) {
       lastSimS = tel.simulationTimeS;
       lastAdvanceAt = now;
-    } else if (now - lastAdvanceAt > STALL_MS) {
-      throw new Error(`simulation stalled for ${STALL_MS / 1000}s: ${where()}`);
+    } else if (now - lastAdvanceAt > (options.stallMs ?? STALL_MS)) {
+      throw new Error(`simulation stalled for ${(options.stallMs ?? STALL_MS) / 1000}s: ${where()}`);
     }
     if (now - lastLogAt > 5000) { lastLogAt = now; log(where()); }
 
