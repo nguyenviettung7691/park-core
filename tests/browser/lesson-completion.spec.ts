@@ -7,7 +7,9 @@ import {
 } from './lesson-driver';
 
 const stages: readonly StageId[] = [1, 2, 3, 4, 5];
-const JOURNEY_TIMEOUT_MS = 10 * 60_000;
+// A hang guard: each drive is bounded in simulated time (lesson-driver.ts), and on software GL
+// the simulation runs at about half of wall time.
+const JOURNEY_TIMEOUT_MS = 30 * 60_000;
 
 async function openMenuAfterReload(page: Page) {
   await page.reload();

@@ -8,6 +8,7 @@ import { mapLayouts } from '../../src/world/maps/index';
 import type { EnvironmentId } from '../../src/contracts';
 import { profiles } from '../../src/vehicle/profiles';
 import type { Shot } from './fixtures/phase-8';
+import { openCapture } from './capture-page';
 
 // Environment candidate review: run through
 // `npm run assets:review -- --environment <id> --candidate <root> --out <dir>`, which sets these.
@@ -50,10 +51,8 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
   const captures: { vehicle: string; pose?: string; shot: string; file: string; sha256: string }[] = [];
   for (const vehicle of vehicles) {
     served = 0;
-    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
-      `&actorsAtS=${actorsAtS[id] ?? 0}`);
-    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
-      ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
+      `&actorsAtS=${actorsAtS[id] ?? 0}`, { beforeRetry: () => { served = 0; } })).toBe('ready');
     expect(served, 'candidate environment bytes served once').toBe(1);
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect(report.actorsVisible, `${vehicle} ambient actors on screen`).toBeGreaterThanOrEqual(1);
@@ -78,10 +77,8 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
     const poses: Record<string, { frames: number[]; chase: number; maxMain: number }> = {};
     for (const pose of reviewPoses) {
       // The car settles at the pose (parking brake, P) on its floor or mid-ramp.
-      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
-        `&actorsAtS=${actorsAtS[id] ?? 0}&pose=${pose.id}`);
-      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
-        ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
+      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
+        `&actorsAtS=${actorsAtS[id] ?? 0}&pose=${pose.id}`)).toBe('ready');
       const at = await page.evaluate(() => window.phase8Capture.report());
       expect(at.positionM[0], `${vehicle} ${pose.id} x`).toBeCloseTo(pose.x, 3);
       expect(at.positionM[2], `${vehicle} ${pose.id} z`).toBeCloseTo(pose.z, 3);
