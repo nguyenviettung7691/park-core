@@ -1,7 +1,9 @@
-import { Box3, BoxGeometry, Light, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
+import {
+  Box3, BoxGeometry, Light, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Sprite, SpriteMaterial, Vector3,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { vehicleTemplate } from '../test/vehicle-template';
-import { createNpcCar } from './npc-car';
+import { createNpcCar, glareFacing } from './npc-car';
 
 const LAMPS = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
 
@@ -101,7 +103,7 @@ describe('npc car', () => {
     expect(left.visible).toBe(false);
   });
 
-  it('headlamps follow the flag and add no lights', () => {
+  it('headlamps follow the flag and add exactly one beam light', () => {
     const car = createNpcCar(template(), 'sedan');
     const headlamps = car.root.getObjectByName('HeadlampsLit')!;
     expect(headlamps).toBeTruthy();
@@ -111,7 +113,7 @@ describe('npc car', () => {
     expect(headlamps.visible).toBe(false);
     let lights = 0;
     car.root.traverse((node) => { if (node instanceof Light) lights += 1; });
-    expect(lights).toBe(0);
+    expect(lights).toBe(1);
     // Two 0.3 x 0.12 m panels at the nose, inboard of the body sides.
     const panels: Mesh[] = [];
     headlamps.traverse((node) => { if (node instanceof Mesh) panels.push(node); });
@@ -138,5 +140,81 @@ describe('npc car', () => {
     const clone = car.root.getObjectByName('Exterior') as Mesh;
     expect(clone.geometry).not.toBe(exterior.geometry);
     expect(clone.material).not.toBe(exterior.material);
+  });
+
+  it('beam is a descendant of the car root, hidden until headlights are on', () => {
+    const car = createNpcCar(template(), 'sedan');
+    expect(car.root.getObjectByName('NpcHeadlightBeam')).toBe(car.beam);
+    expect(car.beam.visible).toBe(false);
+    car.update(calm, true, 0);
+    expect(car.beam.visible).toBe(true);
+    car.update(calm, false, 0);
+    expect(car.beam.visible).toBe(false);
+  });
+
+  it('beam matches the learner lamp colour, reach and downward aim', () => {
+    const car = createNpcCar(template(), 'sedan');
+    car.root.updateMatrixWorld(true);
+    expect(car.beam.color.getHex()).toBe(0xfff2dc);
+    expect(car.beam.distance).toBe(40);
+    const target = car.root.getObjectByName('NpcHeadlightBeamTarget')!;
+    expect(car.beam.target).toBe(target);
+    const from = car.beam.getWorldPosition(new Vector3());
+    const to = target.getWorldPosition(new Vector3());
+    expect(to.z).toBeLessThan(from.z);
+    expect(to.y).toBeLessThan(from.y);
+    const down = Math.atan2(from.y - to.y, from.z - to.z);
+    expect(Math.abs(down - (3 * Math.PI) / 180)).toBeLessThan((0.5 * Math.PI) / 180);
+  });
+
+  it('glare sprites show only with the headlights', () => {
+    const car = createNpcCar(template(), 'sedan');
+    const sprites = ['NpcGlareLeft', 'NpcGlareRight'].map((name) => car.root.getObjectByName(name)!);
+    for (const sprite of sprites) expect(sprite).toBeInstanceOf(Sprite);
+    car.update(calm, false, 0);
+    for (const sprite of sprites) expect(sprite.visible).toBe(false);
+    car.update(calm, true, 0);
+    for (const sprite of sprites) expect(sprite.visible).toBe(true);
+  });
+
+  it('glare fades from facing to side-on and is gone from behind', () => {
+    const fwd = new Vector3(0, 0, -1);
+    expect(glareFacing(fwd, fwd)).toBe(1);
+    expect(glareFacing(fwd, new Vector3(1, 0, 0))).toBeLessThan(0.05);
+    expect(glareFacing(fwd, new Vector3(0, 0, 1))).toBe(0);
+  });
+
+  it('glare opacity follows the rendering camera', () => {
+    const car = createNpcCar(template(), 'sedan');
+    car.update(calm, true, 0);
+    car.root.updateMatrixWorld(true);
+    const sprite = car.root.getObjectByName('NpcGlareLeft') as Sprite;
+    const material = sprite.material as SpriteMaterial;
+    const render = (camera: PerspectiveCamera) =>
+      (sprite.onBeforeRender as (...args: unknown[]) => void)(null, null, camera);
+    const front = new PerspectiveCamera();
+    front.position.set(sprite.getWorldPosition(new Vector3()).x, 0.65, -20);
+    render(front);
+    expect(material.opacity).toBeGreaterThan(0.9);
+    const behind = new PerspectiveCamera();
+    behind.position.set(0, 0.65, 20);
+    render(behind);
+    expect(material.opacity).toBe(0);
+  });
+
+  it('NPC car bodies use lit materials for either model', () => {
+    for (const model of ['sedan', 'cuv'] as const) {
+      const car = createNpcCar(template(), model);
+      const exterior = car.root.getObjectByName('Exterior')!;
+      const checked = [exterior, ...['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR']
+        .map((name) => car.root.getObjectByName(name)!)];
+      for (const part of checked) {
+        part.traverse((node) => {
+          if (!(node instanceof Mesh) || node.name.endsWith('Lit')) return;
+          expect(node.material).not.toBeInstanceOf(MeshBasicMaterial);
+        });
+      }
+      expect((car.root.getObjectByName('HeadlampLeft') as Mesh).material).toBeInstanceOf(MeshBasicMaterial);
+    }
   });
 });
