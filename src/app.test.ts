@@ -828,6 +828,60 @@ it('verifies a saved calibration only for the selected stable device ID', async 
   app.dispose();
 });
 
+describe('lamp hints follow the active calibration', () => {
+  const base = {
+    version: 3, steeringAxis: 0, steeringLeft: -1, steeringCenter: 0, steeringRight: 1,
+    throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
+    brake: { kind: 'button', index: 6, released: 0, pressed: 1 },
+  };
+  async function drive(deviceId: string, extra: Record<string, unknown>) {
+    const f = fixture();
+    const pad = testGamepad();
+    pad.id = deviceId;
+    const persistence = appPersistence({
+      calibration: JSON.stringify({ version: 1, entries: [{ ...base, deviceId, ...extra }] }),
+    });
+    const app = f.app({ createPersistence: () => persistence.store, getGamepads: () => [pad] });
+    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
+    source.value = 'gamepad';
+    source.dispatchEvent(new Event('change'));
+    const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
+    device.value = '0';
+    device.dispatchEvent(new Event('change'));
+    f.click('Dùng hiệu chuẩn đã lưu');
+    f.click('Lái tự do');
+    await f.flush();
+    f.events.onWeatherHint!('wipersHint');
+    const hint = () => f.root.querySelector<HTMLElement>('.weather-hint')!.textContent;
+    const headlights = () => {
+      f.events.onWeatherHint!('headlightsHint');
+      return hint();
+    };
+    return { app, wipers: hint(), headlights: headlights() };
+  }
+
+  it('a wheel points to the pause panel', async () => {
+    const r = await drive('wheel', { reverseButton: 4, driveButton: 5 });
+    expect(r.wipers).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha trong bảng tạm dừng');
+    r.app.dispose();
+  });
+
+  it('an Xbox default calibration says hold L3', async () => {
+    const r = await drive('Xbox Wireless Controller Series X', { headlightsButton: 10 });
+    expect(r.wipers).toBe('Trời mưa: giữ L3 để bật gạt mưa');
+    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
+    r.app.dispose();
+  });
+
+  it('a pad whose L3 is claimed by recenter points to the pause panel', async () => {
+    const r = await drive('Xbox Wireless Controller Series X', { recenterButton: 10 });
+    expect(r.wipers).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha trong bảng tạm dừng');
+    r.app.dispose();
+  });
+});
+
 it('resets only the record that was explicitly confirmed', () => {
   const f = fixture();
   const persistence = appPersistence({ settings: '{invalid' });

@@ -2,7 +2,7 @@ import type {
   ControllerCalibration, InputAction, InputFrame, InputSource, Indicator, MessageKey, ShiftMove,
 } from '../contracts';
 import type { InputPoll } from '../runtime-types';
-import { DEFAULT_HEADLIGHTS_BUTTON } from './profiles';
+import { LAMP_PRESS_IDLE, claimedButtons, lampBinding, stepLampPress, type LampPressState } from './lamp-buttons';
 import { normalizePedal, normalizeSteering, validateCalibration } from './calibration';
 import type { MirrorId } from '../vehicle/asset-contract';
 import type { Glance } from '../views/look';
@@ -78,7 +78,7 @@ type GamepadRead =
   | { readonly issue: null; readonly frame: InputFrame;
       readonly reverse: boolean; readonly drive: boolean; readonly parkingBrake: boolean;
       readonly indicatorLeft: boolean; readonly indicatorRight: boolean;
-      readonly headlights: boolean;
+      readonly headlights: boolean; readonly wipers: boolean; readonly holdForWipers: boolean;
       readonly pause: boolean; readonly mirror: boolean;
       readonly glances: readonly Glance[]; readonly recenter: boolean;
       readonly stickX: number; readonly stickY: number;
@@ -95,6 +95,7 @@ function isEditable(target: EventTarget | null): boolean {
 export function createInputController(
   target: HTMLElement,
   getGamepads: () => readonly (Gamepad | null)[],
+  now: () => number = () => performance.now(),
 ): InputController {
   const abort = new AbortController();
   let disposed = false;
@@ -109,9 +110,10 @@ export function createInputController(
   const suppressed = new Set<string>();
   let gamepadEdges: {
     reverse: boolean; drive: boolean; parkingBrake: boolean;
-    indicatorLeft: boolean; indicatorRight: boolean; headlights: boolean; pause: boolean;
+    indicatorLeft: boolean; indicatorRight: boolean; wipers: boolean; pause: boolean;
     mirror: boolean; dpad: readonly boolean[];
   } | null = null;
+  let lampPress: LampPressState = LAMP_PRESS_IDLE;
   let look: LookInput = NEUTRAL_LOOK;
   let lookOrder: Glance[] = [];
   let recenterHeld: boolean | null = null;
@@ -170,6 +172,7 @@ export function createInputController(
     queue = [];
     pendingIssue = null;
     gamepadEdges = null;
+    lampPress = LAMP_PRESS_IDLE;
     resetLook();
     for (const code of held) suppressed.add(code);
     held.clear();
@@ -313,15 +316,10 @@ export function createInputController(
     if (pressedAt(cal.lookLeftButton)) glances.push('left');
     if (pressedAt(cal.lookRightButton)) glances.push('right');
     if (pressedAt(cal.lookBackButton)) glances.push('back');
-    const claimed = new Set<number>([0]);
-    for (const index of [cal.reverseButton, cal.driveButton, cal.recenterButton,
-      cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton, cal.indicatorLeftButton,
-      cal.indicatorRightButton, cal.pauseButton, cal.mirrorButton]) {
-      if (index !== undefined) claimed.add(index);
-    }
-    for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);
+    const claimed = claimedButtons(cal);
     // All-or-nothing: if calibration claims any D-pad button, a partial D-pad could push the
     // stick into the channel but never seat it, so D-pad shifting is disabled entirely.
+    const lamps = lampBinding(cal, pad.mapping === 'standard', claimed);
     const dpadEnabled = pad.mapping === 'standard' && !DPAD.some(({ index }) => claimed.has(index));
     const dpad = DPAD.map(({ index }) => dpadEnabled && pressedAt(index));
     try {
@@ -339,7 +337,9 @@ export function createInputController(
         parkingBrake: parkingBrake.pressed === true,
         indicatorLeft: pressedAt(cal.indicatorLeftButton),
         indicatorRight: pressedAt(cal.indicatorRightButton),
-        headlights: !claimed.has(DEFAULT_HEADLIGHTS_BUTTON) && pressedAt(DEFAULT_HEADLIGHTS_BUTTON),
+        headlights: pressedAt(lamps.headlights ?? undefined),
+        wipers: pressedAt(lamps.wipers ?? undefined),
+        holdForWipers: lamps.holdForWipers,
         pause: pressedAt(cal.pauseButton),
         mirror: pressedAt(cal.mirrorButton),
         glances,
@@ -389,12 +389,20 @@ export function createInputController(
           actions.push({ type: 'set-indicator', indicator: indicatorIntent });
         }
       }
-      if (read.headlights && !gamepadEdges.headlights) actions.push({ type: 'toggle-headlights' });
+      if (read.wipers && !gamepadEdges.wipers) actions.push({ type: 'toggle-wipers' });
       if (read.pause && !gamepadEdges.pause) actions.push({ type: 'pause' });
       if (read.mirror && !gamepadEdges.mirror) {
         if (mirrorAllowed) selectNextMirror();
         else mirrorBlocked = true;
       }
+    }
+    // A lamp button already held at a reset stays inert until released.
+    if (gamepadEdges === null) {
+      lampPress = read.headlights ? { ...LAMP_PRESS_IDLE, blocked: true } : LAMP_PRESS_IDLE;
+    } else {
+      const stepped = stepLampPress(lampPress, read.headlights, now() / 1000, read.holdForWipers);
+      lampPress = stepped.state;
+      if (stepped.action !== null) actions.push({ type: stepped.action });
     }
     const wasDpad = gamepadEdges?.dpad ?? [];
     DPAD.forEach(({ index, move }, i) => {
@@ -414,7 +422,7 @@ export function createInputController(
     gamepadEdges = {
       reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake,
       indicatorLeft: read.indicatorLeft, indicatorRight: read.indicatorRight,
-      headlights: read.headlights, pause: read.pause, mirror: read.mirror, dpad: read.dpad,
+      wipers: read.wipers, pause: read.pause, mirror: read.mirror, dpad: read.dpad,
     };
     // Like recenter, a glance button already held at a reset stays inert until released.
     if (glanceBlocked === null) glanceBlocked = new Set(read.glances);

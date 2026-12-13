@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, mapModules, reviewAssets, reviewEnvironment } from '../../tools/asset-workflow.mjs';
 import {
-  CANDIDATE_ENVIRONMENT_IDS, DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, buildGlb,
-  layoutAuthors,
+  CANDIDATE_ENVIRONMENT_IDS, DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT,
+  TELLTALES_DEFAULT, buildGlb, layoutAuthors,
 } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
@@ -346,6 +346,59 @@ describe('phase 5 original GLB generator', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-shifter-'));
     temporaryRoots.push(root);
     const result = spawnSync(process.execPath, [generator, '--shifter', '--vehicle', 'sedan', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status).not.toBe(0);
+    expect(existsSync(assetPath(root, 'sedan'))).toBe(false);
+  });
+
+  const telltaleNodes = ['HeadlightLamp', 'WiperLamp'];
+
+  it.each(['sedan', 'cuv'])('authors the HeadlightLamp and WiperLamp telltales for %s by default', (id) => {
+    // The telltales were approved and promoted (issue #64), so default generation authors them;
+    // { telltales: false } remains as a programmatic opt-out.
+    expect(TELLTALES_DEFAULT).toBe(true);
+    expect(buildGlb(id, { telltales: true })).toEqual(buildGlb(id));
+    const plainNames = readGlbBytes(buildGlb(id, { telltales: false })).nodes.map((node) => node.name);
+    for (const name of telltaleNodes) expect(plainNames).not.toContain(name);
+    const glb = readGlbBytes(buildGlb(id));
+    const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
+    const bounds = (name) => glb.accessors[glb.meshes[node(name).mesh].primitives[0].attributes.POSITION];
+    const cockpit = node('Cockpit');
+    const eyeX = node('DriverEye').translation[0];
+    for (const name of telltaleNodes) {
+      expect(glb.nodes.filter((candidate) => candidate.name === name), name).toHaveLength(1);
+      expect(cockpit.children, name).toContain(glb.nodes.indexOf(node(name)));
+      expect(node(name).mesh, name).toBeTypeOf('number');
+      expect(node(name).translation, name).toEqual([0, 0, 0]);
+      expect(node(name).rotation, name).toBeUndefined();
+      expect(node(name).scale, name).toBeUndefined();
+      // On the instrument cluster face, in front of it, and big enough to read (about 2 x 1.3 cm).
+      const box = bounds(name);
+      expect(box.min[0], name).toBeGreaterThan(eyeX - 0.19);
+      expect(box.max[0], name).toBeLessThan(eyeX + 0.19);
+      expect(box.min[1], name).toBeGreaterThan(0.885 - 0.055);
+      expect(box.max[1], name).toBeLessThan(0.885 + 0.055);
+      expect(box.min[2], name).toBeGreaterThan(-1.395);
+      expect(box.max[0] - box.min[0], name).toBeGreaterThanOrEqual(0.02);
+      expect(box.max[1] - box.min[1], name).toBeGreaterThanOrEqual(0.012);
+    }
+    // Clear of every other cluster lamp (and of each other) by at least 3 mm.
+    const others = ['IndicatorLeftLamp', 'IndicatorRightLamp', 'ParkingBrakeLamp', 'GearLampP', ...telltaleNodes];
+    for (const name of telltaleNodes) for (const other of others.filter((candidate) => candidate !== name)) {
+      const a = bounds(name), b = bounds(other);
+      const apart = [0, 1].some((axis) => a.min[axis] > b.max[axis] + 0.003 || b.min[axis] > a.max[axis] + 0.003);
+      expect(apart, `${name} vs ${other}`).toBe(true);
+    }
+    // Everything else matches the opt-out: the telltales only add the two nodes.
+    expect(glb.nodes.map((candidate) => candidate.name).filter((name) => !telltaleNodes.includes(name)))
+      .toEqual(plainNames);
+    expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
+  });
+
+  it('no longer accepts the retired --telltales candidate flag', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-telltales-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--telltales', '--vehicle', 'sedan', '--out', root],
       { encoding: 'utf8' });
     expect(result.status).not.toBe(0);
     expect(existsSync(assetPath(root, 'sedan'))).toBe(false);

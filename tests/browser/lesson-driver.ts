@@ -230,6 +230,8 @@ const LOOK_CALIBRATION_STEPS: readonly { prompt: string; button: number | null }
   { prompt: vi.recenterStep, button: null },
   { prompt: vi.pauseStep, button: null },
   { prompt: vi.mirrorStep, button: null },
+  { prompt: vi.headlightsStep, button: null },
+  { prompt: vi.wipersStep, button: null },
   { prompt: vi.lookStickHorizontal, button: null },
 ];
 

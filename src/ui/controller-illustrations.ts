@@ -2,7 +2,7 @@ import { vi } from '../messages';
 
 export type CalibrationPart =
   'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' | 'look' | 'look-stick'
-  | 'signal-left' | 'signal-right' | 'recenter' | 'pause' | 'mirror';
+  | 'signal-left' | 'signal-right' | 'recenter' | 'pause' | 'mirror' | 'headlights' | 'wipers';
 
 export interface IllustrationOptions {
   /** Steering direction being asked for; drawn as an arrow (gamepad) or wheel rotation (wheel). */
@@ -26,6 +26,8 @@ const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
   recenter: vi.calibrationPartRecenter,
   pause: vi.calibrationPartPause,
   mirror: vi.calibrationPartMirror,
+  headlights: vi.calibrationPartHeadlights,
+  wipers: vi.calibrationPartWipers,
 };
 
 const WHEEL_TURN_DEGREES = 36;
@@ -90,6 +92,12 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
     <g data-part="mirror">
       <rect class="ci-part" x="198" y="94" width="14" height="8" rx="4"/>
     </g>
+    <g data-part="headlights" transform="translate(${stickX} 112)">
+      <circle class="ci-ring" r="30"/>
+    </g>
+    <g data-part="wipers" transform="translate(${stickX} 112)">
+      <circle class="ci-ring" r="30"/>
+    </g>
     <g data-part="recenter" transform="translate(226 133)">
       <circle class="ci-ring" r="18"/>
     </g>
@@ -112,6 +120,7 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
     ${callout(labels, vi.guideSignals, 190, 13, 'middle', [154, 54, 190, 24, 226, 54])}
     ${callout(labels, vi.guidePauseMirror, 150, 84, 'middle', [175, 88, 175, 94])}
     ${callout(labels, vi.guideRecenter, 376, 196, 'end', [312, 192, 240, 152])}
+    ${callout(labels, vi.guideLamps, 4, 176, 'start', [62, 170, 108, 134])}
     ${callout(labels, vi.guideLookFace, 376, 78, 'end', [340, 82, 290, 104])}
     ${callout(labels, vi.guideShifter, 190, 208, 'middle', [190, 196, 190, 138])}
     ${callout(labels, vi.guideHandbrake, 376, 150, 'end', [312, 146, 277, 133])}
@@ -166,6 +175,12 @@ function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
       <rect class="ci-part" width="26" height="18" rx="4"/>
     </g>
     <g data-part="mirror" transform="translate(306 24)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="headlights" transform="translate(272 24)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="wipers" transform="translate(306 24)">
       <rect class="ci-part" width="26" height="18" rx="4"/>
     </g>
     <g data-part="brake" transform="translate(226 134) rotate(-8 18 25)">

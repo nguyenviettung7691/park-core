@@ -65,6 +65,8 @@ function cockpitControls(vehicle: Object3D) {
     left: find('IndicatorLeftLamp'),
     right: find('IndicatorRightLamp'),
     parking: find('ParkingBrakeLamp'),
+    headlight: find('HeadlightLamp'),
+    wiper: find('WiperLamp'),
     brake: find('BrakePedal'),
     accelerator: find('AcceleratorPedal'),
     lever: find('ParkingBrakeLever'),
@@ -76,7 +78,7 @@ function cockpitControls(vehicle: Object3D) {
     shifter: find('ShifterPivot'),
     gearLamps: GATE_GEARS.map((gear) => [gear, find(`GearLamp${gear}`)] as const),
   };
-  for (const lamp of [controls.left, controls.right, controls.parking, controls.brakeLit,
+  for (const lamp of [controls.left, controls.right, controls.parking, controls.headlight, controls.wiper, controls.brakeLit,
     controls.reverseLit, controls.leftLit, controls.rightLit, ...controls.gearLamps.map(([, node]) => node)]) {
     if (lamp) lamp.visible = false;
   }
@@ -153,6 +155,8 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
       if (controls.left) controls.left.visible = indicatorLit(now, 'left');
       if (controls.right) controls.right.visible = indicatorLit(now, 'right');
       if (controls.parking) controls.parking.visible = now.parkingBrake;
+      if (controls.headlight) controls.headlight.visible = now.headlights;
+      if (controls.wiper) controls.wiper.visible = now.wipers;
       const lamps = exteriorLampState(now);
       if (controls.brakeLit) controls.brakeLit.visible = lamps.brake;
       if (controls.reverseLit) controls.reverseLit.visible = lamps.reverse;
