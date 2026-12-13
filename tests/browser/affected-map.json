@@ -1,0 +1,49 @@
+{
+  "ignore": ["docs/**", "*.md", ".github/**", "LICENSE"],
+  "entries": [
+    {
+      "paths": ["src/lessons/**"],
+      "specs": ["lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "phase-8-assets.spec.ts"]
+    },
+    {
+      "paths": ["src/world/**"],
+      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "environment-review.spec.ts", "lesson-completion.spec.ts"]
+    },
+    {
+      "paths": ["src/render/**"],
+      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "environment-review.spec.ts"]
+    },
+    {
+      "paths": ["src/vehicle/**"],
+      "specs": ["driving.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-8-assets.spec.ts", "asset-review.spec.ts"]
+    },
+    {
+      "paths": ["src/input/**", "src/haptics/**"],
+      "specs": ["driving.spec.ts", "phase-7.spec.ts", "lesson-completion.spec.ts"]
+    },
+    {
+      "paths": ["src/ui/**", "src/views/**"],
+      "specs": ["phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts"]
+    },
+    {
+      "paths": ["src/storage/**"],
+      "specs": ["phase-6.spec.ts", "phase-7.spec.ts"]
+    },
+    {
+      "paths": ["src/audio/**", "src/sensors/**"],
+      "specs": ["driving.spec.ts"]
+    },
+    {
+      "paths": ["src/benchmark/**"],
+      "specs": ["driving.spec.ts"]
+    },
+    {
+      "paths": ["public/assets/**", "tools/asset*", "tools/asset-designs/**", "tools/generate-assets*"],
+      "specs": ["asset-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts"]
+    },
+    {
+      "paths": ["src/test/**", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
+      "specs": []
+    }
+  ]
+}
