@@ -42,7 +42,15 @@ jobs:
       - run: npm run assets:check
       - run: npm run typecheck
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Probe WebGL2 support (headed, Xvfb)
         shell: bash
         run: |
@@ -71,7 +79,36 @@ jobs:
       - name: Run core browser smoke tests
         timeout-minutes: 5
         run: xvfb-run --auto-servernum -- npm run test:browser -- --grep @smoke --headed --global-timeout=240000 --output=test-results/browser
+      - name: Detect asset changes
+        id: assets
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # The asset review (about 2-3 min) runs on pushes to main and on PRs that touch asset
+          # inputs, outputs or their renderer (docs/asset-pipeline.md). Other PRs rely on the
+          # full-tests workflow (nightly, or the full-tests label), which includes the asset specs (#65).
+          if [ "$EVENT" != pull_request ]; then
+            echo changed=true >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+          # Fail closed: if git cannot list the changes, run the review. quotePath off keeps
+          # non-ASCII names unquoted so the anchors still match.
+          if ! files=$(git -c core.quotePath=false diff --name-only "$BASE_SHA" HEAD); then
+            echo 'Could not list changed files: running the asset review.'
+            echo changed=true >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(printf '%s\n' "$files" | grep -E '^(public/assets/|tools/(asset|generate-assets)|src/world/assets|src/render/|src/vehicle/|tests/browser/(asset-review|phase-8-assets|environment-review)\.spec\.ts|tests/browser/fixtures/|docs/asset-pipeline\.md)' || true)
+          if [ -n "$changed" ]; then
+            printf 'Asset-related changes:\n%s\n' "$changed"
+            echo changed=true >> "$GITHUB_OUTPUT"
+          else
+            echo 'No asset-related changes: skipping the asset review.'
+            echo changed=false >> "$GITHUB_OUTPUT"
+          fi
       - name: Review vehicle assets with the runtime renderer
+        if: steps.assets.outputs.changed == 'true'
         timeout-minutes: 10
         run: xvfb-run --auto-servernum -- npm run test:browser -- phase-8-assets.spec.ts asset-review.spec.ts --headed --global-timeout=540000 --output=test-results/assets
       - run: xvfb-run --auto-servernum -- npm run test:production -- --headed --output=test-results/production
