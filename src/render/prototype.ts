@@ -124,6 +124,7 @@ export function buildPrototypeScene(
   const assets: SceneAssets = {
     environment,
     vehicle: chassis,
+    npcVehicles: { sedan: chassis, cuv: chassis },
     wheelNodes: wheels,
     anchors,
     dispose,

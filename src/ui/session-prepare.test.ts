@@ -134,6 +134,8 @@ it('loading status text by mode before progress', () => {
   expect(status(loading('sandbox').screen)).toBe(messages.loadingAssets);
   expect(status(loading('lesson', { resource: 'vehicle', loadedBytes: 1, totalBytes: null }).screen))
     .toBe(messages.loadingVehicle);
+  expect(status(loading('sandbox', { resource: 'npc-vehicle', loadedBytes: 1, totalBytes: 2 }).screen))
+    .toBe(messages.loadingNpcVehicle);
 });
 
 it('indeterminate progress without total', () => {

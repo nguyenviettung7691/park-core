@@ -54,3 +54,16 @@ export function rainStrength(weather: Weather): number {
     default: return 0;
   }
 }
+
+/** NPC cars run headlamps in low light, in murky weather, and always under cover. */
+export function npcHeadlightsOn(conditions: Conditions, covered: boolean): boolean {
+  if (covered) return true;
+  switch (conditions.timeOfDay) {
+    case 'night': case 'sunset': case 'daybreak': return true;
+    default: break;
+  }
+  switch (conditions.weather) {
+    case 'fog': case 'light-rain': case 'heavy-rain': case 'storm': return true;
+    default: return false;
+  }
+}
