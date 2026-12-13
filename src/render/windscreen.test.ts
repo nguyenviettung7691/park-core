@@ -84,7 +84,8 @@ afterEach(() => vi.restoreAllMocks());
 function fakeContext() {
   const context = {
     clearRect: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(),
-    setTransform: vi.fn(), fillStyle: '', strokeStyle: '', lineWidth: 1,
+    setTransform: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), fillStyle: '', strokeStyle: '',
+    lineWidth: 1, lineCap: 'butt',
   };
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
     .mockReturnValue(context as unknown as CanvasRenderingContext2D);
@@ -131,4 +132,29 @@ it('hides the overlay on request', () => {
   expect(canvas.hidden).toBe(false);
   overlay.hide();
   expect(canvas.hidden).toBe(true);
+});
+
+it('draws two blade strokes while the wipers are mid-cycle', () => {
+  const context = fakeContext();
+  const overlay = createWindscreenOverlay(document.createElement('div'));
+  overlay.draw(run(0.25, 0, true), true);
+  expect(context.lineTo).toHaveBeenCalledTimes(2);
+  expect(context.stroke.mock.calls.length).toBeGreaterThanOrEqual(2);
+});
+
+it('draws no blades while parked', () => {
+  const context = fakeContext();
+  const overlay = createWindscreenOverlay(document.createElement('div'));
+  overlay.draw(run(2, 1, false), true);
+  expect(context.lineTo).not.toHaveBeenCalled();
+});
+
+it('clears once when the blades park on a dry glass, then stops repainting', () => {
+  const context = fakeContext();
+  const overlay = createWindscreenOverlay(document.createElement('div'));
+  overlay.draw(run(0.25, 0, true), true);
+  const parked = run(2, 0, false);
+  overlay.draw(parked, true);
+  overlay.draw(parked, true);
+  expect(context.clearRect).toHaveBeenCalledTimes(2);
 });

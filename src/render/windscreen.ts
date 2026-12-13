@@ -119,9 +119,10 @@ export function createWindscreenOverlay(parent: HTMLElement, after?: Element): W
     draw(state, visible) {
       canvas.hidden = !visible;
       if (!visible || !context) return;
-      if (state.drops.length === 0 && !painted) return;
+      const bladesOut = state.wiper.phase > 0;
+      if (state.drops.length === 0 && !bladesOut && !painted) return;
       context.clearRect(0, 0, width, height);
-      painted = state.drops.length > 0;
+      painted = state.drops.length > 0 || bladesOut;
       if (!painted) return;
       context.fillStyle = 'rgba(200, 220, 235, 0.28)';
       context.strokeStyle = 'rgba(255, 255, 255, 0.35)';
@@ -131,6 +132,19 @@ export function createWindscreenOverlay(parent: HTMLElement, after?: Element): W
         context.arc(drop.x * width, drop.y * height, drop.radiusPx, 0, Math.PI * 2);
         context.fill();
         context.stroke();
+      }
+      if (bladesOut) {
+        const angle = wiperAngleRad(state.wiper.phase);
+        context.strokeStyle = 'rgba(20, 22, 26, 0.85)';
+        context.lineWidth = 6;
+        context.lineCap = 'round';
+        for (const blade of WIPER_BLADES) {
+          const [tipX, tipY] = bladeTip(blade, angle);
+          context.beginPath();
+          context.moveTo(blade.pivotX * width, blade.pivotY * height);
+          context.lineTo(tipX * width, tipY * height);
+          context.stroke();
+        }
       }
     },
     resize(widthPx, heightPx, pixelRatio) {
