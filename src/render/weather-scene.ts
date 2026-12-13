@@ -39,6 +39,8 @@ export interface WeatherSceneOptions {
 }
 
 export interface WeatherScene {
+  /** The learner's two headlight spots, for pre-compiling light-count shader variants. */
+  readonly headlights: readonly SpotLight[];
   /** Applies covered or outdoor lighting, fog and sky for the pass rendered from `camera`. */
   beforeView(camera: Camera): void;
   /** Moves the rain with the camera, follows the headlight switch and runs storm lightning. */
@@ -246,6 +248,7 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
   placeSun();
 
   return {
+    headlights: headlights.map(({ spot }) => spot),
     beforeView(camera) {
       if (disposed) return;
       // The overhead camera sits ~20 m above roofs; light its view by where the car is instead,

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry, type Material, type Object3D,
+  BoxGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry, Sprite, type Material, type Object3D, type SpotLight,
 } from 'three';
 import type { ActorDefinition, Vec3Data, VehicleId } from '../contracts';
 import type { ActorPose } from '../world/actors';
@@ -8,6 +8,8 @@ import { createNpcCar, type NpcCar } from './npc-car';
 
 export interface ActorsScene {
   readonly group: Group;
+  /** One headlight beam per NPC car, in definition order. */
+  readonly beams: readonly SpotLight[];
   update(previous: readonly ActorPose[], current: readonly ActorPose[], alpha: number,
     timeS: number): void;
   dispose(): void;
@@ -84,6 +86,7 @@ export function createActorsScene(
   const group = new Group();
   group.name = 'lesson-actors';
   const visuals = new Map<string, ActorVisual>();
+  const beams: SpotLight[] = [];
   for (const definition of definitions) {
     const wrapper = new Group();
     wrapper.name = definition.id;
@@ -95,6 +98,7 @@ export function createActorsScene(
       const model = definition.model ?? 'sedan';
       car = createNpcCar(vehicleTemplates[model], model);
       body = car.root;
+      beams.push(car.beam);
     } else {
       if (pedestrianTemplate) {
         body = cloneOwned(pedestrianTemplate);
@@ -118,6 +122,7 @@ export function createActorsScene(
   let disposed = false;
   return {
     group,
+    beams,
     update(previous, current, alpha, timeS) {
       if (disposed) return;
       const before = new Map(previous.map((pose) => [pose.id, pose]));
@@ -160,6 +165,8 @@ export function createActorsScene(
       disposed = true;
       const resources = new Set<{ dispose(): void }>();
       group.traverse((object) => {
+        // Glare sprite materials are per car; their texture is a shared cache and stays alive.
+        if (object instanceof Sprite) { resources.add(object.material); return; }
         if (!(object instanceof Mesh)) return;
         resources.add(object.geometry);
         const materials = Array.isArray(object.material) ? object.material : [object.material];

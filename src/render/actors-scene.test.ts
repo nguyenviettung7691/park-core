@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Sprite, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorDefinition } from '../contracts';
 import type { ActorPose } from '../world/actors';
@@ -137,6 +137,25 @@ describe('actors scene', () => {
     scene.dispose();
     scene.dispose();
     for (const spy of spies) expect(spy).toHaveBeenCalledOnce();
+  });
+
+  it('disposes the NPC glare sprite materials but not their shared texture', () => {
+    const scene = build();
+    const sprites: Sprite[] = [];
+    scene.group.traverse((n) => { if (n instanceof Sprite) sprites.push(n); });
+    expect(sprites.length).toBeGreaterThan(0);
+    const materialSpies = sprites.map((s) => vi.spyOn(s.material, 'dispose'));
+    const maps = sprites.map((s) => s.material.map).filter((m) => m !== null);
+    const mapSpies = maps.map((m) => vi.spyOn(m!, 'dispose'));
+    scene.dispose();
+    for (const spy of materialSpies) expect(spy).toHaveBeenCalledOnce();
+    for (const spy of mapSpies) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('exposes one beam per NPC car', () => {
+    const scene = build();
+    expect(scene.beams).toHaveLength(1);
+    expect(scene.beams[0].name).toBe('NpcHeadlightBeam');
   });
 
   it('clones a supplied pedestrian template without sharing resources', () => {

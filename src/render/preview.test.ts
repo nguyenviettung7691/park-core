@@ -145,6 +145,7 @@ function fixture() {
   let scissorTest = false;
   const renderer = {
     render: vi.fn<PreviewRenderer['render']>(),
+    compile: vi.fn(),
     setSize: vi.fn(),
     dispose: vi.fn(),
     forceContextLoss: vi.fn(),
@@ -287,6 +288,22 @@ describe('preview lifecycle', () => {
 
     expect(f.deps.createContext).toHaveBeenCalledWith(f.canvas, false);
     expect(f.deps.createRenderer).toHaveBeenCalledWith(f.canvas, false);
+    p.dispose();
+  });
+
+  it('drive start pre-compiles light variants before the first frame', () => {
+    const f = fixture();
+    const targetsAtCompile: unknown[] = [];
+    f.renderer.compile.mockImplementation(() => {
+      targetsAtCompile.push(f.renderer.getRenderTarget());
+    });
+    const p = startPreview(f.canvas, f.container, f.events, options(), f.deps);
+    expect(f.renderer.compile.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(targetsAtCompile.some((t) => t === null)).toBe(true);
+    expect(targetsAtCompile.some((t) => t !== null)).toBe(true);
+    expect(f.renderer.getRenderTarget()).toBeNull();
+    const firstRender = f.renderer.render.mock.invocationCallOrder[0] ?? Infinity;
+    expect(f.renderer.compile.mock.invocationCallOrder[0]).toBeLessThan(firstRender);
     p.dispose();
   });
 
@@ -1169,7 +1186,8 @@ describe('preview lifecycle', () => {
     p.dispose();
     expect(f.deps.exitPointerLock).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    expect(targetDispose).toHaveBeenCalledTimes(4);
+    // Four view targets plus the 1x1 target used only to prewarm render-target programs.
+    expect(targetDispose).toHaveBeenCalledTimes(5);
     expect(add.mock.calls.some(([type]) => type === 'mousemove')).toBe(true);
   });
 

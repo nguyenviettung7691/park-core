@@ -1,4 +1,4 @@
-import { WebGLRenderer } from 'three';
+import { WebGLRenderer, WebGLRenderTarget, type Object3D } from 'three';
 import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
@@ -53,6 +53,7 @@ import {
 import { deriveVehicleAssetContract, type MirrorId } from '../vehicle/asset-contract';
 import type { RendererPort } from '../views/auxiliary';
 import { createActorsScene } from './actors-scene';
+import { prewarmLightVariants } from './light-variants';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { createWeatherScene, rainCountFor } from './weather-scene';
 import { gripMultiplier, rainStrength, type Conditions } from '../world/weather/conditions';
@@ -66,7 +67,7 @@ import { createPropsScene } from './props-scene';
 import { getOverheadInset } from '../views/layout';
 
 export type PreviewRenderer = RendererPort &
-  Pick<WebGLRenderer, 'setSize' | 'dispose' | 'forceContextLoss'>;
+  Pick<WebGLRenderer, 'setSize' | 'dispose' | 'forceContextLoss' | 'compile'>;
 export interface PreviewContext {
   getExtension(name: 'WEBGL_lose_context'): WEBGL_lose_context | null;
 }
@@ -392,6 +393,38 @@ export function createPreview(
       { beforeView: (camera) => weather.beforeView(camera) },
     );
     cleanups.push(() => views.dispose());
+    // Compile every visible-light-count shader variant now, before the first frame, so NPC beams
+    // and the learner's headlight switch never compile a program mid-drive.
+    // Programs are also keyed on the render target's colour space, and the mirror and overhead
+    // passes draw into default-option render targets, so every variant is compiled for both.
+    const prewarmTarget = new WebGLRenderTarget(1, 1);
+    try {
+      prewarmLightVariants(() => {
+        const camera = views.mainCamera();
+        renderer.compile(sceneContent.scene, camera);
+        const previous = renderer.getRenderTarget();
+        renderer.setRenderTarget(prewarmTarget);
+        try {
+          renderer.compile(sceneContent.scene, camera);
+        } finally {
+          renderer.setRenderTarget(previous);
+        }
+      }, weather.headlights, actorsScene.beams);
+    } finally {
+      prewarmTarget.dispose();
+    }
+    if (import.meta.env.DEV) {
+      // Dev-only browser-test hook (tree-shaken from production builds): compiled shader programs
+      // and NPC beams that actually light the scene (beam and every ancestor visible).
+      const hook = window as unknown as { __parkCoreRenderStats?: () => unknown };
+      const info = (renderer as Partial<Pick<WebGLRenderer, 'info'>>).info;
+      const lit = (node: Object3D | null): boolean => !node || (node.visible && lit(node.parent));
+      hook.__parkCoreRenderStats = () => ({
+        programs: info?.programs?.length ?? 0,
+        npcBeams: actorsScene.beams.filter(lit).length,
+      });
+      cleanups.push(() => { delete hook.__parkCoreRenderStats; });
+    }
     let currentSettings = prototype.settings;
     const seatRange = deriveVehicleAssetContract(profile).seatRangeM;
     const anchors = prototype.sceneAssets.anchors;
