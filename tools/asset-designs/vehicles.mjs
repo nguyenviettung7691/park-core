@@ -169,7 +169,7 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   const gearGlyph = (gear, color, z) => mergeGeometry(glyphParts(part, gear, color, {
     center: [gearAt[0], gearAt[1], z], width: 0.016, height: 0.024, stroke: 0.0035, depth: 0.002, plane: 'face' }));
   const gearLit = [1, 0.72, 0.22];
-  // With data.telltales (issue #64, candidate; TELLTALES_DEFAULT in tools/generate-assets.mjs): a
+  // With data.telltales (issue #64, approved; TELLTALES_DEFAULT in tools/generate-assets.mjs): a
   // low-beam telltale (a "D" lamp, flat face left, with three horizontal rays) and a wiper
   // telltale (a windscreen arc on a base with a blade line from the base), each about 2 x 1.5 cm
   // with 2.5 mm strokes. Sedan: in the arrows' row, between each arrow and the dial (headlight
@@ -190,10 +190,10 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
     });
   };
   const headlightGlyph = (color, z) => {
-    const [x, y] = telltaleAt.headlight, face = x + 0.0015, r = 0.0075;
-    return mergeGeometry([part([stroke, 2 * r + stroke, 0.002], [face, y, z], color),
-      ...arcParts([face, y], r, -90, 90, 5, color, z),
-      ...[-0.0055, 0, 0.0055].map((dy) => part([0.008, stroke * 0.8, 0.002], [face - 0.008, y + dy, z], color))]);
+    const [x, y] = telltaleAt.headlight, faceX = x + 0.0015, r = 0.0075;
+    return mergeGeometry([part([stroke, 2 * r + stroke, 0.002], [faceX, y, z], color),
+      ...arcParts([faceX, y], r, -90, 90, 5, color, z),
+      ...[-0.0055, 0, 0.0055].map((rayY) => part([0.008, stroke * 0.8, 0.002], [faceX - 0.008, y + rayY, z], color))]);
   };
   const wiperGlyph = (color, z) => {
     const [x, y] = telltaleAt.wiper, base = y - 0.0065, r = 0.012, legTop = base + r * Math.sin(25 * Math.PI / 180);

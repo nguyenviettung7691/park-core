@@ -50,12 +50,12 @@ export const SHIFTER_DEFAULT = true;
 
 /**
  * Headlight and wiper cluster telltales (issue #64: `HeadlightLamp` and `WiperLamp` on the cluster
- * face, with dim prints in `Dashboard`, on both vehicles) are a candidate awaiting developer visual
- * approval, so default generation leaves them out and reproduces the public GLBs. Candidates are
- * generated with `--telltales` (or `{ telltales: true }`); promotion after approval flips this
- * default to true, retires the flag and regenerates public/ (see docs/asset-pipeline.md).
+ * face, with dim prints in `Dashboard`, on both vehicles) were approved by the developer
+ * (2026-12-13) and are authored by default, so default generation reproduces the promoted public
+ * vehicle GLBs; the former opt-in `--telltales` flag is retired. `buildGlb(id, { telltales: false })`
+ * remains as a programmatic opt-out.
  */
-export const TELLTALES_DEFAULT = false;
+export const TELLTALES_DEFAULT = true;
 
 function authoringProfile(id, { lamps, driverSeat, shifter, telltales }) {
   const profile = profiles[id];
@@ -261,8 +261,7 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' },
-      telltales: { type: 'boolean' } },
+    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -277,10 +276,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (values.vehicle && values.environment) throw new Error('Use --vehicle or --environment, not both');
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
   const selected = values.vehicle ?? values.environment;
-  if (values.telltales && !values.vehicle) throw new Error('--telltales needs --vehicle and --out (a candidate)');
-  if (values.telltales && resolve(outputRoot) === projectRoot) {
-    throw new Error('--telltales writes a candidate: use --out <directory> outside the repository');
-  }
-  writeAssets(outputRoot, selected ? [selected] : allAssetIds,
-    values.telltales === undefined ? {} : { telltales: values.telltales });
+  writeAssets(outputRoot, selected ? [selected] : allAssetIds);
 }

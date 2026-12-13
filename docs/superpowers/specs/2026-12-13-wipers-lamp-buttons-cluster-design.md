@@ -89,6 +89,9 @@ controller without opening the pause panel:
   `telemetry.headlights` / `telemetry.wipers`; vehicles without the nodes are untouched.
 - The sedan and CUV GLBs are regenerated and go through the asset-pipeline candidate review
   (`docs/asset-pipeline.md`); they are promoted only after the user approves the hashes.
+- As built: the telltales were authored behind a `--telltales` candidate option; the developer
+  approved both candidates on 2026-12-13 and they are promoted (`TELLTALES_DEFAULT` on,
+  `--telltales` retired). See `docs/asset-pipeline.md`.
 
 ## Constraints
 

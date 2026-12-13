@@ -13,7 +13,7 @@ export interface BuildGlbOptions {
   readonly driverSeat?: boolean;
   /** Author the gated-shifter cockpit parts: `ShifterPivot`, `GearLamp*`, short console levers (vehicles only). */
   readonly shifter?: boolean;
-  /** Author the `HeadlightLamp`/`WiperLamp` cluster telltales (vehicles only; candidate, issue #64). */
+  /** Author the `HeadlightLamp`/`WiperLamp` cluster telltales (vehicles only; issue #64). */
   readonly telltales?: boolean;
 }
 

@@ -353,14 +353,14 @@ describe('phase 5 original GLB generator', () => {
 
   const telltaleNodes = ['HeadlightLamp', 'WiperLamp'];
 
-  it.each(['sedan', 'cuv'])('authors the HeadlightLamp and WiperLamp telltales for %s on request', (id) => {
-    // A candidate awaiting developer approval (issue #64): default generation leaves the telltales
-    // out, so it still reproduces the public GLBs; promotion flips the default.
-    expect(TELLTALES_DEFAULT).toBe(false);
-    expect(buildGlb(id, { telltales: false })).toEqual(buildGlb(id));
-    const plainNames = readGlbBytes(buildGlb(id)).nodes.map((node) => node.name);
+  it.each(['sedan', 'cuv'])('authors the HeadlightLamp and WiperLamp telltales for %s by default', (id) => {
+    // The telltales were approved and promoted (issue #64), so default generation authors them;
+    // { telltales: false } remains as a programmatic opt-out.
+    expect(TELLTALES_DEFAULT).toBe(true);
+    expect(buildGlb(id, { telltales: true })).toEqual(buildGlb(id));
+    const plainNames = readGlbBytes(buildGlb(id, { telltales: false })).nodes.map((node) => node.name);
     for (const name of telltaleNodes) expect(plainNames).not.toContain(name);
-    const glb = readGlbBytes(buildGlb(id, { telltales: true }));
+    const glb = readGlbBytes(buildGlb(id));
     const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
     const bounds = (name) => glb.accessors[glb.meshes[node(name).mesh].primitives[0].attributes.POSITION];
     const cockpit = node('Cockpit');
@@ -389,21 +389,19 @@ describe('phase 5 original GLB generator', () => {
       const apart = [0, 1].some((axis) => a.min[axis] > b.max[axis] + 0.003 || b.min[axis] > a.max[axis] + 0.003);
       expect(apart, `${name} vs ${other}`).toBe(true);
     }
-    // Everything else is unchanged: the telltale build only adds the two nodes.
+    // Everything else matches the opt-out: the telltales only add the two nodes.
     expect(glb.nodes.map((candidate) => candidate.name).filter((name) => !telltaleNodes.includes(name)))
       .toEqual(plainNames);
     expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
   });
 
-  it('writes and checks a telltale candidate with --telltales', () => {
+  it('no longer accepts the retired --telltales candidate flag', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-telltales-'));
     temporaryRoots.push(root);
     const result = spawnSync(process.execPath, [generator, '--telltales', '--vehicle', 'sedan', '--out', root],
       { encoding: 'utf8' });
-    expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(assetPath(root, 'sedan'))).toEqual(Buffer.from(buildGlb('sedan', { telltales: true })));
-    expect(checkAssets(root, ['sedan'], { telltales: true })[0].id).toBe('sedan');
-    expect(() => checkAssets(root, ['sedan'])).toThrow('stale or foreign');
+    expect(result.status).not.toBe(0);
+    expect(existsSync(assetPath(root, 'sedan'))).toBe(false);
   });
 
   it.each(['sedan', 'cuv'])('keeps the hood below the driver eye for %s', (assetId) => {

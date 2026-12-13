@@ -164,7 +164,8 @@ describe('phase 5 scene asset loading', () => {
     mockedFetch();
     const assets = await loadSceneAssets('garage', id, new AbortController().signal);
     try {
-      for (const name of ['ShifterPivot', 'GearLampP', 'GearLampR', 'GearLampN', 'GearLampD', 'ParkingBrakeLever']) {
+      for (const name of ['ShifterPivot', 'GearLampP', 'GearLampR', 'GearLampN', 'GearLampD', 'ParkingBrakeLever',
+        'HeadlightLamp', 'WiperLamp']) {
         expect(assets.vehicle.getObjectByName(name), name).toBeDefined();
       }
     } finally { assets.dispose(); }

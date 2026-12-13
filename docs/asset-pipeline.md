@@ -206,6 +206,21 @@ seat-promotion record): sedan
 `51331713c89bd204013d73bff1bfdaf941187162346c56f736d287fd29aeafd8`. The environment GLBs are
 unchanged.
 
+The issue #64 cluster telltales went through the same gate and are promoted: the developer
+approved both candidates by hash and appearance on 2026-12-13, so `TELLTALES_DEFAULT` in
+`tools\generate-assets.mjs` is on and the former opt-in `--telltales` flag is retired from the
+generator and the asset workflow. `buildGlb(id, { telltales: false })` remains as a programmatic
+opt-out. Both clusters carry `HeadlightLamp` (green low-beam "D" lamp with three rays) and
+`WiperLamp` (white-blue windscreen arc with a blade), lit meshes in front of the cluster face with
+dim prints merged into `Dashboard`; asset-scene hides them at load and shows them from
+`telemetry.headlights` / `telemetry.wipers`. Sedan: in the arrows' row between each arrow and the
+dial; CUV: side by side below the left arrow, mirroring the gear readout. Placement was judged from
+the neutral eye only. Promoted vehicle GLB SHA-256 (these supersede the #32 hashes above, which
+remain the shifter-promotion record): sedan
+`7e9c1dc1a90b68bcf3ea335135a3886df7c62290c3048731f5ff997469109188`, CUV
+`df43946d300ea9a7c0dd77eea19bdb63ec806eda2c681cf07b590904b914bde1`. The environment GLBs are
+unchanged.
+
 The issue #52 maps went through the same gate and are promoted: the developer approved the
 `alley`, `two-way` and `park` environment candidates by hash and appearance (2026-12-10, PR #54 for
 #52), so `PROMOTED_ENVIRONMENT_IDS` in `src\world\environments.ts` lists all five maps and
