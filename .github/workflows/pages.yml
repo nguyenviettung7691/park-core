@@ -93,8 +93,14 @@ jobs:
           if [ "$EVENT" != pull_request ] || [ "$FULL_TESTS_LABEL" = true ]; then
             echo changed=true >> "$GITHUB_OUTPUT"; exit 0
           fi
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          changed=$(git diff --name-only "$BASE_SHA" HEAD | grep -E '^(public/assets/|tools/(asset|generate-assets)|src/world/assets|src/render/|src/vehicle/|tests/browser/(asset-review|phase-8-assets|environment-review)\.spec\.ts|tests/browser/fixtures/|docs/asset-pipeline\.md)' || true)
+          git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+          # Fail closed: if git cannot list the changes, run the review. quotePath off keeps
+          # non-ASCII names unquoted so the anchors still match.
+          if ! files=$(git -c core.quotePath=false diff --name-only "$BASE_SHA" HEAD); then
+            echo 'Could not list changed files: running the asset review.'
+            echo changed=true >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(printf '%s\n' "$files" | grep -E '^(public/assets/|tools/(asset|generate-assets)|src/world/assets|src/render/|src/vehicle/|tests/browser/(asset-review|phase-8-assets|environment-review)\.spec\.ts|tests/browser/fixtures/|docs/asset-pipeline\.md)' || true)
           if [ -n "$changed" ]; then
             printf 'Asset-related changes:\n%s\n' "$changed"
             echo changed=true >> "$GITHUB_OUTPUT"

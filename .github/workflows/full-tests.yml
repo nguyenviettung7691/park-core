@@ -12,13 +12,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: full-tests-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   browser-full:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-tests')
+    # Job-level, so a skipped run (another label added to the PR) never joins the group and so
+    # never cancels a full run already in progress.
+    concurrency:
+      group: full-tests-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
