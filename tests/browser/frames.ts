@@ -32,3 +32,15 @@ export async function waitForSimulation(page: Page, seconds: number): Promise<vo
   await expect.poll(async () => (await renderStats(page)).simulationS, { intervals: [16, 32, 50] })
     .toBeGreaterThanOrEqual(start + seconds);
 }
+
+/**
+ * Waits for `count` page animation frames. Unlike waitForFrames this also ticks in menus and while
+ * a drive is paused, where gamepad buttons are still polled once per animation frame.
+ */
+export async function waitForAnimationFrames(page: Page, count: number): Promise<void> {
+  await page.evaluate((n) => new Promise<void>((resolve) => {
+    let left = n;
+    const step = () => { left -= 1; if (left <= 0) resolve(); else requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }), count);
+}

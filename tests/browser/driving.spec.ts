@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
-import { waitForFrames } from './frames';
+import { waitForAnimationFrames, waitForFrames } from './frames';
 import { vi } from '../../src/messages';
 
 interface TestPad {
@@ -292,9 +292,9 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   // P to D through the gate with the D-pad while braking: right, down ×3, left.
   for (const index of [15, 13, 13, 13, 14]) {
     await setButton(page, index, 1);
-    await waitForFrames(page, 3);
+    await waitForAnimationFrames(page, 3);
     await setButton(page, index, 0);
-    await waitForFrames(page, 3);
+    await waitForAnimationFrames(page, 3);
   }
   await expect(gear).toHaveText('D');
   await setButton(page, 6, 0);
@@ -334,11 +334,12 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
   await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
   await page.locator('[data-controller-profile="xbox-series-x"]').click();
-  // Each required movement check registers the hold (the instruction turns to "release"), then
-  // advances to the next step once the control is back at rest.
+  // Each required movement check needs the control seen at rest first, registers the hold (the
+  // instruction turns to "release"), then advances once the control is back at rest.
   const instruction = page.locator('[data-calibration-step]');
   const hold = async (apply: () => Promise<unknown>, rest: () => Promise<unknown>) => {
     const step = await instruction.getAttribute('data-calibration-step');
+    await waitForAnimationFrames(page, 3);
     await apply();
     await expect(instruction).toHaveAttribute('data-tone', 'waiting');
     await rest();
@@ -364,16 +365,16 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
 
   // LB (4) signals left.
   await setButton(page, 4, 1);
-  await waitForFrames(page, 3);
+  await waitForAnimationFrames(page, 3);
   await setButton(page, 4, 0);
   await expect(page.locator('[data-telemetry="indicator"]')).toContainText(vi.indicatorLeft);
 
   // The car starts held (gear P, parking brake on). Menu (9) selects the left mirror.
   const press = async (index: number) => {
     await setButton(page, index, 1);
-    await waitForFrames(page, 3);
+    await waitForAnimationFrames(page, 3);
     await setButton(page, index, 0);
-    await waitForFrames(page, 3);
+    await waitForAnimationFrames(page, 3);
   };
   await press(9);
   await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustLeft);
@@ -383,7 +384,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   await setButton(page, 6, 1);
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   await setButton(page, 15, 1);
-  await waitForFrames(page, 30);
+  await waitForAnimationFrames(page, 30);
   await setButton(page, 15, 0);
   await setButton(page, 6, 0);
   await expect(gear).toHaveText('P');
