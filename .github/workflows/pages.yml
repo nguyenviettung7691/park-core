@@ -85,12 +85,11 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          FULL_TESTS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
         run: |
-          # The asset review (about 2 min) runs on pushes to main, on full-tests PRs and on PRs that
-          # touch asset inputs, outputs or their renderer (docs/asset-pipeline.md). Other PRs rely on
-          # the nightly full-tests run (#65).
-          if [ "$EVENT" != pull_request ] || [ "$FULL_TESTS_LABEL" = true ]; then
+          # The asset review (about 2-3 min) runs on pushes to main and on PRs that touch asset
+          # inputs, outputs or their renderer (docs/asset-pipeline.md). Other PRs rely on the
+          # full-tests workflow (nightly, or the full-tests label), which includes the asset specs (#65).
+          if [ "$EVENT" != pull_request ]; then
             echo changed=true >> "$GITHUB_OUTPUT"; exit 0
           fi
           git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
