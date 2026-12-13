@@ -10,6 +10,7 @@ import {
 } from '../../src/vehicle/asset-contract';
 import type { ShifterState } from '../../src/vehicle/shifter';
 import { profiles } from '../../src/vehicle/profiles';
+import { openCapture } from './capture-page';
 
 const requested = process.env.PARK_CORE_REVIEW_VEHICLE;
 const vehicles = requested ? [requested] : ['sedan', 'cuv'];
@@ -47,9 +48,8 @@ for (const vehicle of vehicles) for (const environment of ['garage', 'roadside']
         served++;
         await route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes });
       });
-      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}`);
-      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
-        ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).not.toBe('loading');
+      await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}`,
+        { beforeRetry: () => { served = 0; errors.length = 0; } });
       const ready = await page.evaluate(() => Boolean(window.phase8Capture?.ready));
       if (!ready && variant === 'baseline') {
         baselineCompatible = false;
@@ -114,8 +114,7 @@ test('review gates expose deliberate mirror flipping and cockpit occlusion @asse
     await page.route(`**/assets/vehicles/${vehicle}.glb`, (route) =>
       route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
   }
-  await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`);
-  await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+  expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
   const wrong = await page.evaluate(() => window.phase8Capture.checkMirror('rear', true));
   expect(() => assertLandmarks(wrong)).toThrow();
   await page.evaluate(() => window.phase8Capture.setOcclusionFault(true));
@@ -141,8 +140,7 @@ for (const vehicle of vehicles) {
     const captures: string[] = [];
     for (const width of [1280, 960]) for (const quality of ['high', 'low']) for (const fov of [50, 80]) {
       await page.setViewportSize({ width, height: 720 });
-      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage&quality=${quality}&fov=${fov}`);
-      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage&quality=${quality}&fov=${fov}`)).toBe('ready');
       const report = await page.evaluate(() => window.phase8Capture.report());
       expect(Object.values(report.mirrorVisibility)).toEqual([9, 9, 9]);
       for (const id of mirrorIds) {
@@ -200,9 +198,7 @@ for (const vehicle of vehicles) {
         route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
     };
     const open = async (query: string) => {
-      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&${query}`);
-      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
-        ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
+      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&${query}`)).toBe('ready');
     };
     const pose = (driver: DriverPose) => page.evaluate((value) => window.phase8Capture.setDriverPose(value), driver);
     const results: object[] = [];
@@ -286,9 +282,7 @@ for (const vehicle of vehicles) {
       route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`);
-    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
-      ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
     const probe = await page.evaluate(() => window.phase8Capture.setLamps('unlit'));
     const hasLamps = Object.values(probe).every((visible) => visible !== null);
     // The approved lamps are promoted (issue #11): public and candidate GLBs both carry them.
@@ -344,9 +338,7 @@ for (const vehicle of vehicles) {
       await page.unrouteAll();
       await page.route(`**/assets/vehicles/${vehicle}.glb`, (route) =>
         route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
-      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`);
-      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready
-        ? 'ready' : document.querySelector('#failure')?.textContent || 'loading')).toBe('ready');
+      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
     };
     // The served (candidate, else public) GLB is reviewed first. The gated shifter was promoted
     // (issue #32), so it must carry ShifterPivot. The public GLB is then captured as the "before".

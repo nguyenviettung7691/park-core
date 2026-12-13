@@ -11,8 +11,11 @@ import { vi } from '../../src/messages';
 import { SHIFT_STEP_S } from '../../src/vehicle/rig';
 import { pathTo, shifterOf, type ShiftMove, type ShifterState } from '../../src/vehicle/shifter';
 
-// 90 s plus 20 s for yielding to scripted actors (the driver brakes while any is active).
-export const STAGE_DRIVE_DEADLINE_MS = 110_000;
+// 90 s plus 20 s for yielding to scripted actors (the driver brakes while any is active), in
+// simulated drive time: on software GL the simulation runs at about half of wall time.
+export const STAGE_DRIVE_DEADLINE_S = 110;
+// Wall time without the simulation advancing before the drive counts as stalled.
+const STALL_MS = 15_000;
 const STALE_MS = 2000;
 const BROWSER_OPERATION_TIMEOUT_MS = 5000;
 
@@ -419,6 +422,8 @@ export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<
 export interface DriveOptions {
   /** Reverse without the observation checks; a failed attempt is then returned instead of thrown. */
   readonly skipObservation?: boolean;
+  /** Wall time without the simulation advancing before the drive fails as stalled (default 15 s). */
+  readonly stallMs?: number;
 }
 
 export interface DriveResult {
@@ -450,12 +455,12 @@ export async function driveLesson(
   let firstSimS: number | null = null;
   let lastKnown = `stage=${stageId} vehicle=${vehicleId} phase=prepare telemetry=none (no observation yet)`;
 
-  const bounded = <T>(work: Promise<T>, label: string): Promise<T> => {
-    const remainingMs = STAGE_DRIVE_DEADLINE_MS - (Date.now() - started);
-    const limitMs = Math.max(1, Math.min(operationTimeoutMs, remainingMs));
-    return boundedStep(work, limitMs, () => new Error(
-      `${label} unresponsive after ${limitMs}ms (${remainingMs <= operationTimeoutMs ? `${STAGE_DRIVE_DEADLINE_MS / 1000}s drive deadline` : 'browser operation limit'}); last known: ${lastKnown}`));
-  };
+  const bounded = <T>(work: Promise<T>, label: string): Promise<T> => boundedStep(work, operationTimeoutMs,
+    () => new Error(`${label} unresponsive after ${operationTimeoutMs}ms (browser operation limit); last known: ${lastKnown}`));
+  const pastDeadline = (simulationS: number | undefined) =>
+    firstSimS !== null && simulationS !== undefined && simulationS - firstSimS > STAGE_DRIVE_DEADLINE_S;
+  let lastSimS: number | null = null;
+  let lastAdvanceAt = started;
 
   const press = async (code: string, now: number, gapMs = 700) => {
     if (now - lastKeyAt < gapMs) return;
@@ -486,8 +491,8 @@ export async function driveLesson(
     await observe(page, async (lookInput) => {
       const snap = await bounded(poll(lookInput), 'observation poll');
       lastKnown = describe(stageId, vehicleId, `${phase}/observe`, snap);
-      if (Date.now() - started > STAGE_DRIVE_DEADLINE_MS) {
-        throw new Error(`${STAGE_DRIVE_DEADLINE_MS / 1000}s drive deadline exceeded: ${lastKnown}`);
+      if (pastDeadline(snap.telemetry?.simulationTimeS)) {
+        throw new Error(`${STAGE_DRIVE_DEADLINE_S}s drive deadline exceeded: ${lastKnown}`);
       }
       return snap;
     });
@@ -499,7 +504,9 @@ export async function driveLesson(
     polledBrake = input.brake;
     const where = (extra = '') => describe(stageId, vehicleId, phase, snap, extra);
     lastKnown = where();
-    if (now - started > STAGE_DRIVE_DEADLINE_MS) throw new Error(`${STAGE_DRIVE_DEADLINE_MS / 1000}s drive deadline exceeded: ${where()}`);
+    if (pastDeadline(snap.telemetry?.simulationTimeS)) {
+      throw new Error(`${STAGE_DRIVE_DEADLINE_S}s drive deadline exceeded: ${where()}`);
+    }
     if (snap.outcome) {
       if (snap.outcome.outcome === 'success' || options.skipObservation) {
         await bounded(releasePad(page), 'pad release');
@@ -526,6 +533,12 @@ export async function driveLesson(
     const flat = [...tel.pose.positionM, ...tel.pose.rotation, tel.headingRad, tel.signedSpeedMps, tel.totalSpeedMps];
     if (!flat.every(Number.isFinite)) throw new Error(`non-finite telemetry: ${where()}`);
     firstSimS ??= tel.simulationTimeS;
+    if (lastSimS === null || tel.simulationTimeS > lastSimS) {
+      lastSimS = tel.simulationTimeS;
+      lastAdvanceAt = now;
+    } else if (now - lastAdvanceAt > (options.stallMs ?? STALL_MS)) {
+      throw new Error(`simulation stalled for ${(options.stallMs ?? STALL_MS) / 1000}s: ${where()}`);
+    }
     if (now - lastLogAt > 5000) { lastLogAt = now; log(where()); }
 
     const step = scenario.steps[snap.lesson.stepIndex];

@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
+import { untilSimulated, waitForAnimationFrames, waitForFrames } from './frames';
 import { vi } from '../../src/messages';
 
 interface TestPad {
@@ -148,6 +149,14 @@ async function keyboardDrive(page: Page, { fromPark = true } = {}) {
   await page.keyboard.up('s');
 }
 
+// Idle creep in D reaches the garage wall's sensor range after about 20 s of drive time.
+async function creepToWall(page: Page) {
+  const front = page.locator('#proximity-front');
+  await untilSimulated(page, 30, async () => /\d,\d{2} m/.test(await front.textContent() ?? ''),
+    'the front sensor reading a distance');
+  await expect(front).toContainText(/\d,\d{2} m/);
+}
+
 async function setButton(page: Page, index: number, value: number) {
   await page.evaluate(({ index, value }) => {
     window.testPad.buttons[index] = { value, pressed: value > 0.5, touched: value > 0 };
@@ -291,9 +300,9 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   // P to D through the gate with the D-pad while braking: right, down ×3, left.
   for (const index of [15, 13, 13, 13, 14]) {
     await setButton(page, index, 1);
-    await page.waitForTimeout(200);
+    await waitForAnimationFrames(page, 3);
     await setButton(page, index, 0);
-    await page.waitForTimeout(200);
+    await waitForAnimationFrames(page, 3);
   }
   await expect(gear).toHaveText('D');
   await setButton(page, 6, 0);
@@ -333,12 +342,16 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
   await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
   await page.locator('[data-controller-profile="xbox-series-x"]').click();
-  // The required movement checks need a few frames of hold and a return to rest.
+  // Each required movement check needs the control seen at rest first, registers the hold (the
+  // instruction turns to "release"), then advances once the control is back at rest.
+  const instruction = page.locator('[data-calibration-step]');
   const hold = async (apply: () => Promise<unknown>, rest: () => Promise<unknown>) => {
-    await page.waitForTimeout(150);
+    const step = await instruction.getAttribute('data-calibration-step');
+    await waitForAnimationFrames(page, 3);
     await apply();
-    await page.waitForTimeout(250);
+    await expect(instruction).toHaveAttribute('data-tone', 'waiting');
     await rest();
+    await expect(instruction).not.toHaveAttribute('data-calibration-step', step ?? '');
   };
   const axis = (value: number) => page.evaluate((v) => { window.testPad.axes[0] = v; }, value);
   for (const value of [-1, 1]) await hold(() => axis(value), () => axis(0));
@@ -360,16 +373,16 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
 
   // LB (4) signals left.
   await setButton(page, 4, 1);
-  await page.waitForTimeout(150);
+  await waitForAnimationFrames(page, 3);
   await setButton(page, 4, 0);
   await expect(page.locator('[data-telemetry="indicator"]')).toContainText(vi.indicatorLeft);
 
   // The car starts held (gear P, parking brake on). Menu (9) selects the left mirror.
   const press = async (index: number) => {
     await setButton(page, index, 1);
-    await page.waitForTimeout(150);
+    await waitForAnimationFrames(page, 3);
     await setButton(page, index, 0);
-    await page.waitForTimeout(150);
+    await waitForAnimationFrames(page, 3);
   };
   await press(9);
   await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustLeft);
@@ -379,7 +392,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   await setButton(page, 6, 1);
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   await setButton(page, 15, 1);
-  await page.waitForTimeout(500);
+  await waitForAnimationFrames(page, 30);
   await setButton(page, 15, 0);
   await setButton(page, 6, 0);
   await expect(gear).toHaveText('P');
@@ -395,7 +408,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
 });
 
 test('unlocks audio on start, pauses silently, and requires explicit pointer-lock resume', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(6 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -406,8 +419,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await waitForPointerLock(page);
   await expect.poll(() => page.evaluate(() => window.testAudioStats.resumes)).toBe(1);
   await keyboardDrive(page);
-  const front = page.locator('#proximity-front');
-  await expect(front).toContainText(/\d,\d{2} m/, { timeout: 25000 });
+  await creepToWall(page);
   await page.keyboard.down('s');
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
   await page.keyboard.press('Space');
@@ -434,7 +446,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
 });
 
 test('keeps front and rear distance labels visible while warnings are muted', async ({ page }) => {
-  test.setTimeout(45000);
+  test.setTimeout(6 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -449,7 +461,7 @@ test('keeps front and rear distance labels visible while warnings are muted', as
   await page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true }).click();
   await waitForPointerLock(page);
   await keyboardDrive(page);
-  await expect(page.locator('#proximity-front')).toContainText(/\d,\d{2} m/, { timeout: 25000 });
+  await creepToWall(page);
   await page.keyboard.down('s');
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
@@ -757,19 +769,21 @@ test('adjusts, saves and resets a side mirror from the cockpit', async ({ page }
   const status = page.locator('#status-message');
   const savedLeft = () => page.evaluate(() =>
     JSON.parse(localStorage.getItem('park-core.settings.v1') ?? '{}').mirrorAdjustments?.sedan?.left);
-  await page.waitForTimeout(300);
+  await waitForFrames(page, 5);
   const original = await canvas.screenshot();
 
   await page.keyboard.press('m');
   await expect(status).toContainText('gương trái');
   await page.keyboard.down('ArrowLeft');
+  // No observable signal: the mirror moves 8°/s of wall-clock time while the key is held (not per
+  // frame or per simulated second), and the assertion below needs more than 4°.
   await page.waitForTimeout(1000);
   await page.keyboard.up('ArrowLeft');
   for (let i = 0; i < 3; i++) await page.keyboard.press('m');
   await expect(status).toContainText('Đã lưu vị trí gương');
   await expect.poll(async () => (await savedLeft())?.yawDeg ?? 0).toBeLessThan(-4);
   expect((await savedLeft()).pitchDeg).toBe(0);
-  await page.waitForTimeout(300);
+  await waitForFrames(page, 5);
   // Only the left mirror's pixels change; the driver view itself has not moved.
   expect((await canvas.screenshot()).equals(original)).toBe(false);
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
@@ -852,9 +866,9 @@ async function lookByMouse(page: Page, movementX: number, movementY = 0) {
  */
 async function centerLook(page: Page) {
   await lookByMouse(page, -5000, 5000);
-  await page.waitForTimeout(300);
+  await waitForFrames(page, 5);
   await lookByMouse(page, 960, -392.7);
-  await page.waitForTimeout(500);
+  await waitForFrames(page, 5);
 }
 
 test('moves the driver seat in P, locks it while rolling in D, and restores it on reset', async ({ page }) => {
@@ -926,7 +940,7 @@ test('shoulder check by mouse moves the head and releases it on return', async (
 
   // 0.002 rad per pixel: 960 px is the 110 degree left limit; the extra travel clamps there.
   await lookByMouse(page, -1100);
-  await page.waitForTimeout(600);
+  await waitForFrames(page, 10);
   const shoulder = await canvas.screenshot();
   expect(await meanPixelDiff(page, neutral, shoulder)).toBeGreaterThan(5);
   // The mirror has left the frame at the limit, so its crop shows the cabin side instead.
@@ -934,7 +948,7 @@ test('shoulder check by mouse moves the head and releases it on return', async (
 
   // Coming back 960 px releases both the rotation and the head lean.
   await lookByMouse(page, 960);
-  await page.waitForTimeout(600);
+  await waitForFrames(page, 10);
   expect(await meanPixelDiff(page, neutral, await canvas.screenshot())).toBeLessThan(0.5);
   expect(errors).toEqual([]);
 });

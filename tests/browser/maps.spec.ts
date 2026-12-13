@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enterLessonMenu } from '../ui-journey';
 import type {} from './fixtures/phase-8';
+import { openCapture } from './capture-page';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -38,8 +39,7 @@ for (const id of ['alley', 'two-way', 'park', 'carpark']) {
     expect(await startFreeDrive(page, id)).toEqual([id]);
 
     // The live app does not expose renderer info, so draw calls are measured in the phase-8 fixture.
-    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=sedan&environment=${id}`);
-    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=sedan&environment=${id}`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
     for (const frame of report.frames) {
       const main = frame.find((pass) => pass.name === 'main')!;

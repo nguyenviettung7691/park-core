@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  driveLesson, LOOK_BACK_BUTTON, LOOK_LEFT_BUTTON, LOOK_RIGHT_BUTTON, observe, OBSERVATION_LOOKS, OBSERVATION_RELEASE_S,
+  driveLesson, LOOK_BACK_BUTTON, STAGE_DRIVE_DEADLINE_S, LOOK_LEFT_BUTTON, LOOK_RIGHT_BUTTON, observe, OBSERVATION_LOOKS, OBSERVATION_RELEASE_S,
   type ObservationSnapshot,
 } from './lesson-driver';
 
@@ -197,6 +197,21 @@ for (const [waitS, observes] of [[1.5, true], [0.5, false]] as const) {
     expect(resumed).toBeGreaterThan(-1);
   });
 }
+
+test('the drive deadline counts simulated seconds, not wall time', async () => {
+  // Each poll is a whole simulated second; the attempt never ends.
+  const { page } = scriptedPage((_simS, call) => stage3At(call, 0));
+  const error = await driveLesson(page, 3, 'sedan', undefined, 100, { skipObservation: true }).then(
+    () => null, (caught: unknown) => caught as Error);
+  expect(error?.message).toMatch(new RegExp(`^${STAGE_DRIVE_DEADLINE_S}s drive deadline exceeded: .*simT=1[01]\\d`));
+});
+
+test('a simulation that stops advancing fails as stalled', async () => {
+  const { page } = scriptedPage(() => stage3At(4, 0));
+  const error = await driveLesson(page, 3, 'sedan', undefined, 100, { skipObservation: true, stallMs: 200 }).then(
+    () => null, (caught: unknown) => caught as Error);
+  expect(error?.message).toMatch(/^simulation stalled for 0.2s: .*simT=4\.0/);
+});
 
 test('skipObservation drives without looking and returns the failed attempt', async () => {
   const failed = {

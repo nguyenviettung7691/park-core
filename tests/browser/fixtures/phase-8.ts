@@ -72,6 +72,8 @@ interface CaptureReport {
 export interface DriverPose { foreAftM: number; heightM: number; yawRad: number; pitchRad: number }
 declare global {
   interface Window {
+    /** Set when the browser lost the capture canvas's WebGL context (renders are blank after). */
+    phase8ContextLost?: boolean;
     phase8Capture: {
       ready: boolean;
       setShot(shot: Shot): void;
@@ -169,6 +171,7 @@ async function setup() {
   const assets = await loadSceneAssets(environment, vehicle, new AbortController().signal, undefined,
     { npcModels });
   const canvas = document.querySelector<HTMLCanvasElement>('#asset-renderer')!;
+  canvas.addEventListener('webglcontextlost', () => { window.phase8ContextLost = true; });
   const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   const width = window.innerWidth, height = window.innerHeight;
   renderer.setSize(width, height, false);

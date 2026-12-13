@@ -3,6 +3,7 @@ import { scenarios } from '../../src/lessons/scenarios';
 import { vi } from '../../src/messages';
 import { closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
 import type {} from './fixtures/phase-8';
+import { openCapture } from './capture-page';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -11,8 +12,7 @@ for (const vehicle of ['sedan', 'cuv']) {
     test(`${vehicle}-${environment} original assets render within per-pass budgets`, async ({ page }, info) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}`);
-      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready), { timeout: 10000 }).toBe(true);
+      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}`, { timeout: 10000 })).toBe('ready');
       const report = await page.evaluate(() => window.phase8Capture.report());
       for (const frame of report.frames) {
         expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(100);
@@ -40,8 +40,7 @@ for (const stage of [1, 2, 3, 4, 5]) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const environment = stage === 3 || stage === 5 ? 'roadside' : 'garage';
-    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${environment}&stage=${stage}`);
-    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${environment}&stage=${stage}`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect(report.parkedTriangles).toHaveLength(stage === 4 ? 1 : 2);
     for (const count of report.parkedTriangles) expect(count).toBeLessThanOrEqual(4000);
@@ -62,8 +61,7 @@ for (const stage of [1, 2, 4]) {
     test(`stage ${stage} ${vehicle} rests its tyres against the garage wheel stop`, async ({ page }, info) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage&stage=${stage}&pose=stop-touch`);
-      await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage&stage=${stage}&pose=stop-touch`)).toBe('ready');
       const report = await page.evaluate(() => window.phase8Capture.report());
       const leading = stage === 1 ? report.wheelEdges.slice(0, 2) : report.wheelEdges.slice(2);
       expect(leading).toEqual([`stage${stage}-wheel-stop:touching`, `stage${stage}-wheel-stop:touching`]);
@@ -84,8 +82,7 @@ for (const vehicle of ['sedan', 'cuv']) {
   test(`${vehicle} side-touches the 0.11 m roadside curb with its right tyres`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=roadside&pose=curb-touch`);
-    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=roadside&pose=curb-touch`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect([report.wheelEdges[1], report.wheelEdges[3]])
       .toEqual(['roadside-curb-right:touching', 'roadside-curb-right:touching']);
@@ -108,9 +105,8 @@ for (const stage of [1, 2, 3, 4, 5] as const) {
     const scenario = scenarios[stage];
     // Triggers forced at 0: the check moment + 1 s is the latest entry's delay + 1 s.
     const actorsAtS = Math.max(...scenario.actors.map((entry) => entry.delayS)) + 1;
-    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${scenario.environmentId}` +
-      `&stage=${stage}&actorsAtS=${actorsAtS}`);
-    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${scenario.environmentId}` +
+      `&stage=${stage}&actorsAtS=${actorsAtS}`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect(report.actorsVisible).toBeGreaterThanOrEqual(1);
     expect(report.actorsVisible).toBeLessThanOrEqual(2);
@@ -137,8 +133,7 @@ for (const [environment, actorsAtS, busiest] of [['garage', 22, 2], ['roadside',
   test(`${environment} ambient actors stay within the sandbox budget`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${environment}&actorsAtS=${actorsAtS}`);
-    await expect.poll(() => page.evaluate(() => window.phase8Capture?.ready)).toBe(true);
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${environment}&actorsAtS=${actorsAtS}`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect(report.actorsVisible).toBe(busiest);
     expect(report.actorsMaxVisible).toBeLessThanOrEqual(3);
