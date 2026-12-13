@@ -131,6 +131,33 @@ it('drives the named cockpit controls from interpolated telemetry', () => {
   expect(node('IndicatorRightLamp').visible).toBe(false);
 });
 
+it('HeadlightLamp and WiperLamp start hidden and follow the switches', () => {
+  const { assets, node } = cockpitAssets();
+  for (const name of ['HeadlightLamp', 'WiperLamp']) {
+    const lamp = new Object3D();
+    lamp.name = name;
+    assets.vehicle.add(lamp);
+  }
+  const sceneContent = createAssetScene(assets);
+  expect(node('HeadlightLamp').visible).toBe(false);
+  expect(node('WiperLamp').visible).toBe(false);
+  const first = telemetryFrame({ headlights: true, wipers: false });
+  sceneContent.apply({ previous: first, current: first, alpha: 1 });
+  expect(node('HeadlightLamp').visible).toBe(true);
+  expect(node('WiperLamp').visible).toBe(false);
+  const second = telemetryFrame({ headlights: false, wipers: true });
+  sceneContent.apply({ previous: second, current: second, alpha: 1 });
+  expect(node('HeadlightLamp').visible).toBe(false);
+  expect(node('WiperLamp').visible).toBe(true);
+});
+
+it('vehicles without lamp nodes are untouched', () => {
+  const { assets } = cockpitAssets();
+  const sceneContent = createAssetScene(assets);
+  const frame = telemetryFrame({ headlights: true, wipers: true });
+  expect(() => sceneContent.apply({ previous: frame, current: frame, alpha: 1 })).not.toThrow();
+});
+
 it('flashes indicator lamps at 1.5 Hz on simulation time and tolerates missing throttle', () => {
   const { assets, node } = cockpitAssets();
   const sceneContent = createAssetScene(assets);

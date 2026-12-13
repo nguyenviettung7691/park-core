@@ -78,7 +78,7 @@ it('caption follows the gamepad / wheel switch', () => {
 });
 
 it('lists L3 for the headlights and the L / K keys', () => {
-  expect(vi.gamepadControls).toContain('L3: bật/tắt đèn pha');
+  expect(vi.gamepadControls).toContain('L3: bật/tắt đèn pha (giữ L3: gạt mưa)');
   expect(vi.gamepadControls).toContain('L: đèn pha; K: gạt mưa');
   const found = chips(renderGamepadControls());
   for (const token of ['L3', 'L', 'K']) expect(found).toContain(token);

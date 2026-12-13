@@ -52,7 +52,7 @@ function validatePedal(value: unknown): PedalBinding | null {
 
 export const OPTIONAL_BUTTON_KEYS = ['indicatorLeftButton', 'indicatorRightButton',
   'lookLeftButton', 'lookRightButton', 'lookBackButton', 'recenterButton', 'pauseButton',
-  'mirrorButton'] as const;
+  'mirrorButton', 'headlightsButton', 'wipersButton'] as const;
 export type OptionalButtonKey = typeof OPTIONAL_BUTTON_KEYS[number];
 
 function isButtonPedal(value: unknown, index: number): boolean {

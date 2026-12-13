@@ -9,7 +9,8 @@ export interface LitMaterials {
 export function KEEP_UNLIT(name: string): boolean {
   return name.startsWith('MirrorSurface') || name.startsWith('mirror-surface-') || name.endsWith('Lit') || name.startsWith('GearLamp') ||
     name === 'IndicatorLeftLamp' || name === 'IndicatorRightLamp' ||
-    name === 'ParkingBrakeLamp' || name === 'SpeedometerNeedle';
+    name === 'ParkingBrakeLamp' || name === 'HeadlightLamp' || name === 'WiperLamp' ||
+    name === 'SpeedometerNeedle';
 }
 
 function keptUnlit(node: Object3D): boolean {

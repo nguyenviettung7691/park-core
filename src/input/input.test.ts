@@ -210,12 +210,15 @@ describe('calibration', () => {
 
   it('keeps the optional buttons and drops later clashes in priority order', () => {
     const result = validateCalibration({ ...wheel, indicatorLeftButton: 2, lookLeftButton: 2,
-      pauseButton: 0, mirrorButton: 9, indicatorRightButton: 5 });
+      pauseButton: 0, mirrorButton: 9, indicatorRightButton: 5, headlightsButton: 7,
+      wipersButton: 7 });
     expect(result?.indicatorLeftButton).toBe(2);
     expect(result).not.toHaveProperty('lookLeftButton');
     expect(result).not.toHaveProperty('pauseButton');
     expect(result).not.toHaveProperty('indicatorRightButton');
     expect(result?.mirrorButton).toBe(9);
+    expect(result?.headlightsButton).toBe(7);
+    expect(result).not.toHaveProperty('wipersButton');
   });
 
   const legacyPad = (deviceId: string, extra: Record<string, unknown> = {}) => ({
@@ -785,15 +788,104 @@ describe('gamepad source', () => {
     expect(controller.poll().actions).toEqual([{ type: 'request-gear', gear: 'D' }]);
   });
 
-  it('toggles headlights on a rising edge of button 10 only', () => {
+  it('wheel calibration without lamp keys ignores button 10', () => {
     const pad = (pressed: boolean) => makePad({ buttons: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, pressed ? 1 : 0] });
     const { controller, world } = gamepadController(pad(false));
     expect(controller.poll().actions).toEqual([]);
     world.pads = [pad(true)];
-    expect(controller.poll().actions).toEqual([{ type: 'toggle-headlights' }]);
     expect(controller.poll().actions).toEqual([]);
     world.pads = [pad(false)];
     expect(controller.poll().actions).toEqual([]);
+  });
+
+  describe('lamp buttons', () => {
+    const xbox = calibrationForProfile('xbox-series-x', 'w');
+    const l3 = (pressed: boolean, extra: number[] = []) => {
+      const buttons = new Array<number>(16).fill(0);
+      buttons[10] = pressed ? 1 : 0;
+      extra.forEach((index) => { buttons[index] = 1; });
+      return makePad({ buttons, mapping: 'standard' });
+    };
+    function lampSetup(cal: ControllerCalibration, pad: Gamepad) {
+      const target = document.createElement('div');
+      target.tabIndex = 0;
+      document.body.append(target);
+      targets.push(target);
+      target.focus();
+      const world: World = { pads: [pad] };
+      let t = 0;
+      const controller = createInputController(target, () => world.pads, () => t);
+      controllers.push(controller);
+      controller.selectSource('gamepad', 0);
+      controller.setCalibration(cal);
+      return { controller, world, at: (ms: number) => { t = ms; } };
+    }
+    const { headlightsButton: _unused, ...xboxNoLamps } = xbox;
+
+    it('L3 tap then hold produces headlights then wipers actions', () => {
+      const { controller, world, at } = lampSetup(xboxNoLamps, l3(false));
+      controller.poll();
+      world.pads = [l3(true)]; at(1000);
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [l3(false)]; at(1100);
+      expect(controller.poll().actions).toEqual([{ type: 'toggle-headlights' }]);
+      world.pads = [l3(true)]; at(2000);
+      expect(controller.poll().actions).toEqual([]);
+      at(2400);
+      expect(controller.poll().actions).toEqual([]);
+      at(2600);
+      expect(controller.poll().actions).toEqual([{ type: 'toggle-wipers' }]);
+      at(3000);
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [l3(false)]; at(3100);
+      expect(controller.poll().actions).toEqual([]);
+    });
+
+    it('a lamp button already held at clear() stays inert until released', () => {
+      const { controller, world, at } = lampSetup(xboxNoLamps, l3(false));
+      controller.poll();
+      world.pads = [l3(true)]; at(1000);
+      controller.poll();
+      controller.clear();
+      at(1100);
+      expect(controller.poll().actions).toEqual([]);
+      at(2000);
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [l3(false)]; at(2100);
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [l3(true)]; at(3000);
+      controller.poll();
+      world.pads = [l3(false)]; at(3100);
+      expect(controller.poll().actions).toEqual([{ type: 'toggle-headlights' }]);
+    });
+
+    it('fallback L3 is ignored when recenter claims it', () => {
+      const { headlightsButton: _h, ...rest } = xbox;
+      const cal: ControllerCalibration = { ...rest, recenterButton: 10 };
+      const { controller, world, at } = lampSetup(cal, l3(false));
+      controller.poll();
+      world.pads = [l3(true)]; at(1000);
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [l3(false)]; at(1100);
+      expect(controller.poll().actions).toEqual([]);
+    });
+
+    it('calibrated wipersButton toggles wipers on press', () => {
+      const cal: ControllerCalibration = { ...wheel, headlightsButton: 7, wipersButton: 8 };
+      const pad = (pressed: number[]) => {
+        const buttons = new Array<number>(12).fill(0);
+        pressed.forEach((index) => { buttons[index] = 1; });
+        return makePad({ buttons, mapping: 'standard' });
+      };
+      const { controller, world, at } = lampSetup(cal, pad([]));
+      controller.poll();
+      world.pads = [pad([8])]; at(1000);
+      expect(controller.poll().actions).toEqual([{ type: 'toggle-wipers' }]);
+      world.pads = [pad([])]; at(1100);
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [pad([7])]; at(1200);
+      expect(controller.poll().actions).toEqual([{ type: 'toggle-headlights' }]);
+    });
   });
 
   it('ignores button 10 when the calibration maps it to another action', () => {

@@ -38,13 +38,11 @@ export const XBOX_BUTTONS = {
   pauseButton: 8,
   mirrorButton: 9,
   recenterButton: 11,
+  headlightsButton: 10,
 } as const;
 
-/** Default pad button (L3) for the headlights; read only while calibration leaves it unmapped. */
-export const DEFAULT_HEADLIGHTS_BUTTON = 10;
-
 /** Xbox labels for the default optional buttons, named in the calibration prompts. */
-export const XBOX_BUTTON_NAMES: Record<OptionalButtonKey, string> = {
+export const XBOX_BUTTON_NAMES: Partial<Record<OptionalButtonKey, string>> = {
   indicatorLeftButton: 'LB',
   indicatorRightButton: 'RB',
   lookLeftButton: 'X',
@@ -53,6 +51,7 @@ export const XBOX_BUTTON_NAMES: Record<OptionalButtonKey, string> = {
   recenterButton: 'R3',
   pauseButton: 'View (Back)',
   mirrorButton: 'Menu (Start)',
+  headlightsButton: 'L3',
 };
 
 function gamepadCalibration(): CalibrationTemplate {

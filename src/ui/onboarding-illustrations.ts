@@ -29,6 +29,7 @@ const LABELS = {
   signalsLbRb: 'LB / RB: Xi-nhan',
   lookXyb: 'X / Y / B: Liếc trái / sau / phải',
   recenterR3: 'R3: Về giữa',
+  l3Lamps: 'L3: Đèn pha · giữ: Gạt mưa',
   viewPause: 'View: Tạm dừng',
   menuMirror: 'Menu: Gương (D-pad chỉnh)',
   aBrake: 'A: Phanh tay',
@@ -347,15 +348,16 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${face(78, -6, 'B', '#fb7185')}
         ${face(62, 10, 'A', '#34d399')}
       </g>
-      <g transform="translate(16 174)">
+      <g transform="translate(16 168)">
         ${pill(0, 0, 202, LABELS.signalsLbRb, '#8b5cf6')}
         ${pill(214, 0, 202, LABELS.triggers, '#f59e0b')}
-        ${pill(0, 32, 202, LABELS.viewPause, '#38bdf8')}
-        ${pill(214, 32, 202, LABELS.menuMirror, '#38bdf8')}
-        ${pill(0, 64, 202, LABELS.lookXyb, '#fb7185')}
-        ${pill(214, 64, 202, LABELS.aBrake, '#34d399')}
-        ${pill(0, 96, 202, LABELS.dpadShift, '#8b5cf6')}
-        ${pill(214, 96, 202, LABELS.recenterR3, '#a855f7')}
+        ${pill(0, 28, 202, LABELS.viewPause, '#38bdf8')}
+        ${pill(214, 28, 202, LABELS.menuMirror, '#38bdf8')}
+        ${pill(0, 56, 202, LABELS.lookXyb, '#fb7185')}
+        ${pill(214, 56, 202, LABELS.aBrake, '#34d399')}
+        ${pill(0, 84, 202, LABELS.dpadShift, '#8b5cf6')}
+        ${pill(214, 84, 202, LABELS.recenterR3, '#a855f7')}
+        ${pill(0, 112, 202, LABELS.l3Lamps, '#a855f7')}
       </g>
     </g>
   `);

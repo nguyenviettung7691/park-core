@@ -96,6 +96,28 @@ it. Promoted SHA-256 (superseding the seat hashes above): sedan
 `51331713c89bd204013d73bff1bfdaf941187162346c56f736d287fd29aeafd8`.
 `buildGlb(id, { shifter: false })` remains as a programmatic opt-out.
 
+### Cluster telltales (issue #64): approved and promoted
+
+Both clusters add a headlight telltale, `HeadlightLamp` (green low-beam "D" lamp
+with three horizontal rays, about 2.1 x 1.75 cm), and a wiper telltale,
+`WiperLamp` (white-blue windscreen arc on a base with a blade line, about
+2.4 x 1.45 cm). They are lit meshes in front of the cluster face, with dim prints
+merged into `Dashboard`. `src/render/asset-scene.ts` hides them at load and shows them from
+`telemetry.headlights` / `telemetry.wipers`. Sedan: in the arrows' row, between
+each arrow and the dial (headlight left, wiper right). CUV: side by side below
+the left arrow, mirroring the gear readout. Both are visible over the wheel rim
+from the neutral eye (not checked across the seat range). Stored triangles: 6,632
+(sedan) and 7,222 (CUV), within the 10,000 gate. While unlit they add no
+main-pass calls (review peaks unchanged at 36 sedan / 34 CUV in sandbox); lit,
+each adds one call where the cluster is in view.
+
+The telltales were **approved by the developer** by hash and appearance
+(2026-12-13) and are promoted: default generation authors them and the public
+GLBs carry them. Promoted SHA-256 (superseding the shifter hashes above): sedan
+`7e9c1dc1a90b68bcf3ea335135a3886df7c62290c3048731f5ff997469109188`, CUV
+`df43946d300ea9a7c0dd77eea19bdb63ec806eda2c681cf07b590904b914bde1`.
+`buildGlb(id, { telltales: false })` remains as a programmatic opt-out.
+
 ### Sedan: front and rear
 
 Sedan exterior redesigned for issue #12 (captured 2026-11-25). The windshield foot
@@ -407,7 +429,8 @@ The table predates the issue #23 `DriverSeat` split, which adds at most one
 main-pass call where the seat is in view (see "Driver seat (issue #23)" above). It also predates the issue #32 gated shifter, which adds
 the visible new meshes (`ShifterPivot`, one lit `GearLamp` and the new sedan lever, about 2-3
 main-pass calls where the cockpit is in view; measured peaks with the shifter were 36/100 in
-sandbox and 68/140 in lessons; see "Gated shifter (issue #32)" above).
+sandbox and 68/140 in lessons; see "Gated shifter (issue #32)" above). The issue #64 cluster
+telltales add one main-pass call each while lit (see "Cluster telltales (issue #64)" above).
 
 The gates are <=100 **main-pass** calls in sandbox and <=140 in lessons,
 not limits on the sum of all camera passes. These sampled poses pass; their
@@ -434,7 +457,8 @@ npx playwright test phase-8-assets.spec.ts
 ```
 
 Plain generation reproduces the approved public GLBs, including the promoted
-issue #11 exterior lamps, the issue #23 `DriverSeat` and the issue #32 gated shifter.
+issue #11 exterior lamps, the issue #23 `DriverSeat`, the issue #32 gated shifter and the
+issue #64 cluster telltales.
 
 Exterior lamp captures (unlit, brake, reverse, left, right and all-lit, from the
 rear and front quarter) come from `asset-review.spec.ts`. It loads the public GLB,
