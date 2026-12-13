@@ -307,6 +307,8 @@ export interface ControllerCalibration {
   readonly lookRightButton?: number;
   readonly lookBackButton?: number;
   readonly recenterButton?: number;
+  readonly headlightsButton?: number;
+  readonly wipersButton?: number;
   readonly lookStick?: { readonly xAxis: number; readonly yAxis: number };
 }
 

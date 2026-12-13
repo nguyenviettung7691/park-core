@@ -1962,9 +1962,9 @@ it('pressing another free button rebinds', () => {
   pressButton(clock, pad, 4);
   expect(calibrationStep(element)).toBe('look-left');
   saveButton(element).click();
-  expect(complete).toHaveBeenCalledWith({
-    ...calibrationForProfile('xbox-series-x', pad.id), indicatorLeftButton: 10, indicatorRightButton: 4,
-  });
+  // Button 10 moved to the left signal, so the default L3 headlights binding is dropped.
+  const { headlightsButton: _l3, ...base } = calibrationForProfile('xbox-series-x', pad.id);
+  expect(complete).toHaveBeenCalledWith({ ...base, indicatorLeftButton: 10, indicatorRightButton: 4 });
   unmount();
   vi.restoreAllMocks();
 });

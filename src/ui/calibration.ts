@@ -835,7 +835,7 @@ export function mountCalibration(
     if (step.id === 'look-stick') return lookStickX === null ? vi.lookStickHorizontal : vi.lookStickVertical;
     const bound = optionalButtons[step.key];
     if (bound === undefined) return vi[step.message];
-    const name = bound === XBOX_BUTTONS[step.key] ? XBOX_BUTTON_NAMES[step.key] : `${vi.button} ${bound}`;
+    const name = bound === XBOX_BUTTONS[step.key] ? (XBOX_BUTTON_NAMES[step.key] ?? `${vi.button} ${bound}`) : `${vi.button} ${bound}`;
     return `${vi[CHECK_LABELS[step.id]]}: ${vi.defaultButtonStep.replaceAll('{button}', name)}`;
   }
   function steeringDirection(stepId: string): 'left' | 'right' | undefined {
