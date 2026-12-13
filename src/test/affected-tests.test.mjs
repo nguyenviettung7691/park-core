@@ -89,6 +89,14 @@ describe('affected map guard', () => {
     expect([...mapped].filter((spec) => !browserSpecs.includes(spec))).toEqual([]);
   });
 
+  it('src/test helpers that browser tests import never select only smoke', () => {
+    const sources = globSync('tests/**/*.ts', { cwd: root }).map((file) => readFileSync(join(root, file), 'utf8'));
+    const helpers = new Set(sources.flatMap((text) =>
+      [...text.matchAll(/from '(?:\.\.\/)+src\/test\/([\w-]+)'/g)].map((match) => `src/test/${match[1]}.ts`)));
+    expect(helpers.size).toBeGreaterThan(0);
+    for (const helper of helpers) expect(select([helper]).browser.mode, helper).not.toBe('smoke');
+  });
+
   it('every map glob matches an existing file', () => {
     const globs = [...map.ignore, ...map.entries.flatMap((entry) => entry.paths)];
     expect(globs.filter((glob) => globSync(glob, { cwd: root }).length === 0)).toEqual([]);
@@ -115,7 +123,7 @@ describe('affected test commands', () => {
     expect(list).toHaveLength(2);
     expect(playwright.map((command) => command.args)).toEqual([
       [PLAYWRIGHT, 'test', '--grep', '@smoke'],
-      [PLAYWRIGHT, 'test', 'maps.spec.ts', '--grep-invert', '@smoke'],
+      [PLAYWRIGHT, 'test', 'maps.spec.ts', '--grep-invert', '@smoke', '--pass-with-no-tests'],
     ]);
   });
 
@@ -168,6 +176,14 @@ describe('affected test commands', () => {
       'ls-files --others --exclude-standard': ok('tests/browser/new.spec.ts\n'),
     });
     expect(changedFiles(git, 'BASE')).toEqual(['src/a.ts', 'src/b.ts', 'src/c.ts', 'tests/browser/new.spec.ts']);
+  });
+
+  it('changedFiles returns null when any git call fails', () => {
+    const { git } = fakeGit({
+      'diff --name-only HEAD': ok('src/c.ts\n'),
+      'ls-files --others --exclude-standard': ok(''),
+    });
+    expect(changedFiles(git, 'BASE')).toBeNull();
   });
 
   it('--dry-run prints the selection and runs nothing', () => {

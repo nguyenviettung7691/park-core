@@ -42,7 +42,7 @@
       "specs": ["asset-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts"]
     },
     {
-      "paths": ["src/test/**", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
+      "paths": ["src/test/affected-tests.test.mjs", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
       "specs": []
     }
   ]

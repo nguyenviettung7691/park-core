@@ -768,7 +768,9 @@ test('adjusts, saves and resets a side mirror from the cockpit', async ({ page }
   await page.keyboard.press('m');
   await expect(status).toContainText('gương trái');
   await page.keyboard.down('ArrowLeft');
-  await waitForFrames(page, 60);
+  // No observable signal: the mirror moves 8°/s of wall-clock time while the key is held (not per
+  // frame or per simulated second), and the assertion below needs more than 4°.
+  await page.waitForTimeout(1000);
   await page.keyboard.up('ArrowLeft');
   for (let i = 0; i < 3; i++) await page.keyboard.press('m');
   await expect(status).toContainText('Đã lưu vị trí gương');

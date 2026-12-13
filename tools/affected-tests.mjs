@@ -68,14 +68,18 @@ export function resolveBase(git, requested, { fetch = true } = {}) {
   return candidates.find((ref) => git(['rev-parse', '--verify', '--quiet', ref]).status === 0) ?? null;
 }
 
-/** Committed (since the merge base), staged, unstaged and untracked paths. */
+/**
+ * Committed (since the merge base), staged, unstaged and untracked paths, or null when any git
+ * call fails (no merge base, shallow clone, …): the caller then runs everything.
+ */
 export function changedFiles(git, base) {
-  const lines = (args) => git(args).stdout.split('\n');
-  return normalizePaths([
-    ...lines(['diff', '--name-only', `${base}...HEAD`]),
-    ...lines(['diff', '--name-only', 'HEAD']),
-    ...lines(['ls-files', '--others', '--exclude-standard']),
-  ]);
+  const calls = [
+    ['diff', '--name-only', `${base}...HEAD`],
+    ['diff', '--name-only', 'HEAD'],
+    ['ls-files', '--others', '--exclude-standard'],
+  ].map((args) => git(args));
+  if (calls.some((result) => result.status !== 0)) return null;
+  return normalizePaths(calls.flatMap((result) => result.stdout.split('\n')));
 }
 
 /** The node commands to run, in order: unit tests first, then browser tests. */
@@ -93,7 +97,7 @@ export function commands(selection, base) {
     list.push({ label: 'browser smoke tests', args: [PLAYWRIGHT, 'test', '--grep', '@smoke'] });
     if (browser.mode === 'selected') {
       list.push({
-        label: 'affected browser specs', args: [PLAYWRIGHT, 'test', ...browser.specs, '--grep-invert', '@smoke'],
+        label: 'affected browser specs', args: [PLAYWRIGHT, 'test', ...browser.specs, '--grep-invert', '@smoke', '--pass-with-no-tests'],
       });
     }
   }
@@ -117,15 +121,23 @@ function main(argv) {
   const dryRun = argv.includes('--dry-run');
   const baseIndex = argv.indexOf('--base');
   const git = (args) => {
-    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    // quotePath off: non-ASCII paths come back as written, so they match the map.
+    const result = spawnSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: root, encoding: 'utf8' });
     return { status: result.status ?? 1, stdout: result.stdout ?? '' };
   };
   const base = resolveBase(git, baseIndex >= 0 ? argv[baseIndex + 1] : undefined,
     { fetch: !argv.includes('--no-fetch') });
-  const selection = base === null
-    ? { unit: 'full', browser: { mode: 'full', reasons: ['no base ref resolved (origin/main or main)'] } }
+  const changed = base === null ? null : changedFiles(git, base);
+  const selection = changed === null
+    ? {
+      unit: 'full',
+      browser: {
+        mode: 'full',
+        reasons: [base === null ? 'no base ref resolved (origin/main or main)' : `git could not diff against ${base}`],
+      },
+    }
     : selectTests({
-      changed: changedFiles(git, base),
+      changed,
       existing: (path) => existsSync(join(root, path)),
       map: JSON.parse(readFileSync(join(root, 'tests/browser/affected-map.json'), 'utf8')),
     });

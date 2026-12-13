@@ -19,5 +19,5 @@ full suite.
   full suite and you did not run it. The label runs every browser spec on that PR.
 - When you add a browser spec, add it to `tests/browser/affected-map.json`. A unit test fails
   until you do.
-- Browser specs wait on the app, not the clock. Use the helpers in `tests/browser/frames.ts`;
-  `page.waitForTimeout` is not used.
+- Browser specs wait on the app, not the clock. Use the helpers in `tests/browser/frames.ts`.
+  Use `page.waitForTimeout` only when nothing observable exists, with a comment saying why.

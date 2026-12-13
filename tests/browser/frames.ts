@@ -19,17 +19,21 @@ export function renderStats(page: Page): Promise<RenderStats> {
   });
 }
 
-/** Waits until the app has drawn `count` more frames (gamepads are polled once per frame). */
+/** Waits until the drive has drawn `count` more frames (for gamepad input use waitForAnimationFrames). */
 export async function waitForFrames(page: Page, count: number): Promise<void> {
   const start = (await renderStats(page)).frames;
-  await expect.poll(async () => (await renderStats(page)).frames, { intervals: [16, 32, 50] })
+  // Software GL can draw only a few frames per second: allow 250 ms per frame, at least 5 s.
+  await expect.poll(async () => (await renderStats(page)).frames,
+    { intervals: [16, 32, 50], timeout: Math.max(5000, count * 250) })
     .toBeGreaterThanOrEqual(start + count);
 }
 
 /** Waits until `seconds` more of simulated drive time have passed. */
 export async function waitForSimulation(page: Page, seconds: number): Promise<void> {
   const start = (await renderStats(page)).simulationS;
-  await expect.poll(async () => (await renderStats(page)).simulationS, { intervals: [16, 32, 50] })
+  // Simulation time can fall behind wall time on slow frames: allow 15x, at least 5 s.
+  await expect.poll(async () => (await renderStats(page)).simulationS,
+    { intervals: [16, 32, 50], timeout: Math.max(5000, seconds * 15_000) })
     .toBeGreaterThanOrEqual(start + seconds);
 }
 
