@@ -184,8 +184,9 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
     const sprite = new Sprite(material);
     sprite.name = side < 0 ? 'NpcGlareLeft' : 'NpcGlareRight';
     sprite.scale.setScalar(GLARE_SIZE_M);
+    // Proud of the depth-writing lamp panels so the halo's bright centre never z-fights them.
     sprite.position.set(side * (bodyWidthM / 2 - HEADLAMP_INSET_M), HEADLAMP_HEIGHT_M,
-      -bodyLengthM / 2 - HEADLAMP_PROUD_M);
+      -bodyLengthM / 2 - GLARE_PROUD_M);
     sprite.visible = false;
     // Per rendering camera (mirror and overhead passes share this scene).
     sprite.onBeforeRender = (_renderer, _scene, camera) => {

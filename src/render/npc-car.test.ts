@@ -177,6 +177,18 @@ describe('npc car', () => {
     for (const sprite of sprites) expect(sprite.visible).toBe(true);
   });
 
+  it('glare sprites sit at the lamps, proud of the lamp panels', () => {
+    const car = createNpcCar(template(), 'sedan');
+    car.root.updateMatrixWorld(true);
+    for (const name of ['NpcGlareLeft', 'NpcGlareRight']) {
+      const at = car.root.getObjectByName(name)!.getWorldPosition(new Vector3());
+      expect(Math.abs(at.x)).toBeCloseTo(1.8 / 2 - 0.3, 6);
+      expect(at.y).toBeCloseTo(0.65, 6);
+      // In front of the depth-writing panels (at -4.6 / 2 - 0.01), so the halo never z-fights.
+      expect(at.z).toBeCloseTo(-4.6 / 2 - 0.05, 6);
+    }
+  });
+
   it('glare fades from facing to side-on and is gone from behind', () => {
     const fwd = new Vector3(0, 0, -1);
     expect(glareFacing(fwd, fwd)).toBe(1);
