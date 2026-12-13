@@ -307,6 +307,21 @@ describe('preview lifecycle', () => {
     p.dispose();
   });
 
+  it('dev stats hook counts rendered frames and simulated seconds', () => {
+    type Stats = { programs: number; npcBeams: number; frames: number; simulationS: number };
+    const hook = () => (window as unknown as { __parkCoreRenderStats?: () => Stats }).__parkCoreRenderStats;
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    const start = hook()!();
+    f.frame(20);
+    f.frame(520);
+    const after = hook()!();
+    expect(after.frames - start.frames).toBeGreaterThanOrEqual(2);
+    expect(after.simulationS).toBeGreaterThan(start.simulationS);
+    p.dispose();
+    expect(hook()).toBeUndefined();
+  });
+
   it('disposes the loaded visual assets exactly once when the preview closes', () => {
     const f = fixture();
     const previewOptions = options();
