@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
-import { BufferGeometry, Color, Group, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import { Box3, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
@@ -1595,6 +1595,33 @@ describe('preview actors', () => {
     for (let i = 1; i <= 360; i++) f.frame(t0 + i * 1000 / 120);
 
     expect(f.events.onActors.mock.calls).toEqual([[1], [0]]);
+    p.dispose();
+  });
+});
+
+describe('preview NPC cars', () => {
+  it('preview builds NPC cars from both models', () => {
+    const f = fixture();
+    const config = { ...options(), environmentId: 'two-way' as const,
+      worldElements: { pedestrians: false, cars: true, obstacles: false } };
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps);
+    const actors = config.sceneAssets.vehicle.parent!.getObjectByName('lesson-actors')!;
+    const lengths = actors.children
+      .filter((wrapper) => wrapper.name.startsWith('car'))
+      .map((wrapper) => {
+        wrapper.rotation.set(0, 0, 0);
+        wrapper.updateMatrixWorld(true);
+        const bounds = new Box3();
+        wrapper.traverse((node) => {
+          if (!(node instanceof Mesh) || node.name.endsWith('Lit')) return;
+          node.geometry.computeBoundingBox();
+          bounds.union(node.geometry.boundingBox!.clone().applyMatrix4(node.matrixWorld));
+        });
+        return Math.round(bounds.getSize(new Vector3()).z * 100) / 100;
+      });
+    // The stand-in vehicle's wheels add a few mm over the model lengths.
+    expect(lengths.some((length) => Math.abs(length - 4.35) < 0.03)).toBe(true);
+    expect(lengths.some((length) => Math.abs(length - 4.6) < 0.03)).toBe(true);
     p.dispose();
   });
 });

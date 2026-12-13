@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { LessonActorEntry, StageId, VehicleProfile } from '../contracts';
+import type { EnvironmentId, LessonActorEntry, StageId, VehicleProfile } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { profiles } from '../vehicle/profiles';
 import { rotate, vehicleFootprint } from '../vehicle/geometry';
 import {
-  ambientSchedules, car, pedestrian, ROADSIDE_CAR_MPS, scheduleForMode, turnBackDetour,
+  ambientSchedules, car, NPC_CAR_HALF_EXTENTS_M, NPC_MIRROR_HOUSING_PAD_M, pathDistanceBetweenX, pedestrian, ROADSIDE_CAR_MPS,
+  npcCarModels, scheduleForMode, turnBackDetour,
 } from './actor-schedules';
 import {
   activeActorCount,
@@ -13,6 +14,7 @@ import {
   createActorWorld,
   stepActors,
   BLOCKED_WAIT_S,
+  GIVE_WAY_MAX_S,
   HELD_BY_LEARNER_MAX_S,
   MAX_AMBIENT_ACTIVE,
   sensorBoxes,
@@ -21,6 +23,7 @@ import {
 } from './actors';
 import { collidersForEnvironment, collidersForScenario, prototypeSpawn } from './colliders';
 import { orientedRectangle, polygonsOverlap } from './footprint';
+import { colliderPolygon, verticalExtent } from './maps/layout-test-utils';
 
 const DT = 1 / 120;
 /** Kerb checks use the wheel footprint of a car, not its body box (bodies overhang a kerb). */
@@ -365,7 +368,7 @@ describe('actor schedules', () => {
       }
     });
 
-    it('at most 3 active at once over 240 s', () => {
+    it('at most MAX_AMBIENT_ACTIVE active at once over 240 s', () => {
       for (const environmentId of ['garage', 'roadside'] as const) {
         let state = sandboxWorld(environmentId);
         let peak = 0;
@@ -373,8 +376,8 @@ describe('actor schedules', () => {
           state = stepActors(state, prototypeLearner(), DT).state;
           peak = Math.max(peak, activeActorCount(state));
         }
-        expect(peak, environmentId).toBeLessThanOrEqual(3);
-        expect(peak, environmentId).toBeGreaterThanOrEqual(1);
+        expect(peak, environmentId).toBeLessThanOrEqual(MAX_AMBIENT_ACTIVE);
+        expect(peak, environmentId).toBeGreaterThanOrEqual(2);
       }
     });
 
@@ -425,8 +428,7 @@ describe('actor schedules', () => {
     }, 60_000);
 
     it('a blocking learner never lifts the visible ambient actors above the cap or into each other', () => {
-      expect(MAX_AMBIENT_ACTIVE).toBe(3);
-      
+      expect(MAX_AMBIENT_ACTIVE).toBe(5);
       const poses: readonly (readonly [number, number])[] = [
         [-2.2, -8], [-2.9, -8], [2.9, 0], [-2.2, 0],
       ];
@@ -506,8 +508,10 @@ describe('actor schedules', () => {
               }
             }
           }
-          // Both garage actors last appeared at 95 s and 100 s (next at 125 s and 140 s); both are done by 124 s.
-          expect(state.cursors.map((cursor) => cursor.finished), label).toEqual([true, true]);
+          // Every garage actor last appeared at 95 s or 100 s (next at 125 s or later): all are
+          // done by 124 s.
+          expect(state.cursors.map((cursor) => cursor.finished), label)
+            .toEqual(ambientSchedules.garage.map(() => true));
         }
       }
     }, 120_000);
@@ -615,8 +619,9 @@ describe('actor schedules', () => {
       type Case = { environmentId: 'garage' | 'roadside'; x: number; z: number; leaveS: number;
         speed?: number; seconds: number };
       const cases: Case[] = [
+        // A learner on the start of the left-wall walker's path (-13.9, 14.2).
         ...[15, 20, 25, 30, 32].map((leaveS) => ({
-          environmentId: 'garage' as const, x: -6, z: 12, leaveS, seconds: 80 })),
+          environmentId: 'garage' as const, x: -13.4, z: 12, leaveS, seconds: 80 })),
         { environmentId: 'roadside', x: -2.35, z: 16, leaveS: 20, seconds: 60 },
         // A learner holding car-roadside-a in its lane (creeping in place) across period boundaries.
         { environmentId: 'roadside', x: -2.35, z: 0, leaveS: 70, speed: 0.5, seconds: 80 },
@@ -675,8 +680,13 @@ describe('actor schedules', () => {
             signedSpeedMps: Math.hypot(vx, vz), gear: 'D' as const, parkingBrake: false };
           state = stepActors(state, learner, DT).state;
           const boxes = actorBoxes(state);
-          if (boxes.length === 2 && polygonsOverlap(boxPolygon(boxes[0]), boxPolygon(boxes[1]))) {
-            throw new Error(`run ${run} ${boxes[0].id}/${boxes[1].id} overlap at ${((i + 1) * DT).toFixed(2)} s`);
+          for (let a = 0; a < boxes.length; a += 1) {
+            for (let b = a + 1; b < boxes.length; b += 1) {
+              if (polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b]))) {
+                throw new Error(`run ${run} ${boxes[a].id}/${boxes[b].id} overlap`
+                  + ` at ${((i + 1) * DT).toFixed(2)} s`);
+              }
+            }
           }
         }
       }
@@ -729,5 +739,564 @@ describe('actor schedules', () => {
         });
       }
     });
+  });
+});
+
+describe('ambient walker routes', () => {
+  const environmentIds = Object.keys(ambientSchedules) as EnvironmentId[];
+  const walkersOf = (environmentId: EnvironmentId) => ambientSchedules[environmentId]
+    .filter(({ actor }) => actor.kind === 'pedestrian').map(({ actor }) => actor);
+  const carHalf = Math.max(...Object.values(NPC_CAR_HALF_EXTENTS_M).map(([x]) => x));
+  const carHalfLength = Math.max(...Object.values(NPC_CAR_HALF_EXTENTS_M).map(([, , z]) => z));
+  type Line = readonly (readonly [number, number])[];
+  /**
+   * Drivable lane centre lines beside the walkers (besides every ambient car path): a full-width
+   * car centred on one of them must not touch a stepped-aside walker. Carpark aisles are on every
+   * deck. Alley lanes (3.2 m) are too narrow for that and a walker's turning box: there walkers
+   * step towards the wall, 0.11 m short of it (checked against the ambient car's path only).
+   */
+  const LANES: Readonly<Partial<Record<EnvironmentId, readonly Line[]>>> = {
+    'two-way': [[[-29.5, 1.5], [29.5, 1.5]], [[-29.5, -1.5], [29.5, -1.5]]],
+    park: [[[-29.5, 1.25], [29.5, 1.25]], [[-29.5, -1.25], [29.5, -1.25]]],
+    carpark: [[[-5.9, -19.5], [-5.9, 19.5]], [[9.7, -19.5], [9.7, 19.5]],
+      [[-15.45, -19.5], [9.7, -19.5]], [[-15.45, 19.5], [9.7, 19.5]]],
+  };
+  /** Every straight stretch of every lane as the rectangle a full-width car sweeps along it. */
+  const laneSweeps = (environmentId: EnvironmentId) => [
+    ...(LANES[environmentId] ?? []),
+    ...ambientSchedules[environmentId].filter(({ actor }) => actor.kind === 'car')
+      .map(({ actor }) => actor.path),
+  ].flatMap((line) => line.slice(1).map((to, i) => {
+    const from = line[i]!;
+    const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    return orientedRectangle([(from[0] + to[0]) / 2, 0, (from[1] + to[1]) / 2], carHalf,
+      lengthM / 2 + carHalfLength, Math.atan2(-(to[0] - from[0]), -(to[1] - from[1])));
+  }));
+  /** Colliders a walker standing on `floorY` can hit (vertical filter, as on the carpark). */
+  const walkerBlockers = (environmentId: EnvironmentId, floorY: number, heightM: number) =>
+    collidersForEnvironment(environmentId).filter((box) => {
+      if (box.kind === 'ground' || box.kind === 'curb') return false;
+      const [low, high] = verticalExtent(box);
+      return high > floorY + 0.05 && low < floorY + heightM;
+    });
+
+  it('every ambient walker has yields and 3-5 walkers per map', () => {
+    for (const environmentId of environmentIds) {
+      const walkers = walkersOf(environmentId);
+      expect(walkers.length, environmentId).toBeGreaterThanOrEqual(3);
+      expect(walkers.length, environmentId).toBeLessThanOrEqual(5);
+      for (const walker of walkers) {
+        expect(walker.yields, walker.id).toBeDefined();
+        expect(walker.yields, walker.id).toHaveLength(walker.path.length - 1);
+      }
+      const entries = ambientSchedules[environmentId].filter(({ actor }) => actor.kind === 'pedestrian');
+      expect(new Set(entries.map(({ startS }) => startS)).size, environmentId).toBe(entries.length);
+      expect(new Set(entries.map(({ periodS }) => periodS)).size, environmentId).toBeGreaterThan(1);
+    }
+  });
+
+  it('step-aside spots and edge lines are clear', () => {
+    for (const environmentId of environmentIds) {
+      const lanes = laneSweeps(environmentId);
+      for (const walker of walkersOf(environmentId)) {
+        const floorY = walker.floorY ?? 0;
+        const blockers = walkerBlockers(environmentId, floorY, walker.halfExtentsM[1] * 2)
+          .map((box) => [box.id, colliderPolygon(box)] as const);
+        walker.yields!.forEach((rule, segment) => {
+          if (rule.kind !== 'along') return;
+          const [from, to] = [walker.path[segment]!, walker.path[segment + 1]!];
+          const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+          const [dx, dz] = [(to[0] - from[0]) / lengthM, (to[1] - from[1]) / lengthM];
+          // Left of travel is (dz, -dx).
+          const sign = rule.side === 'left' ? 1 : -1;
+          const yawRad = Math.atan2(-dx, -dz);
+          for (let d = 0; d <= lengthM + 1e-9; d += 0.25) {
+            const x: number = from[0] + dx * d + dz * sign * rule.lateralM;
+            const z: number = from[1] + dz * d - dx * sign * rule.lateralM;
+            const shifted = orientedRectangle([x, 0, z], walker.halfExtentsM[0],
+              walker.halfExtentsM[2], yawRad);
+            const label: string = `${environmentId} ${walker.id} segment ${segment}`
+              + ` at (${x.toFixed(2)}, ${z.toFixed(2)})`;
+            for (const [id, polygon] of blockers) {
+              if (polygonsOverlap(shifted, polygon)) expect.fail(`${label} hits ${id}`);
+            }
+            lanes.forEach((lane, k) => {
+              if (polygonsOverlap(shifted, lane)) expect.fail(`${label} is in lane ${k}`);
+            });
+          }
+        });
+      }
+    }
+  });
+
+  /** Point and travel yaw at distance m along a polyline (at a vertex: the segment ending there). */
+  const pointOn = (path: Line, cumulative: readonly number[], m: number) => {
+    let i = 1;
+    while (i < path.length - 1 && m > cumulative[i]!) i += 1;
+    const [[x0, z0], [x1, z1]] = [path[i - 1]!, path[i]!];
+    const spanM = cumulative[i]! - cumulative[i - 1]!;
+    const t = Math.min(1, Math.max(0, (m - cumulative[i - 1]!) / spanM));
+    return {
+      x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, yawRad: Math.atan2(-(x1 - x0), -(z1 - z0)),
+    };
+  };
+  /**
+   * The step-aside path actors.ts builds when a walker yields at distance d: out over
+   * max(2, |lateral| / tan 20 deg), STEP_ASIDE_HOLD_M offset, back over the same, then the route.
+   * Returns the polyline from the walker to the point it is back on the route.
+   */
+  const stepAsideLine = (path: Line, d: number, lateralM: number): Line => {
+    const cumulative = [0];
+    for (let i = 1; i < path.length; i += 1) {
+      cumulative.push(cumulative[i - 1]! + Math.hypot(path[i]![0] - path[i - 1]![0],
+        path[i]![1] - path[i - 1]![1]));
+    }
+    const lengthM = cumulative.at(-1)!;
+    const shifted = (m: number): readonly [number, number] => {
+      const p = pointOn(path, cumulative, m);
+      return [p.x - Math.cos(p.yawRad) * lateralM, p.z + Math.sin(p.yawRad) * lateralM];
+    };
+    const transitionM = Math.max(2, Math.abs(lateralM) / Math.tan(Math.PI / 9));
+    const outM = Math.min(d + transitionM, lengthM);
+    const holdEndM = Math.min(outM + 4, lengthM);
+    const backM = Math.min(holdEndM + transitionM, lengthM);
+    const here = pointOn(path, cumulative, d);
+    const back = pointOn(path, cumulative, backM);
+    return [[here.x, here.z], shifted(outM),
+      ...cumulative.slice(1, -1)
+        .flatMap((m) => (m > outM && m < holdEndM ? [shifted(m)] : [])),
+      shifted(holdEndM), [back.x, back.z]];
+  };
+
+  it('a walker stepping aside, turned along its real step-aside path, touches no solid', () => {
+    for (const environmentId of environmentIds) {
+      for (const walker of walkersOf(environmentId)) {
+        const floorY = walker.floorY ?? 0;
+        const blockers = walkerBlockers(environmentId, floorY, walker.halfExtentsM[1] * 2)
+          .map((box) => [box.id, colliderPolygon(box)] as const);
+        let startM = 0;
+        walker.yields!.forEach((rule, segment) => {
+          const [from, to] = [walker.path[segment]!, walker.path[segment + 1]!];
+          const segmentM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+          if (rule.kind === 'along') {
+            const lateralM = rule.side === 'left' ? rule.lateralM : -rule.lateralM;
+            for (let d = startM; d <= startM + segmentM + 1e-9; d += 0.5) {
+              const line = stepAsideLine(walker.path, d, lateralM);
+              for (let k = 1; k < line.length; k += 1) {
+                const [[x0, z0], [x1, z1]] = [line[k - 1]!, line[k]!];
+                const pieceM = Math.hypot(x1 - x0, z1 - z0);
+                if (pieceM < 1e-6) continue;
+                const yawRad = Math.atan2(-(x1 - x0), -(z1 - z0));
+                for (let t = 0; t <= pieceM + 1e-9; t += 0.1) {
+                  const [x, z] = [x0 + (x1 - x0) * t / pieceM, z0 + (z1 - z0) * t / pieceM];
+                  const box = orientedRectangle([x, 0, z], walker.halfExtentsM[0],
+                    walker.halfExtentsM[2], yawRad);
+                  for (const [id, polygon] of blockers) {
+                    const [px, , pz] = polygon[0]!;
+                    if (Math.abs(px - x) > 30 || Math.abs(pz - z) > 30) continue;
+                    if (polygonsOverlap(box, polygon)) {
+                      expect.fail(`${environmentId} ${walker.id} stepping aside at ${d.toFixed(1)} m`
+                        + ` hits ${id} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+                    }
+                  }
+                }
+              }
+            }
+          }
+          startM += segmentM;
+        });
+      }
+    }
+  }, 60_000);
+
+  const learnerAt = (x: number, y: number, z: number, yawRad: number,
+    speedMps = 0): LearnerState => ({
+    footprint: vehicleFootprint({ positionM: [x, y, z],
+      rotation: [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)] }, profiles.sedan),
+    headingRad: yawRad, signedSpeedMps: speedMps, gear: speedMps === 0 ? 'P' : 'D',
+    parkingBrake: speedMps === 0, indicator: 'off',
+  });
+  /** A learner driving past before it stops: its state until untilS. */
+  interface PassBy { readonly untilS: number; readonly at: (atS: number) => LearnerState }
+
+  // One walker alone for 90 s with a learner stopped at (x, z) (after an optional pass-by): every
+  // solid and the learner checked each step. Reports whether it walked round, stepped aside and
+  // got back on its line, or turned back (and when), where it was last, and when it was first
+  // held up by the stopped learner.
+  const holdWalker = (environmentId: EnvironmentId, walkerId: string, x: number, z: number,
+    yawRad: number, y = 0, passBy?: PassBy) => {
+    const walker = walkersOf(environmentId).find(({ id }) => id === walkerId)!;
+    const label = `${environmentId} ${walkerId} learner at (${x}, ${z})`;
+    const learner = learnerAt(x, y, z, yawRad);
+    const floorY = walker.floorY ?? 0;
+    const blockers = walkerBlockers(environmentId, floorY, walker.halfExtentsM[1] * 2);
+    // The learner itself stands clear of every solid.
+    for (const box of blockers) {
+      expect(polygonsOverlap(learner.footprint, colliderPolygon(box)), `${label} ${box.id}`)
+        .toBe(false);
+    }
+    let state = createActorWorld(
+      { kind: 'ambient', entries: [{ actor: walker, startS: 0, periodS: 1000 }] }, 'realistic');
+    let walkedRound = false;
+    let backFromStepAside = false;
+    let heldAtS: number | null = null;
+    let turnedBackAtS: number | null = null;
+    let last: readonly number[] | null = null;
+    for (let i = 0; i < 90 / DT; i += 1) {
+      const passing = passBy !== undefined && i * DT < passBy.untilS;
+      const result = stepActors(state, passing ? passBy.at(i * DT) : learner, DT);
+      state = result.state;
+      const atS = (i + 1) * DT;
+      if (result.contactId !== null) expect.fail(`${label}: contact at ${atS.toFixed(2)} s`);
+      const cursor = state.cursors[0];
+      const aside = cursor.detour?.aside;
+      if (aside?.kind === 'round') walkedRound = true;
+      if (aside?.kind === 'yield' && cursor.stepAside && cursor.distanceM > aside.backM) {
+        backFromStepAside = true;
+      }
+      if (heldAtS === null && !passing && cursor.blockedS > 0) heldAtS = atS;
+      if (turnedBackAtS === null && cursor.detour !== null && cursor.detour.aside === undefined) {
+        turnedBackAtS = atS;
+      }
+      const box = actorBoxes(state)[0];
+      if (!box) continue;
+      last = box.centerM;
+      const polygon = boxPolygon(box);
+      for (const solid of blockers) {
+        if (polygonsOverlap(polygon, colliderPolygon(solid))) {
+          expect.fail(`${label}: walker hits ${solid.id} at (${box.centerM[0].toFixed(2)},`
+            + ` ${box.centerM[2].toFixed(2)}), ${atS.toFixed(2)} s`);
+        }
+      }
+    }
+    return {
+      walker, label, state, walkedRound, backFromStepAside, heldAtS, turnedBackAtS, last: last!,
+    };
+  };
+
+  it('a stopped learner on a wall-side walker\'s line is walked round on the lane side', () => {
+    const cases = [
+      { environmentId: 'garage', walkerId: 'ped-garage-ambient', x: -13.4, z: 8, yawRad: 0 },
+      { environmentId: 'roadside', walkerId: 'ped-roadside-fence', x: 6.85, z: 0, yawRad: 0 },
+      { environmentId: 'alley', walkerId: 'ped-alley-ambient', x: -2, z: -1.45, yawRad: Math.PI / 2 },
+      { environmentId: 'two-way', walkerId: 'ped-two-way-walk-north', x: 10, z: 5.4,
+        yawRad: Math.PI / 2 },
+      { environmentId: 'carpark', walkerId: 'ped-carpark-l1', x: 11.6, z: 0, yawRad: 0, y: 2.8 },
+    ] as const;
+    for (const { environmentId, walkerId, x, z, yawRad, ...rest } of cases) {
+      const { walker, label, state, walkedRound, last } =
+        holdWalker(environmentId, walkerId, x, z, yawRad, 'y' in rest ? rest.y : 0);
+      expect(walkedRound, label).toBe(true);
+      expect(state.cursors[0].finished, label).toBe(true);
+      const end = walker.path.at(-1)!;
+      expect(Math.hypot(last[0] - end[0], last[2] - end[1]), `${label} reached its end`)
+        .toBeLessThan(0.1);
+    }
+  }, 60_000);
+
+  it('a learner stopped across an alley lane beside the bike rows is turned back from', () => {
+    // A car centred between the house wall and the parked bikes leaves no room either side: the
+    // walker waits HELD_BY_LEARNER_MAX_S, then turns back the way it came (no walk-round into the
+    // bikes or the wall) and leaves the map where it entered.
+    const cases = [
+      { walkerId: 'ped-alley-deadend', x: -12.3, z: 9, yawRad: 0 },
+      { walkerId: 'ped-alley-ambient', x: -12.3, z: 9, yawRad: Math.PI },
+      { walkerId: 'ped-alley-ambient', x: 12.3, z: -14, yawRad: 0 },
+    ] as const;
+    for (const { walkerId, x, z, yawRad } of cases) {
+      const { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last } =
+        holdWalker('alley', walkerId, x, z, yawRad);
+      expect(walkedRound, label).toBe(false);
+      expect(heldAtS, label).not.toBeNull();
+      expect(turnedBackAtS, label).not.toBeNull();
+      expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);
+      expect(turnedBackAtS! - heldAtS!, label).toBeLessThan(HELD_BY_LEARNER_MAX_S + 1);
+      expect(state.cursors[0].finished, label).toBe(true);
+      const start = walker.path[0];
+      expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its start`)
+        .toBeLessThan(0.1);
+    }
+  }, 60_000);
+
+  it('a walker back from a step-aside turns back all the way to its route start', () => {
+    // The learner first drives fast down lane A past the northbound walker (which steps to the
+    // wall and back onto its line, keeping the step-aside as its path), then stands across the
+    // lane beside the bike rows. The walker's turn-back follows its route, not just the
+    // step-aside: it leaves where it entered (the lane's dead end), not mid-map.
+    // 6 m/s south along lane A's east half from z = 20 to z = -14 (meeting the walker near
+    // z = -6.5), then the learner stands across the lane at z = 9.
+    const passBy: PassBy = {
+      untilS: (20 + 14) / 6,
+      at: (atS) => learnerAt(-11.7, 0, 20 - 6 * atS, 0, 6),
+    };
+    const { walker, label, state, walkedRound, backFromStepAside, heldAtS, turnedBackAtS, last } =
+      holdWalker('alley', 'ped-alley-deadend', -12.3, 9, 0, 0, passBy);
+    expect(backFromStepAside, `${label} stepped aside and got back on its line`).toBe(true);
+    expect(walkedRound, label).toBe(false);
+    expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);
+    expect(state.cursors[0].finished, label).toBe(true);
+    const start = walker.path[0];
+    expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its start`)
+      .toBeLessThan(0.1);
+  }, 60_000);
+
+  it('every walker segment authors its room, clear of every solid either side', () => {
+    // The walker's box turned to the walk-round's 75 degrees spans 0.31 m across its line; at the
+    // authored room either side, swept along the whole segment, it touches nothing.
+    const halfAcrossM = 0.25 * (Math.cos(75 * Math.PI / 180) + Math.sin(75 * Math.PI / 180));
+    for (const environmentId of environmentIds) {
+      for (const walker of walkersOf(environmentId)) {
+        const blockers = walkerBlockers(environmentId, walker.floorY ?? 0,
+          walker.halfExtentsM[1] * 2).map((box) => [box.id, colliderPolygon(box)] as const);
+        walker.yields!.forEach((rule, segment) => {
+          const label = `${environmentId} ${walker.id} segment ${segment}`;
+          expect(rule.roomM, label).toBeDefined();
+          const [leftM, rightM] = rule.roomM!;
+          if (rule.kind === 'along') {
+            expect(rule.lateralM, label).toBeLessThanOrEqual(rule.side === 'left' ? leftM : rightM);
+          }
+          const [x0, z0] = walker.path[segment]!, [x1, z1] = walker.path[segment + 1]!;
+          const lengthM = Math.hypot(x1 - x0, z1 - z0);
+          const dx = (x1 - x0) / lengthM, dz = (z1 - z0) / lengthM;
+          const yawRad = Math.atan2(-dx, -dz);
+          for (const [sign, roomM] of [[1, leftM], [-1, rightM]] as const) {
+            for (let t = 0; t <= lengthM + 1e-9; t += 0.1) {
+              const x = x0 + dx * t + sign * dz * roomM, z = z0 + dz * t - sign * dx * roomM;
+              const box = orientedRectangle([x, 0, z], halfAcrossM, halfAcrossM, yawRad);
+              const hit = blockers.find(([, polygon]) => polygonsOverlap(box, polygon));
+              if (hit) {
+                expect.fail(`${label}: room ${sign > 0 ? 'left' : 'right'} ${roomM} m hits`
+                  + ` ${hit[0]} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+              }
+            }
+          }
+        });
+      }
+    }
+  }, 60_000);
+
+  it('crossing segments on two-way are only at the zebra and mid-block (park: the hedge gap)', () => {
+    const allowed: Readonly<Partial<Record<EnvironmentId, readonly number[]>>> = {
+      'two-way': [20, -14], park: [6],
+    };
+    for (const environmentId of ['two-way', 'park'] as const) {
+      for (const walker of walkersOf(environmentId)) {
+        walker.yields!.forEach((rule, segment) => {
+          if (rule.kind !== 'crossing') return;
+          for (const [x] of [walker.path[segment]!, walker.path[segment + 1]!]) {
+            expect(allowed[environmentId]!.some((at) => Math.abs(x - at) <= 1),
+              `${walker.id} segment ${segment} at x = ${x}`).toBe(true);
+          }
+        });
+      }
+    }
+  });
+
+  it('two-way NPC cars meeting at the pinch never overlap and both finish', () => {
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    const entries = ambientSchedules['two-way'];
+    const lcm = entries.map(({ periodS }) => periodS).reduce((a, b) => (a * b) / gcd(a, b));
+    const carIndices = entries.flatMap(({ actor }, i) => (actor.kind === 'car' ? [i] : []));
+    expect(carIndices).toHaveLength(2);
+    const far: LearnerState = {
+      footprint: vehicleFootprint({ positionM: [0, 0, 100], rotation: [0, 0, 0, 1] }, profiles.sedan),
+      headingRad: 0, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
+    };
+    let state = createActorWorld(scheduleForMode({ kind: 'sandbox', environmentId: 'two-way' }).schedule,
+      'realistic');
+    const reachedEnd = new Set<number>();
+    for (let i = 0; i < lcm / DT; i += 1) {
+      const before = state;
+      state = stepActors(state, far, DT).state;
+      for (const index of carIndices) {
+        const cursor = state.cursors[index];
+        if (cursor.finished && !before.cursors[index].finished && cursor.detour === null
+          && cursor.distanceM >= state.paths[index].lengthM - 1e-6) reachedEnd.add(index);
+      }
+      const boxes = actorBoxes(state).filter(({ id }) => id.startsWith('car-'));
+      if (boxes.length === 2 && polygonsOverlap(boxPolygon(boxes[0]), boxPolygon(boxes[1]))) {
+        expect.fail(`cars overlap at ${((i + 1) * DT).toFixed(2)} s`);
+      }
+    }
+    expect([...reachedEnd].sort()).toEqual(carIndices);
+  }, 60_000);
+});
+
+describe('two-way pinch give-way stretch', () => {
+  const cars = ambientSchedules['two-way'].filter(({ actor }) => actor.kind === 'car')
+    .map(({ actor }) => actor);
+  const east = cars.find(({ id }) => id === 'car-two-way-east')!;
+  const west = cars.find(({ id }) => id === 'car-two-way-west')!;
+
+  it('a learner holding the +X car mid-stretch never brings the cars together', () => {
+    // The learner stops in the +X lane at x = -8, just clear of the -X car's lane (its box
+    // bottom at z = -0.67), holds the +X car inside its stretch, then drives away just as the
+    // -X car arrives (before the fix these offsets ran the two cars into each other head-on).
+    // A learner that never leaves runs out the +X car's hold (HELD_BY_LEARNER_MAX_S): it turns
+    // back, and both cars still clear the map.
+    const held: LearnerState = {
+      footprint: vehicleFootprint({ positionM: [-8, 0, 0.35],
+        rotation: [0, Math.sin(Math.PI / 4), 0, Math.cos(Math.PI / 4)] }, profiles.sedan),
+      headingRad: Math.PI / 2, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
+    };
+    const far: LearnerState = { ...held,
+      footprint: vehicleFootprint({ positionM: [0, 0, 100], rotation: [0, 0, 0, 1] },
+        profiles.sedan) };
+    for (let westStartS = 8; westStartS <= 12; westStartS += 0.5) {
+      for (const leaveS of [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, Infinity]) {
+        const label = `west at ${westStartS} s, learner leaves at ${leaveS} s`;
+        let state = createActorWorld({ kind: 'ambient', entries: [
+          { actor: east, startS: 0, periodS: 1000 },
+          { actor: west, startS: westStartS, periodS: 1000 },
+        ] }, 'realistic');
+        const stoppedS = [0, 0];
+        let eastTurnedBack = false;
+        for (let i = 0; i < 70 / DT; i += 1) {
+          const timeS = (i + 1) * DT;
+          const result = stepActors(state, timeS < leaveS ? held : far, DT);
+          state = result.state;
+          if (result.contactId !== null) expect.fail(`${label}: contact at ${timeS.toFixed(2)} s`);
+          if (state.cursors[0].detour !== null) eastTurnedBack = true;
+          state.cursors.forEach((cursor, k) => {
+            stoppedS[k] = cursor.activeSinceS !== null && !cursor.finished && cursor.speedMps < 0.05
+              ? stoppedS[k]! + DT : 0;
+            if (stoppedS[k]! > GIVE_WAY_MAX_S + HELD_BY_LEARNER_MAX_S) {
+              expect.fail(`${label}: car ${k} stopped over ${stoppedS[k]!.toFixed(1)} s`);
+            }
+          });
+          const boxes = actorBoxes(state);
+          if (boxes.length === 2 && polygonsOverlap(boxPolygon(boxes[0]), boxPolygon(boxes[1]))) {
+            expect.fail(`${label}: cars overlap at ${timeS.toFixed(2)} s`);
+          }
+        }
+        expect(actorBoxes(state), `${label}: both gone`).toHaveLength(0);
+        if (leaveS === Infinity) expect(eastTurnedBack, `${label}: +X car turned back`).toBe(true);
+      }
+    }
+  }, 120_000);
+
+  it('the -X car waits outside its stretch only while the +X car is inside the pinch', () => {
+    expect(west.giveWayM).toBeDefined();
+    const [fromM, toM] = west.giveWayM!;
+    // Every -X position whose box meets a +X box anywhere on the +X path lies in its stretch,
+    // so a -X car waiting short of it never stands in the +X car's way.
+    const eastBoxes: ReturnType<typeof orientedRectangle>[] = [];
+    for (let i = 1; i < east.path.length; i += 1) {
+      const [[x0, z0], [x1, z1]] = [east.path[i - 1], east.path[i]];
+      const lengthM = Math.hypot(x1 - x0, z1 - z0);
+      for (let d = 0; d <= lengthM; d += 0.1) {
+        const t = d / lengthM;
+        eastBoxes.push(orientedRectangle([x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t],
+          east.halfExtentsM[0], east.halfExtentsM[2], Math.atan2(-(x1 - x0), -(z1 - z0))));
+      }
+    }
+    const [[wx0, wz]] = west.path;
+    for (let d = 0; d <= Math.abs(west.path[1][0] - wx0); d += 0.1) {
+      const box = orientedRectangle([wx0 - d, 0, wz], west.halfExtentsM[0], west.halfExtentsM[2],
+        Math.PI / 2);
+      if (eastBoxes.some((other) => polygonsOverlap(box, other))) {
+        expect(d, `at x = ${(wx0 - d).toFixed(2)}`).toBeGreaterThanOrEqual(fromM);
+        expect(d, `at x = ${(wx0 - d).toFixed(2)}`).toBeLessThanOrEqual(toM);
+      }
+    }
+    expect(west.giveWayCurrentOnly).toBe(true);
+    expect(east.giveWayCurrentOnly).toBeUndefined();
+  });
+
+  it('pathDistanceBetweenX throws for an x the path never reaches', () => {
+    const path = [[0, 0], [10, 0], [20, 1]] as const;
+    expect(pathDistanceBetweenX(path, 5, 15)[0]).toBeCloseTo(5, 9);
+    expect(() => pathDistanceBetweenX(path, 5, 25)).toThrow();
+    expect(() => pathDistanceBetweenX(path, -1, 15)).toThrow();
+    expect(() => pathDistanceBetweenX(path, 15, 5)).toThrow();
+  });
+
+  it("covers every point where the +X car's yawed box meets the -X car's lane", () => {
+    const [fromM, toM] = east.giveWayM!;
+    const westLane = orientedRectangle([0, 0, west.path[0][1]], west.halfExtentsM[0], 40, -Math.PI / 2);
+    let travelled = 0;
+    for (let i = 1; i < east.path.length; i += 1) {
+      const [[x0, z0], [x1, z1]] = [east.path[i - 1], east.path[i]];
+      const lengthM = Math.hypot(x1 - x0, z1 - z0);
+      const yawRad = Math.atan2(-(x1 - x0), -(z1 - z0));
+      for (let d = 0; d <= lengthM; d += 0.05) {
+        const t = d / lengthM;
+        const box = orientedRectangle([x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t],
+          east.halfExtentsM[0], east.halfExtentsM[2], yawRad);
+        if (polygonsOverlap(box, westLane)) {
+          expect(travelled + d, `at x = ${(x0 + (x1 - x0) * t).toFixed(2)}`).toBeGreaterThanOrEqual(fromM);
+          expect(travelled + d, `at x = ${(x0 + (x1 - x0) * t).toFixed(2)}`).toBeLessThanOrEqual(toM);
+        }
+      }
+      travelled += lengthM;
+    }
+  });
+});
+
+describe('npc car models and pedestrian yield data', () => {
+  const path = [[0, 0], [0, 10]] as const;
+  const alternating = (n: number) => Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'sedan' : 'cuv'));
+
+  it("npc car boxes are the model's true size with mirrors", () => {
+    // Half width: half the mirror span plus the housings standing out beyond it.
+    expect(NPC_MIRROR_HOUSING_PAD_M).toBe(0.04);
+    expect(NPC_CAR_HALF_EXTENTS_M.sedan).toEqual([expect.closeTo(1.06, 12), 0.725, 2.3]);
+    expect(NPC_CAR_HALF_EXTENTS_M.cuv).toEqual([expect.closeTo(1.07, 12), 0.81, 2.175]);
+    expect(car('car-x', path, 5, turnBackDetour, { model: 'cuv' }).halfExtentsM)
+      .toEqual(NPC_CAR_HALF_EXTENTS_M.cuv);
+  });
+
+  it('car models alternate sedan, cuv in entry order within every schedule', () => {
+    const lists = [
+      ...Object.values(ambientSchedules).map((entries) => entries.map((e) => e.actor)),
+      ...Object.values(scenarios).map((scenario) => scenario.actors.map((e) => e.actor)),
+    ];
+    for (const actors of lists) {
+      const cars = actors.filter((actor) => actor.kind === 'car');
+      expect(cars.map((actor) => actor.model)).toEqual(alternating(cars.length));
+    }
+  });
+
+  it('pedestrian yields have one entry per path segment', () => {
+    const actors = Object.values(ambientSchedules).flatMap((entries) => entries.map((e) => e.actor));
+    const withYields = actors.filter((actor) => actor.yields !== undefined);
+    expect(withYields.length).toBeGreaterThan(0);
+    for (const actor of withYields) {
+      expect(actor.yields).toHaveLength(actor.path.length - 1);
+      for (const y of actor.yields ?? []) {
+        if (y.kind === 'along') {
+          expect(y.lateralM).toBeGreaterThanOrEqual(0.4);
+          expect(y.lateralM).toBeLessThanOrEqual(1.5);
+        }
+      }
+    }
+  });
+});
+
+describe('npcCarModels', () => {
+  const sandbox = (environmentId: EnvironmentId, cars = true) => npcCarModels(scheduleForMode({
+    kind: 'sandbox', environmentId,
+    worldElements: { pedestrians: true, cars, obstacles: true },
+  }).schedule);
+
+  it('lists each car model a free-drive map uses, once, in schedule order', () => {
+    expect(sandbox('two-way')).toEqual(['sedan', 'cuv']);
+    expect(sandbox('roadside')).toEqual(['sedan', 'cuv']);
+    expect(sandbox('garage')).toEqual(['sedan']);
+    expect(sandbox('carpark')).toEqual([]);
+  });
+
+  it('is empty with cars switched off', () => {
+    expect(sandbox('two-way', false)).toEqual([]);
+  });
+
+  it('lists the models of a lesson\'s car actors, and none for walkers only', () => {
+    for (const scenario of Object.values(scenarios)) {
+      const expected = [...new Set(scenario.actors
+        .filter(({ actor }) => actor.kind === 'car').map(({ actor }) => actor.model ?? 'sedan'))];
+      expect(npcCarModels(scheduleForMode({ kind: 'lesson', scenario }).schedule)).toEqual(expected);
+    }
+    expect(npcCarModels(scheduleForMode({ kind: 'lesson', scenario: scenarios[3] }).schedule))
+      .toEqual(['sedan']);
   });
 });

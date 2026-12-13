@@ -176,6 +176,19 @@ export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-rig
 export type ActorDetour = { readonly kind: 'turn-back' }
   | { readonly kind: 'offset'; readonly lateralM: number };
 
+/**
+ * How an ambient walker yields on one path segment. `roomM`: the furthest the walker may move off
+ * the segment's line to its left and right (left of travel) and stay clear of every solid; a
+ * walk-round round a stopped learner never goes further, and turns back when neither side has
+ * room. Absent: the step-aside side has `lateralM`, other sides are unbounded.
+ */
+export type PedestrianYield =
+  | {
+    readonly kind: 'along'; readonly side: 'left' | 'right'; readonly lateralM: number;
+    readonly roomM?: readonly [left: number, right: number];
+  }
+  | { readonly kind: 'crossing'; readonly roomM?: readonly [left: number, right: number] };
+
 export interface ActorDefinition {
   readonly id: string;
   readonly kind: ActorKind;
@@ -187,6 +200,23 @@ export interface ActorDefinition {
   readonly detour: ActorDetour;
   /** Floor height the actor walks or drives on; absent = ground level (0). */
   readonly floorY?: number;
+  /** Cars only: the vehicle model this NPC is drawn and boxed as. */
+  readonly model?: VehicleId;
+  /**
+   * Cars only: a narrow stretch of this actor's own path, as distances [fromM, toM] along it.
+   * Before it has reached fromM the actor stops short of the stretch while another car is in it
+   * or will be by the time this actor crosses; once inside it never stops for this rule.
+   * Of two cars sharing a pinch, one gives way in full; the other carries `giveWayCurrentOnly`.
+   */
+  readonly giveWayM?: readonly [fromM: number, toM: number];
+  /**
+   * Cars with `giveWayM` only: stop short of the stretch only while another car's current box is
+   * in it (never for a car about to enter). The other car of the pinch, which gives way in full,
+   * never waits once inside, so the two cannot wait for each other.
+   */
+  readonly giveWayCurrentOnly?: boolean;
+  /** Ambient pedestrians: how each path segment yields, one entry per segment. */
+  readonly yields?: readonly PedestrianYield[];
 }
 
 export interface LessonActorEntry {

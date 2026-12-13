@@ -13,7 +13,8 @@ import type {
 import {
   createPreview, PreviewStartError, type Preview, type PreviewSessionMode,
 } from './render/preview';
-import { AssetLoadError, loadSceneAssets } from './world/assets';
+import { AssetLoadError, loadSceneAssets, type AssetFailureCategory } from './world/assets';
+import { npcCarModels, scheduleForMode } from './world/actor-schedules';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
 import { LESSON_CONDITIONS } from './world/weather/conditions';
@@ -594,11 +595,16 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       reason !== 'webgl-unsupported');
     }
   }
+  /** An NPC car model failing never blames the learner's chosen car. */
+  const ASSET_FAILURE_KEY: Readonly<Record<AssetFailureCategory, MessageKey>> = {
+    vehicle: 'vehicleAssetFailed', environment: 'environmentAssetFailed',
+    'npc-vehicle': 'npcVehicleAssetFailed',
+  };
   function failAssetLoad(error: unknown, token: number, signal: AbortSignal) {
     if (disposed || token !== generation || signal.aborted) return;
     if (assetLoadController?.signal === signal) assetLoadController = null;
     const messageKey: MessageKey = error instanceof AssetLoadError
-      ? error.resource === 'vehicle' ? 'vehicleAssetFailed' : 'environmentAssetFailed'
+      ? ASSET_FAILURE_KEY[error.resource]
       : 'assetLoadFailed';
     showError(messageKey, true);
   }
@@ -627,10 +633,14 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       view = { ...view, assetLoadProgress: progress };
       drawScreen();
     };
+    // The other car model loads only when this session's NPC cars use it.
+    const npcModels = npcCarModels(scheduleForMode(scenario
+      ? { kind: 'lesson', scenario }
+      : { kind: 'sandbox', environmentId, worldElements: context.selectedWorldElements }).schedule);
     let loading: Promise<SceneAssets>;
     try {
       loading = deps.loadSceneAssets(
-        environmentId, vehicleId, controller.signal, onProgress,
+        environmentId, vehicleId, controller.signal, onProgress, { npcModels },
       );
     } catch (error) {
       failAssetLoad(error, token, controller.signal);

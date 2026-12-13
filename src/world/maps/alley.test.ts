@@ -163,8 +163,25 @@ describe('alley ambient actors', () => {
   const actorPolygon = (centre: GroundPoint, half: readonly [number, number, number], yawRad: number) =>
     orientedRectangle([centre[0], 0, centre[1]], half[0], half[2], yawRad);
 
-  it('has one pedestrian on the route and one slow car on the cross lane, each period >= 30 s', () => {
-    expect(entries.map(({ actor }) => actor.kind).sort()).toEqual(['car', 'pedestrian']);
+  it('has 3-5 walkers beside the walls and one slow car on the cross lane, periods >= 30 s', () => {
+    const kinds = entries.map(({ actor }) => actor.kind);
+    expect(kinds.filter((kind) => kind === 'car')).toHaveLength(1);
+    expect(kinds.filter((kind) => kind === 'pedestrian').length).toBeGreaterThanOrEqual(3);
+    expect(kinds.filter((kind) => kind === 'pedestrian').length).toBeLessThanOrEqual(5);
+    // Beside a wall, never on a lane's centre line (lanes A and C at x = +/-12, the cross lane at
+    // z = -2): every walker point is at least 0.6 m off the centre of the lane it is in (in a
+    // junction, off at least one of the two).
+    for (const { actor } of entries.filter(({ actor }) => actor.kind === 'pedestrian')) {
+      for (const [x, z] of actor.path) {
+        const inSideLane = Math.abs(x) >= 10.4 && Math.abs(x) <= 13.6;
+        const inCrossLane = z >= -3.6 && z <= -0.4;
+        const offSide = Math.abs(Math.abs(x) - 12), offCross = Math.abs(z + 2);
+        const offCentre = inSideLane && inCrossLane ? Math.max(offSide, offCross)
+          : inSideLane ? offSide : offCross;
+        expect(inSideLane || inCrossLane, `${actor.id} at (${x}, ${z}) in a lane`).toBe(true);
+        expect(offCentre, `${actor.id} at (${x}, ${z})`).toBeGreaterThanOrEqual(0.6);
+      }
+    }
     for (const { actor, periodS } of entries) {
       expect(periodS, actor.id).toBeGreaterThanOrEqual(30);
       expect(actor.detour, actor.id).toEqual({ kind: 'turn-back' });

@@ -23,7 +23,8 @@ import {
 } from '../runtime-types';
 
 type AssetResource = 'vehicle' | 'environment';
-export type AssetFailureCategory = AssetResource;
+/** 'npc-vehicle': the other car model, loaded for NPC cars only (never the learner's car). */
+export type AssetFailureCategory = AssetResource | 'npc-vehicle';
 type AssetFailureReason = 'aborted' | 'network' | 'invalid-glb' | 'invalid-contract';
 
 interface GlbDocument {
@@ -48,7 +49,7 @@ interface GlbDocument {
 
 export class AssetLoadError extends Error {
   constructor(
-    readonly resource: AssetResource,
+    readonly resource: AssetFailureCategory,
     readonly reason: AssetFailureReason,
     options?: ErrorOptions,
   ) {
@@ -529,25 +530,53 @@ async function loadAsset(
   }
 }
 
+export interface SceneAssetOptions {
+  /** Car models the session's NPC cars use; the other GLB loads only when this needs it. */
+  readonly npcModels?: readonly VehicleId[];
+}
+
+/** The NPC template for the model that is not the learner's, reported as 'npc-vehicle'. */
+async function loadNpcVehicle(
+  id: VehicleId,
+  signal: AbortSignal,
+  onProgress?: (progress: AssetLoadProgress) => void,
+): Promise<Group> {
+  try {
+    return await loadAsset('vehicle', id, signal,
+      onProgress && ((progress) => onProgress({ ...progress, resource: 'npc-vehicle' })));
+  } catch (error) {
+    if (error instanceof AssetLoadError) {
+      throw new AssetLoadError('npc-vehicle', error.reason, { cause: error.cause ?? error });
+    }
+    throw error;
+  }
+}
+
 export async function loadSceneAssets(
   environment: EnvironmentId,
   vehicle: VehicleId,
   signal: AbortSignal,
   onProgress?: (progress: AssetLoadProgress) => void,
+  options: SceneAssetOptions = {},
 ): Promise<SceneAssets> {
   let vehicleRoot: Group | null = null;
   let environmentRoot: Group | null = null;
+  let otherVehicleRoot: Group | null = null;
+  const otherVehicle: VehicleId = vehicle === 'sedan' ? 'cuv' : 'sedan';
+  const needsOther = options.npcModels?.includes(otherVehicle) ?? false;
   try {
     vehicleRoot = await loadAsset('vehicle', vehicle, signal, onProgress);
     environmentRoot = await loadAsset('environment', environment, signal, onProgress);
+    if (needsOther) otherVehicleRoot = await loadNpcVehicle(otherVehicle, signal, onProgress);
   } catch (error) {
     if (vehicleRoot) disposeTree(vehicleRoot);
     if (environmentRoot) disposeTree(environmentRoot);
+    if (otherVehicleRoot) disposeTree(otherVehicleRoot);
     throw error;
   }
 
-  if (!vehicleRoot || !environmentRoot) {
-    throw new Error('Scene asset loader completed without both selected resources');
+  if (!vehicleRoot || !environmentRoot || (needsOther && !otherVehicleRoot)) {
+    throw new Error('Scene asset loader completed without every selected resource');
   }
   const eye = requiredObject(vehicleRoot, 'DriverEye', 'vehicle');
   vehicleRoot.updateMatrixWorld(true);
@@ -573,10 +602,14 @@ export async function loadSceneAssets(
     requiredObject(vehicleRoot, 'WheelRL', 'vehicle'),
     requiredObject(vehicleRoot, 'WheelRR', 'vehicle'),
   ] as const;
+  // Without the other model (not needed), both entries point at the learner's root.
+  const npcRoot = (id: VehicleId): Group => id === vehicle ? vehicleRoot! : otherVehicleRoot ?? vehicleRoot!;
+  const npcVehicles: Readonly<Record<VehicleId, Group>> = { sedan: npcRoot('sedan'), cuv: npcRoot('cuv') };
   let disposed = false;
   return {
     environment: environmentRoot,
     vehicle: vehicleRoot,
+    npcVehicles,
     wheelNodes,
     anchors,
     dispose() {
@@ -584,6 +617,7 @@ export async function loadSceneAssets(
       disposed = true;
       disposeTree(environmentRoot);
       disposeTree(vehicleRoot);
+      if (otherVehicleRoot) disposeTree(otherVehicleRoot);
     },
   };
 }
