@@ -46,6 +46,12 @@ describe('test report summary', () => {
     expect(text).toContain('Total: 3 tests, 62 s wall');
   });
 
+  it('summaryMarkdown escapes backslashes and pipes in cells', () => {
+    const r = report(1);
+    r.suites[0].specs[0].title = String.raw`a | b \| c`;
+    expect(summaryMarkdown(r)).toContain(String.raw`| a \| b \\\| c |`);
+  });
+
   it('CLI tolerates a missing report', () => {
     const result = spawnSync(process.execPath,
       [join(root, 'tools/test-report-summary.mjs'), join(root, 'does-not-exist.json')], { encoding: 'utf8' });

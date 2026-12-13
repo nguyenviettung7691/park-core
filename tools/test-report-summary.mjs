@@ -23,7 +23,8 @@ export function slowestTests(report, limit = 10) {
 export function summaryMarkdown(report, limit = 10) {
   const stats = report.stats ?? {};
   const total = (stats.expected ?? 0) + (stats.unexpected ?? 0) + (stats.skipped ?? 0) + (stats.flaky ?? 0);
-  const cell = (text) => String(text).replace(/\|/g, '\\|');
+  // Escape backslashes and pipes in one pass, so a title can never break out of its table cell.
+  const cell = (text) => String(text).replace(/[\\|]/g, (char) => `\\${char}`);
   return [
     '### Slowest browser tests',
     '',
