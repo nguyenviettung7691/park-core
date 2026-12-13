@@ -145,6 +145,7 @@ function fixture() {
   let scissorTest = false;
   const renderer = {
     render: vi.fn<PreviewRenderer['render']>(),
+    compile: vi.fn(),
     setSize: vi.fn(),
     dispose: vi.fn(),
     forceContextLoss: vi.fn(),
@@ -287,6 +288,15 @@ describe('preview lifecycle', () => {
 
     expect(f.deps.createContext).toHaveBeenCalledWith(f.canvas, false);
     expect(f.deps.createRenderer).toHaveBeenCalledWith(f.canvas, false);
+    p.dispose();
+  });
+
+  it('drive start pre-compiles light variants before the first frame', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events, options(), f.deps);
+    expect(f.renderer.compile.mock.calls.length).toBeGreaterThanOrEqual(1);
+    const firstRender = f.renderer.render.mock.invocationCallOrder[0] ?? Infinity;
+    expect(f.renderer.compile.mock.invocationCallOrder[0]).toBeLessThan(firstRender);
     p.dispose();
   });
 

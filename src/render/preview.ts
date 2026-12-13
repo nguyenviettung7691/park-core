@@ -53,6 +53,7 @@ import {
 import { deriveVehicleAssetContract, type MirrorId } from '../vehicle/asset-contract';
 import type { RendererPort } from '../views/auxiliary';
 import { createActorsScene } from './actors-scene';
+import { prewarmLightVariants } from './light-variants';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { createWeatherScene, rainCountFor } from './weather-scene';
 import { gripMultiplier, rainStrength, type Conditions } from '../world/weather/conditions';
@@ -66,7 +67,7 @@ import { createPropsScene } from './props-scene';
 import { getOverheadInset } from '../views/layout';
 
 export type PreviewRenderer = RendererPort &
-  Pick<WebGLRenderer, 'setSize' | 'dispose' | 'forceContextLoss'>;
+  Pick<WebGLRenderer, 'setSize' | 'dispose' | 'forceContextLoss' | 'compile'>;
 export interface PreviewContext {
   getExtension(name: 'WEBGL_lose_context'): WEBGL_lose_context | null;
 }
@@ -392,6 +393,10 @@ export function createPreview(
       { beforeView: (camera) => weather.beforeView(camera) },
     );
     cleanups.push(() => views.dispose());
+    // Compile every visible-light-count shader variant now, before the first frame, so NPC beams
+    // and the learner's headlight switch never compile a program mid-drive.
+    prewarmLightVariants(() => renderer.compile(sceneContent.scene, views.mainCamera()),
+      weather.headlights, actorsScene.beams);
     let currentSettings = prototype.settings;
     const seatRange = deriveVehicleAssetContract(profile).seatRangeM;
     const anchors = prototype.sceneAssets.anchors;
