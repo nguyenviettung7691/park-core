@@ -91,8 +91,8 @@ function glyphParts(part, letter, color, { center, width, height, stroke, depth,
 // Seats and wheel follow the driver eye; the dashboard, console and pedal depths are fixed
 // cabin coordinates (pedal X follows the eye). The windshield, wheel wells and roof come
 // from the exterior. Named controls (SteeringWheelPivot,
-// SpeedometerNeedle, *Lamp, *Pedal, ParkingBrakeLever, and with data.shifter ShifterPivot and
-// GearLampP/R/N/D) are driven by asset-scene.ts.
+// SpeedometerNeedle, *Lamp, *Pedal, ParkingBrakeLever, with data.shifter ShifterPivot and
+// GearLampP/R/N/D, and with data.telltales HeadlightLamp and WiperLamp) are driven by asset-scene.ts.
 function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, part }, layout) {
   const cuv = layout.variant === 'cuv';
   const [dy, dz] = layout.offset;
@@ -169,6 +169,43 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   const gearGlyph = (gear, color, z) => mergeGeometry(glyphParts(part, gear, color, {
     center: [gearAt[0], gearAt[1], z], width: 0.016, height: 0.024, stroke: 0.0035, depth: 0.002, plane: 'face' }));
   const gearLit = [1, 0.72, 0.22];
+  // With data.telltales (issue #64, candidate; TELLTALES_DEFAULT in tools/generate-assets.mjs): a
+  // low-beam telltale (a "D" lamp, flat face left, with three horizontal rays) and a wiper
+  // telltale (a windscreen arc on a base with a blade line from the base), each about 2 x 1.5 cm
+  // with 2.5 mm strokes. Sedan: in the arrows' row, between each arrow and the dial (headlight
+  // left, wiper right). CUV (second dial, arrows outboard, P lamp between the dials): side by side
+  // below the left arrow, mirroring the gear readout's place. Both stay above the wheel rim from
+  // the neutral eye.
+  const telltaleAt = cuv
+    ? { headlight: [cluster[0] - 0.166, cluster[1] - 0.022], wiper: [cluster[0] - 0.134, cluster[1] - 0.022] }
+    : { headlight: [cluster[0] - 0.071, cluster[1] + 0.025], wiper: [cluster[0] + 0.071, cluster[1] + 0.025] };
+  const stroke = 0.0025;
+  // Box segments along an arc (centre, radius, angles in degrees, counter-clockwise from +X).
+  const arcParts = ([cx, cy], radius, from, to, segments, color, z) => {
+    const step = (to - from) / segments * Math.PI / 180;
+    return Array.from({ length: segments }, (_, i) => {
+      const angle = from * Math.PI / 180 + (i + 0.5) * step;
+      return part([2 * radius * Math.sin(step / 2) + 0.0008, stroke, 0.002],
+        [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle), z], color, [0, 0, angle + Math.PI / 2]);
+    });
+  };
+  const headlightGlyph = (color, z) => {
+    const [x, y] = telltaleAt.headlight, face = x + 0.0015, r = 0.0075;
+    return mergeGeometry([part([stroke, 2 * r + stroke, 0.002], [face, y, z], color),
+      ...arcParts([face, y], r, -90, 90, 5, color, z),
+      ...[-0.0055, 0, 0.0055].map((dy) => part([0.008, stroke * 0.8, 0.002], [face - 0.008, y + dy, z], color))]);
+  };
+  const wiperGlyph = (color, z) => {
+    const [x, y] = telltaleAt.wiper, base = y - 0.0065, r = 0.012, legTop = base + r * Math.sin(25 * Math.PI / 180);
+    const legX = r * Math.cos(25 * Math.PI / 180), blade = 65 * Math.PI / 180, length = 0.0105;
+    return mergeGeometry([...arcParts([x, base], r, 25, 155, 6, color, z),
+      ...[-1, 1].map((side) => part([stroke, legTop - base + stroke / 2, 0.002],
+        [x + side * legX, (base + legTop) / 2, z], color)),
+      part([2 * legX + stroke, stroke, 0.002], [x, base, z], color),
+      part([length, stroke * 0.8, 0.002], [x + Math.cos(blade) * length / 2, base + Math.sin(blade) * length / 2, z],
+        color, [0, 0, blade])]);
+  };
+  const headlightLit = [0.3, 1, 0.42], wiperLit = [0.85, 0.9, 1];
   const dashParts = [facesGeometry(dashFaces),
     part([0.44, 0.05, 0.13], [eyeX, 0.955, -1.445], dashDark),
     part([0.38, 0.11, 0.01], cluster, face),
@@ -179,6 +216,7 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
         [0.95, 0.4, 0.18], [0, 0, -0.8]),
       part([0.01, 0.01, 0.003], [cluster[0] + dialDx, dial[1], dial[2] + 0.002], face)]
       : [part([0.03, 0.016, 0.002], [cluster[0] + 0.115, cluster[1] - 0.022, dimZ], [0.1, 0.16, 0.24])]),
+    ...(data.telltales ? [headlightGlyph([0.1, 0.22, 0.12], dimZ), wiperGlyph([0.17, 0.18, 0.22], dimZ)] : []),
     part([0.28, 0.32, 0.06], [0, 0.69, -1.385], dashDark),
     part([0.18, 0.05, 0.008], [0, 0.765, -1.352], light),
     ...[-0.05, 0, 0.05].map((x) => part([0.03, 0.018, 0.01], [x, 0.71, -1.352], panel)),
@@ -198,6 +236,10 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   addMesh('IndicatorLeftLamp', cockpit, arrow(-1, [0.3, 1, 0.42], litZ), [0.3, 1, 0.42]);
   addMesh('IndicatorRightLamp', cockpit, arrow(1, [0.3, 1, 0.42], litZ), [0.3, 1, 0.42]);
   addMesh('ParkingBrakeLamp', cockpit, parkLamp([1, 0.22, 0.16], litZ), [1, 0.22, 0.16]);
+  if (data.telltales) {
+    addMesh('HeadlightLamp', cockpit, headlightGlyph(headlightLit, litZ), headlightLit);
+    addMesh('WiperLamp', cockpit, wiperGlyph(wiperLit, litZ), wiperLit);
+  }
   if (data.shifter) {
     for (const gear of GATE_GEARS) addMesh(`GearLamp${gear}`, cockpit, gearGlyph(gear, gearLit, litZ), gearLit);
   }

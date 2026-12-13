@@ -48,12 +48,21 @@ export const PEDESTRIAN_TEMPLATE_DEFAULT = true;
  */
 export const SHIFTER_DEFAULT = true;
 
-function authoringProfile(id, { lamps, driverSeat, shifter }) {
+/**
+ * Headlight and wiper cluster telltales (issue #64: `HeadlightLamp` and `WiperLamp` on the cluster
+ * face, with dim prints in `Dashboard`, on both vehicles) are a candidate awaiting developer visual
+ * approval, so default generation leaves them out and reproduces the public GLBs. Candidates are
+ * generated with `--telltales` (or `{ telltales: true }`); promotion after approval flips this
+ * default to true, retires the flag and regenerates public/ (see docs/asset-pipeline.md).
+ */
+export const TELLTALES_DEFAULT = false;
+
+function authoringProfile(id, { lamps, driverSeat, shifter, telltales }) {
   const profile = profiles[id];
   return { ...profile, clearanceM: profile.groundClearanceM,
     comHeightM: profile.centerOfMassHeightM,
     contract: deriveVehicleAssetContract(profile), mirrorHousing: MIRROR_HOUSING, lamps, driverSeat,
-    shifter };
+    shifter, telltales };
 }
 
 /**
@@ -211,26 +220,29 @@ function createGltf(assetId, dimensionsM, origin, options) {
 
 /**
  * @param {'sedan' | 'cuv' | 'roadside' | 'garage' | 'alley' | 'two-way' | 'park' | 'carpark'} assetId
- * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options]
+ * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean,
+ *   telltales?: boolean }} [options]
  *   lamps: author the exterior lit-lamp nodes; driverSeat: author the movable DriverSeat node;
- *   shifter: author the gated-shifter cockpit parts (vehicles only); pedestrians: add the hidden
+ *   shifter: author the gated-shifter cockpit parts (vehicles only); telltales: author the
+ *   `HeadlightLamp`/`WiperLamp` cluster telltales (vehicles only); pedestrians: add the hidden
  *   `PedestrianTemplate` (environments only)
  * @returns {Uint8Array}
  */
 export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat = DRIVER_SEAT_DEFAULT,
-  pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT } = {}) {
+  pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT, telltales = TELLTALES_DEFAULT } = {}) {
   if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
     : environmentDimensions[assetId];
   return createGltf(assetId, dimensionsM,
     vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
-    { lamps, driverSeat, pedestrians, shifter });
+    { lamps, driverSeat, pedestrians, shifter, telltales });
 }
 
 /** @param {string} outputRoot
  * @param {readonly string[]} assetIds
- * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean }} [options] */
+ * @param {{ lamps?: boolean, driverSeat?: boolean, pedestrians?: boolean, shifter?: boolean,
+ *   telltales?: boolean }} [options] */
 export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
   for (const assetId of assetIds) {
     if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
@@ -249,7 +261,8 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' } },
+    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' },
+      telltales: { type: 'boolean' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -264,5 +277,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (values.vehicle && values.environment) throw new Error('Use --vehicle or --environment, not both');
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
   const selected = values.vehicle ?? values.environment;
-  writeAssets(outputRoot, selected ? [selected] : allAssetIds);
+  if (values.telltales && !values.vehicle) throw new Error('--telltales needs --vehicle and --out (a candidate)');
+  if (values.telltales && resolve(outputRoot) === projectRoot) {
+    throw new Error('--telltales writes a candidate: use --out <directory> outside the repository');
+  }
+  writeAssets(outputRoot, selected ? [selected] : allAssetIds,
+    values.telltales === undefined ? {} : { telltales: values.telltales });
 }
