@@ -16,6 +16,10 @@ describe('lamp buttons', () => {
     const r3 = stepLampPress(s, true, 2, true); expect(r3.action).toBeNull(); s = r3.state;
     expect(stepLampPress(s, false, 2.1, true).action).toBeNull();
   });
+  it('a hold first seen on release past 0.5 s toggles the wipers', () => {
+    const s = stepLampPress(LAMP_PRESS_IDLE, true, 0, true).state;
+    expect(stepLampPress(s, false, 0.8, true).action).toBe('toggle-wipers');
+  });
   it('without hold-for-wipers a press toggles the headlights immediately', () => {
     const r = stepLampPress(LAMP_PRESS_IDLE, true, 0, false);
     expect(r.action).toBe('toggle-headlights');

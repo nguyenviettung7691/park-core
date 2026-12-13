@@ -859,6 +859,17 @@ describe('gamepad source', () => {
       expect(controller.poll().actions).toEqual([{ type: 'toggle-headlights' }]);
     });
 
+    it('fallback L3 is ignored when recenter claims it', () => {
+      const { headlightsButton: _h, ...rest } = xbox;
+      const cal: ControllerCalibration = { ...rest, recenterButton: 10 };
+      const { controller, world, at } = lampSetup(cal, l3(false));
+      controller.poll();
+      world.pads = [l3(true)]; at(1000);
+      expect(controller.poll().actions).toEqual([]);
+      world.pads = [l3(false)]; at(1100);
+      expect(controller.poll().actions).toEqual([]);
+    });
+
     it('calibrated wipersButton toggles wipers on press', () => {
       const cal: ControllerCalibration = { ...wheel, headlightsButton: 7, wipersButton: 8 };
       const pad = (pressed: number[]) => {

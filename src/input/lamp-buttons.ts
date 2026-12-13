@@ -51,8 +51,12 @@ export function stepLampPress(
     return { state: pressed ? state : LAMP_PRESS_IDLE, action: null };
   }
   if (!pressed) {
-    const tap = holdForWipers && state.downS !== null && !state.fired;
-    return { state: LAMP_PRESS_IDLE, action: tap ? 'toggle-headlights' : null };
+    if (!holdForWipers || state.downS === null || state.fired) {
+      return { state: LAMP_PRESS_IDLE, action: null };
+    }
+    // A slow poll may first see a long hold on release; it still counts as a hold.
+    const held = nowS - state.downS >= LAMP_HOLD_S;
+    return { state: LAMP_PRESS_IDLE, action: held ? 'toggle-wipers' : 'toggle-headlights' };
   }
   if (state.downS === null) {
     return {
