@@ -408,7 +408,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
 });
 
 test('unlocks audio on start, pauses silently, and requires explicit pointer-lock resume', async ({ page }) => {
-  test.setTimeout(4 * 60_000); // hang guard: the creep below is simulated-time bound
+  test.setTimeout(6 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -446,7 +446,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
 });
 
 test('keeps front and rear distance labels visible while warnings are muted', async ({ page }) => {
-  test.setTimeout(4 * 60_000); // hang guard: the creep below is simulated-time bound
+  test.setTimeout(6 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);

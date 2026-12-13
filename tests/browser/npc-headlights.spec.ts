@@ -5,8 +5,8 @@ import { renderStats, untilSimulated, waitForFrames, waitForSimulation } from '.
 test.use({ viewport: { width: 1280, height: 720 } });
 
 test('night two-way drive: NPC beams and the L switch compile no new programs', async ({ page }) => {
-  // Mostly a hang guard: on software GL the 25 simulated seconds below take about a minute.
-  test.setTimeout(4 * 60_000);
+  // A hang guard: on CI's software GL the 25 simulated seconds below take about 1.5 minutes.
+  test.setTimeout(6 * 60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
