@@ -5,7 +5,7 @@ import { createControllerIllustration, type CalibrationPart } from './controller
 
 const PARTS: CalibrationPart[] = [
   'steering', 'throttle', 'brake', 'reverse', 'drive', 'look', 'look-stick',
-  'signal-left', 'signal-right', 'recenter', 'pause', 'mirror',
+  'signal-left', 'signal-right', 'recenter', 'pause', 'mirror', 'headlights', 'wipers',
 ];
 const NEW_PARTS: CalibrationPart[] = ['signal-left', 'signal-right', 'recenter', 'pause', 'mirror'];
 const KINDS = ['wheel', 'gamepad'] as const;
@@ -149,7 +149,7 @@ describe('controller illustrations', () => {
     expect(labels(pad).sort()).toEqual([
       vi.guideSteer, vi.illusThrottleTrigger, vi.illusBrakeTrigger,
       vi.guideShifter, vi.guideHandbrake, vi.guideLook,
-      vi.guideSignals, vi.guidePauseMirror, vi.guideRecenter, vi.guideLookFace,
+      vi.guideSignals, vi.guidePauseMirror, vi.guideRecenter, vi.guideLookFace, vi.guideLamps,
     ].sort());
     const wheel = createControllerIllustration('wheel', 'steering', { labels: true, idle: true });
     expect(labels(wheel).sort()).toEqual([
@@ -167,6 +167,22 @@ describe('controller illustrations', () => {
     for (const text of [vi.guideSignals, vi.guidePauseMirror, vi.guideRecenter]) expect(pad).toContain(text);
     expect(labels(createControllerIllustration('wheel', 'steering', { labels: true, idle: true })))
       .toContain(vi.guideWheelExtras);
+  });
+
+  it('guide mode shows the L3 lamps callout', () => {
+    const pad = labels(createControllerIllustration('gamepad', 'steering', { labels: true, idle: true }));
+    expect(pad).toContain(vi.guideLamps);
+    expect(vi.guideLamps).toBe('L3: đèn pha · giữ L3: gạt mưa');
+  });
+
+  it('highlighting headlights or wipers sets data-active', () => {
+    for (const kind of KINDS) {
+      for (const part of ['headlights', 'wipers'] as const) {
+        const svg = createControllerIllustration(kind, part);
+        expect(svg.getAttribute('data-highlighted-part')).toBe(part);
+        expect(svg.querySelector(`[data-part="${part}"][data-active="true"]`)).not.toBeNull();
+      }
+    }
   });
 
   it('labels off by default', () => {

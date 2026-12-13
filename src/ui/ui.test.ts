@@ -604,7 +604,8 @@ it('words the weather hint for the input source in use', () => {
   hud.updateWeatherHint('headlightsHint');
   expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
   hud.updateWeatherHint('wipersHint');
-  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng (View)');
+  expect(hint.textContent).toBe(messages.wipersHintGamepad);
+  expect(hint.textContent).toBe('Trời mưa: giữ L3 để bật gạt mưa');
   // Switching source rewords the hint already showing.
   hud.update(null, 'keyboard');
   expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (K)');
@@ -1654,9 +1655,10 @@ function calibrationStep(element: HTMLElement) {
 }
 
 const OPTIONAL_STEP_IDS = ['signal-left', 'signal-right', 'look-left', 'look-right', 'look-back',
-  'recenter', 'pause', 'mirror'] as const;
+  'recenter', 'pause', 'mirror', 'headlights', 'wipers'] as const;
 const OPTIONAL_KEYS = ['indicatorLeftButton', 'indicatorRightButton', 'lookLeftButton',
-  'lookRightButton', 'lookBackButton', 'recenterButton', 'pauseButton', 'mirrorButton'] as const;
+  'lookRightButton', 'lookBackButton', 'recenterButton', 'pauseButton', 'mirrorButton', 'headlightsButton',
+  'wipersButton'] as const;
 
 function saveButton(element: HTMLElement) {
   return [...element.querySelectorAll('button')]
@@ -1717,6 +1719,12 @@ it('captures optional buttons and the look stick, rejecting controls already in 
   skip.click();
   expect(calibrationStep(element)).toBe('mirror');
   expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.mirrorStep);
+  skip.click();
+  expect(calibrationStep(element)).toBe('headlights');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.headlightsStep);
+  skip.click();
+  expect(calibrationStep(element)).toBe('wipers');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.wipersStep);
   skip.click();
   expect(calibrationStep(element)).toBe('look-stick');
   expect(element.querySelector('[data-calibration-step]')?.textContent)
@@ -1847,7 +1855,7 @@ it('maps each optional step to its illustration part', () => {
   const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn());
   captureManualRequired(element, pad);
   const parts = ['signal-left', 'signal-right', 'look', 'look', 'look', 'recenter', 'pause', 'mirror',
-    'look-stick'];
+    'headlights', 'wipers', 'look-stick'];
   const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
   for (const [index, step] of [...OPTIONAL_STEP_IDS, 'look-stick'].entries()) {
     expect(calibrationStep(element)).toBe(step);
@@ -1932,17 +1940,82 @@ it('profile optional steps name the default and Skip keeps it', () => {
   expect(instruction()).toBe(`${messages.checkSignalLeft}: ${messages.defaultButtonStep.replaceAll('{button}', 'LB')}`);
   expect(instruction()).toContain(messages.checkSignalLeft);
   const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-  const names = ['LB', 'RB', 'X', 'B', 'Y', 'R3', 'View (Back)', 'Menu (Start)'];
-  for (const [index, step] of OPTIONAL_STEP_IDS.entries()) {
+  const names = ['LB', 'RB', 'X', 'B', 'Y', 'R3', 'View (Back)', 'Menu (Start)', 'L3'];
+  for (const [index, step] of OPTIONAL_STEP_IDS.slice(0, names.length).entries()) {
     expect(calibrationStep(element)).toBe(step);
     expect(instruction()).toMatch(/^[^:]+: /);
     expect(instruction()!.endsWith(messages.defaultButtonStep.replaceAll('{button}', names[index]!))).toBe(true);
     skip.click();
   }
+  // The wiper step has no default: it shows the plain prompt and Skip leaves it unbound.
+  expect(calibrationStep(element)).toBe('wipers');
+  expect(instruction()).toBe(messages.wipersStep);
+  skip.click();
   expect(calibrationStep(element)).toBe('complete');
   expect(instruction()).toBe(messages.lookSetupComplete);
   saveButton(element).click();
   expect(complete).toHaveBeenCalledWith(calibrationForProfile('xbox-series-x', pad.id));
+  expect(complete.mock.lastCall![0]).toMatchObject({ headlightsButton: 10 });
+  expect(complete.mock.lastCall![0]).not.toHaveProperty('wipersButton');
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('gamepad profile offers headlight and wiper steps with L3 as the headlight default', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+  const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
+  verifyProfileRequired(clock, pad);
+  const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+  for (let step = 0; step < 8; step++) skip.click();
+  expect(calibrationStep(element)).toBe('headlights');
+  const text = () => element.querySelector('[data-calibration-step]')?.textContent;
+  expect(text()).toBe(`${messages.checkHeadlights}: ${messages.defaultButtonStep.replaceAll('{button}', 'L3')}`);
+  expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe('headlights');
+  skip.click();
+  expect(calibrationStep(element)).toBe('wipers');
+  expect(text()).toBe(messages.wipersStep);
+  expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe('wipers');
+  skip.click();
+  expect(calibrationStep(element)).toBe('complete');
+  unmount();
+  vi.restoreAllMocks();
+});
+
+it('wheel calibration offers headlight and wiper steps with no default', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  pad.axes.splice(0, pad.axes.length, 0, -1, -1);
+  const complete = vi.fn();
+  const profile = controllerProfiles.find(({ id }) => id === 'logitech-g29')!;
+  const unmount = mountCalibration(element, 0, () => [pad], complete, vi.fn(), profile);
+  clock.tick();
+  for (const [axis, value, neutral] of [[0, -1, 0], [0, 1, 0], [1, 1, -1], [2, 1, -1]] as const) {
+    clock.tick();
+    pad.axes[axis] = value;
+    clock.tick(3);
+    pad.axes[axis] = neutral;
+    clock.tick();
+  }
+  for (const index of [4, 5]) {
+    clock.tick();
+    pad.buttons[index]!.value = 1;
+    pad.buttons[index]!.pressed = true;
+    clock.tick(3);
+    pad.buttons[index]!.value = 0;
+    pad.buttons[index]!.pressed = false;
+    clock.tick();
+  }
+  const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+  for (let step = 0; step < 8; step++) skip.click();
+  expect(calibrationStep(element)).toBe('headlights');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.headlightsStep);
+  skip.click();
+  expect(calibrationStep(element)).toBe('wipers');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.wipersStep);
   unmount();
   vi.restoreAllMocks();
 });
@@ -1961,8 +2034,16 @@ it('pressing another free button rebinds', () => {
   // The default LB (4) was released by the rebind and is free for the next step.
   pressButton(clock, pad, 4);
   expect(calibrationStep(element)).toBe('look-left');
+  // Button 10 moved to the left signal, so the headlights step has lost its L3 default: it asks
+  // plainly, refuses button 10 (now in use) and Skip leaves it unbound.
+  const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+  for (let step = 0; step < 6; step++) skip.click();
+  expect(calibrationStep(element)).toBe('headlights');
+  expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.headlightsStep);
+  pressButton(clock, pad, 10);
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.lookButtonInUse);
+  skip.click();
   saveButton(element).click();
-  // Button 10 moved to the left signal, so the default L3 headlights binding is dropped.
   const { headlightsButton: _l3, ...base } = calibrationForProfile('xbox-series-x', pad.id);
   expect(complete).toHaveBeenCalledWith({ ...base, indicatorLeftButton: 10, indicatorRightButton: 4 });
   unmount();
@@ -2011,7 +2092,7 @@ it('rebinding to a later step\'s default displaces that default', () => {
   expect(calibrationStep(element)).toBe('look-right');
   // No default is left to name, so the plain prompt is shown.
   expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.lookRightStep);
-  for (let step = 0; step < 5; step++) skip.click();
+  for (let step = 0; step < 7; step++) skip.click();
   expect(calibrationStep(element)).toBe('complete');
   saveButton(element).click();
   const { lookRightButton: _displaced, ...rest } = calibrationForProfile('xbox-series-x', pad.id);
@@ -2139,7 +2220,7 @@ describe('calibration popup', () => {
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
     expect(look().hidden).toBe(false);
     // A skipped step is not a bound button, so it does not count as done.
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 9`);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 11`);
     expect(fill().style.width).toBe('100%');
     unmountManual();
 
@@ -2151,11 +2232,12 @@ describe('calibration popup', () => {
     expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('4 / 4');
     expect(fill().style.width).toBe('100%');
     // Seeded profile defaults not yet reached are pending, as in the checklist.
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 8`);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 10`);
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 8`);
-    for (let step = 1; step < 8; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 8 / 8`);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 10`);
+    for (let step = 1; step < 10; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+    // The wiper step has no default, so it stays unbound.
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 9 / 10`);
     unmountProfile();
   });
 
@@ -2182,7 +2264,7 @@ describe('calibration popup', () => {
     captureManualRequired(element, manualPad);
     expect(banner().dataset.tone).toBe('prompt');
     const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-    for (let step = 0; step < 9; step++) skip.click();
+    for (let step = 0; step < 11; step++) skip.click();
     expect(banner().textContent).toBe(messages.lookSetupComplete);
     expect(banner().dataset.tone).toBe('complete');
     unmountManual();
@@ -2217,7 +2299,7 @@ describe('calibration popup', () => {
     expect(figure().hidden).toBe(false);
     expect(svg().getAttribute('data-highlighted-part')).toBe('signal-left');
     const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-    for (let step = 0; step < 8; step++) skip.click();
+    for (let step = 0; step < 10; step++) skip.click();
     expect(calibrationStep(element)).toBe('look-stick');
     expect(figure().hidden).toBe(false);
     expect(svg().getAttribute('data-controller-kind')).toBe('gamepad');
@@ -2268,7 +2350,7 @@ describe('calibration popup', () => {
       expect(rows(element).slice(MANUAL_IDS.length).map((row) => row.querySelector('span')?.textContent))
         .toEqual([messages.checkSignalLeft, messages.checkSignalRight, messages.checkLookLeft,
           messages.checkLookRight, messages.checkLookBack, messages.checkRecenter, messages.checkPause,
-          messages.checkMirror, messages.checkLookStick]);
+          messages.checkMirror, messages.checkHeadlights, messages.checkWipers, messages.checkLookStick]);
       unmount();
       const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
       const unmountProfile = mountCalibration(element, 0, () => [profileGamepad()], vi.fn(), vi.fn(), profile);
@@ -2313,7 +2395,7 @@ describe('calibration popup', () => {
       expect(row('signal-right').dataset.checkState).toBe('skipped');
       expect(tag(row('signal-right'))).toBe(messages.checklistSkipped);
       expect(row('look-left').dataset.checkState).toBe('current');
-      for (let step = 0; step < 6; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      for (let step = 0; step < 8; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
       clock.tick(2);
       pad.axes[2] = 1; clock.tick(); pad.axes[2] = 0; clock.tick();
       pad.axes[3] = -1; clock.tick(); pad.axes[3] = 0;

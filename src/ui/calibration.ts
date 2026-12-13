@@ -66,6 +66,8 @@ const BUTTON_STEPS = [
   { id: 'recenter', key: 'recenterButton', message: 'recenterStep', part: 'recenter' },
   { id: 'pause', key: 'pauseButton', message: 'pauseStep', part: 'pause' },
   { id: 'mirror', key: 'mirrorButton', message: 'mirrorStep', part: 'mirror' },
+  { id: 'headlights', key: 'headlightsButton', message: 'headlightsStep', part: 'headlights' },
+  { id: 'wipers', key: 'wipersButton', message: 'wipersStep', part: 'wipers' },
 ] as const satisfies readonly { readonly id: string; readonly key: OptionalButtonKey;
   readonly message: MessageKey; readonly part: CalibrationPart }[];
 const LOOK_STICK_STEP = { id: 'look-stick', part: 'look-stick' } as const;
@@ -98,7 +100,7 @@ const CHECK_LABELS: Record<string, MessageKey> = {
   'brake-pressed': 'checkBrakePressed', reverse: 'checkReverse', drive: 'checkDrive',
   throttle: 'checkThrottlePressed', brake: 'checkBrakePressed',
   'signal-left': 'checkSignalLeft', 'signal-right': 'checkSignalRight',
-  pause: 'checkPause', mirror: 'checkMirror',
+  pause: 'checkPause', mirror: 'checkMirror', headlights: 'checkHeadlights', wipers: 'checkWipers',
   'look-left': 'checkLookLeft', 'look-right': 'checkLookRight', 'look-back': 'checkLookBack',
   recenter: 'checkRecenter', 'look-stick': 'checkLookStick',
 };
@@ -835,7 +837,7 @@ export function mountCalibration(
     if (step.id === 'look-stick') return lookStickX === null ? vi.lookStickHorizontal : vi.lookStickVertical;
     const bound = optionalButtons[step.key];
     if (bound === undefined) return vi[step.message];
-    const name = bound === XBOX_BUTTONS[step.key] ? (XBOX_BUTTON_NAMES[step.key] ?? `${vi.button} ${bound}`) : `${vi.button} ${bound}`;
+    const name = bound === (XBOX_BUTTONS as Partial<Record<OptionalButtonKey, number>>)[step.key] ? (XBOX_BUTTON_NAMES[step.key] ?? `${vi.button} ${bound}`) : `${vi.button} ${bound}`;
     return `${vi[CHECK_LABELS[step.id]]}: ${vi.defaultButtonStep.replaceAll('{button}', name)}`;
   }
   function steeringDirection(stepId: string): 'left' | 'right' | undefined {

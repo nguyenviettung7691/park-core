@@ -150,8 +150,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const weatherHintNode = el('p', 'hud-hint weather-hint', telemetryNode);
   weatherHintNode.hidden = true;
   weatherHintNode.setAttribute('role', 'status');
-  // Hints name the control for the input source in use: the gamepad has L3 for the headlights and
-  // no wiper button (the wipers are in the pause panel, opened with View).
+  // Hints name the control for the input source in use: the gamepad has L3 for the headlights
+  // (tap) and the wipers (hold L3).
   let weatherHintKey: MessageKey | null = null;
   let hintSource: InputSource = 'keyboard';
   const GAMEPAD_HINTS: Partial<Record<MessageKey, MessageKey>> = {
