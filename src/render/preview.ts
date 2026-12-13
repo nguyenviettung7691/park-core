@@ -310,6 +310,8 @@ export function createPreview(
     const sensors = createSensors(world, rig.body, profile, sensorIgnoredBodies(colliderCleanup),
       () => sensorBoxes(actorState, learner));
     let simulationTime = 0;
+    /** Frames drawn since start: browser tests wait on this instead of wall-clock sleeps. */
+    let renderedFrames = 0;
     const sceneContent = createAssetScene(prototype.sceneAssets);
     content = sceneContent;
     ownsAssets = true;
@@ -414,14 +416,17 @@ export function createPreview(
       prewarmTarget.dispose();
     }
     if (import.meta.env.DEV) {
-      // Dev-only browser-test hook (tree-shaken from production builds): compiled shader programs
-      // and NPC beams that actually light the scene (beam and every ancestor visible).
+      // Dev-only browser-test hook (tree-shaken from production builds): compiled shader programs,
+      // NPC beams that actually light the scene (beam and every ancestor visible), frames drawn and
+      // simulated seconds (so tests wait on the app, not on wall-clock sleeps).
       const hook = window as unknown as { __parkCoreRenderStats?: () => unknown };
       const info = (renderer as Partial<Pick<WebGLRenderer, 'info'>>).info;
       const lit = (node: Object3D | null): boolean => !node || (node.visible && lit(node.parent));
       hook.__parkCoreRenderStats = () => ({
         programs: info?.programs?.length ?? 0,
         npcBeams: actorsScene.beams.filter(lit).length,
+        frames: renderedFrames,
+        simulationS: simulationTime,
       });
       cleanups.push(() => { delete hook.__parkCoreRenderStats; });
     }
@@ -794,6 +799,7 @@ export function createPreview(
             current.telemetry.wipers, Math.random);
           windscreen.draw(drops, currentSettings.cameraMode === 'driver');
           views.render({ previous, current, alpha }, time);
+          renderedFrames += 1;
           lastRenderTime = time;
           events.onFrame?.({
             completedAtMs: deps.now(),
