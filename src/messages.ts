@@ -167,6 +167,8 @@ export const vi = {
   checkItemRegionSetup: 'Vào vị trí bắt đầu',
   checkItemRegionTarget: 'Vào trong ô đỗ',
   checkItemRegionOther: 'Đến vị trí',
+  checklistStateDone: 'đã xong',
+  checklistStateCurrent: 'đang làm',
   stageListLabel: 'Chọn giai đoạn',
   completedStage: 'Đã hoàn thành',
   lockedStage: 'Đã khóa — hoàn thành giai đoạn trước',

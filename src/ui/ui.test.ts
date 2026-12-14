@@ -715,7 +715,7 @@ describe('batch 06 HUD corners', () => {
     hud.dispose();
   });
 
-  it('lesson step card shows segments', () => {
+  it('lesson step card shows the current step', () => {
     const element = root();
     const hud = mountHud(element, vi.fn());
     hud.setSession('running');
@@ -729,13 +729,98 @@ describe('batch 06 HUD corners', () => {
     hud.updateLesson({ stageId: 1, stepIndex: 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
     const total = scenarios[1].steps.length;
     expect(coach.querySelector('p.step-eyebrow')?.textContent).toBe(`Thao tác 2 / ${total}`);
-    const segments = coach.querySelector('div.step-segments')!;
-    expect(segments.getAttribute('aria-hidden')).toBe('true');
-    const states = [...segments.querySelectorAll<HTMLElement>('span.step-seg')].map((seg) => seg.dataset.state);
-    expect(states).toEqual(['done', 'current', ...Array<string>(total - 2).fill('upcoming')]);
+    expect(coach.querySelector('.step-segments')).toBeNull();
     expect(coach.querySelector('p.step-instruction')?.textContent)
       .toBe(messages[scenarios[1].steps[1].instructionKey]);
     expect(coach.textContent).toContain(messages.pauseHintShort);
+    hud.dispose();
+  });
+
+  const lessonTelemetry = (overrides: Partial<VehicleTelemetry> = {}): VehicleTelemetry => ({
+    simulationTimeS: 1, vehicleId: 'sedan',
+    pose: { positionM: [0, 0.52, 0], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'P',
+    parkingBrake: true, headlights: false, wipers: false, indicator: 'off', brake: 1,
+    ...overrides,
+  });
+  const stage2Step2 = { stageId: 2, stepIndex: 2, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] } as const;
+
+  it('lesson card lists every step with live sub-items', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    hud.updateLesson(stage2Step2);
+    hud.update(lessonTelemetry({ gear: 'R', parkingBrake: true }), 'keyboard');
+    expect(coach.querySelector('p.step-eyebrow')?.textContent).toBe('Thao tác 3 / 4');
+    const rows = [...coach.querySelectorAll<HTMLElement>('ol.step-list > li.step-row')];
+    expect(rows.map((row) => row.dataset.state)).toEqual(['done', 'done', 'current', 'upcoming']);
+    expect(rows[0].querySelector('.step-title')?.textContent).toBe(messages.stepTitleApproachStart);
+    expect(rows[0].querySelector('.sr-only')?.textContent).toBe(messages.checklistStateDone);
+    expect(rows[2].querySelector('.sr-only')?.textContent).toBe(messages.checklistStateCurrent);
+    expect(rows[3].querySelector('.sr-only')).toBeNull();
+    expect(rows[2].querySelector('p.step-instruction')?.textContent).toBe(messages.lessonConfirmSurroundings);
+    expect(rows[0].querySelector('p.step-instruction')).toBeNull();
+    const items = [...rows[2].querySelectorAll<HTMLElement>('ul.step-items > li.step-item')];
+    expect(items.map((item) => [item.querySelector('.step-item-label')?.textContent, item.dataset.done]))
+      .toEqual([[messages.checkItemGearR, 'true'], [messages.checkItemBrakeOff, 'false']]);
+    expect(coach.querySelectorAll('button, [tabindex]')).toHaveLength(0);
+    hud.dispose();
+  });
+
+  it('ticks update when telemetry changes', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    hud.updateLesson(stage2Step2);
+    hud.update(lessonTelemetry({ gear: 'R', parkingBrake: true }), 'keyboard');
+    hud.update(lessonTelemetry({ gear: 'R', parkingBrake: false }), 'keyboard');
+    const done = [...coach.querySelectorAll<HTMLElement>('li.step-item')].map((item) => item.dataset.done);
+    expect(done).toEqual(['true', 'true']);
+    hud.dispose();
+  });
+
+  it('coach DOM is reused when ticks do not change', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    hud.updateLesson(stage2Step2);
+    hud.update(lessonTelemetry({ gear: 'R' }), 'keyboard');
+    const list = coach.querySelector('ol.step-list');
+    hud.update(lessonTelemetry({ gear: 'R', totalSpeedMps: 1, pose: { positionM: [1, 0.52, 2], rotation: [0, 0, 0, 1] } }), 'keyboard');
+    expect(coach.querySelector('ol.step-list')).toBe(list);
+    hud.dispose();
+  });
+
+  it('on-request lessons show titles and ticks only', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    hud.updateLesson({ stageId: 5, stepIndex: 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+    hud.update(lessonTelemetry(), 'keyboard');
+    expect(coach.querySelectorAll('li.step-row')).toHaveLength(scenarios[5].steps.length);
+    expect(coach.querySelector('p.step-instruction')).toBeNull();
+    expect(coach.querySelector('ul.step-items')).toBeNull();
+    hud.dispose();
+  });
+
+  it('lesson checklist tolerates missing telemetry', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    expect(() => {
+      hud.updateLesson({ stageId: 1, stepIndex: 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+      hud.update(null, 'keyboard');
+    }).not.toThrow();
+    const rows = [...coach.querySelectorAll<HTMLElement>('li.step-row')];
+    expect(rows[1].dataset.state).toBe('current');
+    expect([...coach.querySelectorAll<HTMLElement>('li.step-item')].every((item) => item.dataset.done === 'false'))
+      .toBe(true);
     hud.dispose();
   });
 
