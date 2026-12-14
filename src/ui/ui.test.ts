@@ -12,6 +12,7 @@ import { testGamepad } from '../test/gamepad';
 import { vi as messages } from '../messages';
 import { calibrationForProfile, controllerProfiles } from '../input/profiles';
 import { scenarios } from '../lessons/scenarios';
+import { STAGE_IDS } from '../lessons/stage-ids';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -244,7 +245,9 @@ it('returns from Stage 9 to the journey without suggesting a further lesson', ()
   expect(element.querySelector('[data-recap-outcome]')?.textContent).toContain('mục tiêu');
   element.querySelector<HTMLButtonElement>('.primary-action')!.click();
   expect(action).toHaveBeenCalledWith({ type: 'continue' });
-  expect(element.textContent).not.toContain('Giai đoạn 10');
+  for (const stageId of STAGE_IDS.filter((id) => id !== recap.stageId)) {
+    expect(element.textContent).not.toContain(messages[`stage${stageId}`]);
+  }
 });
 
 it('unlocks only stages derived from the unlocked context and lets the learner select them', () => {

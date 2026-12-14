@@ -1,3 +1,5 @@
+import { STAGE_IDS } from './lessons/stage-ids';
+
 export const vi = {
   tutorialLabel: 'Làm quen trước khi lái',
   tutorialGoal: 'Chậm một chút. Tự tin hơn.',
@@ -584,7 +586,7 @@ export const vi = {
   profileSuggestedTag: 'Gợi ý',
 } as const;
 
-/** Roadmap progress line in the main menu, e.g. "Tiến độ: 2 / 5 hoàn thành". */
+/** Roadmap progress line in the main menu, e.g. "Tiến độ: 2 / 5 hoàn thành" (total = lesson count). */
 export function menuProgress(done: number): string {
-  return `Tiến độ: ${done} / 5 hoàn thành`;
+  return `Tiến độ: ${done} / ${STAGE_IDS.length} hoàn thành`;
 }

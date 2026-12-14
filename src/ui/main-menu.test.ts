@@ -105,6 +105,7 @@ it('progress counts completed stages', () => {
     unlockedStageIds: [1, 2, 4],
   });
   expect(element.textContent).toContain(menuProgress(2));
+  expect(menuProgress(2)).toBe(`Tiến độ: 2 / ${STAGE_IDS.length} hoàn thành`);
 });
 
 it('navigation buttons keep their exact labels', () => {

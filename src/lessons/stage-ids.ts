@@ -11,7 +11,8 @@ export function isStageId(value: unknown): value is StageId {
   return (STAGE_IDS as readonly unknown[]).includes(value);
 }
 
-/** The lesson after `id` on the path, or null after the last one. */
+/** The lesson after `id` on the path, or null after the last one or for an unknown id. */
 export function nextStageId(id: StageId): StageId | null {
-  return STAGE_IDS[STAGE_IDS.indexOf(id) + 1] ?? null;
+  const index = STAGE_IDS.indexOf(id);
+  return index < 0 ? null : STAGE_IDS[index + 1] ?? null;
 }

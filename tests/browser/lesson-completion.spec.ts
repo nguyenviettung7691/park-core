@@ -23,7 +23,7 @@ async function startStage(
   await page.locator('#vehicle').selectOption(vehicleId);
   for (const other of STAGE_IDS) {
     const choice = page.locator(`[data-stage-id="${other}"]`);
-    if (other <= stageId) await expect(choice).not.toHaveAttribute('data-locked', 'true');
+    if (STAGE_IDS.indexOf(other) <= STAGE_IDS.indexOf(stageId)) await expect(choice).not.toHaveAttribute('data-locked', 'true');
     else await expect(choice).toHaveAttribute('data-locked', 'true');
   }
   await page.locator(`[data-stage-id="${stageId}"]`).click();

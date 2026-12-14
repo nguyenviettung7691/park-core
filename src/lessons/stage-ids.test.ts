@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { StageId } from '../contracts';
 import { scenarios } from './scenarios';
 import { LEGACY_STAGE_MAP, STAGE_IDS, isStageId, nextStageId } from './stage-ids';
 
@@ -23,5 +24,6 @@ describe('stage ids', () => {
   it('gives the next lesson on the path', () => {
     expect(nextStageId(2)).toBe(4);
     expect(nextStageId(9)).toBeNull();
+    expect(nextStageId(3 as StageId)).toBeNull();
   });
 });
