@@ -1,5 +1,6 @@
 import type { StageId, VehicleProfile } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
+import { STAGE_IDS } from '../lessons/stage-ids';
 import { profiles } from '../vehicle/profiles';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { car, scheduleForMode } from './actor-schedules';
@@ -14,7 +15,7 @@ export const CAR_WHEEL_HALF_WIDTH_M = 0.78;
 export const CAR_WHEEL_HALF_LENGTH_M = 1.7;
 export const DETOUR_MIN_TRANSITION_M = 2;
 export const DETOUR_MAX_YAW_RAD = Math.PI / 9;
-export const stages: readonly StageId[] = [1, 2, 3, 4, 5];
+export const stages: readonly StageId[] = STAGE_IDS;
 export const vehicles = Object.values(profiles);
 
 export function spawnPose(profile: VehicleProfile, stageId: StageId) {

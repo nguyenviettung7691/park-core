@@ -66,12 +66,12 @@ describe('sequential stage progression', () => {
   });
 
   it('unlocks only the contiguous completed prefix', () => {
-    expect(unlockedStages({ ...initial, completedStages: [1, 2] })).toEqual([1, 2, 3]);
-    expect(unlockedStages({ ...initial, completedStages: [1, 3] })).toEqual([1, 2]);
+    expect(unlockedStages({ ...initial, completedStages: [1, 2] })).toEqual([1, 2, 4]);
+    expect(unlockedStages({ ...initial, completedStages: [1, 4] })).toEqual([1, 2]);
   });
 
   it('records only the next unlocked stage and makes repeated success idempotent', () => {
-    const skipped = recordStageSuccess(initial, 3);
+    const skipped = recordStageSuccess(initial, 4);
     expect(skipped.completedStages).toEqual([]);
     const first = recordStageSuccess(initial, 1);
     const second = recordStageSuccess(first, 2);
@@ -81,7 +81,7 @@ describe('sequential stage progression', () => {
   });
 
   it('rejects a stage ID outside the fixed progression', () => {
-    expect(() => recordStageSuccess(initial, 6 as StageId)).toThrow(RangeError);
+    expect(() => recordStageSuccess(initial, 3 as StageId)).toThrow(RangeError);
   });
 });
 
@@ -229,9 +229,9 @@ describe('versioned persistence', () => {
     ['unsupported progress version', 'progress', keys.progress,
       JSON.stringify({ ...initial, version: 2 })],
     ['unknown and duplicate stage IDs', 'progress', keys.progress,
-      JSON.stringify({ ...initial, completedStages: [1, 1, 6] })],
+      JSON.stringify({ ...initial, completedStages: [1, 1, 3] })],
     ['non-contiguous completed stages', 'progress', keys.progress,
-      JSON.stringify({ ...initial, completedStages: [1, 3] })],
+      JSON.stringify({ ...initial, completedStages: [1, 4] })],
     ['invalid vehicle ID', 'progress', keys.progress,
       JSON.stringify({ ...initial, lastVehicle: 'truck' })],
     ['unsupported settings version', 'settings', keys.settings,

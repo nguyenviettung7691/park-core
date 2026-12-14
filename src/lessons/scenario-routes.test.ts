@@ -18,10 +18,11 @@ import {
   wheelStops,
   wheelStopTouchingPose,
 } from './scenario-test-utils';
+import { STAGE_IDS } from './stage-ids';
 
 const routeRadiusM = 5;
 const routeSpacingM = 0.04;
-const stages: readonly StageId[] = [1, 2, 3, 4, 5];
+const stages: readonly StageId[] = STAGE_IDS;
 
 function wrapAngle(angle: number): number {
   return Math.atan2(Math.sin(angle), Math.cos(angle));

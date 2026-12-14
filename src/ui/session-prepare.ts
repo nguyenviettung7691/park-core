@@ -1,5 +1,6 @@
 import type { MessageKey, StageId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
+import { STAGE_IDS } from '../lessons/stage-ids';
 import { vi } from '../messages';
 import type { AssetLoadProgress, ScreenAction, ScreenContext } from '../runtime-types';
 import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
@@ -64,7 +65,7 @@ export function renderBriefingPopup(
   trapFocus(screen, menu, signal);
 
   const scenario = scenarios[stageId];
-  el('p', 'eyebrow', body, `${vi.briefingEyebrow} ${stageId} / 5`);
+  el('p', 'eyebrow', body, `${vi.briefingEyebrow} ${stageId} / ${STAGE_IDS[STAGE_IDS.length - 1]}`);
   el('h1', 'popup-title', body, vi[scenario.titleKey]);
   el('div', 'briefing-diagram', body).append(createLessonIllustration(stageId, context.selectedVehicleId));
   el('p', 'lead', body, vi[`goal${stageId}`]);

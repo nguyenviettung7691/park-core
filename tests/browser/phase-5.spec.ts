@@ -48,12 +48,12 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   const stageButtons = page.locator('[data-stage-id]');
   await expect(stageButtons).toHaveCount(5);
   await expect(page.locator('[data-stage-id="1"]')).toBeEnabled();
-  for (const id of [2, 3, 4, 5]) {
+  for (const id of [2, 4, 6, 9]) {
     await expect(page.locator(`[data-stage-id="${id}"]`)).toBeEnabled();
     await expect(page.locator(`[data-stage-id="${id}"]`)).toHaveAttribute('data-locked', 'true');
     await expect(page.locator(`[data-stage-id="${id}"]`)).toContainText('Đã khóa');
   }
-  await page.locator('[data-stage-id="3"]').click();
+  await page.locator('[data-stage-id="4"]').click();
   await expect(page.locator('#start-stage')).toBeDisabled();
   await page.locator('[data-stage-id="1"]').click();
   await expect(page.locator('#start-stage')).toBeEnabled();

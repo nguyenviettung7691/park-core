@@ -42,7 +42,7 @@ describe('lesson scene', () => {
     expect(lessonScene.group.children).toHaveLength(0);
   });
 
-  it.each([1, 2, 4] as const)('clones one wheel-stop template per stage %s stop, never a parked car',
+  it.each([1, 2, 6] as const)('clones one wheel-stop template per stage %s stop, never a parked car',
     (stageId) => {
       const template = wheelStopTemplate();
       const scenario = scenarios[stageId];
@@ -90,7 +90,7 @@ describe('lesson scene', () => {
 
   it('needs the wheel-stop template for a stage with stops', () => {
     expect(() => createLessonScene(scenarios[2], vehicleTemplate(), null)).toThrow(/WheelStopTemplate/);
-    expect(() => createLessonScene(scenarios[3], vehicleTemplate(), null)).not.toThrow();
+    expect(() => createLessonScene(scenarios[4], vehicleTemplate(), null)).not.toThrow();
   });
 
   it('lifts the region meshes and highlight to the floor the region is on', () => {
@@ -112,7 +112,7 @@ describe('lesson scene', () => {
     lessonScene.dispose();
   });
 
-  it.each([1, 2, 3, 4] as const)('keeps stage %s regions at the flat 0.015 height', (stageId) => {
+  it.each([1, 2, 4, 6] as const)('keeps stage %s regions at the flat 0.015 height', (stageId) => {
     const scenario = scenarios[stageId];
     const lessonScene = createLessonScene(scenario, vehicleTemplate(), wheelStopTemplate());
     const regionMeshes = lessonScene.group.children.filter(

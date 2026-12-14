@@ -118,7 +118,7 @@ describe('attempt tracking', () => {
 
   it('uses the same summary shape for success and failure', () => {
     const tracker = updateAttemptTracker(
-      createAttemptTracker(3, 'cuv'),
+      createAttemptTracker(4, 'cuv'),
       telemetry(-1.5),
       sensors(0.8),
       [],
@@ -134,7 +134,7 @@ describe('attempt tracking', () => {
     });
 
     expect(success).toEqual({
-      stageId: 3,
+      stageId: 4,
       vehicleId: 'cuv',
       outcome: 'success',
       failureReason: null,
@@ -177,7 +177,7 @@ describe('attempt tracking', () => {
   });
 
   it('counts curb touch episodes in the finished summary', () => {
-    let tracker = createAttemptTracker(3, 'sedan');
+    let tracker = createAttemptTracker(4, 'sedan');
     for (const began of [true, false, false, true, false]) {
       tracker = updateAttemptTracker(tracker, telemetry(), null, [], [], runtime(), 0.1, began);
     }
@@ -215,7 +215,7 @@ describe('attempt tracking', () => {
   });
 
   it('keeps the failing reverse record when the cap is full', () => {
-    let tracker = createAttemptTracker(3, 'sedan');
+    let tracker = createAttemptTracker(4, 'sedan');
     for (let i = 0; i < MAX_OBSERVATION_RECORDS; i += 1) {
       const record: ObservationRecord = {
         moment: 'reverse', atS: i, side: null, performed: ['mirror-rear'], missed: [],

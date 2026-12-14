@@ -1,4 +1,5 @@
 import type { StageId } from '../contracts';
+import { STAGE_IDS } from '../lessons/stage-ids';
 import { menuProgress, vi } from '../messages';
 import { ENVIRONMENT_IDS, isEnvironmentId } from '../world/environments';
 import {
@@ -21,8 +22,6 @@ export interface MainMenuDeps {
   inputControls(parent: HTMLElement): void;
   persistenceNotices(parent: HTMLElement): void;
 }
-
-const STAGES = [1, 2, 3, 4, 5] as const satisfies readonly StageId[];
 
 const ICONS = {
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
@@ -61,7 +60,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-const pad = (stageId: StageId) => `0${stageId}`;
+const pad = (stageId: StageId) => String(stageId).padStart(2, '0');
 
 /** The lesson shown in the spotlight: a previewed (locked) lesson, else the selection. */
 export function spotlightStage(context: ScreenContext): StageId {
@@ -146,11 +145,11 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   el('span', 'section-bar', roadmapTitle).setAttribute('aria-hidden', 'true');
   roadmapTitle.append(vi.curriculum);
   roadmap.setAttribute('aria-labelledby', roadmapTitle.id);
-  el('p', 'section-meta', roadmapHead, menuProgress(STAGES.filter(completed).length));
+  el('p', 'section-meta', roadmapHead, menuProgress(STAGE_IDS.filter(completed).length));
   const list = el('div', 'stage-list', roadmap);
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', vi.stageListLabel);
-  for (const stageId of STAGES) {
+  for (const stageId of STAGE_IDS) {
     const card = el('button', 'stage-card', list);
     card.type = 'button';
     card.dataset.stageId = String(stageId);

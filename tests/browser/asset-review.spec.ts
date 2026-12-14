@@ -9,6 +9,8 @@ import {
   deriveVehicleAssetContract, GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M, type MirrorId,
 } from '../../src/vehicle/asset-contract';
 import type { ShifterState } from '../../src/vehicle/shifter';
+import { scenarios } from '../../src/lessons/scenarios';
+import { STAGE_IDS } from '../../src/lessons/stage-ids';
 import { profiles } from '../../src/vehicle/profiles';
 import { openCapture } from './capture-page';
 
@@ -232,8 +234,8 @@ for (const vehicle of vehicles) {
       const lessons: object[] = [];
       if (variant === 'candidate') {
         // Lesson main-pass gate with the candidate: settled frames and the widest looks at the max seat.
-        for (const stage of [1, 2, 3, 4, 5]) {
-          await open(`environment=${stage === 3 || stage === 5 ? 'roadside' : 'garage'}&stage=${stage}`);
+        for (const stage of STAGE_IDS) {
+          await open(`environment=${scenarios[stage].environmentId}&stage=${stage}`);
           const report = await page.evaluate(() => window.phase8Capture.report());
           const calls = report.frames.map((frame) => frame.find((pass) => pass.name === 'main')!.calls);
           for (const look of ['left', 'back'] as const) {

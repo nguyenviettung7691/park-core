@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen, type InputSetup } from './screens';
 import type { ScreenContext } from '../runtime-types';
 import { menuProgress, vi as messages } from '../messages';
+import { STAGE_IDS } from '../lessons/stage-ids';
 import { controllerProfiles } from '../input/profiles';
 
 afterEach(() => document.body.replaceChildren());
@@ -54,16 +55,16 @@ it('header shows the emblem, title, chip and current vehicle and input', () => {
 });
 
 it('spotlight follows the preview', () => {
-  const { element } = mount({ previewStageId: 3 });
+  const { element } = mount({ previewStageId: 4 });
   const spotlight = element.querySelector<HTMLElement>('.lesson-spotlight')!;
-  expect(spotlight.querySelector('h2')?.textContent).toBe(messages.stage3);
+  expect(spotlight.querySelector('h2')?.textContent).toBe(messages.stage4);
   expect(spotlight.textContent).toContain(messages.menuStatusLocked);
   expect(spotlight.textContent).toContain(messages.menuLockedHint);
-  expect(spotlight.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe(messages.menuArtLabel3);
+  expect(spotlight.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe(messages.menuArtLabel4);
 });
 
 it('start is disabled for a locked spotlight', () => {
-  expect(start(mount({ previewStageId: 3 }).element).disabled).toBe(true);
+  expect(start(mount({ previewStageId: 4 }).element).disabled).toBe(true);
   document.body.replaceChildren();
   const { element, action } = mount();
   expect(start(element).disabled).toBe(false);
@@ -80,7 +81,9 @@ it('start and free drive wait for a ready controller', () => {
 it('cards preview every stage and mark locked ones', () => {
   const { element, action } = mount();
   const cards = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
-  expect(cards).toHaveLength(5);
+  expect(cards.map((card) => Number(card.dataset.stageId))).toEqual([...STAGE_IDS]);
+  expect(cards.map((card) => card.querySelector('.stage-card-code')?.textContent))
+    .toEqual(['01', '02', '04', '06', '09'].map((code) => `${messages.menuStagePrefix} ${code}`));
   expect(cards.every((card) => !card.disabled)).toBe(true);
   for (const card of cards.slice(1)) {
     expect(card.dataset.locked).toBe('true');
@@ -90,7 +93,7 @@ it('cards preview every stage and mark locked ones', () => {
   expect(cards[0]!.getAttribute('aria-pressed')).toBe('true');
   expect(cards[0]!.textContent).toContain(messages.menuSelectedTag);
   cards[3]!.click();
-  expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 4 });
+  expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 6 });
 });
 
 it('progress counts completed stages', () => {
@@ -99,7 +102,7 @@ it('progress counts completed stages', () => {
       version: 1, completedStages: [1, 2], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
       lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
     },
-    unlockedStageIds: [1, 2, 3],
+    unlockedStageIds: [1, 2, 4],
   });
   expect(element.textContent).toContain(menuProgress(2));
 });

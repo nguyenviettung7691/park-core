@@ -133,8 +133,8 @@ it('offers lesson, free-drive, and history entry points from the main menu', () 
 it('explains the parking goal visually before accepting an explicit lesson start', () => {
   const element = root();
   const action = vi.fn();
-  mountScreen(element, { kind: 'briefing', stageId: 3 }, context, action);
-  expect(element.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe(messages.menuArtLabel3);
+  mountScreen(element, { kind: 'briefing', stageId: 4 }, context, action);
+  expect(element.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe(messages.menuArtLabel4);
   expect(element.textContent).toContain('song song');
   expect(action).not.toHaveBeenCalled();
 });
@@ -195,7 +195,7 @@ it('localizes acknowledged steps and obstacle labels in history details', () => 
 });
 
 const recap: AttemptSummary = {
-  stageId: 5, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
+  stageId: 9, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
   elapsedSimulationS: 40, closestSampledClearanceM: null, peakSpeedMps: 0.4,
   directionChanges: 2, curbTouches: 3, nearMisses: [], observations: [], acknowledgedStepIds: [], usedAids: [],
 };
@@ -237,14 +237,14 @@ it('pages all history records in batches without dropping older attempts', () =>
   expect(action).toHaveBeenLastCalledWith({ type: 'select-attempt', id: 'attempt-44' });
 });
 
-it('returns from Stage 5 to the journey without suggesting a sixth lesson', () => {
+it('returns from Stage 9 to the journey without suggesting a further lesson', () => {
   const element = root();
   const action = vi.fn();
   mountScreen(element, { kind: 'success', summary: recap, historyStatus: 'persistent' }, context, action);
   expect(element.querySelector('[data-recap-outcome]')?.textContent).toContain('mục tiêu');
   element.querySelector<HTMLButtonElement>('.primary-action')!.click();
   expect(action).toHaveBeenCalledWith({ type: 'continue' });
-  expect(element.textContent).not.toContain('Giai đoạn 6');
+  expect(element.textContent).not.toContain('Giai đoạn 10');
 });
 
 it('unlocks only stages derived from the unlocked context and lets the learner select them', () => {
@@ -260,7 +260,7 @@ it('unlocks only stages derived from the unlocked context and lets the learner s
   const stage2 = element.querySelector<HTMLButtonElement>('[data-stage-id="2"]')!;
   expect(stage2.disabled).toBe(false);
   expect(stage2.dataset.locked).toBeUndefined();
-  expect(element.querySelector<HTMLElement>('[data-stage-id="3"]')?.dataset.locked).toBe('true');
+  expect(element.querySelector<HTMLElement>('[data-stage-id="4"]')?.dataset.locked).toBe('true');
   stage2.click();
   expect(action).toHaveBeenCalledWith({ type: 'preview-stage', stageId: 2 });
 });
@@ -800,9 +800,9 @@ describe('batch 06 HUD corners', () => {
     const hud = mountHud(element, vi.fn());
     hud.setSession('running');
     const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
-    hud.updateLesson({ stageId: 5, stepIndex: 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+    hud.updateLesson({ stageId: 9, stepIndex: 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
     hud.update(lessonTelemetry(), 'keyboard');
-    expect(coach.querySelectorAll('li.step-row')).toHaveLength(scenarios[5].steps.length);
+    expect(coach.querySelectorAll('li.step-row')).toHaveLength(scenarios[9].steps.length);
     expect(coach.querySelector('p.step-instruction')).toBeNull();
     expect(coach.querySelector('ul.step-items')).toBeNull();
     hud.dispose();

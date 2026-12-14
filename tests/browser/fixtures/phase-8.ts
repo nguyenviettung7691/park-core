@@ -8,6 +8,7 @@ import type {
   EnvironmentId, ScenarioDefinition, SpawnPose, StageId, Vec3Data, VehicleProfile,
 } from '../../../src/contracts';
 import { scenarios } from '../../../src/lessons/scenarios';
+import { isStageId } from '../../../src/lessons/stage-ids';
 import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
 import { createLessonScene } from '../../../src/render/lesson-scene';
@@ -153,7 +154,7 @@ async function setup() {
   if (!isEnvironmentId(environment)) throw new Error('Invalid capture environment');
   const framing = reviewViews[environment];
   const stage = params.has('stage') ? Number(params.get('stage')) : null;
-  if (stage !== null && ![1, 2, 3, 4, 5].includes(stage)) throw new Error('Invalid capture stage');
+  if (stage !== null && !isStageId(stage)) throw new Error('Invalid capture stage');
   const atStop = params.get('pose') === 'stop-touch';
   const atCurb = params.get('pose') === 'curb-touch';
   // A map review pose (floor or mid-ramp): the settle holds the car there in P with the parking brake.

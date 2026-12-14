@@ -653,7 +653,7 @@ describe('preview lifecycle', () => {
 
     it('fails the lesson without a curb warning when a tyre goes straight to climbing', () => {
       const f = fixture();
-      const p = mountCurb(f, { kind: 'lesson', scenario: scenarios[3]! });
+      const p = mountCurb(f, { kind: 'lesson', scenario: scenarios[4]! });
       expect(f.events.onAttemptOutcome).toHaveBeenCalled();
       expect(f.events.onAttemptOutcome.mock.lastCall?.[0]).toMatchObject({
         outcome: 'fail', failureReason: 'curb-contact', obstacleId: 'roadside-curb-right',
@@ -665,7 +665,7 @@ describe('preview lifecycle', () => {
 
     it('warns without failing the lesson', () => {
       const f = fixture();
-      const p = touchCurb(f, { kind: 'lesson', scenario: scenarios[3]! });
+      const p = touchCurb(f, { kind: 'lesson', scenario: scenarios[4]! });
       expect(f.events.onNotice).toHaveBeenCalledWith('curbTouchWarning');
       expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
       p.dispose();
@@ -716,7 +716,7 @@ describe('preview lifecycle', () => {
 
     it('reports the curb touch in the attempt summary', () => {
       const f = fixture();
-      const p = touchCurb(f, { kind: 'lesson', scenario: scenarios[3]! });
+      const p = touchCurb(f, { kind: 'lesson', scenario: scenarios[4]! });
       expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
       // End the attempt: put the car into the roadside fence (a chassis collision).
       const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
@@ -1966,7 +1966,7 @@ describe('preview observation checks', () => {
   const STEP_MS = 1000 / 120;
 
   function startStage(
-    f: ReturnType<typeof fixture>, stageId: 2 | 4, config: PrototypeOptions = options(),
+    f: ReturnType<typeof fixture>, stageId: 2 | 6, config: PrototypeOptions = options(),
   ) {
     const scenario = scenarios[stageId]!;
     const p = startPreview(f.canvas, f.container, f.events,
@@ -1998,13 +1998,13 @@ describe('preview observation checks', () => {
 
   it('fails a medium-tier reverse without observation', () => {
     const f = fixture();
-    const p = startStage(f, 4);
+    const p = startStage(f, 6);
     f.frame(20);
     runUntilOutcome(f, selectReverse(f, 40), 600);
 
     expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
     expect(lastOutcome(f)).toMatchObject({
-      stageId: 4, outcome: 'fail', failureReason: 'missed-observation',
+      stageId: 6, outcome: 'fail', failureReason: 'missed-observation',
     });
     expect(lastOutcome(f)!.observations[0]).toMatchObject({ moment: 'reverse' });
     expect(f.frames.size).toBe(0);
@@ -2032,7 +2032,7 @@ describe('preview observation checks', () => {
     const f = fixture();
     const onObservationPrompt = vi.fn();
     const events = { ...f.events, onObservationPrompt };
-    const scenario = scenarios[3]!;
+    const scenario = scenarios[4]!;
     const p = startPreview(f.canvas, f.container, events,
       { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
     f.canvas.focus();
@@ -2057,7 +2057,7 @@ describe('preview observation checks', () => {
     const f = fixture();
     const onObservationPrompt = vi.fn();
     const events = { ...f.events, onObservationPrompt };
-    const scenario = scenarios[4]!;
+    const scenario = scenarios[6]!;
     const p = startPreview(f.canvas, f.container, events,
       { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
     f.canvas.focus();
@@ -2135,7 +2135,7 @@ describe('preview observation checks', () => {
     const f = fixture();
     const onObservationPrompt = vi.fn();
     const gamepad = glanceOptions(cameraMode);
-    const scenario = scenarios[4]!;
+    const scenario = scenarios[6]!;
     const p = startPreview(f.canvas, f.container, { ...f.events, onObservationPrompt },
       { ...gamepad.options, environmentId: scenario.environmentId }, f.deps,
       { kind: 'lesson', scenario });
@@ -2251,7 +2251,7 @@ describe('controller rumble in the preview', () => {
   it('stops rumble when a lesson attempt ends', () => {
     const f = fixture();
     const pad = testGamepad();
-    const scenario = scenarios[3]!;
+    const scenario = scenarios[4]!;
     const p = startGamepad(f, pad, { environmentId: scenario.environmentId }, { kind: 'lesson', scenario });
     const stop = vi.spyOn(lastRumble(), 'stop');
     const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;

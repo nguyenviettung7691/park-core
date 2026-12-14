@@ -7,12 +7,12 @@ import type {
   AttemptHistoryStatus,
   AttemptHistoryStore,
 } from '../runtime-types';
+import { isStageId } from '../lessons/stage-ids';
 
 const DATABASE_NAME = 'park-core.attempt-history';
 const DATABASE_VERSION = 2;
 const STORE_NAME = 'attempts';
 const COMPLETED_AT_INDEX = 'completedAt';
-const STAGE_IDS = new Set([1, 2, 3, 4, 5]);
 const FAILURE_REASONS = new Set<FailureReason>([
   'collision', 'curb-contact', 'out-of-bounds', 'tipped', 'speed-envelope',
   'wheel-stop-mounted', 'missed-observation',
@@ -125,7 +125,7 @@ function validateSummary(value: unknown): AttemptSummary | null {
     ? validateObservations(value.observations)
     : [];
   if (!observations) return null;
-  if (!STAGE_IDS.has(value.stageId as number)
+  if (!isStageId(value.stageId)
     || (value.vehicleId !== 'sedan' && value.vehicleId !== 'cuv')
     || (value.outcome !== 'success' && value.outcome !== 'fail')) return null;
   if (value.failureReason !== null && !FAILURE_REASONS.has(value.failureReason as FailureReason)) {

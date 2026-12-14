@@ -26,6 +26,7 @@ import { createOnboarding } from './storage/onboarding';
 import { createPersistence, unlockedStages, type PersistenceStore } from './storage/persistence';
 import { createAttemptHistoryStore } from './storage/attempt-history';
 import { scenarios } from './lessons/scenarios';
+import { STAGE_IDS } from './lessons/stage-ids';
 import type { AppObservation, AppObservationPayload } from './app-observation';
 import { claimedButtons, lampBinding } from './input/lamp-buttons';
 import { controllerProfiles, findControllerProfile } from './input/profiles';
@@ -39,6 +40,7 @@ import { ZERO_SEAT } from './views/head-pose';
 import { deriveVehicleAssetContract } from './vehicle/asset-contract';
 import { profiles as vehicleProfiles } from './vehicle/profiles';
 
+const LAST_STAGE_ID = STAGE_IDS[STAGE_IDS.length - 1]!;
 const LAMPS_OFF: CarLamps = { headlights: false, wipers: false };
 
 export interface AppDeps {
@@ -92,7 +94,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     progress: initial.progress,
     settings: initial.settings,
     selectedStageId: unlockedStages(initial.progress)
-      .find((stage) => !initial.progress.completedStages.includes(stage)) ?? 5,
+      .find((stage) => !initial.progress.completedStages.includes(stage)) ?? LAST_STAGE_ID,
     selectedVehicleId: initial.progress.lastVehicle,
     selectedFreeDriveMap: initial.progress.lastFreeDriveMap,
     selectedConditions: {
@@ -983,7 +985,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         context = { ...context, previewStageId: null };
         if (view.state.kind === 'success') {
           context = { ...context, selectedStageId: context.unlockedStageIds
-            .find((stage) => !context.progress.completedStages.includes(stage)) ?? 5 };
+            .find((stage) => !context.progress.completedStages.includes(stage)) ?? LAST_STAGE_ID };
         }
         closePreview();
         view = { state: { kind: 'menu' }, preview: 'closed' };

@@ -77,7 +77,7 @@ function update(
 
 describe('lesson failure evaluation', () => {
   it('maps static collider contacts to the first typed collision event', () => {
-    const roadside = scenarios[3];
+    const roadside = scenarios[4];
 
     expect(update(roadside, telemetry(), 'stage3-parked-front').event).toEqual({
       reason: 'collision',
@@ -107,40 +107,40 @@ describe('lesson failure evaluation', () => {
   });
 
   it('does not fail on a curb tyre touch', () => {
-    expect(update(scenarios[3], telemetry(), null, 0, 1 / 120, undefined, edge('curb', 'touching')).event)
+    expect(update(scenarios[4], telemetry(), null, 0, 1 / 120, undefined, edge('curb', 'touching')).event)
       .toBeNull();
   });
 
   it.each(['climbing', 'over'] as const)('fails curb-contact when a tyre is %s a curb', (state) => {
-    expect(update(scenarios[3], telemetry(), null, 0, 1 / 120, undefined, edge('curb', state)).event)
+    expect(update(scenarios[4], telemetry(), null, 0, 1 / 120, undefined, edge('curb', state)).event)
       .toEqual({ reason: 'curb-contact', obstacleId: 'roadside-curb-right' });
   });
 
   it.each(['touching', 'climbing'] as const)('does not fail while a tyre is %s a wheel stop', (state) => {
-    expect(update(scenarios[3], telemetry(), null, 0, 1 / 120, undefined, edge('wheel-stop', state)).event)
+    expect(update(scenarios[4], telemetry(), null, 0, 1 / 120, undefined, edge('wheel-stop', state)).event)
       .toBeNull();
   });
 
   it('fails wheel-stop-mounted once a tyre is over a wheel stop', () => {
-    expect(update(scenarios[3], telemetry(), null, 0, 1 / 120, undefined, edge('wheel-stop', 'over')).event)
+    expect(update(scenarios[4], telemetry(), null, 0, 1 / 120, undefined, edge('wheel-stop', 'over')).event)
       .toEqual({ reason: 'wheel-stop-mounted', obstacleId: 'stage5-wheel-stop' });
   });
 
-  it('stage 3: a right-rear tyre touching the curb with the body overhanging is no failure, over is', () => {
+  it('stage 4: a right-rear tyre touching the curb with the body overhanging is no failure, over is', () => {
     const rearRight = (state: TyreEdgeState): readonly WheelEdgeContact[] => [
       ...noEdges.slice(0, 3),
       { colliderId: 'roadside-curb-right', kind: 'curb', state },
     ];
     const car = telemetry({ pose: poseAt(3.2, 0) });
-    expect(update(scenarios[3], car, null, 0, 1 / 120, undefined, rearRight('touching')).event)
+    expect(update(scenarios[4], car, null, 0, 1 / 120, undefined, rearRight('touching')).event)
       .toBeNull();
-    expect(update(scenarios[3], car, null, 0, 1 / 120, undefined, rearRight('over')).event)
+    expect(update(scenarios[4], car, null, 0, 1 / 120, undefined, rearRight('over')).event)
       .toEqual({ reason: 'curb-contact', obstacleId: 'roadside-curb-right' });
   });
 
   it('keeps the approved 0.15 m body-to-curb parking gap free of wheel-curb failure', () => {
     const result = update(
-      scenarios[3],
+      scenarios[4],
       telemetry({ pose: poseAt(3, 0) }),
     );
 
@@ -149,7 +149,7 @@ describe('lesson failure evaluation', () => {
 
   it('fails when the full mirror-aware envelope leaves driving bounds', () => {
     const result = update(
-      scenarios[3],
+      scenarios[4],
       telemetry({ pose: poseAt(3.5, 0) }),
     );
 

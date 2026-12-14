@@ -6,6 +6,8 @@ import type { AssetLoadProgress, ScreenContext, ShellView } from '../runtime-typ
 import type { MessageKey, StageId } from '../contracts';
 import { vi as messages } from '../messages';
 import { scenarios } from '../lessons/scenarios';
+import { STAGE_IDS } from '../lessons/stage-ids';
+import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -56,29 +58,34 @@ it('briefing title, eyebrow and headings', () => {
   expect(stageHeadings).toHaveLength(1);
   expect(stageHeadings[0]?.tagName).toBe('H1');
   expect(stageHeadings[0]?.textContent).toBe(messages.stage1);
-  expect(screen.querySelector('p.eyebrow')?.textContent).toBe(`${messages.briefingEyebrow} 1 / 5`);
+  expect(screen.querySelector('p.eyebrow')?.textContent).toBe(`${messages.briefingEyebrow} 1 / 9`);
   expect(screen.querySelector('h2')?.textContent).toBe(messages.briefingStep);
 });
 
+it('briefing eyebrow counts against the last lesson', () => {
+  const last = STAGE_IDS[STAGE_IDS.length - 1]!;
+  const { screen } = mountBriefing(last);
+  expect(screen.querySelector('p.eyebrow')?.textContent)
+    .toBe(`${messages.briefingEyebrow} ${last} / ${last}`);
+});
+
 it('briefing shows the lesson time of day and weather', () => {
-  const stageId = 3 as StageId;
+  const stageId: StageId = 4;
   const { timeOfDay, weather } = scenarios[stageId].conditions;
-  expect(timeOfDay).toBe('afternoon');
-  expect(weather).toBe('light-rain');
   const { screen } = mountBriefing(stageId);
   const meta = screen.querySelector('.briefing-meta')?.textContent ?? '';
-  expect(meta).toContain(messages.timeAfternoon);
-  expect(meta).toContain(messages.weatherLightRain);
+  expect(meta).toContain(TIME_NAMES[timeOfDay]);
+  expect(meta).toContain(WEATHER_NAMES[weather]);
 });
 
 it('briefing drawing follows lesson and vehicle', () => {
   const drawing = (screenContext: ScreenContext) => {
-    const svg = mountBriefing(4, screenContext).screen.querySelector('svg[role="img"]')!;
+    const svg = mountBriefing(6, screenContext).screen.querySelector('svg[role="img"]')!;
     return { svg, markup: svg.innerHTML.replace(/ls\d+-/g, 'ls-') };
   };
   const sedan = drawing(context);
-  expect(sedan.svg.getAttribute('data-lesson-stage')).toBe('4');
-  expect(sedan.svg.getAttribute('aria-label')).toBe(messages.menuArtLabel4);
+  expect(sedan.svg.getAttribute('data-lesson-stage')).toBe('6');
+  expect(sedan.svg.getAttribute('aria-label')).toBe(messages.menuArtLabel6);
   expect(drawing(context).markup).toBe(sedan.markup);
   expect(drawing({ ...context, selectedVehicleId: 'cuv' }).markup).not.toBe(sedan.markup);
 });
@@ -91,11 +98,11 @@ it('briefing is a labelled dialog', () => {
 });
 
 it('briefing copy', () => {
-  const { screen } = mountBriefing(3, { ...context, selectedVehicleId: 'cuv' });
-  expect(screen.textContent).toContain(messages.goal3);
+  const { screen } = mountBriefing(4, { ...context, selectedVehicleId: 'cuv' });
+  expect(screen.textContent).toContain(messages.goal4);
   expect(screen.textContent).toContain(messages.cuv);
   expect(screen.querySelector('[role="status"]')?.textContent).toBe(messages.briefingNotice);
-  const key = scenarios[3].steps[0]!.instructionKey;
+  const key = scenarios[4].steps[0]!.instructionKey;
   expect(screen.querySelector('.objective-card')?.textContent).toContain(messages[key]);
   expect(screen.querySelector('.objective-card p')?.textContent).toBe(messages[key]);
 });

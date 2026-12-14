@@ -5,6 +5,7 @@ import { validateCalibration } from '../input/calibration';
 import {
   createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES, parseGraphicsSettings,
 } from '../views/graphics-settings';
+import { STAGE_IDS, isStageId } from '../lessons/stage-ids';
 import { isEnvironmentId } from '../world/environments';
 import { isTimeOfDay, isWeather } from '../world/weather/conditions';
 import { DEFAULT_WORLD_ELEMENTS, isWorldElements } from '../world/world-elements';
@@ -14,7 +15,6 @@ import type {
   PersistenceRecord, PersistenceResult, PersistenceSnapshot, RecordStatus, SettingsSaveV1,
 } from '../runtime-types';
 
-const STAGE_IDS: readonly StageId[] = [1, 2, 3, 4, 5];
 const RECORDS: readonly PersistenceRecord[] = ['progress', 'settings', 'calibration'];
 const KEYS: Readonly<Record<PersistenceRecord, string>> = {
   progress: 'park-core.progress.v1',
@@ -53,10 +53,6 @@ export interface PersistenceStore {
   resetRecord(record: PersistenceRecord): PersistenceResult;
 }
 
-function isStageId(value: unknown): value is StageId {
-  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5;
-}
-
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -69,7 +65,8 @@ function validateProgress(value: unknown): ProgressSaveV1 | null {
   if (!isObject(value) || value.version !== 1 || !Array.isArray(value.completedStages) ||
       !value.completedStages.every(isStageId) || !isVehicleId(value.lastVehicle)) return null;
   if (new Set(value.completedStages).size !== value.completedStages.length) return null;
-  if (value.completedStages.some((stageId, index) => stageId !== index + 1)) return null;
+  // Completions must be a prefix of the lesson path.
+  if (value.completedStages.some((stageId, index) => stageId !== STAGE_IDS[index])) return null;
   return {
     version: 1,
     completedStages: [...value.completedStages],

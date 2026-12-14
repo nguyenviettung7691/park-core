@@ -242,7 +242,7 @@ it('renders the gamepad guide when the gamepad is the input source', () => {
 
 describe('recap popups', () => {
   const summary: AttemptSummary = {
-    stageId: 3, vehicleId: 'cuv', outcome: 'success', failureReason: null, obstacleId: null,
+    stageId: 4, vehicleId: 'cuv', outcome: 'success', failureReason: null, obstacleId: null,
     elapsedSimulationS: 42.5, closestSampledClearanceM: 0.31, peakSpeedMps: 2, directionChanges: 3,
     curbTouches: 1, nearMisses: [], acknowledgedStepIds: [], usedAids: [], observations: [],
   } as unknown as AttemptSummary;
@@ -265,10 +265,10 @@ describe('recap popups', () => {
     expect(screen.getAttribute('role')).toBe('dialog');
     expect(screen.getAttribute('aria-modal')).toBe('true');
     expect(screen.querySelector('h1')?.textContent).toBe(messages.successTitle);
-    expect(screen.querySelector('.eyebrow')?.textContent).toBe(`${messages.stage3} · ${messages.cuv}`);
+    expect(screen.querySelector('.eyebrow')?.textContent).toBe(`${messages.stage4} · ${messages.cuv}`);
     const figure = screen.querySelector('.recap-figure svg.lesson-illustration');
-    expect(figure?.getAttribute('data-lesson-stage')).toBe('3');
-    expect(figure?.getAttribute('aria-label')).toBe(messages.menuArtLabel3);
+    expect(figure?.getAttribute('data-lesson-stage')).toBe('4');
+    expect(figure?.getAttribute('aria-label')).toBe(messages.menuArtLabel4);
     expect(screen.querySelector('.recap-badge')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.querySelector('[data-recap-outcome]')?.textContent).toBe(messages.recapSuccess);
     expect(screen.querySelector('[data-practice-tip]')).toBeNull();

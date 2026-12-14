@@ -716,7 +716,7 @@ describe('tyre-edge physics in the rig', () => {
   });
 });
 
-const GARAGE_STOP_STAGES: readonly StageId[] = [1, 2, 4];
+const GARAGE_STOP_STAGES: readonly StageId[] = [1, 2, 6];
 const STAGE_CASES = GARAGE_STOP_STAGES.flatMap((stageId) =>
   IDS.map((id) => ({ stageId, id })));
 
@@ -814,7 +814,7 @@ describe('garage wheel stops in the lesson world', () => {
   /*
    * Review M5: the measured mount threshold (coasting from 1 m, no brake, leading axle into the
    * stop). Climbing is momentum-only, so a stop is mounted well below 15 km/h: walking pace in
-   * reverse (stages 2, 4: 1.5 m/s fails, 1.2 m/s holds) and 2 m/s nose-in (stage 1: 1.5 m/s
+   * reverse (stages 2, 6: 1.5 m/s fails, 1.2 m/s holds) and 2 m/s nose-in (stage 1: 1.5 m/s
    * climbs part way and rolls back). Documented in docs/phase-8-asset-catalog.md.
    */
   const MOUNT_CASES = STAGE_CASES.flatMap(({ stageId, id }) => {

@@ -41,8 +41,8 @@ describe('actor schedules', () => {
   });
 
   it('uses coach rules on the easy tier and realistic otherwise', () => {
-    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[3] }).rules).toBe('coach');
-    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[4] }).rules).toBe('realistic');
+    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[4] }).rules).toBe('coach');
+    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[6] }).rules).toBe('realistic');
     expect(scheduleForMode({ kind: 'sandbox', environmentId: 'garage' }).rules)
       .toBe('realistic');
   });
@@ -249,12 +249,12 @@ describe('actor schedules', () => {
     }
   });
 
-  it('the stage 5 car yields behind the learner, waits, then leaves without contact', () => {
+  it('the stage 9 car yields behind the learner, waits, then leaves without contact', () => {
     for (const profile of vehicles) {
       let blockedS = 0;
       let lastActiveS = 0;
       let timeS = 0;
-      simulate(lessonWorld(5), profile, 5, 20, (state, contactId) => {
+      simulate(lessonWorld(9), profile, 9, 20, (state, contactId) => {
         timeS += DT;
         expect(contactId).toBeNull();
         const box = actorBoxes(state).find(({ id }) => id === 'car-stage5-behind');
@@ -823,7 +823,7 @@ describe('npcCarModels', () => {
         .filter(({ actor }) => actor.kind === 'car').map(({ actor }) => actor.model ?? 'sedan'))];
       expect(npcCarModels(scheduleForMode({ kind: 'lesson', scenario }).schedule)).toEqual(expected);
     }
-    expect(npcCarModels(scheduleForMode({ kind: 'lesson', scenario: scenarios[3] }).schedule))
+    expect(npcCarModels(scheduleForMode({ kind: 'lesson', scenario: scenarios[4] }).schedule))
       .toEqual(['sedan']);
   });
 });

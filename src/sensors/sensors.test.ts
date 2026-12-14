@@ -180,7 +180,7 @@ describe('Cannon proximity rays', () => {
 
 describe('garage wheel stops and the parking sensors', () => {
   it.each([
-    [1, 'sedan'], [1, 'cuv'], [2, 'sedan'], [2, 'cuv'], [4, 'sedan'], [4, 'cuv'],
+    [1, 'sedan'], [1, 'cuv'], [2, 'sedan'], [2, 'cuv'], [6, 'sedan'], [6, 'cuv'],
   ] as const)('stage %s/%s: no sensor reports the stop while the tyres touch it', (stageId, id) => {
     const scenario = scenarios[stageId];
     const [stop] = wheelStops(scenario);

@@ -34,8 +34,8 @@ export async function boundedStep<T>(work: Promise<T>, timeoutMs: number, timeou
 }
 const FIRST_SAMPLE_MS = 10_000;
 const TARGET_SPEED_MPS = 0.7;
-// Stage 4 only: approach speed tapers with remaining route distance (m/s per m) so the final brake starts from a crawl.
-const STAGE4_MIN_APPROACH_MPS = 0.15;
+// Stage 6 only: approach speed tapers with remaining route distance (m/s per m) so the final brake starts from a crawl.
+const STAGE6_MIN_APPROACH_MPS = 0.15;
 const ROUTE_RADIUS_M = 5;
 const ROUTE_SPACING_M = 0.04;
 const LOOKAHEAD_SAMPLES = 30;
@@ -595,8 +595,8 @@ export async function driveLesson(
       else {
         const end = route[route.length - 1];
         const remainingM = Math.hypot(end[0] - rear[0], end[2] - rear[2]);
-        if (stageId === 4) {
-          const approachMps = Math.min(TARGET_SPEED_MPS, Math.max(STAGE4_MIN_APPROACH_MPS, remainingM));
+        if (stageId === 6) {
+          const approachMps = Math.min(TARGET_SPEED_MPS, Math.max(STAGE6_MIN_APPROACH_MPS, remainingM));
           input = { steering: axis, throttle: speed < approachMps ? 0.3 : 0, brake: speed > approachMps + 0.1 ? 0.5 : 0 };
           continue;
         }

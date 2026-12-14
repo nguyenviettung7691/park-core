@@ -175,10 +175,10 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       wheelStop('stage2-wheel-stop', 0, -8.60),
     ],
   },
-  3: {
-    stageId: 3,
+  4: {
+    stageId: 4,
     environmentId: 'roadside',
-    titleKey: 'stage3',
+    titleKey: 'stage4',
     spawnByVehicle: spawns(0, -7.1, 0),
     drivingBounds: roadsideBounds,
     regions: {
@@ -217,10 +217,10 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage3-parked-front', [2.9, 0.8, 10], [0.9, 0.8, 2.3]),
     ],
   },
-  4: {
-    stageId: 4,
+  6: {
+    stageId: 6,
     environmentId: 'garage',
-    titleKey: 'stage4',
+    titleKey: 'stage6',
     spawnByVehicle: spawns(5.4, 9, Math.PI),
     drivingBounds: garageBounds,
     regions: {
@@ -255,10 +255,10 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       wheelStop('stage4-wheel-stop', 5.4, -8.60),
     ],
   },
-  5: {
-    stageId: 5,
+  9: {
+    stageId: 9,
     environmentId: 'roadside',
-    titleKey: 'stage5',
+    titleKey: 'stage9',
     spawnByVehicle: spawns(-1.5, -7.32, 0),
     drivingBounds: roadsideBounds,
     regions: {

@@ -363,24 +363,24 @@ describe('menu lesson preview', () => {
 
   it('preview-stage on a locked stage shows it without changing the selection', () => {
     const { app, card, start } = previewApp();
-    card(4).click();
-    expect(card(4).getAttribute('aria-pressed')).toBe('true');
-    expect(card(4).dataset.locked).toBe('true');
+    card(6).click();
+    expect(card(6).getAttribute('aria-pressed')).toBe('true');
+    expect(card(6).dataset.locked).toBe('true');
     expect(start().disabled).toBe(true);
     card(2).click();
     expect(card(2).getAttribute('aria-pressed')).toBe('true');
-    expect(card(4).getAttribute('aria-pressed')).toBe('false');
+    expect(card(6).getAttribute('aria-pressed')).toBe('false');
     expect(start().disabled).toBe(false);
     app.dispose();
   });
 
   it('preview survives vehicle change and save', () => {
     const { f, app, card } = previewApp();
-    card(4).click();
+    card(6).click();
     const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
     select.value = 'cuv';
     select.dispatchEvent(new Event('change'));
-    expect(card(4).getAttribute('aria-pressed')).toBe('true');
+    expect(card(6).getAttribute('aria-pressed')).toBe('true');
     app.dispose();
   });
 
@@ -415,18 +415,18 @@ describe('menu lesson preview', () => {
 
   it('free drive clears a locked preview', async () => {
     const { f, app, card } = previewApp();
-    card(4).click();
+    card(6).click();
     f.click(messages.freeDrive);
     await f.flush();
     f.leaveRunning();
-    expect(card(4).getAttribute('aria-pressed')).toBe('false');
+    expect(card(6).getAttribute('aria-pressed')).toBe('false');
     expect(card(2).getAttribute('aria-pressed')).toBe('true');
     app.dispose();
   });
 
   it('continue clears the preview and shows the recommended stage', async () => {
     const { f, app, card } = previewApp();
-    card(4).click();
+    card(6).click();
     card(2).click();
     f.click(messages.startStage);
     await f.flush();
@@ -435,19 +435,19 @@ describe('menu lesson preview', () => {
     f.events.onAttemptOutcome!({ ...attemptSummary, stageId: 2 });
     await f.flush();
     f.click('Về hành trình');
-    expect(card(4).getAttribute('aria-pressed')).toBe('false');
+    expect(card(6).getAttribute('aria-pressed')).toBe('false');
     expect(f.root.querySelector('[data-stage-id][aria-pressed="true"]')).not.toBeNull();
     app.dispose();
   });
 });
 
-it('recommends Stage 5 for replay after completing the full curriculum', () => {
+it('recommends Stage 9 for replay after completing the full curriculum', () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 3, 4, 5], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 4, 6, 9], lastVehicle: 'sedan' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
-  expect(f.root.querySelector('[data-stage-id="5"]')?.getAttribute('aria-pressed')).toBe('true');
+  expect(f.root.querySelector('[data-stage-id="9"]')?.getAttribute('aria-pressed')).toBe('true');
   f.root.querySelector<HTMLButtonElement>('[data-stage-id="1"]')!.click();
   expect(f.root.querySelector('[data-stage-id="1"]')?.getAttribute('aria-pressed')).toBe('true');
   app.dispose();
@@ -985,7 +985,7 @@ it('free drive loads the chosen map, saves it, and lessons keep their own map', 
   expect(loadSceneAssets).toHaveBeenLastCalledWith('park', 'sedan', expect.any(AbortSignal), expect.any(Function),
     { npcModels: ['sedan'] });
   f.leaveRunning();
-  f.root.querySelector<HTMLButtonElement>('[data-stage-id="3"]')?.click();
+  f.root.querySelector<HTMLButtonElement>('[data-stage-id="4"]')?.click();
   f.root.querySelector<HTMLButtonElement>('#start-stage')?.click();
   await f.flush();
   expect(loadSceneAssets).toHaveBeenLastCalledWith(
@@ -2006,10 +2006,10 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
 it('applies the stage guidance: reduced stages show only the short observation line', async () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 3], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 4], lastVehicle: 'sedan' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
-  f.root.querySelector<HTMLButtonElement>('[data-stage-id="4"]')!.click();
+  f.root.querySelector<HTMLButtonElement>('[data-stage-id="6"]')!.click();
   f.click('Bắt đầu bài học');
   await f.flush();
   f.click('Bắt đầu lái');

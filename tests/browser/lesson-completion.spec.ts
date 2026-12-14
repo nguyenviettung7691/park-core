@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enterLessonMenu } from '../ui-journey';
 import type { StageId, VehicleId } from '../../src/contracts';
+import { STAGE_IDS, nextStageId } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
 import {
   calibrateThroughUi, driveLesson, ensureGamepadReady, installObservationAndPad, releasePad,
 } from './lesson-driver';
 
-const stages: readonly StageId[] = [1, 2, 3, 4, 5];
 // A hang guard: each drive is bounded in simulated time (lesson-driver.ts), and on software GL
 // the simulation runs at about half of wall time.
 const JOURNEY_TIMEOUT_MS = 30 * 60_000;
@@ -21,7 +21,7 @@ async function startStage(
   page: Page, vehicleId: VehicleId, stageId: StageId, capture?: (name: string) => Promise<void>,
 ) {
   await page.locator('#vehicle').selectOption(vehicleId);
-  for (const other of stages) {
+  for (const other of STAGE_IDS) {
     const choice = page.locator(`[data-stage-id="${other}"]`);
     if (other <= stageId) await expect(choice).not.toHaveAttribute('data-locked', 'true');
     else await expect(choice).toHaveAttribute('data-locked', 'true');
@@ -66,18 +66,19 @@ async function completeStage(
 async function verifyPersistence(page: Page, vehicleId: VehicleId, stageId: StageId) {
   await openMenuAfterReload(page);
   await expect(page.locator(`[data-stage-id="${stageId}"]`)).toContainText(vi.completedStage);
-  if (stageId < 5) {
-    await expect(page.locator(`[data-stage-id="${stageId + 1}"]`)).not.toHaveAttribute('data-locked', 'true');
-    if (stageId < 4) {
-      await expect(page.locator(`[data-stage-id="${stageId + 2}"]`)).toHaveAttribute('data-locked', 'true');
+  const next = nextStageId(stageId);
+  if (next !== null) {
+    await expect(page.locator(`[data-stage-id="${next}"]`)).not.toHaveAttribute('data-locked', 'true');
+    const afterNext = nextStageId(next);
+    if (afterNext !== null) {
+      await expect(page.locator(`[data-stage-id="${afterNext}"]`)).toHaveAttribute('data-locked', 'true');
     }
   } else {
-    await expect(page.locator('[data-stage-id="6"]')).toHaveCount(0);
-    await expect(page.locator('[data-stage-id]')).toHaveCount(5);
+    await expect(page.locator('[data-stage-id]')).toHaveCount(STAGE_IDS.length);
   }
   await page.getByRole('button', { name: vi.openHistory, exact: true }).click();
   const attempts = page.locator('[data-attempt-id]');
-  await expect(attempts).toHaveCount(stageId);
+  await expect(attempts).toHaveCount(STAGE_IDS.indexOf(stageId) + 1);
   await expect(attempts.first()).toContainText(vi[`stage${stageId}`]);
   await expect(attempts.first()).toContainText(vehicleId === 'sedan' ? vi.sedan : vi.cuv);
   await expect(attempts.first()).toHaveAttribute('data-outcome', 'success');
@@ -92,7 +93,7 @@ async function verifyPersistence(page: Page, vehicleId: VehicleId, stageId: Stag
 }
 
 for (const vehicleId of ['sedan', 'cuv'] as const) {
-  test(`${vehicleId} completes lessons 1-5 through real gamepad and keyboard journey`, async ({ page }, testInfo) => {
+  test(`${vehicleId} completes every lesson through real gamepad and keyboard journey`, async ({ page }, testInfo) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     const errors: string[] = [];
     const lines: string[] = [];
@@ -113,7 +114,7 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
     await expect(page.locator('#start-stage')).toBeEnabled();
 
     try {
-      for (const stageId of stages) {
+      for (const stageId of STAGE_IDS) {
         await test.step(`stage ${stageId} ${vehicleId}`, async () => {
           const capture = vehicleId === 'sedan' && stageId === 1
             ? async (name: string) => { await page.screenshot({ path: testInfo.outputPath(name) }); }
@@ -135,24 +136,25 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
   });
 }
 
-test('stage 3 reverse without observation fails', async ({ page }) => {
+test('stage 6 reverse without observation fails', async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  // Stages 1 and 2 already completed, so stage 3 is open without driving them first.
+  // Stage 6 is the first lesson where a missed reverse check fails. Stages 1, 2 and 4 are
+  // already completed, so it is open without driving them first.
   await page.addInitScript(() => localStorage.setItem('park-core.progress.v1',
-    JSON.stringify({ version: 1, completedStages: [1, 2], lastVehicle: 'sedan' })));
+    JSON.stringify({ version: 1, completedStages: [1, 2, 4], lastVehicle: 'sedan' })));
   await installObservationAndPad(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await enterLessonMenu(page);
   await calibrateThroughUi(page);
   await expect(page.locator('#start-stage')).toBeEnabled();
-  await startStage(page, 'sedan', 3);
+  await startStage(page, 'sedan', 6);
 
-  const result = await driveLesson(page, 3, 'sedan', undefined, undefined, { skipObservation: true });
+  const result = await driveLesson(page, 6, 'sedan', undefined, undefined, { skipObservation: true });
   expect(result.summary).toMatchObject({
-    stageId: 3, vehicleId: 'sedan', outcome: 'fail', failureReason: 'missed-observation', obstacleId: null,
+    stageId: 6, vehicleId: 'sedan', outcome: 'fail', failureReason: 'missed-observation', obstacleId: null,
   });
   const reverses = result.summary.observations.filter((record) => record.moment === 'reverse');
   expect(reverses).toHaveLength(1);

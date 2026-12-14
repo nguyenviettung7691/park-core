@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { scenarios } from '../../src/lessons/scenarios';
+import { STAGE_IDS } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
 import { closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
 import type {} from './fixtures/phase-8';
@@ -35,16 +36,16 @@ for (const vehicle of ['sedan', 'cuv']) {
   }
 }
 
-for (const stage of [1, 2, 3, 4, 5]) {
+for (const stage of STAGE_IDS) {
   test(`stage ${stage} parked cars align with the rendered lesson`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    const environment = stage === 3 || stage === 5 ? 'roadside' : 'garage';
+    const environment = scenarios[stage].environmentId;
     expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${environment}&stage=${stage}`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
-    expect(report.parkedTriangles).toHaveLength(stage === 4 ? 1 : 2);
+    expect(report.parkedTriangles).toHaveLength(stage === 6 ? 1 : 2);
     for (const count of report.parkedTriangles) expect(count).toBeLessThanOrEqual(4000);
-    expect(report.wheelStopTriangles).toHaveLength(stage === 3 || stage === 5 ? 0 : 1);
+    expect(report.wheelStopTriangles).toHaveLength(environment === 'roadside' ? 0 : 1);
     for (const count of report.wheelStopTriangles) expect(count).toBeGreaterThan(0);
     for (const frame of report.frames) {
       expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(140);
@@ -56,7 +57,7 @@ for (const stage of [1, 2, 3, 4, 5]) {
   });
 }
 
-for (const stage of [1, 2, 4]) {
+for (const stage of [1, 2, 6] as const) {
   for (const vehicle of ['sedan', 'cuv']) {
     test(`stage ${stage} ${vehicle} rests its tyres against the garage wheel stop`, async ({ page }, info) => {
       const errors: string[] = [];
@@ -64,7 +65,8 @@ for (const stage of [1, 2, 4]) {
       expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage&stage=${stage}&pose=stop-touch`)).toBe('ready');
       const report = await page.evaluate(() => window.phase8Capture.report());
       const leading = stage === 1 ? report.wheelEdges.slice(0, 2) : report.wheelEdges.slice(2);
-      expect(leading).toEqual([`stage${stage}-wheel-stop:touching`, `stage${stage}-wheel-stop:touching`]);
+      const stopId = scenarios[stage].obstacles.find(({ kind }) => kind === 'wheel-stop')!.id;
+      expect(leading).toEqual([`${stopId}:touching`, `${stopId}:touching`]);
       for (const frame of report.frames) {
         expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(140);
       }
@@ -98,7 +100,7 @@ for (const vehicle of ['sedan', 'cuv']) {
 
 const mirrorShot = { left: 'mirror-left', right: 'mirror-right', rear: 'mirror-rear' } as const;
 
-for (const stage of [1, 2, 3, 4, 5] as const) {
+for (const stage of STAGE_IDS) {
   test(`stage ${stage} scripted actors render within the lesson budget at the check moment`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
