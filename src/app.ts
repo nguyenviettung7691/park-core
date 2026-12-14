@@ -26,7 +26,7 @@ import { createOnboarding } from './storage/onboarding';
 import { createPersistence, unlockedStages, type PersistenceStore } from './storage/persistence';
 import { createAttemptHistoryStore } from './storage/attempt-history';
 import { scenarios } from './lessons/scenarios';
-import { STAGE_IDS } from './lessons/stage-ids';
+import { LAST_STAGE_ID } from './lessons/stage-ids';
 import type { AppObservation, AppObservationPayload } from './app-observation';
 import { claimedButtons, lampBinding } from './input/lamp-buttons';
 import { controllerProfiles, findControllerProfile } from './input/profiles';
@@ -40,7 +40,6 @@ import { ZERO_SEAT } from './views/head-pose';
 import { deriveVehicleAssetContract } from './vehicle/asset-contract';
 import { profiles as vehicleProfiles } from './vehicle/profiles';
 
-const LAST_STAGE_ID = STAGE_IDS[STAGE_IDS.length - 1]!;
 const LAMPS_OFF: CarLamps = { headlights: false, wipers: false };
 
 export interface AppDeps {

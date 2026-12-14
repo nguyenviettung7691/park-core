@@ -128,6 +128,11 @@ describe('progress save version 2', () => {
       .toEqual([4]);
   });
 
+  it('a version 2 save with unsorted ids loads sorted: [4, 1] -> [1, 4]', () => {
+    expect(load({ version: 2, completedStages: [4, 1], ...rest }).progress.completedStages)
+      .toEqual([1, 4]);
+  });
+
   it('version 2 rejects unknown ids and duplicates, accepts gaps', () => {
     expect(load({ version: 2, completedStages: [1, 4, 9], ...rest }).progress.completedStages)
       .toEqual([1, 4, 9]);

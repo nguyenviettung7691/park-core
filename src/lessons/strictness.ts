@@ -1,5 +1,6 @@
 import type { ActorRules, Strictness } from '../contracts';
-import { WINDOW_S } from './observation';
+/** Hard-tier look window: looks count for this long before the commit point. */
+export const WINDOW_S = 8;
 
 export interface StrictnessRules {
   /** Seconds a look stays valid before a commit; null = since the last commit. */

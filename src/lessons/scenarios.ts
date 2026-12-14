@@ -8,7 +8,6 @@ import type {
   ScenarioDefinition,
   SpawnPose,
   StageId,
-  Strictness,
   Vec3Data,
 } from '../contracts';
 import { STRICTNESS } from './strictness';
@@ -53,19 +52,27 @@ function spawns(x: number, z: number, yawRad: number): Readonly<Record<'sedan' |
   };
 }
 
+type TargetSpec = Omit<ParkingTarget, 'headingToleranceRad'>;
+
+/** Builds a scenario; the target's heading tolerance comes from the scenario's strictness tier. */
+function scenario(def: Omit<ScenarioDefinition, 'target'> & { readonly target: TargetSpec }): ScenarioDefinition {
+  return {
+    ...def,
+    target: { ...def.target, headingToleranceRad: STRICTNESS[def.strictness].headingToleranceRad },
+  };
+}
+
 function target(
   x: number,
   z: number,
   widthM: number,
   lengthM: number,
   headingRad: number,
-  strictness: Strictness,
   curbId: string | null = null,
-): ParkingTarget {
+): TargetSpec {
   return {
     region: region(x, z, widthM / 2, lengthM / 2, headingRad),
     insetM: 0.05,
-    headingToleranceRad: STRICTNESS[strictness].headingToleranceRad,
     stationaryDwellS: 2,
     curbId,
     curbGapRangeM: curbId ? [0.15, 0.30] : null,
@@ -99,7 +106,7 @@ function step(
 }
 
 const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
-  1: {
+  1: scenario({
     stageId: 1,
     environmentId: 'garage',
     titleKey: 'stage1',
@@ -109,7 +116,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(0, 9, 3, 2.5),
       target: region(0, -5, 1.5, 3),
     },
-    target: target(0, -5, 3, 6, 0, 'easy'),
+    target: target(0, -5, 3, 6, 0),
     steps: [
       step('survey-space', 'stepTitleSurveySpace', 'lessonSurveySpace', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
@@ -133,8 +140,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage1-parked-right', [3.4, 0.8, -5], [0.9, 0.8, 2.2]),
       wheelStop('stage1-wheel-stop', 0, -6.70),
     ],
-  },
-  2: {
+  }),
+  2: scenario({
     stageId: 2,
     environmentId: 'garage',
     titleKey: 'stage2',
@@ -144,7 +151,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(0, 10, 3, 2.5, Math.PI),
       target: region(0, -7, 1.4, 2.75, Math.PI),
     },
-    target: target(0, -7, 2.8, 5.5, Math.PI, 'easy'),
+    target: target(0, -7, 2.8, 5.5, Math.PI),
     steps: [
       step('approach-space', 'stepTitleApproachStart', 'lessonSurveySpace', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
@@ -174,8 +181,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage2-parked-right', [3.2, 0.8, -7], [0.8, 0.8, 2.2]),
       wheelStop('stage2-wheel-stop', 0, -8.60),
     ],
-  },
-  4: {
+  }),
+  4: scenario({
     stageId: 4,
     environmentId: 'roadside',
     titleKey: 'stage4',
@@ -185,7 +192,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(0, -7.1, 1.8, 1.8),
       target: region(2.9, 0, 1.25, 3.5),
     },
-    target: target(2.9, 0, 2.5, 7, 0, 'easy', 'roadside-curb-right'),
+    target: target(2.9, 0, 2.5, 7, 0, 'roadside-curb-right'),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
         [{ kind: 'indicator', value: 'right' }], 'target'),
@@ -216,8 +223,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage3-parked-rear', [2.9, 0.8, -10], [0.9, 0.8, 2.3]),
       box('stage3-parked-front', [2.9, 0.8, 10], [0.9, 0.8, 2.3]),
     ],
-  },
-  6: {
+  }),
+  6: scenario({
     stageId: 6,
     environmentId: 'garage',
     titleKey: 'stage6',
@@ -227,7 +234,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(5.4, 9, 2.5, 2.5, Math.PI),
       target: region(5.4, -7, 1.3, 2.65, Math.PI),
     },
-    target: target(5.4, -7, 2.6, 5.3, Math.PI, 'medium'),
+    target: target(5.4, -7, 2.6, 5.3, Math.PI),
     steps: [
       step('assess-pillars', 'stepTitleAssessPillars', 'lessonAssessPillars', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
@@ -254,8 +261,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage4-adjacent-vehicle', [2.7, 0.8, -7], [0.7, 0.8, 2.1]),
       wheelStop('stage4-wheel-stop', 5.4, -8.60),
     ],
-  },
-  9: {
+  }),
+  9: scenario({
     stageId: 9,
     environmentId: 'roadside',
     titleKey: 'stage9',
@@ -265,7 +272,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(-1.5, -7.3, 2, 2),
       target: region(2.9, 1, 1.25, 3.25),
     },
-    target: target(2.9, 1, 2.5, 6.5, 0, 'hard', 'roadside-curb-right'),
+    target: target(2.9, 1, 2.5, 6.5, 0, 'roadside-curb-right'),
     steps: [
       step('recall-sequence', 'stepTitleRecall', 'lessonRecallApproach', 'setup',
         [{ kind: 'acknowledgement' }], 'target'),
@@ -292,7 +299,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage5-parked-rear', [2.9, 0.8, -10], [0.9, 0.8, 2.3]),
       box('stage5-parked-front', [2.9, 0.8, 11], [0.9, 0.8, 2.3]),
     ],
-  },
+  }),
 });
 
 export { scenarios };

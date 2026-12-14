@@ -24,8 +24,7 @@ export const REST_SPEED_MPS = 0.1;
 export const REVERSE_REST_S = 1.5;
 /** A signal given while moving commits this long after switching on. */
 export const SIGNAL_GRACE_S = 3;
-/** Hard-tier look window: looks count for this long before the commit point. */
-export const WINDOW_S = 8;
+export { WINDOW_S } from './strictness';
 
 /** Float slack in favour of the driver on accumulated-time comparisons. */
 const TIME_EPSILON_S = 1e-9;
