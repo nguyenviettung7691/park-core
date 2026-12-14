@@ -5,7 +5,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
-const stages = [1, 2, 3, 4, 6, 9] as const satisfies readonly StageId[];
+const stages = [1, 2, 3, 4, 5, 6, 9] as const satisfies readonly StageId[];
 const part = (svg: SVGSVGElement, name: string) => [...svg.querySelectorAll(`[data-part="${name}"]`)];
 const isStraight = (path: Element) => !/[AaCcQqSsTt]/.test(path.getAttribute('d') ?? '');
 
@@ -73,4 +73,15 @@ it('stage 3 pulls forward into a lay-by on the right with the indicator on', () 
   expect(part(svg, 'path-forward')).toHaveLength(1);
   expect(part(svg, 'path-reverse')).toHaveLength(0);
   expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
+});
+
+it('stage 5 reverses into an alley bay on the right, behind which a car is parked', () => {
+  const svg = createLessonIllustration(5, 'sedan');
+  expect(part(svg, 'bay')).toHaveLength(1);
+  expect(part(svg, 'bay')[0]!.getAttribute('data-side')).toBe('right');
+  expect(part(svg, 'neighbour')).toHaveLength(1);
+  expect(part(svg, 'path-reverse')).toHaveLength(1);
+  expect(part(svg, 'path-reverse').every(isStraight)).toBe(false);
+  expect(part(svg, 'path-forward')).toHaveLength(0);
+  expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'R')).toBe(true);
 });

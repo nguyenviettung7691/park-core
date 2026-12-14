@@ -83,7 +83,7 @@ it('cards preview every stage and mark locked ones', () => {
   const cards = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
   expect(cards.map((card) => Number(card.dataset.stageId))).toEqual([...STAGE_IDS]);
   expect(cards.map((card) => card.querySelector('.stage-card-code')?.textContent))
-    .toEqual(['01', '02', '03', '04', '06', '09'].map((code) => `${messages.menuStagePrefix} ${code}`));
+    .toEqual(['01', '02', '03', '04', '05', '06', '09'].map((code) => `${messages.menuStagePrefix} ${code}`));
   expect(cards.every((card) => !card.disabled)).toBe(true);
   for (const card of cards.slice(1)) {
     expect(card.dataset.locked).toBe('true');
@@ -92,7 +92,7 @@ it('cards preview every stage and mark locked ones', () => {
   expect(cards[0]!.dataset.locked).toBeUndefined();
   expect(cards[0]!.getAttribute('aria-pressed')).toBe('true');
   expect(cards[0]!.textContent).toContain(messages.menuSelectedTag);
-  cards[4]!.click();
+  cards[5]!.click();
   expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 6 });
 });
 

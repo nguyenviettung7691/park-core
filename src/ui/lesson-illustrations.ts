@@ -6,7 +6,9 @@ import { vi } from '../messages';
  * up unless rotated. Each drawing follows src/lessons/scenarios.ts: lessons 2
  * and 6 are straight reverses; lesson 6 has one neighbouring car, pillars and a
  * wheel stop; lesson 3 pulls forward into a lay-by off the park road (drawn
- * along the long axis); lessons 4 and 9 park against the right curb. Ids use an `ls-`
+ * along the long axis); lessons 4 and 9 park against the right curb; lesson 5
+ * reverses into the alley bay on the right, ahead of a parked car (also drawn
+ * along the long axis). Ids use an `ls-`
  * prefix so they never collide with other illustrations in the document.
  */
 
@@ -159,6 +161,22 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${path('M268 118C268 176 362 150 362 196', 'reverse')}
         ${car({ cx: 268, cy: 60, size, player: true, cuv, reversing: true, indicatorRight: true })}
         ${gear(222, 150, 'R')}</g>`;
+    case 5:
+      // Alley cross lane along the long axis (22 px per metre), heading right between house fronts;
+      // the bay opens on the right (below) with the parked car behind the space and house n7 ending
+      // it, and lane C leaves to the left (above) just behind the learner.
+      return `<g fill="#3a3154" fill-opacity=".55">
+          <rect x="0" y="0" width="319" height="80"/><rect x="389" y="0" width="91" height="80"/>
+          <rect x="0" y="150" width="90" height="170"/><rect x="90" y="207" width="299" height="113"/>
+          <rect x="389" y="150" width="91" height="170"/>
+        </g>
+        <rect data-part="bay" data-side="right" x="90" y="150" width="299" height="57" rx="4"
+          fill="url(#ls-hatch)" fill-opacity=".35" stroke="#5b507a" stroke-width="1.4"/>
+        ${car({ cx: 147, cy: 179, size: PARKED, angle: 90, part: 'neighbour' })}
+        ${bay(218, 153, 123, 52, true)}
+        ${path(`M${423 - length / 2} 125C330 125 343 179 300 179`, 'reverse')}
+        ${car({ cx: 423, cy: 125, size, angle: 90, player: true, cuv, reversing: true, indicatorRight: true })}
+        ${gear(250, 104, 'R')}`;
     case 6:
       return `${GARAGE_FLOOR}
         ${bay(150, 24, 68, 130)}${bay(226, 24, 60, 130, true)}

@@ -285,7 +285,7 @@ describe('completed attempt history', () => {
   });
 
   it.each([
-    ['unknown stage', { ...summary, stageId: 5 }],
+    ['unknown stage', { ...summary, stageId: 7 }],
     ['non-finite metric', { ...summary, peakSpeedMps: Number.NaN }],
     ['inconsistent success failure', { ...summary, failureReason: 'collision' }],
     ['unknown field', { ...summary, internal: true }],
