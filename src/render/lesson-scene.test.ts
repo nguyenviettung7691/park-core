@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Box3, Mesh, Vector3 } from 'three';
 import type { LessonRuntime } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
+import { STAGE_IDS } from '../lessons/stage-ids';
 import { vehicleTemplate, wheelStopTemplate } from '../test/vehicle-template';
 import { createLessonScene } from './lesson-scene';
 
@@ -112,7 +113,7 @@ describe('lesson scene', () => {
     lessonScene.dispose();
   });
 
-  it.each([1, 2, 4, 6] as const)('keeps stage %s regions at the flat 0.015 height', (stageId) => {
+  it.each(STAGE_IDS)('keeps stage %s regions at the flat 0.015 height', (stageId) => {
     const scenario = scenarios[stageId];
     const lessonScene = createLessonScene(scenario, vehicleTemplate(), wheelStopTemplate());
     const regionMeshes = lessonScene.group.children.filter(

@@ -142,16 +142,17 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${gear(286, 190, 'R')}`;
     case 3:
       // Park road along the long axis, heading right; the gravel lay-by opens on the right (below).
+      // West to east as in the park: verge tree n3, the learner, the lay-by, the footpath, tree n4.
       return `<path d="M0 40H480 M0 170H150 M400 170H480" stroke="#94a3b8" stroke-opacity=".5" stroke-width="2"/>
         <path d="M0 105H480" stroke="#f8fafc" stroke-opacity=".25" stroke-width="2" stroke-dasharray="18 14"/>
         <rect data-part="lay-by" data-side="right" x="150" y="170" width="250" height="110" rx="6"
           fill="url(#ls-hatch)" fill-opacity=".45" stroke="#5b507a" stroke-width="1.4"/>
-        <rect data-part="footpath" x="440" y="0" width="22" height="320" fill="#3a3154" fill-opacity=".55"/>
-        <circle cx="118" cy="200" r="10" fill="#166534" fill-opacity=".7"/>
-        <circle cx="430" cy="200" r="10" fill="#166534" fill-opacity=".7"/>
+        <rect data-part="footpath" x="424" y="0" width="22" height="320" fill="#3a3154" fill-opacity=".55"/>
+        <circle data-part="tree" cx="30" cy="200" r="10" fill="#166534" fill-opacity=".7"/>
+        <circle data-part="tree" cx="464" cy="200" r="10" fill="#166534" fill-opacity=".7"/>
         ${bay(258, 190, 126, 58, true)}
-        ${path(`M${86 + length / 2} 138C214 138 214 219 ${318 - length / 2} 219`, 'forward')}
-        ${car({ cx: 80, cy: 138, size, angle: 90, player: true, cuv, indicatorRight: true })}
+        ${path(`M${106 + length / 2} 138C224 138 214 219 ${318 - length / 2} 219`, 'forward')}
+        ${car({ cx: 100, cy: 138, size, angle: 90, player: true, cuv, indicatorRight: true })}
         ${gear(196, 72, 'D')}`;
     case 4:
       return `<g transform="translate(-70 0)">${ROADSIDE}
@@ -166,7 +167,7 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
       // the bay opens on the right (below) with the parked car behind the space and house n7 ending
       // it, and lane C leaves to the left (above) just behind the learner.
       return `<g fill="#3a3154" fill-opacity=".55">
-          <rect x="0" y="0" width="319" height="80"/><rect x="389" y="0" width="91" height="80"/>
+          <rect x="0" y="0" width="319" height="80"/><rect data-part="house-c4" x="416" y="0" width="64" height="80"/>
           <rect x="0" y="150" width="90" height="170"/><rect x="90" y="207" width="299" height="113"/>
           <rect x="389" y="150" width="91" height="170"/>
         </g>

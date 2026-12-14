@@ -39,6 +39,27 @@ const OBSTACLE_MESSAGES: Readonly<Record<string, keyof typeof vi>> = {
   'stage5-parked-rear': 'obstacleStage5Rear',
   'stage5-parked-front': 'obstacleStage5Front',
 };
+/** Layout-map solids and props by id pattern (`alley-house-c4`, `park-prop-rock-2`, ...). */
+const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
+  [/-ground$/, 'obstacleGround'],
+  [/-parked-car(-\d+)?$/, 'obstacleParkedCar'],
+  [/-bike-/, 'obstacleMotorbike'],
+  [/-(house|block)-/, 'obstacleBuilding'],
+  [/^alley-(gate|end)-/, 'obstacleWall'],
+  [/^park-tree-/, 'obstacleTree'],
+  [/-prop-rock-/, 'obstacleRock'],
+  [/^park-hedge-/, 'obstacleHedge'],
+  [/^park-fence-/, 'obstacleFence'],
+  [/^park-bench-/, 'obstacleBench'],
+];
+
+function obstacleMessage(obstacleId: string): keyof typeof vi {
+  return OBSTACLE_MESSAGES[obstacleId]
+    ?? MAP_OBSTACLE_MESSAGES.find(([pattern]) => pattern.test(obstacleId))?.[1]
+    ?? (obstacleId.startsWith('ped-') ? 'obstaclePedestrian'
+      : obstacleId.startsWith('car-') ? 'obstacleMovingCar'
+        : 'historyObstacleGeneric');
+}
 
 export function historyStatusText(status: AttemptHistoryStatus): string {
   if (status === 'persistent') return vi.historyPersistent;
@@ -114,11 +135,7 @@ export function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
     rows.push([vi.historyFailure, failureText(summary)]);
   }
   if (summary.obstacleId) {
-    const message = OBSTACLE_MESSAGES[summary.obstacleId]
-      ?? (summary.obstacleId.startsWith('ped-') ? 'obstaclePedestrian'
-        : summary.obstacleId.startsWith('car-') ? 'obstacleMovingCar'
-          : 'historyObstacleGeneric');
-    rows.push([vi.historyObstacle, vi[message]]);
+    rows.push([vi.historyObstacle, vi[obstacleMessage(summary.obstacleId)]]);
   }
   rows.push(...observationRows(summary));
   return rows;

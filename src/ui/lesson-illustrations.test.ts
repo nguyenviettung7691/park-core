@@ -85,3 +85,24 @@ it('stage 5 reverses into an alley bay on the right, behind which a car is parke
   expect(part(svg, 'path-forward')).toHaveLength(0);
   expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'R')).toBe(true);
 });
+
+const num = (node: Element, name: string) => Number(node.getAttribute(name));
+const translateX = (node: Element) => Number(/translate\(([-\d.]+)/.exec(node.getAttribute('transform') ?? '')![1]);
+
+it('stage 3 orders the verge trees as the park does: n3 behind the spawn, n4 past the footpath', () => {
+  const svg = createLessonIllustration(3, 'sedan');
+  const player = part(svg, 'player')[0]!;
+  const rear = translateX(player) - num(player, 'data-length') / 2;
+  const [behind, ahead] = part(svg, 'tree').sort((a, b) => num(a, 'cx') - num(b, 'cx'));
+  const footpath = part(svg, 'footpath')[0]!;
+  expect(num(behind!, 'cx') + num(behind!, 'r')).toBeLessThanOrEqual(rear);
+  expect(num(ahead!, 'cx') - num(ahead!, 'r')).toBeGreaterThanOrEqual(num(footpath, 'x') + num(footpath, 'width'));
+});
+
+it('stage 5 draws house c4 at lane C\'s mouth to scale (22 px per metre from the bay start)', () => {
+  const svg = createLessonIllustration(5, 'sedan');
+  const bay = part(svg, 'bay')[0]!;
+  const c4 = part(svg, 'house-c4')[0]!;
+  // Bay starts at x = 0; c4's front is at x = 14.8.
+  expect(num(c4, 'x')).toBeCloseTo(num(bay, 'x') + 14.8 * 22, -0.5);
+});

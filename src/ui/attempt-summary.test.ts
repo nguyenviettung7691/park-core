@@ -5,6 +5,7 @@ import { vi } from '../messages';
 import {
   failureText, historyStatusText, metricRows, observationChecks, recordLabel, summaryRows,
 } from './attempt-summary';
+import { collidersForEnvironment } from '../world/colliders';
 
 const summary: AttemptSummary = {
   stageId: 1,
@@ -33,6 +34,24 @@ const SECOND = `✓ ${vi.observationMirrorRear} · ✗ ${vi.observationMirrorLef
 const FAILURE = `${vi.failureMissedObservation}: ${vi.observationMirrorLeft}, ${vi.observationMirrorRight}, ${vi.observationRearWindow}`;
 
 describe('attempt summary', () => {
+  const obstacleLabel = (obstacleId: string) =>
+    summaryRows({ ...summary, obstacleId }).find((row) => row[0] === vi.historyObstacle)![1];
+
+  it('names the lesson maps\' solids instead of a generic obstacle', () => {
+    expect(obstacleLabel('alley-parked-car')).toBe(vi.obstacleParkedCar);
+    expect(obstacleLabel('alley-house-c4')).toBe(vi.obstacleBuilding);
+    expect(obstacleLabel('alley-block-n1')).toBe(vi.obstacleBuilding);
+    expect(obstacleLabel('alley-gate-a')).toBe(vi.obstacleWall);
+    expect(obstacleLabel('alley-bike-a1')).toBe(vi.obstacleMotorbike);
+    expect(obstacleLabel('park-tree-n3')).toBe(vi.obstacleTree);
+    expect(obstacleLabel('park-prop-rock-2')).toBe(vi.obstacleRock);
+    for (const environmentId of ['park', 'alley'] as const) {
+      for (const { id } of collidersForEnvironment(environmentId)) {
+        expect(obstacleLabel(id), id).not.toBe(vi.historyObstacleGeneric);
+      }
+    }
+  });
+
   it('keeps the summary rows the history screens showed before', () => {
     expect(summaryRows(summary)).toEqual([
       [vi.historyElapsed, '12.3 giây'],
