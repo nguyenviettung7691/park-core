@@ -142,10 +142,10 @@ test('stage 6 reverse without observation fails', async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  // Stage 6 is the first lesson where a missed reverse check fails. Stages 1, 2 and 4 are
-  // already completed, so it is open without driving them first.
+  // Stage 6 is the first lesson where a missed reverse check fails. Stages 1 to 4 are already
+  // completed, so it is open without driving them first.
   await page.addInitScript(() => localStorage.setItem('park-core.progress.v1',
-    JSON.stringify({ version: 2, completedStages: [1, 2, 4], lastVehicle: 'sedan' })));
+    JSON.stringify({ version: 2, completedStages: [1, 2, 3, 4], lastVehicle: 'sedan' })));
   await installObservationAndPad(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

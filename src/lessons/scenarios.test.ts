@@ -5,6 +5,7 @@ import { profiles } from '../vehicle/profiles';
 import { vi as messages } from '../messages';
 import { scenarios as authoredScenarios } from './scenarios';
 import { STRICTNESS } from './strictness';
+import { lessonGear } from './lesson-direction';
 import {
   footprint,
   footprintInsideRegion,
@@ -30,18 +31,19 @@ describe('authored lesson scenarios', () => {
     }
   });
 
-  it('defines five correctly sized lessons with clear spawns and parking envelopes', async () => {
+  it('defines six correctly sized lessons with clear spawns and parking envelopes', async () => {
     const { scenarios } = requireScenarioModule();
     const collidersForScenario = await requireScenarioColliderComposer();
     const expected = [
       { stageId: 1, environment: 'garage', width: 3, length: 6 },
       { stageId: 2, environment: 'garage', width: 2.8, length: 5.5 },
+      { stageId: 3, environment: 'park', width: 2.6, length: 6 },
       { stageId: 4, environment: 'roadside', width: 2.5, length: 7 },
       { stageId: 6, environment: 'garage', width: 2.6, length: 5.3 },
       { stageId: 9, environment: 'roadside', width: 2.5, length: 6.5 },
     ] as const;
 
-    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 4, 6, 9]);
+    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 6, 9]);
     for (const row of expected) {
       const scenario = scenarios[row.stageId];
       expect(scenario.stageId).toBe(row.stageId);
@@ -104,7 +106,7 @@ describe('authored lesson scenarios', () => {
     expect(stops).toEqual([{
       ...expected[stageId], kind: 'wheel-stop', halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0,
     }]);
-    for (const other of [4, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
+    for (const other of [3, 4, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
   });
 
   it.each([1, 2, 6] as const)('puts the stage %s tyre-on-stop pose inside the target for both vehicles',
@@ -131,6 +133,7 @@ describe('authored lesson scenarios', () => {
     const table = {
       1: ['daytime', 'clear', 'easy', 'full'],
       2: ['noon', 'clear', 'easy', 'full'],
+      3: ['daybreak', 'cloudy', 'easy', 'full'],
       4: ['afternoon', 'light-rain', 'easy', 'full'],
       6: ['night', 'clear', 'medium', 'reduced'],
       9: ['sunset', 'storm', 'hard', 'on-request'],
@@ -141,5 +144,9 @@ describe('authored lesson scenarios', () => {
       expect(s.strictness, key).toBe(strictness);
       expect(s.guidance, key).toBe(guidance);
     }
+  });
+
+  it('lesson 3 pulls forward into the park lay-by', () => {
+    expect(lessonGear(authoredScenarios[3])).toBe('D');
   });
 });

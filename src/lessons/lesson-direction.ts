@@ -1,6 +1,28 @@
-import type { ScenarioDefinition } from '../contracts';
+import type { QuatData, ScenarioDefinition, Vec3Data } from '../contracts';
 import { rearAxleCenter, rotate } from '../vehicle/geometry';
 import { profiles } from '../vehicle/profiles';
+
+/** A heading's rotation and its right-hand and forward axes in world space. */
+export interface HeadingFrame {
+  readonly rotation: QuatData;
+  readonly right: Vec3Data;
+  readonly forward: Vec3Data;
+}
+
+export function headingFrame(yawRad: number): HeadingFrame {
+  const rotation = [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)] as const;
+  return { rotation, right: rotate(rotation, [1, 0, 0]), forward: rotate(rotation, [0, 0, -1]) };
+}
+
+/** `to - from` in the frame's ground plane: `lateralM` along its right axis, `alongM` along its forward. */
+export function frameOffset(frame: HeadingFrame, from: Vec3Data, to: Vec3Data):
+{ readonly lateralM: number; readonly alongM: number } {
+  const dx = to[0] - from[0], dz = to[2] - from[2];
+  return {
+    lateralM: dx * frame.right[0] + dz * frame.right[2],
+    alongM: dx * frame.forward[0] + dz * frame.forward[2],
+  };
+}
 
 /**
  * The gear a lesson is driven in: the first D or R gear checkpoint in its steps. A lesson without one
@@ -18,17 +40,16 @@ export function lessonGear(scenario: ScenarioDefinition): 'D' | 'R' {
   // Rear axles are measured for the sedan; the direction is the same for every profile.
   const profile = profiles.sedan;
   const spawn = scenario.spawnByVehicle.sedan;
-  const spawnRotation = [0, Math.sin(spawn.yawRad / 2), 0, Math.cos(spawn.yawRad / 2)] as const;
+  const frame = headingFrame(spawn.yawRad);
   const region = scenario.target.region;
-  const startRear = rearAxleCenter({ positionM: spawn.positionM, rotation: spawnRotation }, profile);
+  const startRear = rearAxleCenter({ positionM: spawn.positionM, rotation: frame.rotation }, profile);
   const targetRear = rearAxleCenter({
     positionM: [region.centerM[0], profile.centerOfMassHeightM, region.centerM[2]],
-    rotation: [0, Math.sin(region.headingRad / 2), 0, Math.cos(region.headingRad / 2)],
+    rotation: headingFrame(region.headingRad).rotation,
   }, profile);
-  const forward = rotate(spawnRotation, [0, 0, -1]);
-  const along = (targetRear[0] - startRear[0]) * forward[0] + (targetRear[2] - startRear[2]) * forward[2];
-  if (Math.abs(along) < 0.01) {
+  const { alongM } = frameOffset(frame, startRear, targetRear);
+  if (Math.abs(alongM) < 0.01) {
     throw new Error(`Lesson ${scenario.stageId} has no D/R gear checkpoint and its target is beside the spawn`);
   }
-  return along < 0 ? 'R' : 'D';
+  return alongM < 0 ? 'R' : 'D';
 }

@@ -3,10 +3,10 @@ import type { AppObservation } from '../../src/app-observation';
 import type {
   AttemptSummary, LessonRuntime, StageId, Vec3Data, VehicleId, VehicleProfile, VehicleTelemetry,
 } from '../../src/contracts';
-import { lessonGear } from '../../src/lessons/lesson-direction';
+import { frameOffset, headingFrame, lessonGear } from '../../src/lessons/lesson-direction';
 import { scenarios } from '../../src/lessons/scenarios';
 import { profiles } from '../../src/vehicle/profiles';
-import { rearAxleCenter, rotate } from '../../src/vehicle/geometry';
+import { rearAxleCenter } from '../../src/vehicle/geometry';
 import { wheelStops, wheelStopTouchingPose } from '../../src/test/wheel-stop-pose';
 import { vi } from '../../src/messages';
 import { SHIFT_STEP_S } from '../../src/vehicle/rig';
@@ -319,29 +319,26 @@ export async function ensureGamepadReady(page: Page): Promise<void> {
 }
 
 // Rear-axle route: straight when the target is aligned with the spawn's heading, otherwise two
-// radius-5 arcs.
+// radius-5 arcs, driven in the lesson's gear.
 export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Data[] {
   const scenario = scenarios[stageId];
   const spawn = scenario.spawnByVehicle[profile.id];
-  const spawnRotation = [0, Math.sin(spawn.yawRad / 2), 0, Math.cos(spawn.yawRad / 2)] as const;
-  const startRear = rearAxleCenter({ positionM: spawn.positionM, rotation: spawnRotation }, profile);
+  const frame = headingFrame(spawn.yawRad);
+  const startRear = rearAxleCenter({ positionM: spawn.positionM, rotation: frame.rotation }, profile);
   const region = scenario.target.region;
   // A learner stops at the earlier of the target centre and the pose where the tyres touch a stop.
   const ends = [rearAxleCenter({
     positionM: [region.centerM[0], profile.centerOfMassHeightM, region.centerM[2]],
-    rotation: [0, Math.sin(region.headingRad / 2), 0, Math.cos(region.headingRad / 2)],
+    rotation: headingFrame(region.headingRad).rotation,
   }, profile), ...wheelStops(scenario).map((stop) =>
     rearAxleCenter(wheelStopTouchingPose(scenario, stop, profile).pose, profile))];
   const fromStart = (rear: Vec3Data) => Math.hypot(rear[0] - startRear[0], rear[2] - startRear[2]);
   const targetRear = ends.reduce((best, rear) => fromStart(rear) < fromStart(best) ? rear : best);
   // Offsets in the spawn's frame: lateral along its right-hand axis, longitudinal along its forward.
-  const right = rotate(spawnRotation, [1, 0, 0]);
-  const forward = rotate(spawnRotation, [0, 0, -1]);
-  const offsetX = targetRear[0] - startRear[0], offsetZ = targetRear[2] - startRear[2];
-  const lateral = offsetX * right[0] + offsetZ * right[2];
+  const { lateralM: lateral, alongM } = frameOffset(frame, startRear, targetRear);
   const route: Vec3Data[] = [startRear];
   if (Math.abs(lateral) < 0.01) {
-    const distance = Math.abs(offsetX * forward[0] + offsetZ * forward[2]);
+    const distance = Math.abs(alongM);
     const samples = Math.ceil(distance / ROUTE_SPACING_M);
     for (let index = 1; index <= samples; index++) {
       const f = index / samples;
@@ -353,15 +350,18 @@ export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Da
   const turn = Math.acos(1 - Math.abs(lateral) / (2 * ROUTE_RADIUS_M));
   const arc = ROUTE_RADIUS_M * turn;
   const direction = Math.sign(lateral);
+  // Reversing, the rear axle runs along the car's backward axis (sin yaw, cos yaw) and a positive
+  // yaw rate swings it right; driving forward both flip.
+  const sense = lessonGear(scenario) === 'R' ? 1 : -1;
   const rear = [...startRear] as [number, number, number];
   let yaw = spawn.yawRad;
-  for (const curvature of [direction / ROUTE_RADIUS_M, -direction / ROUTE_RADIUS_M]) {
+  for (const curvature of [sense * direction / ROUTE_RADIUS_M, -sense * direction / ROUTE_RADIUS_M]) {
     const count = Math.ceil(arc / ROUTE_SPACING_M);
     for (let index = 0; index < count; index++) {
       const old = yaw;
       yaw += curvature * Math.min(ROUTE_SPACING_M, arc - index * ROUTE_SPACING_M);
-      rear[0] += (Math.cos(old) - Math.cos(yaw)) / curvature;
-      rear[2] += (Math.sin(yaw) - Math.sin(old)) / curvature;
+      rear[0] += sense * (Math.cos(old) - Math.cos(yaw)) / curvature;
+      rear[2] += sense * (Math.sin(yaw) - Math.sin(old)) / curvature;
       route.push([rear[0], rear[1], rear[2]]);
     }
   }

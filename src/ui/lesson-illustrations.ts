@@ -5,7 +5,8 @@ import { vi } from '../messages';
  * Per-lesson menu drawings (UI batch 02, #37). Top-down, front of a car points
  * up unless rotated. Each drawing follows src/lessons/scenarios.ts: lessons 2
  * and 6 are straight reverses; lesson 6 has one neighbouring car, pillars and a
- * wheel stop; lessons 4 and 9 park against the right curb. Ids use an `ls-`
+ * wheel stop; lesson 3 pulls forward into a lay-by off the park road (drawn
+ * along the long axis); lessons 4 and 9 park against the right curb. Ids use an `ls-`
  * prefix so they never collide with other illustrations in the document.
  */
 
@@ -137,6 +138,19 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${path(`M240 ${236 - length / 2}V112`, 'reverse')}
         ${car({ cx: 240, cy: 250, size, angle: 180, player: true, cuv, reversing: true })}
         ${gear(286, 190, 'R')}`;
+    case 3:
+      // Park road along the long axis, heading right; the gravel lay-by opens on the right (below).
+      return `<path d="M0 40H480 M0 170H150 M400 170H480" stroke="#94a3b8" stroke-opacity=".5" stroke-width="2"/>
+        <path d="M0 105H480" stroke="#f8fafc" stroke-opacity=".25" stroke-width="2" stroke-dasharray="18 14"/>
+        <rect data-part="lay-by" data-side="right" x="150" y="170" width="250" height="110" rx="6"
+          fill="url(#ls-hatch)" fill-opacity=".45" stroke="#5b507a" stroke-width="1.4"/>
+        <rect data-part="footpath" x="440" y="0" width="22" height="320" fill="#3a3154" fill-opacity=".55"/>
+        <circle cx="118" cy="200" r="10" fill="#166534" fill-opacity=".7"/>
+        <circle cx="430" cy="200" r="10" fill="#166534" fill-opacity=".7"/>
+        ${bay(258, 190, 126, 58, true)}
+        ${path(`M${86 + length / 2} 138C214 138 214 219 ${318 - length / 2} 219`, 'forward')}
+        ${car({ cx: 80, cy: 138, size, angle: 90, player: true, cuv, indicatorRight: true })}
+        ${gear(196, 72, 'D')}`;
     case 4:
       return `<g transform="translate(-70 0)">${ROADSIDE}
         ${car({ cx: 366, cy: 50, size: PARKED })}${car({ cx: 366, cy: 276, size: PARKED })}

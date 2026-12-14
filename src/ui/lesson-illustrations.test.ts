@@ -5,7 +5,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
-const stages = [1, 2, 4, 6, 9] as const satisfies readonly StageId[];
+const stages = [1, 2, 3, 4, 6, 9] as const satisfies readonly StageId[];
 const part = (svg: SVGSVGElement, name: string) => [...svg.querySelectorAll(`[data-part="${name}"]`)];
 const isStraight = (path: Element) => !/[AaCcQqSsTt]/.test(path.getAttribute('d') ?? '');
 
@@ -64,4 +64,13 @@ it('ids do not collide', () => {
 it('stage 9 starts straight with only a sideways offset', () => {
   const player = part(createLessonIllustration(9, 'sedan'), 'player')[0]!;
   expect(player.getAttribute('transform')).toMatch(/rotate\(0\)/);
+});
+
+it('stage 3 pulls forward into a lay-by on the right with the indicator on', () => {
+  const svg = createLessonIllustration(3, 'sedan');
+  expect(part(svg, 'lay-by')).toHaveLength(1);
+  expect(part(svg, 'lay-by')[0]!.getAttribute('data-side')).toBe('right');
+  expect(part(svg, 'path-forward')).toHaveLength(1);
+  expect(part(svg, 'path-reverse')).toHaveLength(0);
+  expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
 });

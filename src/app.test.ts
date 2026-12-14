@@ -444,7 +444,7 @@ describe('menu lesson preview', () => {
 it('recommends Stage 9 for replay after completing the full curriculum', () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 4, 6, 9], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 3, 4, 6, 9], lastVehicle: 'sedan' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
   expect(f.root.querySelector('[data-stage-id="9"]')?.getAttribute('aria-pressed')).toBe('true');
@@ -968,7 +968,7 @@ it('loads the selected vehicle and Garage before creating a preview and releases
 it('free drive loads the chosen map, saves it, and lessons keep their own map', async () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 1, completedStages: [1, 2], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 3], lastVehicle: 'sedan' }),
   });
   const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
     _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
@@ -2006,7 +2006,7 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
 it('applies the stage guidance: reduced stages show only the short observation line', async () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 4], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 3, 4], lastVehicle: 'sedan' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
   f.root.querySelector<HTMLButtonElement>('[data-stage-id="6"]')!.click();
