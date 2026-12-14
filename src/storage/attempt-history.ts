@@ -7,12 +7,12 @@ import type {
   AttemptHistoryStatus,
   AttemptHistoryStore,
 } from '../runtime-types';
+import { isStageId, LEGACY_STAGE_MAP } from '../lessons/stage-ids';
 
 const DATABASE_NAME = 'park-core.attempt-history';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const STORE_NAME = 'attempts';
 const COMPLETED_AT_INDEX = 'completedAt';
-const STAGE_IDS = new Set([1, 2, 3, 4, 5]);
 const FAILURE_REASONS = new Set<FailureReason>([
   'collision', 'curb-contact', 'out-of-bounds', 'tipped', 'speed-envelope',
   'wheel-stop-mounted', 'missed-observation',
@@ -125,7 +125,7 @@ function validateSummary(value: unknown): AttemptSummary | null {
     ? validateObservations(value.observations)
     : [];
   if (!observations) return null;
-  if (!STAGE_IDS.has(value.stageId as number)
+  if (!isStageId(value.stageId)
     || (value.vehicleId !== 'sedan' && value.vehicleId !== 'cuv')
     || (value.outcome !== 'success' && value.outcome !== 'fail')) return null;
   if (value.failureReason !== null && !FAILURE_REASONS.has(value.failureReason as FailureReason)) {
@@ -208,17 +208,35 @@ function requestFailure(request: IDBRequest): DOMException {
   return request.error ?? new DOMException('IndexedDB request failed', 'UnknownError');
 }
 
-/** v1 summaries had no curbTouches; add 0 in place so no record is lost. */
-function migrateV1ToV2(store: IDBObjectStore): void {
+/** v1 summaries had no curbTouches; add 0 so no record is lost. */
+function addCurbTouches(value: unknown): unknown {
+  if (!isObject(value) || !isObject(value.summary) || Object.hasOwn(value.summary, 'curbTouches')) {
+    return value;
+  }
+  return { ...value, summary: { ...value.summary, curbTouches: 0 } };
+}
+
+/** v3 renumbered lessons 3, 4, 5 to 4, 6, 9; other stage ids are left as they are. */
+function remapLegacyStage(value: unknown): unknown {
+  if (!isObject(value) || !isObject(value.summary)) return value;
+  const stageId = value.summary.stageId;
+  if (typeof stageId !== 'number' || !Object.hasOwn(LEGACY_STAGE_MAP, stageId)) return value;
+  const mapped = LEGACY_STAGE_MAP[stageId as keyof typeof LEGACY_STAGE_MAP];
+  return mapped === stageId ? value : { ...value, summary: { ...value.summary, stageId: mapped } };
+}
+
+/** One cursor pass applies every transform the old version still needs, in order, and writes once. */
+function migrateRecords(store: IDBObjectStore, oldVersion: number): void {
   if (store.keyPath !== 'id' || !store.indexNames.contains(COMPLETED_AT_INDEX)) return;
   const cursorRequest = store.openCursor();
   cursorRequest.onsuccess = () => {
     const cursor = cursorRequest.result;
     if (!cursor) return;
-    const value: unknown = cursor.value;
-    if (isObject(value) && isObject(value.summary) && !Object.hasOwn(value.summary, 'curbTouches')) {
-      cursor.update({ ...value, summary: { ...value.summary, curbTouches: 0 } });
-    }
+    const original: unknown = cursor.value;
+    let migrated = original;
+    if (oldVersion < 2) migrated = addCurbTouches(migrated);
+    if (oldVersion < 3) migrated = remapLegacyStage(migrated);
+    if (migrated !== original) cursor.update(migrated);
     cursor.continue();
   };
 }
@@ -238,7 +256,7 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       const database = request.result;
       if (database.objectStoreNames.contains(STORE_NAME)) {
         const upgrade = request.transaction;
-        if (event.oldVersion < 2 && upgrade) migrateV1ToV2(upgrade.objectStore(STORE_NAME));
+        if (upgrade) migrateRecords(upgrade.objectStore(STORE_NAME), event.oldVersion);
         return;
       }
       const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
@@ -258,8 +276,8 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       settled = true;
       // Let a newer schema (another tab, a later deploy) upgrade instead of being blocked by this
       // connection: close on versionchange; an operation in flight then fails as storage-
-      // unavailable and that attempt is kept for the session only. Rollback note: v2 cannot be
-      // opened by v1 code (VersionError), which then offers a history reset; nothing is deleted
+      // unavailable and that attempt is kept for the session only. Rollback note: v3 cannot be
+      // opened by v1/v2 code (VersionError), which then offers a history reset; nothing is deleted
       // unless the learner confirms it.
       request.result.onversionchange = () => request.result.close();
       resolve(request.result);

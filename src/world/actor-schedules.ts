@@ -12,7 +12,7 @@ import type {
   Vec3Data,
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
-import { rulesForStage } from './actors';
+import { rulesForScenario } from './actors';
 import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './world-elements';
 
 const PEDESTRIAN_HALF_EXTENTS_M = [0.25, 0.85, 0.25] as const;
@@ -258,7 +258,7 @@ export function scheduleForMode(
   if (mode.kind === 'lesson') {
     return {
       schedule: { kind: 'lesson', entries: mode.scenario.actors },
-      rules: rulesForStage(mode.scenario.stageId),
+      rules: rulesForScenario(mode.scenario),
     };
   }
   return {

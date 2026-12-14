@@ -69,6 +69,26 @@ async function seedRecord(factory: IDBFactory, record: unknown): Promise<void> {
   database.close();
 }
 
+/** Seeds a database at version 2 (the shape before lesson renumbering). */
+async function seedV2Records(factory: IDBFactory, records: unknown[]): Promise<void> {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = factory.open(DATABASE, 2);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore('attempts', { keyPath: 'id' });
+      store.createIndex('completedAt', 'completedAt');
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+  });
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction('attempts', 'readwrite');
+    for (const record of records) transaction.objectStore('attempts').put(record);
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error('Seed failed'));
+  });
+  database.close();
+}
+
 afterEach(() => vi.restoreAllMocks());
 
 const { curbTouches: _omitted, nearMisses: _omittedMisses, observations: _o0, ...v1Summary } = summary;
@@ -85,6 +105,54 @@ describe('completed attempt history', () => {
 
     expect(listed.status).toBe('persistent');
     expect(listed.records).toEqual([{ ...record, summary: { ...v1Summary, curbTouches: 0, nearMisses: [], observations: [] } }]);
+  });
+
+  it('migrates v2 records to v3 by remapping stageId 3→4, 4→6, 5→9', async () => {
+    const factory = new IDBFactory();
+    await seedV2Records(factory, [1, 2, 3, 4, 5].map((stageId) => ({
+      id: `old-${stageId}`,
+      completedAt: `2026-11-04T10:00:0${stageId}.000Z`,
+      summary: { ...summary, stageId },
+    })));
+
+    const listed = await createStore(factory, ['new']).list();
+
+    expect(listed.status).toBe('persistent');
+    const stageById = Object.fromEntries(listed.records.map((r) => [r.id, r.summary.stageId]));
+    expect(stageById).toEqual({
+      'old-1': 1, 'old-2': 2, 'old-3': 4, 'old-4': 6, 'old-5': 9,
+    });
+  });
+
+  it('migrates a v1 database through v2 and v3', async () => {
+    const factory = new IDBFactory();
+    const record = { id: 'old', completedAt: '2026-11-04T10:00:00.000Z', summary: { ...v1Summary, stageId: 3 } };
+    await seedRecord(factory, record);
+
+    const listed = await createStore(factory, ['new']).list();
+
+    expect(listed.status).toBe('persistent');
+    expect(listed.records).toEqual([{
+      ...record,
+      summary: { ...v1Summary, stageId: 4, curbTouches: 0, nearMisses: [], observations: [] },
+    }]);
+  });
+
+  it('leaves a record with an unknown legacy stageId untouched (it then fails validation as today)', async () => {
+    const factory = new IDBFactory();
+    await seedV2Records(factory, [
+      { id: 'good', completedAt: '2026-11-04T10:00:00.000Z', summary: { ...summary, stageId: 3 } },
+      { id: 'odd', completedAt: '2026-11-04T11:00:00.000Z', summary: { ...summary, stageId: 7 } },
+    ]);
+
+    const listed = await createStore(factory, ['new']).list();
+
+    expect(listed.records.map((r) => [r.id, r.summary.stageId])).toEqual([['good', 4]]);
+    expect(listed.status).toBe('reset-required');
+    const database = await openDatabase(factory, 3);
+    const raw = await readRecords(database) as { id: string; summary: { stageId: number } }[];
+    database.close();
+    expect(raw.find((r) => r.id === 'odd')?.summary.stageId).toBe(7);
   });
 
   it('loads a record without nearMisses as an empty list', async () => {
@@ -217,7 +285,7 @@ describe('completed attempt history', () => {
   });
 
   it.each([
-    ['unknown stage', { ...summary, stageId: 6 }],
+    ['unknown stage', { ...summary, stageId: 3 }],
     ['non-finite metric', { ...summary, peakSpeedMps: Number.NaN }],
     ['inconsistent success failure', { ...summary, failureReason: 'collision' }],
     ['unknown field', { ...summary, internal: true }],
@@ -306,7 +374,7 @@ describe('completed attempt history', () => {
     expect((await store.list()).status).toBe('reset-required');
     const result = await store.append(summary);
     const records = await store.list();
-    const database = await openDatabase(factory, 2);
+    const database = await openDatabase(factory, 3);
 
     expect(result.status).toBe('reset-required');
     expect(records.status).toBe('reset-required');

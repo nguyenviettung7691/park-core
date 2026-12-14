@@ -5,7 +5,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
-const stages = [1, 2, 3, 4, 5] as const satisfies readonly StageId[];
+const stages = [1, 2, 4, 6, 9] as const satisfies readonly StageId[];
 const part = (svg: SVGSVGElement, name: string) => [...svg.querySelectorAll(`[data-part="${name}"]`)];
 const isStraight = (path: Element) => !/[AaCcQqSsTt]/.test(path.getAttribute('d') ?? '');
 
@@ -24,11 +24,11 @@ it('player size follows the vehicle', () => {
   expect([cuv.getAttribute('data-width'), cuv.getAttribute('data-length')]).toEqual(['52', '106']);
 });
 
-it('stage 1 drives forward, stages 2 and 4 reverse straight', () => {
+it('stage 1 drives forward, stages 2 and 6 reverse straight', () => {
   const first = createLessonIllustration(1, 'sedan');
   expect(part(first, 'path-forward')).toHaveLength(1);
   expect(part(first, 'path-reverse')).toHaveLength(0);
-  for (const id of [2, 4] as const) {
+  for (const id of [2, 6] as const) {
     const svg = createLessonIllustration(id, 'sedan');
     const reverse = part(svg, 'path-reverse');
     expect(reverse.length).toBeGreaterThan(0);
@@ -37,22 +37,22 @@ it('stage 1 drives forward, stages 2 and 4 reverse straight', () => {
   }
 });
 
-it('stage 4 shows one neighbour, pillars and a wheel stop', () => {
-  const svg = createLessonIllustration(4, 'sedan');
+it('stage 6 shows one neighbour, pillars and a wheel stop', () => {
+  const svg = createLessonIllustration(6, 'sedan');
   expect(part(svg, 'neighbour')).toHaveLength(1);
   expect(part(svg, 'pillar').length).toBeGreaterThan(0);
   expect(part(svg, 'wheel-stop')).toHaveLength(1);
 });
 
 it('parallel stages park against the right curb', () => {
-  for (const id of [3, 5] as const) {
+  for (const id of [4, 9] as const) {
     const curb = part(createLessonIllustration(id, 'sedan'), 'curb');
     expect(curb).toHaveLength(1);
     expect(curb[0]!.getAttribute('data-side')).toBe('right');
   }
-  const fifth = createLessonIllustration(5, 'sedan');
-  expect(part(fifth, 'offset-start')).toHaveLength(1);
-  expect(part(fifth, 'path-forward')).toHaveLength(1);
+  const last = createLessonIllustration(9, 'sedan');
+  expect(part(last, 'offset-start')).toHaveLength(1);
+  expect(part(last, 'path-forward')).toHaveLength(1);
 });
 
 it('ids do not collide', () => {
@@ -61,7 +61,7 @@ it('ids do not collide', () => {
   expect(new Set(ids).size).toBe(ids.length);
 });
 
-it('stage 5 starts straight with only a sideways offset', () => {
-  const player = part(createLessonIllustration(5, 'sedan'), 'player')[0]!;
+it('stage 9 starts straight with only a sideways offset', () => {
+  const player = part(createLessonIllustration(9, 'sedan'), 'player')[0]!;
   expect(player.getAttribute('transform')).toMatch(/rotate\(0\)/);
 });

@@ -10,6 +10,7 @@ import type {
   StageId,
   Vec3Data,
 } from '../contracts';
+import { STRICTNESS } from './strictness';
 import { profiles } from '../vehicle/profiles';
 import {
   GARAGE_CAR_MPS,
@@ -51,6 +52,16 @@ function spawns(x: number, z: number, yawRad: number): Readonly<Record<'sedan' |
   };
 }
 
+type TargetSpec = Omit<ParkingTarget, 'headingToleranceRad'>;
+
+/** Builds a scenario; the target's heading tolerance comes from the scenario's strictness tier. */
+function scenario(def: Omit<ScenarioDefinition, 'target'> & { readonly target: TargetSpec }): ScenarioDefinition {
+  return {
+    ...def,
+    target: { ...def.target, headingToleranceRad: STRICTNESS[def.strictness].headingToleranceRad },
+  };
+}
+
 function target(
   x: number,
   z: number,
@@ -58,11 +69,10 @@ function target(
   lengthM: number,
   headingRad: number,
   curbId: string | null = null,
-): ParkingTarget {
+): TargetSpec {
   return {
     region: region(x, z, widthM / 2, lengthM / 2, headingRad),
     insetM: 0.05,
-    headingToleranceRad: 5 * Math.PI / 180,
     stationaryDwellS: 2,
     curbId,
     curbGapRangeM: curbId ? [0.15, 0.30] : null,
@@ -96,7 +106,7 @@ function step(
 }
 
 const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
-  1: {
+  1: scenario({
     stageId: 1,
     environmentId: 'garage',
     titleKey: 'stage1',
@@ -119,6 +129,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'full',
+    conditions: { timeOfDay: 'daytime', weather: 'clear' },
+    strictness: 'easy',
     actors: [{
       actor: pedestrian('ped-stage1-aisle', [[-1.9, 14.2], [-1.9, 2], [-9, 2]], turnBackDetour),
       trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off', side: 'left',
@@ -128,8 +140,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage1-parked-right', [3.4, 0.8, -5], [0.9, 0.8, 2.2]),
       wheelStop('stage1-wheel-stop', 0, -6.70),
     ],
-  },
-  2: {
+  }),
+  2: scenario({
     stageId: 2,
     environmentId: 'garage',
     titleKey: 'stage2',
@@ -158,6 +170,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'full',
+    conditions: { timeOfDay: 'noon', weather: 'clear' },
+    strictness: 'easy',
     actors: [{
       actor: pedestrian('ped-stage2-crossing', [[-9, -3], [9, -3]], turnBackDetour),
       trigger: 'reverse-selected', delayS: 1.5, checkMoment: 'reverse', side: 'rear',
@@ -167,11 +181,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage2-parked-right', [3.2, 0.8, -7], [0.8, 0.8, 2.2]),
       wheelStop('stage2-wheel-stop', 0, -8.60),
     ],
-  },
-  3: {
-    stageId: 3,
+  }),
+  4: scenario({
+    stageId: 4,
     environmentId: 'roadside',
-    titleKey: 'stage3',
+    titleKey: 'stage4',
     spawnByVehicle: spawns(0, -7.1, 0),
     drivingBounds: roadsideBounds,
     regions: {
@@ -198,6 +212,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'full',
+    conditions: { timeOfDay: 'afternoon', weather: 'light-rain' },
+    strictness: 'easy',
     actors: [{
       actor: car('car-stage3-behind', [[-2.35, 18.5], [-2.35, -18.5]], ROADSIDE_CAR_MPS,
         offsetDetour(0.5)),
@@ -207,11 +223,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage3-parked-rear', [2.9, 0.8, -10], [0.9, 0.8, 2.3]),
       box('stage3-parked-front', [2.9, 0.8, 10], [0.9, 0.8, 2.3]),
     ],
-  },
-  4: {
-    stageId: 4,
+  }),
+  6: scenario({
+    stageId: 6,
     environmentId: 'garage',
-    titleKey: 'stage4',
+    titleKey: 'stage6',
     spawnByVehicle: spawns(5.4, 9, Math.PI),
     drivingBounds: garageBounds,
     regions: {
@@ -235,6 +251,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'reduced',
+    conditions: { timeOfDay: 'night', weather: 'clear' },
+    strictness: 'medium',
     actors: [{
       actor: car('car-stage4-aisle', [[-12.2, -1], [12.2, -1]], GARAGE_CAR_MPS, turnBackDetour),
       trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
@@ -243,11 +261,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage4-adjacent-vehicle', [2.7, 0.8, -7], [0.7, 0.8, 2.1]),
       wheelStop('stage4-wheel-stop', 5.4, -8.60),
     ],
-  },
-  5: {
-    stageId: 5,
+  }),
+  9: scenario({
+    stageId: 9,
     environmentId: 'roadside',
-    titleKey: 'stage5',
+    titleKey: 'stage9',
     spawnByVehicle: spawns(-1.5, -7.32, 0),
     drivingBounds: roadsideBounds,
     regions: {
@@ -267,6 +285,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'on-request',
+    conditions: { timeOfDay: 'sunset', weather: 'storm' },
+    strictness: 'hard',
     actors: [{
       actor: car('car-stage5-behind', [[-2.6, 18.5], [-2.6, -18.5]], ROADSIDE_CAR_MPS,
         turnBackDetour),
@@ -279,7 +299,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage5-parked-rear', [2.9, 0.8, -10], [0.9, 0.8, 2.3]),
       box('stage5-parked-front', [2.9, 0.8, 11], [0.9, 0.8, 2.3]),
     ],
-  },
+  }),
 });
 
 export { scenarios };

@@ -4,10 +4,10 @@ import type {
   Indicator,
   ObservationRecord,
   ObservationTarget,
-  StageId,
 } from '../contracts';
 import type { MirrorCentres } from '../views/look-targets';
 import type { FailureEvent } from './failure';
+import type { StrictnessRules } from './strictness';
 import {
   createLookTargets,
   lastCompletedS,
@@ -24,10 +24,7 @@ export const REST_SPEED_MPS = 0.1;
 export const REVERSE_REST_S = 1.5;
 /** A signal given while moving commits this long after switching on. */
 export const SIGNAL_GRACE_S = 3;
-/** Looks count for this long before the commit point. */
-export const WINDOW_S = 8;
-/** From this stage a missed reverse check fails the attempt. */
-export const ENFORCE_FROM_STAGE = 3;
+export { WINDOW_S } from './strictness';
 
 /** Float slack in favour of the driver on accumulated-time comparisons. */
 const TIME_EPSILON_S = 1e-9;
@@ -56,8 +53,11 @@ interface PendingSignal {
   readonly floorS: number;
 }
 
+/** The tier rules observation judging reads. */
+export type ObservationRules = Pick<StrictnessRules, 'lookWindowS' | 'failOnMissedReverse'>;
+
 export interface ObservationState {
-  readonly stageId: StageId;
+  readonly rules: ObservationRules;
   readonly looks: LookTargetState;
   readonly previousSpeedMps: number;
   readonly previousIndicator: Indicator;
@@ -91,9 +91,9 @@ export function requiredTargets(moment: CheckMoment, side: Side | null): readonl
   return moment === 'reverse' ? REVERSE_TARGETS : SIDE_TARGETS[side ?? 'left'];
 }
 
-export function createObservationState(stageId: StageId, mirrors: MirrorCentres): ObservationState {
+export function createObservationState(rules: ObservationRules, mirrors: MirrorCentres): ObservationState {
   return {
-    stageId,
+    rules,
     looks: createLookTargets(mirrors),
     previousSpeedMps: 0,
     previousIndicator: 'off',
@@ -112,8 +112,9 @@ interface Moment {
   readonly windowStartS: number;
 }
 
-function defaultWindowStart(commitS: number, lastCommitS: number): number {
-  return Math.max(commitS - WINDOW_S, lastCommitS);
+/** Looks count from here: the tier window before `commitS`, never before `floorS`; no window = since `floorS`. */
+function windowStart(rules: ObservationRules, commitS: number, floorS: number): number {
+  return rules.lookWindowS === null ? floorS : Math.max(commitS - rules.lookWindowS, floorS);
 }
 
 function performedTargets(
@@ -172,7 +173,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
   let due: Moment | null = null;
   const atRestSignal = signal !== null && !signal.moving ? signal : null;
   if (forwardStart) {
-    const window = defaultWindowStart(nowS, lastCommitS);
+    const window = windowStart(state.rules, nowS, lastCommitS);
     if (atRestSignal !== null) {
       due = { moment: firstStart ? 'moving-off' : signalMoment(atRestSignal.side), side: atRestSignal.side, windowStartS: window };
       signal = null;
@@ -181,7 +182,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
       due = { moment: 'moving-off', side, windowStartS: window };
     }
   } else if (rearwardStart) {
-    const window = defaultWindowStart(nowS, lastCommitS);
+    const window = windowStart(state.rules, nowS, lastCommitS);
     if (reverseDue) {
       due = { moment: 'reverse', side: null, windowStartS: window };
       if (atRestSignal !== null) signal = null;
@@ -197,7 +198,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
     due = {
       moment: signalMoment(signal.side),
       side: signal.side,
-      windowStartS: Math.max(signal.onS - WINDOW_S, signal.floorS),
+      windowStartS: windowStart(state.rules, signal.onS, signal.floorS),
     };
     signal = null;
   }
@@ -210,7 +211,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
     const missed = required.filter((t) => !performed.includes(t));
     record = { moment: due.moment, atS: nowS, side: due.side, performed, missed };
     if (due.moment === 'reverse') reverseDue = false;
-    if (due.moment === 'reverse' && state.stageId >= ENFORCE_FROM_STAGE && missed.length > 0) {
+    if (due.moment === 'reverse' && state.rules.failOnMissedReverse && missed.length > 0) {
       failure = { reason: 'missed-observation', obstacleId: null };
     }
   }
@@ -220,17 +221,17 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
   // Coach prompt: what would be judged if the pending moment committed now.
   let pending: Moment | null = null;
   if (sample.gear === 'R' && reverseDue && !moving) {
-    pending = { moment: 'reverse', side: null, windowStartS: defaultWindowStart(nowS, commitS) };
+    pending = { moment: 'reverse', side: null, windowStartS: windowStart(state.rules, nowS, commitS) };
   } else if (signal !== null) {
     pending = signal.moving
-      ? { moment: signalMoment(signal.side), side: signal.side, windowStartS: Math.max(signal.onS - WINDOW_S, signal.floorS) }
+      ? { moment: signalMoment(signal.side), side: signal.side, windowStartS: windowStart(state.rules, signal.onS, signal.floorS) }
       : {
         moment: moveOffOpen ? 'moving-off' : signalMoment(signal.side),
         side: signal.side,
-        windowStartS: defaultWindowStart(nowS, commitS),
+        windowStartS: windowStart(state.rules, nowS, commitS),
       };
   } else if (moveOffOpen && !moving) {
-    pending = { moment: 'moving-off', side: 'left', windowStartS: defaultWindowStart(nowS, commitS) };
+    pending = { moment: 'moving-off', side: 'left', windowStartS: windowStart(state.rules, nowS, commitS) };
   }
   let prompt: ObservationPrompt | null = null;
   if (pending !== null) {
@@ -247,7 +248,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
 
   return {
     state: {
-      stageId: state.stageId,
+      rules: state.rules,
       looks,
       previousSpeedMps: v,
       previousIndicator: sample.indicator,

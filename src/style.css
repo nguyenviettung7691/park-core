@@ -2653,7 +2653,14 @@ svg {
   gap: var(--space-1);
 }
 
-.vehicle-chip {
+.briefing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.vehicle-chip,
+.meta-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;

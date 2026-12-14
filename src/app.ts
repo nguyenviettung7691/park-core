@@ -17,7 +17,6 @@ import { AssetLoadError, loadSceneAssets, type AssetFailureCategory } from './wo
 import { npcCarModels, scheduleForMode } from './world/actor-schedules';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
-import { LESSON_CONDITIONS } from './world/weather/conditions';
 
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { guideKindFor } from './ui/gamepad-guide';
@@ -27,6 +26,7 @@ import { createOnboarding } from './storage/onboarding';
 import { createPersistence, unlockedStages, type PersistenceStore } from './storage/persistence';
 import { createAttemptHistoryStore } from './storage/attempt-history';
 import { scenarios } from './lessons/scenarios';
+import { LAST_STAGE_ID } from './lessons/stage-ids';
 import type { AppObservation, AppObservationPayload } from './app-observation';
 import { claimedButtons, lampBinding } from './input/lamp-buttons';
 import { controllerProfiles, findControllerProfile } from './input/profiles';
@@ -93,7 +93,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     progress: initial.progress,
     settings: initial.settings,
     selectedStageId: unlockedStages(initial.progress)
-      .find((stage) => !initial.progress.completedStages.includes(stage)) ?? 5,
+      .find((stage) => !initial.progress.completedStages.includes(stage)) ?? LAST_STAGE_ID,
     selectedVehicleId: initial.progress.lastVehicle,
     selectedFreeDriveMap: initial.progress.lastFreeDriveMap,
     selectedConditions: {
@@ -579,8 +579,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         sceneAssets: assets, source: context.settings.inputSource,
         gamepadIndex, calibration: pad ? calibrations.get(pad.id) ?? null : null,
         getGamepads: deps.getGamepads, settings: context.settings,
-        // Lessons are always noon and clear; free drive uses the saved choice.
-        conditions: mode.kind === 'lesson' ? LESSON_CONDITIONS : context.selectedConditions,
+        // Lessons carry their own time and weather; free drive uses the saved choice.
+        conditions: mode.kind === 'lesson' ? mode.scenario.conditions : context.selectedConditions,
         worldElements: context.selectedWorldElements,
       }, undefined, mode);
       if (disposed || token !== generation) opened.dispose();
@@ -984,7 +984,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         context = { ...context, previewStageId: null };
         if (view.state.kind === 'success') {
           context = { ...context, selectedStageId: context.unlockedStageIds
-            .find((stage) => !context.progress.completedStages.includes(stage)) ?? 5 };
+            .find((stage) => !context.progress.completedStages.includes(stage)) ?? LAST_STAGE_ID };
         }
         closePreview();
         view = { state: { kind: 'menu' }, preview: 'closed' };

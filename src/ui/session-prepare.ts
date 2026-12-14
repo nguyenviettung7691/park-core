@@ -1,7 +1,9 @@
 import type { MessageKey, StageId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
+import { LAST_STAGE_ID } from '../lessons/stage-ids';
 import { vi } from '../messages';
 import type { AssetLoadProgress, ScreenAction, ScreenContext } from '../runtime-types';
+import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
 
@@ -63,14 +65,17 @@ export function renderBriefingPopup(
   trapFocus(screen, menu, signal);
 
   const scenario = scenarios[stageId];
-  el('p', 'eyebrow', body, `${vi.briefingEyebrow} ${stageId} / 5`);
+  el('p', 'eyebrow', body, `${vi.briefingEyebrow} ${stageId} / ${LAST_STAGE_ID}`);
   el('h1', 'popup-title', body, vi[scenario.titleKey]);
   el('div', 'briefing-diagram', body).append(createLessonIllustration(stageId, context.selectedVehicleId));
   el('p', 'lead', body, vi[`goal${stageId}`]);
 
   const meta = el('div', 'briefing-meta', body);
-  const chip = el('span', 'vehicle-chip', meta);
+  const chips = el('div', 'briefing-chips', meta);
+  const chip = el('span', 'vehicle-chip', chips);
   chip.append(prepareIcon('car'), context.selectedVehicleId === 'sedan' ? vi.sedan : vi.cuv);
+  el('span', 'meta-chip', chips, TIME_NAMES[scenario.conditions.timeOfDay]);
+  el('span', 'meta-chip', chips, WEATHER_NAMES[scenario.conditions.weather]);
   el('p', 'briefing-notice', meta, vi.briefingNotice).setAttribute('role', 'status');
 
   const firstStep = scenario.steps[0];

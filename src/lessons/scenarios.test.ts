@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { StageId } from '../contracts';
 import { collidersForEnvironment } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { vi as messages } from '../messages';
 import { scenarios as authoredScenarios } from './scenarios';
+import { STRICTNESS } from './strictness';
 import {
   footprint,
   footprintInsideRegion,
@@ -34,12 +36,12 @@ describe('authored lesson scenarios', () => {
     const expected = [
       { stageId: 1, environment: 'garage', width: 3, length: 6 },
       { stageId: 2, environment: 'garage', width: 2.8, length: 5.5 },
-      { stageId: 3, environment: 'roadside', width: 2.5, length: 7 },
-      { stageId: 4, environment: 'garage', width: 2.6, length: 5.3 },
-      { stageId: 5, environment: 'roadside', width: 2.5, length: 6.5 },
+      { stageId: 4, environment: 'roadside', width: 2.5, length: 7 },
+      { stageId: 6, environment: 'garage', width: 2.6, length: 5.3 },
+      { stageId: 9, environment: 'roadside', width: 2.5, length: 6.5 },
     ] as const;
 
-    expect(Object.keys(scenarios).map(Number).sort()).toEqual([1, 2, 3, 4, 5]);
+    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 4, 6, 9]);
     for (const row of expected) {
       const scenario = scenarios[row.stageId];
       expect(scenario.stageId).toBe(row.stageId);
@@ -90,22 +92,22 @@ describe('authored lesson scenarios', () => {
     }
   });
 
-  it.each([1, 2, 4] as const)('places one 1.8 x 0.11 x 0.15 m wheel stop in garage stage %s', (stageId) => {
+  it.each([1, 2, 6] as const)('places one 1.8 x 0.11 x 0.15 m wheel stop in garage stage %s', (stageId) => {
     const { scenarios } = requireScenarioModule();
+    // Collider ids keep the pre-renumbering lesson numbers (saved history names them).
     const expected = {
-      1: [0, 0.055, -6.70],
-      2: [0, 0.055, -8.60],
-      4: [5.4, 0.055, -8.60],
+      1: { id: 'stage1-wheel-stop', centerM: [0, 0.055, -6.70] },
+      2: { id: 'stage2-wheel-stop', centerM: [0, 0.055, -8.60] },
+      6: { id: 'stage4-wheel-stop', centerM: [5.4, 0.055, -8.60] },
     } as const;
     const stops = wheelStops(scenarios[stageId]);
     expect(stops).toEqual([{
-      id: `stage${stageId}-wheel-stop`, kind: 'wheel-stop', centerM: expected[stageId],
-      halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0,
+      ...expected[stageId], kind: 'wheel-stop', halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0,
     }]);
-    for (const other of [3, 5] as const) expect(wheelStops(scenarios[other])).toEqual([]);
+    for (const other of [4, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
   });
 
-  it.each([1, 2, 4] as const)('puts the stage %s tyre-on-stop pose inside the target for both vehicles',
+  it.each([1, 2, 6] as const)('puts the stage %s tyre-on-stop pose inside the target for both vehicles',
     (stageId) => {
       const { scenarios } = requireScenarioModule();
       const scenario = scenarios[stageId];
@@ -118,4 +120,26 @@ describe('authored lesson scenarios', () => {
           scenario.target.insetM), `stage ${stageId}/${profile.id}`).toBe(true);
       }
     });
+  it('every scenario target uses its tier heading tolerance', () => {
+    for (const scenario of Object.values(authoredScenarios)) {
+      expect(scenario.target.headingToleranceRad, `stage ${scenario.stageId}`)
+        .toBeCloseTo(STRICTNESS[scenario.strictness].headingToleranceRad, 9);
+    }
+  });
+
+  it('pins conditions, tier and guidance per lesson', () => {
+    const table = {
+      1: ['daytime', 'clear', 'easy', 'full'],
+      2: ['noon', 'clear', 'easy', 'full'],
+      4: ['afternoon', 'light-rain', 'easy', 'full'],
+      6: ['night', 'clear', 'medium', 'reduced'],
+      9: ['sunset', 'storm', 'hard', 'on-request'],
+    } as const;
+    for (const [key, [timeOfDay, weather, strictness, guidance]] of Object.entries(table)) {
+      const s = authoredScenarios[Number(key) as StageId];
+      expect(s.conditions, key).toEqual({ timeOfDay, weather });
+      expect(s.strictness, key).toBe(strictness);
+      expect(s.guidance, key).toBe(guidance);
+    }
+  });
 });

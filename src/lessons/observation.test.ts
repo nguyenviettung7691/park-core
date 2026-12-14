@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Gear, Indicator, ObservationRecord, StageId, Vec3Data } from '../contracts';
+import type { Gear, Indicator, ObservationRecord, Vec3Data } from '../contracts';
 import { ZERO_SEAT, headEyeLocal, type SeatOffset } from '../views/head-pose';
 import { createLookController, type Glance, type LookPose } from '../views/look';
 import { lookPoseToward, mirrorCentres, mirrorLookPoses, type MirrorCentres } from '../views/look-targets';
@@ -7,7 +7,6 @@ import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
 import { profiles } from '../vehicle/profiles';
 import type { FailureEvent } from './failure';
 import {
-  ENFORCE_FROM_STAGE,
   MOVING_SPEED_MPS,
   REST_SPEED_MPS,
   REVERSE_REST_S,
@@ -17,10 +16,12 @@ import {
   requiredTargets,
   stepObservation,
   type ObservationPrompt,
+  type ObservationRules,
   type ObservationSample,
   type ObservationState,
   type ObservationStep,
 } from './observation';
+import { STRICTNESS } from './strictness';
 
 const DT = 1 / 120;
 const D = Math.PI / 180;
@@ -61,8 +62,8 @@ interface Run {
   readonly state: ObservationState;
 }
 
-function run(segs: readonly Seg[], stageId: StageId = 3, m: MirrorCentres = mirrors): Run {
-  let state = createObservationState(stageId, m);
+function run(segs: readonly Seg[], rules: ObservationRules = STRICTNESS.hard, m: MirrorCentres = mirrors): Run {
+  let state = createObservationState(rules, m);
   let cur = { v: 0, gear: 'D' as Gear, ind: 'off' as Indicator, look: FWD, cockpit: true };
   const steps: (ObservationStep & { timeS: number })[] = [];
   let i = 0;
@@ -103,8 +104,9 @@ const ALL_REVERSE = ['mirror-rear', 'mirror-left', 'mirror-right', 'rear-window'
 
 describe('constants and required targets', () => {
   it('uses the agreed thresholds', () => {
-    expect([MOVING_SPEED_MPS, REST_SPEED_MPS, REVERSE_REST_S, SIGNAL_GRACE_S, WINDOW_S, ENFORCE_FROM_STAGE])
-      .toEqual([0.2, 0.1, 1.5, 3, 8, 3]);
+    expect([MOVING_SPEED_MPS, REST_SPEED_MPS, REVERSE_REST_S, SIGNAL_GRACE_S, WINDOW_S])
+      .toEqual([0.2, 0.1, 1.5, 3, 8]);
+    expect(STRICTNESS.hard.lookWindowS).toBe(WINDOW_S);
   });
   it('lists targets per moment and side', () => {
     expect(requiredTargets('reverse', null)).toEqual(ALL_REVERSE);
@@ -242,7 +244,7 @@ describe('signal moments', () => {
     const r = run([
       { s: 0.2, v: 0.5 }, { s: 1 }, { s: 0.4, ind: 'left' }, { s: 0.2, v: 0, gear: 'R' },
       ...looks(REAR, LEFT), { s: 2 }, ...looks(RIGHT, BACK), { s: 1, v: -0.5 },
-    ], 3);
+    ], STRICTNESS.hard);
     expect(r.records.map((x) => x.moment)).toEqual(['moving-off', 'signal-left', 'reverse']);
     expect(r.records[2]!.missed).toEqual([]);
     expect(r.failures).toEqual([]);
@@ -253,7 +255,7 @@ describe('signal moments', () => {
     const r = run([
       { s: 0.2, v: 0.5 }, ...looks(REAR, LEFT), { s: 0.15 }, { s: 0.5, ind: 'left' },
       { s: 0, v: 0, gear: 'R' }, ...looks(SH_LEFT), { s: 246 / 120 }, { s: 0.5, v: -0.5 },
-    ], 2);
+    ], STRICTNESS.easy);
     expect(r.records.map((x) => x.moment)).toEqual(['moving-off', 'reverse', 'signal-left']);
     expect(r.records[1]!.atS).toBeCloseTo(505 * DT, 9);
     expect(r.records[2]!.atS).toBeCloseTo(506 * DT, 9);
@@ -303,29 +305,66 @@ describe('window', () => {
 });
 
 describe('verdict', () => {
-  it('stage 2 missed reverse records but never fails', () => {
-    const r = run([{ s: 0.2, gear: 'R' }, { s: 1, v: -0.5 }], 2);
+  it('easy: a missed reverse check records but does not fail', () => {
+    const r = run([{ s: 0.2, gear: 'R' }, { s: 1, v: -0.5 }], STRICTNESS.easy);
     expect(r.records).toHaveLength(1);
     expect(r.records[0]!.missed).toEqual(ALL_REVERSE);
     expect(r.failures).toEqual([]);
   });
 
-  it('stage 3 missed reverse fails with missed-observation', () => {
-    const r = run([{ s: 0.2, gear: 'R' }, ...looks(REAR, LEFT, RIGHT), { s: 1, v: -0.5 }], 3);
+  it('medium/hard: a missed reverse check fails with missed-observation', () => {
+    const medium = run([{ s: 0.2, gear: 'R' }, { s: 1, v: -0.5 }], STRICTNESS.medium);
+    expect(medium.failures).toEqual([{ reason: 'missed-observation', obstacleId: null }]);
+    const r = run([{ s: 0.2, gear: 'R' }, ...looks(REAR, LEFT, RIGHT), { s: 1, v: -0.5 }], STRICTNESS.hard);
     expect(r.failures).toEqual([{ reason: 'missed-observation', obstacleId: null }]);
     const step = r.steps.find((s) => s.record !== null)!;
     expect(step.failure).toEqual({ reason: 'missed-observation', obstacleId: null });
     expect(step.record!.missed).toEqual(['rear-window']);
-    const passed = run([{ s: 0.2, gear: 'R' }, ...looks(REAR, LEFT, RIGHT, BACK), { s: 1, v: -0.5 }], 5);
+    const passed = run([{ s: 0.2, gear: 'R' }, ...looks(REAR, LEFT, RIGHT, BACK), { s: 1, v: -0.5 }], STRICTNESS.hard);
     expect(passed.records).toHaveLength(1);
     expect(passed.failures).toEqual([]);
   });
 
-  it('stage 3 missed move-off is a warning only', () => {
-    const r = run([{ s: 0.2 }, { s: 1, v: 0.5 }, { s: 0.5, ind: 'right' }, { s: 4 }], 3);
+  it('hard: a missed move-off is a warning only', () => {
+    const r = run([{ s: 0.2 }, { s: 1, v: 0.5 }, { s: 0.5, ind: 'right' }, { s: 4 }], STRICTNESS.hard);
     expect(r.records.map((x) => x.moment)).toEqual(['moving-off', 'signal-right']);
     expect(r.records.every((x) => x.missed.length > 0)).toBe(true);
     expect(r.failures).toEqual([]);
+  });
+});
+
+describe('tier windows', () => {
+  it('easy: a look 30 s before the first move-off still counts', () => {
+    const r = run([{ s: 0.2 }, ...looks(REAR, LEFT, SH_LEFT), { s: 30 }, { s: 0.5, v: 0.5 }], STRICTNESS.easy);
+    expect(r.records).toHaveLength(1);
+    expect(r.records[0]).toMatchObject({ moment: 'moving-off', missed: [] });
+  });
+
+  it('easy: a look before a committed reverse does not count for the next reverse', () => {
+    const r = run([
+      { s: 0.2, gear: 'R' }, ...looks(REAR, LEFT, RIGHT, BACK), { s: 1, v: -0.5 }, { s: 1.6, v: 0 },
+      ...looks(REAR, LEFT, RIGHT), { s: 1, v: -0.5 },
+    ], STRICTNESS.easy);
+    expect(r.records.map((x) => x.moment)).toEqual(['reverse', 'reverse']);
+    expect(r.records[0]!.missed).toEqual([]);
+    expect(r.records[1]!.missed).toEqual(['rear-window']);
+    expect(r.failures).toEqual([]);
+  });
+
+  it('medium: a look 12 s before reverse counts, 16 s does not', () => {
+    // The rear look completes at 0.6 s; the reverse starts one step after the hold ends.
+    const at = (ageS: number): Seg[] => [{ s: 0.2, gear: 'R' }, ...looks(REAR), { s: ageS - 0.05 - DT }, { s: 1, v: -0.5 }];
+    const recent = run(at(12), STRICTNESS.medium);
+    expect(recent.records[0]!.performed).toEqual(['mirror-rear']);
+    const old = run(at(16), STRICTNESS.medium);
+    expect(old.records[0]!.performed).toEqual([]);
+  });
+
+  it('easy: a moving signal counts looks since the last start commit', () => {
+    const r = run([
+      { s: 0.2, v: 0.5 }, ...looks(REAR, LEFT), { s: 20 }, { s: 0.5, ind: 'left' }, ...looks(SH_LEFT), { s: 3 },
+    ], STRICTNESS.easy);
+    expect(r.records[1]).toMatchObject({ moment: 'signal-left', missed: [] });
   });
 });
 
@@ -374,6 +413,12 @@ describe('prompt', () => {
     // first prompt, rear tick, R selected, reverse committed (null)
     expect(r.steps.filter((s) => s.promptChanged)).toHaveLength(4);
   });
+
+  it('the coach prompt uses the tier window', () => {
+    const script: Seg[] = [{ s: 0.2, gear: 'R' }, ...looks(REAR), { s: 30 }];
+    expect(promptAt(run(script, STRICTNESS.easy), 30)!.done).toEqual(['mirror-rear']);
+    expect(promptAt(run(script, STRICTNESS.hard), 30)!.done).toEqual([]);
+  });
 });
 
 describe('determinism', () => {
@@ -396,7 +441,7 @@ describe('staged glances with the real look controller', () => {
     const contract = deriveVehicleAssetContract(profile);
     const centres = mirrorCentres(contract.mirrors);
     const look = createLookController(mirrorLookPoses(profile.driverEyeLocalM, centres));
-    let state = createObservationState(3, centres);
+    let state = createObservationState(STRICTNESS.hard, centres);
     const steps: (ObservationStep & { timeS: number })[] = [];
     let i = 0;
     const tick = (glance: Glance | null, v: number): void => {
@@ -425,7 +470,7 @@ describe('staged glances with the real look controller', () => {
     };
   }
 
-  it('staged glances pass the stage 3 reverse check for both vehicles', () => {
+  it('staged glances pass the hard reverse check for both vehicles', () => {
     for (const id of Object.keys(profiles) as (keyof typeof profiles)[]) {
       const r = glanceThenReverse(id, ZERO_SEAT);
       expect(r.records, id).toHaveLength(1);

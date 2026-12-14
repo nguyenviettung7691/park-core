@@ -9,7 +9,7 @@ import { vi as messages } from '../messages';
 
 afterEach(() => document.body.replaceChildren());
 const context: ScreenContext = {
-  progress: { version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS },
+  progress: { version: 2, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage', lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS },
   settings: { version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
     cameraMode: 'driver', overhead: false, trajectory: false,
     inputSource: 'keyboard', preset: 'high', resolutionScale: 1,

@@ -34,8 +34,8 @@ export async function boundedStep<T>(work: Promise<T>, timeoutMs: number, timeou
 }
 const FIRST_SAMPLE_MS = 10_000;
 const TARGET_SPEED_MPS = 0.7;
-// Stage 4 only: approach speed tapers with remaining route distance (m/s per m) so the final brake starts from a crawl.
-const STAGE4_MIN_APPROACH_MPS = 0.15;
+// Stage 6 only: approach speed tapers with remaining route distance (m/s per m) so the final brake starts from a crawl.
+const STAGE6_MIN_APPROACH_MPS = 0.15;
 const ROUTE_RADIUS_M = 5;
 const ROUTE_SPACING_M = 0.04;
 const LOOKAHEAD_SAMPLES = 30;
@@ -393,8 +393,9 @@ export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<
   const brake = { steering: 0, throttle: 0, brake: 1 };
   const hold = async (button: number | null, durationS: number): Promise<boolean> => {
     const input = { ...brake, buttons: lookButtons(button) };
-    const startedAt = Date.now();
     let fromS: number | null = null;
+    let lastS: number | null = null;
+    let lastAdvanceAt = Date.now();
     for (;;) {
       const snap = await poll(input);
       if (snap.outcome || snap.closed || snap.paused || !snap.session) return false;
@@ -402,9 +403,14 @@ export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<
       if (nowS !== null) {
         fromS ??= nowS;
         if (nowS - fromS >= durationS - 1e-6) return true;
+        if (lastS === null || nowS > lastS) {
+          lastS = nowS;
+          lastAdvanceAt = Date.now();
+        }
       }
-      // The simulation must advance: allow four times the hold in wall time before giving up.
-      if (Date.now() - startedAt > durationS * 4000 + STALE_MS) {
+      // Slow is fine (rain on CI's software GL runs well below real time); stopped is not. Same
+      // rule as the drive phase: no simulation progress for STALL_MS of wall time.
+      if (Date.now() - lastAdvanceAt > STALL_MS) {
         throw new Error(`simulation did not advance ${durationS}s while observing (simT=${nowS ?? 'none'})`);
       }
     }
@@ -595,8 +601,8 @@ export async function driveLesson(
       else {
         const end = route[route.length - 1];
         const remainingM = Math.hypot(end[0] - rear[0], end[2] - rear[2]);
-        if (stageId === 4) {
-          const approachMps = Math.min(TARGET_SPEED_MPS, Math.max(STAGE4_MIN_APPROACH_MPS, remainingM));
+        if (stageId === 6) {
+          const approachMps = Math.min(TARGET_SPEED_MPS, Math.max(STAGE6_MIN_APPROACH_MPS, remainingM));
           input = { steering: axis, throttle: speed < approachMps ? 0.3 : 0, brake: speed > approachMps + 0.1 ? 0.5 : 0 };
           continue;
         }

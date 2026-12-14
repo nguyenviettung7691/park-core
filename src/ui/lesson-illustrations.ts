@@ -3,9 +3,9 @@ import { vi } from '../messages';
 
 /*
  * Per-lesson menu drawings (UI batch 02, #37). Top-down, front of a car points
- * up unless rotated. Each drawing follows src/lessons/scenarios.ts: stages 2
- * and 4 are straight reverses; stage 4 has one neighbouring car, pillars and a
- * wheel stop; stages 3 and 5 park against the right curb. Ids use an `ls-`
+ * up unless rotated. Each drawing follows src/lessons/scenarios.ts: lessons 2
+ * and 6 are straight reverses; lesson 6 has one neighbouring car, pillars and a
+ * wheel stop; lessons 4 and 9 park against the right curb. Ids use an `ls-`
  * prefix so they never collide with other illustrations in the document.
  */
 
@@ -137,7 +137,7 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${path(`M240 ${236 - length / 2}V112`, 'reverse')}
         ${car({ cx: 240, cy: 250, size, angle: 180, player: true, cuv, reversing: true })}
         ${gear(286, 190, 'R')}`;
-    case 3:
+    case 4:
       return `<g transform="translate(-70 0)">${ROADSIDE}
         ${car({ cx: 366, cy: 50, size: PARKED })}${car({ cx: 366, cy: 276, size: PARKED })}
         ${bay(338, 104, 52, 118, true)}
@@ -145,7 +145,7 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${path('M268 118C268 176 362 150 362 196', 'reverse')}
         ${car({ cx: 268, cy: 60, size, player: true, cuv, reversing: true, indicatorRight: true })}
         ${gear(222, 150, 'R')}</g>`;
-    case 4:
+    case 6:
       return `${GARAGE_FLOOR}
         ${bay(150, 24, 68, 130)}${bay(226, 24, 60, 130, true)}
         <rect x="230" y="22" width="52" height="7" rx="3" fill="#94a3b8" data-part="wheel-stop"/>
@@ -157,7 +157,7 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${path(`M256 ${236 - length / 2}V112`, 'reverse')}
         ${car({ cx: 256, cy: 250, size, angle: 180, player: true, cuv, reversing: true })}
         ${gear(302, 196, 'R')}`;
-    case 5:
+    case 9:
       return `<g transform="translate(-70 0)">${ROADSIDE}
         ${car({ cx: 366, cy: 44, size: PARKED })}${car({ cx: 366, cy: 282, size: PARKED })}
         ${bay(338, 108, 52, 110, true)}

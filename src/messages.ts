@@ -1,3 +1,5 @@
+import { STAGE_IDS } from './lessons/stage-ids';
+
 export const vi = {
   tutorialLabel: 'Làm quen trước khi lái',
   tutorialGoal: 'Chậm một chút. Tự tin hơn.',
@@ -74,26 +76,26 @@ export const vi = {
   menuVehicleTagCuv: 'CUV · GẦM CAO',
   menuStageTag1: 'TIẾN VÀO Ô',
   menuStageTag2: 'LÙI VÀO Ô',
-  menuStageTag3: 'ĐỖ SONG SONG',
-  menuStageTag4: 'LÙI Ô HẸP',
-  menuStageTag5: 'SONG SONG THÍCH ỨNG',
+  menuStageTag4: 'ĐỖ SONG SONG',
+  menuStageTag6: 'LÙI Ô HẸP',
+  menuStageTag9: 'SONG SONG THÍCH ỨNG',
   menuStageCaption1: 'Tiến thẳng (D) vào ô giữa hai xe · Dừng, về P, kéo phanh tay',
   menuStageCaption2: 'Quan sát rồi lùi thẳng (R) vào ô',
-  menuStageCaption3: 'Bật xi-nhan phải · Lùi song song sát lề phải',
-  menuStageCaption4: 'Ô hẹp cạnh xe và trụ · Lùi thẳng (R) tới chặn bánh',
-  menuStageCaption5: 'Xuất phát lệch · Căn giữa khoảng trống sát lề',
+  menuStageCaption4: 'Bật xi-nhan phải · Lùi song song sát lề phải',
+  menuStageCaption6: 'Ô hẹp cạnh xe và trụ · Lùi thẳng (R) tới chặn bánh',
+  menuStageCaption9: 'Xuất phát lệch · Căn giữa khoảng trống sát lề',
   menuArtLabel1: 'Sơ đồ: xe tiến thẳng vào ô đỗ trống giữa hai xe đang đỗ trong garage.',
   menuArtLabel2: 'Sơ đồ: xe đứng ở lối đi, quay đầu ra ngoài và lùi thẳng vào ô đỗ giữa hai xe.',
-  menuArtLabel3: 'Sơ đồ: xe lùi song song vào khoảng trống sát lề phải, giữa xe phía trước và xe phía sau.',
-  menuArtLabel4: 'Sơ đồ: xe lùi thẳng vào ô hẹp cạnh một xe và các trụ, dừng ở chặn bánh.',
-  menuArtLabel5: 'Sơ đồ: xe xuất phát lệch, lùi song song sát lề phải rồi tiến nhẹ để căn giữa khoảng trống.',
+  menuArtLabel4: 'Sơ đồ: xe lùi song song vào khoảng trống sát lề phải, giữa xe phía trước và xe phía sau.',
+  menuArtLabel6: 'Sơ đồ: xe lùi thẳng vào ô hẹp cạnh một xe và các trụ, dừng ở chặn bánh.',
+  menuArtLabel9: 'Sơ đồ: xe xuất phát lệch, lùi song song sát lề phải rồi tiến nhẹ để căn giữa khoảng trống.',
   curriculum: 'Lộ trình luyện tập',
   setupLabel: 'Xe và điều khiển',
   goal1: 'Tiến chậm vào ô, giữ xe trong vạch rồi dừng và khóa xe an toàn.',
   goal2: 'Dừng để quan sát, chọn số R và lùi xe gọn vào ô đỗ.',
-  goal3: 'Chọn vị trí bắt đầu, lùi xe song song với lề và kiểm tra khoảng trống hai đầu.',
-  goal4: 'Lùi vào ô hẹp; dừng và chỉnh lại vị trí nếu góc vào chưa thuận lợi.',
-  goal5: 'Vận dụng trình tự đỗ song song với khoảng trống và vị trí bắt đầu khác.',
+  goal4: 'Chọn vị trí bắt đầu, lùi xe song song với lề và kiểm tra khoảng trống hai đầu.',
+  goal6: 'Lùi vào ô hẹp; dừng và chỉnh lại vị trí nếu góc vào chưa thuận lợi.',
+  goal9: 'Vận dụng trình tự đỗ song song với khoảng trống và vị trí bắt đầu khác.',
   fullControls: 'Xem đầy đủ điều khiển',
   sandboxLabel: 'Lái tự do không mở khóa bài học.',
   taskLabel: 'Thao tác',
@@ -117,9 +119,9 @@ export const vi = {
   menuNotice: 'Bài học đang ở giai đoạn thử nghiệm; chưa được xác nhận cho huấn luyện hoặc phần cứng tay lái.',
   stage1: 'Giai đoạn 1 — Garage: khu thử xe',
   stage2: 'Giai đoạn 2 — Garage: lùi vào ô',
-  stage3: 'Giai đoạn 3 — Lề đường: đỗ song song',
-  stage4: 'Giai đoạn 4 — Garage: lùi vào ô hẹp',
-  stage5: 'Giai đoạn 5 — Lề đường: đỗ song song thích ứng',
+  stage4: 'Giai đoạn 4 — Lề đường: đỗ song song',
+  stage6: 'Giai đoạn 6 — Garage: lùi vào ô hẹp',
+  stage9: 'Giai đoạn 9 — Lề đường: đỗ song song thích ứng',
   lessonSurveySpace: 'Quan sát ô đỗ, lối vào và khoảng trống xung quanh.',
   lessonApproachForward: 'Cài số D, nhả phanh tay khi sẵn sàng rồi tiến chậm.',
   lessonEnterBay: 'Tiến từ từ vào ô; giữ xe trong vạch và sẵn sàng dừng.',
@@ -433,7 +435,7 @@ export const vi = {
   lookButtonInUse: 'Nút này đã được gán cho điều khiển khác. Hãy chọn nút khác.',
   buttonDpadReserved: 'Các nút D-pad dành cho cần số và chỉnh gương. Hãy chọn nút khác.',
   lookAxisInUse: 'Trục này đang dùng cho vô lăng hoặc bàn đạp. Hãy gạt cần điều hướng khác.',
-  lookButtonsNotice: 'Thiết bị này chưa có nút liếc trái, liếc phải, nhìn ra sau và đưa góc nhìn về giữa. Từ giai đoạn 3 cần nhìn gương và kính sau trước khi lùi — hãy hiệu chuẩn lại để thiết lập các nút này hoặc dùng chuột.',
+  lookButtonsNotice: 'Thiết bị này chưa có nút liếc trái, liếc phải, nhìn ra sau và đưa góc nhìn về giữa. Từ giai đoạn 6 cần nhìn gương và kính sau trước khi lùi — hãy hiệu chuẩn lại để thiết lập các nút này hoặc dùng chuột.',
   steeringAxis: 'Trục vô lăng',
   steeringLeft: 'Ghi hết lái trái',
   steeringCenter: 'Ghi chính giữa',
@@ -584,7 +586,7 @@ export const vi = {
   profileSuggestedTag: 'Gợi ý',
 } as const;
 
-/** Roadmap progress line in the main menu, e.g. "Tiến độ: 2 / 5 hoàn thành". */
+/** Roadmap progress line in the main menu, e.g. "Tiến độ: 2 / 5 hoàn thành" (total = lesson count). */
 export function menuProgress(done: number): string {
-  return `Tiến độ: ${done} / 5 hoàn thành`;
+  return `Tiến độ: ${done} / ${STAGE_IDS.length} hoàn thành`;
 }

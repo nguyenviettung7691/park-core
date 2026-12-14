@@ -8,9 +8,10 @@ import type {
   GroundPoint,
   Indicator,
   PedestrianYield,
-  StageId,
+  ScenarioDefinition,
   Vec3Data,
 } from '../contracts';
+import { STRICTNESS } from '../lessons/strictness';
 import { profiles } from '../vehicle/profiles';
 import { orientedRectangle, polygonsOverlap } from './footprint';
 import { COMFORT_DECEL_MPS2, cornerSpeedLimit, pathBends } from './npc-speed';
@@ -187,8 +188,8 @@ export interface ActorStepResult {
   readonly nearMissIds: readonly string[];
 }
 
-export function rulesForStage(stageId: StageId): ActorRules {
-  return stageId <= 2 ? 'coach' : 'realistic';
+export function rulesForScenario(scenario: ScenarioDefinition): ActorRules {
+  return STRICTNESS[scenario.strictness].actorRules;
 }
 
 function definitionOf(schedule: ActorSchedule, index: number): ActorDefinition {

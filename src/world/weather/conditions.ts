@@ -13,7 +13,7 @@ export const WEATHERS: readonly Weather[] = [
   'clear', 'cloudy', 'fog', 'light-rain', 'heavy-rain', 'storm',
 ];
 
-/** Lessons always run in these conditions. */
+/** Benchmark-only fixed conditions; lessons carry their own in their scenario. */
 export const LESSON_CONDITIONS: Conditions = { timeOfDay: 'noon', weather: 'clear' };
 
 export function isTimeOfDay(value: unknown): value is TimeOfDay {

@@ -1,14 +1,14 @@
 // Type-only: shifter.ts imports Gear from here, so a value import would be a runtime cycle.
 import type { ShiftMove, ShifterState } from './vehicle/shifter';
 import type { vi } from './messages';
-import type { TimeOfDay, Weather } from './world/weather/conditions';
+import type { Conditions, TimeOfDay, Weather } from './world/weather/conditions';
 import type { WorldElements } from './world/world-elements';
 
 export type { ShiftMove, ShifterState };
 
 export type VehicleId = 'sedan' | 'cuv';
 export type EnvironmentId = 'roadside' | 'garage' | 'alley' | 'two-way' | 'park' | 'carpark';
-export type StageId = 1 | 2 | 3 | 4 | 5;
+export type StageId = 1 | 2 | 4 | 6 | 9;
 export type Gear = 'P' | 'R' | 'N' | 'D';
 export type CameraMode = 'driver' | 'chase';
 export type InputSource = 'keyboard' | 'gamepad';
@@ -240,6 +240,7 @@ export type ActorSchedule =
   | { readonly kind: 'ambient'; readonly entries: readonly AmbientActorEntry[] };
 
 export type ActorRules = 'coach' | 'realistic';
+export type Strictness = 'easy' | 'medium' | 'hard';
 
 export interface ScenarioDefinition {
   readonly stageId: StageId;
@@ -251,6 +252,8 @@ export interface ScenarioDefinition {
   readonly target: ParkingTarget;
   readonly steps: readonly LessonStep[];
   readonly guidance: 'full' | 'reduced' | 'on-request';
+  readonly conditions: Conditions;
+  readonly strictness: Strictness;
   readonly obstacles: readonly ScenarioCollider[];
   readonly actors: readonly LessonActorEntry[];
 }
@@ -300,8 +303,9 @@ export interface LessonRuntime {
   readonly acknowledgedStepIds: readonly string[];
 }
 
-export interface ProgressSaveV1 {
-  readonly version: 1;
+/** Version 2: lesson ids follow STAGE_IDS; completions may have gaps. */
+export interface ProgressSave {
+  readonly version: 2;
   readonly completedStages: readonly StageId[];
   readonly lastVehicle: VehicleId;
   /** Added after v1 shipped; older saves lack it and read as 'garage'. */

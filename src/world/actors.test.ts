@@ -13,7 +13,7 @@ import {
   actorPoses,
   actorTimeS,
   createActorWorld,
-  rulesForStage,
+  rulesForScenario,
   stepActors,
   ACCEL_MPS2,
   BLOCKED_WAIT_S,
@@ -26,6 +26,7 @@ import {
   type ActorWorldState,
   type LearnerState,
 } from './actors';
+import { scenarios } from '../lessons/scenarios';
 import { ambientSchedules } from './actor-schedules';
 
 const DT = 1 / 120;
@@ -243,9 +244,11 @@ describe('scripted actors', () => {
     expect(Object.isFrozen(result.state)).toBe(true);
   });
 
-  it('maps stages to rule sets', () => {
-    expect([1, 2, 3, 4, 5].map((id) => rulesForStage(id as 1 | 2 | 3 | 4 | 5)))
-      .toEqual(['coach', 'coach', 'realistic', 'realistic', 'realistic']);
+  it('coach rules on the easy tier only', () => {
+    for (const scenario of Object.values(scenarios)) {
+      expect(rulesForScenario(scenario), String(scenario.stageId))
+        .toBe(scenario.strictness === 'easy' ? 'coach' : 'realistic');
+    }
   });
 
   describe('yield, contact and detours', () => {
