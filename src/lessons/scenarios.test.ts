@@ -157,5 +157,9 @@ describe('authored lesson scenarios', () => {
 
   it('lesson 5 reverses into the alley bay', () => {
     expect(lessonGear(authoredScenarios[5])).toBe('R');
+    // The target is the map's spot (x = 8.6), west of the gap's midpoint: no "evenly spaced" advice.
+    for (const key of ['goal5', 'menuStageCaption5', 'menuArtLabel5', 'lessonAlignInBay'] as const) {
+      expect(messages[key], key).not.toContain('cách đều');
+    }
   });
 });

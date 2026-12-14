@@ -145,7 +145,7 @@ export const vi = {
   lessonSetParallel: 'Chọn vị trí bắt đầu cạnh ô, giữ khoảng cách an toàn.',
   lessonReverseParallel: 'Lùi chậm để đưa phần sau xe vào khoảng trống.',
   lessonWatchFrontSwing: 'Theo dõi đầu xe văng và khoảng cách với vật cản.',
-  lessonAlignInBay: 'Chỉnh xe thẳng trong chỗ đỗ, cách đều xe phía sau và nhà phía trước; dừng hẳn, kéo phanh tay rồi chuyển về P.',
+  lessonAlignInBay: 'Chỉnh xe thẳng trong vùng đỗ, chừa khoảng cách với xe phía sau; dừng hẳn, kéo phanh tay rồi chuyển về P.',
   lessonCorrectAlignment: 'Tạm dừng nếu cần; chỉnh lại xe mà không ép sát lề.',
   lessonAssessPillars: 'Quan sát trụ và xác định khoảng trống trước khi lùi.',
   lessonPauseAndCheck: 'Dừng lại để kiểm tra khoảng cách bên hông và phía trước.',
