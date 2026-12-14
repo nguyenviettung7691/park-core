@@ -216,7 +216,8 @@ async function setup() {
     content.scene.add(lesson.group);
     lesson.update({ stageId: scenario!.stageId, stepIndex: 0, stepDwellS: 0,
       parkingDwellS: 0, acknowledgedStepIds: [] });
-    assets.environment.getObjectByName('ParkingMarkings')!.visible = false;
+    // Mirrors the preview: only garage/roadside lessons hide the generic bays for their own.
+    assets.environment.getObjectByName('ParkingMarkings')!.visible = mapLayouts[environment] !== undefined;
   }
   const props = createPropsScene(mapLayouts[environment]?.props ?? [], assets.environment, assets.vehicle);
   content.scene.add(props.group);

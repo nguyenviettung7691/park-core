@@ -5,7 +5,7 @@ import { Box3, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, Perspectiv
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
-import { propColliders } from '../world/props';
+import { PROP_SPECS, propColliders } from '../world/props';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
 import { collidersForEnvironment, collidersForScenario, createWorld } from '../world/colliders';
@@ -757,6 +757,22 @@ describe('preview lifecycle', () => {
       expect(scene.getObjectByName('lesson-target')!.visible).toBe(true);
       expect(scene.getObjectByName('lesson-current-step')!.visible).toBe(true);
     }
+    p.dispose();
+  });
+
+  it.each([3, 5] as const)('keeps the map markings for lesson %i on a map environment', (stageId) => {
+    const f = fixture();
+    const scenario = scenarios[stageId]!;
+    const config = { ...options(), environmentId: scenario.environmentId };
+    // Lessons always place the map's props, so the stand-in environment needs their templates.
+    for (const { template } of Object.values(PROP_SPECS)) {
+      if (!template) continue;
+      const mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
+      mesh.name = template;
+      config.sceneAssets.environment.add(mesh);
+    }
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps, { kind: 'lesson', scenario });
+    expect(config.sceneAssets.environment.getObjectByName('ParkingMarkings')!.visible).toBe(true);
     p.dispose();
   });
 
