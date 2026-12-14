@@ -40,9 +40,9 @@ describe('actor schedules', () => {
     }
   });
 
-  it('uses coach rules for stages 1-2 and realistic otherwise', () => {
-    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[2] }).rules).toBe('coach');
-    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[3] }).rules).toBe('realistic');
+  it('uses coach rules on the easy tier and realistic otherwise', () => {
+    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[3] }).rules).toBe('coach');
+    expect(scheduleForMode({ kind: 'lesson', scenario: scenarios[4] }).rules).toBe('realistic');
     expect(scheduleForMode({ kind: 'sandbox', environmentId: 'garage' }).rules)
       .toBe('realistic');
   });

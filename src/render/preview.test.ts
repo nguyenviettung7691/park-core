@@ -1966,7 +1966,7 @@ describe('preview observation checks', () => {
   const STEP_MS = 1000 / 120;
 
   function startStage(
-    f: ReturnType<typeof fixture>, stageId: 2 | 3, config: PrototypeOptions = options(),
+    f: ReturnType<typeof fixture>, stageId: 2 | 4, config: PrototypeOptions = options(),
   ) {
     const scenario = scenarios[stageId]!;
     const p = startPreview(f.canvas, f.container, f.events,
@@ -1996,22 +1996,22 @@ describe('preview observation checks', () => {
     return f.events.onAttemptOutcome.mock.lastCall?.[0];
   }
 
-  it('fails a stage 3 reverse without observation', () => {
+  it('fails a medium-tier reverse without observation', () => {
     const f = fixture();
-    const p = startStage(f, 3);
+    const p = startStage(f, 4);
     f.frame(20);
     runUntilOutcome(f, selectReverse(f, 40), 600);
 
     expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
     expect(lastOutcome(f)).toMatchObject({
-      stageId: 3, outcome: 'fail', failureReason: 'missed-observation',
+      stageId: 4, outcome: 'fail', failureReason: 'missed-observation',
     });
     expect(lastOutcome(f)!.observations[0]).toMatchObject({ moment: 'reverse' });
     expect(f.frames.size).toBe(0);
     p.dispose();
   });
 
-  it('stage 2 reverse without observation is recorded, not failed', () => {
+  it('easy-tier reverse without observation is recorded, not failed', () => {
     const f = fixture();
     const p = startStage(f, 2);
     f.frame(20);
@@ -2057,7 +2057,7 @@ describe('preview observation checks', () => {
     const f = fixture();
     const onObservationPrompt = vi.fn();
     const events = { ...f.events, onObservationPrompt };
-    const scenario = scenarios[3]!;
+    const scenario = scenarios[4]!;
     const p = startPreview(f.canvas, f.container, events,
       { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
     f.canvas.focus();
@@ -2135,7 +2135,7 @@ describe('preview observation checks', () => {
     const f = fixture();
     const onObservationPrompt = vi.fn();
     const gamepad = glanceOptions(cameraMode);
-    const scenario = scenarios[3]!;
+    const scenario = scenarios[4]!;
     const p = startPreview(f.canvas, f.container, { ...f.events, onObservationPrompt },
       { ...gamepad.options, environmentId: scenario.environmentId }, f.deps,
       { kind: 'lesson', scenario });
