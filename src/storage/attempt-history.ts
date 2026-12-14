@@ -7,10 +7,10 @@ import type {
   AttemptHistoryStatus,
   AttemptHistoryStore,
 } from '../runtime-types';
-import { isStageId } from '../lessons/stage-ids';
+import { isStageId, LEGACY_STAGE_MAP } from '../lessons/stage-ids';
 
 const DATABASE_NAME = 'park-core.attempt-history';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const STORE_NAME = 'attempts';
 const COMPLETED_AT_INDEX = 'completedAt';
 const FAILURE_REASONS = new Set<FailureReason>([
@@ -209,15 +209,39 @@ function requestFailure(request: IDBRequest): DOMException {
 }
 
 /** v1 summaries had no curbTouches; add 0 in place so no record is lost. */
-function migrateV1ToV2(store: IDBObjectStore): void {
+function migrateV1ToV2(store: IDBObjectStore, onDone?: () => void): void {
+  if (store.keyPath !== 'id' || !store.indexNames.contains(COMPLETED_AT_INDEX)) return;
+  const cursorRequest = store.openCursor();
+  cursorRequest.onsuccess = () => {
+    const cursor = cursorRequest.result;
+    if (!cursor) {
+      onDone?.();
+      return;
+    }
+    const value: unknown = cursor.value;
+    if (isObject(value) && isObject(value.summary) && !Object.hasOwn(value.summary, 'curbTouches')) {
+      cursor.update({ ...value, summary: { ...value.summary, curbTouches: 0 } });
+    }
+    cursor.continue();
+  };
+}
+
+/** v3 renumbered lessons 3, 4, 5 to 4, 6, 9; other stage ids are left as they are. */
+function migrateV2ToV3(store: IDBObjectStore): void {
   if (store.keyPath !== 'id' || !store.indexNames.contains(COMPLETED_AT_INDEX)) return;
   const cursorRequest = store.openCursor();
   cursorRequest.onsuccess = () => {
     const cursor = cursorRequest.result;
     if (!cursor) return;
     const value: unknown = cursor.value;
-    if (isObject(value) && isObject(value.summary) && !Object.hasOwn(value.summary, 'curbTouches')) {
-      cursor.update({ ...value, summary: { ...value.summary, curbTouches: 0 } });
+    if (isObject(value) && isObject(value.summary)) {
+      const stageId = value.summary.stageId;
+      if (typeof stageId === 'number' && Object.hasOwn(LEGACY_STAGE_MAP, stageId)) {
+        const mapped = LEGACY_STAGE_MAP[stageId as keyof typeof LEGACY_STAGE_MAP];
+        if (mapped !== stageId) {
+          cursor.update({ ...value, summary: { ...value.summary, stageId: mapped } });
+        }
+      }
     }
     cursor.continue();
   };
@@ -238,7 +262,14 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       const database = request.result;
       if (database.objectStoreNames.contains(STORE_NAME)) {
         const upgrade = request.transaction;
-        if (event.oldVersion < 2 && upgrade) migrateV1ToV2(upgrade.objectStore(STORE_NAME));
+        if (upgrade) {
+          const store = upgrade.objectStore(STORE_NAME);
+          // Run in order: the v3 cursor starts only after the v1 cursor has finished, so it never
+          // reads a record the v1 pass is about to rewrite.
+          const toV3 = () => { if (event.oldVersion < 3) migrateV2ToV3(store); };
+          if (event.oldVersion < 2) migrateV1ToV2(store, toV3);
+          else toV3();
+        }
         return;
       }
       const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
@@ -258,8 +289,8 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       settled = true;
       // Let a newer schema (another tab, a later deploy) upgrade instead of being blocked by this
       // connection: close on versionchange; an operation in flight then fails as storage-
-      // unavailable and that attempt is kept for the session only. Rollback note: v2 cannot be
-      // opened by v1 code (VersionError), which then offers a history reset; nothing is deleted
+      // unavailable and that attempt is kept for the session only. Rollback note: v3 cannot be
+      // opened by v1/v2 code (VersionError), which then offers a history reset; nothing is deleted
       // unless the learner confirms it.
       request.result.onversionchange = () => request.result.close();
       resolve(request.result);
