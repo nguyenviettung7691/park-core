@@ -63,6 +63,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
 const pad = (stageId: StageId) => String(stageId).padStart(2, '0');
 
 /** The lesson shown in the spotlight: a previewed (locked) lesson, else the selection. */
+/** At most this many roadmap cards share a wide-screen row. */
+const MAX_ROADMAP_COLUMNS = 5;
+
+/** Wide-screen roadmap columns: the fewest rows of at most five, filled as evenly as possible (7 → 4 + 3). */
+export function roadmapColumns(count: number): number {
+  return Math.ceil(count / Math.ceil(count / MAX_ROADMAP_COLUMNS));
+}
+
 export function spotlightStage(context: ScreenContext): StageId {
   return context.previewStageId ?? context.selectedStageId;
 }
@@ -149,6 +157,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   const list = el('div', 'stage-list', roadmap);
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', vi.stageListLabel);
+  list.style.setProperty('--stage-columns', String(roadmapColumns(STAGE_IDS.length)));
   for (const stageId of STAGE_IDS) {
     const card = el('button', 'stage-card', list);
     card.type = 'button';

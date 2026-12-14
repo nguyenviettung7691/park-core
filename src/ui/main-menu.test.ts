@@ -2,6 +2,7 @@
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen, type InputSetup } from './screens';
+import { roadmapColumns } from './main-menu';
 import type { ScreenContext } from '../runtime-types';
 import { menuProgress, vi as messages } from '../messages';
 import { STAGE_IDS } from '../lessons/stage-ids';
@@ -102,7 +103,7 @@ it('progress counts completed stages', () => {
       version: 2, completedStages: [1, 2], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
       lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
     },
-    unlockedStageIds: [1, 2, 4],
+    unlockedStageIds: [1, 2, 3],
   });
   expect(element.textContent).toContain(menuProgress(2));
   expect(menuProgress(2)).toBe(`Tiến độ: 2 / ${STAGE_IDS.length} hoàn thành`);
@@ -256,4 +257,14 @@ it('obstacle switch is disabled with a note on maps without props, and keeps its
   expect(open.disabled).toBe(false);
   expect(open.hasAttribute('aria-describedby')).toBe(false);
   expect(alley.textContent).not.toContain('Bản đồ này không có vật cản');
+});
+
+it.each([[5, 5], [6, 3], [7, 4], [9, 5], [10, 5]])('lays %i roadmap cards out in balanced rows of %i', (count, columns) => {
+  expect(roadmapColumns(count)).toBe(columns);
+});
+
+it('the roadmap carries its wide-screen column count', () => {
+  const { element } = mount();
+  const list = element.querySelector<HTMLElement>('.stage-list')!;
+  expect(list.style.getPropertyValue('--stage-columns')).toBe(String(roadmapColumns(STAGE_IDS.length)));
 });
