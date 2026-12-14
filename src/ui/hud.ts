@@ -294,11 +294,13 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     const detailed = scenario.guidance !== 'on-request';
     const steps = lessonChecklist(scenario, lesson, lastTelemetry);
     const ticks = steps[lesson.stepIndex]?.items.map((item) => Number(item.done)).join('') ?? '';
-    renderCoach(step ? `${lesson.stageId}:${lesson.stepIndex}:${acknowledgement}:${ticks}` : '', () => {
+    // After the last step the list stays up, all done, while parking completion is evaluated.
+    const shown = Math.min(lesson.stepIndex + 1, total);
+    renderCoach(total ? `${lesson.stageId}:${lesson.stepIndex}:${acknowledgement}:${ticks}` : '', () => {
       const list = el('ol', 'step-list');
       for (const value of steps) list.append(checklistRow(value, detailed));
       return [
-        el('p', 'step-eyebrow', undefined, `${vi.taskLabel} ${lesson.stepIndex + 1} / ${total}`),
+        el('p', 'step-eyebrow', undefined, `${vi.taskLabel} ${shown} / ${total}`),
         list,
         ...(acknowledgement ? [el('p', 'step-acknowledge', undefined, vi.acknowledgeHint)] : []),
         pauseHintRow(),

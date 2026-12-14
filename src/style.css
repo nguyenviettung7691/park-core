@@ -628,6 +628,11 @@ body {
     width: min(100%, 28rem);
   }
   #session-controls { display: none; }
+  /* Single column: the full step list does not fit above the overhead inset, so only the current
+     row stays; the eyebrow still shows "n / total". */
+  .step-row:not([data-state='current']) { display: none; }
+  #lesson-strip .step-row .step-instruction,
+  .step-items { margin-left: 0; }
 }
 
 /* Small screens: tighter panels. */
@@ -652,11 +657,6 @@ body {
   .proximity-warning .sensor-arc,
   .proximity-warning .sensor-guidance,
   #lesson-strip .hud-hint { display: none; }
-  /* The full step list does not fit above the overhead inset: keep only the current row;
-     the eyebrow still shows "n / total". */
-  .step-row:not([data-state='current']) { display: none; }
-  #lesson-strip .step-row .step-instruction,
-  .step-items { margin-left: 0; }
 }
 
 @media (min-width: 769px) and (max-height: 800px) {

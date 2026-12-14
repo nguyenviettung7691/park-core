@@ -808,6 +808,20 @@ describe('batch 06 HUD corners', () => {
     hud.dispose();
   });
 
+  it('lesson card keeps the all-done list after the last step', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    const total = scenarios[2].steps.length;
+    hud.updateLesson({ stageId: 2, stepIndex: total, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+    hud.update(lessonTelemetry(), 'keyboard');
+    const rows = [...coach.querySelectorAll<HTMLElement>('li.step-row')];
+    expect(rows.map((row) => row.dataset.state)).toEqual(Array<string>(total).fill('done'));
+    expect(coach.querySelector('p.step-eyebrow')?.textContent).toBe(`Thao tác ${total} / ${total}`);
+    hud.dispose();
+  });
+
   it('lesson checklist tolerates missing telemetry', () => {
     const element = root();
     const hud = mountHud(element, vi.fn());
