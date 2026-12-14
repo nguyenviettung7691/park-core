@@ -43,9 +43,11 @@ for (const stage of STAGE_IDS) {
     const environment = scenarios[stage].environmentId;
     expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${environment}&stage=${stage}`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
-    expect(report.parkedTriangles).toHaveLength(stage === 6 ? 1 : 2);
+    // The fixture reports one entry per scenario obstacle it renders; map props are not counted.
+    const stops = scenarios[stage].obstacles.filter(({ kind }) => kind === 'wheel-stop').length;
+    expect(report.parkedTriangles).toHaveLength(scenarios[stage].obstacles.length - stops);
     for (const count of report.parkedTriangles) expect(count).toBeLessThanOrEqual(4000);
-    expect(report.wheelStopTriangles).toHaveLength(environment === 'roadside' ? 0 : 1);
+    expect(report.wheelStopTriangles).toHaveLength(stops);
     for (const count of report.wheelStopTriangles) expect(count).toBeGreaterThan(0);
     for (const frame of report.frames) {
       expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(140);

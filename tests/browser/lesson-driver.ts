@@ -3,9 +3,10 @@ import type { AppObservation } from '../../src/app-observation';
 import type {
   AttemptSummary, LessonRuntime, StageId, Vec3Data, VehicleId, VehicleProfile, VehicleTelemetry,
 } from '../../src/contracts';
+import { lessonGear } from '../../src/lessons/lesson-direction';
 import { scenarios } from '../../src/lessons/scenarios';
 import { profiles } from '../../src/vehicle/profiles';
-import { rearAxleCenter } from '../../src/vehicle/geometry';
+import { rearAxleCenter, rotate } from '../../src/vehicle/geometry';
 import { wheelStops, wheelStopTouchingPose } from '../../src/test/wheel-stop-pose';
 import { vi } from '../../src/messages';
 import { SHIFT_STEP_S } from '../../src/vehicle/rig';
@@ -317,14 +318,13 @@ export async function ensureGamepadReady(page: Page): Promise<void> {
   await expect(page.locator('#start-stage')).toBeEnabled();
 }
 
-// Rear-axle route: straight when the target is laterally aligned, otherwise two radius-5 arcs.
+// Rear-axle route: straight when the target is aligned with the spawn's heading, otherwise two
+// radius-5 arcs.
 export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Data[] {
   const scenario = scenarios[stageId];
   const spawn = scenario.spawnByVehicle[profile.id];
-  const startRear = rearAxleCenter({
-    positionM: spawn.positionM,
-    rotation: [0, Math.sin(spawn.yawRad / 2), 0, Math.cos(spawn.yawRad / 2)],
-  }, profile);
+  const spawnRotation = [0, Math.sin(spawn.yawRad / 2), 0, Math.cos(spawn.yawRad / 2)] as const;
+  const startRear = rearAxleCenter({ positionM: spawn.positionM, rotation: spawnRotation }, profile);
   const region = scenario.target.region;
   // A learner stops at the earlier of the target centre and the pose where the tyres touch a stop.
   const ends = [rearAxleCenter({
@@ -334,10 +334,14 @@ export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Da
     rearAxleCenter(wheelStopTouchingPose(scenario, stop, profile).pose, profile))];
   const fromStart = (rear: Vec3Data) => Math.hypot(rear[0] - startRear[0], rear[2] - startRear[2]);
   const targetRear = ends.reduce((best, rear) => fromStart(rear) < fromStart(best) ? rear : best);
-  const lateral = targetRear[0] - startRear[0];
+  // Offsets in the spawn's frame: lateral along its right-hand axis, longitudinal along its forward.
+  const right = rotate(spawnRotation, [1, 0, 0]);
+  const forward = rotate(spawnRotation, [0, 0, -1]);
+  const offsetX = targetRear[0] - startRear[0], offsetZ = targetRear[2] - startRear[2];
+  const lateral = offsetX * right[0] + offsetZ * right[2];
   const route: Vec3Data[] = [startRear];
   if (Math.abs(lateral) < 0.01) {
-    const distance = Math.hypot(targetRear[0] - startRear[0], targetRear[2] - startRear[2]);
+    const distance = Math.abs(offsetX * forward[0] + offsetZ * forward[2]);
     const samples = Math.ceil(distance / ROUTE_SPACING_M);
     for (let index = 1; index <= samples; index++) {
       const f = index / samples;
@@ -447,7 +451,7 @@ export async function driveLesson(
   const scenario = scenarios[stageId];
   const route = rearAxleRoute(stageId, profile);
   const lastStep = scenario.steps.length - 1;
-  const gear = stageId === 1 ? 'D' : 'R';
+  const gear = lessonGear(scenario);
   const started = Date.now();
   let phase: 'prepare' | 'drive' | 'stop' | 'secure' = 'prepare';
   let near = 0;

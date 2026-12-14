@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enterLessonMenu } from '../ui-journey';
 import type { StageId, VehicleId } from '../../src/contracts';
+import { lessonGear } from '../../src/lessons/lesson-direction';
+import { scenarios } from '../../src/lessons/scenarios';
 import { STAGE_IDS, nextStageId } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
 import {
@@ -49,7 +51,7 @@ async function completeStage(
   expect(result.summary).toMatchObject({ stageId, vehicleId, outcome: 'success', failureReason: null });
   // The driver looks before every reverse, so each recorded reverse check is complete.
   const reverses = result.summary.observations.filter((record) => record.moment === 'reverse');
-  if (stageId > 1) expect(reverses.length).toBeGreaterThan(0);
+  if (lessonGear(scenarios[stageId]) === 'R') expect(reverses.length).toBeGreaterThan(0);
   for (const record of reverses) expect(record, JSON.stringify(record)).toMatchObject({ missed: [] });
 
   await expect(page.getByRole('heading', { name: vi.successTitle, exact: true })).toBeVisible({ timeout: 15000 });
