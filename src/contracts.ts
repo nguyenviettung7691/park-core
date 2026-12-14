@@ -145,6 +145,8 @@ export type Checkpoint =
 
 export interface LessonStep {
   readonly id: string;
+  /** Short title for the lesson checklist row. */
+  readonly titleKey: MessageKey;
   readonly instructionKey: MessageKey;
   readonly highlightId: string | null;
   readonly required: readonly Checkpoint[];
