@@ -393,8 +393,9 @@ export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<
   const brake = { steering: 0, throttle: 0, brake: 1 };
   const hold = async (button: number | null, durationS: number): Promise<boolean> => {
     const input = { ...brake, buttons: lookButtons(button) };
-    const startedAt = Date.now();
     let fromS: number | null = null;
+    let lastS: number | null = null;
+    let lastAdvanceAt = Date.now();
     for (;;) {
       const snap = await poll(input);
       if (snap.outcome || snap.closed || snap.paused || !snap.session) return false;
@@ -402,9 +403,14 @@ export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<
       if (nowS !== null) {
         fromS ??= nowS;
         if (nowS - fromS >= durationS - 1e-6) return true;
+        if (lastS === null || nowS > lastS) {
+          lastS = nowS;
+          lastAdvanceAt = Date.now();
+        }
       }
-      // The simulation must advance: allow four times the hold in wall time before giving up.
-      if (Date.now() - startedAt > durationS * 4000 + STALE_MS) {
+      // Slow is fine (rain on CI's software GL runs well below real time); stopped is not. Same
+      // rule as the drive phase: no simulation progress for STALL_MS of wall time.
+      if (Date.now() - lastAdvanceAt > STALL_MS) {
         throw new Error(`simulation did not advance ${durationS}s while observing (simT=${nowS ?? 'none'})`);
       }
     }
