@@ -1,11 +1,11 @@
 import type {
-  ControllerCalibration, EnvironmentId, ProgressSaveV1, StageId, VehicleId,
+  ControllerCalibration, EnvironmentId, ProgressSave, StageId, VehicleId,
 } from '../contracts';
 import { validateCalibration } from '../input/calibration';
 import {
   createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES, parseGraphicsSettings,
 } from '../views/graphics-settings';
-import { STAGE_IDS, isStageId } from '../lessons/stage-ids';
+import { LEGACY_STAGE_MAP, STAGE_IDS, isStageId } from '../lessons/stage-ids';
 import { isEnvironmentId } from '../world/environments';
 import { isTimeOfDay, isWeather } from '../world/weather/conditions';
 import { DEFAULT_WORLD_ELEMENTS, isWorldElements } from '../world/world-elements';
@@ -21,8 +21,8 @@ const KEYS: Readonly<Record<PersistenceRecord, string>> = {
   settings: 'park-core.settings.v1',
   calibration: 'park-core.calibration.v1',
 };
-const DEFAULT_PROGRESS: ProgressSaveV1 = {
-  version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
+const DEFAULT_PROGRESS: ProgressSave = {
+  version: 2, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
   lastTimeOfDay: 'noon', lastWeather: 'clear',
   lastWorldElements: DEFAULT_WORLD_ELEMENTS,
 };
@@ -46,7 +46,7 @@ export interface StoragePort {
 
 export interface PersistenceStore {
   snapshot(): PersistenceSnapshot;
-  saveProgress(value: ProgressSaveV1): PersistenceResult;
+  saveProgress(value: ProgressSave): PersistenceResult;
   saveSettings(value: SettingsSaveV1): PersistenceResult;
   saveCalibrations(value: readonly ControllerCalibration[]): PersistenceResult;
   recordConfirmedStageSuccess(stageId: StageId): PersistenceResult;
@@ -61,15 +61,30 @@ function isVehicleId(value: unknown): value is VehicleId {
   return value === 'sedan' || value === 'cuv';
 }
 
-function validateProgress(value: unknown): ProgressSaveV1 | null {
-  if (!isObject(value) || value.version !== 1 || !Array.isArray(value.completedStages) ||
-      !value.completedStages.every(isStageId) || !isVehicleId(value.lastVehicle)) return null;
-  if (new Set(value.completedStages).size !== value.completedStages.length) return null;
-  // Completions must be a prefix of the lesson path.
-  if (value.completedStages.some((stageId, index) => stageId !== STAGE_IDS[index])) return null;
+/** Version 1 saves: completions were a contiguous 1…n run of the old lesson numbers 1–5. */
+function parseLegacyCompletedStages(value: unknown): StageId[] | null {
+  if (!Array.isArray(value)) return null;
+  if (!value.every((id, index) => id === index + 1 && id in LEGACY_STAGE_MAP)) return null;
+  return value.map((id) => LEGACY_STAGE_MAP[id as keyof typeof LEGACY_STAGE_MAP]);
+}
+
+/** Version 2 saves: any set of known lesson ids, no duplicates, gaps allowed. */
+function parseCompletedStages(value: unknown): StageId[] | null {
+  if (!Array.isArray(value) || !value.every(isStageId)) return null;
+  if (new Set(value).size !== value.length) return null;
+  return [...value].sort((a, b) => STAGE_IDS.indexOf(a) - STAGE_IDS.indexOf(b));
+}
+
+function validateProgress(value: unknown): ProgressSave | null {
+  if (!isObject(value) || !isVehicleId(value.lastVehicle)) return null;
+  let completedStages: StageId[] | null;
+  if (value.version === 1) completedStages = parseLegacyCompletedStages(value.completedStages);
+  else if (value.version === 2) completedStages = parseCompletedStages(value.completedStages);
+  else return null;
+  if (!completedStages) return null;
   return {
-    version: 1,
-    completedStages: [...value.completedStages],
+    version: 2,
+    completedStages,
     lastVehicle: value.lastVehicle,
     lastFreeDriveMap: isEnvironmentId(value.lastFreeDriveMap) ? value.lastFreeDriveMap : 'garage',
     lastTimeOfDay: isTimeOfDay(value.lastTimeOfDay) ? value.lastTimeOfDay : 'noon',
@@ -147,26 +162,29 @@ function copyCalibration(value: ControllerCalibration): ControllerCalibration {
   };
 }
 
-export function unlockedStages(progress: ProgressSaveV1): readonly StageId[] {
+/** Every completed lesson plus the first lesson on the path not yet completed. */
+export function unlockedStages(progress: ProgressSave): readonly StageId[] {
   const completed = new Set(progress.completedStages);
-  let count = 1;
-  for (const stageId of STAGE_IDS.slice(0, -1)) {
-    if (!completed.has(stageId)) break;
-    count++;
-  }
-  return STAGE_IDS.slice(0, count);
+  let openFound = false;
+  return STAGE_IDS.filter((stageId) => {
+    if (completed.has(stageId)) return true;
+    if (openFound) return false;
+    openFound = true;
+    return true;
+  });
 }
 
 export function recordStageSuccess(
-  progress: ProgressSaveV1, stageId: StageId,
-): ProgressSaveV1 {
+  progress: ProgressSave, stageId: StageId,
+): ProgressSave {
   if (!isStageId(stageId)) throw new RangeError(`Unknown stage ID: ${stageId}`);
   if (!unlockedStages(progress).includes(stageId) || progress.completedStages.includes(stageId)) {
     return progress;
   }
   return {
     ...progress,
-    completedStages: [...progress.completedStages, stageId].sort((a, b) => a - b),
+    completedStages: STAGE_IDS.filter(
+      (id) => id === stageId || progress.completedStages.includes(id)),
   };
 }
 
@@ -177,7 +195,7 @@ export function createPersistence(getStorage: () => StoragePort | null): Persist
   } catch {
     storage = null;
   }
-  let progress: ProgressSaveV1 = { ...DEFAULT_PROGRESS };
+  let progress: ProgressSave = { ...DEFAULT_PROGRESS };
   let settings = { ...DEFAULT_SETTINGS };
   let calibrations: readonly ControllerCalibration[] = [];
   const recordStatus: Record<PersistenceRecord, RecordStatus> = {
@@ -250,7 +268,7 @@ export function createPersistence(getStorage: () => StoragePort | null): Persist
     return result(record);
   }
 
-  function saveProgress(value: ProgressSaveV1): PersistenceResult {
+  function saveProgress(value: ProgressSave): PersistenceResult {
     const valid = validateProgress(value);
     if (!valid) throw new RangeError('Invalid progress record');
     return save('progress', valid, JSON.stringify(valid), (next) => { progress = next; });

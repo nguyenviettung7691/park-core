@@ -23,7 +23,7 @@ import type {
   Vec3Data,
   VehicleId,
   VehicleTelemetry,
-  ProgressSaveV1,
+  ProgressSave,
 } from './contracts';
 
 export interface PhysicsSnapshot {
@@ -132,7 +132,7 @@ export interface OnboardingStore {
 }
 
 export interface PersistenceSnapshot {
-  readonly progress: ProgressSaveV1;
+  readonly progress: ProgressSave;
   readonly settings: SettingsSaveV1;
   readonly calibrations: readonly ControllerCalibration[];
   readonly recordStatus: Readonly<Record<PersistenceRecord, RecordStatus>>;
@@ -163,7 +163,7 @@ export interface AttemptHistoryStore {
 export interface ScreenContext {
   readonly onboarding: OnboardingSnapshot;
   readonly onboardingResetRequested: boolean;
-  readonly progress: ProgressSaveV1;
+  readonly progress: ProgressSave;
   readonly settings: SettingsSaveV1;
   readonly selectedStageId: StageId;
   /** Lesson shown in the menu spotlight when it differs from the selection (a locked lesson). */

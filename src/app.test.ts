@@ -444,7 +444,7 @@ describe('menu lesson preview', () => {
 it('recommends Stage 9 for replay after completing the full curriculum', () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 4, 6, 9], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 4, 6, 9], lastVehicle: 'sedan' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
   expect(f.root.querySelector('[data-stage-id="9"]')?.getAttribute('aria-pressed')).toBe('true');
@@ -575,7 +575,7 @@ it('persists vehicle and setting changes through only their matching records', a
   vehicle.value = 'cuv';
   vehicle.dispatchEvent(new Event('change'));
   expect(persistence.saveProgress).toHaveBeenCalledWith({
-    version: 1, completedStages: [], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+    version: 2, completedStages: [], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
     lastTimeOfDay: 'noon', lastWeather: 'clear',
     lastWorldElements: { pedestrians: true, cars: true, obstacles: true },
   });
@@ -2006,7 +2006,7 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
 it('applies the stage guidance: reduced stages show only the short observation line', async () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 1, completedStages: [1, 2, 4], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 4], lastVehicle: 'sedan' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
   f.root.querySelector<HTMLButtonElement>('[data-stage-id="6"]')!.click();

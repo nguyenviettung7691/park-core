@@ -303,8 +303,9 @@ export interface LessonRuntime {
   readonly acknowledgedStepIds: readonly string[];
 }
 
-export interface ProgressSaveV1 {
-  readonly version: 1;
+/** Version 2: lesson ids follow STAGE_IDS; completions may have gaps. */
+export interface ProgressSave {
+  readonly version: 2;
   readonly completedStages: readonly StageId[];
   readonly lastVehicle: VehicleId;
   /** Added after v1 shipped; older saves lack it and read as 'garage'. */

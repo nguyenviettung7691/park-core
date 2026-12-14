@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ControllerCalibration, ProgressSaveV1, StageId } from '../contracts';
+import type { ControllerCalibration, ProgressSave, StageId } from '../contracts';
 import type { SettingsSaveV1 } from '../runtime-types';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { createPersistence, recordStageSuccess, unlockedStages } from './persistence';
 
-const initial: ProgressSaveV1 = {
-  version: 1,
+const initial: ProgressSave = {
+  version: 2,
   completedStages: [],
   lastVehicle: 'sedan',
   lastFreeDriveMap: 'garage',
@@ -65,9 +65,20 @@ describe('sequential stage progression', () => {
     expect(unlockedStages({ ...initial, lastVehicle })).toEqual([1]);
   });
 
-  it('unlocks only the contiguous completed prefix', () => {
+  it('unlocked = completed + first not-completed', () => {
+    expect(unlockedStages(initial)).toEqual([1]);
     expect(unlockedStages({ ...initial, completedStages: [1, 2] })).toEqual([1, 2, 4]);
-    expect(unlockedStages({ ...initial, completedStages: [1, 4] })).toEqual([1, 2]);
+    expect(unlockedStages({ ...initial, completedStages: [1, 2, 4] })).toEqual([1, 2, 4, 6]);
+    expect(unlockedStages({ ...initial, completedStages: [1, 4] })).toEqual([1, 2, 4]);
+    expect(unlockedStages({ ...initial, completedStages: [1, 2, 4, 6, 9] }))
+      .toEqual([1, 2, 4, 6, 9]);
+  });
+
+  it('recordStageSuccess on a locked lesson is a no-op; on the open one appends in STAGE_IDS order', () => {
+    const locked = recordStageSuccess({ ...initial, completedStages: [1, 4] }, 9);
+    expect(locked.completedStages).toEqual([1, 4]);
+    const open = recordStageSuccess({ ...initial, completedStages: [1, 4] }, 2);
+    expect(open.completedStages).toEqual([1, 2, 4]);
   });
 
   it('records only the next unlocked stage and makes repeated success idempotent', () => {
@@ -85,13 +96,71 @@ describe('sequential stage progression', () => {
   });
 });
 
+describe('progress save version 2', () => {
+  const rest = { lastVehicle: 'cuv', lastFreeDriveMap: 'park' };
+  function load(save: unknown) {
+    const storage = memoryStorage();
+    storage.setItem(keys.progress, JSON.stringify(save));
+    return createPersistence(() => storage).snapshot();
+  }
+
+  it('converts a version 1 save: [1, 2, 3] -> [1, 2, 4], other fields kept', () => {
+    const snapshot = load({ version: 1, completedStages: [1, 2, 3], ...rest });
+    expect(snapshot.progress).toMatchObject({ version: 2, completedStages: [1, 2, 4], ...rest });
+    expect(snapshot.recordStatus.progress).toBe('persistent');
+  });
+
+  it('converts a version 1 save: [1..5] -> [1, 2, 4, 6, 9]', () => {
+    expect(load({ version: 1, completedStages: [1, 2, 3, 4, 5], ...rest }).progress.completedStages)
+      .toEqual([1, 2, 4, 6, 9]);
+  });
+
+  it('a version 1 save that was invalid under v1 rules (gaps, unknown ids, duplicates) loads as default', () => {
+    for (const completedStages of [[1, 3], [2], [1, 1], [1, 2, 3, 4, 5, 6], [4, 6]]) {
+      const snapshot = load({ version: 1, completedStages, ...rest });
+      expect(snapshot.progress.completedStages).toEqual([]);
+      expect(snapshot.recordStatus.progress).toBe('reset-required');
+    }
+  });
+
+  it('a version 2 save is not remapped: [4] stays [4]', () => {
+    expect(load({ version: 2, completedStages: [4], ...rest }).progress.completedStages)
+      .toEqual([4]);
+  });
+
+  it('version 2 rejects unknown ids and duplicates, accepts gaps', () => {
+    expect(load({ version: 2, completedStages: [1, 4, 9], ...rest }).progress.completedStages)
+      .toEqual([1, 4, 9]);
+    for (const completedStages of [[3], [5], [1, 1], [0]]) {
+      expect(load({ version: 2, completedStages, ...rest }).recordStatus.progress)
+        .toBe('reset-required');
+    }
+  });
+
+  it('saving writes version 2', () => {
+    const storage = memoryStorage();
+    createPersistence(() => storage).saveProgress({ ...initial, completedStages: [1, 2, 4] });
+    expect(JSON.parse(storage.getItem(keys.progress) ?? '')).toMatchObject({
+      version: 2, completedStages: [1, 2, 4],
+    });
+  });
+
+  it('a converted save loaded again is not remapped a second time', () => {
+    const storage = memoryStorage();
+    storage.setItem(keys.progress, JSON.stringify({ version: 1, completedStages: [1, 2, 3], ...rest }));
+    const store = createPersistence(() => storage);
+    store.saveProgress(store.snapshot().progress);
+    expect(createPersistence(() => storage).snapshot().progress.completedStages).toEqual([1, 2, 4]);
+  });
+});
+
 describe('versioned persistence', () => {
   it('defaults the free-drive map for older saves without resetting progress', () => {
     const storage = memoryStorage();
     storage.setItem(keys.progress, JSON.stringify({ version: 1, completedStages: [1, 2], lastVehicle: 'cuv' }));
     const snapshot = createPersistence(() => storage).snapshot();
     expect(snapshot.progress).toEqual({
-      version: 1, completedStages: [1, 2], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+      version: 2, completedStages: [1, 2], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
       lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
     });
     expect(snapshot.recordStatus.progress).toBe('persistent');
@@ -170,14 +239,14 @@ describe('versioned persistence', () => {
 
   it('round-trips the chosen free-drive map', () => {
     const storage = memoryStorage();
-    const progress: ProgressSaveV1 = { ...initial, lastFreeDriveMap: 'park' };
+    const progress: ProgressSave = { ...initial, lastFreeDriveMap: 'park' };
     expect(createPersistence(() => storage).saveProgress(progress).status).toBe('persistent');
     expect(createPersistence(() => storage).snapshot().progress).toEqual(progress);
   });
 
   it('round-trips the multi-storey car park as the free-drive map', () => {
     const storage = memoryStorage();
-    const progress: ProgressSaveV1 = { ...initial, lastFreeDriveMap: 'carpark' };
+    const progress: ProgressSave = { ...initial, lastFreeDriveMap: 'carpark' };
     expect(createPersistence(() => storage).saveProgress(progress).status).toBe('persistent');
     expect(createPersistence(() => storage).snapshot().progress).toEqual(progress);
   });
@@ -185,8 +254,8 @@ describe('versioned persistence', () => {
   it('uses documented defaults for missing records and persists explicit changes', () => {
     const storage = memoryStorage();
     const store = createPersistence(() => storage);
-    const changedProgress: ProgressSaveV1 = {
-      version: 1, completedStages: [1], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
+    const changedProgress: ProgressSave = {
+      version: 2, completedStages: [1], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
       lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
     };
     const changedSettings = { ...initialSettings, volume: 0.75, cameraMode: 'chase' as const };
@@ -227,11 +296,11 @@ describe('versioned persistence', () => {
   it.each([
     ['malformed JSON', 'progress', keys.progress, '{'],
     ['unsupported progress version', 'progress', keys.progress,
-      JSON.stringify({ ...initial, version: 2 })],
+      JSON.stringify({ ...initial, version: 3 })],
     ['unknown and duplicate stage IDs', 'progress', keys.progress,
       JSON.stringify({ ...initial, completedStages: [1, 1, 3] })],
-    ['non-contiguous completed stages', 'progress', keys.progress,
-      JSON.stringify({ ...initial, completedStages: [1, 4] })],
+    ['a version 1 save with non-contiguous completed stages', 'progress', keys.progress,
+      JSON.stringify({ ...initial, version: 1, completedStages: [1, 4] })],
     ['invalid vehicle ID', 'progress', keys.progress,
       JSON.stringify({ ...initial, lastVehicle: 'truck' })],
     ['unsupported settings version', 'settings', keys.settings,
