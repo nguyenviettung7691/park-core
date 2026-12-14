@@ -1,0 +1,39 @@
+# Dependabot version updates.
+# Options: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+
+version: 2
+updates:
+  # npm packages from package.json / package-lock.json
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    groups:
+      # three and its types move in lockstep
+      three:
+        patterns:
+          - "three"
+          - "@types/three"
+      dev-dependencies:
+        dependency-type: "development"
+        exclude-patterns:
+          - "@types/three"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # SHA-pinned actions in .github/workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
