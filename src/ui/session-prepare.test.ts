@@ -60,6 +60,17 @@ it('briefing title, eyebrow and headings', () => {
   expect(screen.querySelector('h2')?.textContent).toBe(messages.briefingStep);
 });
 
+it('briefing shows the lesson time of day and weather', () => {
+  const stageId = 3 as StageId;
+  const { timeOfDay, weather } = scenarios[stageId].conditions;
+  expect(timeOfDay).toBe('afternoon');
+  expect(weather).toBe('light-rain');
+  const { screen } = mountBriefing(stageId);
+  const meta = screen.querySelector('.briefing-meta')?.textContent ?? '';
+  expect(meta).toContain(messages.timeAfternoon);
+  expect(meta).toContain(messages.weatherLightRain);
+});
+
 it('briefing drawing follows lesson and vehicle', () => {
   const drawing = (screenContext: ScreenContext) => {
     const svg = mountBriefing(4, screenContext).screen.querySelector('svg[role="img"]')!;

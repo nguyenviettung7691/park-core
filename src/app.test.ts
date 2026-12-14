@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
+import { scenarios } from './lessons/scenarios';
 import { vi as messages } from './messages';
 import {
   PreviewStartError, type Preview, type PreviewEvents, type PreviewSessionMode,
@@ -2020,7 +2021,7 @@ it('applies the stage guidance: reduced stages show only the short observation l
   app.dispose();
 });
 
-it('runs lessons in LESSON_CONDITIONS and free drive in the saved conditions', async () => {
+it('runs lessons in their own conditions and free drive in the saved conditions', async () => {
   const f = fixture();
   const persistence = appPersistence({
     progress: JSON.stringify({
@@ -2033,7 +2034,7 @@ it('runs lessons in LESSON_CONDITIONS and free drive in the saved conditions', a
   await f.flush();
   f.click('Bắt đầu lái');
   await f.flush();
-  expect(f.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'noon', weather: 'clear' } });
+  expect(f.prototypes[0]).toMatchObject({ conditions: scenarios[1].conditions });
   app.dispose();
 
   const g = fixture();

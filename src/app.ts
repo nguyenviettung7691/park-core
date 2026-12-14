@@ -17,7 +17,6 @@ import { AssetLoadError, loadSceneAssets, type AssetFailureCategory } from './wo
 import { npcCarModels, scheduleForMode } from './world/actor-schedules';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
-import { LESSON_CONDITIONS } from './world/weather/conditions';
 
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { guideKindFor } from './ui/gamepad-guide';
@@ -579,8 +578,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         sceneAssets: assets, source: context.settings.inputSource,
         gamepadIndex, calibration: pad ? calibrations.get(pad.id) ?? null : null,
         getGamepads: deps.getGamepads, settings: context.settings,
-        // Lessons are always noon and clear; free drive uses the saved choice.
-        conditions: mode.kind === 'lesson' ? LESSON_CONDITIONS : context.selectedConditions,
+        // Lessons carry their own time and weather; free drive uses the saved choice.
+        conditions: mode.kind === 'lesson' ? mode.scenario.conditions : context.selectedConditions,
         worldElements: context.selectedWorldElements,
       }, undefined, mode);
       if (disposed || token !== generation) opened.dispose();

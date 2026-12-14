@@ -2,10 +2,11 @@ import type { StageId } from '../contracts';
 import { menuProgress, vi } from '../messages';
 import { ENVIRONMENT_IDS, isEnvironmentId } from '../world/environments';
 import {
-  isTimeOfDay, isWeather, TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather,
+  isTimeOfDay, isWeather, TIMES_OF_DAY, WEATHERS,
 } from '../world/weather/conditions';
 import { hasObstacles, type WorldElements } from '../world/world-elements';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
+import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { renderControlsFor } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
 import type { InputSetup } from './screens';
@@ -61,15 +62,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const pad = (stageId: StageId) => `0${stageId}`;
-
-const TIME_NAMES: Readonly<Record<TimeOfDay, string>> = {
-  daybreak: vi.timeDaybreak, daytime: vi.timeDaytime, noon: vi.timeNoon,
-  afternoon: vi.timeAfternoon, sunset: vi.timeSunset, night: vi.timeNight,
-};
-const WEATHER_NAMES: Readonly<Record<Weather, string>> = {
-  clear: vi.weatherClear, cloudy: vi.weatherCloudy, fog: vi.weatherFog,
-  'light-rain': vi.weatherLightRain, 'heavy-rain': vi.weatherHeavyRain, storm: vi.weatherStorm,
-};
 
 /** The lesson shown in the spotlight: a previewed (locked) lesson, else the selection. */
 export function spotlightStage(context: ScreenContext): StageId {

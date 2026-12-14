@@ -2,6 +2,7 @@ import type { MessageKey, StageId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
 import type { AssetLoadProgress, ScreenAction, ScreenContext } from '../runtime-types';
+import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
 
@@ -71,6 +72,8 @@ export function renderBriefingPopup(
   const meta = el('div', 'briefing-meta', body);
   const chip = el('span', 'vehicle-chip', meta);
   chip.append(prepareIcon('car'), context.selectedVehicleId === 'sedan' ? vi.sedan : vi.cuv);
+  el('span', 'vehicle-chip', meta, TIME_NAMES[scenario.conditions.timeOfDay]);
+  el('span', 'vehicle-chip', meta, WEATHER_NAMES[scenario.conditions.weather]);
   el('p', 'briefing-notice', meta, vi.briefingNotice).setAttribute('role', 'status');
 
   const firstStep = scenario.steps[0];
