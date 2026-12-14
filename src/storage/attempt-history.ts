@@ -208,41 +208,35 @@ function requestFailure(request: IDBRequest): DOMException {
   return request.error ?? new DOMException('IndexedDB request failed', 'UnknownError');
 }
 
-/** v1 summaries had no curbTouches; add 0 in place so no record is lost. */
-function migrateV1ToV2(store: IDBObjectStore, onDone?: () => void): void {
-  if (store.keyPath !== 'id' || !store.indexNames.contains(COMPLETED_AT_INDEX)) return;
-  const cursorRequest = store.openCursor();
-  cursorRequest.onsuccess = () => {
-    const cursor = cursorRequest.result;
-    if (!cursor) {
-      onDone?.();
-      return;
-    }
-    const value: unknown = cursor.value;
-    if (isObject(value) && isObject(value.summary) && !Object.hasOwn(value.summary, 'curbTouches')) {
-      cursor.update({ ...value, summary: { ...value.summary, curbTouches: 0 } });
-    }
-    cursor.continue();
-  };
+/** v1 summaries had no curbTouches; add 0 so no record is lost. */
+function addCurbTouches(value: unknown): unknown {
+  if (!isObject(value) || !isObject(value.summary) || Object.hasOwn(value.summary, 'curbTouches')) {
+    return value;
+  }
+  return { ...value, summary: { ...value.summary, curbTouches: 0 } };
 }
 
 /** v3 renumbered lessons 3, 4, 5 to 4, 6, 9; other stage ids are left as they are. */
-function migrateV2ToV3(store: IDBObjectStore): void {
+function remapLegacyStage(value: unknown): unknown {
+  if (!isObject(value) || !isObject(value.summary)) return value;
+  const stageId = value.summary.stageId;
+  if (typeof stageId !== 'number' || !Object.hasOwn(LEGACY_STAGE_MAP, stageId)) return value;
+  const mapped = LEGACY_STAGE_MAP[stageId as keyof typeof LEGACY_STAGE_MAP];
+  return mapped === stageId ? value : { ...value, summary: { ...value.summary, stageId: mapped } };
+}
+
+/** One cursor pass applies every transform the old version still needs, in order, and writes once. */
+function migrateRecords(store: IDBObjectStore, oldVersion: number): void {
   if (store.keyPath !== 'id' || !store.indexNames.contains(COMPLETED_AT_INDEX)) return;
   const cursorRequest = store.openCursor();
   cursorRequest.onsuccess = () => {
     const cursor = cursorRequest.result;
     if (!cursor) return;
-    const value: unknown = cursor.value;
-    if (isObject(value) && isObject(value.summary)) {
-      const stageId = value.summary.stageId;
-      if (typeof stageId === 'number' && Object.hasOwn(LEGACY_STAGE_MAP, stageId)) {
-        const mapped = LEGACY_STAGE_MAP[stageId as keyof typeof LEGACY_STAGE_MAP];
-        if (mapped !== stageId) {
-          cursor.update({ ...value, summary: { ...value.summary, stageId: mapped } });
-        }
-      }
-    }
+    const original: unknown = cursor.value;
+    let migrated = original;
+    if (oldVersion < 2) migrated = addCurbTouches(migrated);
+    if (oldVersion < 3) migrated = remapLegacyStage(migrated);
+    if (migrated !== original) cursor.update(migrated);
     cursor.continue();
   };
 }
@@ -262,14 +256,7 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       const database = request.result;
       if (database.objectStoreNames.contains(STORE_NAME)) {
         const upgrade = request.transaction;
-        if (upgrade) {
-          const store = upgrade.objectStore(STORE_NAME);
-          // Run in order: the v3 cursor starts only after the v1 cursor has finished, so it never
-          // reads a record the v1 pass is about to rewrite.
-          const toV3 = () => { if (event.oldVersion < 3) migrateV2ToV3(store); };
-          if (event.oldVersion < 2) migrateV1ToV2(store, toV3);
-          else toV3();
-        }
+        if (upgrade) migrateRecords(upgrade.objectStore(STORE_NAME), event.oldVersion);
         return;
       }
       const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });

@@ -126,15 +126,16 @@ describe('completed attempt history', () => {
 
   it('migrates a v1 database through v2 and v3', async () => {
     const factory = new IDBFactory();
-    await seedRecord(factory, {
-      id: 'old', completedAt: '2026-11-04T10:00:00.000Z', summary: { ...v1Summary, stageId: 3 },
-    });
+    const record = { id: 'old', completedAt: '2026-11-04T10:00:00.000Z', summary: { ...v1Summary, stageId: 3 } };
+    await seedRecord(factory, record);
 
     const listed = await createStore(factory, ['new']).list();
 
     expect(listed.status).toBe('persistent');
-    expect(listed.records[0]?.summary.curbTouches).toBe(0);
-    expect(listed.records[0]?.summary.stageId).toBe(4);
+    expect(listed.records).toEqual([{
+      ...record,
+      summary: { ...v1Summary, stageId: 4, curbTouches: 0, nearMisses: [], observations: [] },
+    }]);
   });
 
   it('leaves a record with an unknown legacy stageId untouched (it then fails validation as today)', async () => {
