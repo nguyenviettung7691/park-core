@@ -8,8 +8,10 @@ import type {
   ScenarioDefinition,
   SpawnPose,
   StageId,
+  Strictness,
   Vec3Data,
 } from '../contracts';
+import { STRICTNESS } from './strictness';
 import { profiles } from '../vehicle/profiles';
 import {
   GARAGE_CAR_MPS,
@@ -57,12 +59,13 @@ function target(
   widthM: number,
   lengthM: number,
   headingRad: number,
+  strictness: Strictness,
   curbId: string | null = null,
 ): ParkingTarget {
   return {
     region: region(x, z, widthM / 2, lengthM / 2, headingRad),
     insetM: 0.05,
-    headingToleranceRad: 5 * Math.PI / 180,
+    headingToleranceRad: STRICTNESS[strictness].headingToleranceRad,
     stationaryDwellS: 2,
     curbId,
     curbGapRangeM: curbId ? [0.15, 0.30] : null,
@@ -106,7 +109,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(0, 9, 3, 2.5),
       target: region(0, -5, 1.5, 3),
     },
-    target: target(0, -5, 3, 6, 0),
+    target: target(0, -5, 3, 6, 0, 'easy'),
     steps: [
       step('survey-space', 'stepTitleSurveySpace', 'lessonSurveySpace', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
@@ -119,6 +122,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'full',
+    conditions: { timeOfDay: 'daytime', weather: 'clear' },
+    strictness: 'easy',
     actors: [{
       actor: pedestrian('ped-stage1-aisle', [[-1.9, 14.2], [-1.9, 2], [-9, 2]], turnBackDetour),
       trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off', side: 'left',
@@ -139,7 +144,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(0, 10, 3, 2.5, Math.PI),
       target: region(0, -7, 1.4, 2.75, Math.PI),
     },
-    target: target(0, -7, 2.8, 5.5, Math.PI),
+    target: target(0, -7, 2.8, 5.5, Math.PI, 'easy'),
     steps: [
       step('approach-space', 'stepTitleApproachStart', 'lessonSurveySpace', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
@@ -158,6 +163,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'full',
+    conditions: { timeOfDay: 'noon', weather: 'clear' },
+    strictness: 'easy',
     actors: [{
       actor: pedestrian('ped-stage2-crossing', [[-9, -3], [9, -3]], turnBackDetour),
       trigger: 'reverse-selected', delayS: 1.5, checkMoment: 'reverse', side: 'rear',
@@ -178,7 +185,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(0, -7.1, 1.8, 1.8),
       target: region(2.9, 0, 1.25, 3.5),
     },
-    target: target(2.9, 0, 2.5, 7, 0, 'roadside-curb-right'),
+    target: target(2.9, 0, 2.5, 7, 0, 'easy', 'roadside-curb-right'),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
         [{ kind: 'indicator', value: 'right' }], 'target'),
@@ -198,6 +205,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'full',
+    conditions: { timeOfDay: 'afternoon', weather: 'light-rain' },
+    strictness: 'easy',
     actors: [{
       actor: car('car-stage3-behind', [[-2.35, 18.5], [-2.35, -18.5]], ROADSIDE_CAR_MPS,
         offsetDetour(0.5)),
@@ -218,7 +227,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(5.4, 9, 2.5, 2.5, Math.PI),
       target: region(5.4, -7, 1.3, 2.65, Math.PI),
     },
-    target: target(5.4, -7, 2.6, 5.3, Math.PI),
+    target: target(5.4, -7, 2.6, 5.3, Math.PI, 'medium'),
     steps: [
       step('assess-pillars', 'stepTitleAssessPillars', 'lessonAssessPillars', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
@@ -235,6 +244,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'reduced',
+    conditions: { timeOfDay: 'night', weather: 'clear' },
+    strictness: 'medium',
     actors: [{
       actor: car('car-stage4-aisle', [[-12.2, -1], [12.2, -1]], GARAGE_CAR_MPS, turnBackDetour),
       trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
@@ -254,7 +265,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       setup: region(-1.5, -7.3, 2, 2),
       target: region(2.9, 1, 1.25, 3.25),
     },
-    target: target(2.9, 1, 2.5, 6.5, 0, 'roadside-curb-right'),
+    target: target(2.9, 1, 2.5, 6.5, 0, 'hard', 'roadside-curb-right'),
     steps: [
       step('recall-sequence', 'stepTitleRecall', 'lessonRecallApproach', 'setup',
         [{ kind: 'acknowledgement' }], 'target'),
@@ -267,6 +278,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       ]),
     ],
     guidance: 'on-request',
+    conditions: { timeOfDay: 'sunset', weather: 'storm' },
+    strictness: 'hard',
     actors: [{
       actor: car('car-stage5-behind', [[-2.6, 18.5], [-2.6, -18.5]], ROADSIDE_CAR_MPS,
         turnBackDetour),

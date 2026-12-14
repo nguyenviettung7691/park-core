@@ -1,7 +1,7 @@
 // Type-only: shifter.ts imports Gear from here, so a value import would be a runtime cycle.
 import type { ShiftMove, ShifterState } from './vehicle/shifter';
 import type { vi } from './messages';
-import type { TimeOfDay, Weather } from './world/weather/conditions';
+import type { Conditions, TimeOfDay, Weather } from './world/weather/conditions';
 import type { WorldElements } from './world/world-elements';
 
 export type { ShiftMove, ShifterState };
@@ -240,6 +240,7 @@ export type ActorSchedule =
   | { readonly kind: 'ambient'; readonly entries: readonly AmbientActorEntry[] };
 
 export type ActorRules = 'coach' | 'realistic';
+export type Strictness = 'easy' | 'medium' | 'hard';
 
 export interface ScenarioDefinition {
   readonly stageId: StageId;
@@ -251,6 +252,8 @@ export interface ScenarioDefinition {
   readonly target: ParkingTarget;
   readonly steps: readonly LessonStep[];
   readonly guidance: 'full' | 'reduced' | 'on-request';
+  readonly conditions: Conditions;
+  readonly strictness: Strictness;
   readonly obstacles: readonly ScenarioCollider[];
   readonly actors: readonly LessonActorEntry[];
 }

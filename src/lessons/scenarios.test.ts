@@ -3,6 +3,7 @@ import { collidersForEnvironment } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { vi as messages } from '../messages';
 import { scenarios as authoredScenarios } from './scenarios';
+import { STRICTNESS } from './strictness';
 import {
   footprint,
   footprintInsideRegion,
@@ -118,4 +119,26 @@ describe('authored lesson scenarios', () => {
           scenario.target.insetM), `stage ${stageId}/${profile.id}`).toBe(true);
       }
     });
+  it('every scenario target uses its tier heading tolerance', () => {
+    for (const scenario of Object.values(authoredScenarios)) {
+      expect(scenario.target.headingToleranceRad, `stage ${scenario.stageId}`)
+        .toBeCloseTo(STRICTNESS[scenario.strictness].headingToleranceRad, 9);
+    }
+  });
+
+  it('pins conditions, tier and guidance per lesson', () => {
+    const table = {
+      1: ['daytime', 'clear', 'easy', 'full'],
+      2: ['noon', 'clear', 'easy', 'full'],
+      3: ['afternoon', 'light-rain', 'easy', 'full'],
+      4: ['night', 'clear', 'medium', 'reduced'],
+      5: ['sunset', 'storm', 'hard', 'on-request'],
+    } as const;
+    for (const [key, [timeOfDay, weather, strictness, guidance]] of Object.entries(table)) {
+      const s = authoredScenarios[Number(key) as 1 | 2 | 3 | 4 | 5];
+      expect(s.conditions, key).toEqual({ timeOfDay, weather });
+      expect(s.strictness, key).toBe(strictness);
+      expect(s.guidance, key).toBe(guidance);
+    }
+  });
 });
