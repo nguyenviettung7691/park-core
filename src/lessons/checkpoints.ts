@@ -26,7 +26,7 @@ function containsPoint(positionM: readonly number[], region: OrientedRegion): bo
     && Math.abs(localZ) <= region.halfLengthM + REGION_EPSILON_M;
 }
 
-function checkpointSatisfied(
+export function checkpointSatisfied(
   checkpoint: Checkpoint,
   step: LessonStep,
   scenario: ScenarioDefinition,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { collidersForEnvironment } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
+import { vi as messages } from '../messages';
+import { scenarios as authoredScenarios } from './scenarios';
 import {
   footprint,
   footprintInsideRegion,
@@ -16,6 +18,16 @@ import {
 } from './scenario-test-utils';
 
 describe('authored lesson scenarios', () => {
+  it('every step has a short, non-empty title', () => {
+    for (const scenario of Object.values(authoredScenarios)) {
+      for (const step of scenario.steps) {
+        const title = messages[step.titleKey];
+        expect(title, step.id).toBeTruthy();
+        expect(title.length, step.id).toBeLessThanOrEqual(32);
+      }
+    }
+  });
+
   it('defines five correctly sized lessons with clear spawns and parking envelopes', async () => {
     const { scenarios } = requireScenarioModule();
     const collidersForScenario = await requireScenarioColliderComposer();

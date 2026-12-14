@@ -20,6 +20,10 @@ Vietnamese.
 
 - **Guided lessons:** Five authored parking lessons with checkpoint guidance,
   parking evaluation, attempt recaps, and success-only stage progression.
+  A lesson checklist on the driving screen lists every step (done, current, upcoming) and ticks
+  each requirement of the current step live, such as the gear and the parking brake.
+
+  ![Lesson checklist: step 2 of 3 with "Cài số D" still open and "Nhả phanh tay" ticked](docs/images/lesson-checklist/stage1-card.png)
 - **Tutorial-first interface:** Illustrated lesson goals, a stable driving
   coach, paused settings, and constructive recaps with expandable metrics.
 - **Vehicles and scenery:** Distinct original Sedan/CUV artwork, cockpits,

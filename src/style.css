@@ -183,25 +183,78 @@ body {
   color: var(--accent-300);
 }
 
-.step-segments {
+.step-list {
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
 }
 
-.step-seg {
-  flex: 1 1 0;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--line-strong);
+.step-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
 }
 
-.step-seg[data-state='done'] {
-  background: color-mix(in srgb, var(--accent-500) 45%, transparent);
+.step-row[data-state='upcoming'] {
+  opacity: 0.7;
 }
 
-.step-seg[data-state='current'] {
-  background: linear-gradient(90deg, var(--accent-500), var(--accent-300));
-  box-shadow: 0 0 10px var(--accent-400);
+.step-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.step-mark {
+  flex: none;
+  width: 1em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.step-row[data-state='done'] .step-mark {
+  color: color-mix(in srgb, var(--accent-300) 70%, transparent);
+}
+
+.step-row[data-state='current'] .step-mark {
+  color: var(--accent-300);
+}
+
+.step-row[data-state='current'] .step-title {
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+#lesson-strip .step-row .step-instruction {
+  margin-left: calc(1em + 8px);
+}
+
+.step-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 0 calc(1em + 8px);
+  padding: 0;
+  list-style: none;
+}
+
+.step-item {
+  display: flex;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.step-item[data-done='true'] {
+  color: var(--text-strong);
+}
+
+.step-item[data-done='true'] .step-item-mark {
+  color: var(--accent-300);
 }
 
 .step-instruction {
@@ -575,6 +628,11 @@ body {
     width: min(100%, 28rem);
   }
   #session-controls { display: none; }
+  /* Single column: the full step list does not fit above the overhead inset, so only the current
+     row stays; the eyebrow still shows "n / total". */
+  .step-row:not([data-state='current']) { display: none; }
+  #lesson-strip .step-row .step-instruction,
+  .step-items { margin-left: 0; }
 }
 
 /* Small screens: tighter panels. */

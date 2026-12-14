@@ -67,7 +67,7 @@ test('pause help and settings contain focus and never resume driving on close', 
   await expect(page.locator('#camera-mode')).toHaveValue('chase');
 });
 
-for (const [width, height] of [[1440, 900], [390, 844]]) {
+for (const [width, height] of [[1440, 900], [412, 915], [390, 844]]) {
   test(`HUD reserves the real overhead inset at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');

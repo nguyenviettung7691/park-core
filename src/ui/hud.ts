@@ -10,6 +10,7 @@ import { selectMostSevereWarning } from '../sensors/warnings';
 import type { ObservationPrompt } from '../lessons/observation';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
+import { lessonChecklist, type ChecklistStep } from '../lessons/checklist';
 import { renderQuickSettings, type QuickSettingsStrip } from './quick-settings';
 import { createSensorArc, setSensorArc } from './hud-illustrations';
 
@@ -251,36 +252,65 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     red: vi.sensorBandRed,
     stop: vi.sensorBandStop,
   };
+  let lastLesson: LessonRuntime | null = null;
+  let lastTelemetry: VehicleTelemetry | null = null;
+  const STEP_MARKS: Readonly<Record<ChecklistStep['state'], string>> = { done: '✓', current: '▸', upcoming: '○' };
+  function checklistRow(step: ChecklistStep, detailed: boolean): HTMLLIElement {
+    const row = el('li', 'step-row');
+    row.dataset.state = step.state;
+    const head = el('div', 'step-row-head', row);
+    head.append(ariaHidden(el('span', 'step-mark', undefined, STEP_MARKS[step.state])));
+    if (step.state !== 'upcoming') {
+      el('span', 'sr-only', head, step.state === 'done' ? vi.checklistStateDone : vi.checklistStateCurrent);
+    }
+    el('span', 'step-title', head, vi[step.titleKey]);
+    if (step.state !== 'current' || !detailed) return row;
+    el('p', 'step-instruction', row, vi[step.instructionKey]);
+    const items = el('ul', 'step-items', row);
+    for (const item of step.items) {
+      const node = el('li', 'step-item', items);
+      node.dataset.done = String(item.done);
+      node.append(ariaHidden(el('span', 'step-item-mark', undefined, item.done ? '✓' : '☐')));
+      el('span', 'step-item-label', node, vi[item.labelKey]);
+    }
+    return row;
+  }
+  function renderLesson() {
+    const lesson = lastLesson;
+    coach.hidden = lesson === null && hud.dataset.session !== 'running';
+    if (!lesson) {
+      renderCoach(coach.hidden ? '' : 'free-drive', () => {
+        const mode = el('p', 'hud-mode');
+        mode.append(ariaHidden(el('span', 'live-dot')), el('span', '', undefined, vi.previewBadge));
+        return [mode, pauseHintRow()];
+      });
+      return;
+    }
+    const scenario = scenarios[lesson.stageId];
+    const step = scenario.steps[lesson.stepIndex];
+    const acknowledgement = Boolean(step?.required.some((value) => value.kind === 'acknowledgement') &&
+      !lesson.acknowledgedStepIds.includes(step.id));
+    const total = scenario.steps.length;
+    const detailed = scenario.guidance !== 'on-request';
+    const steps = lessonChecklist(scenario, lesson, lastTelemetry);
+    const ticks = steps[lesson.stepIndex]?.items.map((item) => Number(item.done)).join('') ?? '';
+    // After the last step the list stays up, all done, while parking completion is evaluated.
+    const shown = Math.min(lesson.stepIndex + 1, total);
+    renderCoach(total ? `${lesson.stageId}:${lesson.stepIndex}:${acknowledgement}:${ticks}` : '', () => {
+      const list = el('ol', 'step-list');
+      for (const value of steps) list.append(checklistRow(value, detailed));
+      return [
+        el('p', 'step-eyebrow', undefined, `${vi.taskLabel} ${shown} / ${total}`),
+        list,
+        ...(acknowledgement ? [el('p', 'step-acknowledge', undefined, vi.acknowledgeHint)] : []),
+        pauseHintRow(),
+      ];
+    });
+  }
   return {
     updateLesson(lesson) {
-      coach.hidden = lesson === null && hud.dataset.session !== 'running';
-      if (!lesson) {
-        renderCoach(coach.hidden ? '' : 'free-drive', () => {
-          const mode = el('p', 'hud-mode');
-          mode.append(ariaHidden(el('span', 'live-dot')), el('span', '', undefined, vi.previewBadge));
-          return [mode, pauseHintRow()];
-        });
-        return;
-      }
-      const scenario = scenarios[lesson.stageId];
-      const step = scenario.steps[lesson.stepIndex];
-      const acknowledgement = Boolean(step?.required.some((value) => value.kind === 'acknowledgement') &&
-        !lesson.acknowledgedStepIds.includes(step.id));
-      const total = scenario.steps.length;
-      renderCoach(step ? `${lesson.stageId}:${lesson.stepIndex}:${acknowledgement}` : '', () => {
-        const segments = ariaHidden(el('div', 'step-segments'));
-        for (let index = 0; index < total; index++) {
-          el('span', 'step-seg', segments).dataset.state = index < lesson.stepIndex ? 'done'
-            : index === lesson.stepIndex ? 'current' : 'upcoming';
-        }
-        return [
-          el('p', 'step-eyebrow', undefined, `${vi.taskLabel} ${lesson.stepIndex + 1} / ${total}`),
-          segments,
-          el('p', 'step-instruction', undefined, vi[step!.instructionKey]),
-          ...(acknowledgement ? [el('p', 'step-acknowledge', undefined, vi.acknowledgeHint)] : []),
-          pauseHintRow(),
-        ];
-      });
+      lastLesson = lesson;
+      renderLesson();
     },
     updateObservation(prompt, guidance) {
       checklist.hidden = prompt === null || guidance === 'on-request';
@@ -314,6 +344,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       });
     },
     update(telemetry, source) {
+      lastTelemetry = telemetry;
+      if (lastLesson) renderLesson();
       if (source !== hintSource) {
         hintSource = source;
         renderWeatherHint();

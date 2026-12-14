@@ -86,12 +86,13 @@ const wheelStop = (id: string, x: number, z: number): ScenarioCollider =>
 
 function step(
   id: string,
+  titleKey: MessageKey,
   instructionKey: MessageKey,
   highlightId: string | null,
   required: readonly Checkpoint[],
   alternativeRegionId: string | null = null,
 ): LessonStep {
-  return { id, instructionKey, highlightId, required, alternativeRegionId };
+  return { id, titleKey, instructionKey, highlightId, required, alternativeRegionId };
 }
 
 const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
@@ -107,11 +108,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     },
     target: target(0, -5, 3, 6, 0),
     steps: [
-      step('survey-space', 'lessonSurveySpace', 'setup',
+      step('survey-space', 'stepTitleSurveySpace', 'lessonSurveySpace', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
-      step('select-drive', 'lessonApproachForward', 'target',
+      step('select-drive', 'stepTitleSelectDrive', 'lessonApproachForward', 'target',
         [{ kind: 'gear', gear: 'D' }, { kind: 'parking-brake', applied: false }], 'target'),
-      step('secure-vehicle', 'lessonSecureVehicle', 'target', [
+      step('secure-vehicle', 'stepTitleEnterAndSecure', 'lessonSecureVehicle', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
@@ -140,17 +141,17 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     },
     target: target(0, -7, 2.8, 5.5, Math.PI),
     steps: [
-      step('approach-space', 'lessonSurveySpace', 'setup',
+      step('approach-space', 'stepTitleApproachStart', 'lessonSurveySpace', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
-      step('stop-and-check', 'lessonStopBeforeReverse', 'setup', [
+      step('stop-and-check', 'stepTitleStopAndCheck', 'lessonStopBeforeReverse', 'setup', [
         { kind: 'stopped', dwellS: 0.5 },
         { kind: 'acknowledgement' },
       ], 'target'),
-      step('select-reverse', 'lessonConfirmSurroundings', 'target', [
+      step('select-reverse', 'stepTitleSelectReverse', 'lessonConfirmSurroundings', 'target', [
         { kind: 'gear', gear: 'R' },
         { kind: 'parking-brake', applied: false },
       ], 'target'),
-      step('reverse-and-secure', 'lessonReverseIntoBay', 'target', [
+      step('reverse-and-secure', 'stepTitleReverseAndSecure', 'lessonReverseIntoBay', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
@@ -179,18 +180,18 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     },
     target: target(2.9, 0, 2.5, 7, 0, 'roadside-curb-right'),
     steps: [
-      step('signal-and-survey', 'lessonSignalRight', 'setup',
+      step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
         [{ kind: 'indicator', value: 'right' }], 'target'),
-      step('set-parallel', 'lessonSetParallel', 'setup', [
+      step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallel', 'setup', [
         { kind: 'region', regionId: 'setup' },
         { kind: 'stopped', dwellS: 0.5 },
         { kind: 'acknowledgement' },
       ], 'target'),
-      step('reverse-into-space', 'lessonReverseParallel', 'target', [
+      step('reverse-into-space', 'stepTitleSelectReverse', 'lessonReverseParallel', 'target', [
         { kind: 'gear', gear: 'R' },
         { kind: 'parking-brake', applied: false },
       ], 'target'),
-      step('align-and-secure', 'lessonCorrectAlignment', 'target', [
+      step('align-and-secure', 'stepTitleAlignAndSecure', 'lessonCorrectAlignment', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
@@ -219,14 +220,15 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     },
     target: target(5.4, -7, 2.6, 5.3, Math.PI),
     steps: [
-      step('assess-pillars', 'lessonAssessPillars', 'setup',
+      step('assess-pillars', 'stepTitleAssessPillars', 'lessonAssessPillars', 'setup',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
-      step('stop-and-select-reverse', 'lessonStopBeforeReverse', 'setup', [
+      step('stop-and-select-reverse', 'stepTitleStopAndReverse', 'lessonStopBeforeReverse',
+        'setup', [
         { kind: 'stopped', dwellS: 0.5 },
         { kind: 'gear', gear: 'R' },
         { kind: 'parking-brake', applied: false },
       ], 'target'),
-      step('check-clearance', 'lessonPauseAndCheck', 'target', [
+      step('check-clearance', 'stepTitleReverseAndSecure', 'lessonPauseAndCheck', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
@@ -254,11 +256,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     },
     target: target(2.9, 1, 2.5, 6.5, 0, 'roadside-curb-right'),
     steps: [
-      step('recall-sequence', 'lessonRecallApproach', 'setup',
+      step('recall-sequence', 'stepTitleRecall', 'lessonRecallApproach', 'setup',
         [{ kind: 'acknowledgement' }], 'target'),
-      step('adapt-position', 'lessonAdaptPosition', 'target',
+      step('adapt-position', 'stepTitleApproachStart', 'lessonAdaptPosition', 'target',
         [{ kind: 'region', regionId: 'setup' }], 'target'),
-      step('reverse-and-align', 'lessonReverseAndAlign', 'target', [
+      step('reverse-and-align', 'stepTitleAlignAndSecure', 'lessonReverseAndAlign', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },

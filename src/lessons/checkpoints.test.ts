@@ -18,6 +18,7 @@ function step(
 ): LessonStep {
   return {
     id,
+    titleKey: 'stepTitleSurveySpace',
     instructionKey: 'lessonSurveySpace',
     highlightId: null,
     required,
