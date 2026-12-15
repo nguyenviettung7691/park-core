@@ -17,10 +17,10 @@ function withoutDriveGears(scenario: ScenarioDefinition): ScenarioDefinition {
 }
 
 describe('lessonGear', () => {
-  it('drives lessons 1 and 3 forward and reverses every other current lesson', () => {
-    expect(lessonGear(scenarios[1])).toBe('D');
-    expect(lessonGear(scenarios[3])).toBe('D');
-    for (const stageId of STAGE_IDS.filter((id) => id !== 1 && id !== 3)) {
+  it('drives lessons 1, 3 and 7 forward and reverses every other current lesson', () => {
+    const forward = [1, 3, 7];
+    for (const stageId of forward) expect(lessonGear(scenarios[stageId as 1 | 3 | 7])).toBe('D');
+    for (const stageId of STAGE_IDS.filter((id) => !forward.includes(id))) {
       expect(lessonGear(scenarios[stageId]), `stage ${stageId}`).toBe('R');
     }
   });

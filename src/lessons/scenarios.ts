@@ -20,6 +20,7 @@ import {
   pedestrian,
   turnBackDetour,
 } from '../world/actor-schedules';
+import { carparkBay } from '../world/maps/carpark';
 
 const garageBounds: OrientedRegion = {
   centerM: [0, 0, 0],
@@ -104,6 +105,9 @@ function step(
 ): LessonStep {
   return { id, titleKey, instructionKey, highlightId, required, alternativeRegionId };
 }
+
+// Car park L0, row e bay 3 (the map's own empty spot): 60 degrees off aisle B, nose in.
+const LESSON7_BAY = carparkBay('e', 3, 0);
 
 const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
   1: scenario({
@@ -347,6 +351,47 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage4-adjacent-vehicle', [2.7, 0.8, -7], [0.7, 0.8, 2.1]),
       wheelStop('stage4-wheel-stop', 5.4, -8.60),
     ],
+  }),
+  // Car park ground deck (L0): northbound up aisle B (x = 7.5..11.9) from beside the ticket barrier,
+  // turning right into a 60-degree bay of row e. The spawn keeps to the west side of the aisle so the
+  // straight - 5 m arc - straight route has a ~2.4 m final straight along the bay; it starts north of
+  // the south cross aisle (z = 17.45..21.75), the barrier arm ~3 m behind the rear bumper.
+  7: scenario({
+    stageId: 7,
+    environmentId: 'carpark',
+    titleKey: 'stage7',
+    spawnByVehicle: spawns(8.8, 16, 0),
+    // Aisle B from the spawn north past the bay, and row e's bays east of it (to x = 17.6, short of
+    // the east parapet); all on L0, well east of the ramp strip.
+    drivingBounds: region(12.55, 5.7, 5.05, 13),
+    regions: {
+      setup: region(8.8, 16, 1.5, 2.5),
+      target: region(LESSON7_BAY.centerM[0], LESSON7_BAY.centerM[2], 1.25, 2.6, LESSON7_BAY.headingRad),
+    },
+    // The bay's width; 0.2 m longer than its 5 m so the sedan (1.485 m axle to rear bumper + 1 m
+    // overhang) fits centred: its tail stands 0.1 m into the aisle, as a real one does.
+    target: target(LESSON7_BAY.centerM[0], LESSON7_BAY.centerM[2], 2.5, 5.2, LESSON7_BAY.headingRad),
+    steps: [
+      step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
+        [{ kind: 'indicator', value: 'right' }], 'target'),
+      step('select-drive', 'stepTitleSelectDrive', 'lessonApproachForward', 'target',
+        [{ kind: 'gear', gear: 'D' }, { kind: 'parking-brake', applied: false }], 'target'),
+      step('turn-in-and-secure', 'stepTitleEnterAndSecure', 'lessonEnterAngledBay', 'target', [
+        { kind: 'region', regionId: 'target' },
+        { kind: 'gear', gear: 'P' },
+        { kind: 'parking-brake', applied: true },
+      ]),
+    ],
+    guidance: 'reduced',
+    conditions: { timeOfDay: 'afternoon', weather: 'cloudy' },
+    strictness: 'medium',
+    actors: [{
+      // Drives east along the south cross aisle just behind the learner's rear bumper as the
+      // indicator goes on (aisle B has no room to pass the learner), into the pocket east of aisle B.
+      actor: car('car-lesson7-aisle', [[-4, 20], [15.3, 20]], GARAGE_CAR_MPS, turnBackDetour),
+      trigger: 'indicator-right', delayS: 0, checkMoment: 'signal-right', side: 'rear',
+    }],
+    obstacles: [],
   }),
   9: scenario({
     stageId: 9,

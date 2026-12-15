@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { StageId } from '../contracts';
 import { collidersForEnvironment } from '../world/colliders';
+import { orientedRectangle } from '../world/footprint';
 import { profiles } from '../vehicle/profiles';
 import { vi as messages } from '../messages';
 import { scenarios as authoredScenarios } from './scenarios';
 import { STRICTNESS } from './strictness';
 import { lessonGear } from './lesson-direction';
+import { CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkLayout } from '../world/maps/carpark';
 import {
   footprint,
   footprintInsideRegion,
@@ -31,7 +33,7 @@ describe('authored lesson scenarios', () => {
     }
   });
 
-  it('defines seven correctly sized lessons with clear spawns and parking envelopes', async () => {
+  it('defines eight correctly sized lessons with clear spawns and parking envelopes', async () => {
     const { scenarios } = requireScenarioModule();
     const collidersForScenario = await requireScenarioColliderComposer();
     const expected = [
@@ -41,10 +43,11 @@ describe('authored lesson scenarios', () => {
       { stageId: 4, environment: 'roadside', width: 2.5, length: 7 },
       { stageId: 5, environment: 'alley', width: 2.6, length: 5.6 },
       { stageId: 6, environment: 'garage', width: 2.6, length: 5.3 },
+      { stageId: 7, environment: 'carpark', width: 2.5, length: 5.2 },
       { stageId: 9, environment: 'roadside', width: 2.5, length: 6.5 },
     ] as const;
 
-    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 9]);
+    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 9]);
     for (const row of expected) {
       const scenario = scenarios[row.stageId];
       expect(scenario.stageId).toBe(row.stageId);
@@ -107,7 +110,7 @@ describe('authored lesson scenarios', () => {
     expect(stops).toEqual([{
       ...expected[stageId], kind: 'wheel-stop', halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0,
     }]);
-    for (const other of [3, 4, 5, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
+    for (const other of [3, 4, 5, 7, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
   });
 
   it.each([1, 2, 6] as const)('puts the stage %s tyre-on-stop pose inside the target for both vehicles',
@@ -138,6 +141,7 @@ describe('authored lesson scenarios', () => {
       4: ['afternoon', 'light-rain', 'easy', 'full'],
       5: ['sunset', 'fog', 'medium', 'reduced'],
       6: ['night', 'clear', 'medium', 'reduced'],
+      7: ['afternoon', 'cloudy', 'medium', 'reduced'],
       9: ['sunset', 'storm', 'hard', 'on-request'],
     } as const;
     for (const [key, [timeOfDay, weather, strictness, guidance]] of Object.entries(table)) {
@@ -160,6 +164,52 @@ describe('authored lesson scenarios', () => {
     // The target is the map's spot (x = 8.6), west of the gap's midpoint: no "evenly spaced" advice.
     for (const key of ['goal5', 'menuStageCaption5', 'menuArtLabel5', 'lessonAlignInBay'] as const) {
       expect(messages[key], key).not.toContain('cách đều');
+    }
+  });
+
+  it('lesson 7 drives forward into an empty 60 degree bay of row e on the car park ground deck', () => {
+    const scenario = authoredScenarios[7];
+    expect(lessonGear(scenario)).toBe('D');
+    const { region } = scenario.target;
+    const rowE = carparkBayRows.find(({ id }) => id === 'e')!;
+    expect(region.headingRad).toBeCloseTo(-Math.PI / 3, 9);
+    expect(rowE.headingRad).toBeCloseTo(region.headingRad, 9);
+    // Centred on one of row e's bays on L0 (y = 0), across its full 2.5 m width.
+    const bay = rowE.slots.map((slot) => carparkBay('e', slot, CARPARK_FLOORS_Y[0]))
+      .find(({ centerM }) => Math.hypot(centerM[0] - region.centerM[0], centerM[2] - region.centerM[2]) < 1e-9);
+    expect(bay, 'target centre on an e-row bay').toBeDefined();
+    expect(region.centerM[1]).toBe(0);
+    expect(region.halfWidthM).toBe(bay!.halfWidthM);
+    // The bay holds none of the map's parked cars (on any deck: their colliders are 2D here).
+    for (const prop of carparkLayout.props.filter(({ kind }) => kind === 'parked-car')) {
+      expect(Math.hypot(prop.x - region.centerM[0], prop.z - region.centerM[2]), prop.id)
+        .toBeGreaterThan(2.5);
+    }
+  });
+
+  it('lesson 7 starts on L0 with the barrier arm behind and keeps its driving bounds off the ramps', () => {
+    const scenario = authoredScenarios[7];
+    const arm = collidersForEnvironment('carpark').find(({ id }) => id === 'carpark-barrier-arm')!;
+    const ramps = collidersForEnvironment('carpark').filter(({ id }) => /^carpark-ramp-/.test(id));
+    expect(ramps.length).toBeGreaterThan(0);
+    for (const profile of Object.values(profiles)) {
+      const spawn = scenario.spawnByVehicle[profile.id];
+      // On the ground deck, facing north (-Z) up aisle B.
+      expect(spawn.positionM[1]).toBe(profile.centerOfMassHeightM);
+      expect(spawn.yawRad).toBe(0);
+      expect(spawn.positionM[0]).toBeGreaterThan(7.5);
+      expect(spawn.positionM[0]).toBeLessThan(11.9);
+      // The arm lies across the street opening a few metres behind the rear bumper.
+      const rearBumperZ = spawn.positionM[2] + profile.frontWeightFraction * profile.wheelbaseM
+        + profile.rearOverhangM;
+      const armFrontZ = arm.centerM[2] - arm.halfExtentsM[2];
+      expect(armFrontZ - rearBumperZ, profile.id).toBeGreaterThan(0.5);
+      expect(armFrontZ - rearBumperZ, profile.id).toBeLessThan(4);
+    }
+    const { centerM, halfWidthM, halfLengthM, headingRad } = scenario.drivingBounds;
+    const bounds = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
+    for (const ramp of ramps) {
+      expect(polygonsOverlap(bounds, colliderFootprint(ramp)), ramp.id).toBe(false);
     }
   });
 });

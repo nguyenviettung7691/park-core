@@ -45,7 +45,7 @@ describe('parked vehicle artwork', () => {
     expect(originalMaterial).not.toHaveBeenCalled();
   });
 
-  it.each([1, 2, 3, 4, 5, 6, 9] as const)('renders every parked collider in stage %s', (stage) => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 9] as const)('renders every parked collider in stage %s', (stage) => {
     const lesson = createLessonScene(scenarios[stage], vehicleTemplate(), wheelStopTemplate());
     for (const collider of scenarios[stage].obstacles) {
       expect(lesson.group.getObjectByName(collider.id)?.visible).toBe(true);

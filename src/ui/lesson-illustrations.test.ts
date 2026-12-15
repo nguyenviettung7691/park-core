@@ -5,7 +5,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
-const stages = [1, 2, 3, 4, 5, 6, 9] as const satisfies readonly StageId[];
+const stages = [1, 2, 3, 4, 5, 6, 7, 9] as const satisfies readonly StageId[];
 const part = (svg: SVGSVGElement, name: string) => [...svg.querySelectorAll(`[data-part="${name}"]`)];
 const isStraight = (path: Element) => !/[AaCcQqSsTt]/.test(path.getAttribute('d') ?? '');
 
@@ -105,4 +105,18 @@ it('stage 5 draws house c4 at lane C\'s mouth to scale (22 px per metre from the
   const c4 = part(svg, 'house-c4')[0]!;
   // Bay starts at x = 0; c4's front is at x = 14.8.
   expect(num(c4, 'x')).toBeCloseTo(num(bay, 'x') + 14.8 * 22, -0.5);
+});
+
+it('stage 7 turns forward off the aisle into an angled bay on the right as a car passes behind', () => {
+  const svg = createLessonIllustration(7, 'sedan');
+  const target = part(svg, 'angled-bay').filter((node) => node.getAttribute('data-target') === 'true');
+  expect(target).toHaveLength(1);
+  expect(target[0]!.getAttribute('data-side')).toBe('right');
+  expect(part(svg, 'angled-bay').length).toBeGreaterThan(1);
+  expect(part(svg, 'path-forward')).toHaveLength(1);
+  expect(part(svg, 'path-forward').every(isStraight)).toBe(false);
+  expect(part(svg, 'path-reverse')).toHaveLength(0);
+  expect(part(svg, 'passing-car')).toHaveLength(1);
+  expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
+  expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'D')).toBe(true);
 });
