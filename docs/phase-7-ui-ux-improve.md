@@ -170,7 +170,7 @@ confirmed reset and use session memory meanwhile.
 ### Lesson selection and free drive
 
 - Lead with a recommended next unlocked lesson and its visual parking goal.
-  Keep all five lessons accessible in a compact curriculum list with explicit
+  Keep all lessons (now nine, shown as a roadmap) accessible in a compact curriculum list with explicit
   selected, completed, and locked labels.
 - Recommend the first incomplete unlocked stage, or replay Stage 5 once all
   are complete. An explicit learner selection takes precedence.

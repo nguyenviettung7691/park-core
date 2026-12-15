@@ -30,7 +30,7 @@ spatial understanding over game scores or photorealism.
 - Deliver learner-facing instructions and controls in Vietnamese.
 - Use step-based lessons inspired by intuitive 3D-game tutorials: preparation,
   brief instructions/highlights, learner action, and a recap.
-- Use the approved five-stage curriculum and briefing/driving/recap layout below.
+- Use the approved nine-lesson curriculum (see section 9) and briefing/driving/recap layout below.
 - Default to first-person training; retain third-person and top-down aids.
 
 ### Designer's calls, subject to approval
@@ -54,7 +54,7 @@ spatial understanding over game scores or photorealism.
 | Category | Definition |
 |---|---|
 | Learning goals | Understand setup, gear changes, slow control, vehicle sweep, observation and safe correction in forward-bay, reverse-bay and parallel parking |
-| Functional goals | Two vehicle profiles, six free-drive environments (two used by the five lessons), five sequential lessons, keyboard and calibrated Gamepad API input, mirrors, sensors, 360 view and local progress |
+| Functional goals | Two vehicle profiles, six free-drive environments (seven used by the nine lessons), nine sequential lessons, keyboard and calibrated Gamepad API input, mirrors, sensors, 360 view and local progress |
 | Non-goals | Official Vietnam driving-test reproduction, road-law certification, high-speed handling, clutch/manual shifting, traffic AI, VR, networking, accounts, force feedback |
 | Anti-goals | Rewarding speed, pretending an aid guarantees clearance, exact-path grading, claiming a camera turn proves observation, hiding controller or save failures |
 | Fidelity limit | Raycast tires, simplified automatic drive, box colliders and approximate mirrors are educational approximations, not a validated driver-training or vehicle-dynamics model |
@@ -497,19 +497,31 @@ asset-heavy sound design. Stop audio on pause, outcome and scene disposal.
 If audio is unavailable or blocked, show a nonblocking Vietnamese notice and
 retain full visual warnings. Muting does not remove visible warning information.
 
-## 9. Environments and five lessons
+## 9. Environments and nine lessons
 
 Vietnam context is expressed through right-hand circulation, left-hand-drive
 cars, metric labels and roadside parking on the right in the direction of
 travel. No traffic actors or official-test markings are required.
 
-| Stage | Environment and maneuver | Instruction focus | Guidance |
-|---|---|---|---|
-| 1 | Garage; forward into a wide 3.0x6.0 m bay | P/brake/parking-brake sequence, creep, steering, stopping and securing | All step prompts; setup/target highlight |
-| 2 | Garage; reverse into a 2.8x5.5 m bay | Approach, stop before selecting R, observe, reverse, straighten | Full prompts and optional trajectory |
-| 3 | Roadside; reverse-parallel into a 7.0 m long, 2.5 m wide space | Signal right, establish setup, understand rear entry/front swing, correct and align | Full prompts with one highlighted reference at a time |
-| 4 | Garage; reverse into a 2.6x5.3 m bay near pillars | Monitor side/front sweep, pause and reposition rather than force entry | Shorter prompts; help available |
-| 5 | Roadside; parallel into a 6.5 m long, 2.5 m wide space with a different authored approach | Recall the sequence and adapt positioning | Briefing and goal by default; step help on request |
+The path is nine sequential lessons ([design](superpowers/specs/2026-12-14-lessons-path-design.md)).
+Legacy numbering (old 1-5) is noted in brackets.
+
+| # | Map | Scenario | Time · Weather | Tier | Guidance |
+|---|---|---|---|---|---|
+| 1 | garage | Forward into a bay (old 1) | daytime · clear | easy | full |
+| 2 | garage | Reverse into a bay (old 2) | noon · clear | easy | full |
+| 3 | park | Forward into the north gravel lay-by; pedestrian on the verge | daybreak · cloudy | easy | full |
+| 4 | roadside | Parallel park against the right curb (old 3) | afternoon · light-rain | easy | full |
+| 5 | alley | Parallel park in the cross-lane bay; a pedestrian crosses (no motorbikes) | sunset · fog | medium | reduced |
+| 6 | garage | Reverse into a narrow bay between pillars (old 4) | night · clear | medium | reduced |
+| 7 | carpark | Forward into a 60° bay off aisle B on L0; a passing car crosses behind | afternoon · cloudy | medium | reduced |
+| 8 | two-way | Parallel park into a gap on the north kerb; two pedestrians (no oncoming car) | night · heavy-rain | hard | reduced |
+| 9 | roadside | Adaptive parallel park (old 5) | sunset · storm | hard | on-request |
+
+As built, lessons 3, 5, 7 and 8 differ from the spec's first sketch: lesson 3 has
+its pedestrian on the verge, lesson 5 a pedestrian instead of motorbikes, lesson 7
+a car that passes behind the learner, and lesson 8 two pedestrians and no
+oncoming car.
 
 All dimensions are designer-selected training geometry, not regulatory minima.
 Bay width includes a clearance allowance for mirrors. Target heading specifies
@@ -1085,8 +1097,8 @@ plan instead of adding it during Phase 0.
 | Input | Standard and calibrated axis-pedal mappings work; invalid endpoints/missing controls/disconnect cannot leave throttle active |
 | Sensors | Exact band boundaries, no-hit null, self exclusion, hysteresis, mute and directional audio prioritization are correct |
 | Visibility | Mirror landmark orientation, front/rear sweep and cockpit sightlines reviewed on both vehicle profiles; ceiling excluded only from overhead visuals |
-| Lesson flow | A learner can start, pause, request help, retry and finish all five stages without being trapped by an advisory checkpoint |
-| Dynamic lesson completion | `tests/browser/lesson-completion.spec.ts` drives all five lessons for Sedan and CUV (ten cases) from empty storage in the Vite-served Chromium app: real UI calibration, fake Gamepad axis/pedals, real keyboard gear/brake/indicator/F, feedback from a DEV-only read-only observation transport, success recap, reload persistence and history. It is not a production-build run, real-wheel evidence, instructor review or learner walkthrough |
+| Lesson flow | A learner can start, pause, request help, retry and finish all nine stages without being trapped by an advisory checkpoint |
+| Dynamic lesson completion | `tests/browser/lesson-completion.spec.ts` drives all nine lessons for Sedan and CUV (two cases) from empty storage in the Vite-served Chromium app: real UI calibration, fake Gamepad axis/pedals, real keyboard gear/brake/indicator/F, feedback from a DEV-only read-only observation transport, success recap, reload persistence and history. It is not a production-build run, real-wheel evidence, instructor review or learner walkthrough |
 | Parking | Rotated targets, mirror/body overhang, heading wrap, curb gap and continuous dwell tested; failure overrides same-step success |
 | Failure | Obstacle/curb/wheel-clearance/bounds/speed/tip cases produce one durable reason and clean retry |
 | Persistence | New, malformed, unsupported and blocked/quota storage paths have honest visible outcomes; unlocks cannot skip the sequential prefix |
