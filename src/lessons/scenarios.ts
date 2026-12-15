@@ -361,15 +361,19 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     environmentId: 'carpark',
     titleKey: 'stage7',
     spawnByVehicle: spawns(8.8, 16, 0),
-    // Aisle B from the spawn north past the bay, and row e's bays east of it (to x = 17.6, short of
-    // the east parapet); all on L0, well east of the ramp strip.
-    drivingBounds: region(12.55, 5.7, 5.05, 13),
+    // Aisle B from 0.4 m behind the spawn's rear bumper north past the bay, and row e's bays east of
+    // it (to x = 17.6, short of the east parapet); all on L0, well east of the ramp strip. The south
+    // edge (z = 18.9) stops short of the passing car's line (z = 20, its box from z = 18.94), which
+    // cannot move further south past the barrier housing (from z = 21.15).
+    drivingBounds: region(12.55, 5.8, 5.05, 13.1),
     regions: {
       setup: region(8.8, 16, 1.5, 2.5),
       target: region(LESSON7_BAY.centerM[0], LESSON7_BAY.centerM[2], 1.25, 2.6, LESSON7_BAY.headingRad),
     },
-    // The bay's width; 0.2 m longer than its 5 m so the sedan (1.485 m axle to rear bumper + 1 m
-    // overhang) fits centred: its tail stands 0.1 m into the aisle, as a real one does.
+    // The bay's width; 0.2 m longer than its 5 m because the witness and the driver end with the car's
+    // centre of mass on the bay's centre: the sedan's COM is 2.485 m from its rear bumper and 2.115 m
+    // from its nose, so centred there it needs 2 x 2.485 m plus the 0.05 m inset either end. Its
+    // tail then stands 0.1 m into the aisle, as a real one does.
     target: target(LESSON7_BAY.centerM[0], LESSON7_BAY.centerM[2], 2.5, 5.2, LESSON7_BAY.headingRad),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',

@@ -205,6 +205,10 @@ describe('authored lesson scenarios', () => {
       const armFrontZ = arm.centerM[2] - arm.halfExtentsM[2];
       expect(armFrontZ - rearBumperZ, profile.id).toBeGreaterThan(0.5);
       expect(armFrontZ - rearBumperZ, profile.id).toBeLessThan(4);
+      // A small roll-back at the spawn stays inside the driving bounds (heading 0: +Z is behind).
+      const boundsRearZ = scenario.drivingBounds.centerM[2] + scenario.drivingBounds.halfLengthM;
+      expect(boundsRearZ - rearBumperZ, profile.id).toBeGreaterThanOrEqual(0.4);
+      expect(boundsRearZ, profile.id).toBeLessThan(armFrontZ);
     }
     const { centerM, halfWidthM, halfLengthM, headingRad } = scenario.drivingBounds;
     const bounds = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);

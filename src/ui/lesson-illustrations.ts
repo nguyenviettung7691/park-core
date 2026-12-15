@@ -208,8 +208,8 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         <path d="M0 262H163 M0 316H480" stroke="#94a3b8" stroke-opacity=".35" stroke-width="2"/>
         ${[16.5, 80, 143.5, 207].map((y) => angledBay(321.4, y, y === 80)).join('')}
         <rect data-part="pillar" x="260" y="244" width="14" height="14" rx="2" fill="#3a3154" stroke="#6d5d99"/>
-        ${path(`M192 ${228 - length / 2}V150C192 122 254 118 288 99L312 85`, 'forward')}
-        ${car({ cx: 192, cy: 228, size, player: true, cuv, indicatorRight: true })}
+        ${path(`M192 ${216 - length / 2}V150C192 122 254 118 288 99L312 85`, 'forward')}
+        ${car({ cx: 192, cy: 216, size, player: true, cuv, indicatorRight: true })}
         ${car({ cx: 70, cy: 292, size: PARKED, angle: 90, part: 'passing-car' })}
         <path d="M128 292H156" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
         <path d="M152 287l6 5-6 5" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/>

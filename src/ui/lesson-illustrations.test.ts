@@ -120,3 +120,17 @@ it('stage 7 turns forward off the aisle into an angled bay on the right as a car
   expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
   expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'D')).toBe(true);
 });
+
+it('stage 7 draws the passing car wholly behind the learner\'s tail', () => {
+  const translateY = (node: Element) =>
+    Number(/translate\([-\d.]+ ([-\d.]+)\)/.exec(node.getAttribute('transform') ?? '')![1]);
+  for (const vehicleId of ['sedan', 'cuv'] as const) {
+    const svg = createLessonIllustration(7, vehicleId);
+    const player = part(svg, 'player')[0]!;
+    const passing = part(svg, 'passing-car')[0]!;
+    // The passing car is drawn side-on (rotated 90 degrees): its top edge is half its width up.
+    const passingWidth = num(passing.querySelector(':scope > rect[stroke]')!, 'width');
+    expect(translateY(player) + num(player, 'data-length') / 2, vehicleId)
+      .toBeLessThan(translateY(passing) - passingWidth / 2);
+  }
+});
