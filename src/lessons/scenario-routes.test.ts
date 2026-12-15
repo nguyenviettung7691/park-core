@@ -21,7 +21,7 @@ import {
   wheelStopTouchingPose,
 } from './scenario-test-utils';
 import { STAGE_IDS } from './stage-ids';
-import { frameOffset, headingFrame, lessonGear } from './lesson-direction';
+import { headingFrame, lessonGear, rearAxlePath } from './lesson-direction';
 
 const routeRadiusM = 5;
 const routeSpacingM = 0.04;
@@ -63,45 +63,13 @@ function routePoses(scenario: ReturnType<typeof requireScenarioModule>['scenario
   const target = ends.reduce((best, pose) =>
     distanceFromStart(pose) < distanceFromStart(best) ? pose : best);
   const targetRear = rearAxleCenter(target, profile);
-  // Offsets in the spawn's frame: lateral along its right-hand axis, longitudinal along its forward.
-  const spawnYaw = scenario.spawnByVehicle[profile.id].yawRad;
-  const { lateralM, alongM } = frameOffset(headingFrame(spawnYaw), startRear, targetRear);
-
-  if (Math.abs(lateralM) < 0.01) {
-    const distance = Math.abs(alongM);
-    const samples = Math.ceil(distance / routeSpacingM);
-    return Array.from({ length: samples + 1 }, (_, index) => {
-      const fraction = index / samples;
-      return poseFromRearAxle([
-        startRear[0] + (targetRear[0] - startRear[0]) * fraction,
-        startRear[1] + (targetRear[1] - startRear[1]) * fraction,
-        startRear[2] + (targetRear[2] - startRear[2]) * fraction,
-      ], scenario.target.region.headingRad, profile);
-    });
-  }
-
-  const turnRad = Math.acos(1 - Math.abs(lateralM) / (2 * routeRadiusM));
-  const arcLengthM = routeRadiusM * turnRad;
-  const direction = Math.sign(lateralM);
-  // Reversing, the rear axle runs along the car's backward axis (sin yaw, cos yaw) and a positive
-  // yaw rate swings it right; driving forward both flip.
-  const sense = lessonGear(scenario) === 'R' ? 1 : -1;
-  const rear = [...startRear] as [number, number, number];
-  let yaw = spawnYaw;
-  const poses: BodyPose[] = [start];
-
-  for (const curvature of [sense * direction / routeRadiusM, -sense * direction / routeRadiusM]) {
-    const count = Math.ceil(arcLengthM / routeSpacingM);
-    for (let index = 0; index < count; index += 1) {
-      const oldYaw = yaw;
-      const deltaYaw = curvature * Math.min(routeSpacingM, arcLengthM - index * routeSpacingM);
-      yaw += deltaYaw;
-      rear[0] += sense * (Math.cos(oldYaw) - Math.cos(yaw)) / curvature;
-      rear[2] += sense * (Math.sin(yaw) - Math.sin(oldYaw)) / curvature;
-      poses.push(poseFromRearAxle(rear, yaw, profile));
-    }
-  }
-  return poses;
+  const path = rearAxlePath(
+    { rearM: startRear, yawRad: scenario.spawnByVehicle[profile.id].yawRad },
+    { rearM: targetRear, yawRad: scenario.target.region.headingRad },
+    { radiusM: routeRadiusM, gear: lessonGear(scenario), spacingM: routeSpacingM },
+  );
+  return path.map(({ rearM, yawRad }, index) =>
+    index === 0 ? start : poseFromRearAxle(rearM, yawRad, profile));
 }
 
 /**
@@ -259,6 +227,55 @@ describe('forward route with a lateral offset', () => {
       }
       expect(footprintInsideRegion(vehicleFootprint(route[route.length - 1], profile), region, 0.05),
         `${profile.id} ends inside the offset target`).toBe(true);
+    }
+  });
+});
+
+describe('route into a target at a different heading', () => {
+  it('routePoses turns into a target at a different heading', () => {
+    // Lesson 1 (forward) with its target turned to the spawn's heading - 60 degrees, centred 2 m
+    // ahead, one 5 m right-hand arc through the turn, then 5 m along the target heading.
+    const base = requireScenarioModule().scenarios[1];
+    const spawnYaw = base.spawnByVehicle.sedan.yawRad;
+    const targetYaw = spawnYaw - Math.PI / 3;
+    const spawn = base.spawnByVehicle.sedan.positionM;
+    const f0 = headingFrame(spawnYaw).forward, f1 = headingFrame(targetYaw).forward;
+    // Forward arc turning right: the rear axle runs along forward = (-sin yaw, -cos yaw).
+    const arc = [routeRadiusM * (Math.cos(spawnYaw) - Math.cos(targetYaw)),
+      routeRadiusM * (Math.sin(targetYaw) - Math.sin(spawnYaw))];
+    const centerM: Vec3Data = [spawn[0] + 2 * f0[0] + arc[0] + 5 * f1[0], 0,
+      spawn[2] + 2 * f0[2] + arc[1] + 5 * f1[2]];
+    const region = { ...base.target.region, centerM, headingRad: targetYaw };
+    const scenario: ScenarioDefinition = { ...base, target: { ...base.target, region }, obstacles: [] };
+    for (const profile of Object.values(profiles)) {
+      const route = routePoses(scenario, profile);
+      const spawnPose = poseFromSpawn(scenario.spawnByVehicle[profile.id]);
+      route[0].positionM.forEach((value, axis) =>
+        expect(value, `${profile.id} starts at the spawn`).toBeCloseTo(spawnPose.positionM[axis], 6));
+      route[0].rotation.forEach((value, axis) =>
+        expect(value).toBeCloseTo(spawnPose.rotation[axis], 6));
+      const last = route[route.length - 1];
+      expect(Math.abs(wrapAngle(2 * Math.atan2(last.rotation[1], last.rotation[3]) - targetYaw)),
+        `${profile.id} ends at the target heading`).toBeLessThanOrEqual(1e-3);
+      expect(footprintInsideRegion(vehicleFootprint(last, profile), region, 0.05),
+        `${profile.id} ends inside the angled target`).toBe(true);
+      const minimumRadiusM = profile.wheelbaseM
+        / Math.tan(profile.steeringWheelLockRad / profile.steeringRatio);
+      for (let index = 1; index < route.length; index += 1) {
+        const a = rearAxleCenter(route[index - 1], profile);
+        const b = rearAxleCenter(route[index], profile);
+        const travelM = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        const headingChangeRad = Math.abs(wrapAngle(
+          2 * Math.atan2(route[index].rotation[1], route[index].rotation[3])
+          - 2 * Math.atan2(route[index - 1].rotation[1], route[index - 1].rotation[3])));
+        expect(travelM, `${profile.id} sample ${index} step`).toBeLessThanOrEqual(0.1);
+        expect(headingChangeRad, `${profile.id} sample ${index} turn`)
+          .toBeLessThanOrEqual(Math.PI / 180 + 1e-8);
+        if (headingChangeRad > 1e-8) {
+          expect(travelM / headingChangeRad + 0.01, `${profile.id} sample ${index} radius`)
+            .toBeGreaterThanOrEqual(minimumRadiusM);
+        }
+      }
     }
   });
 });

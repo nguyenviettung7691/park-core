@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScenarioDefinition } from '../contracts';
 import { scenarios } from './scenarios';
 import { STAGE_IDS } from './stage-ids';
-import { lessonGear } from './lesson-direction';
+import { lessonGear, rearAxlePath } from './lesson-direction';
 
 /** The scenario with every D/R gear checkpoint removed, so only its geometry decides. */
 function withoutDriveGears(scenario: ScenarioDefinition): ScenarioDefinition {
@@ -48,5 +48,27 @@ describe('lessonGear', () => {
       },
     };
     expect(() => lessonGear(beside)).toThrow();
+  });
+});
+
+describe('rearAxlePath', () => {
+  const options = { radiusM: 5, gear: 'D' as const, spacingM: 0.04 };
+
+  it('turns through a heading change and ends at the end pose', () => {
+    // Forward from yaw 0 (heading -Z): 2 m straight, a 5 m right arc to -60 degrees, 3 m straight.
+    const yaw = -Math.PI / 3;
+    const end: [number, number, number] = [
+      5 * (1 - Math.cos(yaw)) + 3 * Math.sin(Math.PI / 3), 0,
+      -2 + 5 * Math.sin(yaw) - 3 * Math.cos(Math.PI / 3)];
+    const path = rearAxlePath({ rearM: [0, 0, 0], yawRad: 0 }, { rearM: end, yawRad: yaw }, options);
+    const last = path[path.length - 1];
+    expect(path[0].rearM).toEqual([0, 0, 0]);
+    last.rearM.forEach((value, axis) => expect(value).toBeCloseTo(end[axis], 6));
+    expect(last.yawRad).toBeCloseTo(yaw, 6);
+  });
+
+  it('throws when the target is too close for the arc', () => {
+    expect(() => rearAxlePath({ rearM: [0, 0, 0], yawRad: 0 },
+      { rearM: [0.5, 0, -1], yawRad: -Math.PI / 3 }, options)).toThrow(/too close/);
   });
 });
