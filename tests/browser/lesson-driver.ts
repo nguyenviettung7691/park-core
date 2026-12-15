@@ -410,6 +410,13 @@ export interface DriveOptions {
 
 export interface DriveResult {
   readonly summary: AttemptSummary; readonly wallMs: number; readonly simulationS: number; readonly finalPositionM: Vec3Data | null;
+  /** Final heading minus the target heading, wrapped to (-180, 180] degrees; null without telemetry. */
+  readonly headingErrDeg: number | null;
+}
+
+function headingErrorDeg(headingRad: number, targetRad: number): number {
+  const diff = Math.atan2(Math.sin(headingRad - targetRad), Math.cos(headingRad - targetRad));
+  return diff * 180 / Math.PI;
 }
 
 // Drives the active lesson through the normal gamepad axis/pedals and keyboard discrete keys.
@@ -494,7 +501,8 @@ export async function driveLesson(
         await bounded(releasePad(page), 'pad release');
         return { summary: snap.outcome, wallMs: Date.now() - started,
           simulationS: (snap.telemetry?.simulationTimeS ?? 0) - (firstSimS ?? 0),
-          finalPositionM: snap.telemetry?.pose.positionM ?? null };
+          finalPositionM: snap.telemetry?.pose.positionM ?? null,
+          headingErrDeg: snap.telemetry ? headingErrorDeg(snap.telemetry.headingRad, scenario.target.region.headingRad) : null };
       }
       throw new Error(`lesson failed (${snap.outcome.failureReason}, obstacle=${snap.outcome.obstacleId}): ${where()}`);
     }

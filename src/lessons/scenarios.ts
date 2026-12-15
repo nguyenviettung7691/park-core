@@ -400,7 +400,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
   // Two-way street (road along x, kerb faces at z = +/-3), heading +X; parked cars hug the north
   // (right) kerb at x = -11.5..-6.9, 0.1..4.7 and 11.7..16.3. The learner stops beside car 2,
   // 0.6 m off it, and reverses one S-curve of radius 5 m (2.32 m sideways in 6.40 m) into the gap
-  // behind it (x = -6.9..0.1).
+  // behind it (x = -6.9..0.1). The spawn straddles the centre line (about 1.35 m into the oncoming
+  // lane) because the reverse S-curve beside parked car 2 needs that room.
   8: scenario({
     stageId: 8,
     environmentId: 'two-way',
