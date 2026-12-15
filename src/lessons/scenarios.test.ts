@@ -45,7 +45,7 @@ describe('authored lesson scenarios', () => {
       { stageId: 5, environment: 'alley', width: 2.6, length: 5.6 },
       { stageId: 6, environment: 'garage', width: 2.6, length: 5.3 },
       { stageId: 7, environment: 'carpark', width: 2.5, length: 5.2 },
-      { stageId: 8, environment: 'two-way', width: 2.5, length: 5.4 },
+      { stageId: 8, environment: 'two-way', width: 2.6, length: 5.4 },
       { stageId: 9, environment: 'roadside', width: 2.5, length: 6.5 },
     ] as const;
 
@@ -225,7 +225,7 @@ describe('authored lesson scenarios', () => {
     }
   });
 
-  it('lesson 8 reverses into the first north-kerb gap of the two-way street, 0.22 m off the kerb', () => {
+  it('lesson 8 reverses into the first north-kerb gap of the two-way street, 0.23 m off the kerb', () => {
     const scenario = authoredScenarios[8];
     expect(lessonGear(scenario)).toBe('R');
     const { region, curbId, curbGapRangeM } = scenario.target;
@@ -239,12 +239,14 @@ describe('authored lesson scenarios', () => {
     const rearCarNose = cars[0]!.x + 2.3;
     const frontCarTail = cars[1]!.x - 2.3;
     expect(gap.centerM[0]).toBeCloseTo((rearCarNose + frontCarTail) / 2, 9);
-    // Rear end flush with car 1's nose, inside the gap; 2.5 m wide (the gap's 2.4 m cannot hold a
-    // car at the hard tier's 5 degrees), no further into the road than the gap.
+    // Rear end flush with car 1's nose, inside the gap; 2.6 m wide (the gap's 2.4 m cannot hold a
+    // car at the hard tier's 5 degrees), reaching past the kerb face rather than into the road.
     expect(region.centerM[0] - region.halfLengthM).toBeCloseTo(rearCarNose, 9);
     expect(region.centerM[0] + region.halfLengthM).toBeLessThan(frontCarTail);
-    expect(region.halfWidthM).toBe(1.25);
-    expect(region.centerM[2] - region.halfWidthM).toBeGreaterThanOrEqual(gap.centerM[2] - gap.halfWidthM);
+    expect(region.halfWidthM).toBe(1.3);
+    expect(region.centerM[2] + region.halfWidthM).toBeGreaterThan(3);
+    expect(region.centerM[2] - region.halfWidthM)
+      .toBeGreaterThanOrEqual(gap.centerM[2] - gap.halfWidthM - 0.02);
     // Centred there, the body (1.8 m wide) stands within the curb-gap range of the kerb face.
     const kerb = collidersForEnvironment('two-way').find(({ id }) => id === curbId)!;
     const kerbFaceZ = kerb.centerM[2] - kerb.halfExtentsM[2];

@@ -399,31 +399,32 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
   }),
   // Two-way street (road along x, kerb faces at z = +/-3), heading +X; parked cars hug the north
   // (right) kerb at x = -11.5..-6.9, 0.1..4.7 and 11.7..16.3. The learner stops beside car 2,
-  // 0.6 m off it, and reverses one S-curve of radius 5 m (2.33 m sideways in 6.42 m) into the gap
+  // 0.6 m off it, and reverses one S-curve of radius 5 m (2.32 m sideways in 6.40 m) into the gap
   // behind it (x = -6.9..0.1).
   8: scenario({
     stageId: 8,
     environmentId: 'two-way',
     titleKey: 'stage8',
-    spawnByVehicle: spawns(2.22, -0.45, -Math.PI / 2),
+    spawnByVehicle: spawns(2.2, -0.45, -Math.PI / 2),
     // Both lanes from car 1's nose to just past car 2's, out to the target's kerb-side edge
-    // (z = 3.13): the mirror-wide tail swings to z = 2.98 on the way in.
-    drivingBounds: region(-0.95, 0.065, 3.065, 5.95, -Math.PI / 2),
+    // (z = 3.17): the mirror-wide tail swings to z = 2.97 on the way in.
+    drivingBounds: region(-0.95, 0.085, 3.085, 5.95, -Math.PI / 2),
     regions: {
-      setup: region(2.22, -0.45, 1.5, 2, -Math.PI / 2),
-      target: region(-4.2, 1.88, 1.25, 2.7, -Math.PI / 2),
+      setup: region(2.2, -0.45, 1.5, 2, -Math.PI / 2),
+      target: region(-4.2, 1.87, 1.3, 2.7, -Math.PI / 2),
     },
     // Not the map gap (x = -3.4, z = 1.78, 2.4 x 6.8 m): the witness and the driver end with the
     // car's centre of mass on the target's, and centred at x = -3.4 the front swings into car 2's
     // tail on the way in (the sedan clears it ending at x = -3.93..-4.42). So the target is 5.4 m
-    // long, its rear end flush with car 1's nose (x = -6.9). It is 2.5 m wide, as on lesson 4, and
-    // reaches 0.15 m past the kerb face: a 2.4 m target (2.3 m inside its insets) cannot hold a
-    // mirror-wide car at the hard tier's 5 degree tolerance (2 x (1.02 + 2.115 sin 5 deg) = 2.41 m),
-    // and the browser driver ends this S-curve about 3 degrees off. Centred at z = 1.88 the body
-    // stands 0.22 m off the kerb, inside lesson 4's 0.15-0.30 m curb gap (z = 1.78 gives 0.32 m);
-    // at z = 1.9 the mirror-wide envelope's tail would touch the kerb (0.08 m past its end line)
-    // during the swing in.
-    target: target(-4.2, 1.88, 2.5, 5.4, -Math.PI / 2, 'two-way-curb-north'),
+    // long, its rear end flush with car 1's nose (x = -6.9). It is 2.6 m wide, as on lesson 5, and
+    // reaches 0.17 m past the kerb face: a mirror-wide car a few degrees off square (the hard tier
+    // allows 5) needs that room, as a learner's or the browser driver's end pose does (the driver
+    // ends this S-curve ~3 degrees off and ~0.07 m short of the target line; 2.4 m, 2.3 m inside
+    // the insets, cannot hold the car at 5 degrees: 2 x (1.02 + 2.115 sin 5 deg) = 2.41 m).
+    // Centred at z = 1.87 the body stands 0.23 m off the kerb, inside lesson 4's 0.15-0.30 m curb
+    // gap (z = 1.78 gives 0.32 m); above z = 1.89 the mirror-wide tail would touch the kerb on the
+    // swing in (it reaches 0.08 m past its end line).
+    target: target(-4.2, 1.87, 2.6, 5.4, -Math.PI / 2, 'two-way-curb-north'),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
         [{ kind: 'indicator', value: 'right' }], 'target'),
