@@ -9,7 +9,8 @@ import { vi } from '../messages';
  * along the long axis); lessons 4 and 9 park against the right curb; lesson 5
  * reverses into the alley bay on the right, ahead of a parked car (also drawn
  * along the long axis); lesson 7 turns forward off the car park aisle into a 60-degree bay on
- * the right while a car crosses behind. Ids use an `ls-`
+ * the right while a car crosses behind; lesson 8 reverses into a gap on the right-hand kerb of a
+ * two-way street, with pedestrians behind. Ids use an `ls-`
  * prefix so they never collide with other illustrations in the document.
  */
 
@@ -214,6 +215,26 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         <path d="M128 292H156" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
         <path d="M152 287l6 5-6 5" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/>
         ${gear(128, 160, 'D')}`;
+    case 8:
+      // Two-way street along the long axis, not to scale, heading right: dashed centre line, the
+      // north kerb on the right (below) with cars parked against it and the gap between them. The
+      // learner waits beside the car ahead of the gap, signalling right; one pedestrian walks the
+      // kerb-side sidewalk behind it, another crosses the street further back.
+      return `<rect x="0" y="0" width="480" height="50" fill="url(#ls-hatch)" opacity=".5"/>
+        <path d="M0 52H480" stroke="#94a3b8" stroke-opacity=".6" stroke-width="4"/>
+        <rect x="0" y="252" width="480" height="68" fill="url(#ls-hatch)" opacity=".7"/>
+        <path data-part="curb" data-side="right" d="M0 248H480" stroke="#94a3b8" stroke-width="5"/>
+        <path data-part="centre-line" d="M0 150H480" stroke="#f8fafc" stroke-opacity=".25" stroke-width="2"
+          stroke-dasharray="18 14"/>
+        ${car({ cx: 58, cy: 220, size: PARKED, angle: 90 })}${car({ cx: 344, cy: 220, size: PARKED, angle: 90 })}
+        ${bay(110, 196, 120, 48, true)}
+        ${path(`M${344 - length / 2} 168C238 168 262 220 ${172 + length / 2} 220`, 'reverse')}
+        ${car({ cx: 344, cy: 168, size, angle: 90, player: true, cuv, reversing: true, indicatorRight: true })}
+        <g data-part="pedestrian"><circle cx="150" cy="286" r="7" fill="#fbbf24" fill-opacity=".85"/>
+          <path d="M164 286H192 M188 281l6 5-6 5" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/></g>
+        <g data-part="pedestrian"><circle cx="24" cy="90" r="7" fill="#fbbf24" fill-opacity=".85"/>
+          <path d="M24 104V132 M19 128l5 6 5-6" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/></g>
+        ${gear(250, 112, 'R')}`;
     case 9:
       return `<g transform="translate(-70 0)">${ROADSIDE}
         ${car({ cx: 366, cy: 44, size: PARKED })}${car({ cx: 366, cy: 282, size: PARKED })}

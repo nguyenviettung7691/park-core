@@ -8,6 +8,7 @@ import { scenarios as authoredScenarios } from './scenarios';
 import { STRICTNESS } from './strictness';
 import { lessonGear } from './lesson-direction';
 import { CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkLayout } from '../world/maps/carpark';
+import { twoWayCrossings, twoWayLayout } from '../world/maps/twoWay';
 import {
   footprint,
   footprintInsideRegion,
@@ -33,7 +34,7 @@ describe('authored lesson scenarios', () => {
     }
   });
 
-  it('defines eight correctly sized lessons with clear spawns and parking envelopes', async () => {
+  it('defines nine correctly sized lessons with clear spawns and parking envelopes', async () => {
     const { scenarios } = requireScenarioModule();
     const collidersForScenario = await requireScenarioColliderComposer();
     const expected = [
@@ -44,10 +45,11 @@ describe('authored lesson scenarios', () => {
       { stageId: 5, environment: 'alley', width: 2.6, length: 5.6 },
       { stageId: 6, environment: 'garage', width: 2.6, length: 5.3 },
       { stageId: 7, environment: 'carpark', width: 2.5, length: 5.2 },
+      { stageId: 8, environment: 'two-way', width: 2.4, length: 5.4 },
       { stageId: 9, environment: 'roadside', width: 2.5, length: 6.5 },
     ] as const;
 
-    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 9]);
+    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     for (const row of expected) {
       const scenario = scenarios[row.stageId];
       expect(scenario.stageId).toBe(row.stageId);
@@ -75,9 +77,14 @@ describe('authored lesson scenarios', () => {
           - Math.max(...environment
             .filter(({ id }) => id.endsWith('-lf') || id.endsWith('-lb'))
             .map(({ centerM, halfExtentsM }) => centerM[0] + halfExtentsM[0]))
+        // Curbs either side of a road (along z on the roadside, along x on two-way): measured
+        // across their short axis.
         : 2 * Math.min(...environment
           .filter(({ kind }) => kind === 'curb')
-          .map(({ centerM, halfExtentsM }) => Math.abs(centerM[0]) - halfExtentsM[0]));
+          .map(({ centerM, halfExtentsM }) => {
+            const across = halfExtentsM[0] < halfExtentsM[2] ? 0 : 2;
+            return Math.abs(centerM[across]) - halfExtentsM[across];
+          }));
       expect(usableWidth).toBeGreaterThanOrEqual(6);
 
       for (const profile of Object.values(profiles)) {
@@ -110,7 +117,7 @@ describe('authored lesson scenarios', () => {
     expect(stops).toEqual([{
       ...expected[stageId], kind: 'wheel-stop', halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0,
     }]);
-    for (const other of [3, 4, 5, 7, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
+    for (const other of [3, 4, 5, 7, 8, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
   });
 
   it.each([1, 2, 6] as const)('puts the stage %s tyre-on-stop pose inside the target for both vehicles',
@@ -142,6 +149,7 @@ describe('authored lesson scenarios', () => {
       5: ['sunset', 'fog', 'medium', 'reduced'],
       6: ['night', 'clear', 'medium', 'reduced'],
       7: ['afternoon', 'cloudy', 'medium', 'reduced'],
+      8: ['night', 'heavy-rain', 'hard', 'reduced'],
       9: ['sunset', 'storm', 'hard', 'on-request'],
     } as const;
     for (const [key, [timeOfDay, weather, strictness, guidance]] of Object.entries(table)) {
@@ -214,6 +222,53 @@ describe('authored lesson scenarios', () => {
     const bounds = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
     for (const ramp of ramps) {
       expect(polygonsOverlap(bounds, colliderFootprint(ramp)), ramp.id).toBe(false);
+    }
+  });
+
+  it('lesson 8 reverses into the first north-kerb gap of the two-way street, 0.25 m off the kerb', () => {
+    const scenario = authoredScenarios[8];
+    expect(lessonGear(scenario)).toBe('R');
+    const { region, curbId, curbGapRangeM } = scenario.target;
+    expect(curbId).toBe('two-way-curb-north');
+    expect(curbGapRangeM).toEqual([0.15, 0.30]);
+    expect(region.headingRad).toBeCloseTo(-Math.PI / 2, 9);
+    // The map's first gap, between parked cars 1 and 2 (x = -6.9..0.1).
+    const cars = twoWayLayout.props.filter(({ kind }) => kind === 'parked-car')
+      .sort((a, b) => a.x - b.x);
+    const gap = twoWayLayout.parkingSpots[0]!;
+    const rearCarNose = cars[0]!.x + 2.3;
+    const frontCarTail = cars[1]!.x - 2.3;
+    expect(gap.centerM[0]).toBeCloseTo((rearCarNose + frontCarTail) / 2, 9);
+    // Rear end flush with car 1's nose, inside the gap, and the gap's full 2.4 m width.
+    expect(region.centerM[0] - region.halfLengthM).toBeCloseTo(rearCarNose, 9);
+    expect(region.centerM[0] + region.halfLengthM).toBeLessThan(frontCarTail);
+    expect(region.halfWidthM).toBe(gap.halfWidthM);
+    // Centred there, the body (1.8 m wide) stands within the curb-gap range of the kerb face.
+    const kerb = collidersForEnvironment('two-way').find(({ id }) => id === curbId)!;
+    const kerbFaceZ = kerb.centerM[2] - kerb.halfExtentsM[2];
+    for (const profile of Object.values(profiles)) {
+      const gapM = kerbFaceZ - (region.centerM[2] + profile.bodySizeM[0] / 2);
+      expect(gapM, profile.id).toBeGreaterThanOrEqual(0.15);
+      expect(gapM, profile.id).toBeLessThanOrEqual(0.30);
+      // Spawned heading +X beside parked car 2, clear of it.
+      const spawn = scenario.spawnByVehicle[profile.id];
+      expect(spawn.yawRad).toBeCloseTo(-Math.PI / 2, 9);
+      expect(spawn.positionM[0]).toBeGreaterThan(frontCarTail);
+      expect(spawn.positionM[0]).toBeLessThan(cars[1]!.x + 2.3);
+    }
+  });
+
+  it('lesson 8 has pedestrians, not an oncoming car: one crossing behind, one on the kerb side', () => {
+    const scenario = authoredScenarios[8];
+    expect(scenario.actors.map(({ actor }) => actor.kind)).toEqual(['pedestrian', 'pedestrian']);
+    const crossing = scenario.actors.find(({ trigger }) => trigger === 'reverse-selected')!;
+    expect(crossing.side).toBe('rear');
+    expect(crossing.actor.path.every(([x]) => x === twoWayCrossings.midBlockX)).toBe(true);
+    const sidewalk = scenario.actors.find(({ trigger }) => trigger === 'indicator-right')!;
+    expect(sidewalk.side).toBe('right');
+    expect(sidewalk.actor.path.every(([, z]) => z > 3.3)).toBe(true);
+    for (const key of ['goal8', 'menuStageCaption8', 'menuArtLabel8'] as const) {
+      expect(messages[key], key).not.toMatch(/ngược chiều|xe đi tới/);
     }
   });
 });

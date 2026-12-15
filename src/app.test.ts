@@ -444,7 +444,7 @@ describe('menu lesson preview', () => {
 it('recommends Stage 9 for replay after completing the full curriculum', () => {
   const f = fixture();
   const persistence = appPersistence({
-    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 3, 4, 5, 6, 7, 9], lastVehicle: 'sedan' }),
+    progress: JSON.stringify({ version: 2, completedStages: [1, 2, 3, 4, 5, 6, 7, 8, 9], lastVehicle: 'sedan' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
   expect(f.root.querySelector('[data-stage-id="9"]')?.getAttribute('aria-pressed')).toBe('true');

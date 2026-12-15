@@ -85,16 +85,16 @@ it('renders a decorative parking mark beside the accessible menu heading', () =>
   expect(mark?.parentElement?.contains(heading)).toBe(true);
 });
 
-it('renders eight stages, marks locked stages and starts Stage 1 with the selected vehicle', () => {
+it('renders nine stages, marks locked stages and starts Stage 1 with the selected vehicle', () => {
   const element = root();
   const action = vi.fn();
   const unmount = mountScreen(element, { kind: 'menu' }, context, action);
   expect(element.querySelector('label[for="vehicle"]')).not.toBeNull();
   const stages = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
-  expect(stages).toHaveLength(8);
-  expect(stages.map((stage) => stage.disabled)).toEqual(Array(8).fill(false));
+  expect(stages).toHaveLength(9);
+  expect(stages.map((stage) => stage.disabled)).toEqual(Array(9).fill(false));
   expect(stages.map((stage) => stage.dataset.locked))
-    .toEqual([undefined, ...Array(7).fill('true')]);
+    .toEqual([undefined, ...Array(8).fill('true')]);
   expect(stages.slice(1).every((stage) => stage.textContent?.includes('Đã khóa'))).toBe(true);
   const select = element.querySelector<HTMLSelectElement>('#vehicle');
   expect(select).toBeInstanceOf(HTMLSelectElement);

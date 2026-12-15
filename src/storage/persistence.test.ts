@@ -74,10 +74,12 @@ describe('sequential stage progression', () => {
     expect(unlockedStages({ ...initial, completedStages: [1, 2, 3, 4, 5, 6] }))
       .toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(unlockedStages({ ...initial, completedStages: [1, 2, 3, 4, 5, 6, 7] }))
-      .toEqual([1, 2, 3, 4, 5, 6, 7, 9]);
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(unlockedStages({ ...initial, completedStages: [1, 2, 3, 4, 5, 6, 7, 8] }))
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(unlockedStages({ ...initial, completedStages: [1, 4] })).toEqual([1, 2, 4]);
-    expect(unlockedStages({ ...initial, completedStages: [1, 2, 3, 4, 5, 6, 7, 9] }))
-      .toEqual([1, 2, 3, 4, 5, 6, 7, 9]);
+    expect(unlockedStages({ ...initial, completedStages: [1, 2, 3, 4, 5, 6, 7, 8, 9] }))
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('recordStageSuccess on a locked lesson is a no-op; on the open one appends in STAGE_IDS order', () => {
@@ -160,6 +162,15 @@ describe('progress save version 2', () => {
     expect(progress.completedStages).toEqual([1, 2, 3, 4, 5, 6]);
     expect(load({ version: 2, completedStages: [7], ...rest }).recordStatus.progress).toBe('persistent');
     expect(unlockedStages(progress)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('a version 2 save [1, 2, 3, 4, 5, 6, 7] unlocks lesson 8; [1 ... 8] unlocks 9', () => {
+    const { progress } = load({ version: 2, completedStages: [1, 2, 3, 4, 5, 6, 7], ...rest });
+    expect(progress.completedStages).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(load({ version: 2, completedStages: [8], ...rest }).recordStatus.progress).toBe('persistent');
+    expect(unlockedStages(progress)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const done = load({ version: 2, completedStages: [1, 2, 3, 4, 5, 6, 7, 8], ...rest }).progress;
+    expect(unlockedStages(done)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('a version 2 save [1, 2, 4] unlocks lesson 3, the first unfinished one', () => {

@@ -39,7 +39,7 @@ const OBSTACLE_MESSAGES: Readonly<Record<string, keyof typeof vi>> = {
   'stage5-parked-rear': 'obstacleStage5Rear',
   'stage5-parked-front': 'obstacleStage5Front',
 };
-/** Layout-map solids and props by id pattern (`alley-house-c4`, `carpark-pillar-e-sw`, ...). */
+/** Layout-map solids and props by id pattern (`alley-house-c4`, `two-way-curb-north`, ...). */
 const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   [/-ground$/, 'obstacleGround'],
   [/-parked-car(-\d+)?$/, 'obstacleParkedCar'],
@@ -59,6 +59,9 @@ const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   [/^carpark-core$/, 'obstacleStairCore'],
   [/^carpark-barrier$/, 'obstacleBarrier'],
   [/^carpark-barrier-arm$/, 'obstacleBarrierArm'],
+  [/^two-way-curb-/, 'obstacleRoadsideCurb'],
+  [/^two-way-fence-/, 'obstacleSchoolFence'],
+  [/^two-way-school$/, 'obstacleSchool'],
 ];
 
 function obstacleMessage(obstacleId: string): keyof typeof vi {

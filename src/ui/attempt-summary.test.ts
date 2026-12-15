@@ -55,7 +55,14 @@ describe('attempt summary', () => {
     expect(obstacleLabel('carpark-barrier')).toBe(vi.obstacleBarrier);
     expect(obstacleLabel('carpark-barrier-arm')).toBe(vi.obstacleBarrierArm);
     expect(obstacleLabel('carpark-parked-car-2')).toBe(vi.obstacleParkedCar);
-    for (const environmentId of ['park', 'alley', 'carpark'] as const) {
+    expect(obstacleLabel('two-way-curb-north')).toBe(vi.obstacleRoadsideCurb);
+    expect(obstacleLabel('two-way-curb-south')).toBe(vi.obstacleRoadsideCurb);
+    expect(obstacleLabel('two-way-fence-west')).toBe(vi.obstacleSchoolFence);
+    expect(obstacleLabel('two-way-school')).toBe(vi.obstacleSchool);
+    expect(obstacleLabel('two-way-house-n3')).toBe(vi.obstacleBuilding);
+    expect(obstacleLabel('two-way-bike-n2')).toBe(vi.obstacleMotorbike);
+    expect(obstacleLabel('two-way-parked-car-1')).toBe(vi.obstacleParkedCar);
+    for (const environmentId of ['park', 'alley', 'carpark', 'two-way'] as const) {
       for (const { id } of collidersForEnvironment(environmentId)) {
         expect(obstacleLabel(id), id).not.toBe(vi.historyObstacleGeneric);
       }

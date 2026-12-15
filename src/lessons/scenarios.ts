@@ -397,6 +397,65 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     }],
     obstacles: [],
   }),
+  // Two-way street (road along x, kerb faces at z = +/-3), heading +X; parked cars hug the north
+  // (right) kerb at x = -11.5..-6.9, 0.1..4.7 and 11.7..16.3. The learner stops beside car 2,
+  // 0.65 m off it, and reverses one S-curve of radius 5 m (2.35 m sideways in 6.44 m) into the gap
+  // behind it (x = -6.9..0.1).
+  8: scenario({
+    stageId: 8,
+    environmentId: 'two-way',
+    titleKey: 'stage8',
+    spawnByVehicle: spawns(2.24, -0.5, -Math.PI / 2),
+    // Both lanes from car 1's nose to just past car 2's.
+    drivingBounds: region(-0.95, 0, 3, 5.95, -Math.PI / 2),
+    regions: {
+      setup: region(2.24, -0.5, 1.5, 2, -Math.PI / 2),
+      target: region(-4.2, 1.85, 1.2, 2.7, -Math.PI / 2),
+    },
+    // Not the map gap's centre (x = -3.4, z = 1.78): the witness and the driver end with the car's
+    // centre of mass on the target's, and centred at x = -3.4 the front swings into car 2's tail on
+    // the way in (the sedan clears it ending at x = -3.93..-4.42). So the target is the gap's 2.4 m
+    // width but 5.4 m long, its rear end flush with car 1's nose (x = -6.9), and 7 cm nearer the
+    // kerb: a body centred at z = 1.78 stands 0.32 m off the kerb, outside lesson 4's 0.15-0.30 m
+    // curb gap; at z = 1.85 it is 0.25 m, as on lesson 4.
+    target: target(-4.2, 1.85, 2.4, 5.4, -Math.PI / 2, 'two-way-curb-north'),
+    steps: [
+      step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
+        [{ kind: 'indicator', value: 'right' }], 'target'),
+      step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallel', 'setup', [
+        { kind: 'region', regionId: 'setup' },
+        { kind: 'stopped', dwellS: 0.5 },
+        { kind: 'acknowledgement' },
+      ], 'target'),
+      step('reverse-into-space', 'stepTitleSelectReverse', 'lessonReverseParallel', 'target', [
+        { kind: 'gear', gear: 'R' },
+        { kind: 'parking-brake', applied: false },
+      ], 'target'),
+      step('align-and-secure', 'stepTitleAlignAndSecure', 'lessonAlignAtKerb', 'target', [
+        { kind: 'region', regionId: 'target' },
+        { kind: 'gear', gear: 'P' },
+        { kind: 'parking-brake', applied: true },
+      ]),
+    ],
+    guidance: 'reduced',
+    conditions: { timeOfDay: 'night', weather: 'heavy-rain' },
+    strictness: 'hard',
+    // No oncoming car: beside the parked row a stopped learner leaves no room for one to pass
+    // (4.18 m from car 2 to the south kerb face against 2.06 + 2.12 m of mirrors), and lesson
+    // actors are checked at or behind the driver's eye 1 s after they appear, so an oncoming car
+    // would pop up a few metres ahead of the bonnet. Pedestrians instead, both off the road.
+    actors: [{
+      // Walks up the north sidewalk from behind on the learner's right as the indicator goes on,
+      // past the bikes, along the gap the car is about to reverse into.
+      actor: pedestrian('ped-lesson8-sidewalk', [[-12, 5.74], [5.5, 5.74]], turnBackDetour),
+      trigger: 'indicator-right', delayS: 0, checkMoment: 'signal-right', side: 'right',
+    }, {
+      // Crosses at the mid-block crossing (x = -14) behind the learner as reverse goes in.
+      actor: pedestrian('ped-lesson8-crossing', [[-14, 5.2], [-14, -5.2]], turnBackDetour),
+      trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
+    }],
+    obstacles: [],
+  }),
   9: scenario({
     stageId: 9,
     environmentId: 'roadside',

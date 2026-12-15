@@ -5,7 +5,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
-const stages = [1, 2, 3, 4, 5, 6, 7, 9] as const satisfies readonly StageId[];
+const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const satisfies readonly StageId[];
 const part = (svg: SVGSVGElement, name: string) => [...svg.querySelectorAll(`[data-part="${name}"]`)];
 const isStraight = (path: Element) => !/[AaCcQqSsTt]/.test(path.getAttribute('d') ?? '');
 
@@ -45,7 +45,7 @@ it('stage 6 shows one neighbour, pillars and a wheel stop', () => {
 });
 
 it('parallel stages park against the right curb', () => {
-  for (const id of [4, 9] as const) {
+  for (const id of [4, 8, 9] as const) {
     const curb = part(createLessonIllustration(id, 'sedan'), 'curb');
     expect(curb).toHaveLength(1);
     expect(curb[0]!.getAttribute('data-side')).toBe('right');
@@ -133,4 +133,17 @@ it('stage 7 draws the passing car wholly behind the learner\'s tail', () => {
     expect(translateY(player) + num(player, 'data-length') / 2, vehicleId)
       .toBeLessThan(translateY(passing) - passingWidth / 2);
   }
+});
+
+it('stage 8 reverses into a gap between parked cars on a two-way street, pedestrians but no oncoming car', () => {
+  const svg = createLessonIllustration(8, 'sedan');
+  expect(part(svg, 'centre-line')).toHaveLength(1);
+  expect(part(svg, 'parked').length).toBeGreaterThanOrEqual(2);
+  expect(part(svg, 'path-reverse')).toHaveLength(1);
+  expect(part(svg, 'path-reverse').every(isStraight)).toBe(false);
+  expect(part(svg, 'path-forward')).toHaveLength(0);
+  expect(part(svg, 'pedestrian')).toHaveLength(2);
+  expect(part(svg, 'passing-car')).toHaveLength(0);
+  expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
+  expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'R')).toBe(true);
 });
