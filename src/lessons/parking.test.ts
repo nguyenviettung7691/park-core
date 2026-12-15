@@ -210,6 +210,27 @@ describe('parking evaluation', () => {
     expect(evaluateAt(2.9).eligible).toBe(true);
   });
 
+  it('measures the gap across a kerb that runs along x (two-way north kerb)', () => {
+    const northKerb: ColliderBox = {
+      id: 'two-way-curb-north', kind: 'curb', centerM: [0, 0.055, 3.15],
+      halfExtentsM: [29.5, 0.055, 0.15], yawRad: 0,
+    };
+    const heading = -Math.PI / 2;
+    const kerbTarget = target({
+      region: { centerM: [-4.2, 0, 1.87], halfWidthM: 1.3, halfLengthM: 2.7, headingRad: heading },
+      curbId: northKerb.id,
+      curbGapRangeM: [0.15, 0.3],
+    });
+    // Kerb face at z = 3; the 1.8 m body's kerb side is at z + 0.9.
+    const evaluateAt = (z: number) => update(kerbTarget,
+      telemetry({ pose: poseAt(-4.2, z, heading), headingRad: heading }), northKerb);
+    expect(evaluateAt(1.9).eligible).toBe(true);
+    expect(evaluateAt(1.95).eligible).toBe(true);
+    expect(evaluateAt(1.8).eligible).toBe(true);
+    expect(evaluateAt(1.7).eligible).toBe(false);
+    expect(evaluateAt(1.96).eligible).toBe(false);
+  });
+
   it('resets dwell as soon as any parking requirement becomes false', () => {
     const parkingTarget = target();
     const invalidStates: readonly Partial<VehicleTelemetry>[] = [

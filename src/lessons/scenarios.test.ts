@@ -7,6 +7,7 @@ import { vi as messages } from '../messages';
 import { scenarios as authoredScenarios } from './scenarios';
 import { STRICTNESS } from './strictness';
 import { lessonGear } from './lesson-direction';
+import { updateParking } from './parking';
 import { CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkLayout } from '../world/maps/carpark';
 import { twoWayCrossings, twoWayLayout } from '../world/maps/twoWay';
 import {
@@ -273,6 +274,56 @@ describe('authored lesson scenarios', () => {
     expect(sidewalk.actor.path.every(([, z]) => z > 3.3)).toBe(true);
     for (const key of ['goal8', 'menuStageCaption8', 'menuArtLabel8'] as const) {
       expect(messages[key], key).not.toMatch(/ngược chiều|xe đi tới/);
+    }
+  });
+
+  it('every kerb lesson can be completed centred in its target, against its real kerb', () => {
+    const kerbLessons = Object.values(authoredScenarios).filter(({ target }) => target.curbId !== null);
+    expect(kerbLessons.map(({ stageId }) => stageId)).toEqual([4, 8, 9]);
+    for (const scenario of kerbLessons) {
+      const kerb = collidersForEnvironment(scenario.environmentId)
+        .find(({ id }) => id === scenario.target.curbId)!;
+      expect(kerb, `stage ${scenario.stageId} kerb`).toBeDefined();
+      for (const profile of Object.values(profiles)) {
+        const pose = poseAtRegion(scenario.target.region, profile);
+        const telemetry = {
+          simulationTimeS: 1, vehicleId: profile.id, pose, headingRad: scenario.target.region.headingRad,
+          signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0, steeringWheelRad: 0,
+          frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false,
+          indicator: 'off', brake: 1,
+        } as const;
+        expect(updateParking(telemetry, profile, scenario.target, kerb, 0, 0.1).eligible,
+          `stage ${scenario.stageId}/${profile.id}`).toBe(true);
+      }
+    }
+  });
+
+  it('pins the roadside kerb gap for lessons 4 and 9 (kerbs along z, gap across x)', () => {
+    for (const stageId of [4, 9] as const) {
+      const scenario = authoredScenarios[stageId];
+      const kerb = collidersForEnvironment('roadside').find(({ id }) => id === scenario.target.curbId)!;
+      const kerbFaceX = kerb.centerM[0] - kerb.halfExtentsM[0];
+      const [cx, , cz] = scenario.target.region.centerM;
+      for (const profile of Object.values(profiles)) {
+        for (let offset = -0.2; offset <= 0.2 + 1e-9; offset += 0.01) {
+          const x = cx + offset;
+          const pose = { positionM: [x, profile.centerOfMassHeightM, cz] as const, rotation: [0, 0, 0, 1] as const };
+          const telemetry = {
+            simulationTimeS: 1, vehicleId: profile.id, pose, headingRad: 0,
+            signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0, steeringWheelRad: 0,
+            frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false,
+            indicator: 'off', brake: 1,
+          } as const;
+          // Inside the target (mirrors within the inset) and body 0.15-0.30 m off the kerb face.
+          const mirrorHalf = profile.mirrorWidthM / 2;
+          const inTarget = Math.abs(offset) + mirrorHalf
+            <= scenario.target.region.halfWidthM - scenario.target.insetM + 1e-8;
+          const gapM = kerbFaceX - (x + profile.bodySizeM[0] / 2);
+          const expected = inTarget && gapM >= 0.15 - 1e-8 && gapM <= 0.30 + 1e-8;
+          expect(updateParking(telemetry, profile, scenario.target, kerb, 0, 0.1).eligible,
+            `stage ${stageId}/${profile.id} x=${x.toFixed(2)}`).toBe(expected);
+        }
+      }
     }
   });
 });

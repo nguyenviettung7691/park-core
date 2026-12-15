@@ -77,8 +77,15 @@ function bodyCurbGapM(
   if (curb.kind !== 'curb') return null;
   const cos = Math.cos(curb.yawRad);
   const sin = Math.sin(curb.yawRad);
-  const normal: readonly [number, number] = [cos, -sin];
-  const tangent: readonly [number, number] = [sin, cos];
+  // The curb's local x and z axes in world space; the gap is measured across its short plan axis
+  // (x for a curb running along z, as on the roadside; z for one running along x, as on two-way).
+  const localX: readonly [number, number] = [cos, -sin];
+  const localZ: readonly [number, number] = [sin, cos];
+  const alongZ = curb.halfExtentsM[0] <= curb.halfExtentsM[2];
+  const normal = alongZ ? localX : localZ;
+  const tangent = alongZ ? localZ : localX;
+  const halfAcrossM = alongZ ? curb.halfExtentsM[0] : curb.halfExtentsM[2];
+  const halfAlongM = alongZ ? curb.halfExtentsM[2] : curb.halfExtentsM[0];
   const project = (point: Vec3Data, axis: readonly [number, number]) =>
     point[0] * axis[0] + point[2] * axis[1];
   const targetSide = project(
@@ -89,10 +96,10 @@ function bodyCurbGapM(
     ],
     normal,
   );
-  if (Math.abs(targetSide) <= curb.halfExtentsM[0]) return null;
+  if (Math.abs(targetSide) <= halfAcrossM) return null;
   const side = Math.sign(targetSide);
   const curbCenterNormal = project(curb.centerM, normal);
-  const innerEdge = curbCenterNormal + side * curb.halfExtentsM[0];
+  const innerEdge = curbCenterNormal + side * halfAcrossM;
   const bodyCorners = bodyFootprint(pose, profile);
   const normalProjections = bodyCorners.map((corner) => project(corner, normal));
   const bodyEdge = side > 0
@@ -100,8 +107,8 @@ function bodyCurbGapM(
     : Math.max(...normalProjections);
   const bodyTangentProjections = bodyCorners.map((corner) => project(corner, tangent));
   const curbCenterTangent = project(curb.centerM, tangent);
-  const curbMinTangent = curbCenterTangent - curb.halfExtentsM[2];
-  const curbMaxTangent = curbCenterTangent + curb.halfExtentsM[2];
+  const curbMinTangent = curbCenterTangent - halfAlongM;
+  const curbMaxTangent = curbCenterTangent + halfAlongM;
   if (Math.max(...bodyTangentProjections) < curbMinTangent
     || Math.min(...bodyTangentProjections) > curbMaxTangent) {
     return null;

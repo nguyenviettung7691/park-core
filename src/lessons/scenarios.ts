@@ -417,10 +417,10 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     // car's centre of mass on the target's, and centred at x = -3.4 the front swings into car 2's
     // tail on the way in (the sedan clears it ending at x = -3.93..-4.42). So the target is 5.4 m
     // long, its rear end flush with car 1's nose (x = -6.9). It is 2.6 m wide, as on lesson 5, and
-    // reaches 0.17 m past the kerb face: a mirror-wide car a few degrees off square (the hard tier
-    // allows 5) needs that room, as a learner's or the browser driver's end pose does (the driver
-    // ends this S-curve ~3 degrees off and ~0.07 m short of the target line; 2.4 m, 2.3 m inside
-    // the insets, cannot hold the car at 5 degrees: 2 x (1.02 + 2.115 sin 5 deg) = 2.41 m).
+    // reaches 0.17 m past the kerb face, so an end pose a few degrees off square fits within the
+    // hard tier's 5 degrees: the gap's 2.4 m (2.3 m inside the insets) holds a mirror-wide car
+    // 3 degrees off only within +/-0.02 m of the centre line, and not at all at 5 degrees
+    // (2 x (1.02 + 2.115 sin 5 deg) = 2.41 m). The browser driver ends this S-curve ~3 degrees off.
     // Centred at z = 1.87 the body stands 0.23 m off the kerb, inside lesson 4's 0.15-0.30 m curb
     // gap (z = 1.78 gives 0.32 m); above z = 1.89 the mirror-wide tail would touch the kerb on the
     // swing in (it reaches 0.08 m past its end line).
