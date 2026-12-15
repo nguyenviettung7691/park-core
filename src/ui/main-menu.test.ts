@@ -2,6 +2,7 @@
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen, type InputSetup } from './screens';
+import { roadmapColumns } from './main-menu';
 import type { ScreenContext } from '../runtime-types';
 import { menuProgress, vi as messages } from '../messages';
 import { STAGE_IDS } from '../lessons/stage-ids';
@@ -83,7 +84,7 @@ it('cards preview every stage and mark locked ones', () => {
   const cards = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
   expect(cards.map((card) => Number(card.dataset.stageId))).toEqual([...STAGE_IDS]);
   expect(cards.map((card) => card.querySelector('.stage-card-code')?.textContent))
-    .toEqual(['01', '02', '04', '06', '09'].map((code) => `${messages.menuStagePrefix} ${code}`));
+    .toEqual(['01', '02', '03', '04', '05', '06', '09'].map((code) => `${messages.menuStagePrefix} ${code}`));
   expect(cards.every((card) => !card.disabled)).toBe(true);
   for (const card of cards.slice(1)) {
     expect(card.dataset.locked).toBe('true');
@@ -92,7 +93,7 @@ it('cards preview every stage and mark locked ones', () => {
   expect(cards[0]!.dataset.locked).toBeUndefined();
   expect(cards[0]!.getAttribute('aria-pressed')).toBe('true');
   expect(cards[0]!.textContent).toContain(messages.menuSelectedTag);
-  cards[3]!.click();
+  cards[5]!.click();
   expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 6 });
 });
 
@@ -102,7 +103,7 @@ it('progress counts completed stages', () => {
       version: 2, completedStages: [1, 2], lastVehicle: 'sedan', lastFreeDriveMap: 'garage',
       lastTimeOfDay: 'noon', lastWeather: 'clear', lastWorldElements: DEFAULT_WORLD_ELEMENTS,
     },
-    unlockedStageIds: [1, 2, 4],
+    unlockedStageIds: [1, 2, 3],
   });
   expect(element.textContent).toContain(menuProgress(2));
   expect(menuProgress(2)).toBe(`Tiến độ: 2 / ${STAGE_IDS.length} hoàn thành`);
@@ -256,4 +257,14 @@ it('obstacle switch is disabled with a note on maps without props, and keeps its
   expect(open.disabled).toBe(false);
   expect(open.hasAttribute('aria-describedby')).toBe(false);
   expect(alley.textContent).not.toContain('Bản đồ này không có vật cản');
+});
+
+it.each([[5, 5], [6, 3], [7, 4], [9, 5], [10, 5]])('lays %i roadmap cards out in balanced rows of %i', (count, columns) => {
+  expect(roadmapColumns(count)).toBe(columns);
+});
+
+it('the roadmap carries its wide-screen column count', () => {
+  const { element } = mount();
+  const list = element.querySelector<HTMLElement>('.stage-list')!;
+  expect(list.style.getPropertyValue('--stage-columns')).toBe(String(roadmapColumns(STAGE_IDS.length)));
 });

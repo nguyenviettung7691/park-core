@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enterLessonMenu } from '../ui-journey';
 import type { StageId, VehicleId } from '../../src/contracts';
+import { lessonGear } from '../../src/lessons/lesson-direction';
+import { scenarios } from '../../src/lessons/scenarios';
 import { STAGE_IDS, nextStageId } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
 import {
@@ -49,7 +51,7 @@ async function completeStage(
   expect(result.summary).toMatchObject({ stageId, vehicleId, outcome: 'success', failureReason: null });
   // The driver looks before every reverse, so each recorded reverse check is complete.
   const reverses = result.summary.observations.filter((record) => record.moment === 'reverse');
-  if (stageId > 1) expect(reverses.length).toBeGreaterThan(0);
+  if (lessonGear(scenarios[stageId]) === 'R') expect(reverses.length).toBeGreaterThan(0);
   for (const record of reverses) expect(record, JSON.stringify(record)).toMatchObject({ missed: [] });
 
   await expect(page.getByRole('heading', { name: vi.successTitle, exact: true })).toBeVisible({ timeout: 15000 });
@@ -140,10 +142,10 @@ test('stage 6 reverse without observation fails', async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  // Stage 6 is the first lesson where a missed reverse check fails. Stages 1, 2 and 4 are
-  // already completed, so it is open without driving them first.
+  // A missed reverse check fails from stage 5 (the first medium lesson) on. Stages 1 to 5 are
+  // already completed, so stage 6 is open without driving them first.
   await page.addInitScript(() => localStorage.setItem('park-core.progress.v1',
-    JSON.stringify({ version: 2, completedStages: [1, 2, 4], lastVehicle: 'sedan' })));
+    JSON.stringify({ version: 2, completedStages: [1, 2, 3, 4, 5], lastVehicle: 'sedan' })));
   await installObservationAndPad(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

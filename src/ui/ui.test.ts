@@ -85,15 +85,16 @@ it('renders a decorative parking mark beside the accessible menu heading', () =>
   expect(mark?.parentElement?.contains(heading)).toBe(true);
 });
 
-it('renders five stages, marks locked stages and starts Stage 1 with the selected vehicle', () => {
+it('renders seven stages, marks locked stages and starts Stage 1 with the selected vehicle', () => {
   const element = root();
   const action = vi.fn();
   const unmount = mountScreen(element, { kind: 'menu' }, context, action);
   expect(element.querySelector('label[for="vehicle"]')).not.toBeNull();
   const stages = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
-  expect(stages).toHaveLength(5);
-  expect(stages.map((stage) => stage.disabled)).toEqual([false, false, false, false, false]);
-  expect(stages.map((stage) => stage.dataset.locked)).toEqual([undefined, 'true', 'true', 'true', 'true']);
+  expect(stages).toHaveLength(7);
+  expect(stages.map((stage) => stage.disabled)).toEqual(Array(7).fill(false));
+  expect(stages.map((stage) => stage.dataset.locked))
+    .toEqual([undefined, 'true', 'true', 'true', 'true', 'true', 'true']);
   expect(stages.slice(1).every((stage) => stage.textContent?.includes('Đã khóa'))).toBe(true);
   const select = element.querySelector<HTMLSelectElement>('#vehicle');
   expect(select).toBeInstanceOf(HTMLSelectElement);
@@ -2715,6 +2716,8 @@ it('suggests setting up look buttons for a calibration that has none', () => {
   const unmount = mountScreen(element, view.state, settings, vi.fn(), view, setup);
   const notice = element.querySelector('#look-buttons-notice');
   expect(notice?.textContent).toBe(messages.lookButtonsNotice);
+  // Lesson 5 is the first medium lesson: from there a missed reverse check fails.
+  expect(messages.lookButtonsNotice).toContain('Từ giai đoạn 5');
   expect(notice?.getAttribute('role')).toBe('status');
   expect(notice?.classList.contains('popup-callout')).toBe(true);
   expect(notice?.classList.contains('popup-callout--warn')).toBe(true);

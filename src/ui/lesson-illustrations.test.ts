@@ -5,7 +5,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
-const stages = [1, 2, 4, 6, 9] as const satisfies readonly StageId[];
+const stages = [1, 2, 3, 4, 5, 6, 9] as const satisfies readonly StageId[];
 const part = (svg: SVGSVGElement, name: string) => [...svg.querySelectorAll(`[data-part="${name}"]`)];
 const isStraight = (path: Element) => !/[AaCcQqSsTt]/.test(path.getAttribute('d') ?? '');
 
@@ -64,4 +64,45 @@ it('ids do not collide', () => {
 it('stage 9 starts straight with only a sideways offset', () => {
   const player = part(createLessonIllustration(9, 'sedan'), 'player')[0]!;
   expect(player.getAttribute('transform')).toMatch(/rotate\(0\)/);
+});
+
+it('stage 3 pulls forward into a lay-by on the right with the indicator on', () => {
+  const svg = createLessonIllustration(3, 'sedan');
+  expect(part(svg, 'lay-by')).toHaveLength(1);
+  expect(part(svg, 'lay-by')[0]!.getAttribute('data-side')).toBe('right');
+  expect(part(svg, 'path-forward')).toHaveLength(1);
+  expect(part(svg, 'path-reverse')).toHaveLength(0);
+  expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
+});
+
+it('stage 5 reverses into an alley bay on the right, behind which a car is parked', () => {
+  const svg = createLessonIllustration(5, 'sedan');
+  expect(part(svg, 'bay')).toHaveLength(1);
+  expect(part(svg, 'bay')[0]!.getAttribute('data-side')).toBe('right');
+  expect(part(svg, 'neighbour')).toHaveLength(1);
+  expect(part(svg, 'path-reverse')).toHaveLength(1);
+  expect(part(svg, 'path-reverse').every(isStraight)).toBe(false);
+  expect(part(svg, 'path-forward')).toHaveLength(0);
+  expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'R')).toBe(true);
+});
+
+const num = (node: Element, name: string) => Number(node.getAttribute(name));
+const translateX = (node: Element) => Number(/translate\(([-\d.]+)/.exec(node.getAttribute('transform') ?? '')![1]);
+
+it('stage 3 orders the verge trees as the park does: n3 behind the spawn, n4 past the footpath', () => {
+  const svg = createLessonIllustration(3, 'sedan');
+  const player = part(svg, 'player')[0]!;
+  const rear = translateX(player) - num(player, 'data-length') / 2;
+  const [behind, ahead] = part(svg, 'tree').sort((a, b) => num(a, 'cx') - num(b, 'cx'));
+  const footpath = part(svg, 'footpath')[0]!;
+  expect(num(behind!, 'cx') + num(behind!, 'r')).toBeLessThanOrEqual(rear);
+  expect(num(ahead!, 'cx') - num(ahead!, 'r')).toBeGreaterThanOrEqual(num(footpath, 'x') + num(footpath, 'width'));
+});
+
+it('stage 5 draws house c4 at lane C\'s mouth to scale (22 px per metre from the bay start)', () => {
+  const svg = createLessonIllustration(5, 'sedan');
+  const bay = part(svg, 'bay')[0]!;
+  const c4 = part(svg, 'house-c4')[0]!;
+  // Bay starts at x = 0; c4's front is at x = 14.8.
+  expect(num(c4, 'x')).toBeCloseTo(num(bay, 'x') + 14.8 * 22, -0.5);
 });

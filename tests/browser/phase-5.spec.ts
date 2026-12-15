@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { enterLessonMenu } from '../ui-journey';
+import { STAGE_IDS } from '../../src/lessons/stage-ids';
 
 test('all vehicle and environment assets load and render through WebGL', async ({ page }) => {
   test.setTimeout(60000);
@@ -46,9 +47,9 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   await enterLessonMenu(page);
 
   const stageButtons = page.locator('[data-stage-id]');
-  await expect(stageButtons).toHaveCount(5);
+  await expect(stageButtons).toHaveCount(STAGE_IDS.length);
   await expect(page.locator('[data-stage-id="1"]')).toBeEnabled();
-  for (const id of [2, 4, 6, 9]) {
+  for (const id of STAGE_IDS.slice(1)) {
     await expect(page.locator(`[data-stage-id="${id}"]`)).toBeEnabled();
     await expect(page.locator(`[data-stage-id="${id}"]`)).toHaveAttribute('data-locked', 'true');
     await expect(page.locator(`[data-stage-id="${id}"]`)).toContainText('Đã khóa');

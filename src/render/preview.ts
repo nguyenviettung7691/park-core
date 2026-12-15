@@ -339,7 +339,11 @@ export function createPreview(
     cleanups.push(() => propsScene.dispose());
     actorsScene.update(previousPoses, currentPoses, 0, simulationTime);
     const genericMarkings = prototype.sceneAssets.environment.getObjectByName('ParkingMarkings');
-    if (genericMarkings) genericMarkings.visible = mode.kind === 'sandbox';
+    // Garage and roadside lessons lay out their own bays over the generic ones; layout maps
+    // (park lay-bys, alley spots) keep their markings, which the lessons drive into.
+    if (genericMarkings) {
+      genericMarkings.visible = mode.kind === 'sandbox' || mapLayouts[prototype.environmentId] !== undefined;
+    }
     let lessonRuntime: LessonRuntime | null = mode.kind === 'lesson'
       ? {
         stageId: mode.scenario.stageId,

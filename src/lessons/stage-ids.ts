@@ -1,7 +1,7 @@
 import type { StageId } from '../contracts';
 
 /** Every lesson, in path order. The one list the menu, progress and history read. */
-export const STAGE_IDS: readonly StageId[] = Object.freeze([1, 2, 4, 6, 9] as const);
+export const STAGE_IDS: readonly StageId[] = Object.freeze([1, 2, 3, 4, 5, 6, 9] as const);
 
 /** The final lesson on the path. */
 export const LAST_STAGE_ID: StageId = STAGE_IDS[STAGE_IDS.length - 1]!;

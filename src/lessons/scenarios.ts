@@ -182,6 +182,44 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       wheelStop('stage2-wheel-stop', 0, -8.60),
     ],
   }),
+  // Park road along x, traffic on the right: the learner heads +X in the lane at z = 1.25 and pulls
+  // forward into the north gravel lay-by (x = -10..4, z = 2.5..8.5). One forward S-curve of radius
+  // 5 m covers the 2.75 m sideways step in 6.89 m, so the bay centre is 6.9 m ahead of the spawn.
+  3: scenario({
+    stageId: 3,
+    environmentId: 'park',
+    titleKey: 'stage3',
+    spawnByVehicle: spawns(-10.5, 1.25, -Math.PI / 2),
+    // The road (both lanes) and the lay-by, short of the verge trees at x = -14.5 and x = 9 and
+    // of the footpath at x = 6.
+    drivingBounds: region(-4.5, 3, 5.5, 9.5, -Math.PI / 2),
+    regions: {
+      setup: region(-10.5, 1.25, 1.5, 3, -Math.PI / 2),
+      target: region(-3.6, 4, 1.3, 3, -Math.PI / 2),
+    },
+    target: target(-3.6, 4, 2.6, 6, -Math.PI / 2),
+    steps: [
+      step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
+        [{ kind: 'indicator', value: 'right' }], 'target'),
+      step('select-drive', 'stepTitleSelectDrive', 'lessonApproachForward', 'target',
+        [{ kind: 'gear', gear: 'D' }, { kind: 'parking-brake', applied: false }], 'target'),
+      step('enter-and-secure', 'stepTitleEnterAndSecure', 'lessonPullIntoLayBy', 'target', [
+        { kind: 'region', regionId: 'target' },
+        { kind: 'gear', gear: 'P' },
+        { kind: 'parking-brake', applied: true },
+      ]),
+    ],
+    guidance: 'full',
+    conditions: { timeOfDay: 'daybreak', weather: 'cloudy' },
+    strictness: 'easy',
+    actors: [{
+      // Comes up the north verge behind the learner's right (in the mirror and over the shoulder
+      // as the indicator goes on), then turns off into the park short of the lay-by.
+      actor: pedestrian('ped-lesson3-verge', [[-15, 3.1], [-12, 3.1], [-12, 9.2]], turnBackDetour),
+      trigger: 'indicator-right', delayS: 0, checkMoment: 'signal-right', side: 'right',
+    }],
+    obstacles: [],
+  }),
   4: scenario({
     stageId: 4,
     environmentId: 'roadside',
@@ -223,6 +261,54 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
       box('stage3-parked-rear', [2.9, 0.8, -10], [0.9, 0.8, 2.3]),
       box('stage3-parked-front', [2.9, 0.8, 10], [0.9, 0.8, 2.3]),
     ],
+  }),
+  // Alley cross lane (z = -3.6..-0.4 between house fronts), heading +X with the parallel bay on the
+  // right (z = -0.4..2.2): the map's parked car (x = 0.3..4.9) is behind the space and house n7
+  // (x = 13.6) ends it. One reverse S-curve of radius 5 m covers the 2.45 m sideways step in
+  // 6.56 m. Starting on the bay side of the lane keeps the swinging front clear of house c4 at the
+  // mouth of lane C (x = 14.8, z = -3.6) and the mirror clear of n7's front: ~0.13 m each.
+  5: scenario({
+    stageId: 5,
+    environmentId: 'alley',
+    titleKey: 'stage5',
+    spawnByVehicle: spawns(15.16, -1.55, -Math.PI / 2),
+    // The cross lane and the bay from x = 0 to the end wall (x = 19.2).
+    drivingBounds: region(9.6, -0.7, 2.9, 9.6, -Math.PI / 2),
+    regions: {
+      setup: region(15.16, -1.55, 1.2, 2, -Math.PI / 2),
+      target: region(8.6, 0.9, 1.3, 2.8, -Math.PI / 2),
+    },
+    // The bay's full depth (z = -0.4..2.2), so a mirror-wide car a few degrees off square fits.
+    target: target(8.6, 0.9, 2.6, 5.6, -Math.PI / 2),
+    steps: [
+      step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
+        [{ kind: 'indicator', value: 'right' }], 'target'),
+      step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallel', 'setup', [
+        { kind: 'region', regionId: 'setup' },
+        { kind: 'stopped', dwellS: 0.5 },
+        { kind: 'acknowledgement' },
+      ], 'target'),
+      step('reverse-into-space', 'stepTitleSelectReverse', 'lessonReverseParallel', 'target', [
+        { kind: 'gear', gear: 'R' },
+        { kind: 'parking-brake', applied: false },
+      ], 'target'),
+      step('align-and-secure', 'stepTitleAlignAndSecure', 'lessonAlignInBay', 'target', [
+        { kind: 'region', regionId: 'target' },
+        { kind: 'gear', gear: 'P' },
+        { kind: 'parking-brake', applied: true },
+      ]),
+    ],
+    guidance: 'reduced',
+    conditions: { timeOfDay: 'sunset', weather: 'fog' },
+    strictness: 'medium',
+    actors: [{
+      // Steps out of lane C just behind the learner as reverse goes in, then walks off west along
+      // the south side of the cross lane, through the path the car is about to take.
+      actor: pedestrian('ped-lesson5-lane', [[11.6, -5.5], [11.6, -2.9], [-0.6, -2.9]],
+        turnBackDetour),
+      trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
+    }],
+    obstacles: [],
   }),
   6: scenario({
     stageId: 6,

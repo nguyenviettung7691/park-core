@@ -2463,8 +2463,9 @@ svg {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
+  /* --stage-columns balances the rows (main-menu.ts roadmapColumns): 7 cards → 4 + 3. */
   .stage-list {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--stage-columns, 5), minmax(0, 1fr));
   }
 }
 
