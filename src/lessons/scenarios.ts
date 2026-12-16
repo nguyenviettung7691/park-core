@@ -364,8 +364,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     // Aisle B from 0.4 m behind the spawn's rear bumper north past the bay, and row e's bays east of
     // it (to x = 17.6, short of the east parapet); all on L0, well east of the ramp strip. The south
     // edge (z = 18.9) stops short of the passing car's line (z = 20, its box from z = 18.94), which
-    // cannot move further south past the barrier housing (from z = 21.15).
-    drivingBounds: region(12.55, 5.8, 5.05, 13.1),
+    // cannot move further south past the barrier housing (from z = 21.15). The west edge (x = 7.2)
+    // runs 0.3 m into row ie's painted bays (empty on L0) so the spawn's mirror (x = 7.78) has
+    // 0.58 m to drift; it clips the aisle-corner pillar i-se (x = 7.1..7.5, z = 17.05..17.45), but
+    // touching that is a collision failure, which is checked before the bounds.
+    drivingBounds: region(12.4, 5.8, 5.2, 13.1),
     regions: {
       setup: region(8.8, 16, 1.5, 2.5),
       target: region(LESSON7_BAY.centerM[0], LESSON7_BAY.centerM[2], 1.25, 2.6, LESSON7_BAY.headingRad),
@@ -407,9 +410,10 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     environmentId: 'two-way',
     titleKey: 'stage8',
     spawnByVehicle: spawns(2.2, -0.45, -Math.PI / 2),
-    // Both lanes from car 1's nose to just past car 2's, out to the target's kerb-side edge
-    // (z = 3.17): the mirror-wide tail swings to z = 2.97 on the way in.
-    drivingBounds: region(-0.95, 0.085, 3.085, 5.95, -Math.PI / 2),
+    // Both lanes from car 1's nose (x = -6.9) to x = 9.5, 2.2 m short of car 3's tail, so the
+    // learner can pull ~5 m forward to choose a starting position; out to the target's kerb-side
+    // edge (z = 3.17): the mirror-wide tail swings to z = 2.97 on the way in.
+    drivingBounds: region(1.3, 0.085, 3.085, 8.2, -Math.PI / 2),
     regions: {
       setup: region(2.2, -0.45, 1.5, 2, -Math.PI / 2),
       target: region(-4.2, 1.87, 1.3, 2.7, -Math.PI / 2),

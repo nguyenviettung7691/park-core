@@ -226,6 +226,31 @@ describe('authored lesson scenarios', () => {
     }
   });
 
+  it('lesson 7 leaves at least 0.5 m of driving bounds either side of the car at the spawn', () => {
+    const scenario = authoredScenarios[7];
+    const { centerM, halfWidthM, headingRad } = scenario.drivingBounds;
+    expect(headingRad).toBe(0);
+    for (const profile of Object.values(profiles)) {
+      const xs = footprint(poseFromSpawn(scenario.spawnByVehicle[profile.id]), profile).map(([x]) => x);
+      expect(Math.min(...xs) - (centerM[0] - halfWidthM), `${profile.id} west`).toBeGreaterThanOrEqual(0.5);
+      expect(centerM[0] + halfWidthM - Math.max(...xs), `${profile.id} east`).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+
+  it('lesson 8 leaves at least 4 m of driving bounds ahead of the spawn, short of parked car 3', () => {
+    const scenario = authoredScenarios[8];
+    const { centerM, halfLengthM, headingRad } = scenario.drivingBounds;
+    expect(headingRad).toBeCloseTo(-Math.PI / 2, 9);
+    const boundsFrontX = centerM[0] + halfLengthM;
+    const cars = twoWayLayout.props.filter(({ kind }) => kind === 'parked-car')
+      .sort((a, b) => a.x - b.x);
+    expect(boundsFrontX).toBeLessThan(cars[2]!.x - 2.3);
+    for (const profile of Object.values(profiles)) {
+      const xs = footprint(poseFromSpawn(scenario.spawnByVehicle[profile.id]), profile).map(([x]) => x);
+      expect(boundsFrontX - Math.max(...xs), profile.id).toBeGreaterThanOrEqual(4);
+    }
+  });
+
   it('lesson 8 reverses into the first north-kerb gap of the two-way street, 0.23 m off the kerb', () => {
     const scenario = authoredScenarios[8];
     expect(lessonGear(scenario)).toBe('R');
