@@ -219,7 +219,8 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
       // Two-way street along the long axis, not to scale, heading right: dashed centre line, the
       // north kerb on the right (below) with cars parked against it and the gap between them. The
       // learner waits beside the car ahead of the gap, signalling right; one pedestrian walks the
-      // kerb-side sidewalk behind it, another crosses the street further back.
+      // kerb-side sidewalk behind it, another crosses the street further back, stepping out past
+      // the rear parked car from the kerb side and walking up, away from the kerb.
       return `<rect x="0" y="0" width="480" height="50" fill="url(#ls-hatch)" opacity=".5"/>
         <path d="M0 52H480" stroke="#94a3b8" stroke-opacity=".6" stroke-width="4"/>
         <rect x="0" y="252" width="480" height="68" fill="url(#ls-hatch)" opacity=".7"/>
@@ -232,8 +233,8 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${car({ cx: 344, cy: 168, size, angle: 90, player: true, cuv, reversing: true, indicatorRight: true })}
         <g data-part="pedestrian"><circle cx="150" cy="286" r="7" fill="#fbbf24" fill-opacity=".85"/>
           <path d="M164 286H192 M188 281l6 5-6 5" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/></g>
-        <g data-part="pedestrian"><circle cx="24" cy="90" r="7" fill="#fbbf24" fill-opacity=".85"/>
-          <path d="M24 104V132 M19 128l5 6 5-6" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/></g>
+        <g data-part="pedestrian"><circle cx="24" cy="180" r="7" fill="#fbbf24" fill-opacity=".85"/>
+          <path d="M24 166V138 M19 143l5-6 5 6" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/></g>
         ${gear(250, 112, 'R')}`;
     case 9:
       return `<g transform="translate(-70 0)">${ROADSIDE}

@@ -147,3 +147,20 @@ it('stage 8 reverses into a gap between parked cars on a two-way street, pedestr
   expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
   expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'R')).toBe(true);
 });
+
+it('stage 8 draws the crossing pedestrian on the kerb-side half, walking away from the kerb', () => {
+  const svg = createLessonIllustration(8, 'sedan');
+  // The north kerb is drawn below the dashed centre line; the mid-block crossing walks from the
+  // kerb-side pavement (world z = +5.2) across to the far side (z = -5.2), i.e. up the drawing.
+  const centreY = Number(/M0 (\d+)H/.exec(part(svg, 'centre-line')[0]!.getAttribute('d')!)![1]);
+  const kerbY = Number(/M0 (\d+)H/.exec(part(svg, 'curb')[0]!.getAttribute('d')!)![1]);
+  expect(kerbY).toBeGreaterThan(centreY);
+  const crossing = part(svg, 'pedestrian').find((node) =>
+    /^M\d+ \d+V\d+/.test(node.querySelector('path')!.getAttribute('d')!))!;
+  expect(crossing).toBeDefined();
+  const cy = Number(crossing.querySelector('circle')!.getAttribute('cy'));
+  expect(cy).toBeGreaterThan(centreY);
+  expect(cy).toBeLessThan(kerbY);
+  const [, fromY, toY] = /^M\d+ (\d+)V(\d+)/.exec(crossing.querySelector('path')!.getAttribute('d')!)!;
+  expect(Number(toY)).toBeLessThan(Number(fromY));
+});
