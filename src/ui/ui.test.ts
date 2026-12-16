@@ -560,6 +560,20 @@ it('lights the headlight and wiper lamps and shows the weather hint', () => {
   hud.dispose();
 });
 
+it('keeps the weather hint out of the telemetry panel so showing it moves nothing', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const hint = element.querySelector<HTMLElement>('#weather-hint')!;
+  expect(hint.hidden).toBe(true);
+  expect(hint.getAttribute('role')).toBe('status');
+  expect(element.querySelector('#telemetry')!.contains(hint)).toBe(false);
+  expect(hint.parentElement!.firstElementChild).toBe(hint);
+  hud.updateWeatherHint('headlightsHint');
+  expect(hint.hidden).toBe(false);
+  expect(element.querySelector('#telemetry')!.textContent).toBe('');
+  hud.dispose();
+});
+
 it('words the weather hint for the input source in use', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
@@ -663,7 +677,7 @@ describe('batch 06 HUD corners', () => {
     const corner = (id: string) => element.querySelector(`#${id}`)!.parentElement!;
     for (const [id, name] of [
       ['lesson-strip', 'tl'], ['observation-checklist', 'tl'],
-      ['proximity', 'bl'], ['telemetry', 'bl'],
+      ['weather-hint', 'bl'], ['proximity', 'bl'], ['telemetry', 'bl'],
       ['overhead-frame', 'br'],
     ] as const) {
       expect(corner(id).classList.contains(`hud-corner--${name}`), id).toBe(true);
@@ -671,7 +685,7 @@ describe('batch 06 HUD corners', () => {
     }
     // The sensors card stacks above the control panel.
     expect([...element.querySelector('.hud-corner--bl')!.children].map((child) => child.id))
-      .toEqual(['proximity', 'telemetry']);
+      .toEqual(['weather-hint', 'proximity', 'telemetry']);
     expect(corner('status-message')).toBe(hudNode);
     expect(corner('sensor-announcement')).toBe(hudNode);
     expect(corner('session-controls')).toBe(element);

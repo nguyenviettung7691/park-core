@@ -22,10 +22,16 @@ test('night heavy rain on the roadside: L and K light the HUD headlight and wipe
   const wipers = page.locator('[data-lamp="wipers"]');
   await expect(headlights).toHaveAttribute('data-on', 'false');
   await expect(wipers).toHaveAttribute('data-on', 'false');
+  // The hint sits above the stack: showing or hiding it must not move the telemetry panel.
+  const hint = page.locator('#weather-hint');
+  await expect(hint).toBeVisible();
+  const telemetryWithHint = await page.locator('#telemetry').boundingBox();
   await page.keyboard.press('l');
   await page.keyboard.press('k');
   await expect(headlights).toHaveAttribute('data-on', 'true');
   await expect(wipers).toHaveAttribute('data-on', 'true');
+  await expect(hint).toBeHidden();
+  expect(await page.locator('#telemetry').boundingBox()).toEqual(telemetryWithHint);
 
   // The choice is remembered for the next visit.
   await page.reload();

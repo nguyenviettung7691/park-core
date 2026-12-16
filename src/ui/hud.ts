@@ -109,7 +109,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   };
   for (const [id, parent] of [
     ['lesson-strip', corners.tl], ['observation-checklist', corners.tl],
-    ['proximity', corners.bl], ['telemetry', corners.bl],
+    ['weather-hint', corners.bl], ['proximity', corners.bl], ['telemetry', corners.bl],
     ['overhead-frame', corners.br],
     ['status-message', hud],
   ] as const) {
@@ -155,8 +155,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     return cell;
   });
   telemetryMain.append(telemetryFields.get('speed')!, lamps, gearRack, telemetryFields.get('gear')!);
-  const weatherHintNode = el('p', 'hud-hint weather-hint', telemetryNode);
-  weatherHintNode.hidden = true;
+  // Its own slot above the sensors card: the corner is bottom-anchored, so showing the hint
+  // grows the stack upwards and leaves every panel below it where it was.
+  const weatherHintNode = nodes.get('weather-hint')!;
+  weatherHintNode.className = 'hud-panel hud-hint weather-hint';
   weatherHintNode.setAttribute('role', 'status');
   // Hints name the control for the input source in use. The gamepad wording names L3 only when
   // the active calibration really makes L3 the headlights (tap) or the hold-for-wipers button;
