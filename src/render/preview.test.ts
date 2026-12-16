@@ -394,15 +394,20 @@ describe('preview lifecycle', () => {
     obstacle.position.set(0, 0.45, 1.335);
     f.world.addBody(obstacle);
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
-    p.updateSettings({ ...settings, sensors: false });
     p.unlockAudio();
     await vi.waitFor(() => expect(contexts[0]?.state).toBe('running'));
     f.frame(100);
     expect(f.events.onSensors.mock.calls.at(-1)?.[0].readings
       .some((reading: SensorReading) => reading.band === 'red')).toBe(true);
+    expect(contexts[0]!.gain.value).toBeGreaterThan(0);
+    // Turning sensors off mid-warning must stop a tone already sounding, not freeze it on.
+    p.updateSettings({ ...settings, sensors: false });
+    f.frame(200);
+    expect(contexts[0]!.gain.value).toBe(0);
+    f.frame(300);
     expect(contexts[0]!.gain.value).toBe(0);
     p.updateSettings({ ...settings, sensors: true });
-    f.frame(300);
+    f.frame(400);
     expect(contexts[0]!.gain.value).toBeGreaterThan(0);
     p.dispose();
   });
