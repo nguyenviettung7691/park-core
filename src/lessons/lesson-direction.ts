@@ -54,6 +54,23 @@ export function lessonGear(scenario: ScenarioDefinition): 'D' | 'R' {
   return alongM < 0 ? 'R' : 'D';
 }
 
+/**
+ * The side a lesson's look checks default to before an indicator is on: the value of its first
+ * left/right indicator checkpoint. A lesson without one (lesson 9) goes by geometry: the side of the
+ * spawn's heading the target centre lies on. Null when the target is straight ahead or behind.
+ */
+export function lessonSide(scenario: ScenarioDefinition): 'left' | 'right' | null {
+  for (const step of scenario.steps) {
+    for (const checkpoint of step.required) {
+      if (checkpoint.kind === 'indicator' && checkpoint.value !== 'off') return checkpoint.value;
+    }
+  }
+  const spawn = scenario.spawnByVehicle.sedan;
+  const { lateralM } = frameOffset(headingFrame(spawn.yawRad), spawn.positionM, scenario.target.region.centerM);
+  if (Math.abs(lateralM) < 0.01) return null;
+  return lateralM > 0 ? 'right' : 'left';
+}
+
 /** A rear-axle centre and the car's yaw there. */
 export interface RearAxleSample {
   readonly rearM: Vec3Data;
