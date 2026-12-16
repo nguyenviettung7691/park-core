@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScenarioDefinition } from '../contracts';
+import type { Checkpoint, ScenarioDefinition } from '../contracts';
 import { scenarios } from './scenarios';
 import { STAGE_IDS } from './stage-ids';
 import { lessonGear, lessonSide, rearAxlePath } from './lesson-direction';
@@ -79,7 +79,7 @@ function withIndicator(scenario: ScenarioDefinition, value: 'left' | 'right' | n
     ...scenario,
     steps: scenario.steps.map((step) => ({
       ...step,
-      required: step.required.flatMap((checkpoint) => checkpoint.kind !== 'indicator' ? [checkpoint]
+      required: step.required.flatMap<Checkpoint>((checkpoint) => checkpoint.kind !== 'indicator' ? [checkpoint]
         : value === null ? [] : [{ ...checkpoint, value }]),
     })),
   };
