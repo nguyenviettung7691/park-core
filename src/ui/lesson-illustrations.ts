@@ -8,7 +8,9 @@ import { vi } from '../messages';
  * wheel stop; lesson 3 pulls forward into a lay-by off the park road (drawn
  * along the long axis); lessons 4 and 9 park against the right curb; lesson 5
  * reverses into the alley bay on the right, ahead of a parked car (also drawn
- * along the long axis). Ids use an `ls-`
+ * along the long axis); lesson 7 turns forward off the car park aisle into a 60-degree bay on
+ * the right while a car crosses behind; lesson 8 reverses into a gap on the right-hand kerb of a
+ * two-way street, with pedestrians behind. Ids use an `ls-`
  * prefix so they never collide with other illustrations in the document.
  */
 
@@ -87,6 +89,14 @@ function bay(x: number, y: number, w: number, h: number, target = false): string
     ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="url(#ls-bay-glow)" stroke="#c084fc"
         stroke-width="2.2" class="anim-bay"/>`
     : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="none" stroke="#3f3463" stroke-width="1.4"/>`;
+}
+
+/** A 2.5 x 5 m bay at 60 degrees off a northbound aisle (nose up and to the right), 22 px per metre. */
+function angledBay(cx: number, cy: number, target = false): string {
+  return `<rect data-part="angled-bay" data-side="right" data-target="${target}" x="-27.5" y="-55"
+    width="55" height="110" rx="${target ? 6 : 3}" transform="translate(${cx} ${cy}) rotate(60)"
+    ${target ? 'fill="url(#ls-bay-glow)" stroke="#c084fc" stroke-width="2.2" class="anim-bay"'
+      : 'fill="none" stroke="#3f3463" stroke-width="1.4"'}/>`;
 }
 
 const DEFS = `<defs>
@@ -190,6 +200,42 @@ function stageMarkup(stageId: StageId, vehicleId: VehicleId): string {
         ${path(`M256 ${236 - length / 2}V112`, 'reverse')}
         ${car({ cx: 256, cy: 250, size, angle: 180, player: true, cuv, reversing: true })}
         ${gear(302, 196, 'R')}`;
+    case 7:
+      // Car park ground deck, not to scale: aisle B runs up the middle (x = 163..260) with row e's
+      // 60-degree bays off its right edge; the learner waits on the aisle's left side, signalling
+      // right, as a car crosses behind along the south aisle.
+      return `<rect x="0" y="0" width="163" height="262" fill="url(#ls-hatch)" opacity=".35"/>
+        <path d="M163 0V262 M260 0V240" stroke="#94a3b8" stroke-opacity=".5" stroke-width="2"/>
+        <path d="M0 262H163 M0 316H480" stroke="#94a3b8" stroke-opacity=".35" stroke-width="2"/>
+        ${[16.5, 80, 143.5, 207].map((y) => angledBay(321.4, y, y === 80)).join('')}
+        <rect data-part="pillar" x="260" y="244" width="14" height="14" rx="2" fill="#3a3154" stroke="#6d5d99"/>
+        ${path(`M192 ${216 - length / 2}V150C192 122 254 118 288 99L312 85`, 'forward')}
+        ${car({ cx: 192, cy: 216, size, player: true, cuv, indicatorRight: true })}
+        ${car({ cx: 70, cy: 292, size: PARKED, angle: 90, part: 'passing-car' })}
+        <path d="M128 292H156" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
+        <path d="M152 287l6 5-6 5" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/>
+        ${gear(128, 160, 'D')}`;
+    case 8:
+      // Two-way street along the long axis, not to scale, heading right: dashed centre line, the
+      // north kerb on the right (below) with cars parked against it and the gap between them. The
+      // learner waits beside the car ahead of the gap, signalling right; one pedestrian walks the
+      // kerb-side sidewalk behind it, another crosses the street further back, stepping out past
+      // the rear parked car from the kerb side and walking up, away from the kerb.
+      return `<rect x="0" y="0" width="480" height="50" fill="url(#ls-hatch)" opacity=".5"/>
+        <path d="M0 52H480" stroke="#94a3b8" stroke-opacity=".6" stroke-width="4"/>
+        <rect x="0" y="252" width="480" height="68" fill="url(#ls-hatch)" opacity=".7"/>
+        <path data-part="curb" data-side="right" d="M0 248H480" stroke="#94a3b8" stroke-width="5"/>
+        <path data-part="centre-line" d="M0 150H480" stroke="#f8fafc" stroke-opacity=".25" stroke-width="2"
+          stroke-dasharray="18 14"/>
+        ${car({ cx: 58, cy: 220, size: PARKED, angle: 90 })}${car({ cx: 344, cy: 220, size: PARKED, angle: 90 })}
+        ${bay(110, 196, 120, 48, true)}
+        ${path(`M${344 - length / 2} 168C238 168 262 220 ${172 + length / 2} 220`, 'reverse')}
+        ${car({ cx: 344, cy: 168, size, angle: 90, player: true, cuv, reversing: true, indicatorRight: true })}
+        <g data-part="pedestrian"><circle cx="150" cy="286" r="7" fill="#fbbf24" fill-opacity=".85"/>
+          <path d="M164 286H192 M188 281l6 5-6 5" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/></g>
+        <g data-part="pedestrian"><circle cx="24" cy="180" r="7" fill="#fbbf24" fill-opacity=".85"/>
+          <path d="M24 166V138 M19 143l5-6 5 6" stroke="#fbbf24" stroke-opacity=".8" stroke-width="2"/></g>
+        ${gear(250, 112, 'R')}`;
     case 9:
       return `<g transform="translate(-70 0)">${ROADSIDE}
         ${car({ cx: 366, cy: 44, size: PARKED })}${car({ cx: 366, cy: 282, size: PARKED })}

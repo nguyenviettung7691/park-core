@@ -142,7 +142,7 @@ describe('completed attempt history', () => {
     const factory = new IDBFactory();
     await seedV2Records(factory, [
       { id: 'good', completedAt: '2026-11-04T10:00:00.000Z', summary: { ...summary, stageId: 3 } },
-      { id: 'odd', completedAt: '2026-11-04T11:00:00.000Z', summary: { ...summary, stageId: 7 } },
+      { id: 'odd', completedAt: '2026-11-04T11:00:00.000Z', summary: { ...summary, stageId: 10 } },
     ]);
 
     const listed = await createStore(factory, ['new']).list();
@@ -152,7 +152,7 @@ describe('completed attempt history', () => {
     const database = await openDatabase(factory, 3);
     const raw = await readRecords(database) as { id: string; summary: { stageId: number } }[];
     database.close();
-    expect(raw.find((r) => r.id === 'odd')?.summary.stageId).toBe(7);
+    expect(raw.find((r) => r.id === 'odd')?.summary.stageId).toBe(10);
   });
 
   it('loads a record without nearMisses as an empty list', async () => {
@@ -285,7 +285,7 @@ describe('completed attempt history', () => {
   });
 
   it.each([
-    ['unknown stage', { ...summary, stageId: 7 }],
+    ['unknown stage', { ...summary, stageId: 10 }],
     ['non-finite metric', { ...summary, peakSpeedMps: Number.NaN }],
     ['inconsistent success failure', { ...summary, failureReason: 'collision' }],
     ['unknown field', { ...summary, internal: true }],

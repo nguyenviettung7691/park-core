@@ -84,7 +84,7 @@ it('cards preview every stage and mark locked ones', () => {
   const cards = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
   expect(cards.map((card) => Number(card.dataset.stageId))).toEqual([...STAGE_IDS]);
   expect(cards.map((card) => card.querySelector('.stage-card-code')?.textContent))
-    .toEqual(['01', '02', '03', '04', '05', '06', '09'].map((code) => `${messages.menuStagePrefix} ${code}`));
+    .toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09'].map((code) => `${messages.menuStagePrefix} ${code}`));
   expect(cards.every((card) => !card.disabled)).toBe(true);
   for (const card of cards.slice(1)) {
     expect(card.dataset.locked).toBe('true');
@@ -259,7 +259,7 @@ it('obstacle switch is disabled with a note on maps without props, and keeps its
   expect(alley.textContent).not.toContain('Bản đồ này không có vật cản');
 });
 
-it.each([[5, 5], [6, 3], [7, 4], [9, 5], [10, 5]])('lays %i roadmap cards out in balanced rows of %i', (count, columns) => {
+it.each([[5, 5], [6, 3], [7, 4], [8, 4], [9, 5], [10, 5]])('lays %i roadmap cards out in balanced rows of %i', (count, columns) => {
   expect(roadmapColumns(count)).toBe(columns);
 });
 

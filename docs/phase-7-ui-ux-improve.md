@@ -170,10 +170,10 @@ confirmed reset and use session memory meanwhile.
 ### Lesson selection and free drive
 
 - Lead with a recommended next unlocked lesson and its visual parking goal.
-  Keep all five lessons accessible in a compact curriculum list with explicit
+  Keep all lessons (now nine, shown as a roadmap) accessible in a compact curriculum list with explicit
   selected, completed, and locked labels.
-- Recommend the first incomplete unlocked stage, or replay Stage 5 once all
-  are complete. An explicit learner selection takes precedence.
+- Recommend the first incomplete unlocked stage, or replay the last lesson
+  (lesson 9) once all are complete. An explicit learner selection takes precedence.
 - Put vehicle and input setup in a clearly labeled secondary area, not ahead
   of the learning task. Show the current setup near the primary start action.
 - Keep free drive separate and clearly labeled as practice without lesson
@@ -260,8 +260,8 @@ confirmed reset and use session memory meanwhile.
 - Keep all existing recorded measurements accessible in expandable details.
   Never invent improvement comparisons or infer actual observation from
   acknowledged steps or camera usage.
-- At Stage 5 completion, clearly return to the curriculum/replay choices;
-  do not imply a nonexistent Stage 6.
+- At lesson 9 completion, clearly return to the curriculum/replay choices;
+  do not imply a nonexistent lesson 10.
 - History uses structured date, lesson, vehicle, and result labels rather
   than one long button sentence. Detail retains the complete saved summary.
 - Empty history explains that completed attempts appear here and links back

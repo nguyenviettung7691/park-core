@@ -3,7 +3,7 @@ import type { AppObservation } from '../../src/app-observation';
 import type {
   AttemptSummary, LessonRuntime, StageId, Vec3Data, VehicleId, VehicleProfile, VehicleTelemetry,
 } from '../../src/contracts';
-import { frameOffset, headingFrame, lessonGear } from '../../src/lessons/lesson-direction';
+import { headingFrame, lessonGear, rearAxlePath } from '../../src/lessons/lesson-direction';
 import { scenarios } from '../../src/lessons/scenarios';
 import { profiles } from '../../src/vehicle/profiles';
 import { rearAxleCenter } from '../../src/vehicle/geometry';
@@ -318,8 +318,8 @@ export async function ensureGamepadReady(page: Page): Promise<void> {
   await expect(page.locator('#start-stage')).toBeEnabled();
 }
 
-// Rear-axle route: straight when the target is aligned with the spawn's heading, otherwise two
-// radius-5 arcs, driven in the lesson's gear.
+// Rear-axle route in the lesson's gear (see rearAxlePath): straight or an S-curve of radius-5 arcs to
+// a target at the spawn's heading, straight - arc - straight to a target at another heading.
 export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Data[] {
   const scenario = scenarios[stageId];
   const spawn = scenario.spawnByVehicle[profile.id];
@@ -334,38 +334,10 @@ export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Da
     rearAxleCenter(wheelStopTouchingPose(scenario, stop, profile).pose, profile))];
   const fromStart = (rear: Vec3Data) => Math.hypot(rear[0] - startRear[0], rear[2] - startRear[2]);
   const targetRear = ends.reduce((best, rear) => fromStart(rear) < fromStart(best) ? rear : best);
-  // Offsets in the spawn's frame: lateral along its right-hand axis, longitudinal along its forward.
-  const { lateralM: lateral, alongM } = frameOffset(frame, startRear, targetRear);
-  const route: Vec3Data[] = [startRear];
-  if (Math.abs(lateral) < 0.01) {
-    const distance = Math.abs(alongM);
-    const samples = Math.ceil(distance / ROUTE_SPACING_M);
-    for (let index = 1; index <= samples; index++) {
-      const f = index / samples;
-      route.push([startRear[0] + (targetRear[0] - startRear[0]) * f, startRear[1],
-        startRear[2] + (targetRear[2] - startRear[2]) * f]);
-    }
-    return route;
-  }
-  const turn = Math.acos(1 - Math.abs(lateral) / (2 * ROUTE_RADIUS_M));
-  const arc = ROUTE_RADIUS_M * turn;
-  const direction = Math.sign(lateral);
-  // Reversing, the rear axle runs along the car's backward axis (sin yaw, cos yaw) and a positive
-  // yaw rate swings it right; driving forward both flip.
-  const sense = lessonGear(scenario) === 'R' ? 1 : -1;
-  const rear = [...startRear] as [number, number, number];
-  let yaw = spawn.yawRad;
-  for (const curvature of [sense * direction / ROUTE_RADIUS_M, -sense * direction / ROUTE_RADIUS_M]) {
-    const count = Math.ceil(arc / ROUTE_SPACING_M);
-    for (let index = 0; index < count; index++) {
-      const old = yaw;
-      yaw += curvature * Math.min(ROUTE_SPACING_M, arc - index * ROUTE_SPACING_M);
-      rear[0] += sense * (Math.cos(old) - Math.cos(yaw)) / curvature;
-      rear[2] += sense * (Math.sin(yaw) - Math.sin(old)) / curvature;
-      route.push([rear[0], rear[1], rear[2]]);
-    }
-  }
-  return route;
+  return rearAxlePath({ rearM: startRear, yawRad: spawn.yawRad },
+    { rearM: targetRear, yawRad: region.headingRad },
+    { radiusM: ROUTE_RADIUS_M, gear: lessonGear(scenario), spacingM: ROUTE_SPACING_M })
+    .map(({ rearM }) => [rearM[0], rearM[1], rearM[2]]);
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -438,6 +410,13 @@ export interface DriveOptions {
 
 export interface DriveResult {
   readonly summary: AttemptSummary; readonly wallMs: number; readonly simulationS: number; readonly finalPositionM: Vec3Data | null;
+  /** Final heading minus the target heading, wrapped to (-180, 180] degrees; null without telemetry. */
+  readonly headingErrDeg: number | null;
+}
+
+function headingErrorDeg(headingRad: number, targetRad: number): number {
+  const diff = Math.atan2(Math.sin(headingRad - targetRad), Math.cos(headingRad - targetRad));
+  return diff * 180 / Math.PI;
 }
 
 // Drives the active lesson through the normal gamepad axis/pedals and keyboard discrete keys.
@@ -522,7 +501,8 @@ export async function driveLesson(
         await bounded(releasePad(page), 'pad release');
         return { summary: snap.outcome, wallMs: Date.now() - started,
           simulationS: (snap.telemetry?.simulationTimeS ?? 0) - (firstSimS ?? 0),
-          finalPositionM: snap.telemetry?.pose.positionM ?? null };
+          finalPositionM: snap.telemetry?.pose.positionM ?? null,
+          headingErrDeg: snap.telemetry ? headingErrorDeg(snap.telemetry.headingRad, scenario.target.region.headingRad) : null };
       }
       throw new Error(`lesson failed (${snap.outcome.failureReason}, obstacle=${snap.outcome.obstacleId}): ${where()}`);
     }

@@ -5,7 +5,7 @@ import { vi } from '../messages';
 import { createLessonIllustration } from './lesson-illustrations';
 
 afterEach(() => document.body.replaceChildren());
-const stages = [1, 2, 3, 4, 5, 6, 9] as const satisfies readonly StageId[];
+const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const satisfies readonly StageId[];
 const part = (svg: SVGSVGElement, name: string) => [...svg.querySelectorAll(`[data-part="${name}"]`)];
 const isStraight = (path: Element) => !/[AaCcQqSsTt]/.test(path.getAttribute('d') ?? '');
 
@@ -45,7 +45,7 @@ it('stage 6 shows one neighbour, pillars and a wheel stop', () => {
 });
 
 it('parallel stages park against the right curb', () => {
-  for (const id of [4, 9] as const) {
+  for (const id of [4, 8, 9] as const) {
     const curb = part(createLessonIllustration(id, 'sedan'), 'curb');
     expect(curb).toHaveLength(1);
     expect(curb[0]!.getAttribute('data-side')).toBe('right');
@@ -105,4 +105,62 @@ it('stage 5 draws house c4 at lane C\'s mouth to scale (22 px per metre from the
   const c4 = part(svg, 'house-c4')[0]!;
   // Bay starts at x = 0; c4's front is at x = 14.8.
   expect(num(c4, 'x')).toBeCloseTo(num(bay, 'x') + 14.8 * 22, -0.5);
+});
+
+it('stage 7 turns forward off the aisle into an angled bay on the right as a car passes behind', () => {
+  const svg = createLessonIllustration(7, 'sedan');
+  const target = part(svg, 'angled-bay').filter((node) => node.getAttribute('data-target') === 'true');
+  expect(target).toHaveLength(1);
+  expect(target[0]!.getAttribute('data-side')).toBe('right');
+  expect(part(svg, 'angled-bay').length).toBeGreaterThan(1);
+  expect(part(svg, 'path-forward')).toHaveLength(1);
+  expect(part(svg, 'path-forward').every(isStraight)).toBe(false);
+  expect(part(svg, 'path-reverse')).toHaveLength(0);
+  expect(part(svg, 'passing-car')).toHaveLength(1);
+  expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
+  expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'D')).toBe(true);
+});
+
+it('stage 7 draws the passing car wholly behind the learner\'s tail', () => {
+  const translateY = (node: Element) =>
+    Number(/translate\([-\d.]+ ([-\d.]+)\)/.exec(node.getAttribute('transform') ?? '')![1]);
+  for (const vehicleId of ['sedan', 'cuv'] as const) {
+    const svg = createLessonIllustration(7, vehicleId);
+    const player = part(svg, 'player')[0]!;
+    const passing = part(svg, 'passing-car')[0]!;
+    // The passing car is drawn side-on (rotated 90 degrees): its top edge is half its width up.
+    const passingWidth = num(passing.querySelector(':scope > rect[stroke]')!, 'width');
+    expect(translateY(player) + num(player, 'data-length') / 2, vehicleId)
+      .toBeLessThan(translateY(passing) - passingWidth / 2);
+  }
+});
+
+it('stage 8 reverses into a gap between parked cars on a two-way street, pedestrians but no oncoming car', () => {
+  const svg = createLessonIllustration(8, 'sedan');
+  expect(part(svg, 'centre-line')).toHaveLength(1);
+  expect(part(svg, 'parked').length).toBeGreaterThanOrEqual(2);
+  expect(part(svg, 'path-reverse')).toHaveLength(1);
+  expect(part(svg, 'path-reverse').every(isStraight)).toBe(false);
+  expect(part(svg, 'path-forward')).toHaveLength(0);
+  expect(part(svg, 'pedestrian')).toHaveLength(2);
+  expect(part(svg, 'passing-car')).toHaveLength(0);
+  expect(svg.querySelector('[data-part="player"] circle[fill="#fbbf24"]')).not.toBeNull();
+  expect([...svg.querySelectorAll('text')].some((node) => node.textContent === 'R')).toBe(true);
+});
+
+it('stage 8 draws the crossing pedestrian on the kerb-side half, walking away from the kerb', () => {
+  const svg = createLessonIllustration(8, 'sedan');
+  // The north kerb is drawn below the dashed centre line; the mid-block crossing walks from the
+  // kerb-side pavement (world z = +5.2) across to the far side (z = -5.2), i.e. up the drawing.
+  const centreY = Number(/M0 (\d+)H/.exec(part(svg, 'centre-line')[0]!.getAttribute('d')!)![1]);
+  const kerbY = Number(/M0 (\d+)H/.exec(part(svg, 'curb')[0]!.getAttribute('d')!)![1]);
+  expect(kerbY).toBeGreaterThan(centreY);
+  const crossing = part(svg, 'pedestrian').find((node) =>
+    /^M\d+ \d+V\d+/.test(node.querySelector('path')!.getAttribute('d')!))!;
+  expect(crossing).toBeDefined();
+  const cy = Number(crossing.querySelector('circle')!.getAttribute('cy'));
+  expect(cy).toBeGreaterThan(centreY);
+  expect(cy).toBeLessThan(kerbY);
+  const [, fromY, toY] = /^M\d+ (\d+)V(\d+)/.exec(crossing.querySelector('path')!.getAttribute('d')!)!;
+  expect(Number(toY)).toBeLessThan(Number(fromY));
 });

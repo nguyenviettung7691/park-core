@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { StageId } from '../contracts';
 import { collidersForEnvironment } from '../world/colliders';
+import { orientedRectangle } from '../world/footprint';
 import { profiles } from '../vehicle/profiles';
 import { vi as messages } from '../messages';
 import { scenarios as authoredScenarios } from './scenarios';
 import { STRICTNESS } from './strictness';
 import { lessonGear } from './lesson-direction';
+import { updateParking } from './parking';
+import { CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkLayout } from '../world/maps/carpark';
+import { twoWayCrossings, twoWayLayout } from '../world/maps/twoWay';
 import {
   footprint,
   footprintInsideRegion,
@@ -31,7 +35,7 @@ describe('authored lesson scenarios', () => {
     }
   });
 
-  it('defines seven correctly sized lessons with clear spawns and parking envelopes', async () => {
+  it('defines nine correctly sized lessons with clear spawns and parking envelopes', async () => {
     const { scenarios } = requireScenarioModule();
     const collidersForScenario = await requireScenarioColliderComposer();
     const expected = [
@@ -41,10 +45,12 @@ describe('authored lesson scenarios', () => {
       { stageId: 4, environment: 'roadside', width: 2.5, length: 7 },
       { stageId: 5, environment: 'alley', width: 2.6, length: 5.6 },
       { stageId: 6, environment: 'garage', width: 2.6, length: 5.3 },
+      { stageId: 7, environment: 'carpark', width: 2.5, length: 5.2 },
+      { stageId: 8, environment: 'two-way', width: 2.6, length: 5.4 },
       { stageId: 9, environment: 'roadside', width: 2.5, length: 6.5 },
     ] as const;
 
-    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 9]);
+    expect(Object.keys(scenarios).map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     for (const row of expected) {
       const scenario = scenarios[row.stageId];
       expect(scenario.stageId).toBe(row.stageId);
@@ -72,9 +78,14 @@ describe('authored lesson scenarios', () => {
           - Math.max(...environment
             .filter(({ id }) => id.endsWith('-lf') || id.endsWith('-lb'))
             .map(({ centerM, halfExtentsM }) => centerM[0] + halfExtentsM[0]))
+        // Curbs either side of a road (along z on the roadside, along x on two-way): measured
+        // across their short axis.
         : 2 * Math.min(...environment
           .filter(({ kind }) => kind === 'curb')
-          .map(({ centerM, halfExtentsM }) => Math.abs(centerM[0]) - halfExtentsM[0]));
+          .map(({ centerM, halfExtentsM }) => {
+            const across = halfExtentsM[0] < halfExtentsM[2] ? 0 : 2;
+            return Math.abs(centerM[across]) - halfExtentsM[across];
+          }));
       expect(usableWidth).toBeGreaterThanOrEqual(6);
 
       for (const profile of Object.values(profiles)) {
@@ -107,7 +118,7 @@ describe('authored lesson scenarios', () => {
     expect(stops).toEqual([{
       ...expected[stageId], kind: 'wheel-stop', halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0,
     }]);
-    for (const other of [3, 4, 5, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
+    for (const other of [3, 4, 5, 7, 8, 9] as const) expect(wheelStops(scenarios[other])).toEqual([]);
   });
 
   it.each([1, 2, 6] as const)('puts the stage %s tyre-on-stop pose inside the target for both vehicles',
@@ -138,6 +149,8 @@ describe('authored lesson scenarios', () => {
       4: ['afternoon', 'light-rain', 'easy', 'full'],
       5: ['sunset', 'fog', 'medium', 'reduced'],
       6: ['night', 'clear', 'medium', 'reduced'],
+      7: ['afternoon', 'cloudy', 'medium', 'reduced'],
+      8: ['night', 'heavy-rain', 'hard', 'reduced'],
       9: ['sunset', 'storm', 'hard', 'on-request'],
     } as const;
     for (const [key, [timeOfDay, weather, strictness, guidance]] of Object.entries(table)) {
@@ -160,6 +173,182 @@ describe('authored lesson scenarios', () => {
     // The target is the map's spot (x = 8.6), west of the gap's midpoint: no "evenly spaced" advice.
     for (const key of ['goal5', 'menuStageCaption5', 'menuArtLabel5', 'lessonAlignInBay'] as const) {
       expect(messages[key], key).not.toContain('cách đều');
+    }
+  });
+
+  it('lesson 7 drives forward into an empty 60 degree bay of row e on the car park ground deck', () => {
+    const scenario = authoredScenarios[7];
+    expect(lessonGear(scenario)).toBe('D');
+    const { region } = scenario.target;
+    const rowE = carparkBayRows.find(({ id }) => id === 'e')!;
+    expect(region.headingRad).toBeCloseTo(-Math.PI / 3, 9);
+    expect(rowE.headingRad).toBeCloseTo(region.headingRad, 9);
+    // Centred on one of row e's bays on L0 (y = 0), across its full 2.5 m width.
+    const bay = rowE.slots.map((slot) => carparkBay('e', slot, CARPARK_FLOORS_Y[0]))
+      .find(({ centerM }) => Math.hypot(centerM[0] - region.centerM[0], centerM[2] - region.centerM[2]) < 1e-9);
+    expect(bay, 'target centre on an e-row bay').toBeDefined();
+    expect(region.centerM[1]).toBe(0);
+    expect(region.halfWidthM).toBe(bay!.halfWidthM);
+    // The bay holds none of the map's parked cars (on any deck: their colliders are 2D here).
+    for (const prop of carparkLayout.props.filter(({ kind }) => kind === 'parked-car')) {
+      expect(Math.hypot(prop.x - region.centerM[0], prop.z - region.centerM[2]), prop.id)
+        .toBeGreaterThan(2.5);
+    }
+  });
+
+  it('lesson 7 starts on L0 with the barrier arm behind and keeps its driving bounds off the ramps', () => {
+    const scenario = authoredScenarios[7];
+    const arm = collidersForEnvironment('carpark').find(({ id }) => id === 'carpark-barrier-arm')!;
+    const ramps = collidersForEnvironment('carpark').filter(({ id }) => /^carpark-ramp-/.test(id));
+    expect(ramps.length).toBeGreaterThan(0);
+    for (const profile of Object.values(profiles)) {
+      const spawn = scenario.spawnByVehicle[profile.id];
+      // On the ground deck, facing north (-Z) up aisle B.
+      expect(spawn.positionM[1]).toBe(profile.centerOfMassHeightM);
+      expect(spawn.yawRad).toBe(0);
+      expect(spawn.positionM[0]).toBeGreaterThan(7.5);
+      expect(spawn.positionM[0]).toBeLessThan(11.9);
+      // The arm lies across the street opening a few metres behind the rear bumper.
+      const rearBumperZ = spawn.positionM[2] + profile.frontWeightFraction * profile.wheelbaseM
+        + profile.rearOverhangM;
+      const armFrontZ = arm.centerM[2] - arm.halfExtentsM[2];
+      expect(armFrontZ - rearBumperZ, profile.id).toBeGreaterThan(0.5);
+      expect(armFrontZ - rearBumperZ, profile.id).toBeLessThan(4);
+      // A small roll-back at the spawn stays inside the driving bounds (heading 0: +Z is behind).
+      const boundsRearZ = scenario.drivingBounds.centerM[2] + scenario.drivingBounds.halfLengthM;
+      expect(boundsRearZ - rearBumperZ, profile.id).toBeGreaterThanOrEqual(0.4);
+      expect(boundsRearZ, profile.id).toBeLessThan(armFrontZ);
+    }
+    const { centerM, halfWidthM, halfLengthM, headingRad } = scenario.drivingBounds;
+    const bounds = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
+    for (const ramp of ramps) {
+      expect(polygonsOverlap(bounds, colliderFootprint(ramp)), ramp.id).toBe(false);
+    }
+  });
+
+  it('lesson 7 leaves at least 0.5 m of driving bounds either side of the car at the spawn', () => {
+    const scenario = authoredScenarios[7];
+    const { centerM, halfWidthM, headingRad } = scenario.drivingBounds;
+    expect(headingRad).toBe(0);
+    for (const profile of Object.values(profiles)) {
+      const xs = footprint(poseFromSpawn(scenario.spawnByVehicle[profile.id]), profile).map(([x]) => x);
+      expect(Math.min(...xs) - (centerM[0] - halfWidthM), `${profile.id} west`).toBeGreaterThanOrEqual(0.5);
+      expect(centerM[0] + halfWidthM - Math.max(...xs), `${profile.id} east`).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+
+  it('lesson 8 leaves at least 4 m of driving bounds ahead of the spawn, short of parked car 3', () => {
+    const scenario = authoredScenarios[8];
+    const { centerM, halfLengthM, headingRad } = scenario.drivingBounds;
+    expect(headingRad).toBeCloseTo(-Math.PI / 2, 9);
+    const boundsFrontX = centerM[0] + halfLengthM;
+    const cars = twoWayLayout.props.filter(({ kind }) => kind === 'parked-car')
+      .sort((a, b) => a.x - b.x);
+    expect(boundsFrontX).toBeLessThan(cars[2]!.x - 2.3);
+    for (const profile of Object.values(profiles)) {
+      const xs = footprint(poseFromSpawn(scenario.spawnByVehicle[profile.id]), profile).map(([x]) => x);
+      expect(boundsFrontX - Math.max(...xs), profile.id).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('lesson 8 reverses into the first north-kerb gap of the two-way street, 0.23 m off the kerb', () => {
+    const scenario = authoredScenarios[8];
+    expect(lessonGear(scenario)).toBe('R');
+    const { region, curbId, curbGapRangeM } = scenario.target;
+    expect(curbId).toBe('two-way-curb-north');
+    expect(curbGapRangeM).toEqual([0.15, 0.30]);
+    expect(region.headingRad).toBeCloseTo(-Math.PI / 2, 9);
+    // The map's first gap, between parked cars 1 and 2 (x = -6.9..0.1).
+    const cars = twoWayLayout.props.filter(({ kind }) => kind === 'parked-car')
+      .sort((a, b) => a.x - b.x);
+    const gap = twoWayLayout.parkingSpots[0]!;
+    const rearCarNose = cars[0]!.x + 2.3;
+    const frontCarTail = cars[1]!.x - 2.3;
+    expect(gap.centerM[0]).toBeCloseTo((rearCarNose + frontCarTail) / 2, 9);
+    // Rear end flush with car 1's nose, inside the gap; 2.6 m wide (the gap's 2.4 m cannot hold a
+    // car at the hard tier's 5 degrees), reaching past the kerb face rather than into the road.
+    expect(region.centerM[0] - region.halfLengthM).toBeCloseTo(rearCarNose, 9);
+    expect(region.centerM[0] + region.halfLengthM).toBeLessThan(frontCarTail);
+    expect(region.halfWidthM).toBe(1.3);
+    expect(region.centerM[2] + region.halfWidthM).toBeGreaterThan(3);
+    expect(region.centerM[2] - region.halfWidthM)
+      .toBeGreaterThanOrEqual(gap.centerM[2] - gap.halfWidthM - 0.02);
+    // Centred there, the body (1.8 m wide) stands within the curb-gap range of the kerb face.
+    const kerb = collidersForEnvironment('two-way').find(({ id }) => id === curbId)!;
+    const kerbFaceZ = kerb.centerM[2] - kerb.halfExtentsM[2];
+    for (const profile of Object.values(profiles)) {
+      const gapM = kerbFaceZ - (region.centerM[2] + profile.bodySizeM[0] / 2);
+      expect(gapM, profile.id).toBeGreaterThanOrEqual(0.15);
+      expect(gapM, profile.id).toBeLessThanOrEqual(0.30);
+      // Spawned heading +X beside parked car 2, clear of it.
+      const spawn = scenario.spawnByVehicle[profile.id];
+      expect(spawn.yawRad).toBeCloseTo(-Math.PI / 2, 9);
+      expect(spawn.positionM[0]).toBeGreaterThan(frontCarTail);
+      expect(spawn.positionM[0]).toBeLessThan(cars[1]!.x + 2.3);
+    }
+  });
+
+  it('lesson 8 has pedestrians, not an oncoming car: one crossing behind, one on the kerb side', () => {
+    const scenario = authoredScenarios[8];
+    expect(scenario.actors.map(({ actor }) => actor.kind)).toEqual(['pedestrian', 'pedestrian']);
+    const crossing = scenario.actors.find(({ trigger }) => trigger === 'reverse-selected')!;
+    expect(crossing.side).toBe('rear');
+    expect(crossing.actor.path.every(([x]) => x === twoWayCrossings.midBlockX)).toBe(true);
+    const sidewalk = scenario.actors.find(({ trigger }) => trigger === 'indicator-right')!;
+    expect(sidewalk.side).toBe('right');
+    expect(sidewalk.actor.path.every(([, z]) => z > 3.3)).toBe(true);
+    for (const key of ['goal8', 'menuStageCaption8', 'menuArtLabel8'] as const) {
+      expect(messages[key], key).not.toMatch(/ngược chiều|xe đi tới/);
+    }
+  });
+
+  it('every kerb lesson can be completed centred in its target, against its real kerb', () => {
+    const kerbLessons = Object.values(authoredScenarios).filter(({ target }) => target.curbId !== null);
+    expect(kerbLessons.map(({ stageId }) => stageId)).toEqual([4, 8, 9]);
+    for (const scenario of kerbLessons) {
+      const kerb = collidersForEnvironment(scenario.environmentId)
+        .find(({ id }) => id === scenario.target.curbId)!;
+      expect(kerb, `stage ${scenario.stageId} kerb`).toBeDefined();
+      for (const profile of Object.values(profiles)) {
+        const pose = poseAtRegion(scenario.target.region, profile);
+        const telemetry = {
+          simulationTimeS: 1, vehicleId: profile.id, pose, headingRad: scenario.target.region.headingRad,
+          signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0, steeringWheelRad: 0,
+          frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false,
+          indicator: 'off', brake: 1,
+        } as const;
+        expect(updateParking(telemetry, profile, scenario.target, kerb, 0, 0.1).eligible,
+          `stage ${scenario.stageId}/${profile.id}`).toBe(true);
+      }
+    }
+  });
+
+  it('pins the roadside kerb gap for lessons 4 and 9 (kerbs along z, gap across x)', () => {
+    for (const stageId of [4, 9] as const) {
+      const scenario = authoredScenarios[stageId];
+      const kerb = collidersForEnvironment('roadside').find(({ id }) => id === scenario.target.curbId)!;
+      const kerbFaceX = kerb.centerM[0] - kerb.halfExtentsM[0];
+      const [cx, , cz] = scenario.target.region.centerM;
+      for (const profile of Object.values(profiles)) {
+        for (let offset = -0.2; offset <= 0.2 + 1e-9; offset += 0.01) {
+          const x = cx + offset;
+          const pose = { positionM: [x, profile.centerOfMassHeightM, cz] as const, rotation: [0, 0, 0, 1] as const };
+          const telemetry = {
+            simulationTimeS: 1, vehicleId: profile.id, pose, headingRad: 0,
+            signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0, steeringWheelRad: 0,
+            frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false,
+            indicator: 'off', brake: 1,
+          } as const;
+          // Inside the target (mirrors within the inset) and body 0.15-0.30 m off the kerb face.
+          const mirrorHalf = profile.mirrorWidthM / 2;
+          const inTarget = Math.abs(offset) + mirrorHalf
+            <= scenario.target.region.halfWidthM - scenario.target.insetM + 1e-8;
+          const gapM = kerbFaceX - (x + profile.bodySizeM[0] / 2);
+          const expected = inTarget && gapM >= 0.15 - 1e-8 && gapM <= 0.30 + 1e-8;
+          expect(updateParking(telemetry, profile, scenario.target, kerb, 0, 0.1).eligible,
+            `stage ${stageId}/${profile.id} x=${x.toFixed(2)}`).toBe(expected);
+        }
+      }
     }
   });
 });
