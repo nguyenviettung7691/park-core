@@ -17,6 +17,7 @@ import { updateParking } from '../lessons/parking';
 import {
   createObservationState, stepObservation, type ObservationPrompt, type ObservationState,
 } from '../lessons/observation';
+import { lessonSide } from '../lessons/lesson-direction';
 import { STRICTNESS } from '../lessons/strictness';
 import { createDrivingSounds } from '../audio/driving';
 import {
@@ -443,7 +444,8 @@ export function createPreview(
     const look = createLookController(mirrorLookPoses(anchors.driverEyeLocalM, mirrors));
     let seatOffset: SeatOffset = ZERO_SEAT;
     let observation: ObservationState | null = mode.kind === 'lesson'
-      ? createObservationState(STRICTNESS[mode.scenario.strictness], mirrors)
+      ? createObservationState(STRICTNESS[mode.scenario.strictness], mirrors,
+        lessonSide(mode.scenario) ?? 'left')
       : null;
     /**
      * Stepped look poses before and after the latest fixed step. The look controller holds the

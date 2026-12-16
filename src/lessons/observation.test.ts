@@ -21,6 +21,8 @@ import {
   type ObservationState,
   type ObservationStep,
 } from './observation';
+import { lessonSide } from './lesson-direction';
+import { scenarios } from './scenarios';
 import { STRICTNESS } from './strictness';
 
 const DT = 1 / 120;
@@ -62,8 +64,11 @@ interface Run {
   readonly state: ObservationState;
 }
 
-function run(segs: readonly Seg[], rules: ObservationRules = STRICTNESS.hard, m: MirrorCentres = mirrors): Run {
-  let state = createObservationState(rules, m);
+function run(
+  segs: readonly Seg[], rules: ObservationRules = STRICTNESS.hard, m: MirrorCentres = mirrors,
+  defaultSide: 'left' | 'right' = 'left',
+): Run {
+  let state = createObservationState(rules, m, defaultSide);
   let cur = { v: 0, gear: 'D' as Gear, ind: 'off' as Indicator, look: FWD, cockpit: true };
   const steps: (ObservationStep & { timeS: number })[] = [];
   let i = 0;
@@ -418,6 +423,41 @@ describe('prompt', () => {
     const script: Seg[] = [{ s: 0.2, gear: 'R' }, ...looks(REAR), { s: 30 }];
     expect(promptAt(run(script, STRICTNESS.easy), 30)!.done).toEqual(['mirror-rear']);
     expect(promptAt(run(script, STRICTNESS.hard), 30)!.done).toEqual([]);
+  });
+});
+
+describe('lesson default side', () => {
+  const promptAt = (r: Run, t: number): ObservationPrompt | null =>
+    r.steps.find((s) => s.timeS >= t - 1e-9)!.prompt;
+  const RIGHT_SIDE = ['mirror-rear', 'mirror-right', 'shoulder-right'];
+
+  it('a right-side lesson prompts the right side before any indicator', () => {
+    const r = run([{ s: 0.2 }], STRICTNESS.hard, mirrors, 'right');
+    expect(promptAt(r, 0.1)).toEqual({ moment: 'moving-off', side: 'right', required: RIGHT_SIDE, done: [] });
+  });
+
+  it('an unsignalled move-off records the lesson side', () => {
+    const r = run([{ s: 0.2 }, ...looks(REAR, RIGHT, SH_RIGHT), { s: 0.5, v: 0.5 }], STRICTNESS.hard, mirrors, 'right');
+    expect(r.records).toHaveLength(1);
+    expect(r.records[0]).toMatchObject({ moment: 'moving-off', side: 'right', performed: RIGHT_SIDE, missed: [] });
+  });
+
+  it('the indicator overrides the lesson side', () => {
+    const r = run([{ s: 0.2 }, { s: 0.5, ind: 'left' }, { s: 0.5, v: 0.5 }], STRICTNESS.hard, mirrors, 'right');
+    expect(promptAt(r, 0.5)!.side).toBe('left');
+    expect(r.records).toHaveLength(1);
+    expect(r.records[0]!.side).toBe('left');
+  });
+
+  it('lesson 3 prompt and record list the same targets', () => {
+    const r = run([{ s: 0.2 }, ...looks(REAR, RIGHT, SH_RIGHT), { s: 0.5, v: 0.5 }], STRICTNESS.hard, mirrors,
+      lessonSide(scenarios[3])!);
+    const prompt = promptAt(r, 0.1)!;
+    expect(r.records).toHaveLength(1);
+    const record = r.records[0]!;
+    expect(prompt.side).toBe('right');
+    expect(record.side).toBe('right');
+    expect(prompt.required).toEqual([...record.performed, ...record.missed]);
   });
 });
 

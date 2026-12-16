@@ -58,6 +58,8 @@ export type ObservationRules = Pick<StrictnessRules, 'lookWindowS' | 'failOnMiss
 
 export interface ObservationState {
   readonly rules: ObservationRules;
+  /** The lesson's side: moving-off checks use it while no indicator is on. */
+  readonly defaultSide: Side;
   readonly looks: LookTargetState;
   readonly previousSpeedMps: number;
   readonly previousIndicator: Indicator;
@@ -91,9 +93,12 @@ export function requiredTargets(moment: CheckMoment, side: Side | null): readonl
   return moment === 'reverse' ? REVERSE_TARGETS : SIDE_TARGETS[side ?? 'left'];
 }
 
-export function createObservationState(rules: ObservationRules, mirrors: MirrorCentres): ObservationState {
+export function createObservationState(
+  rules: ObservationRules, mirrors: MirrorCentres, defaultSide: Side = 'left',
+): ObservationState {
   return {
     rules,
+    defaultSide,
     looks: createLookTargets(mirrors),
     previousSpeedMps: 0,
     previousIndicator: 'off',
@@ -178,7 +183,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
       due = { moment: firstStart ? 'moving-off' : signalMoment(atRestSignal.side), side: atRestSignal.side, windowStartS: window };
       signal = null;
     } else if (firstStart) {
-      const side = sample.indicator === 'off' ? 'left' : sample.indicator;
+      const side = sample.indicator === 'off' ? state.defaultSide : sample.indicator;
       due = { moment: 'moving-off', side, windowStartS: window };
     }
   } else if (rearwardStart) {
@@ -231,7 +236,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
         windowStartS: windowStart(state.rules, nowS, commitS),
       };
   } else if (moveOffOpen && !moving) {
-    pending = { moment: 'moving-off', side: 'left', windowStartS: windowStart(state.rules, nowS, commitS) };
+    pending = { moment: 'moving-off', side: state.defaultSide, windowStartS: windowStart(state.rules, nowS, commitS) };
   }
   let prompt: ObservationPrompt | null = null;
   if (pending !== null) {
@@ -249,6 +254,7 @@ export function stepObservation(state: ObservationState, sample: ObservationSamp
   return {
     state: {
       rules: state.rules,
+      defaultSide: state.defaultSide,
       looks,
       previousSpeedMps: v,
       previousIndicator: sample.indicator,
