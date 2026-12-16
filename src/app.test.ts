@@ -861,10 +861,10 @@ describe('lamp hints follow the active calibration', () => {
     return { app, wipers: hint(), headlights: headlights() };
   }
 
-  it('a wheel points to the pause panel', async () => {
+  it('a wheel points to the keyboard keys', async () => {
     const r = await drive('wheel', { reverseButton: 4, driveButton: 5 });
-    expect(r.wipers).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
-    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha trong bảng tạm dừng');
+    expect(r.wipers).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
+    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha bằng phím L trên bàn phím');
     r.app.dispose();
   });
 
@@ -875,10 +875,10 @@ describe('lamp hints follow the active calibration', () => {
     r.app.dispose();
   });
 
-  it('a pad whose L3 is claimed by recenter points to the pause panel', async () => {
+  it('a pad whose L3 is claimed by recenter points to the keyboard keys', async () => {
     const r = await drive('Xbox Wireless Controller Series X', { recenterButton: 10 });
-    expect(r.wipers).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
-    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha trong bảng tạm dừng');
+    expect(r.wipers).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
+    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha bằng phím L trên bàn phím');
     r.app.dispose();
   });
 });
@@ -1407,21 +1407,6 @@ describe('quick-setting action', () => {
     expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({ overhead: true }),
     );
-    app.dispose();
-  });
-
-  it('a pause panel chip toggles the setting, redraws the chip and keeps its focus', async () => {
-    const f = fixture();
-    const app = f.app();
-    await f.openPreview();
-    f.events.onPaused('focus');
-    const chip = () => f.root.querySelector<HTMLButtonElement>('.pause-dock [data-quick-setting="overhead"]')!;
-    expect(chip().getAttribute('aria-pressed')).toBe('false');
-    chip().focus();
-    chip().click();
-    expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(document.activeElement).toBe(chip());
-    expect(hud(f).dataset.overhead).toBe('true');
     app.dispose();
   });
 
@@ -2089,38 +2074,14 @@ it('saves the chosen world elements and passes them to a free drive', async () =
   app.dispose();
 });
 
-it('pause panel lamp buttons follow telemetry and queue their toggles for resume', async () => {
+it('the pause panel has no lamp buttons or quick-setting chips', async () => {
   const f = fixture();
   const app = f.app();
   await f.openPreview();
-  f.events.onTelemetry({ ...observedTelemetry, headlights: true });
   f.events.onPaused('user');
-  const lamp = (name: string) =>
-    f.root.querySelector<HTMLButtonElement>(`.pause-dock [data-car-lamp="${name}"]`)!;
-  expect(lamp('headlights').textContent).toBe('Đèn pha: Bật');
-  expect(lamp('wipers').textContent).toBe('Gạt mưa: Tắt');
-  lamp('wipers').focus();
-  lamp('wipers').click();
-  expect(f.previews[0]!.enqueue).toHaveBeenLastCalledWith({ type: 'toggle-wipers' });
-  // The toggle applies on resume; the panel already shows where it will land.
-  expect(lamp('wipers').textContent).toBe('Gạt mưa: Bật');
-  expect(document.activeElement).toBe(lamp('wipers'));
-  lamp('headlights').click();
-  expect(f.previews[0]!.enqueue).toHaveBeenLastCalledWith({ type: 'toggle-headlights' });
-  expect(lamp('headlights').textContent).toBe('Đèn pha: Tắt');
-  app.dispose();
-});
-
-it('a new session starts with the lamp buttons off', async () => {
-  const f = fixture();
-  const app = f.app();
-  await f.openPreview();
-  f.events.onTelemetry({ ...observedTelemetry, headlights: true, wipers: true });
-  f.leaveRunning();
-  await f.openPreview();
-  f.events.onPaused('user');
-  expect(f.root.querySelector('.pause-dock [data-car-lamp="headlights"]')?.textContent).toBe('Đèn pha: Tắt');
-  expect(f.root.querySelector('.pause-dock [data-car-lamp="wipers"]')?.textContent).toBe('Gạt mưa: Tắt');
+  expect(f.root.querySelector('.pause-dock')).not.toBeNull();
+  expect(f.root.querySelector('.pause-dock [data-car-lamp]')).toBeNull();
+  expect(f.root.querySelector('.pause-dock .quick-settings')).toBeNull();
   app.dispose();
 });
 

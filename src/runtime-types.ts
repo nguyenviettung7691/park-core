@@ -221,15 +221,7 @@ export type ScreenAction =
   | { readonly type: 'select-vehicle'; readonly vehicleId: VehicleId }
   | { readonly type: 'select-free-drive-map'; readonly environmentId: EnvironmentId }
   | { readonly type: 'select-conditions'; readonly conditions: Conditions }
-  | { readonly type: 'select-world-elements'; readonly elements: WorldElements }
-  /** Car lamps from the pause panel; queued and applied when driving resumes. */
-  | { readonly type: 'toggle-headlights' | 'toggle-wipers' };
-
-/** Headlight and wiper switches as last reported (or as queued while paused). */
-export interface CarLamps {
-  readonly headlights: boolean;
-  readonly wipers: boolean;
-}
+  | { readonly type: 'select-world-elements'; readonly elements: WorldElements };
 
 export type PreviewPhase = 'closed' | 'running' | 'paused';
 export type PreviewPauseReason = 'user' | 'focus' | 'controller' | 'contact';
@@ -254,6 +246,4 @@ export interface ShellView {
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   readonly assetLoadProgress?: AssetLoadProgress | null;
-  /** Lamp switches the pause panel shows; absent means both off. */
-  readonly carLamps?: CarLamps;
 }

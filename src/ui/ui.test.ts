@@ -591,7 +591,7 @@ it('words the weather hint for the input source in use', () => {
   hud.dispose();
 });
 
-it('names the pause panel when L3 is not the lamp button', () => {
+it('names the keyboard key when L3 is not the lamp button', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   const hint = element.querySelector<HTMLElement>('.weather-hint')!;
@@ -599,12 +599,12 @@ it('names the pause panel when L3 is not the lamp button', () => {
   // No lamp button resolved (wheel, claimed or rebound L3).
   hud.setLampButtons({ headlights: null, wipers: null, holdForWipers: false });
   hud.updateWeatherHint('headlightsHint');
-  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha trong bảng tạm dừng');
+  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha bằng phím L trên bàn phím');
   hud.updateWeatherHint('wipersHint');
-  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
   // Headlights on L3 with a separate wipers button: the wipers hint cannot say hold L3.
   hud.setLampButtons({ headlights: 10, wipers: 3, holdForWipers: false });
-  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
   hud.updateWeatherHint('headlightsHint');
   expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
   hud.dispose();
@@ -2589,7 +2589,7 @@ it('focuses explicit resume without exposing menu controls while paused', () => 
   mountScreen(element, state, context, action, { state, preview: 'paused' });
   expect(element.querySelector('select')).toBeNull();
   expect(document.activeElement?.textContent).toBe('Tiếp tục lái thử');
-  element.querySelector('button')?.click();
+  [...element.querySelectorAll('button')].find((node) => node.textContent === 'Tiếp tục lái thử')?.click();
   expect(action).toHaveBeenCalledWith({ type: 'resume' });
 });
 

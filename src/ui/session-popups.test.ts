@@ -40,31 +40,25 @@ const keyboard: InputSetup = {
 const lesson = { stageId: 2 as const, stepIndex: 0, stepDwellS: 0, parkingDwellS: 0,
   acknowledgedStepIds: [] };
 
-const CHIP_NAMES = [
-  `${messages.viewTab}: ${messages.driverCamera}`, messages.quickOverhead, messages.aidTrajectory,
-  messages.quickSensors, messages.audioTab,
-];
+const GUIDE_TOGGLE = messages.controlsToggleHide;
 
-const LAMPS_OFF = { headlights: false, wipers: false };
-const LAMP_NAMES = [`${messages.headlights}: ${messages.off}`, `${messages.wipers}: ${messages.off}`];
-
-function mountLessonPause(input: InputSetup | undefined = keyboard, carLamps = LAMPS_OFF) {
+function mountLessonPause(input: InputSetup | undefined = keyboard) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
   const state = { kind: 'paused', lesson, reason: 'user' } as const;
-  mountScreen(element, state, context, action, { state, preview: 'paused', carLamps }, input);
+  mountScreen(element, state, context, action, { state, preview: 'paused' }, input);
   return { element, action, screen: element.querySelector<HTMLElement>('main')! };
 }
 
 function mountDrivePause(
-  pauseReason?: 'contact', input: InputSetup | undefined = keyboard, carLamps = LAMPS_OFF,
+  pauseReason?: 'contact', input: InputSetup | undefined = keyboard,
 ) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
   const state = { kind: 'menu' } as const;
-  const view: ShellView = { state, preview: 'paused', carLamps, ...(pauseReason ? { pauseReason } : {}) };
+  const view: ShellView = { state, preview: 'paused', ...(pauseReason ? { pauseReason } : {}) };
   mountScreen(element, state, { ...context, selectedVehicleId: 'cuv' }, action, view, input);
   return { element, action, screen: element.querySelector<HTMLElement>('main')! };
 }
@@ -73,27 +67,25 @@ const buttonNames = (element: HTMLElement) =>
   [...element.querySelectorAll<HTMLButtonElement>('button')]
     .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 
-it('lesson pause: eyebrow, lesson title, actions, chips and controls in order', () => {
+it('lesson pause: eyebrow, lesson title, actions and controls in order', () => {
   const { screen } = mountLessonPause();
   expect(screen.dataset.screen).toBe('paused');
   expect(screen.classList.contains('pause-dock')).toBe(true);
   expect(screen.querySelector('.eyebrow')?.textContent).toBe(messages.pauseLessonEyebrow);
   expect(screen.querySelector('h1')?.textContent).toBe(messages[scenarios[2].titleKey]);
   expect(buttonNames(screen)).toEqual([
-    messages.resumeLesson, messages.settingsTitle, messages.help, ...LAMP_NAMES, ...CHIP_NAMES,
+    messages.resumeLesson, messages.settingsTitle, messages.help, GUIDE_TOGGLE,
     messages.retryLesson, messages.closePreview,
   ]);
-  // Chips come before the input controls, which come before retry.
-  const chips = screen.querySelector('.quick-settings')!;
+  // The input controls and guide come before retry.
   const source = screen.querySelector('#input-source')!;
   const guide = screen.querySelector('.controls-guide-list')!;
-  expect(chips.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(source.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.textContent).not.toContain(messages.pausedNotice);
   expect(document.activeElement?.textContent).toBe(messages.resumeLesson);
 });
 
-it('free-drive pause: badge title, vehicle chip, controls before resume, chips last', () => {
+it('free-drive pause: badge title, vehicle chip, controls before resume', () => {
   const { screen } = mountDrivePause();
   expect(screen.dataset.screen).toBe('menu');
   expect(screen.classList.contains('preview-paused')).toBe(true);
@@ -102,9 +94,11 @@ it('free-drive pause: badge title, vehicle chip, controls before resume, chips l
   expect(screen.querySelector('h1')?.textContent).toBe(messages.previewBadge);
   expect(screen.querySelector('.vehicle-chip')?.textContent).toBe(messages.cuv);
   expect(buttonNames(screen)).toEqual([
-    messages.resumePreview, messages.settingsTitle, messages.help, messages.resetPreview,
-    messages.closePreview, ...LAMP_NAMES, ...CHIP_NAMES,
+    GUIDE_TOGGLE, messages.resumePreview, messages.settingsTitle, messages.help, messages.resetPreview,
+    messages.closePreview,
   ]);
+  expect(screen.querySelector('[data-car-lamp]')).toBeNull();
+  expect(screen.querySelector('.quick-settings')).toBeNull();
   const source = screen.querySelector('#input-source')!;
   const resume = [...screen.querySelectorAll('button')].find((b) => b.textContent === messages.resumePreview)!;
   expect(source.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -125,7 +119,7 @@ it('lesson resume is disabled while the input is not ready', () => {
   expect(document.activeElement).not.toBe(resume);
 });
 
-it('contact stop: alertdialog with danger callout, reset first, no resume, chips or input', () => {
+it('contact stop: alertdialog with danger callout, reset first, no resume, guide or input', () => {
   const { screen } = mountDrivePause('contact');
   expect(screen.getAttribute('role')).toBe('alertdialog');
   expect(screen.querySelector('.eyebrow')?.textContent).toBe(messages.contactStopEyebrow);
@@ -174,51 +168,53 @@ it('dispatches the pause actions', () => {
   expect(contact.action).toHaveBeenCalledWith({ type: 'reset-preview' });
 });
 
-it('headlight and wiper buttons show the car state and dispatch their toggles', () => {
-  for (const mounted of [
-    mountLessonPause(keyboard, { headlights: true, wipers: false }),
-    mountDrivePause(undefined, keyboard, { headlights: true, wipers: false }),
-  ]) {
-    const headlights = mounted.screen.querySelector<HTMLButtonElement>('[data-car-lamp="headlights"]')!;
-    const wipers = mounted.screen.querySelector<HTMLButtonElement>('[data-car-lamp="wipers"]')!;
-    expect(headlights.textContent).toBe('Đèn pha: Bật');
-    expect(headlights.getAttribute('aria-pressed')).toBe('true');
-    expect(wipers.textContent).toBe('Gạt mưa: Tắt');
-    expect(wipers.getAttribute('aria-pressed')).toBe('false');
-    headlights.click();
-    wipers.click();
-    expect(mounted.action.mock.calls.map(([value]) => value)).toEqual([
-      { type: 'toggle-headlights' }, { type: 'toggle-wipers' },
-    ]);
+it('has no headlight, wiper or quick-setting buttons in any pause variant', () => {
+  for (const mounted of [mountLessonPause(), mountDrivePause(), mountDrivePause('contact')]) {
+    expect(mounted.screen.querySelector('[data-car-lamp]')).toBeNull();
+    expect(mounted.screen.querySelector('.quick-settings')).toBeNull();
+    expect(mounted.screen.querySelector('[data-quick-setting]')).toBeNull();
+    expect(mounted.screen.textContent).not.toContain(messages.quickSettings);
     document.body.replaceChildren();
   }
 });
 
-it('a chip click dispatches the quick setting and chips reflect the settings', () => {
-  const { screen, action } = mountLessonPause();
-  const overhead = screen.querySelector<HTMLButtonElement>('[data-quick-setting="overhead"]')!;
-  expect(overhead.getAttribute('aria-pressed')).toBe('false');
-  overhead.click();
-  expect(action).toHaveBeenCalledWith({ type: 'quick-setting', setting: 'overhead' });
+it('the controls guide toggles shown and hidden while the input source stays visible', () => {
+  for (const mounted of [mountLessonPause(), mountDrivePause()]) {
+    const toggle = [...mounted.screen.querySelectorAll('button')]
+      .find((b) => b.getAttribute('aria-controls'))!;
+    const guide = mounted.screen.querySelector<HTMLElement>(`#${toggle.getAttribute('aria-controls')}`)!;
+    expect(toggle.textContent).toBe(messages.controlsToggleHide);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(guide.hidden).toBe(false);
+    expect(guide.querySelector('.controls-guide-list')).not.toBeNull();
+    toggle.click();
+    expect(toggle.textContent).toBe(messages.controlsToggleShow);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(guide.hidden).toBe(true);
+    expect(mounted.screen.querySelector<HTMLElement>('#input-source')!.closest('[hidden]')).toBeNull();
+    expect(mounted.action).not.toHaveBeenCalled();
+    toggle.click();
+    expect(guide.hidden).toBe(false);
+    expect(mounted.screen.contains(toggle)).toBe(true);
+    document.body.replaceChildren();
+  }
 });
 
-it('renders the chips from deps.settings and the controls through the deps', () => {
+it('renders the controls through the deps', () => {
   const screen = document.createElement('main');
   document.body.append(screen);
   const signal = new AbortController().signal;
   const deps: PauseDeps = {
-    onAction: vi.fn(), signal, settings: { ...context.settings, trajectory: true },
-    carLamps: { headlights: false, wipers: false },
+    onAction: vi.fn(), signal, settings: context.settings,
     inputControls: vi.fn((parent: HTMLElement) => { parent.append('input-controls'); }),
     controlsHelp: vi.fn((parent: HTMLElement) => { parent.append('controls-help'); }),
     resumeDisabled: false,
   };
   renderPausePanel(screen, { kind: 'lesson', stageId: 1 }, deps);
-  expect(screen.querySelector('[data-quick-setting="trajectory"]')?.getAttribute('aria-pressed'))
-    .toBe('true');
   expect(deps.inputControls).toHaveBeenCalledOnce();
   expect(deps.controlsHelp).toHaveBeenCalledOnce();
-  expect(screen.textContent).toContain('input-controlscontrols-help');
+  expect(screen.textContent).toContain('input-controls');
+  expect(screen.textContent).toContain('controls-help');
 });
 
 it('keeps Tab inside the panel and Escape dispatches nothing', () => {

@@ -617,7 +617,7 @@ test('keeps graphics settings read-only from a paused free-drive preview', async
   await expect(resume).toBeVisible();
 });
 
-test('quick-setting key O and the pause chip toggle Cam 360° and persist it', async ({ page }) => {
+test('quick-setting key O toggles Cam 360° and persists it; the pause panel has no chips', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await open(page);
@@ -630,16 +630,19 @@ test('quick-setting key O and the pause chip toggle Cam 360° and persist it', a
   await page.keyboard.press('o');
   await expect(hud).toHaveAttribute('data-overhead', 'true');
   await expect.poll(savedOverhead).toBe(true);
-
-  await page.keyboard.press('Escape');
-  const chip = page.locator('.pause-dock [data-quick-setting="overhead"]');
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute('aria-pressed', 'true');
-  await chip.click();
-  await expect(chip).toHaveAttribute('aria-pressed', 'false');
-  await expect(chip).toBeFocused();
+  await page.keyboard.press('o');
   await expect(hud).toHaveAttribute('data-overhead', 'false');
   await expect.poll(savedOverhead).toBe(false);
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pause-dock')).toBeVisible();
+  await expect(page.locator('.pause-dock [data-quick-setting]')).toHaveCount(0);
+  await expect(page.locator('.pause-dock [data-car-lamp]')).toHaveCount(0);
+  const toggle = page.getByRole('button', { name: 'Ẩn hướng dẫn điều khiển', exact: true });
+  await expect(page.locator('.pause-dock .controls-guide-list')).toBeVisible();
+  await toggle.click();
+  await expect(page.locator('.pause-dock .controls-guide-list')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Hiện hướng dẫn điều khiển', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

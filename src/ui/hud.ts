@@ -168,11 +168,11 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   let lampButtons: LampBinding | null = null;
   function gamepadHint(key: MessageKey): MessageKey {
     if (key === 'headlightsHint') {
-      return lampButtons?.headlights === L3_BUTTON ? 'headlightsHintGamepad' : 'headlightsHintPause';
+      return lampButtons?.headlights === L3_BUTTON ? 'headlightsHintGamepad' : 'headlightsHintKey';
     }
     if (key === 'wipersHint') {
       return lampButtons?.headlights === L3_BUTTON && lampButtons.holdForWipers
-        ? 'wipersHintGamepad' : 'wipersHintPause';
+        ? 'wipersHintGamepad' : 'wipersHintKey';
     }
     return key;
   }

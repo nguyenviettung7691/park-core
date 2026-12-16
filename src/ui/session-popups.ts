@@ -1,11 +1,10 @@
 import type { AppState, FailureReason, StageId, VehicleId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
-import type { CarLamps, ScreenAction, SettingsSaveV1 } from '../runtime-types';
+import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { failureText, historyStatusText, summaryRows } from './attempt-summary';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
-import { renderQuickSettings } from './quick-settings';
 import { prepareIcon } from './session-prepare';
 
 /* Left-docked pause panel for lesson and free-drive sessions (UI batch 06, #48). */
@@ -19,8 +18,6 @@ export interface PauseDeps {
   /** Controls guide for the selected input source. */
   controlsHelp(parent: HTMLElement): void;
   readonly resumeDisabled: boolean;
-  /** Headlight and wiper switches the lamp buttons show. */
-  readonly carLamps: CarLamps;
 }
 
 export type PauseVariant =
@@ -29,6 +26,8 @@ export type PauseVariant =
 
 /** The panel title; the pause screen is labelled by it. */
 export const PAUSE_TITLE_ID = 'pause-dock-title';
+/** The collapsible controls guide the toggle button shows and hides. */
+export const PAUSE_GUIDE_ID = 'pause-dock-guide';
 /** The contact-stop callout; the alert dialog is described by it. */
 export const PAUSE_ALERT_ID = 'pause-dock-alert';
 
@@ -52,26 +51,23 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
     button.addEventListener('click', () => onAction(next), { signal });
     return button;
   }
-  function chips() {
-    screen.append(renderQuickSettings(deps.settings, {
-      interactive: true, signal, onToggle: (setting) => onAction({ type: 'quick-setting', setting }),
-    }).element);
-  }
-  /** Headlight and wiper switches; driving is under pointer lock, so they live here too. */
-  function lamps() {
-    const group = el('div', 'pause-dock__actions pause-dock__lamps', screen);
-    for (const [lamp, label] of [['headlights', vi.headlights], ['wipers', vi.wipers]] as const) {
-      const on = deps.carLamps[lamp];
-      const button = action(group, `${label}: ${on ? vi.on : vi.off}`,
-        { type: lamp === 'headlights' ? 'toggle-headlights' : 'toggle-wipers' });
-      button.dataset.carLamp = lamp;
-      button.setAttribute('aria-pressed', String(on));
-    }
-  }
   function controls() {
     const section = el('section', 'pause-dock__controls', screen);
     deps.inputControls(section);
-    deps.controlsHelp(section);
+    // The guide is long: it can be folded away. Shown by default; not saved.
+    const toggle = el('button', 'quiet-action pause-dock__controls-toggle', section, vi.controlsToggleHide);
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-controls', PAUSE_GUIDE_ID);
+    const guide = el('div', 'pause-dock__guide', section);
+    guide.id = PAUSE_GUIDE_ID;
+    deps.controlsHelp(guide);
+    toggle.addEventListener('click', () => {
+      const show = guide.hidden;
+      guide.hidden = !show;
+      toggle.textContent = show ? vi.controlsToggleHide : vi.controlsToggleShow;
+      toggle.setAttribute('aria-expanded', String(show));
+    }, { signal });
   }
   function actions() {
     return el('div', 'pause-dock__actions', screen);
@@ -89,8 +85,6 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
     action(top, vi.resumeLesson, { type: 'resume' }, true).disabled = deps.resumeDisabled;
     action(top, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
     action(top, vi.help, { type: 'open-help' });
-    lamps();
-    chips();
     controls();
     const bottom = actions();
     action(bottom, vi.retryLesson, { type: 'retry' });
@@ -120,8 +114,6 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
   action(list, vi.help, { type: 'open-help' });
   action(list, vi.resetPreview, { type: 'reset-preview' });
   action(list, vi.closePreview, { type: 'menu' });
-  lamps();
-  chips();
 }
 
 const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {

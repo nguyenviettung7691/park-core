@@ -4,7 +4,7 @@ import type {
   VehicleId,
 } from './contracts';
 import type {
-  CarLamps, OnboardingStore, ScreenAction, ScreenContext, ShellOrigin, ShellView,
+  OnboardingStore, ScreenAction, ScreenContext, ShellOrigin, ShellView,
 } from './runtime-types';
 import type {
   AttemptHistorySnapshot, AttemptHistoryStatus, AttemptHistoryStore, PersistenceRecord,
@@ -41,7 +41,6 @@ import { ZERO_SEAT } from './views/head-pose';
 import { deriveVehicleAssetContract } from './vehicle/asset-contract';
 import { profiles as vehicleProfiles } from './vehicle/profiles';
 
-const LAMPS_OFF: CarLamps = { headlights: false, wipers: false };
 
 export interface AppDeps {
   createOnboarding: () => OnboardingStore;
@@ -118,7 +117,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   /** Vehicle of the open preview; its seat is the one the settings panel adjusts. */
   let previewVehicleId: VehicleId | null = null;
   /** Lamp switches of the open session, for the pause panel; toggles queued while paused show here. */
-  let carLamps: CarLamps = LAMPS_OFF;
   let historySnapshot: AttemptHistorySnapshot | null = null;
   let historyRequest = 0;
   let canvas: HTMLCanvasElement | null = null;
@@ -295,7 +293,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       unmountScreen = undefined;
     } else {
       unmountScreen = mountScreen(
-        layer, view.state, context, onAction, { ...view, seat: seatView(), carLamps }, inputSetup(),
+        layer, view.state, context, onAction, { ...view, seat: seatView() }, inputSetup(),
         () => context.settings,
       );
     }
@@ -499,7 +497,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         },
         onTelemetry(value) {
           if (!disposed && token === generation && view.preview === 'running') {
-            carLamps = { headlights: value.headlights, wipers: value.wipers };
             hud.update(value, context.settings.inputSource);
             observe(token, { kind: 'telemetry', telemetry: value });
           }
@@ -625,7 +622,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const environmentId: EnvironmentId = scenario?.environmentId ?? context.selectedFreeDriveMap;
     const vehicleId = context.selectedVehicleId;
     activeLessonStageId = mode === 'lesson' ? stageId : null;
-    carLamps = LAMPS_OFF;
     activeLessonVehicleId = mode === 'lesson' ? vehicleId : null;
     view = {
       state: { kind: 'loading', stageId, mode },
@@ -824,17 +820,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         refreshPersistence();
         drawScreen();
         break;
-      case 'toggle-headlights':
-      case 'toggle-wipers': {
-        // Pause panel only: the preview queues the toggle and applies it on resume.
-        if (!preview || view.preview !== 'paused' || view.calibrating || resumePending) return;
-        preview.enqueue({ type: action.type });
-        const lamp = action.type === 'toggle-headlights' ? 'headlights' : 'wipers';
-        carLamps = { ...carLamps, [lamp]: !carLamps[lamp] };
-        drawScreen();
-        layer.querySelector<HTMLElement>(`[data-car-lamp="${lamp}"]`)?.focus();
-        break;
-      }
       case 'select-vehicle':
         context = {
           ...context,
