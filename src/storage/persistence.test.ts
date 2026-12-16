@@ -173,6 +173,16 @@ describe('progress save version 2', () => {
     expect(unlockedStages(done)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
+  it('a version 2 save from the seven-lesson path [1 ... 6, 9] unlocks 7, keeps 8 locked and 9 completed', () => {
+    const { progress } = load({ version: 2, completedStages: [1, 2, 3, 4, 5, 6, 9], ...rest });
+    expect(progress.completedStages).toEqual([1, 2, 3, 4, 5, 6, 9]);
+    const unlocked = unlockedStages(progress);
+    expect(unlocked).toEqual([1, 2, 3, 4, 5, 6, 7, 9]);
+    expect(unlocked).not.toContain(8);
+    // Lesson 9 stays completed and open to replay; replaying it records nothing new.
+    expect(recordStageSuccess(progress, 9).completedStages).toEqual([1, 2, 3, 4, 5, 6, 9]);
+  });
+
   it('a version 2 save [1, 2, 4] unlocks lesson 3, the first unfinished one', () => {
     const { progress } = load({ version: 2, completedStages: [1, 2, 4], ...rest });
     expect(progress.completedStages).toEqual([1, 2, 4]);
