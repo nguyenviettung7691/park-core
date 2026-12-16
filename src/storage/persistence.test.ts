@@ -365,6 +365,8 @@ describe('versioned persistence', () => {
       JSON.stringify({ ...initialSettings, rumbleIntensity: 1.5 })],
     ['a non-boolean rumble switch', 'settings', keys.settings,
       JSON.stringify({ ...initialSettings, rumbleEnabled: 'yes' })],
+    ['a non-boolean sensors switch', 'settings', keys.settings,
+      JSON.stringify({ ...initialSettings, sensors: 'x' })],
     ['unsupported calibration version', 'calibration', keys.calibration,
       JSON.stringify({ version: 2, entries: [calibration] })],
     ['invalid calibration entry', 'calibration', keys.calibration,
@@ -542,6 +544,21 @@ describe('controller rumble in settings', () => {
   ])('rejects a rumble setting %s', (_name, patch) => {
     const store = createPersistence(() => memoryStorage());
     expect(() => store.saveSettings({ ...initialSettings, ...patch })).toThrow(RangeError);
+  });
+});
+
+describe('sensors switch in settings', () => {
+  it('loads older saves without it as absent (sensors on)', () => {
+    const storage = memoryStorage([[keys.settings, JSON.stringify(initialSettings)]]);
+    const snapshot = createPersistence(() => storage).snapshot();
+    expect(snapshot.recordStatus.settings).toBe('persistent');
+    expect(snapshot.settings.sensors).toBeUndefined();
+  });
+
+  it('round-trips sensors off', () => {
+    const storage = memoryStorage();
+    createPersistence(() => storage).saveSettings({ ...initialSettings, sensors: false });
+    expect(createPersistence(() => storage).snapshot().settings.sensors).toBe(false);
   });
 });
 

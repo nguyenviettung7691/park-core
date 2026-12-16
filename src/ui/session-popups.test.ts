@@ -42,7 +42,7 @@ const lesson = { stageId: 2 as const, stepIndex: 0, stepDwellS: 0, parkingDwellS
 
 const CHIP_NAMES = [
   `${messages.viewTab}: ${messages.driverCamera}`, messages.quickOverhead, messages.aidTrajectory,
-  messages.audioTab,
+  messages.quickSensors, messages.audioTab,
 ];
 
 const LAMPS_OFF = { headlights: false, wipers: false };

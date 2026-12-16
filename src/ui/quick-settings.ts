@@ -1,7 +1,12 @@
 import { vi } from '../messages';
 import type { SettingsSaveV1 } from '../runtime-types';
 
-export type QuickSetting = 'camera' | 'overhead' | 'trajectory' | 'mute';
+export type QuickSetting = 'camera' | 'overhead' | 'trajectory' | 'sensors' | 'mute';
+
+/** Sensors default to on: only an explicit `false` turns them off. */
+export function sensorsOn(settings: SettingsSaveV1): boolean {
+  return settings.sensors !== false;
+}
 
 /** Flips one in-session quick setting; every other field is left untouched. */
 export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetting): SettingsSaveV1 {
@@ -12,16 +17,18 @@ export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetti
       return { ...settings, overhead: !settings.overhead };
     case 'trajectory':
       return { ...settings, trajectory: !settings.trajectory };
+    case 'sensors':
+      return { ...settings, sensors: !sensorsOn(settings) };
     case 'mute':
       return { ...settings, muted: !settings.muted };
   }
 }
 
 const QUICK_SETTING_KEYS: Readonly<Record<string, QuickSetting>> = {
-  KeyC: 'camera', KeyO: 'overhead', KeyT: 'trajectory', KeyN: 'mute',
+  KeyC: 'camera', KeyO: 'overhead', KeyT: 'trajectory', KeyR: 'sensors', KeyN: 'mute',
 };
 
-/** C/O/T/N toggle a quick setting while `target` is the focused element. Never repeats. */
+/** C/O/T/R/N toggle a quick setting while `target` is the focused element. Never repeats. */
 export function bindQuickSettingKeys(
   target: HTMLElement, onToggle: (setting: QuickSetting) => void, signal: AbortSignal,
 ): void {
@@ -46,6 +53,7 @@ const CHIPS: ReadonlyArray<{ setting: QuickSetting; key: string }> = [
   { setting: 'camera', key: 'C' },
   { setting: 'overhead', key: 'O' },
   { setting: 'trajectory', key: 'T' },
+  { setting: 'sensors', key: 'R' },
   { setting: 'mute', key: 'N' },
 ];
 
@@ -55,6 +63,7 @@ function chipLabel(setting: QuickSetting, settings: SettingsSaveV1): string {
       return `${vi.viewTab}: ${settings.cameraMode === 'driver' ? vi.driverCamera : vi.chaseCamera}`;
     case 'overhead': return vi.quickOverhead;
     case 'trajectory': return vi.aidTrajectory;
+    case 'sensors': return vi.quickSensors;
     case 'mute': return vi.audioTab;
   }
 }
@@ -65,11 +74,12 @@ function chipOn(setting: QuickSetting, settings: SettingsSaveV1): boolean | null
     case 'camera': return null;
     case 'overhead': return settings.overhead;
     case 'trajectory': return settings.trajectory;
+    case 'sensors': return sensorsOn(settings);
     case 'mute': return !settings.muted;
   }
 }
 
-/** Chip strip for the C/O/T/N quick settings. Non-interactive (HUD) chips only show state. */
+/** Chip strip for the C/O/T/R/N quick settings. Non-interactive (HUD) chips only show state. */
 export function renderQuickSettings(
   settings: SettingsSaveV1,
   options: { interactive: boolean; onToggle?: (setting: QuickSetting) => void; signal: AbortSignal },

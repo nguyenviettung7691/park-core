@@ -110,6 +110,8 @@ export interface SettingsSaveV1 extends GraphicsSettings {
   readonly cameraMode: CameraMode;
   readonly overhead: boolean;
   readonly trajectory: boolean;
+  /** Parking-sensor silhouette and proximity tones; absent means on. */
+  readonly sensors?: boolean;
   readonly inputSource: InputSource;
   /** Driver mirror adjustments per vehicle (degrees); absent means default aim. */
   readonly mirrorAdjustments?: Readonly<Partial<Record<VehicleId, SavedMirrorOffsets>>>;

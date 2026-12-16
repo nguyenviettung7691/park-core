@@ -20,7 +20,7 @@ describe('controls guide', () => {
 
   it('controls guide renders quick-settings keys as keycaps', () => {
     expect(vi.controlsHelp).toContain(
-      'C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; Escape: tạm dừng.',
+      'C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; R: bật/tắt cảm biến; V: bật/tắt toàn màn hình; Escape: tạm dừng.',
     );
     const list = renderControlsGuide(vi.controlsHelp);
     const caps = [...list.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
@@ -67,4 +67,10 @@ it('source switch picks the guide', () => {
   expect(pad.matches('.gamepad-guide')).toBe(true);
   expect(pad.querySelector('svg[data-controller-kind="wheel"]')).not.toBeNull();
   expect(renderControlsFor('gamepad').querySelector('svg[data-controller-kind="gamepad"]')).not.toBeNull();
+});
+
+it('keyboard guide lists the sensors and full-screen keys as keycaps', () => {
+  const caps = [...renderControlsFor('keyboard').querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
+  expect(caps).toContain('R');
+  expect(caps).toContain('V');
 });
