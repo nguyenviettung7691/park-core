@@ -74,6 +74,18 @@ describe('bindQuickSettingKeys', () => {
     });
   }
 
+  it('KeyV calls onFullscreen once, not onToggle, and ignores repeats', () => {
+    const onFullscreen = vi.fn();
+    controller.abort();
+    controller = new AbortController();
+    bindQuickSettingKeys(canvas, (setting) => toggled.push(setting), controller.signal, onFullscreen);
+    const event = press('KeyV');
+    press('KeyV', { repeat: true });
+    expect(onFullscreen).toHaveBeenCalledOnce();
+    expect(event.defaultPrevented).toBe(true);
+    expect(toggled).toEqual([]);
+  });
+
   it('ignores repeats and modifier chords', () => {
     press('KeyO', { repeat: true });
     for (const init of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
@@ -153,6 +165,25 @@ describe('renderQuickSettings', () => {
     expect(before[0].textContent).toContain(`${copy.viewTab}: ${copy.chaseCamera}`);
     expect(before[1].getAttribute('aria-pressed')).toBe('true');
     expect(before[4].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('non-interactive strip ends with a full-screen chip that follows setFullscreen', () => {
+    const ctl = new AbortController();
+    const strip = renderQuickSettings(base, { interactive: false, signal: ctl.signal });
+    const fullscreen = chip(strip.element, 'fullscreen' as QuickSetting);
+    expect(fullscreen.querySelector('kbd.keycap')?.textContent).toBe('V');
+    expect(fullscreen.textContent).toContain(copy.quickFullscreen);
+    expect(fullscreen.dataset.active).toBe('false');
+    strip.setFullscreen(true);
+    expect(fullscreen.dataset.active).toBe('true');
+    strip.setFullscreen(false);
+    expect(fullscreen.dataset.active).toBe('false');
+  });
+
+  it('interactive strip has no full-screen chip unless asked for', () => {
+    const ctl = new AbortController();
+    const { element } = renderQuickSettings(base, { interactive: true, signal: ctl.signal });
+    expect(element.querySelector('[data-quick-setting="fullscreen"]')).toBeNull();
   });
 
   it('non-interactive strip has no buttons, is aria-hidden and marks data-active', () => {

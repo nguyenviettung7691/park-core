@@ -878,6 +878,21 @@ describe('batch 06 HUD corners', () => {
     hud.dispose();
   });
 
+  it('HUD full-screen chip follows fullscreenchange', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.updateSettings(context.settings);
+    const chip = element.querySelector<HTMLElement>('[data-quick-setting="fullscreen"]')!;
+    expect(chip.dataset.active).toBe('false');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.body });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    expect(chip.dataset.active).toBe('true');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => null });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    expect(chip.dataset.active).toBe('false');
+    hud.dispose();
+  });
+
   it('HUD quick-settings strip follows updateSettings', () => {
     const element = root();
     const hud = mountHud(element, vi.fn());

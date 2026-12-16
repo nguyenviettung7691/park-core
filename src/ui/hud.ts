@@ -224,6 +224,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   session.hidden = true;
   let quickSettings: QuickSettingsStrip | null = null;
   root.append(hud, session);
+  document.addEventListener('fullscreenchange', () => {
+    quickSettings?.setFullscreen(Boolean(document.fullscreenElement));
+  }, { signal: listeners.signal });
   function setText(node: HTMLElement, value: string) {
     if (node.textContent !== value) node.textContent = value;
   }
@@ -434,6 +437,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       if (quickSettings) quickSettings.update(value);
       else {
         quickSettings = renderQuickSettings(value, { interactive: false, signal: listeners.signal });
+        quickSettings.setFullscreen(Boolean(document.fullscreenElement));
         session.append(quickSettings.element);
       }
     },

@@ -24,29 +24,36 @@ export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetti
   }
 }
 
+/** V toggles full screen; it is a browser action, not a saved setting. */
+const FULLSCREEN_KEY = 'KeyV';
+
 const QUICK_SETTING_KEYS: Readonly<Record<string, QuickSetting>> = {
   KeyC: 'camera', KeyO: 'overhead', KeyT: 'trajectory', KeyR: 'sensors', KeyN: 'mute',
 };
 
-/** C/O/T/R/N toggle a quick setting while `target` is the focused element. Never repeats. */
+/** C/O/T/R/N toggle a quick setting and V full screen while `target` is the focused element. Never repeats. */
 export function bindQuickSettingKeys(
   target: HTMLElement, onToggle: (setting: QuickSetting) => void, signal: AbortSignal,
+  onFullscreen?: () => void,
 ): void {
   target.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Focus in an input/select/textarea/contenteditable means the target is not active.
     if (target.ownerDocument.activeElement !== target) return;
     const setting = QUICK_SETTING_KEYS[event.code];
-    if (setting === undefined) return;
+    if (setting === undefined && !(event.code === FULLSCREEN_KEY && onFullscreen)) return;
     event.preventDefault();
     if (event.repeat) return;
-    onToggle(setting);
+    if (setting === undefined) onFullscreen?.();
+    else onToggle(setting);
   }, { signal });
 }
 
 export interface QuickSettingsStrip {
   readonly element: HTMLElement;
   update(settings: SettingsSaveV1): void;
+  /** Marks the full-screen chip, when the strip has one. */
+  setFullscreen(active: boolean): void;
 }
 
 const CHIPS: ReadonlyArray<{ setting: QuickSetting; key: string }> = [
@@ -82,7 +89,10 @@ function chipOn(setting: QuickSetting, settings: SettingsSaveV1): boolean | null
 /** Chip strip for the C/O/T/R/N quick settings. Non-interactive (HUD) chips only show state. */
 export function renderQuickSettings(
   settings: SettingsSaveV1,
-  options: { interactive: boolean; onToggle?: (setting: QuickSetting) => void; signal: AbortSignal },
+  options: {
+    interactive: boolean; onToggle?: (setting: QuickSetting) => void; onFullscreen?: () => void;
+    signal: AbortSignal;
+  },
 ): QuickSettingsStrip {
   const element = document.createElement('div');
   element.className = 'quick-settings';
@@ -123,7 +133,34 @@ export function renderQuickSettings(
     };
   });
 
+  // Full screen has no saved state: the HUD strip shows it, an interactive strip only when it can act.
+  let fullscreenChip: HTMLElement | null = null;
+  if (!options.interactive || options.onFullscreen) {
+    const chip = document.createElement(options.interactive ? 'button' : 'span');
+    chip.className = 'quick-chip';
+    chip.dataset.quickSetting = 'fullscreen';
+    const label = document.createElement('span');
+    label.className = 'quick-chip__label';
+    label.textContent = vi.quickFullscreen;
+    const keycap = document.createElement('kbd');
+    keycap.className = 'keycap';
+    keycap.textContent = 'V';
+    chip.append(label, keycap);
+    if (chip instanceof HTMLButtonElement) {
+      chip.type = 'button';
+      chip.setAttribute('aria-label', vi.quickFullscreen);
+      chip.addEventListener('click', () => options.onFullscreen?.(), { signal: options.signal });
+    } else chip.dataset.active = 'false';
+    element.append(chip);
+    fullscreenChip = chip;
+  }
+  const setFullscreen = (active: boolean): void => {
+    if (!fullscreenChip) return;
+    if (options.interactive) fullscreenChip.setAttribute('aria-pressed', String(active));
+    else fullscreenChip.dataset.active = String(active);
+  };
+
   const update = (next: SettingsSaveV1): void => refreshers.forEach((refresh) => refresh(next));
   update(settings);
-  return { element, update };
+  return { element, update, setFullscreen };
 }

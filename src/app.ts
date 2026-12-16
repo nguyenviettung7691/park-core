@@ -19,6 +19,7 @@ import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
 
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
+import { toggleFullscreen } from './ui/fullscreen';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
@@ -438,6 +439,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     canvasKeys = new AbortController();
     bindQuickSettingKeys(
       canvas, (setting) => onAction({ type: 'quick-setting', setting }), canvasKeys.signal,
+      () => { void toggleFullscreen(document); },
     );
     currentLesson = mode.kind === 'lesson' ? {
       stageId: mode.scenario.stageId,
