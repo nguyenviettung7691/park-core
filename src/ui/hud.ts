@@ -12,7 +12,7 @@ import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
 import { lessonChecklist, type ChecklistStep } from '../lessons/checklist';
 import { renderQuickSettings, sensorsOn, type QuickSettingsStrip } from './quick-settings';
-import { createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
+import { createHudIcon, createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
 
 export interface Hud {
   updateLesson(lesson: LessonRuntime | null): void;
@@ -133,6 +133,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     field.dataset.telemetry = name;
     telemetryFields.set(name, field);
   }
+  // The parking brake is an icon; its state rides data-on and the accessible name.
+  const parkingBrakeField = telemetryFields.get('parking-brake')!;
+  parkingBrakeField.setAttribute('role', 'img');
+  parkingBrakeField.append(createHudIcon('parking-brake'));
   const speedValue = document.createTextNode('');
   const speedUnit = el('span', 'speed-unit');
   telemetryFields.get('speed')!.append(speedValue, speedUnit);
@@ -178,13 +182,13 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   }
   telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
   // Gas and brake are separate pedals and can be held together (gamepad triggers), so each
-  // gets its own bar; one shared bar could not show both at once. The visible label is drawn
-  // from data-label so the card stays text-free while hidden; the meter carries its own name.
+  // gets its own bar; one shared bar could not show both at once. An icon names each bar
+  // visually; the meter carries the accessible name.
   const pedals = el('div', 'pedal-meters', telemetrySub);
   function pedalMeter(name: 'throttle' | 'brake', label: string): HTMLMeterElement {
     const row = el('div', 'pedal-meter', pedals);
     row.dataset.pedal = name;
-    ariaHidden(el('span', 'pedal-label', row)).dataset.label = label;
+    row.append(createHudIcon(name));
     const meter = document.createElement('meter');
     meter.dataset.telemetry = name;
     meter.min = 0; meter.max = 1; meter.value = 0;
@@ -385,7 +389,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       if (!telemetry) {
         speedValue.data = '';
         setText(speedUnit, '');
-        for (const name of ['gear', 'parking-brake', 'indicator']) setText(telemetryFields.get(name)!, '');
+        for (const name of ['gear', 'indicator']) setText(telemetryFields.get(name)!, '');
+        parkingBrakeField.dataset.on = 'false';
+        parkingBrakeField.removeAttribute('aria-label');
+        parkingBrakeField.removeAttribute('title');
         gearCells.forEach((cell) => { setText(cell, ''); cell.dataset.active = 'false'; });
         lampNodes.left.dataset.on = 'false';
         lampNodes.right.dataset.on = 'false';
@@ -409,7 +416,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       carLamps.wipers.dataset.on = String(telemetry.wipers);
       telemetryFields.get('parking-brake')!.dataset.on = String(telemetry.parkingBrake);
       setText(telemetryFields.get('gear')!, gearLabel(telemetry));
-      setText(telemetryFields.get('parking-brake')!, `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`);
+      const parkingBrakeLabel = `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`;
+      parkingBrakeField.setAttribute('aria-label', parkingBrakeLabel);
+      parkingBrakeField.title = parkingBrakeLabel;
       setText(telemetryFields.get('indicator')!, telemetry.indicator === 'off' ? '' :
         telemetry.indicator === 'left' ? vi.indicatorLeft : vi.indicatorRight);
       throttleMeter.value = telemetry.throttle ?? 0;

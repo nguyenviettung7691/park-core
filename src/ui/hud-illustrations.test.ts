@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
+import { createHudIcon, createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
 
 const zones = (svg: SVGSVGElement, end: 'front' | 'rear') =>
   [...svg.querySelectorAll<SVGPathElement>(`g[data-end="${end}"] path[data-zone]`)];
@@ -70,5 +70,17 @@ describe('formatNearest', () => {
     const rear = { id: 'rear-center', band: 'yellow', distanceM: 1.4 } as const;
     expect(formatNearest(front, rear)).toBe('0.6m');
     expect(formatNearest(null, rear)).toBe('1.4m');
+  });
+});
+
+describe('HUD icons', () => {
+  it.each(['parking-brake', 'throttle', 'brake'] as const)('draws a decorative %s icon', (name) => {
+    const svg = createHudIcon(name);
+    expect(svg.classList.contains('hud-icon')).toBe(true);
+    expect(svg.dataset.icon).toBe(name);
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg.querySelectorAll('path, rect, circle').length).toBeGreaterThan(0);
+    expect(svg.textContent).toBe('');
   });
 });

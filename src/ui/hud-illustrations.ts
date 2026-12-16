@@ -95,3 +95,30 @@ export function formatNearest(front: Warning | null, rear: Warning | null): stri
   const distances = [front, rear].flatMap((warning) => warning?.distanceM == null ? [] : [warning.distanceM]);
   return distances.length === 0 ? MAX_RANGE_LABEL : `${Math.min(...distances).toFixed(1)}m`;
 }
+
+export type HudIconName = 'parking-brake' | 'throttle' | 'brake';
+
+const ICON_SHAPES: Readonly<Record<HudIconName, string>> = {
+  // A circled "P".
+  'parking-brake': '<circle cx="12" cy="12" r="9"/><path d="M9.8 17V7.2h3.2a2.9 2.9 0 0 1 0 5.8H9.8"/>',
+  // Narrow, tall gas pedal with grip ribs.
+  throttle: '<path d="M9 3h6l1.8 15.2a1.8 1.8 0 0 1-1.8 2H9a1.8 1.8 0 0 1-1.8-2z"/><path d="M9.6 8.5h4.8M9.8 12.5h4.4M10 16.5h4"/>',
+  // Wide, short brake pedal with grip ribs.
+  brake: '<rect x="4" y="6" width="16" height="12" rx="2.6"/><path d="M8 10h8M8 14h8"/>',
+};
+
+/** Decorative telemetry icon in `currentColor`; the owner element carries the accessible name. */
+export function createHudIcon(name: HudIconName): SVGSVGElement {
+  const svg = svgEl('svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('hud-icon');
+  svg.dataset.icon = name;
+  svg.innerHTML = ICON_SHAPES[name];
+  return svg;
+}

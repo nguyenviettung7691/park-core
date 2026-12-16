@@ -502,13 +502,16 @@ body {
 [data-telemetry='parking-brake'] {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 3px 6px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--line);
-  color: var(--text-body);
-  font-size: 0.75rem;
-  font-weight: 700;
+  color: var(--text-faint);
+}
+
+[data-telemetry='parking-brake'] .hud-icon {
+  width: 20px;
+  height: 20px;
 }
 
 [data-telemetry='parking-brake'][data-on='true'] {
@@ -527,7 +530,7 @@ body {
   display: none;
 }
 
-/* Gas and brake pedal bars: one labeled row each, gas green and brake rose. */
+/* Gas and brake pedal bars: one icon row each, gas green and brake rose. */
 .pedal-meters {
   display: grid;
   gap: 4px;
@@ -536,18 +539,19 @@ body {
 
 .pedal-meter {
   display: grid;
-  grid-template-columns: auto 4.5rem;
+  grid-template-columns: 18px 4.5rem;
   align-items: center;
   gap: 8px;
   color: var(--text-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  text-align: right;
 }
 
-.pedal-label::before {
-  content: attr(data-label);
+.pedal-meter .hud-icon {
+  width: 18px;
+  height: 18px;
 }
+
+.pedal-meter[data-pedal='throttle'] .hud-icon { color: var(--ok); }
+.pedal-meter[data-pedal='brake'] .hud-icon { color: var(--danger); }
 
 .pedal-meter meter {
   width: 100%;

@@ -197,7 +197,7 @@ test('real keyboard drivetrain, brake, invalid shift, pause, stale key and reset
   await page.getByRole('button', { name: 'Đặt lại xe', exact: true }).click();
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="gear"]')).toHaveText('P');
-  await expect(page.locator('#telemetry')).toContainText('Phanh tay: Bật');
+  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
@@ -423,7 +423,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await page.keyboard.down('s');
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
   await page.keyboard.press('Space');
-  await expect(page.locator('#telemetry')).toContainText('Phanh tay: Bật');
+  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
   await page.keyboard.up('s');
   await expect(page.locator('#status-message')).not.toContainText('Xe đã chạm');
   await expect.poll(() => page.evaluate(() =>
@@ -466,7 +466,7 @@ test('keeps the sensors silhouette and distance visible while warnings are muted
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   await page.keyboard.press('Space');
-  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveText('Phanh tay: Bật');
+  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
   await page.keyboard.up('s');
   await expect(page.locator('#hud')).toHaveAttribute('data-session', 'running');
   await expect(page.locator('#status-message')).not.toContainText('Xe đã chạm');

@@ -612,9 +612,12 @@ it('shows separate gas and brake bars from pedal telemetry', () => {
   expect(meter('brake').value).toBeCloseTo(0.4);
   expect(meter('throttle').getAttribute('aria-label')).toBe(messages.throttle);
   expect(meter('brake').getAttribute('aria-label')).toBe(messages.brake);
-  const label = (name: string) =>
-    element.querySelector<HTMLElement>(`[data-pedal="${name}"] .pedal-label`)!.dataset.label;
-  expect([label('throttle'), label('brake')]).toEqual([messages.throttle, messages.brake]);
+  for (const name of ['throttle', 'brake']) {
+    const row = element.querySelector<HTMLElement>(`[data-pedal="${name}"]`)!;
+    expect(row.querySelector('svg.hud-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(row.querySelector('.pedal-label')).toBeNull();
+    expect(row.textContent).toBe('');
+  }
   hud.update({ ...base, throttle: undefined }, 'keyboard');
   expect(meter('throttle').value).toBe(0);
   hud.update(null, 'keyboard');
@@ -837,7 +840,17 @@ describe('batch 06 HUD corners', () => {
     expect(active()).toEqual(['R']);
     expect(node.querySelector('[data-telemetry="speed"]')?.textContent).toBe('3 km/h');
     expect(node.querySelector('[data-telemetry="gear"]')?.textContent).toBe('R');
-    expect(node.querySelector('[data-telemetry="parking-brake"]')?.textContent).toBe('Phanh tay: Tắt');
+    const brake = node.querySelector<HTMLElement>('[data-telemetry="parking-brake"]')!;
+    expect(brake.textContent).toBe('');
+    expect(brake.querySelector('svg.hud-icon')).not.toBeNull();
+    expect(brake.getAttribute('role')).toBe('img');
+    expect(brake.getAttribute('aria-label')).toBe('Phanh tay: Tắt');
+    expect(brake.title).toBe('Phanh tay: Tắt');
+    expect(brake.dataset.on).toBe('false');
+    hud.update({ ...telemetry, parkingBrake: true }, 'keyboard');
+    expect(brake.getAttribute('aria-label')).toBe('Phanh tay: Bật');
+    expect(brake.dataset.on).toBe('true');
+    hud.update(telemetry, 'keyboard');
     expect(node.querySelector('[data-telemetry="indicator"]')?.textContent).toBe(messages.indicatorRight);
     expect(node.querySelector('[data-telemetry="brake"]')?.tagName).toBe('METER');
     expect(node.querySelector('[data-lamp="right"]')?.getAttribute('data-on')).toBe('true');
