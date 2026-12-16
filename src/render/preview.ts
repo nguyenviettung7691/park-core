@@ -787,7 +787,7 @@ export function createPreview(
           }
         });
         const audioUpdate = audioUpdates.at(-1);
-        if (audioUpdate && running) {
+        if (audioUpdate && running && currentSettings.sensors !== false) {
           audio?.update(audioUpdate.sensors, audioUpdate.speedMps, audioUpdate.simulationTimeS);
         }
         if (running) flushDrivingFeedback();

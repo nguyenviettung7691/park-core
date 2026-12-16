@@ -215,6 +215,40 @@ function fixture() {
   };
 }
 
+/** Stubs AudioContext with a recording fake whose master gain shows whether a proximity beep sounds. */
+function stubCatchupAudio() {
+  class CatchupAudioContext {
+    state = 'suspended';
+    currentTime = 0;
+    destination = {};
+    gain = {
+      value: 0,
+      setValueAtTime: vi.fn((value: number) => { this.gain.value = value; }),
+      cancelScheduledValues: vi.fn(),
+    };
+    gainNode = { gain: this.gain, connect: vi.fn(), disconnect: vi.fn() };
+    oscillator = {
+      frequency: { value: 0, setValueAtTime: vi.fn() },
+      type: 'sine',
+      connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn(),
+    };
+    nodes = drivingNodes(this);
+    sampleRate = this.nodes.sampleRate;
+    createGain = vi.fn(this.nodes.createGain);
+    createOscillator = vi.fn(this.nodes.createOscillator);
+    createBiquadFilter = this.nodes.createBiquadFilter;
+    createBuffer = this.nodes.createBuffer;
+    createBufferSource = this.nodes.createBufferSource;
+    resume = vi.fn(async () => { this.state = 'running'; });
+    suspend = vi.fn(async () => { this.state = 'suspended'; });
+    close = vi.fn(async () => { this.state = 'closed'; });
+    constructor() { contexts.push(this); }
+  }
+  const contexts: CatchupAudioContext[] = [];
+  vi.stubGlobal('AudioContext', CatchupAudioContext);
+  return contexts;
+}
+
 describe('driving soundscape in the preview', () => {
   const contexts: RecordingContext[] = [];
   class SoundscapeContext extends RecordingContext {
@@ -335,35 +369,7 @@ describe('preview lifecycle', () => {
   });
 
   it('coalesces audio warnings during a catch-up frame so a beep is not cancelled immediately', async () => {
-    class CatchupAudioContext {
-      state = 'suspended';
-      currentTime = 0;
-      destination = {};
-      gain = {
-        value: 0,
-        setValueAtTime: vi.fn((value: number) => { this.gain.value = value; }),
-        cancelScheduledValues: vi.fn(),
-      };
-      gainNode = { gain: this.gain, connect: vi.fn(), disconnect: vi.fn() };
-      oscillator = {
-        frequency: { value: 0, setValueAtTime: vi.fn() },
-        type: 'sine',
-        connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn(),
-      };
-      nodes = drivingNodes(this);
-      sampleRate = this.nodes.sampleRate;
-      createGain = vi.fn(this.nodes.createGain);
-      createOscillator = vi.fn(this.nodes.createOscillator);
-      createBiquadFilter = this.nodes.createBiquadFilter;
-      createBuffer = this.nodes.createBuffer;
-      createBufferSource = this.nodes.createBufferSource;
-      resume = vi.fn(async () => { this.state = 'running'; });
-      suspend = vi.fn(async () => { this.state = 'suspended'; });
-      close = vi.fn(async () => { this.state = 'closed'; });
-      constructor() { contexts.push(this); }
-    }
-    const contexts: CatchupAudioContext[] = [];
-    vi.stubGlobal('AudioContext', CatchupAudioContext);
+    const contexts = stubCatchupAudio();
     const f = fixture();
     const obstacle = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC });
     obstacle.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 0.2, 0.05)));
@@ -376,6 +382,27 @@ describe('preview lifecycle', () => {
 
     expect(f.events.onSensors.mock.calls.at(-1)?.[0].readings
       .some((reading: SensorReading) => reading.band === 'red')).toBe(true);
+    expect(contexts[0]!.gain.value).toBeGreaterThan(0);
+    p.dispose();
+  });
+
+  it('silences proximity tones while sensors are off and resumes them when back on', async () => {
+    const contexts = stubCatchupAudio();
+    const f = fixture();
+    const obstacle = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC });
+    obstacle.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 0.2, 0.05)));
+    obstacle.position.set(0, 0.45, 1.335);
+    f.world.addBody(obstacle);
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    p.updateSettings({ ...settings, sensors: false });
+    p.unlockAudio();
+    await vi.waitFor(() => expect(contexts[0]?.state).toBe('running'));
+    f.frame(100);
+    expect(f.events.onSensors.mock.calls.at(-1)?.[0].readings
+      .some((reading: SensorReading) => reading.band === 'red')).toBe(true);
+    expect(contexts[0]!.gain.value).toBe(0);
+    p.updateSettings({ ...settings, sensors: true });
+    f.frame(300);
     expect(contexts[0]!.gain.value).toBeGreaterThan(0);
     p.dispose();
   });
