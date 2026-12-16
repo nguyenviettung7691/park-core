@@ -49,7 +49,7 @@ body {
 }
 
 /* Session HUD: game-style corners. Top left: lesson step card and observation checklist;
-   bottom left: front sensor, rear sensor and telemetry; bottom right: left clear for the
+   bottom left: sensors silhouette and telemetry; bottom right: left clear for the
    overhead inset drawn by the renderer; top right (outside #hud): the status-only
    quick-settings strip. */
 #hud {
@@ -324,41 +324,25 @@ body {
   color: var(--text-faint);
 }
 
-/* Sensor cards: reading and reminder beside the ultrasonic arc. */
+/* Sensors card: one top-down car with front and rear arcs, and the nearest distance beside it. */
 .proximity-warning {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 78px;
-  grid-template-areas:
-    'reading arc'
-    'guidance arc';
+  display: flex;
   align-items: center;
-  gap: 2px 12px;
-  padding: 10px 14px;
+  gap: 12px;
+  width: fit-content;
+  padding: 8px 12px;
   border-left-width: 4px;
-  font-size: 0.8125rem;
+  font-size: 1.125rem;
   font-weight: 700;
-  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
-.sensor-reading {
-  grid-area: reading;
-}
-
-.sensor-guidance {
-  grid-area: guidance;
+.proximity-warning .sensor-car {
+  order: -1;
   display: block;
-  font-size: 0.6875rem;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.proximity-warning .sensor-arc {
-  grid-area: arc;
-  width: 78px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--obsidian-950);
+  width: 3rem;
+  height: auto;
 }
 
 .sensor-green {
@@ -605,26 +589,24 @@ body {
 @media (max-width: 768px) {
   #hud {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
     grid-template-areas:
-      'lesson' 'checklist' '.' 'status' 'front' 'rear' 'telemetry';
+      'lesson' 'checklist' '.' 'status' 'proximity' 'telemetry';
   }
   #hud:has(#observation-checklist[hidden]) {
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas:
-      'lesson' '.' 'status' 'front' 'rear' 'telemetry';
+      'lesson' '.' 'status' 'proximity' 'telemetry';
   }
   #hud[data-overhead='true'] { padding-bottom: calc(var(--overhead-inset-size, 320px) + 32px); }
   .hud-corner { display: contents; }
   #lesson-strip { grid-area: lesson; }
   #observation-checklist { grid-area: checklist; }
-  #proximity-front { grid-area: front; }
-  #proximity-rear { grid-area: rear; }
+  #proximity { grid-area: proximity; }
   #telemetry { grid-area: telemetry; }
   #lesson-strip,
   #observation-checklist,
-  #telemetry,
-  .proximity-warning {
+  #telemetry {
     width: min(100%, 28rem);
   }
   #session-controls { display: none; }
@@ -648,14 +630,9 @@ body {
   .gear-cell { width: 24px; }
 }
 
-/* Phones: no arc, reminder or hint row, so the stack clears the overhead inset. */
+/* Phones: a smaller car and no hint row, so the stack clears the overhead inset. */
 @media (max-width: 390px) {
-  .proximity-warning {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'reading';
-  }
-  .proximity-warning .sensor-arc,
-  .proximity-warning .sensor-guidance,
+  .proximity-warning .sensor-car { width: 2.25rem; }
   #lesson-strip .hud-hint { display: none; }
 }
 
@@ -3523,14 +3500,8 @@ button.quick-chip {
   }
 }
 
-/* Ultrasonic sensor arc (HUD sensor cards) */
-.sensor-arc {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.sensor-arc-bumper {
+/* Sensors silhouette: car body and front/rear proximity arcs */
+.sensor-car-body {
   fill: var(--line-strong);
 }
 

@@ -79,7 +79,7 @@ for (const [width, height] of [[1440, 900], [412, 915], [390, 844]]) {
     await page.getByRole('button', { name: vi.startDriving, exact: true }).click();
     await expect(page.locator('#hud')).toHaveAttribute('data-overhead', 'true');
     await expect(page.locator('#lesson-strip')).toBeVisible();
-    await expect(page.locator('.proximity-warning')).toHaveCount(2);
+    await expect(page.locator('.proximity-warning')).toHaveCount(1);
     await expect.poll(() => page.evaluate(() => {
       const size = Number.parseFloat(document.querySelector<HTMLElement>('#app')!.style.getPropertyValue('--overhead-inset-size'));
       const inset = { x: innerWidth - size - 16, y: innerHeight - size - 16 };
@@ -158,7 +158,7 @@ for (const [width, height] of [[2560, 1440], [1440, 900], [1280, 720], [390, 844
     await expect(start).toBeInViewport();
     await start.click();
     await expect(page.locator('#telemetry')).toBeVisible();
-    await expect(page.locator('.proximity-warning')).toHaveCount(2);
+    await expect(page.locator('.proximity-warning')).toHaveCount(1);
     expect(await page.evaluate(() => {
       const bounds = [...document.querySelectorAll<HTMLElement>('#lesson-strip, #observation-checklist, #telemetry, .proximity-warning')]
         .map((node) => node.getBoundingClientRect());

@@ -125,7 +125,6 @@ export const vi = {
   pauseDriveEyebrow: 'Tạm dừng phiên lái',
   contactStopEyebrow: 'Dừng khẩn cấp',
   resumeLesson: 'Tiếp tục bài học',
-  sensorReminder: 'Cảm biến có thể bỏ sót vật cản.',
   keyboardSteer: 'A / D: đánh lái',
   keyboardPedals: 'W: ga · S: phanh, không phải lùi',
   keyboardGear: 'Giữ phanh (S), dùng phím mũi tên gạt cần số theo rãnh: P→D là → ↓ ↓ ↓ ←. Chọn R để lùi.',

@@ -1219,10 +1219,10 @@ it('preserves audio-unavailable notice and renders real sensor readings from the
     ],
   };
   f.events.onSensors(sensors);
-  expect(f.root.querySelector<HTMLElement>('#proximity-front')?.hidden).toBe(false);
-  expect(f.root.querySelector('#proximity-front')?.textContent).toContain('0,55');
+  expect(f.root.querySelector<HTMLElement>('#proximity')?.hidden).toBe(false);
+  expect(f.root.querySelector('#proximity')?.textContent).toContain('0.6m');
   f.leaveRunning();
-  expect(f.root.querySelector<HTMLElement>('#proximity-front')?.hidden).toBe(true);
+  expect(f.root.querySelector<HTMLElement>('#proximity')?.hidden).toBe(true);
   app.dispose();
 });
 

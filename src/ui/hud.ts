@@ -11,8 +11,8 @@ import type { ObservationPrompt } from '../lessons/observation';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
 import { lessonChecklist, type ChecklistStep } from '../lessons/checklist';
-import { renderQuickSettings, type QuickSettingsStrip } from './quick-settings';
-import { createSensorArc, setSensorArc } from './hud-illustrations';
+import { renderQuickSettings, sensorsOn, type QuickSettingsStrip } from './quick-settings';
+import { createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
 
 export interface Hud {
   updateLesson(lesson: LessonRuntime | null): void;
@@ -109,7 +109,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   };
   for (const [id, parent] of [
     ['lesson-strip', corners.tl], ['observation-checklist', corners.tl],
-    ['proximity-front', corners.bl], ['proximity-rear', corners.bl], ['telemetry', corners.bl],
+    ['proximity', corners.bl], ['telemetry', corners.bl],
     ['overhead-frame', corners.br],
     ['status-message', hud],
   ] as const) {
@@ -204,19 +204,11 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   checklist.setAttribute('aria-live', 'polite');
   checklist.setAttribute('role', 'status');
   const renderChecklist = keyedContent(checklist);
-  const frontSensorNode = nodes.get('proximity-front')!;
-  const rearSensorNode = nodes.get('proximity-rear')!;
-  const sensorPanels = ([[frontSensorNode, 'front'], [rearSensorNode, 'rear']] as const).map(([node, side]) => {
-    const reading = document.createElement('span');
-    reading.className = 'sensor-reading';
-    const guidance = document.createElement('small');
-    guidance.className = 'sensor-guidance';
-    const arc = createSensorArc(side);
-    node.append(reading, guidance, arc);
-    return { node, reading, guidance, arc };
-  });
-  frontSensorNode.setAttribute('aria-live', 'off');
-  rearSensorNode.setAttribute('aria-live', 'off');
+  const proximityNode = nodes.get('proximity')!;
+  const sensorReading = el('span', 'sensor-reading', proximityNode);
+  const sensorCar = createSensorCar();
+  proximityNode.append(sensorCar);
+  proximityNode.setAttribute('aria-live', 'off');
   const sensorAnnouncement = document.createElement('div');
   sensorAnnouncement.id = 'sensor-announcement';
   sensorAnnouncement.className = 'sr-only';
@@ -225,6 +217,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   sensorAnnouncement.setAttribute('aria-atomic', 'true');
   hud.append(sensorAnnouncement);
   let announcedWarnings = '';
+  let lastSensors: SensorSnapshot | null = null;
+  let sensorsEnabled = true;
   const session = document.createElement('div');
   session.id = 'session-controls';
   session.hidden = true;
@@ -307,6 +301,40 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       ];
     });
   }
+  function renderSensors() {
+    const sensors = sensorsEnabled ? lastSensors : null;
+    if (!sensors) {
+      proximityNode.hidden = true;
+      proximityNode.className = '';
+      sensorReading.textContent = '';
+      setSensorCar(sensorCar, null, null);
+      if (announcedWarnings !== '') {
+        setText(sensorAnnouncement, '');
+        announcedWarnings = '';
+      }
+      return;
+    }
+    const announcements: string[] = [];
+    const warningKeys: string[] = [];
+    const [front, rear] = ([['front-', vi.sensorFront], ['rear-', vi.sensorRear]] as const).map(([prefix, sideLabel]) => {
+      const warning = selectMostSevereWarning(sensors.readings.filter((reading) => reading.id.startsWith(prefix)));
+      if (warning) {
+        warningKeys.push(`${warning.id}:${warning.band}`);
+        announcements.push(`${sideLabel}: ${bandNames[warning.band]} · ${sensorNames[warning.id]}`);
+      }
+      return warning;
+    });
+    const worst = selectMostSevereWarning([front, rear].flatMap((warning) => warning ? [warning] : []));
+    proximityNode.hidden = false;
+    proximityNode.className = `proximity-warning sensor-${worst?.band ?? 'clear'}`;
+    setSensorCar(sensorCar, front, rear);
+    setText(sensorReading, formatNearest(front, rear));
+    const nextWarnings = warningKeys.join('|');
+    if (nextWarnings !== announcedWarnings) {
+      setText(sensorAnnouncement, announcements.join('. '));
+      announcedWarnings = nextWarnings;
+    }
+  }
   return {
     updateLesson(lesson) {
       lastLesson = lesson;
@@ -386,42 +414,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       telemetryNode.setAttribute('aria-label', `${vi.vehicleState} · ${source === 'keyboard' ? vi.keyboard : vi.gamepad}`);
     },
     updateSensors(sensors) {
-      const announcements: string[] = [];
-      const warningKeys: string[] = [];
-      for (const [index, panel, sideLabel] of [
-        [0, sensorPanels[0], vi.sensorFront],
-        [1, sensorPanels[1], vi.sensorRear],
-      ] as const) {
-        const front = index === 0;
-        const { node, reading, guidance, arc } = panel;
-        if (!sensors) {
-          node.hidden = true;
-          reading.textContent = '';
-          guidance.textContent = '';
-          node.className = '';
-          setSensorArc(arc, null);
-          continue;
-        }
-        const warning = selectMostSevereWarning(sensors.readings.filter((reading) =>
-          reading.id.startsWith(front ? 'front-' : 'rear-')));
-        if (warning) {
-          warningKeys.push(`${warning.id}:${warning.band}`);
-          announcements.push(`${sideLabel}: ${bandNames[warning.band]} · ${sensorNames[warning.id]}`);
-        }
-        node.hidden = false;
-        node.className = `proximity-warning sensor-${warning?.band ?? 'clear'}`;
-        setSensorArc(arc, warning);
-        setText(reading, warning
-          ? `${sideLabel}: ${bandNames[warning.band]} · ${sensorNames[warning.id]} · ` +
-            `${warning.distanceM!.toFixed(2).replace('.', ',')} m`
-          : `${sideLabel}: ${vi.sensorNoWarning}`);
-        setText(guidance, vi.sensorReminder);
-      }
-      const nextWarnings = warningKeys.join('|');
-      if (nextWarnings !== announcedWarnings) {
-        setText(sensorAnnouncement, announcements.join('. '));
-        announcedWarnings = nextWarnings;
-      }
+      lastSensors = sensors;
+      renderSensors();
     },
     updateWeatherHint(key) {
       weatherHintKey = key;
@@ -433,6 +427,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     },
     updateSettings(value) {
       hud.dataset.overhead = String(value.overhead);
+      if (sensorsEnabled !== sensorsOn(value)) {
+        sensorsEnabled = sensorsOn(value);
+        renderSensors();
+      }
       if (quickSettings) quickSettings.update(value);
       else {
         quickSettings = renderQuickSettings(value, { interactive: false, signal: listeners.signal });
