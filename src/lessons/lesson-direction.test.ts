@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScenarioDefinition } from '../contracts';
 import { scenarios } from './scenarios';
 import { STAGE_IDS } from './stage-ids';
-import { lessonGear, rearAxlePath } from './lesson-direction';
+import { lessonGear, lessonSide, rearAxlePath } from './lesson-direction';
 
 /** The scenario with every D/R gear checkpoint removed, so only its geometry decides. */
 function withoutDriveGears(scenario: ScenarioDefinition): ScenarioDefinition {
@@ -70,5 +70,36 @@ describe('rearAxlePath', () => {
   it('throws when the target is too close for the arc', () => {
     expect(() => rearAxlePath({ rearM: [0, 0, 0], yawRad: 0 },
       { rearM: [0.5, 0, -1], yawRad: -Math.PI / 3 }, options)).toThrow(/too close/);
+  });
+});
+
+/** The scenario with every indicator checkpoint set to `value`, or removed when it is null. */
+function withIndicator(scenario: ScenarioDefinition, value: 'left' | 'right' | null): ScenarioDefinition {
+  return {
+    ...scenario,
+    steps: scenario.steps.map((step) => ({
+      ...step,
+      required: step.required.flatMap((checkpoint) => checkpoint.kind !== 'indicator' ? [checkpoint]
+        : value === null ? [] : [{ ...checkpoint, value }]),
+    })),
+  };
+}
+
+describe('lessonSide', () => {
+  it('gives right to lessons 3, 4, 5, 7, 8 and 9 and no side to 1, 2 and 6', () => {
+    const right = [3, 4, 5, 7, 8, 9];
+    for (const stageId of STAGE_IDS) {
+      expect(lessonSide(scenarios[stageId]), `stage ${stageId}`).toBe(right.includes(stageId) ? 'right' : null);
+    }
+  });
+
+  it('reads the indicator checkpoint before geometry', () => {
+    expect(lessonSide(withIndicator(scenarios[3], 'left'))).toBe('left');
+  });
+
+  it('falls back to geometry without an indicator checkpoint', () => {
+    const scenario = withIndicator(scenarios[3], null);
+    expect(scenario.steps.flatMap((step) => step.required).some((c) => c.kind === 'indicator')).toBe(false);
+    expect(lessonSide(scenario)).toBe('right');
   });
 });
