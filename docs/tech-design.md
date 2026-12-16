@@ -111,24 +111,22 @@ muted or unavailable.
 
 ## 6. Environments, lessons and progression
 
-The current environments are an urban roadside and an underground garage.
-They use static low-poly artwork and explicit collider metadata. Collision
-geometry comes from authored boxes, not render-mesh inference.
+There are six environments (garage, roadside, park, alley, car park and
+two-way street). They use static low-poly artwork and explicit collider
+metadata. Collision geometry comes from authored boxes, not render-mesh
+inference.
 
-The five lessons are:
-
-1. Garage forward-bay parking.
-2. Garage reverse-bay parking.
-3. Roadside reverse-parallel parking.
-4. Narrow garage reverse-bay parking.
-5. Adapted roadside parallel parking.
+Nine sequential lessons use all six environments; the lesson table (map,
+scenario, conditions, tier, guidance) is in
+[detail-design §9](detail-design.md#9-environments-and-nine-lessons).
 
 Checkpoints provide advisory guidance; they do not prescribe one exact path.
 Parking success requires the complete oriented vehicle envelope, including
-mirrors, to fit inside the target inset by `0.05 m`; heading error at most
-`5 degrees`; linear speed below `0.1 m/s`; angular speed below `0.05 rad/s`;
-gear P and the parking brake; and `2.0 s` of continuous compliance. Roadside
-lessons also use their authored `0.15-0.30 m` curb-side body-gap range. Failure
+mirrors, to fit inside the target inset by `0.05 m`; heading error within the
+lesson tier's tolerance (easy `8 degrees`, medium `6 degrees`, hard `5 degrees`;
+see `src/lessons/strictness.ts`); linear speed below `0.1 m/s`; angular speed below `0.05 rad/s`;
+gear P and the parking brake; and `2.0 s` of continuous compliance. Kerb
+lessons (4, 8 and 9) also use their authored `0.15-0.30 m` curb-side body-gap range. Failure
 boundaries include solid chassis/mirror contact, explicit wheel-side curb
 contact, leaving bounds, tipping beyond `30 degrees`, or exceeding `15 km/h`
 for one simulation second. Non-finite physics is an application error, not a

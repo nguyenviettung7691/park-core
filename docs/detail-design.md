@@ -54,7 +54,7 @@ spatial understanding over game scores or photorealism.
 | Category | Definition |
 |---|---|
 | Learning goals | Understand setup, gear changes, slow control, vehicle sweep, observation and safe correction in forward-bay, reverse-bay and parallel parking |
-| Functional goals | Two vehicle profiles, six free-drive environments (seven used by the nine lessons), nine sequential lessons, keyboard and calibrated Gamepad API input, mirrors, sensors, 360 view and local progress |
+| Functional goals | Two vehicle profiles, six free-drive environments (all six used by the nine lessons), nine sequential lessons, keyboard and calibrated Gamepad API input, mirrors, sensors, 360 view and local progress |
 | Non-goals | Official Vietnam driving-test reproduction, road-law certification, high-speed handling, clutch/manual shifting, traffic AI, VR, networking, accounts, force feedback |
 | Anti-goals | Rewarding speed, pretending an aid guarantees clearance, exact-path grading, claiming a camera turn proves observation, hiding controller or save failures |
 | Fidelity limit | Raycast tires, simplified automatic drive, box colliders and approximate mirrors are educational approximations, not a validated driver-training or vehicle-dynamics model |
@@ -536,7 +536,7 @@ Validate this interval alongside full target containment.
 
 Every definition includes a fixed spawn, allowed driving bounds, target pose,
 parking bounds, any setup checkpoint regions and solid obstacle identifiers.
-Stage 5 uses a second authored layout, not untested random generation.
+Lesson 9 (old 5) uses a second authored roadside layout, not untested random generation.
 Environment art may be shared; scenario colliders/targets come from explicit
 metadata, not runtime inference from mesh names or visual bounding boxes.
 
