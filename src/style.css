@@ -341,7 +341,7 @@ body {
 .proximity-warning .sensor-car {
   order: -1;
   display: block;
-  width: 3rem;
+  width: 3.5rem;
   height: auto;
 }
 
@@ -575,9 +575,17 @@ body {
   max-width: min(45%, 32rem);
 }
 
+#session-controls .quick-settings__tag {
+  display: none;
+}
+
+/* Three chips a row with no title row: the strip is only as wide as its widest chips. */
 #session-controls .quick-settings {
-  justify-content: flex-end;
-  padding: 6px 10px;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: end;
+  gap: 6px;
+  padding: 6px;
   border: 1px solid var(--line-accent);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--obsidian-800) 92%, transparent);
