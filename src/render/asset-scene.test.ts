@@ -28,7 +28,7 @@ function snapshot(pose: BodyPose, wheelPoses: readonly [BodyPose, BodyPose, Body
     gear: 'P',
     parkingBrake: false,
     headlights: false,
-    wipers: false,
+    wipers: false, ignition: true, seatbelt: false, hazard: false,
     indicator: 'off',
     brake: 0,
   };

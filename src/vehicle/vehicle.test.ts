@@ -355,6 +355,42 @@ describe.each(IDS)('real Cannon rig: %s', (id) => {
     expect(read().wipers).toBe(false);
   });
 
+  it('toggles seatbelt, hazard and ignition as plain state, reset by settle', () => {
+    const f = setup(id);
+    const read = () => f.rig.snapshot(f.t).telemetry;
+    expect([read().ignition, read().seatbelt, read().hazard]).toEqual([true, false, false]);
+    step(f, idle, [{ type: 'toggle-seatbelt' }]);
+    expect(read().seatbelt).toBe(true);
+    step(f, idle, [{ type: 'toggle-hazard' }, { type: 'toggle-ignition' }]);
+    expect([read().ignition, read().seatbelt, read().hazard]).toEqual([false, true, true]);
+    step(f, idle, [{ type: 'toggle-seatbelt' }, { type: 'toggle-hazard' }, { type: 'toggle-ignition' }]);
+    expect([read().ignition, read().seatbelt, read().hazard]).toEqual([true, false, false]);
+    step(f, idle, [{ type: 'toggle-seatbelt' }, { type: 'toggle-hazard' }, { type: 'toggle-ignition' }]);
+    f.rig.settle(prototypeSpawn(profiles[id]));
+    expect([read().ignition, read().seatbelt, read().hazard]).toEqual([true, false, false]);
+  });
+
+  it('makes no drive force or creep with ignition off, and resumes when it is on again', () => {
+    const f = setup(id); shift(f, 'D', true);
+    step(f, idle, [{ type: 'toggle-ignition' }]);
+    const off = run(f, frame({ throttle: 1 }), 3);
+    expect(Math.abs(off.telemetry.signedSpeedMps)).toBeLessThan(0.01);
+    expect(off.telemetry.throttle).toBe(1);
+    step(f, idle, [{ type: 'toggle-ignition' }]);
+    expect(run(f, idle, 3).telemetry.signedSpeedMps).toBeGreaterThan(0.3);
+  });
+
+  it('coasts without drive force when ignition goes off while rolling, and brakes still stop it', () => {
+    const f = setup(id); shift(f, 'D', true);
+    const rolling = run(f, frame({ throttle: 1 }), 2).telemetry.signedSpeedMps;
+    expect(rolling).toBeGreaterThan(1);
+    step(f, frame({ throttle: 1 }), [{ type: 'toggle-ignition' }]);
+    const coast = run(f, frame({ throttle: 1 }), 1).telemetry.signedSpeedMps;
+    expect(coast).toBeGreaterThan(0.5);
+    expect(coast).toBeLessThanOrEqual(rolling + 0.05);
+    expect(run(f, frame({ brake: 1 }), 4).telemetry.signedSpeedMps).toBeLessThan(0.05);
+  });
+
   it('scales every wheel friction from the profile with setGrip', () => {
     const f = setup(id);
     f.rig.setGrip(0.55);

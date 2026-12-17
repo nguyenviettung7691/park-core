@@ -16,7 +16,7 @@ function telemetry(headlights = false): VehicleTelemetry {
   return {
     simulationTimeS: 0, vehicleId: 'sedan', pose, headingRad: 0, signedSpeedMps: 0,
     totalSpeedMps: 0, angularSpeedRadps: 0, steeringWheelRad: 0, frontWheelAnglesRad: [0, 0],
-    gear: 'D', parkingBrake: false, headlights, wipers: false, indicator: 'off', brake: 0,
+    gear: 'D', parkingBrake: false, headlights, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0,
   };
 }
 

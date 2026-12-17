@@ -23,7 +23,7 @@ function snapshot(
     signedSpeedMps: speed, totalSpeedMps: Math.abs(speed), angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D', parkingBrake: false,
     headlights: false,
-    wipers: false,
+    wipers: false, ignition: true, seatbelt: false, hazard: false,
     indicator: 'off', brake: 0,
   };
   return { telemetry, wheelPoses: [pose, pose, pose, pose], wheelEdges: [edge(options.wheel0), edge(options.wheel1), none, none] };

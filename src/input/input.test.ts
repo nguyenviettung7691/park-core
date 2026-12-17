@@ -590,6 +590,20 @@ describe('shared discrete learner controls', () => {
     expect(controller.poll().actions).toEqual([]);
   });
 
+  it('maps B to seatbelt, H to hazard and I to ignition, ignoring repeats and text fields', () => {
+    const { target, field, controller } = setup();
+    expect(key(target, 'keydown', 'KeyB').defaultPrevented).toBe(true);
+    key(target, 'keydown', 'KeyB', { repeat: true });
+    key(target, 'keydown', 'KeyH');
+    key(target, 'keydown', 'KeyH', { repeat: true });
+    key(target, 'keydown', 'KeyI');
+    key(target, 'keydown', 'KeyI', { repeat: true });
+    for (const code of ['KeyB', 'KeyH', 'KeyI']) key(field, 'keydown', code);
+    expect(controller.poll().actions).toEqual([
+      { type: 'toggle-seatbelt' }, { type: 'toggle-hazard' }, { type: 'toggle-ignition' }]);
+    expect(controller.poll().actions).toEqual([]);
+  });
+
   it('accepts F, ArrowUp, Space and E in calibrated gamepad mode without keyboard movement', () => {
     const { target, controller, world } = gamepadController();
     world.pads = [makePad({ axes: [-0.25, 0, 0, 0] })];

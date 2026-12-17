@@ -25,7 +25,7 @@ function telemetry(signedSpeedMps = 0): VehicleTelemetry {
     gear: 'D',
     parkingBrake: false,
     headlights: false,
-    wipers: false,
+    wipers: false, ignition: true, seatbelt: false, hazard: false,
     indicator: 'off',
     brake: 0,
   };

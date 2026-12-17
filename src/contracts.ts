@@ -45,6 +45,9 @@ export type InputAction =
   | { readonly type: 'set-indicator'; readonly indicator: Indicator }
   | { readonly type: 'toggle-headlights' }
   | { readonly type: 'toggle-wipers' }
+  | { readonly type: 'toggle-seatbelt' }
+  | { readonly type: 'toggle-hazard' }
+  | { readonly type: 'toggle-ignition' }
   | { readonly type: 'set-camera'; readonly mode: CameraMode }
   | { readonly type: 'toggle-360' }
   | { readonly type: 'recenter-view' }
@@ -103,6 +106,11 @@ export interface VehicleTelemetry {
   readonly indicator: Indicator;
   readonly headlights: boolean;
   readonly wipers: boolean;
+  /** Engine running: off means no drive force and a dark cluster. */
+  readonly ignition: boolean;
+  /** True when the driver has buckled up. */
+  readonly seatbelt: boolean;
+  readonly hazard: boolean;
   readonly brake: number;
   /** Driver's accelerator pedal position (0-1), for cockpit display only. */
   readonly throttle?: number;

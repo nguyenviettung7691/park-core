@@ -132,7 +132,7 @@ function makeFrame(
     gear,
     parkingBrake: false,
     headlights: false,
-    wipers: false,
+    wipers: false, ignition: true, seatbelt: false, hazard: false,
     indicator: 'off',
     brake: 0,
   };

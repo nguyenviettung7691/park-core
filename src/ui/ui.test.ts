@@ -545,7 +545,7 @@ it('lights the headlight and wiper lamps and shows the weather hint', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'P',
-    parkingBrake: true, headlights: true, wipers: false, indicator: 'off', brake: 0,
+    parkingBrake: true, headlights: true, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0,
   };
   hud.update(telemetry, 'keyboard');
   expect(element.querySelector<HTMLElement>('[data-lamp="headlights"]')?.dataset.on).toBe('true');
@@ -618,7 +618,7 @@ it('shows separate gas and brake bars from pedal telemetry', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
-    parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0.4, throttle: 0.7,
+    parkingBrake: false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0.4, throttle: 0.7,
   };
   hud.update(base, 'gamepad');
   const meter = (name: string) => element.querySelector<HTMLMeterElement>(`meter[data-telemetry="${name}"]`)!;
@@ -655,7 +655,7 @@ it('shows the transit label while the stick is between gates', () => {
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'N',
     shifter: { row: 3, seated: false },
-    parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0.5,
+    parkingBrake: false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0.5,
   }, 'keyboard');
   expect(element.querySelector('[data-telemetry="gear"]')?.textContent).toBe('D…');
   hud.dispose();
@@ -667,7 +667,7 @@ describe('batch 06 HUD corners', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0.83, totalSpeedMps: 0.83, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'R',
-    parkingBrake: false, headlights: false, wipers: false, indicator: 'right', brake: 0.25,
+    parkingBrake: false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'right', brake: 0.25,
   };
 
   it('hud groups panels into corners', () => {
@@ -722,7 +722,7 @@ describe('batch 06 HUD corners', () => {
     pose: { positionM: [0, 0.52, 0], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'P',
-    parkingBrake: true, headlights: false, wipers: false, indicator: 'off', brake: 1,
+    parkingBrake: true, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 1,
     ...overrides,
   });
   const stage2Step2 = { stageId: 2, stepIndex: 2, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] } as const;

@@ -1570,7 +1570,7 @@ const observedTelemetry: VehicleTelemetry = {
   headingRad: 0, signedSpeedMps: 1, totalSpeedMps: 1, angularSpeedRadps: 0,
   steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D', parkingBrake: false,
   headlights: false,
-  wipers: false,
+  wipers: false, ignition: true, seatbelt: false, hazard: false,
   indicator: 'off', brake: 0,
 };
 
