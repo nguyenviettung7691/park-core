@@ -69,7 +69,7 @@ function indicatorLamp(side: 'left' | 'right'): HTMLSpanElement {
   return lamp;
 }
 
-function symbolLamp(name: 'headlights' | 'wipers', path: string, label: string): HTMLSpanElement {
+function symbolLamp(name: 'headlights' | 'wipers' | 'seatbelt' | 'hazard', path: string, label: string): HTMLSpanElement {
   const lamp = el('span', 'indicator-lamp');
   lamp.dataset.lamp = name;
   lamp.dataset.on = 'false';
@@ -147,7 +147,12 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     headlights: symbolLamp('headlights', 'M2 4 H7 Q13 4 13 8 Q13 12 7 12 H2 Z', vi.headlights),
     wipers: symbolLamp('wipers', 'M2 13 L12.5 3 L13.5 4 L3 14 Z M3 9 L7 5 L7.7 5.7 L3.7 9.7 Z', vi.wipers),
   };
-  lamps.append(carLamps.headlights, carLamps.wipers);
+  const warningLamps = {
+    // A person seated with the belt across the chest, and a hazard triangle.
+    seatbelt: symbolLamp('seatbelt', 'M8 1.5 A1.8 1.8 0 1 1 8 5.1 A1.8 1.8 0 1 1 8 1.5 Z M5 7 H9.5 L12 14.5 H10.2 L9 11 H7.5 V14.5 H5.8 V8.6 Z M4.2 6.6 L11.4 12.8 L12.4 11.6 L5.2 5.4 Z', vi.seatbelt),
+    hazard: symbolLamp('hazard', 'M8 1.5 L15 14 H1 Z M8 4.6 L3.7 12.4 H12.3 Z', vi.hazard),
+  };
+  lamps.append(carLamps.headlights, carLamps.wipers, warningLamps.seatbelt, warningLamps.hazard);
   const gearRack = ariaHidden(el('div', 'gear-rack'));
   const gearCells = GATE_GEARS.map((gear) => {
     const cell = el('span', 'gear-cell', gearRack);
@@ -164,6 +169,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   // the active calibration really makes L3 the headlights (tap) or the hold-for-wipers button;
   // otherwise (wheels, rebound or claimed L3) it points to the pause panel switches.
   let weatherHintKey: MessageKey | null = null;
+  // Ignition off takes the hint slot: it says how to wake the car, and the weather hint returns after.
+  let engineOff = false;
   let hintSource: InputSource = 'keyboard';
   let lampButtons: LampBinding | null = null;
   function gamepadHint(key: MessageKey): MessageKey {
@@ -177,9 +184,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     return key;
   }
   function renderWeatherHint() {
-    const key = weatherHintKey;
+    const key = engineOff ? 'engineOffHint' : weatherHintKey;
     weatherHintNode.hidden = key === null;
-    const shown = key !== null && hintSource === 'gamepad' ? gamepadHint(key) : key;
+    const shown = key !== null && key !== 'engineOffHint' && hintSource === 'gamepad' ? gamepadHint(key) : key;
     setText(weatherHintNode, shown === null ? '' : vi[shown]);
   }
   telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
@@ -388,6 +395,11 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         renderWeatherHint();
       }
       telemetryNode.hidden = telemetry === null;
+      const ignitionOff = telemetry !== null && !telemetry.ignition;
+      if (ignitionOff !== engineOff) {
+        engineOff = ignitionOff;
+        renderWeatherHint();
+      }
       if (!telemetry) {
         speedValue.data = '';
         setText(speedUnit, '');
@@ -400,10 +412,36 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         lampNodes.right.dataset.on = 'false';
         carLamps.headlights.dataset.on = 'false';
         carLamps.wipers.dataset.on = 'false';
+        warningLamps.seatbelt.dataset.on = 'false';
+        warningLamps.hazard.dataset.on = 'false';
+        delete telemetryNode.dataset.ignition;
         throttleMeter.value = 0;
         brakeMeter.value = 0;
         return;
       }
+      telemetryNode.dataset.ignition = telemetry.ignition ? 'on' : 'off';
+      // Hazard works with the engine off; everything else on the cluster goes dark.
+      lampNodes.left.dataset.on = String(telemetry.hazard || (telemetry.ignition && telemetry.indicator === 'left'));
+      lampNodes.right.dataset.on = String(telemetry.hazard || (telemetry.ignition && telemetry.indicator === 'right'));
+      warningLamps.hazard.dataset.on = String(telemetry.hazard);
+      if (!telemetry.ignition) {
+        speedValue.data = '';
+        setText(speedUnit, '');
+        for (const name of ['gear', 'indicator']) setText(telemetryFields.get(name)!, '');
+        gearCells.forEach((cell) => { setText(cell, ''); cell.dataset.active = 'false'; });
+        carLamps.headlights.dataset.on = 'false';
+        carLamps.wipers.dataset.on = 'false';
+        warningLamps.seatbelt.dataset.on = 'false';
+        parkingBrakeField.dataset.on = 'false';
+        const parkingBrakeOff = `${vi.parkingBrake}: ${vi.off}`;
+        parkingBrakeField.setAttribute('aria-label', parkingBrakeOff);
+        parkingBrakeField.title = parkingBrakeOff;
+        throttleMeter.value = telemetry.throttle ?? 0;
+        brakeMeter.value = telemetry.brake;
+        telemetryNode.setAttribute('aria-label', `${vi.vehicleState} · ${source === 'keyboard' ? vi.keyboard : vi.gamepad}`);
+        return;
+      }
+      warningLamps.seatbelt.dataset.on = String(!telemetry.seatbelt);
       const speed = `${Math.round(Math.abs(telemetry.signedSpeedMps) * 3.6)} `;
       if (speedValue.data !== speed) speedValue.data = speed;
       setText(speedUnit, 'km/h');
@@ -412,8 +450,6 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         setText(cell, cell.dataset.gear!);
         cell.dataset.active = String(stick.seated && telemetry.gear === cell.dataset.gear);
       });
-      lampNodes.left.dataset.on = String(telemetry.indicator === 'left');
-      lampNodes.right.dataset.on = String(telemetry.indicator === 'right');
       carLamps.headlights.dataset.on = String(telemetry.headlights);
       carLamps.wipers.dataset.on = String(telemetry.wipers);
       telemetryFields.get('parking-brake')!.dataset.on = String(telemetry.parkingBrake);
