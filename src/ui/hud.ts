@@ -5,6 +5,7 @@ import type {
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
 import { L3_BUTTON, type LampBinding } from '../input/lamp-buttons';
+import type { SwitchBinding } from '../input/switch-buttons';
 import { GATE_GEARS, shifterOf } from '../vehicle/shifter';
 import { selectMostSevereWarning } from '../sensors/warnings';
 import type { ObservationPrompt } from '../lessons/observation';
@@ -22,6 +23,8 @@ export interface Hud {
   updateWeatherHint(key: MessageKey | null): void;
   /** The resolved lamp buttons of the active gamepad calibration; null until known. */
   setLampButtons(binding: LampBinding | null): void;
+  /** The resolved seatbelt, hazard and ignition buttons; names the engine-start control. */
+  setSwitchButtons(binding: SwitchBinding | null): void;
   updateSettings(settings: SettingsSaveV1): void;
   setSession(phase: PreviewPhase): void;
   dispose(): void;
@@ -173,6 +176,13 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   let engineOff = false;
   let hintSource: InputSource = 'keyboard';
   let lampButtons: LampBinding | null = null;
+  let switchButtons: SwitchBinding | null = null;
+  /** The engine-off hint names the pad's own control: a calibrated button, else the R3 chord. */
+  function engineOffKey(): MessageKey {
+    if (hintSource !== 'gamepad' || switchButtons === null) return 'engineOffHint';
+    if (switchButtons.ignition !== null) return 'engineOffHintPad';
+    return switchButtons.chord ? 'engineOffHintChord' : 'engineOffHint';
+  }
   function gamepadHint(key: MessageKey): MessageKey {
     if (key === 'headlightsHint') {
       return lampButtons?.headlights === L3_BUTTON ? 'headlightsHintGamepad' : 'headlightsHintKey';
@@ -184,9 +194,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     return key;
   }
   function renderWeatherHint() {
-    const key = engineOff ? 'engineOffHint' : weatherHintKey;
+    const key = engineOff ? engineOffKey() : weatherHintKey;
     weatherHintNode.hidden = key === null;
-    const shown = key !== null && key !== 'engineOffHint' && hintSource === 'gamepad' ? gamepadHint(key) : key;
+    const shown = key !== null && !engineOff && hintSource === 'gamepad' ? gamepadHint(key) : key;
     setText(weatherHintNode, shown === null ? '' : vi[shown]);
   }
   // Lower row: parking brake, the P R N D rack with the gear label, the indicator text, then the pedals.
@@ -461,6 +471,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     },
     setLampButtons(binding) {
       lampButtons = binding;
+      renderWeatherHint();
+    },
+    setSwitchButtons(binding) {
+      switchButtons = binding;
       renderWeatherHint();
     },
     updateSettings(value) {

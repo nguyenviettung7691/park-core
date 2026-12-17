@@ -30,6 +30,7 @@ import { scenarios } from './lessons/scenarios';
 import { LAST_STAGE_ID } from './lessons/stage-ids';
 import type { AppObservation, AppObservationPayload } from './app-observation';
 import { claimedButtons, lampBinding } from './input/lamp-buttons';
+import { switchBinding } from './input/switch-buttons';
 import { controllerProfiles, findControllerProfile } from './input/profiles';
 import {
   DEFAULT_GRAPHICS_CAPABILITIES,
@@ -466,6 +467,11 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     });
     if (currentLesson) observe(token, { kind: 'lesson', lesson: currentLesson });
     const pad = devices.find((candidate) => candidate.index === gamepadIndex);
+    const setSwitchButtons = (): void => {
+      const active = pad ? calibrations.get(pad.id) : undefined;
+      hud.setSwitchButtons(active && pad
+        ? switchBinding(active, pad.mapping === 'standard', claimedButtons(active)) : null);
+    };
     try {
       const opened = deps.createPreview(canvas, root, {
         onPaused(reason) {
@@ -497,6 +503,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         },
         onTelemetry(value) {
           if (!disposed && token === generation && view.preview === 'running') {
+            if (!value.ignition) setSwitchButtons();
             hud.update(value, context.settings.inputSource);
             observe(token, { kind: 'telemetry', telemetry: value });
           }
@@ -506,6 +513,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           const active = pad ? calibrations.get(pad.id) : undefined;
           hud.setLampButtons(active && pad
             ? lampBinding(active, pad.mapping === 'standard', claimedButtons(active)) : null);
+          setSwitchButtons();
           hud.updateWeatherHint(key);
         },
         onSensors(value) {

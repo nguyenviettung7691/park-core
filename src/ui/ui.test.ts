@@ -2912,5 +2912,26 @@ describe('seatbelt, hazard and ignition on the telemetry panel', () => {
     expect(hint.hidden).toBe(true);
     hud.dispose();
   });
+
+  it('names the engine start control for the input source in use (#100)', () => {
+    const { hud, hint } = mount();
+    const off = { ...base, ignition: false };
+    hud.setSwitchButtons({ seatbelt: null, hazard: null, ignition: null, chord: true });
+    hud.update(off, 'keyboard');
+    expect(hint.textContent).toBe(messages.engineOffHint);
+    hud.update(off, 'gamepad');
+    expect(hint.textContent).toBe(messages.engineOffHintChord);
+    hud.setSwitchButtons({ seatbelt: null, hazard: null, ignition: 9, chord: true });
+    expect(hint.textContent).toBe(messages.engineOffHintPad);
+    hud.update(off, 'keyboard');
+    expect(hint.textContent).toBe(messages.engineOffHint);
+    // No chord and no calibrated button (a wheel without one): only the keyboard key remains.
+    hud.setSwitchButtons({ seatbelt: null, hazard: null, ignition: null, chord: false });
+    hud.update(off, 'gamepad');
+    expect(hint.textContent).toBe(messages.engineOffHint);
+    hud.setSwitchButtons(null);
+    expect(hint.textContent).toBe(messages.engineOffHint);
+    hud.dispose();
+  });
 });
 
