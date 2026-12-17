@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettingsSaveV1 } from '../runtime-types';
 import { vi as copy } from '../messages';
-import { bindQuickSettingKeys, renderQuickSettings, toggleQuickSetting, type QuickSetting } from './quick-settings';
+import {
+  bindQuickSettingKeys, renderQuickSettings, sensorsOn, toggleQuickSetting, type QuickSetting,
+} from './quick-settings';
 
 const base: SettingsSaveV1 = {
   version: 1, volume: 0.5, muted: false, driverFovDeg: 60,
@@ -14,17 +16,27 @@ const changed: Record<QuickSetting, Partial<SettingsSaveV1>> = {
   camera: { cameraMode: 'chase' },
   overhead: { overhead: true },
   trajectory: { trajectory: true },
+  sensors: { sensors: false },
   mute: { muted: true },
 };
 
 describe('toggleQuickSetting', () => {
-  for (const setting of ['camera', 'overhead', 'trajectory', 'mute'] as const) {
+  for (const setting of ['camera', 'overhead', 'trajectory', 'sensors', 'mute'] as const) {
     it(`${setting} flips only its own field and toggles back`, () => {
       const once = toggleQuickSetting(base, setting);
       expect(once).toEqual({ ...base, ...changed[setting] });
-      expect(toggleQuickSetting(once, setting)).toEqual(base);
+      // Sensors default to absent (on); toggling back writes the explicit true.
+      const back = setting === 'sensors' ? { ...base, sensors: true } : base;
+      expect(toggleQuickSetting(once, setting)).toEqual(back);
     });
   }
+
+  it('sensors reads as on while absent and toggles from there', () => {
+    expect(sensorsOn(base)).toBe(true);
+    expect(sensorsOn({ ...base, sensors: false })).toBe(false);
+    expect(toggleQuickSetting(base, 'sensors').sensors).toBe(false);
+    expect(toggleQuickSetting({ ...base, sensors: false }, 'sensors').sensors).toBe(true);
+  });
 
   it('camera toggles chase back to driver', () => {
     expect(toggleQuickSetting({ ...base, cameraMode: 'chase' }, 'camera').cameraMode).toBe('driver');
@@ -53,7 +65,7 @@ describe('bindQuickSettingKeys', () => {
   };
 
   for (const [code, setting] of [
-    ['KeyC', 'camera'], ['KeyO', 'overhead'], ['KeyT', 'trajectory'], ['KeyN', 'mute'],
+    ['KeyC', 'camera'], ['KeyO', 'overhead'], ['KeyT', 'trajectory'], ['KeyR', 'sensors'], ['KeyN', 'mute'],
   ] as const) {
     it(`${code} toggles ${setting} once and prevents default`, () => {
       const event = press(code);
@@ -61,6 +73,18 @@ describe('bindQuickSettingKeys', () => {
       expect(event.defaultPrevented).toBe(true);
     });
   }
+
+  it('KeyV calls onFullscreen once, not onToggle, and ignores repeats', () => {
+    const onFullscreen = vi.fn();
+    controller.abort();
+    controller = new AbortController();
+    bindQuickSettingKeys(canvas, (setting) => toggled.push(setting), controller.signal, onFullscreen);
+    const event = press('KeyV');
+    press('KeyV', { repeat: true });
+    expect(onFullscreen).toHaveBeenCalledOnce();
+    expect(event.defaultPrevented).toBe(true);
+    expect(toggled).toEqual([]);
+  });
 
   it('ignores repeats and modifier chords', () => {
     press('KeyO', { repeat: true });
@@ -98,10 +122,10 @@ describe('bindQuickSettingKeys', () => {
 });
 
 describe('renderQuickSettings', () => {
-  const order: QuickSetting[] = ['camera', 'overhead', 'trajectory', 'mute'];
+  const order: QuickSetting[] = ['camera', 'overhead', 'trajectory', 'sensors', 'mute'];
   const chip = (el: HTMLElement, s: QuickSetting) => el.querySelector<HTMLElement>(`[data-quick-setting="${s}"]`)!;
 
-  it('renders the tag then four chips in order with keycaps', () => {
+  it('renders the tag then five chips in order with keycaps', () => {
     const ctl = new AbortController();
     const { element } = renderQuickSettings(base, { interactive: true, signal: ctl.signal });
     expect(element.getAttribute('role')).toBe('group');
@@ -109,7 +133,7 @@ describe('renderQuickSettings', () => {
     expect(element.children[0].textContent).toBe(copy.quickSettings);
     const chips = [...element.querySelectorAll('[data-quick-setting]')];
     expect(chips.map((c) => c.getAttribute('data-quick-setting'))).toEqual(order);
-    expect(chips.map((c) => c.querySelector('kbd.keycap')?.textContent)).toEqual(['C', 'O', 'T', 'N']);
+    expect(chips.map((c) => c.querySelector('kbd.keycap')?.textContent)).toEqual(['C', 'O', 'T', 'R', 'N']);
     expect(chip(element, 'camera').textContent).toContain(`${copy.viewTab}: ${copy.driverCamera}`);
   });
 
@@ -127,6 +151,7 @@ describe('renderQuickSettings', () => {
     expect(chip(element, 'camera').hasAttribute('aria-pressed')).toBe(false);
     expect(chip(element, 'overhead').getAttribute('aria-pressed')).toBe('true');
     expect(chip(element, 'trajectory').getAttribute('aria-pressed')).toBe('false');
+    expect(chip(element, 'sensors').getAttribute('aria-pressed')).toBe('true');
     expect(chip(element, 'mute').getAttribute('aria-pressed')).toBe('false');
     expect(chip(element, 'mute').getAttribute('aria-label')).toContain(copy.audioTab);
   });
@@ -139,7 +164,26 @@ describe('renderQuickSettings', () => {
     expect(order.map((s) => chip(strip.element, s))).toEqual(before);
     expect(before[0].textContent).toContain(`${copy.viewTab}: ${copy.chaseCamera}`);
     expect(before[1].getAttribute('aria-pressed')).toBe('true');
-    expect(before[3].getAttribute('aria-pressed')).toBe('false');
+    expect(before[4].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('non-interactive strip ends with a full-screen chip that follows setFullscreen', () => {
+    const ctl = new AbortController();
+    const strip = renderQuickSettings(base, { interactive: false, signal: ctl.signal });
+    const fullscreen = chip(strip.element, 'fullscreen' as QuickSetting);
+    expect(fullscreen.querySelector('kbd.keycap')?.textContent).toBe('V');
+    expect(fullscreen.textContent).toContain(copy.quickFullscreen);
+    expect(fullscreen.dataset.active).toBe('false');
+    strip.setFullscreen(true);
+    expect(fullscreen.dataset.active).toBe('true');
+    strip.setFullscreen(false);
+    expect(fullscreen.dataset.active).toBe('false');
+  });
+
+  it('interactive strip has no full-screen chip unless asked for', () => {
+    const ctl = new AbortController();
+    const { element } = renderQuickSettings(base, { interactive: true, signal: ctl.signal });
+    expect(element.querySelector('[data-quick-setting="fullscreen"]')).toBeNull();
   });
 
   it('non-interactive strip has no buttons, is aria-hidden and marks data-active', () => {

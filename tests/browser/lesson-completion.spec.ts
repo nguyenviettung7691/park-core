@@ -38,7 +38,7 @@ async function startStage(
   await expect.poll(() => page.evaluate(() =>
     document.pointerLockElement === document.querySelector('#simulation'))).toBe(true);
   await expect(page.locator('#telemetry')).toBeVisible();
-  await expect(page.locator('.proximity-warning')).toHaveCount(2);
+  await expect(page.locator('.proximity-warning')).toHaveCount(1);
   await capture?.('lesson-hud.png');
 }
 

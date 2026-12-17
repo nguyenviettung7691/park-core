@@ -425,7 +425,7 @@ it('keeps unavailable HUD features empty and hidden with a discrete live status'
   const element = root();
   const hud = mountHud(element, vi.fn());
   for (const id of [
-    'lesson-strip', 'proximity-front', 'proximity-rear', 'telemetry', 'overhead-frame',
+    'lesson-strip', 'proximity', 'telemetry', 'overhead-frame',
   ]) {
     const node = element.querySelector<HTMLElement>('#' + id);
     expect(node?.hidden).toBe(true);
@@ -436,44 +436,40 @@ it('keeps unavailable HUD features empty and hidden with a discrete live status'
   expect(element.children.length).toBe(0);
 });
 
-it('keeps proximity warnings hidden until a real sample, then labels bands and distances', () => {
+it('keeps the proximity silhouette hidden until a real sample, then shows the nearest distance', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
-  const front = element.querySelector<HTMLElement>('#proximity-front')!;
-  const rear = element.querySelector<HTMLElement>('#proximity-rear')!;
-  expect(front.hidden).toBe(true);
-  expect(front.textContent).toBe('');
-  expect(rear.hidden).toBe(true);
-  expect(rear.textContent).toBe('');
+  const node = element.querySelector<HTMLElement>('#proximity')!;
+  expect(node.hidden).toBe(true);
+  expect(node.textContent).toBe('');
 
-  const sensors: SensorSnapshot = {
+  hud.updateSensors({
     sampledAtS: 1,
     readings: [
       { id: 'front-left-outer', distanceM: 0.8, obstacleId: 'barrier-1', band: 'yellow' },
       { id: 'front-center', distanceM: 0.55, obstacleId: 'barrier-2', band: 'red' },
       { id: 'rear-center', distanceM: null, obstacleId: null, band: 'clear' },
     ],
-  };
-  hud.updateSensors(sensors);
+  });
+  expect(node.hidden).toBe(false);
+  expect(node.textContent).toBe('0.6m');
+  expect(node.className).toBe('proximity-warning sensor-red');
 
-  expect(front.hidden).toBe(false);
-  expect(front.textContent).toContain('Trước');
-  expect(front.textContent).toContain('ĐỎ');
-  expect(front.textContent).toContain('0,55');
-  expect(rear.hidden).toBe(false);
-  expect(rear.textContent).toContain('Sau');
-  expect(rear.textContent).toContain('Không phát hiện bằng cảm biến trong phạm vi 2,5 m');
-  expect(front.className).toContain('sensor-red');
+  hud.updateSensors({
+    sampledAtS: 2,
+    readings: [{ id: 'rear-center', distanceM: null, obstacleId: null, band: 'clear' }],
+  });
+  expect(node.hidden).toBe(false);
+  expect(node.textContent).toBe('2.5m+');
+  expect(node.className).toBe('proximity-warning sensor-clear');
 
   hud.updateSensors(null);
-  expect(front.hidden).toBe(true);
-  expect(front.textContent).toBe('');
-  expect(rear.hidden).toBe(true);
-  expect(rear.textContent).toBe('');
+  expect(node.hidden).toBe(true);
+  expect(node.textContent).toBe('');
   hud.dispose();
 });
 
-it('shows the most severe warning band rather than the nearest lower-severity sensor', () => {
+it('colours the card by the most severe band of either end', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   hud.updateSensors({
@@ -483,10 +479,29 @@ it('shows the most severe warning band rather than the nearest lower-severity se
       { id: 'front-left', distanceM: 0.3, obstacleId: 'latched', band: 'stop' },
     ],
   });
+  expect(element.querySelector<HTMLElement>('#proximity')!.className).toContain('sensor-stop');
+  hud.dispose();
+});
 
-  const front = element.querySelector<HTMLElement>('#proximity-front')!;
-  expect(front.textContent).toContain('DỪNG');
-  expect(front.className).toContain('sensor-stop');
+it('hides the silhouette while sensors are off and restores it when back on', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const node = element.querySelector<HTMLElement>('#proximity')!;
+  hud.updateSensors({
+    sampledAtS: 1,
+    readings: [{ id: 'front-center', distanceM: 0.55, obstacleId: 'wall', band: 'red' }],
+  });
+  hud.updateSettings({ ...context.settings, sensors: false });
+  expect(node.hidden).toBe(true);
+  expect(element.querySelector('#sensor-announcement')!.textContent).toBe('');
+  hud.updateSensors({
+    sampledAtS: 2,
+    readings: [{ id: 'front-center', distanceM: 0.5, obstacleId: 'wall', band: 'red' }],
+  });
+  expect(node.hidden).toBe(true);
+  hud.updateSettings({ ...context.settings, sensors: true });
+  expect(node.hidden).toBe(false);
+  expect(node.textContent).toBe('0.5m');
   hud.dispose();
 });
 
@@ -509,73 +524,18 @@ it('announces sensor severity and direction changes without repeating distance s
     hud.dispose();
 });
 
-it('qualifies green and no-hit sensor readings and clears the note without a snapshot', () => {
+it('keeps the sensor reminder out of the HUD', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
-  const front = element.querySelector<HTMLElement>('#proximity-front')!;
-  const rear = element.querySelector<HTMLElement>('#proximity-rear')!;
-  const snapshot: SensorSnapshot = {
-    sampledAtS: 1,
-    readings: [
-      { id: 'front-center', distanceM: 1.8, obstacleId: 'barrier', band: 'green' },
-      { id: 'rear-center', distanceM: null, obstacleId: null, band: 'clear' },
-    ],
-  };
-
-  hud.updateSensors(snapshot);
-  expect(front.textContent).toContain('PHÁT HIỆN XA');
-  expect(front.textContent).not.toContain('XANH — an toàn');
-  expect(front.textContent).toContain('Cảm biến có thể bỏ sót vật cản.');
-  expect(rear.textContent).toContain('Không phát hiện bằng cảm biến trong phạm vi 2,5 m');
-  expect(rear.textContent).toContain('Cảm biến có thể bỏ sót vật cản.');
-
-  const guidance = front.querySelector('.sensor-guidance');
-  expect(guidance).not.toBeNull();
   hud.updateSensors({
-    sampledAtS: 2,
-    readings: [
-      { id: 'front-center', distanceM: 0.4, obstacleId: 'barrier', band: 'red' },
-      { id: 'rear-center', distanceM: null, obstacleId: null, band: 'clear' },
-    ],
+    sampledAtS: 1,
+    readings: [{ id: 'front-center', distanceM: 1.8, obstacleId: 'barrier', band: 'green' }],
   });
-  expect(front.querySelector('.sensor-guidance')).toBe(guidance);
-  expect(front.textContent).toContain('0,40 m');
-  expect(front.textContent).toContain('Cảm biến có thể bỏ sót vật cản.');
-
-  hud.updateSensors(null);
-  expect(front.hidden).toBe(true);
-  expect(front.textContent).toBe('');
-  expect(rear.hidden).toBe(true);
-  expect(rear.textContent).toBe('');
+  expect(element.querySelector('#hud')!.textContent).not.toContain('bỏ sót');
+  expect(element.querySelector('.sensor-guidance')).toBeNull();
   hud.dispose();
 });
 
-it('shows only real telemetry and no clickable drive or session buttons in the HUD', () => {
-  const element = root();
-  const action = vi.fn();
-  const hud = mountHud(element, action);
-  const telemetry: VehicleTelemetry = {
-    simulationTimeS: 1, vehicleId: 'sedan',
-    pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
-    headingRad: 0, signedSpeedMps: 0.83, totalSpeedMps: 0.83, angularSpeedRadps: 0,
-    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
-    parkingBrake: false, headlights: false, wipers: false, indicator: 'left', brake: 0,
-  };
-  hud.update(telemetry, 'gamepad');
-  hud.updateSettings(context.settings);
-  hud.setSession('running');
-  expect(element.querySelector<HTMLElement>('#telemetry')?.hidden).toBe(false);
-  expect(element.querySelector('#telemetry')?.textContent).toContain('3 km/h');
-  // Driving holds pointer lock, so on-screen buttons could never be clicked; the pause panel has them.
-  expect(element.querySelectorAll('button')).toHaveLength(0);
-  expect(element.querySelector('#driving-controls')).toBeNull();
-  expect(action).not.toHaveBeenCalled();
-  for (const id of ['lesson-strip', 'proximity-front', 'proximity-rear', 'overhead-frame']) {
-    expect(element.querySelector<HTMLElement>(`#${id}`)?.hidden).toBe(true);
-    expect(element.querySelector(`#${id}`)?.textContent).toBe('');
-  }
-  hud.dispose();
-});
 
 it('lights the headlight and wiper lamps and shows the weather hint', () => {
   const element = root();
@@ -600,6 +560,20 @@ it('lights the headlight and wiper lamps and shows the weather hint', () => {
   hud.dispose();
 });
 
+it('keeps the weather hint out of the telemetry panel so showing it moves nothing', () => {
+  const element = root();
+  const hud = mountHud(element, vi.fn());
+  const hint = element.querySelector<HTMLElement>('#weather-hint')!;
+  expect(hint.hidden).toBe(true);
+  expect(hint.getAttribute('role')).toBe('status');
+  expect(element.querySelector('#telemetry')!.contains(hint)).toBe(false);
+  expect(hint.parentElement!.firstElementChild).toBe(hint);
+  hud.updateWeatherHint('headlightsHint');
+  expect(hint.hidden).toBe(false);
+  expect(element.querySelector('#telemetry')!.textContent).toBe('');
+  hud.dispose();
+});
+
 it('words the weather hint for the input source in use', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
@@ -617,7 +591,7 @@ it('words the weather hint for the input source in use', () => {
   hud.dispose();
 });
 
-it('names the pause panel when L3 is not the lamp button', () => {
+it('names the keyboard key when L3 is not the lamp button', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   const hint = element.querySelector<HTMLElement>('.weather-hint')!;
@@ -625,12 +599,12 @@ it('names the pause panel when L3 is not the lamp button', () => {
   // No lamp button resolved (wheel, claimed or rebound L3).
   hud.setLampButtons({ headlights: null, wipers: null, holdForWipers: false });
   hud.updateWeatherHint('headlightsHint');
-  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha trong bảng tạm dừng');
+  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha bằng phím L trên bàn phím');
   hud.updateWeatherHint('wipersHint');
-  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
   // Headlights on L3 with a separate wipers button: the wipers hint cannot say hold L3.
   hud.setLampButtons({ headlights: 10, wipers: 3, holdForWipers: false });
-  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa trong bảng tạm dừng');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
   hud.updateWeatherHint('headlightsHint');
   expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
   hud.dispose();
@@ -652,9 +626,12 @@ it('shows separate gas and brake bars from pedal telemetry', () => {
   expect(meter('brake').value).toBeCloseTo(0.4);
   expect(meter('throttle').getAttribute('aria-label')).toBe(messages.throttle);
   expect(meter('brake').getAttribute('aria-label')).toBe(messages.brake);
-  const label = (name: string) =>
-    element.querySelector<HTMLElement>(`[data-pedal="${name}"] .pedal-label`)!.dataset.label;
-  expect([label('throttle'), label('brake')]).toEqual([messages.throttle, messages.brake]);
+  for (const name of ['throttle', 'brake']) {
+    const row = element.querySelector<HTMLElement>(`[data-pedal="${name}"]`)!;
+    expect(row.querySelector('svg.hud-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(row.querySelector('.pedal-label')).toBeNull();
+    expect(row.textContent).toBe('');
+  }
   hud.update({ ...base, throttle: undefined }, 'keyboard');
   expect(meter('throttle').value).toBe(0);
   hud.update(null, 'keyboard');
@@ -700,15 +677,15 @@ describe('batch 06 HUD corners', () => {
     const corner = (id: string) => element.querySelector(`#${id}`)!.parentElement!;
     for (const [id, name] of [
       ['lesson-strip', 'tl'], ['observation-checklist', 'tl'],
-      ['proximity-front', 'bl'], ['proximity-rear', 'bl'], ['telemetry', 'bl'],
+      ['weather-hint', 'bl'], ['proximity', 'bl'], ['telemetry', 'bl'],
       ['overhead-frame', 'br'],
     ] as const) {
       expect(corner(id).classList.contains(`hud-corner--${name}`), id).toBe(true);
       expect(corner(id).parentElement).toBe(hudNode);
     }
-    // Both sensor cards stack above the control panel, front first.
+    // The sensors card stacks above the control panel.
     expect([...element.querySelector('.hud-corner--bl')!.children].map((child) => child.id))
-      .toEqual(['proximity-front', 'proximity-rear', 'telemetry']);
+      .toEqual(['weather-hint', 'proximity', 'telemetry']);
     expect(corner('status-message')).toBe(hudNode);
     expect(corner('sensor-announcement')).toBe(hudNode);
     expect(corner('session-controls')).toBe(element);
@@ -877,7 +854,17 @@ describe('batch 06 HUD corners', () => {
     expect(active()).toEqual(['R']);
     expect(node.querySelector('[data-telemetry="speed"]')?.textContent).toBe('3 km/h');
     expect(node.querySelector('[data-telemetry="gear"]')?.textContent).toBe('R');
-    expect(node.querySelector('[data-telemetry="parking-brake"]')?.textContent).toBe('Phanh tay: Tắt');
+    const brake = node.querySelector<HTMLElement>('[data-telemetry="parking-brake"]')!;
+    expect(brake.textContent).toBe('');
+    expect(brake.querySelector('svg.hud-icon')).not.toBeNull();
+    expect(brake.getAttribute('role')).toBe('img');
+    expect(brake.getAttribute('aria-label')).toBe('Phanh tay: Tắt');
+    expect(brake.title).toBe('Phanh tay: Tắt');
+    expect(brake.dataset.on).toBe('false');
+    hud.update({ ...telemetry, parkingBrake: true }, 'keyboard');
+    expect(brake.getAttribute('aria-label')).toBe('Phanh tay: Bật');
+    expect(brake.dataset.on).toBe('true');
+    hud.update(telemetry, 'keyboard');
     expect(node.querySelector('[data-telemetry="indicator"]')?.textContent).toBe(messages.indicatorRight);
     expect(node.querySelector('[data-telemetry="brake"]')?.tagName).toBe('METER');
     expect(node.querySelector('[data-lamp="right"]')?.getAttribute('data-on')).toBe('true');
@@ -902,23 +889,34 @@ describe('batch 06 HUD corners', () => {
         { id: 'rear-center', distanceM: null, obstacleId: null, band: 'clear' },
       ],
     });
-    const front = element.querySelector<HTMLElement>('#proximity-front')!;
-    const rear = element.querySelector<HTMLElement>('#proximity-rear')!;
-    const bands = (node: HTMLElement) => Object.fromEntries(
-      [...node.querySelectorAll<SVGPathElement>('svg.sensor-arc path[data-zone]')]
+    const node = element.querySelector<HTMLElement>('#proximity')!;
+    const bands = (end: string) => Object.fromEntries(
+      [...node.querySelectorAll<SVGPathElement>(`svg.sensor-car g[data-end="${end}"] path[data-zone]`)]
         .map((path) => [path.dataset.zone, path.dataset.band]));
-    expect(front.querySelector('svg.sensor-arc--front')).not.toBeNull();
-    expect(rear.querySelector('svg.sensor-arc--rear')).not.toBeNull();
-    expect(bands(front)).toEqual({
+    expect(bands('front')).toEqual({
       'left-outer': 'clear', left: 'red', center: 'clear', right: 'clear', 'right-outer': 'clear',
     });
-    expect(Object.values(bands(rear)).every((band) => band === 'clear')).toBe(true);
-    expect(front.className).toBe('proximity-warning sensor-red');
-    expect(front.querySelector('.sensor-guidance')).not.toBeNull();
+    expect(Object.values(bands('rear')).every((band) => band === 'clear')).toBe(true);
+    expect(node.className).toBe('proximity-warning sensor-red');
     hud.updateSensors(null);
-    expect(front.hidden).toBe(true);
-    expect(front.textContent).toBe('');
-    expect(Object.values(bands(front)).every((band) => band === 'clear')).toBe(true);
+    expect(node.hidden).toBe(true);
+    expect(node.textContent).toBe('');
+    expect(Object.values(bands('front')).every((band) => band === 'clear')).toBe(true);
+    hud.dispose();
+  });
+
+  it('HUD full-screen chip follows fullscreenchange', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.updateSettings(context.settings);
+    const chip = element.querySelector<HTMLElement>('[data-quick-setting="fullscreen"]')!;
+    expect(chip.dataset.active).toBe('false');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.body });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    expect(chip.dataset.active).toBe('true');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => null });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    expect(chip.dataset.active).toBe('false');
     hud.dispose();
   });
 
@@ -2591,7 +2589,7 @@ it('focuses explicit resume without exposing menu controls while paused', () => 
   mountScreen(element, state, context, action, { state, preview: 'paused' });
   expect(element.querySelector('select')).toBeNull();
   expect(document.activeElement?.textContent).toBe('Tiếp tục lái thử');
-  element.querySelector('button')?.click();
+  [...element.querySelectorAll('button')].find((node) => node.textContent === 'Tiếp tục lái thử')?.click();
   expect(action).toHaveBeenCalledWith({ type: 'resume' });
 });
 

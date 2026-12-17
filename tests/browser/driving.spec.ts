@@ -151,10 +151,10 @@ async function keyboardDrive(page: Page, { fromPark = true } = {}) {
 
 // Idle creep in D reaches the garage wall's sensor range after about 20 s of drive time.
 async function creepToWall(page: Page) {
-  const front = page.locator('#proximity-front');
-  await untilSimulated(page, 30, async () => /\d,\d{2} m/.test(await front.textContent() ?? ''),
-    'the front sensor reading a distance');
-  await expect(front).toContainText(/\d,\d{2} m/);
+  const proximity = page.locator('#proximity');
+  await untilSimulated(page, 30, async () => /\d\.\dm$/.test(await proximity.textContent() ?? ''),
+    'the sensors card reading a distance');
+  await expect(proximity).toContainText(/\d\.\dm/);
 }
 
 async function setButton(page: Page, index: number, value: number) {
@@ -197,7 +197,7 @@ test('real keyboard drivetrain, brake, invalid shift, pause, stale key and reset
   await page.getByRole('button', { name: 'Đặt lại xe', exact: true }).click();
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="gear"]')).toHaveText('P');
-  await expect(page.locator('#telemetry')).toContainText('Phanh tay: Bật');
+  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
@@ -423,7 +423,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await page.keyboard.down('s');
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
   await page.keyboard.press('Space');
-  await expect(page.locator('#telemetry')).toContainText('Phanh tay: Bật');
+  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
   await page.keyboard.up('s');
   await expect(page.locator('#status-message')).not.toContainText('Xe đã chạm');
   await expect.poll(() => page.evaluate(() =>
@@ -445,7 +445,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   expect(errors).toEqual([]);
 });
 
-test('keeps front and rear distance labels visible while warnings are muted', async ({ page }) => {
+test('keeps the sensors silhouette and distance visible while warnings are muted', async ({ page }) => {
   test.setTimeout(6 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -466,20 +466,15 @@ test('keeps front and rear distance labels visible while warnings are muted', as
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   await page.keyboard.press('Space');
-  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveText('Phanh tay: Bật');
+  await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
   await page.keyboard.up('s');
   await expect(page.locator('#hud')).toHaveAttribute('data-session', 'running');
   await expect(page.locator('#status-message')).not.toContainText('Xe đã chạm');
-  const front = page.locator('#proximity-front');
-  const rear = page.locator('#proximity-rear');
-  const guidance = 'Cảm biến có thể bỏ sót vật cản.';
-  await expect(front).toContainText('Trước:');
-  await expect(front.locator('.sensor-guidance')).toHaveText(guidance);
-  await expect(rear).toContainText('Sau:');
-  await expect(rear).toContainText('Không phát hiện bằng cảm biến trong phạm vi 2,5 m');
-  await expect(rear.locator('.sensor-guidance')).toHaveText(guidance);
+  const proximity = page.locator('#proximity');
+  await expect(proximity).toContainText(/\d\.\dm|2\.5m\+/);
+  await expect(page.locator('.sensor-guidance')).toHaveCount(0);
   await page.setViewportSize({ width: 640, height: 900 });
-  for (const locator of [front, front.locator('.sensor-guidance'), rear, rear.locator('.sensor-guidance')]) {
+  for (const locator of [proximity]) {
     await expect(locator).toBeVisible();
     const box = await locator.boundingBox();
     expect(box).not.toBeNull();
@@ -506,10 +501,9 @@ test('keeps visual proximity warnings when AudioContext is unavailable', async (
   await expect(page.locator('#status-message')).toContainText('Âm thanh cảnh báo không khả dụng');
   await keyboardDrive(page);
   await page.keyboard.down('w');
-  await expect(page.locator('#proximity-front')).toContainText(/\d,\d{2} m/, { timeout: 25000 });
+  await expect(page.locator('#proximity')).toContainText(/\d\.\dm/, { timeout: 25000 });
   await page.keyboard.up('w');
-  await expect(page.locator('#proximity-front')).toContainText('Trước:');
-  await expect(page.locator('#proximity-rear')).toContainText('Sau:');
+  await expect(page.locator('#proximity')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -623,7 +617,7 @@ test('keeps graphics settings read-only from a paused free-drive preview', async
   await expect(resume).toBeVisible();
 });
 
-test('quick-setting key O and the pause chip toggle Cam 360° and persist it', async ({ page }) => {
+test('quick-setting key O toggles Cam 360° and persists it; the pause panel has no chips', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await open(page);
@@ -636,16 +630,19 @@ test('quick-setting key O and the pause chip toggle Cam 360° and persist it', a
   await page.keyboard.press('o');
   await expect(hud).toHaveAttribute('data-overhead', 'true');
   await expect.poll(savedOverhead).toBe(true);
-
-  await page.keyboard.press('Escape');
-  const chip = page.locator('.pause-dock [data-quick-setting="overhead"]');
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute('aria-pressed', 'true');
-  await chip.click();
-  await expect(chip).toHaveAttribute('aria-pressed', 'false');
-  await expect(chip).toBeFocused();
+  await page.keyboard.press('o');
   await expect(hud).toHaveAttribute('data-overhead', 'false');
   await expect.poll(savedOverhead).toBe(false);
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pause-dock')).toBeVisible();
+  await expect(page.locator('.pause-dock [data-quick-setting]')).toHaveCount(0);
+  await expect(page.locator('.pause-dock [data-car-lamp]')).toHaveCount(0);
+  const toggle = page.getByRole('button', { name: 'Ẩn hướng dẫn điều khiển', exact: true });
+  await expect(page.locator('.pause-dock .controls-guide-list')).toBeVisible();
+  await toggle.click();
+  await expect(page.locator('.pause-dock .controls-guide-list')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Hiện hướng dẫn điều khiển', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

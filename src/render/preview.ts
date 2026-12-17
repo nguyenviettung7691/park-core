@@ -788,7 +788,11 @@ export function createPreview(
         });
         const audioUpdate = audioUpdates.at(-1);
         if (audioUpdate && running) {
-          audio?.update(audioUpdate.sensors, audioUpdate.speedMps, audioUpdate.simulationTimeS);
+          // With sensors off, an empty snapshot keeps the tone silent and the driving sounds
+          // un-ducked; skipping the update would leave the last tone frozen on.
+          const heard = currentSettings.sensors !== false
+            ? audioUpdate.sensors : { ...audioUpdate.sensors, readings: [] };
+          audio?.update(heard, audioUpdate.speedMps, audioUpdate.simulationTimeS);
         }
         if (running) flushDrivingFeedback();
         lastTime = time;

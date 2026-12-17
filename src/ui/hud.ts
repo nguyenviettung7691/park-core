@@ -11,8 +11,8 @@ import type { ObservationPrompt } from '../lessons/observation';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
 import { lessonChecklist, type ChecklistStep } from '../lessons/checklist';
-import { renderQuickSettings, type QuickSettingsStrip } from './quick-settings';
-import { createSensorArc, setSensorArc } from './hud-illustrations';
+import { renderQuickSettings, sensorsOn, type QuickSettingsStrip } from './quick-settings';
+import { createHudIcon, createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
 
 export interface Hud {
   updateLesson(lesson: LessonRuntime | null): void;
@@ -109,7 +109,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   };
   for (const [id, parent] of [
     ['lesson-strip', corners.tl], ['observation-checklist', corners.tl],
-    ['proximity-front', corners.bl], ['proximity-rear', corners.bl], ['telemetry', corners.bl],
+    ['weather-hint', corners.bl], ['proximity', corners.bl], ['telemetry', corners.bl],
     ['overhead-frame', corners.br],
     ['status-message', hud],
   ] as const) {
@@ -133,6 +133,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     field.dataset.telemetry = name;
     telemetryFields.set(name, field);
   }
+  // The parking brake is an icon; its state rides data-on and the accessible name.
+  const parkingBrakeField = telemetryFields.get('parking-brake')!;
+  parkingBrakeField.setAttribute('role', 'img');
+  parkingBrakeField.append(createHudIcon('parking-brake'));
   const speedValue = document.createTextNode('');
   const speedUnit = el('span', 'speed-unit');
   telemetryFields.get('speed')!.append(speedValue, speedUnit);
@@ -151,8 +155,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     return cell;
   });
   telemetryMain.append(telemetryFields.get('speed')!, lamps, gearRack, telemetryFields.get('gear')!);
-  const weatherHintNode = el('p', 'hud-hint weather-hint', telemetryNode);
-  weatherHintNode.hidden = true;
+  // Its own slot above the sensors card: the corner is bottom-anchored, so showing the hint
+  // grows the stack upwards and leaves every panel below it where it was.
+  const weatherHintNode = nodes.get('weather-hint')!;
+  weatherHintNode.className = 'hud-panel hud-hint weather-hint';
   weatherHintNode.setAttribute('role', 'status');
   // Hints name the control for the input source in use. The gamepad wording names L3 only when
   // the active calibration really makes L3 the headlights (tap) or the hold-for-wipers button;
@@ -162,11 +168,11 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   let lampButtons: LampBinding | null = null;
   function gamepadHint(key: MessageKey): MessageKey {
     if (key === 'headlightsHint') {
-      return lampButtons?.headlights === L3_BUTTON ? 'headlightsHintGamepad' : 'headlightsHintPause';
+      return lampButtons?.headlights === L3_BUTTON ? 'headlightsHintGamepad' : 'headlightsHintKey';
     }
     if (key === 'wipersHint') {
       return lampButtons?.headlights === L3_BUTTON && lampButtons.holdForWipers
-        ? 'wipersHintGamepad' : 'wipersHintPause';
+        ? 'wipersHintGamepad' : 'wipersHintKey';
     }
     return key;
   }
@@ -178,13 +184,13 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   }
   telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
   // Gas and brake are separate pedals and can be held together (gamepad triggers), so each
-  // gets its own bar; one shared bar could not show both at once. The visible label is drawn
-  // from data-label so the card stays text-free while hidden; the meter carries its own name.
+  // gets its own bar; one shared bar could not show both at once. An icon names each bar
+  // visually; the meter carries the accessible name.
   const pedals = el('div', 'pedal-meters', telemetrySub);
   function pedalMeter(name: 'throttle' | 'brake', label: string): HTMLMeterElement {
     const row = el('div', 'pedal-meter', pedals);
     row.dataset.pedal = name;
-    ariaHidden(el('span', 'pedal-label', row)).dataset.label = label;
+    row.append(createHudIcon(name));
     const meter = document.createElement('meter');
     meter.dataset.telemetry = name;
     meter.min = 0; meter.max = 1; meter.value = 0;
@@ -204,19 +210,11 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   checklist.setAttribute('aria-live', 'polite');
   checklist.setAttribute('role', 'status');
   const renderChecklist = keyedContent(checklist);
-  const frontSensorNode = nodes.get('proximity-front')!;
-  const rearSensorNode = nodes.get('proximity-rear')!;
-  const sensorPanels = ([[frontSensorNode, 'front'], [rearSensorNode, 'rear']] as const).map(([node, side]) => {
-    const reading = document.createElement('span');
-    reading.className = 'sensor-reading';
-    const guidance = document.createElement('small');
-    guidance.className = 'sensor-guidance';
-    const arc = createSensorArc(side);
-    node.append(reading, guidance, arc);
-    return { node, reading, guidance, arc };
-  });
-  frontSensorNode.setAttribute('aria-live', 'off');
-  rearSensorNode.setAttribute('aria-live', 'off');
+  const proximityNode = nodes.get('proximity')!;
+  const sensorReading = el('span', 'sensor-reading', proximityNode);
+  const sensorCar = createSensorCar();
+  proximityNode.append(sensorCar);
+  proximityNode.setAttribute('aria-live', 'off');
   const sensorAnnouncement = document.createElement('div');
   sensorAnnouncement.id = 'sensor-announcement';
   sensorAnnouncement.className = 'sr-only';
@@ -225,11 +223,16 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   sensorAnnouncement.setAttribute('aria-atomic', 'true');
   hud.append(sensorAnnouncement);
   let announcedWarnings = '';
+  let lastSensors: SensorSnapshot | null = null;
+  let sensorsEnabled = true;
   const session = document.createElement('div');
   session.id = 'session-controls';
   session.hidden = true;
   let quickSettings: QuickSettingsStrip | null = null;
   root.append(hud, session);
+  document.addEventListener('fullscreenchange', () => {
+    quickSettings?.setFullscreen(Boolean(document.fullscreenElement));
+  }, { signal: listeners.signal });
   function setText(node: HTMLElement, value: string) {
     if (node.textContent !== value) node.textContent = value;
   }
@@ -307,6 +310,40 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       ];
     });
   }
+  function renderSensors() {
+    const sensors = sensorsEnabled ? lastSensors : null;
+    if (!sensors) {
+      proximityNode.hidden = true;
+      proximityNode.className = '';
+      sensorReading.textContent = '';
+      setSensorCar(sensorCar, null, null);
+      if (announcedWarnings !== '') {
+        setText(sensorAnnouncement, '');
+        announcedWarnings = '';
+      }
+      return;
+    }
+    const announcements: string[] = [];
+    const warningKeys: string[] = [];
+    const [front, rear] = ([['front-', vi.sensorFront], ['rear-', vi.sensorRear]] as const).map(([prefix, sideLabel]) => {
+      const warning = selectMostSevereWarning(sensors.readings.filter((reading) => reading.id.startsWith(prefix)));
+      if (warning) {
+        warningKeys.push(`${warning.id}:${warning.band}`);
+        announcements.push(`${sideLabel}: ${bandNames[warning.band]} · ${sensorNames[warning.id]}`);
+      }
+      return warning;
+    });
+    const worst = selectMostSevereWarning([front, rear].flatMap((warning) => warning ? [warning] : []));
+    proximityNode.hidden = false;
+    proximityNode.className = `proximity-warning sensor-${worst?.band ?? 'clear'}`;
+    setSensorCar(sensorCar, front, rear);
+    setText(sensorReading, formatNearest(front, rear));
+    const nextWarnings = warningKeys.join('|');
+    if (nextWarnings !== announcedWarnings) {
+      setText(sensorAnnouncement, announcements.join('. '));
+      announcedWarnings = nextWarnings;
+    }
+  }
   return {
     updateLesson(lesson) {
       lastLesson = lesson;
@@ -354,7 +391,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       if (!telemetry) {
         speedValue.data = '';
         setText(speedUnit, '');
-        for (const name of ['gear', 'parking-brake', 'indicator']) setText(telemetryFields.get(name)!, '');
+        for (const name of ['gear', 'indicator']) setText(telemetryFields.get(name)!, '');
+        parkingBrakeField.dataset.on = 'false';
+        parkingBrakeField.removeAttribute('aria-label');
+        parkingBrakeField.removeAttribute('title');
         gearCells.forEach((cell) => { setText(cell, ''); cell.dataset.active = 'false'; });
         lampNodes.left.dataset.on = 'false';
         lampNodes.right.dataset.on = 'false';
@@ -378,7 +418,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       carLamps.wipers.dataset.on = String(telemetry.wipers);
       telemetryFields.get('parking-brake')!.dataset.on = String(telemetry.parkingBrake);
       setText(telemetryFields.get('gear')!, gearLabel(telemetry));
-      setText(telemetryFields.get('parking-brake')!, `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`);
+      const parkingBrakeLabel = `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`;
+      parkingBrakeField.setAttribute('aria-label', parkingBrakeLabel);
+      parkingBrakeField.title = parkingBrakeLabel;
       setText(telemetryFields.get('indicator')!, telemetry.indicator === 'off' ? '' :
         telemetry.indicator === 'left' ? vi.indicatorLeft : vi.indicatorRight);
       throttleMeter.value = telemetry.throttle ?? 0;
@@ -386,42 +428,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       telemetryNode.setAttribute('aria-label', `${vi.vehicleState} · ${source === 'keyboard' ? vi.keyboard : vi.gamepad}`);
     },
     updateSensors(sensors) {
-      const announcements: string[] = [];
-      const warningKeys: string[] = [];
-      for (const [index, panel, sideLabel] of [
-        [0, sensorPanels[0], vi.sensorFront],
-        [1, sensorPanels[1], vi.sensorRear],
-      ] as const) {
-        const front = index === 0;
-        const { node, reading, guidance, arc } = panel;
-        if (!sensors) {
-          node.hidden = true;
-          reading.textContent = '';
-          guidance.textContent = '';
-          node.className = '';
-          setSensorArc(arc, null);
-          continue;
-        }
-        const warning = selectMostSevereWarning(sensors.readings.filter((reading) =>
-          reading.id.startsWith(front ? 'front-' : 'rear-')));
-        if (warning) {
-          warningKeys.push(`${warning.id}:${warning.band}`);
-          announcements.push(`${sideLabel}: ${bandNames[warning.band]} · ${sensorNames[warning.id]}`);
-        }
-        node.hidden = false;
-        node.className = `proximity-warning sensor-${warning?.band ?? 'clear'}`;
-        setSensorArc(arc, warning);
-        setText(reading, warning
-          ? `${sideLabel}: ${bandNames[warning.band]} · ${sensorNames[warning.id]} · ` +
-            `${warning.distanceM!.toFixed(2).replace('.', ',')} m`
-          : `${sideLabel}: ${vi.sensorNoWarning}`);
-        setText(guidance, vi.sensorReminder);
-      }
-      const nextWarnings = warningKeys.join('|');
-      if (nextWarnings !== announcedWarnings) {
-        setText(sensorAnnouncement, announcements.join('. '));
-        announcedWarnings = nextWarnings;
-      }
+      lastSensors = sensors;
+      renderSensors();
     },
     updateWeatherHint(key) {
       weatherHintKey = key;
@@ -433,9 +441,14 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     },
     updateSettings(value) {
       hud.dataset.overhead = String(value.overhead);
+      if (sensorsEnabled !== sensorsOn(value)) {
+        sensorsEnabled = sensorsOn(value);
+        renderSensors();
+      }
       if (quickSettings) quickSettings.update(value);
       else {
         quickSettings = renderQuickSettings(value, { interactive: false, signal: listeners.signal });
+        quickSettings.setFullscreen(Boolean(document.fullscreenElement));
         session.append(quickSettings.element);
       }
     },
