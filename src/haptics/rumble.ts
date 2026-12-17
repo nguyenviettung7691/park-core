@@ -14,6 +14,7 @@ export interface Rumble {
 }
 
 interface Actuator {
+  effects?: readonly string[];
   playEffect?: (type: string, params: Record<string, number>) => unknown;
   reset?: () => unknown;
 }
@@ -27,6 +28,16 @@ function safely(call: () => unknown): void {
     }
   } catch {
     // Rumble is best-effort feedback; a failing device must never disturb the drive.
+  }
+}
+
+/** True when the device advertises trigger-rumble; a failing getter counts as unsupported. */
+function supportsTriggers(actuator: Actuator): boolean {
+  try {
+    const { effects } = actuator;
+    return Array.isArray(effects) && effects.includes('trigger-rumble');
+  } catch {
+    return false;
   }
 }
 
@@ -76,12 +87,18 @@ export function createRumble(getPad: () => Gamepad | null, now: () => number): R
     if (last === null) last = { key, actuator };
     else last.actuator = actuator;
     const { effect } = action;
-    safely(() => (typeof actuator.playEffect === 'function'
-      ? actuator.playEffect('dual-rumble', {
-        startDelay: 0, duration: effect.durationMs,
-        strongMagnitude: effect.strong, weakMagnitude: effect.weak,
-      })
-      : undefined));
+    // A trigger pulse needs a pad that offers it; any other pad gets the dual-rumble stand-in.
+    const trigger = effect.trigger !== undefined && supportsTriggers(actuator) ? effect.trigger : null;
+    safely(() => (typeof actuator.playEffect !== 'function' ? undefined
+      : trigger !== null
+        ? actuator.playEffect('trigger-rumble', {
+          startDelay: 0, duration: effect.durationMs, strongMagnitude: 0, weakMagnitude: 0,
+          leftTrigger: trigger, rightTrigger: trigger,
+        })
+        : actuator.playEffect('dual-rumble', {
+          startDelay: 0, duration: effect.durationMs,
+          strongMagnitude: effect.strong, weakMagnitude: effect.weak,
+        })));
   }
 
   return {

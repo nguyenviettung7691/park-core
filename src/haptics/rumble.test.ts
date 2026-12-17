@@ -44,6 +44,34 @@ describe('rumble actuator', () => {
     });
   });
 
+  describe('headlight trigger pulse (#101)', () => {
+    const headlights: DrivingEvent = { kind: 'headlights', on: true };
+
+    it('uses trigger-rumble on both triggers when the pad supports it', () => {
+      const pad = testGamepad();
+      (pad.vibrationActuator as unknown as { effects: string[] }).effects = ['dual-rumble', 'trigger-rumble'];
+      const play = vi.spyOn(pad.vibrationActuator, 'playEffect');
+      setup(pad).rumble.drive({ snapshot: snapshot(), events: [headlights] });
+      expect(play).toHaveBeenCalledExactlyOnceWith('trigger-rumble', {
+        startDelay: 0, duration: 90, strongMagnitude: 0, weakMagnitude: 0,
+        leftTrigger: expect.closeTo(0.35), rightTrigger: expect.closeTo(0.35),
+      });
+    });
+
+    it('falls back to dual-rumble without trigger support, or when effects cannot be read', () => {
+      const plain = testGamepad();
+      const hostile = testGamepad();
+      Object.defineProperty(hostile.vibrationActuator, 'effects', { get() { throw new Error('boom'); } });
+      for (const pad of [plain, hostile]) {
+        const play = vi.spyOn(pad.vibrationActuator, 'playEffect');
+        expect(() => setup(pad).rumble.drive({ snapshot: snapshot(), events: [headlights] })).not.toThrow();
+        expect(play).toHaveBeenCalledExactlyOnceWith('dual-rumble', {
+          startDelay: 0, duration: 90, strongMagnitude: expect.closeTo(0.14), weakMagnitude: expect.closeTo(0.245),
+        });
+      }
+    });
+  });
+
   it('is a silent no-op without a working actuator', async () => {
     const rejected = testGamepad();
     vi.spyOn(rejected.vibrationActuator, 'playEffect').mockRejectedValue(new Error('NotSupported'));
