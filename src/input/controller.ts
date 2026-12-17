@@ -3,6 +3,7 @@ import type {
 } from '../contracts';
 import type { InputPoll } from '../runtime-types';
 import { LAMP_PRESS_IDLE, claimedButtons, lampBinding, stepLampPress, type LampPressState } from './lamp-buttons';
+import { CHORD_DIRECTIONS, CHORD_MODIFIER_BUTTON, switchBinding, type SwitchName } from './switch-buttons';
 import { normalizePedal, normalizeSteering, validateCalibration } from './calibration';
 import type { MirrorId } from '../vehicle/asset-contract';
 import type { Glance } from '../views/look';
@@ -80,6 +81,14 @@ type GamepadRead =
       readonly indicatorLeft: boolean; readonly indicatorRight: boolean;
       readonly headlights: boolean; readonly wipers: boolean; readonly holdForWipers: boolean;
       readonly pause: boolean; readonly mirror: boolean;
+      /** Calibrated seatbelt, hazard and ignition buttons, by pressed state. */
+      readonly switches: Readonly<Record<SwitchName, boolean>>;
+      /** Switches that the R3 + D-pad chord serves (no calibrated button). */
+      readonly chordSwitches: readonly SwitchName[];
+      /** R3 is down and the chord is available. */
+      readonly chordHeld: boolean;
+      /** R3 doubles as the chord modifier and recenter: recenter fires on release. */
+      readonly deferRecenter: boolean;
       readonly glances: readonly Glance[]; readonly recenter: boolean;
       readonly stickX: number; readonly stickY: number;
       /** Pressed state of D-pad buttons 12-15; false when non-standard or claimed. */
@@ -111,12 +120,14 @@ export function createInputController(
   let gamepadEdges: {
     reverse: boolean; drive: boolean; parkingBrake: boolean;
     indicatorLeft: boolean; indicatorRight: boolean; wipers: boolean; pause: boolean;
-    mirror: boolean; dpad: readonly boolean[];
+    mirror: boolean; dpad: readonly boolean[]; switches: Readonly<Record<SwitchName, boolean>>;
   } | null = null;
   let lampPress: LampPressState = LAMP_PRESS_IDLE;
   let look: LookInput = NEUTRAL_LOOK;
   let lookOrder: Glance[] = [];
   let recenterHeld: boolean | null = null;
+  /** R3 was pressed fresh and has not yet released or been used as a chord modifier. */
+  let recenterPending = false;
   /** Glance buttons held at the last reset; null until the first poll after it records them. */
   let glanceBlocked: Set<Glance> | null = null;
   let mirrorAllowed = false;
@@ -156,6 +167,7 @@ export function createInputController(
     look = NEUTRAL_LOOK;
     lookOrder = [];
     recenterHeld = null;
+    recenterPending = false;
     glanceBlocked = null;
   }
   const fail = (issue: MessageKey): InputPoll => {
@@ -327,6 +339,7 @@ export function createInputController(
     // All-or-nothing: if calibration claims any D-pad button, a partial D-pad could push the
     // stick into the channel but never seat it, so D-pad shifting is disabled entirely.
     const lamps = lampBinding(cal, pad.mapping === 'standard', claimed);
+    const bindings = switchBinding(cal, pad.mapping === 'standard', claimed);
     const dpadEnabled = pad.mapping === 'standard' && !DPAD.some(({ index }) => claimed.has(index));
     const dpad = DPAD.map(({ index }) => dpadEnabled && pressedAt(index));
     try {
@@ -349,6 +362,13 @@ export function createInputController(
         holdForWipers: lamps.holdForWipers,
         pause: pressedAt(cal.pauseButton),
         mirror: pressedAt(cal.mirrorButton),
+        switches: { seatbelt: pressedAt(bindings.seatbelt ?? undefined),
+          hazard: pressedAt(bindings.hazard ?? undefined),
+          ignition: pressedAt(bindings.ignition ?? undefined) },
+        chordSwitches: bindings.chord
+          ? (['seatbelt', 'hazard', 'ignition'] as const).filter((name) => bindings[name] === null) : [],
+        chordHeld: bindings.chord && pressedAt(CHORD_MODIFIER_BUTTON),
+        deferRecenter: bindings.chord && cal.recenterButton === CHORD_MODIFIER_BUTTON,
         glances,
         recenter: pressedAt(cal.recenterButton),
         stickX: axisAt(cal.lookStick?.xAxis),
@@ -398,6 +418,9 @@ export function createInputController(
       }
       if (read.wipers && !gamepadEdges.wipers) actions.push({ type: 'toggle-wipers' });
       if (read.pause && !gamepadEdges.pause) actions.push({ type: 'pause' });
+      for (const name of ['seatbelt', 'hazard', 'ignition'] as const) {
+        if (read.switches[name] && !gamepadEdges.switches[name]) actions.push({ type: `toggle-${name}` });
+      }
       if (read.mirror && !gamepadEdges.mirror) {
         if (mirrorAllowed) selectNextMirror();
         else mirrorBlocked = true;
@@ -412,10 +435,22 @@ export function createInputController(
       if (stepped.action !== null) actions.push({ type: stepped.action });
     }
     const wasDpad = gamepadEdges?.dpad ?? [];
+    let chordUsed = false;
     DPAD.forEach(({ index, move }, i) => {
       if (read.dpad[i] !== true) {
         dpadSuppressed.delete(index);
         mirrorDpad.delete(index);
+      } else if (read.chordHeld) {
+        // While R3 is held the D-pad only chords: a fresh press toggles its switch, and every
+        // direction stays inert (no shift, no mirror tilt) until released.
+        const fresh = gamepadEdges !== null && wasDpad[i] !== true && !dpadSuppressed.has(index);
+        const name = CHORD_DIRECTIONS[index];
+        if (fresh && name !== undefined && read.chordSwitches.includes(name)) {
+          actions.push({ type: `toggle-${name}` });
+        }
+        if (fresh) chordUsed = true;
+        mirrorDpad.delete(index);
+        dpadSuppressed.add(index);
       } else if (mirrorSelected !== null) {
         // Only a fresh press tilts; one already held when the mirror was selected stays inert.
         const fresh = gamepadEdges !== null && wasDpad[i] !== true;
@@ -430,6 +465,7 @@ export function createInputController(
       reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake,
       indicatorLeft: read.indicatorLeft, indicatorRight: read.indicatorRight,
       wipers: read.wipers, pause: read.pause, mirror: read.mirror, dpad: read.dpad,
+      switches: read.switches,
     };
     // Like recenter, a glance button already held at a reset stays inert until released.
     if (glanceBlocked === null) glanceBlocked = new Set(read.glances);
@@ -439,9 +475,19 @@ export function createInputController(
     // Latest pressed wins: keep still-held glances in press order, append new ones.
     lookOrder = lookOrder.filter((glance) => glances.includes(glance));
     for (const glance of glances) if (!lookOrder.includes(glance)) lookOrder.push(glance);
+    let recenter = recenterHeld === false && read.recenter;
+    if (read.deferRecenter) {
+      // R3 recenters on release, unless it was used as the chord modifier meanwhile.
+      if (recenter) recenterPending = true;
+      if (chordUsed) recenterPending = false;
+      recenter = recenterPending && !read.recenter;
+      if (!read.recenter) recenterPending = false;
+    } else {
+      recenterPending = false;
+    }
     look = {
       glance: lookOrder[lookOrder.length - 1] ?? null,
-      recenter: recenterHeld === false && read.recenter,
+      recenter,
       stickX: read.stickX,
       stickY: read.stickY,
     };
