@@ -40,6 +40,9 @@ export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
 export type LampState = 'unlit' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
 export const LAMP_NODES = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
 export const GEAR_LAMP_NODES = ['GearLampP', 'GearLampR', 'GearLampN', 'GearLampD'] as const;
+/** Cluster states for review (issue #96): seatbelt, hazard and ignition, with the other lamps switched on. */
+export type ClusterState = 'unbuckled' | 'buckled' | 'hazard' | 'ignition-off' | 'ignition-off-hazard';
+export const CLUSTER_NODES = ['SeatbeltLamp', 'HazardLamp'] as const;
 /** What `setShifter` applied: null fields mean the served GLB lacks that optional node. */
 export interface ShifterReport {
   /** `ShifterPivot` position in its parent (Cockpit) frame. */
@@ -84,6 +87,8 @@ declare global {
       setLamps(state: LampState): Record<(typeof LAMP_NODES)[number], boolean | null>;
       /** Applies overridden telemetry for a stick position and parking brake (gear follows the stick). */
       setShifter(state: ShifterState, parkingBrake: boolean): ShifterReport;
+      /** Applies overridden telemetry for a cluster state; returns each new lamp's visibility (null if absent). */
+      setCluster(state: ClusterState): Record<(typeof CLUSTER_NODES)[number], boolean | null>;
       report(): CaptureReport;
       /** Driver camera at a seat offset and look pose; returns the eye and that frame's main pass. */
       setDriverPose(pose: DriverPose): { eyeLocalM: number[]; main: Pass };
@@ -478,6 +483,27 @@ async function setup() {
           [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as ShifterReport['lamps'],
         leverRad: lever ? lever.rotation.x : null,
       };
+    },
+    setCluster(state) {
+      const telemetry = {
+        ...current.telemetry,
+        // t = 0 is inside the lit half-period, so the blinking hazard lamp reads lit.
+        simulationTimeS: 0,
+        gear: 'D' as const,
+        parkingBrake: true,
+        headlights: true,
+        wipers: true,
+        ignition: !state.startsWith('ignition-off'),
+        seatbelt: state === 'buckled' || state === 'hazard',
+        hazard: state === 'hazard' || state === 'ignition-off-hazard',
+      };
+      const set = { ...current, telemetry };
+      studioFrame = { previous: set, current: set, alpha: 1 };
+      allLamps = false;
+      applyStudio();
+      return Object.fromEntries(CLUSTER_NODES.map((name) =>
+        [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as
+        Record<(typeof CLUSTER_NODES)[number], boolean | null>;
     },
     checkMirror(id, flipFault = false) {
       const markers = new Group();

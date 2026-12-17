@@ -209,10 +209,11 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   // With data.secondary (issue #96, candidate; SECONDARY_DEFAULT in tools/generate-assets.mjs): a
   // seatbelt telltale (a seated person with the belt across the chest) and a hazard telltale (a
   // triangle outline), both red, about 2 x 1.6 cm with 2.5 mm strokes. Sedan: left and right of the
-  // dial, just below the headlight and wiper lamps. CUV: side by side below the P lamp, between the
-  // two dials. Placement is a first guess to be judged from the neutral eye in the candidate review.
+  // dial, just below the headlight and wiper lamps. CUV: in the gear readout's row, right of the right
+  // dial and outboard of the gear letter (below the P lamp they sit behind the wheel hub from the
+  // neutral eye, and above the dials the binnacle hood clips them).
   const secondaryAt = cuv
-    ? { seatbelt: [cluster[0] - 0.016, cluster[1] - 0.022], hazard: [cluster[0] + 0.016, cluster[1] - 0.022] }
+    ? { seatbelt: [cluster[0] + 0.1215, cluster[1] - 0.022], hazard: [cluster[0] + 0.176, cluster[1] - 0.022] }
     : { seatbelt: [cluster[0] - 0.071, cluster[1] - 0.006], hazard: [cluster[0] + 0.071, cluster[1] - 0.006] };
   // A thin bar between two points on the cluster face.
   const bar = (from, to, color, z, width = stroke) => part(
@@ -221,11 +222,12 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
     [0, 0, Math.atan2(to[1] - from[1], to[0] - from[0])]);
   const seatbeltGlyph = (color, z) => {
     const [x, y] = secondaryAt.seatbelt;
+    // About 2.4 cm tall: a head block, a torso, the belt across the chest and a seat line.
     return mergeGeometry([
-      transformGeometry(torusGeometry(0.0035, 0.0015, color, 10, 4), [x - 0.002, y + 0.0065, z]),
-      bar([x - 0.002, y + 0.002], [x - 0.002, y - 0.0065], color, z, 0.0035),
-      bar([x - 0.0085, y + 0.0035], [x + 0.0085, y - 0.0065], color, z, 0.002),
-      bar([x - 0.002, y - 0.0065], [x + 0.0095, y - 0.0065], color, z, 0.002)]);
+      part([0.0055, 0.0055, 0.002], [x - 0.004, y + 0.0105, z], color),
+      bar([x - 0.004, y], [x - 0.004, y - 0.009], color, z, 0.0045),
+      bar([x - 0.0105, y + 0.0045], [x + 0.0055, y - 0.0095], color, z, 0.0025),
+      bar([x - 0.004, y - 0.0105], [x + 0.0105, y - 0.0105], color, z, 0.003)]);
   };
   const hazardGlyph = (color, z) => {
     const [x, y] = secondaryAt.hazard, halfW = 0.0095, halfH = 0.0078;

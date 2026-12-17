@@ -4,7 +4,7 @@ import process from 'node:process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { DriverPose, LampState, Shot } from './fixtures/phase-8';
+import type { ClusterState, DriverPose, LampState, Shot } from './fixtures/phase-8';
 import {
   deriveVehicleAssetContract, GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M, type MirrorId,
 } from '../../src/vehicle/asset-contract';
@@ -315,6 +315,56 @@ for (const vehicle of vehicles) {
 ${lampStates.map((state) => `<h2>${state}</h2><section>${['rear', 'front'].map((view) =>
     `<figure><figcaption>${view}</figcaption><img src="${vehicle}-${view}-${state}.png" alt="${vehicle} ${view} ${state}"></figure>`).join('')}</section>`).join('')}`);
     await info.attach('lamp-review', { path: join(output, 'lamps.json'), contentType: 'application/json' });
+  });
+}
+
+// Cluster review (issue #96): the seatbelt and hazard lamps with the other cluster lamps on, then
+// ignition off (everything dark except a flashing hazard).
+const clusterStates: { name: ClusterState; seatbelt: boolean; hazard: boolean }[] = [
+  { name: 'unbuckled', seatbelt: true, hazard: false },
+  { name: 'buckled', seatbelt: false, hazard: false },
+  { name: 'hazard', seatbelt: false, hazard: true },
+  { name: 'ignition-off', seatbelt: false, hazard: false },
+  { name: 'ignition-off-hazard', seatbelt: false, hazard: true },
+];
+
+for (const vehicle of vehicles) {
+  test(`${vehicle} seatbelt and hazard cluster lamps @assets`, async ({ page }, info) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const candidate = process.env.PARK_CORE_REVIEW_CANDIDATE;
+    const root = candidate ? resolve(candidate) : process.cwd();
+    const bytes = readFileSync(join(root, 'public', 'assets', 'vehicles', `${vehicle}.glb`));
+    await page.route(`**/assets/vehicles/${vehicle}.glb`, (route) =>
+      route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
+    const output = process.env.PARK_CORE_REVIEW_OUTPUT
+      ? join(resolve(process.env.PARK_CORE_REVIEW_OUTPUT), `${vehicle}-cluster`)
+      : info.outputPath('cluster');
+    mkdirSync(output, { recursive: true });
+    const captures: object[] = [];
+    for (const { name, seatbelt, hazard } of clusterStates) {
+      const visible = await page.evaluate((value) => window.phase8Capture.setCluster(value), name);
+      // Unpromoted GLBs lack the nodes (null); the candidate must carry both.
+      expect(visible, `${name} lamp visibility`).toEqual({ SeatbeltLamp: seatbelt, HazardLamp: hazard });
+      await page.evaluate(() => window.phase8Capture.setDriverPose({ foreAftM: 0, heightM: 0, yawRad: 0, pitchRad: 0 }));
+      await page.evaluate(() => window.phase8Capture.setShot('driver-neutral'));
+      const file = `${vehicle}-${name}-driver-neutral.png`;
+      const screenshot = await page.screenshot({ path: join(output, file) });
+      captures.push({ state: name, file, sha256: hash(screenshot), visible });
+    }
+    expect(errors).toEqual([]);
+    const evidence = { vehicle, glbSha256: hash(bytes), source: candidate ? 'candidate' : 'public',
+      visualApproval: 'pending', captures };
+    writeFileSync(join(output, 'cluster.json'), JSON.stringify(evidence, null, 2) + '\n');
+    writeFileSync(join(output, 'review.html'), `<!doctype html><meta charset="utf-8">
+<title>${vehicle} cluster lamps</title>
+<style>body{font:16px sans-serif;background:#19161d;color:#eee;margin:24px}img{width:100%;max-width:960px}h2{color:#c698d9}</style>
+<h1>${vehicle}: seatbelt and hazard cluster lamps (garage, neutral driver view)</h1><p>GLB sha256 ${evidence.glbSha256} (${evidence.source}). Parking brake, headlights, wipers and gear D are on so the dark ignition-off states are visible. Developer visual approval pending.</p>
+${clusterStates.map(({ name }) => `<h2>${name}</h2><img src="${vehicle}-${name}-driver-neutral.png" alt="${vehicle} ${name}">`).join('')}`);
+    await info.attach('cluster-review', { path: join(output, 'cluster.json'), contentType: 'application/json' });
   });
 }
 

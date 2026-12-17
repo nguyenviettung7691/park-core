@@ -36,7 +36,7 @@ it('swaps basic materials to Lambert and keeps lamps and mirrors unlit', () => {
 
 it('KEEP_UNLIT matches the authored lamp and mirror names', () => {
   for (const n of ['MirrorSurfaceLeft', 'BrakeLampsLit', 'IndicatorLeftLamp', 'IndicatorRightLamp',
-    'ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'GearLampP', 'SpeedometerNeedle']) expect(KEEP_UNLIT(n)).toBe(true);
+    'ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'SeatbeltLamp', 'HazardLamp', 'GearLampP', 'SpeedometerNeedle']) expect(KEEP_UNLIT(n)).toBe(true);
   for (const n of ['Wall', 'Dashboard', 'Exterior']) expect(KEEP_UNLIT(n)).toBe(false);
 });
 
