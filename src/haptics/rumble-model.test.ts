@@ -252,6 +252,39 @@ describe('rumble model', () => {
       expect(rub.durationMs).toBe(SCRUB_PIECE_MS);
     });
 
+    it('resumes the continuous rub as soon as a short click ends', () => {
+      const state = createRumbleState();
+      const plays: { t: number; ms: number }[] = [];
+      for (let t = 0; t <= 160; t += 16) {
+        const events: DrivingEvent[] = t === 32 ? [{ kind: 'hazard', on: true }] : [];
+        const a = rumbleFrame(state, { snapshot: rubbing, events }, t, on);
+        if (a?.type === 'play') plays.push({ t, ms: a.effect.durationMs });
+      }
+      expect(plays.slice(0, 2)).toEqual([{ t: 0, ms: SCRUB_PIECE_MS }, { t: 32, ms: 25 }]);
+      // The click ends at 57 ms; the rub is back on the next frame, not 80 ms after the click began.
+      expect(plays[2]!.t).toBeLessThanOrEqual(73);
+    });
+
+    it('plays late sequence pieces one after another instead of cutting each other', () => {
+      const state = createRumbleState();
+      const crank: number[] = [];
+      for (let t = 0; t <= 1500; t += 16) {
+        const events: DrivingEvent[] = t === 0 ? [impact(1)] : t === 16 ? [{ kind: 'ignition', on: true }] : [];
+        const a = rumbleFrame(state, { snapshot: quiet, events }, t, on);
+        if (a?.type === 'play' && a.effect.durationMs === 80) crank.push(t);
+      }
+      expect(crank).toHaveLength(5);
+      for (let i = 1; i < crank.length; i += 1) expect(crank[i]! - crank[i - 1]!).toBeGreaterThanOrEqual(80);
+    });
+
+    it('a stop resets an older strong effect even while a late piece waits behind it', () => {
+      const state = createRumbleState();
+      rumbleFrame(state, { snapshot: quiet, events: [impact(1)] }, 0, on);
+      rumbleFrame(state, { snapshot: quiet, events: [{ kind: 'wipers', on: true }] }, 50, on);
+      for (let t = 66; t <= 250; t += 16) rumbleFrame(state, { snapshot: quiet, events: [] }, t, on);
+      expect(rumbleStop(state, 250)).toBe('reset');
+    });
+
     it('a weaker piece does not cut a stronger one that is still running', () => {
       const state = createRumbleState();
       played(at(state, 0, [impact(1)]));

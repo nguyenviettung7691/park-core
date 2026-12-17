@@ -41,7 +41,12 @@ interface Candidate {
 }
 
 /** One piece of a one-shot, due at an absolute wall-clock time. */
-interface PendingPiece { readonly atMs: number; readonly piece: Candidate }
+interface PendingPiece {
+  readonly atMs: number;
+  readonly piece: Candidate;
+  /** Held back by a running piece: plays only once nothing is running, never cutting it. */
+  readonly late?: boolean;
+}
 
 export interface RumbleState {
   /** Pieces of one-shots that have not played yet, such as the second wiper swish. */
@@ -219,7 +224,14 @@ export function rumbleFrame(
   state.pending = later;
   const oneShotRunning = nowMs < state.oneShotEndMs;
   const scrub = continuousLevel(frame, state, nowMs);
-  if (best && (!oneShotRunning || rankOf(best) >= state.oneShotRank)) {
+  const waiting = (entries: readonly PendingPiece[]): PendingPiece[] => entries
+    .filter((entry) => entry.piece.seq === true).map((entry) => ({ ...entry, late: true }));
+  const lateBest = bestEntry?.late === true;
+  // A piece of a sequence never cuts a running piece of the same rank (a backlog would blur the
+  // crank pulses into one buzz); anything else cuts at equal rank or above.
+  const cuts = best !== null && (best.seq === true
+    ? rankOf(best) > state.oneShotRank : rankOf(best) >= state.oneShotRank);
+  if (best && (!oneShotRunning || (cuts && !lateBest))) {
     // The one-shot replaces the running effect, so carry the curb rub on its weak motor and keep
     // it at least one scrub piece long; otherwise a light tap would make the rub drop out.
     const effect = effectOf(
@@ -231,8 +243,12 @@ export function rumbleFrame(
     );
     // Pieces of a sequence that were due but did not play wait for the next frame, so uneven
     // frame timing never drops a part of the start sequence.
-    state.pending.push(...due.filter((entry) => entry !== bestEntry && entry.piece.seq === true));
-    if (scrub > 0) state.lastScrubMs = nowMs;
+    state.pending.push(...waiting(due.filter((entry) => entry !== bestEntry)));
+    // A short click replaces the running rub for only its own length: the rub is due again
+    // the moment the click ends.
+    if (scrub > 0) {
+      state.lastScrubMs = best.click === true ? nowMs + effect.durationMs - SCRUB_REFRESH_MS : nowMs;
+    }
     state.oneShotEndMs = nowMs + effect.durationMs;
     state.oneShotRank = rankOf(best);
     state.active = true;
@@ -241,10 +257,11 @@ export function rumbleFrame(
   }
   if (oneShotRunning) {
     // Sequence pieces that were absorbed by the running piece wait for it to end.
-    state.pending.push(...due.filter((entry) => entry.piece.seq === true));
+    state.pending.push(...waiting(due));
     // A weaker hit from this frame was absorbed by the stronger one still running; on a stop,
-    // that one rings out in its place so the final event is still felt.
-    if (best) state.oneShotInLastFrame = true;
+    // that one rings out in its place so the final event is still felt. A piece that has only
+    // been waiting behind it does not count: the running effect did not start in this frame.
+    if (best && !lateBest) state.oneShotInLastFrame = true;
     return null;
   }
   if (scrub > 0) {
