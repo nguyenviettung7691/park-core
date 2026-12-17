@@ -36,7 +36,7 @@ export function claimedButtons(cal: ControllerCalibration): Set<number> {
   for (const index of [cal.reverseButton, cal.driveButton, cal.recenterButton,
     cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton, cal.indicatorLeftButton,
     cal.indicatorRightButton, cal.pauseButton, cal.mirrorButton, cal.headlightsButton,
-    cal.wipersButton]) {
+    cal.wipersButton, cal.seatbeltButton, cal.hazardButton, cal.ignitionButton]) {
     if (index !== undefined) claimed.add(index);
   }
   for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);

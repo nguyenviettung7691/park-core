@@ -288,7 +288,7 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   for (const index of [6, 7]) await setButton(page, index, 0);
   await page.evaluate(() => { window.testPad.axes[0] = 0; });
   const skip = page.locator('[data-look-skip]');
-  for (let step = 0; step < 11; step++) await skip.click();
+  for (let step = 0; step < 14; step++) await skip.click();
   await expect(page.locator('[data-calibration-step]')).toHaveText(vi.lookSetupComplete);
   await page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true }).click();
   await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
@@ -357,7 +357,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   for (const value of [-1, 1]) await hold(() => axis(value), () => axis(0));
   for (const index of [7, 6]) await hold(() => setButton(page, index, 1), () => setButton(page, index, 0));
   const skip = page.locator('[data-look-skip]');
-  for (let step = 0; step < 10; step++) await skip.click();
+  for (let step = 0; step < 13; step++) await skip.click();
   await expect(page.locator('[data-calibration-step]')).toHaveText(vi.lookSetupComplete);
   await page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true }).click();
   // Skipping keeps the Xbox profile's defaults: L3 (10) stays the headlights button, wipers stay unbound.

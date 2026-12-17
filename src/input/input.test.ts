@@ -148,6 +148,19 @@ describe('calibration', () => {
       .toEqual({ ...wheel, lookLeftButton: 8, recenterButton: 9 });
   });
 
+  it('keeps valid seatbelt, hazard and ignition buttons and drops clashing ones (#100)', () => {
+    const switches = { ...wheel, seatbeltButton: 8, hazardButton: 9, ignitionButton: 10 };
+    expect(validateCalibration(switches)).toEqual(switches);
+    expect(validateCalibration(JSON.parse(JSON.stringify(switches)))).toEqual(switches);
+    // A duplicate index, a taken index (R/D, A) and a non-index are dropped one by one.
+    expect(validateCalibration({ ...wheel, seatbeltButton: 8, hazardButton: 8, ignitionButton: 4 }))
+      .toEqual({ ...wheel, seatbeltButton: 8 });
+    expect(validateCalibration({ ...wheel, hazardButton: 0, ignitionButton: 1.5 })).toEqual(wheel);
+    // Records saved before the switches existed stay valid and unchanged.
+    expect(validateCalibration(wheel)).toEqual(wheel);
+    expect(validateCalibration(wheel)).not.toHaveProperty('seatbeltButton');
+  });
+
   it('drops look buttons that clash with button-kind pedals', () => {
     expect(validateCalibration({ ...wheel, lookLeftButton: 6, lookRightButton: 8 }))
       .toEqual({ ...wheel, lookRightButton: 8 });
@@ -1107,6 +1120,146 @@ describe('gamepad source', () => {
       ctx.controller.poll();
       press(ctx);
       expect(press(ctx, 4).actions).toEqual([{ type: 'request-gear', gear: 'R' }]);
+    });
+
+    describe('secondary switches (#100)', () => {
+      const R3 = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+
+      it('R3 + D-pad Left, Up and Right toggle the seatbelt, hazard and ignition; Down does nothing', () => {
+        const ctx = xboxController();
+        press(ctx, R3);
+        expect(press(ctx, R3, LEFT).actions).toEqual([{ type: 'toggle-seatbelt' }]);
+        press(ctx, R3);
+        expect(press(ctx, R3, UP).actions).toEqual([{ type: 'toggle-hazard' }]);
+        press(ctx, R3);
+        expect(press(ctx, R3, RIGHT).actions).toEqual([{ type: 'toggle-ignition' }]);
+        press(ctx, R3);
+        expect(press(ctx, R3, DOWN).actions).toEqual([]);
+        // Holding a direction toggles once, not every poll.
+        press(ctx, R3);
+        press(ctx, R3, LEFT);
+        expect(press(ctx, R3, LEFT).actions).toEqual([]);
+      });
+
+      it('without R3 the D-pad still shifts', () => {
+        const ctx = xboxController();
+        expect(press(ctx, LEFT).actions).toEqual([{ type: 'shift', move: 'left' }]);
+      });
+
+      it('a chord press does not tilt a selected mirror', () => {
+        const ctx = xboxController();
+        press(ctx, 9);
+        press(ctx);
+        expect(ctx.controller.mirrorInput().selected).toBe('left');
+        press(ctx, R3);
+        expect(press(ctx, R3, UP).actions).toEqual([{ type: 'toggle-hazard' }]);
+        expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
+        // Still held after R3 goes up: inert until released, so it does not tilt either.
+        press(ctx, UP);
+        expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
+      });
+
+      it('a direction held before R3 went down is inert, and one held after R3 goes up does not shift', () => {
+        const ctx = xboxController();
+        expect(press(ctx, LEFT).actions).toEqual([{ type: 'shift', move: 'left' }]);
+        expect(press(ctx, LEFT, R3).actions).toEqual([]);
+        press(ctx, R3);
+        expect(press(ctx, R3, LEFT).actions).toEqual([{ type: 'toggle-seatbelt' }]);
+        press(ctx, R3);
+        press(ctx, R3, UP);
+        expect(press(ctx, UP).actions).toEqual([]);
+        expect(press(ctx).actions).toEqual([]);
+      });
+
+      it('R3 alone recenters once, on release', () => {
+        const ctx = xboxController();
+        press(ctx, R3);
+        expect(ctx.controller.lookInput().recenter).toBe(false);
+        press(ctx, R3);
+        expect(ctx.controller.lookInput().recenter).toBe(false);
+        press(ctx);
+        expect(ctx.controller.lookInput().recenter).toBe(true);
+        press(ctx);
+        expect(ctx.controller.lookInput().recenter).toBe(false);
+      });
+
+      it('R3 used as a chord modifier does not recenter', () => {
+        const ctx = xboxController();
+        press(ctx, R3);
+        press(ctx, R3, LEFT);
+        press(ctx);
+        expect(ctx.controller.lookInput().recenter).toBe(false);
+        // The next plain tap recenters again.
+        press(ctx, R3);
+        press(ctx);
+        expect(ctx.controller.lookInput().recenter).toBe(true);
+      });
+
+      it('R3 held at a reset recenters nothing when released', () => {
+        const ctx = xboxController();
+        press(ctx, R3);
+        ctx.controller.clear();
+        press(ctx, R3);
+        press(ctx);
+        expect(ctx.controller.lookInput().recenter).toBe(false);
+      });
+
+      it('recenter bound to another button fires on press and R3 still chords', () => {
+        const ctx = xboxController();
+        const { lookBackButton: _freed, recenterButton: _old, ...rest } = xbox();
+        ctx.controller.setCalibration({ ...rest, recenterButton: 3 });
+        ctx.controller.poll();
+        press(ctx);
+        press(ctx, 3);
+        expect(ctx.controller.lookInput().recenter).toBe(true);
+        press(ctx);
+        press(ctx, R3);
+        expect(press(ctx, R3, RIGHT).actions).toEqual([{ type: 'toggle-ignition' }]);
+      });
+
+      it('no chord when R3 or the D-pad is claimed by another control', () => {
+        const ctx = xboxController();
+        const { recenterButton: _recenter, pauseButton: _pause, ...rest } = xbox();
+        ctx.controller.setCalibration({ ...rest, pauseButton: R3 });
+        ctx.controller.poll();
+        press(ctx);
+        press(ctx, R3);
+        expect(press(ctx, R3, LEFT).actions).toEqual([{ type: 'shift', move: 'left' }]);
+
+        const { mirrorButton: _mirror, ...others } = xbox();
+        ctx.controller.setCalibration({ ...others, mirrorButton: UP });
+        ctx.controller.poll();
+        press(ctx);
+        press(ctx, R3);
+        expect(press(ctx, R3, LEFT).actions).toEqual([]);
+      });
+
+      it('a calibrated button toggles once per press and replaces the chord for that switch only', () => {
+        const ctx = xboxController();
+        const { lookBackButton: _freed, ...rest } = xbox();
+        ctx.controller.setCalibration({ ...rest, seatbeltButton: 3 });
+        ctx.controller.poll();
+        press(ctx);
+        expect(press(ctx, 3).actions).toEqual([{ type: 'toggle-seatbelt' }]);
+        expect(press(ctx, 3).actions).toEqual([]);
+        press(ctx);
+        press(ctx, R3);
+        expect(press(ctx, R3, LEFT).actions).toEqual([]);
+        press(ctx, R3);
+        expect(press(ctx, R3, UP).actions).toEqual([{ type: 'toggle-hazard' }]);
+      });
+
+      it('a calibrated button held across a reset stays inert until released', () => {
+        const ctx = xboxController();
+        const { lookBackButton: _freed, ...rest } = xbox();
+        ctx.controller.setCalibration({ ...rest, ignitionButton: 3 });
+        ctx.controller.poll();
+        press(ctx, 3);
+        ctx.controller.clear();
+        expect(press(ctx, 3).actions).toEqual([]);
+        press(ctx);
+        expect(press(ctx, 3).actions).toEqual([{ type: 'toggle-ignition' }]);
+      });
     });
 
     it('the claimed set includes new buttons', () => {

@@ -11,6 +11,19 @@ it('list text equals gamepadControls', () => {
   expect(renderGamepadGuide('gamepad').querySelector('ul')!.textContent).toBe(vi.gamepadControls);
 });
 
+it('teaches the R3 chord, the calibrated buttons and the keyboard keys for the switches (#100)', () => {
+  expect(vi.gamepadControls).toContain('Giữ R3 rồi bấm D-pad Trái / Lên / Phải');
+  expect(vi.gamepadControls).toContain('dây an toàn / đèn khẩn cấp / khởi động hoặc tắt động cơ');
+  expect(vi.gamepadControls).toContain('B: dây an toàn; H: đèn khẩn cấp; I: khởi động/tắt động cơ');
+  expect(chips(renderGamepadControls())).toEqual(expect.arrayContaining(['R3', 'B', 'H', 'I']));
+  for (const caption of [vi.wheelGuideCaption, vi.gamepadGuideCaption, vi.guideWheelExtras]) {
+    expect(caption).toMatch(/dây an toàn/);
+    expect(caption).toMatch(/đèn khẩn cấp/);
+    expect(caption).toMatch(/khởi động/);
+  }
+  expect(vi.gamepadGuideCaption).toContain('R3');
+});
+
 it('keycaps the Xbox tokens', () => {
   const found = chips(renderGamepadControls());
   for (const token of ['LB / RB', 'X / Y / B', 'A', 'R3', 'LT', 'RT', 'View', 'Menu', 'D-pad']) {

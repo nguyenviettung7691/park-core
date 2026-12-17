@@ -6,6 +6,7 @@ import { createControllerIllustration, type CalibrationPart } from './controller
 const PARTS: CalibrationPart[] = [
   'steering', 'throttle', 'brake', 'reverse', 'drive', 'look', 'look-stick',
   'signal-left', 'signal-right', 'recenter', 'pause', 'mirror', 'headlights', 'wipers',
+  'seatbelt', 'hazard', 'ignition',
 ];
 const NEW_PARTS: CalibrationPart[] = ['signal-left', 'signal-right', 'recenter', 'pause', 'mirror'];
 const KINDS = ['wheel', 'gamepad'] as const;
@@ -178,6 +179,16 @@ describe('controller illustrations', () => {
   it('highlighting headlights or wipers sets data-active', () => {
     for (const kind of KINDS) {
       for (const part of ['headlights', 'wipers'] as const) {
+        const svg = createControllerIllustration(kind, part);
+        expect(svg.getAttribute('data-highlighted-part')).toBe(part);
+        expect(svg.querySelector(`[data-part="${part}"][data-active="true"]`)).not.toBeNull();
+      }
+    }
+  });
+
+  it('highlighting a secondary switch sets data-active (#100)', () => {
+    for (const kind of KINDS) {
+      for (const part of ['seatbelt', 'hazard', 'ignition'] as const) {
         const svg = createControllerIllustration(kind, part);
         expect(svg.getAttribute('data-highlighted-part')).toBe(part);
         expect(svg.querySelector(`[data-part="${part}"][data-active="true"]`)).not.toBeNull();

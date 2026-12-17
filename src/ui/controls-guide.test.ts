@@ -12,6 +12,8 @@ describe('controls guide', () => {
     for (const key of ['W', 'S', 'A', 'D', 'Space', 'Q', 'E', 'F', 'M', 'Escape', '→', '↓', '←']) {
       expect(caps).toContain(key);
     }
+    for (const key of ['B', 'H', 'I']) expect(caps).toContain(key);
+    expect(vi.controlsHelp).toContain('B: dây an toàn; H: đèn khẩn cấp; I: khởi động/tắt động cơ');
     const accent = list.querySelectorAll('kbd.keycap--accent');
     expect(accent).toHaveLength(1);
     expect(accent[0]!.textContent).toBe('P→D');

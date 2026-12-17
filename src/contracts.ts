@@ -356,6 +356,9 @@ export interface ControllerCalibration {
   readonly recenterButton?: number;
   readonly headlightsButton?: number;
   readonly wipersButton?: number;
+  readonly seatbeltButton?: number;
+  readonly hazardButton?: number;
+  readonly ignitionButton?: number;
   readonly lookStick?: { readonly xAxis: number; readonly yAxis: number };
 }
 

@@ -236,6 +236,9 @@ const LOOK_CALIBRATION_STEPS: readonly { prompt: string; button: number | null }
   { prompt: vi.mirrorStep, button: null },
   { prompt: vi.headlightsStep, button: null },
   { prompt: vi.wipersStep, button: null },
+  { prompt: vi.seatbeltStep, button: null },
+  { prompt: vi.hazardStep, button: null },
+  { prompt: vi.ignitionStep, button: null },
   { prompt: vi.lookStickHorizontal, button: null },
 ];
 
