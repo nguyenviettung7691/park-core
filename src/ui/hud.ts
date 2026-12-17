@@ -159,7 +159,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     cell.dataset.gear = gear;
     return cell;
   });
-  telemetryMain.append(telemetryFields.get('speed')!, lamps, gearRack, telemetryFields.get('gear')!);
+  telemetryMain.append(telemetryFields.get('speed')!, lamps);
   // Its own slot above the sensors card: the corner is bottom-anchored, so showing the hint
   // grows the stack upwards and leaves every panel below it where it was.
   const weatherHintNode = nodes.get('weather-hint')!;
@@ -189,7 +189,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     const shown = key !== null && key !== 'engineOffHint' && hintSource === 'gamepad' ? gamepadHint(key) : key;
     setText(weatherHintNode, shown === null ? '' : vi[shown]);
   }
-  telemetrySub.append(telemetryFields.get('parking-brake')!, telemetryFields.get('indicator')!);
+  // Lower row: parking brake, the P R N D rack with the gear label, the indicator text, then the pedals.
+  telemetrySub.append(telemetryFields.get('parking-brake')!, gearRack, telemetryFields.get('gear')!,
+    telemetryFields.get('indicator')!);
   // Gas and brake are separate pedals and can be held together (gamepad triggers), so each
   // gets its own bar; one shared bar could not show both at once. An icon names each bar
   // visually; the meter carries the accessible name.

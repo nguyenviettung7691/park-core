@@ -17,6 +17,12 @@ test('B, H and I drive the seatbelt, hazard and ignition lamps on the telemetry 
 
   const lamp = (name: string) => page.locator(`[data-lamp="${name}"]`);
   const hint = page.locator('#weather-hint');
+  // The six lamps share the top row with the speed; the gate and gear label sit in the lower row,
+  // and the panel is narrower than the 26rem corner it used to fill.
+  await expect(page.locator('.telemetry-main [data-lamp]')).toHaveCount(6);
+  await expect(page.locator('.telemetry-sub .gear-rack')).toHaveCount(1);
+  await expect(page.locator('.telemetry-sub [data-telemetry="gear"]')).toHaveCount(1);
+  expect((await panel.boundingBox())!.width).toBeLessThan(400);
   // A session starts with the engine on and the belt off.
   await expect(panel).toHaveAttribute('data-ignition', 'on');
   await expect(lamp('seatbelt')).toHaveAttribute('data-on', 'true');

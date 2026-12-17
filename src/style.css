@@ -366,8 +366,11 @@ body {
   justify-self: center;
 }
 
-/* Telemetry card: speed, indicator lamps, P R N D rack, gear label; then brake row. */
+/* Telemetry card: speed and the six lamps; then parking brake, P R N D rack, gear label and pedals.
+   It is as wide as its rows need, not the whole 26rem corner. */
 #telemetry {
+  width: fit-content;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -653,11 +656,13 @@ body {
   .proximity-warning {
     padding: 8px 12px;
   }
-  /* Speed, four lamps, the gate and the gear label stay on one row: a wrapped gear label
-     adds a line and pushes the stack into the overhead inset. */
+  /* Speed and six lamps on the top row; parking brake, gate, gear label and both pedals on the
+     bottom row: a wrapped row adds a line and pushes the stack into the overhead inset. */
   .telemetry-main { column-gap: 8px; }
+  .telemetry-sub { column-gap: 8px; }
   .indicator-lamp { width: 20px; height: 20px; }
-  .gear-cell { width: 24px; }
+  .gear-cell { width: 22px; height: 24px; }
+  .pedal-meter { grid-template-columns: 16px 3rem; gap: 6px; }
 }
 
 /* Phones: a smaller car and no hint row, so the stack clears the overhead inset. */
