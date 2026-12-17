@@ -61,6 +61,8 @@ async function secureVehicle(page: Page) {
   await expect.poll(() => page.evaluate(() => window.phase6Telemetry?.gear)).toBe('P');
   await page.keyboard.up('s');
   await page.keyboard.press('Space');
+  // The lesson's last step also asks for the engine off before the two seconds start.
+  await page.keyboard.press('i');
 }
 
 test('lesson outcomes, persistence, progression and free drive pass browser acceptance', async ({ page }) => {
