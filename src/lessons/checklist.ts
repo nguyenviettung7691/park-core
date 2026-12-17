@@ -47,6 +47,12 @@ export function checkpointLabel(checkpoint: Checkpoint): MessageKey {
       return checkpoint.applied ? 'checkItemBrakeOn' : 'checkItemBrakeOff';
     case 'indicator':
       return INDICATOR_LABELS[checkpoint.value];
+    case 'seatbelt':
+      return checkpoint.buckled ? 'checkItemSeatbeltOn' : 'checkItemSeatbeltOff';
+    case 'hazard':
+      return checkpoint.on ? 'checkItemHazardOn' : 'checkItemHazardOff';
+    case 'ignition':
+      return checkpoint.on ? 'checkItemIgnitionOn' : 'checkItemIgnitionOff';
     case 'acknowledgement':
       return 'checkItemAcknowledge';
   }

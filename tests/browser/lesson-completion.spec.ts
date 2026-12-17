@@ -49,6 +49,8 @@ async function completeStage(
   await startStage(page, vehicleId, stageId, capture);
   const result = await driveLesson(page, stageId, vehicleId, log);
   expect(result.summary).toMatchObject({ stageId, vehicleId, outcome: 'success', failureReason: null });
+  // The lessons ask for the belt on, the hazard off again and the engine off at the finish (#98).
+  expect(result.switches).toEqual({ seatbelt: true, hazard: false, ignition: false });
   // The driver looks before every reverse, so each recorded reverse check is complete.
   const reverses = result.summary.observations.filter((record) => record.moment === 'reverse');
   if (lessonGear(scenarios[stageId]) === 'R') expect(reverses.length).toBeGreaterThan(0);

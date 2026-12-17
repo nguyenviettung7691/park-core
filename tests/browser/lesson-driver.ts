@@ -412,6 +412,8 @@ export interface DriveResult {
   readonly summary: AttemptSummary; readonly wallMs: number; readonly simulationS: number; readonly finalPositionM: Vec3Data | null;
   /** Final heading minus the target heading, wrapped to (-180, 180] degrees; null without telemetry. */
   readonly headingErrDeg: number | null;
+  /** The seatbelt, hazard and ignition switches at the finish (#98); null without telemetry. */
+  readonly switches: { readonly seatbelt: boolean; readonly hazard: boolean; readonly ignition: boolean } | null;
 }
 
 function headingErrorDeg(headingRad: number, targetRad: number): number {
@@ -502,7 +504,9 @@ export async function driveLesson(
         return { summary: snap.outcome, wallMs: Date.now() - started,
           simulationS: (snap.telemetry?.simulationTimeS ?? 0) - (firstSimS ?? 0),
           finalPositionM: snap.telemetry?.pose.positionM ?? null,
-          headingErrDeg: snap.telemetry ? headingErrorDeg(snap.telemetry.headingRad, scenario.target.region.headingRad) : null };
+          headingErrDeg: snap.telemetry ? headingErrorDeg(snap.telemetry.headingRad, scenario.target.region.headingRad) : null,
+          switches: snap.telemetry
+            ? { seatbelt: snap.telemetry.seatbelt, hazard: snap.telemetry.hazard, ignition: snap.telemetry.ignition } : null };
       }
       throw new Error(`lesson failed (${snap.outcome.failureReason}, obstacle=${snap.outcome.obstacleId}): ${where()}`);
     }
@@ -535,6 +539,14 @@ export async function driveLesson(
     const speed = Math.abs(tel.signedSpeedMps);
     const rear = rearAxleCenter(tel.pose, profile);
     input = { steering: 0, throttle: 0, brake: 1 };
+
+    // Lesson switches (#98): buckle up, and turn the hazard on, when the current step asks for it.
+    const wantsBelt = step?.required.some((c) => c.kind === 'seatbelt' && c.buckled !== tel.seatbelt) === true;
+    const wantsHazard = step?.required.some((c) => c.kind === 'hazard' && c.on !== tel.hazard) === true;
+    if (phase === 'prepare' && (wantsBelt || wantsHazard)) {
+      await press(wantsBelt ? 'KeyB' : 'KeyH', now);
+      continue;
+    }
 
     if (phase === 'prepare') {
       const needsAck = step?.required.some((c) => c.kind === 'acknowledgement') === true
@@ -603,7 +615,10 @@ export async function driveLesson(
       continue;
     }
     input = { steering: 0, throttle: 0, brake: 0.5 };
-    if (tel.gear !== 'P') await shiftToward(tel, 'P', now);
+    // Hazard off and engine off come before P and the brake: parking completes two seconds after those.
+    if (tel.hazard) await press('KeyH', now);
+    else if (tel.ignition) await press('KeyI', now);
+    else if (tel.gear !== 'P') await shiftToward(tel, 'P', now);
     else if (!tel.parkingBrake) await press('Space', now);
   }
 }

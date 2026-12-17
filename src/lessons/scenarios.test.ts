@@ -25,6 +25,48 @@ import {
 } from './scenario-test-utils';
 
 describe('authored lesson scenarios', () => {
+  describe('secondary features (#98)', () => {
+    const stages = Object.values(authoredScenarios);
+    const kinds = (step: { required: readonly { kind: string }[] }, kind: string) =>
+      step.required.filter((checkpoint) => checkpoint.kind === kind);
+
+    it('every lesson starts by buckling up, and its text names the B key', () => {
+      for (const scenario of stages) {
+        const first = scenario.steps[0];
+        expect(first.required, `stage ${scenario.stageId}`).toContainEqual({ kind: 'seatbelt', buckled: true });
+        expect(messages[first.instructionKey], `stage ${scenario.stageId}`).toContain('(B)');
+        expect(scenario.steps.slice(1).flatMap((step) => kinds(step, 'seatbelt'))).toEqual([]);
+      }
+    });
+
+    it('every lesson ends with the engine off after P and the parking brake, and its text names I', () => {
+      for (const scenario of stages) {
+        const last = scenario.steps[scenario.steps.length - 1];
+        const ids = last.required.map((checkpoint) => checkpoint.kind);
+        expect(last.required, `stage ${scenario.stageId}`).toContainEqual({ kind: 'ignition', on: false });
+        expect(ids.indexOf('ignition')).toBeGreaterThan(ids.indexOf('parking-brake'));
+        expect(messages[last.instructionKey], `stage ${scenario.stageId}`).toContain('(I)');
+        expect(scenario.steps.slice(0, -1).flatMap((step) => kinds(step, 'ignition'))).toEqual([]);
+      }
+    });
+
+    it('only the fog, heavy-rain and storm lessons use the hazard light, on before and off at the end', () => {
+      for (const scenario of stages) {
+        const hazardSteps = scenario.steps.filter((step) => kinds(step, 'hazard').length > 0);
+        if (![5, 8, 9].includes(scenario.stageId)) {
+          expect(hazardSteps, `stage ${scenario.stageId}`).toEqual([]);
+          continue;
+        }
+        const stop = scenario.steps.find((step) => step.id === (scenario.stageId === 9 ? 'adapt-position' : 'set-parallel'))!;
+        expect(stop.required, `stage ${scenario.stageId}`).toContainEqual({ kind: 'hazard', on: true });
+        expect(messages[stop.instructionKey]).toContain('(H)');
+        const last = scenario.steps[scenario.steps.length - 1];
+        expect(last.required, `stage ${scenario.stageId}`).toContainEqual({ kind: 'hazard', on: false });
+        expect(messages[last.instructionKey]).toContain('(H)');
+      }
+    });
+  });
+
   it('every step has a short, non-empty title', () => {
     for (const scenario of Object.values(authoredScenarios)) {
       for (const step of scenario.steps) {

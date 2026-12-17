@@ -123,13 +123,14 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(0, -5, 3, 6, 0),
     steps: [
       step('survey-space', 'stepTitleSurveySpace', 'lessonSurveySpace', 'setup',
-        [{ kind: 'region', regionId: 'setup' }], 'target'),
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'region', regionId: 'setup' }], 'target'),
       step('select-drive', 'stepTitleSelectDrive', 'lessonApproachForward', 'target',
         [{ kind: 'gear', gear: 'D' }, { kind: 'parking-brake', applied: false }], 'target'),
       step('secure-vehicle', 'stepTitleEnterAndSecure', 'lessonSecureVehicle', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'full',
@@ -158,7 +159,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(0, -7, 2.8, 5.5, Math.PI),
     steps: [
       step('approach-space', 'stepTitleApproachStart', 'lessonSurveySpace', 'setup',
-        [{ kind: 'region', regionId: 'setup' }], 'target'),
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'region', regionId: 'setup' }], 'target'),
       step('stop-and-check', 'stepTitleStopAndCheck', 'lessonStopBeforeReverse', 'setup', [
         { kind: 'stopped', dwellS: 0.5 },
         { kind: 'acknowledgement' },
@@ -171,6 +172,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'full',
@@ -204,13 +206,14 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(-3.6, 4, 2.6, 6, -Math.PI / 2),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
-        [{ kind: 'indicator', value: 'right' }], 'target'),
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'indicator', value: 'right' }], 'target'),
       step('select-drive', 'stepTitleSelectDrive', 'lessonApproachForward', 'target',
         [{ kind: 'gear', gear: 'D' }, { kind: 'parking-brake', applied: false }], 'target'),
       step('enter-and-secure', 'stepTitleEnterAndSecure', 'lessonPullIntoLayBy', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'full',
@@ -237,7 +240,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(2.9, 0, 2.5, 7, 0, 'roadside-curb-right'),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
-        [{ kind: 'indicator', value: 'right' }], 'target'),
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'indicator', value: 'right' }], 'target'),
       step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallel', 'setup', [
         { kind: 'region', regionId: 'setup' },
         { kind: 'stopped', dwellS: 0.5 },
@@ -251,6 +254,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'full',
@@ -286,8 +290,9 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(8.6, 0.9, 2.6, 5.6, -Math.PI / 2),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
-        [{ kind: 'indicator', value: 'right' }], 'target'),
-      step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallel', 'setup', [
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'indicator', value: 'right' }], 'target'),
+      step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallelHazard', 'setup', [
+        { kind: 'hazard', on: true },
         { kind: 'region', regionId: 'setup' },
         { kind: 'stopped', dwellS: 0.5 },
         { kind: 'acknowledgement' },
@@ -300,6 +305,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'hazard', on: false },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'reduced',
@@ -327,7 +334,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(5.4, -7, 2.6, 5.3, Math.PI),
     steps: [
       step('assess-pillars', 'stepTitleAssessPillars', 'lessonAssessPillars', 'setup',
-        [{ kind: 'region', regionId: 'setup' }], 'target'),
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'region', regionId: 'setup' }], 'target'),
       step('stop-and-select-reverse', 'stepTitleStopAndReverse', 'lessonStopBeforeReverse',
         'setup', [
         { kind: 'stopped', dwellS: 0.5 },
@@ -338,6 +345,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'reduced',
@@ -380,13 +388,14 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(LESSON7_BAY.centerM[0], LESSON7_BAY.centerM[2], 2.5, 5.2, LESSON7_BAY.headingRad),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
-        [{ kind: 'indicator', value: 'right' }], 'target'),
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'indicator', value: 'right' }], 'target'),
       step('select-drive', 'stepTitleSelectDrive', 'lessonApproachForward', 'target',
         [{ kind: 'gear', gear: 'D' }, { kind: 'parking-brake', applied: false }], 'target'),
       step('turn-in-and-secure', 'stepTitleEnterAndSecure', 'lessonEnterAngledBay', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'reduced',
@@ -432,8 +441,9 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(-4.2, 1.87, 2.6, 5.4, -Math.PI / 2, 'two-way-curb-north'),
     steps: [
       step('signal-and-survey', 'stepTitleSignalRight', 'lessonSignalRight', 'setup',
-        [{ kind: 'indicator', value: 'right' }], 'target'),
-      step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallel', 'setup', [
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'indicator', value: 'right' }], 'target'),
+      step('set-parallel', 'stepTitleSetParallel', 'lessonSetParallelHazard', 'setup', [
+        { kind: 'hazard', on: true },
         { kind: 'region', regionId: 'setup' },
         { kind: 'stopped', dwellS: 0.5 },
         { kind: 'acknowledgement' },
@@ -446,6 +456,8 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'hazard', on: false },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'reduced',
@@ -480,13 +492,15 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     target: target(2.9, 1, 2.5, 6.5, 0, 'roadside-curb-right'),
     steps: [
       step('recall-sequence', 'stepTitleRecall', 'lessonRecallApproach', 'setup',
-        [{ kind: 'acknowledgement' }], 'target'),
+        [{ kind: 'seatbelt', buckled: true }, { kind: 'acknowledgement' }], 'target'),
       step('adapt-position', 'stepTitleApproachStart', 'lessonAdaptPosition', 'target',
-        [{ kind: 'region', regionId: 'setup' }], 'target'),
+        [{ kind: 'hazard', on: true }, { kind: 'region', regionId: 'setup' }], 'target'),
       step('reverse-and-align', 'stepTitleAlignAndSecure', 'lessonReverseAndAlign', 'target', [
         { kind: 'region', regionId: 'target' },
         { kind: 'gear', gear: 'P' },
         { kind: 'parking-brake', applied: true },
+        { kind: 'hazard', on: false },
+        { kind: 'ignition', on: false },
       ]),
     ],
     guidance: 'on-request',

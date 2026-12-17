@@ -206,6 +206,35 @@ describe('lesson checkpoint progression', () => {
     expect(updated.acknowledgedStepIds).toEqual([]);
   });
 
+  it('reads seatbelt, hazard and ignition from the telemetry, for both values', () => {
+    const cases = [
+      ['seatbelt', (value: boolean): Checkpoint => ({ kind: 'seatbelt', buckled: value }), 'seatbelt'],
+      ['hazard', (value: boolean): Checkpoint => ({ kind: 'hazard', on: value }), 'hazard'],
+      ['ignition', (value: boolean): Checkpoint => ({ kind: 'ignition', on: value }), 'ignition'],
+    ] as const;
+    for (const [, checkpoint, field] of cases) {
+      for (const state of [true, false]) {
+        for (const required of [true, false]) {
+          const definition = scenario([step('switch', [checkpoint(required)])]);
+          const updated = advanceLesson(definition, runtime(), telemetry({ [field]: state }), [], 0.1);
+          expect(updated.stepIndex, `${field} ${state} required ${required}`).toBe(state === required ? 1 : 0);
+        }
+      }
+    }
+  });
+
+  it('keeps a seatbelt step open until buckled, but the safe region still skips it', () => {
+    const definition = scenario([
+      step('buckle', [{ kind: 'seatbelt', buckled: true }], 'safe'),
+      step('later', [{ kind: 'gear', gear: 'P' }]),
+    ], { safe: { centerM: [5, 0, 5], halfWidthM: 1, halfLengthM: 1, headingRad: 0 } });
+    expect(advanceLesson(definition, runtime(), telemetry({ seatbelt: false }), [], 0.1).stepIndex).toBe(0);
+    expect(advanceLesson(definition, runtime(), telemetry({ seatbelt: true }), [], 0.1).stepIndex).toBe(1);
+    const skipped = advanceLesson(definition, runtime(),
+      telemetry({ seatbelt: false, pose: { positionM: [5, 0.52, 5], rotation: [0, 0, 0, 1] } }), [], 0.1);
+    expect(skipped.stepIndex).toBe(1);
+  });
+
   it('does not mutate the scenario or supplied runtime', () => {
     const definition = scenario([step('confirm', [{ kind: 'gear', gear: 'P' }])]);
     const current = runtime();

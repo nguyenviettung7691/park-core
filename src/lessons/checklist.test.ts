@@ -54,6 +54,23 @@ describe('lesson checklist', () => {
     ]);
   });
 
+  it('labels seatbelt, hazard and ignition requirements for both values and ticks them live', () => {
+    expect([
+      checkpointLabel({ kind: 'seatbelt', buckled: true }), checkpointLabel({ kind: 'seatbelt', buckled: false }),
+      checkpointLabel({ kind: 'hazard', on: true }), checkpointLabel({ kind: 'hazard', on: false }),
+      checkpointLabel({ kind: 'ignition', on: true }), checkpointLabel({ kind: 'ignition', on: false }),
+    ]).toEqual(['checkItemSeatbeltOn', 'checkItemSeatbeltOff', 'checkItemHazardOn', 'checkItemHazardOff',
+      'checkItemIgnitionOn', 'checkItemIgnitionOff']);
+    const definition = { ...scenarios[2], steps: [{ ...scenarios[2].steps[0],
+      required: [{ kind: 'seatbelt', buckled: true }, { kind: 'ignition', on: false }] as const }] };
+    const items = (car: Partial<VehicleTelemetry>) =>
+      lessonChecklist(definition, runtime({ stepIndex: 0 }), telemetry(car))[0].items;
+    expect(items({ seatbelt: false, ignition: true })).toEqual([
+      { labelKey: 'checkItemSeatbeltOn', done: false }, { labelKey: 'checkItemIgnitionOff', done: false }]);
+    expect(items({ seatbelt: true, ignition: false })).toEqual([
+      { labelKey: 'checkItemSeatbeltOn', done: true }, { labelKey: 'checkItemIgnitionOff', done: true }]);
+  });
+
   it('stopped ticks on speed alone', () => {
     const items = lessonChecklist(scenarios[2], runtime({ stepIndex: 1, stepDwellS: 0 }),
       telemetry({ totalSpeedMps: 0 }))[1].items;

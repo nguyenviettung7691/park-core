@@ -269,6 +269,12 @@ describe('parking evaluation', () => {
     ).dwellS).toBe(0);
   });
 
+  it('stays eligible with the ignition off: parking success does not read the switches', () => {
+    const result = update(target(), telemetry({ ignition: false, seatbelt: false, hazard: true }), null, 1.9, 0.1);
+    expect(result.eligible).toBe(true);
+    expect(result.complete).toBe(true);
+  });
+
   it('completes only after two continuous eligible simulation seconds', () => {
     const before = update(target(), telemetry(), null, 1.89, 0.1);
     expect(before.eligible).toBe(true);
