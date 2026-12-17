@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { LAMP_PRESS_IDLE, lampBinding, stepLampPress } from './lamp-buttons';
+import { LAMP_PRESS_IDLE, claimedButtons, lampBinding, stepLampPress } from './lamp-buttons';
 import { calibrationForProfile } from './profiles';
 
 describe('lamp buttons', () => {
+  it('claims the seatbelt, hazard and ignition buttons (#100)', () => {
+    const cal = { ...calibrationForProfile('xbox-series-x', 'pad'),
+      seatbeltButton: 20, hazardButton: 21, ignitionButton: 22 };
+    for (const index of [20, 21, 22]) expect(claimedButtons(cal).has(index)).toBe(true);
+    expect(claimedButtons(calibrationForProfile('xbox-series-x', 'pad')).has(20)).toBe(false);
+  });
   it('tap under 0.5 s toggles the headlights on release', () => {
     let s = LAMP_PRESS_IDLE;
     expect(stepLampPress(s, true, 0, true).action).toBeNull();

@@ -148,6 +148,19 @@ describe('calibration', () => {
       .toEqual({ ...wheel, lookLeftButton: 8, recenterButton: 9 });
   });
 
+  it('keeps valid seatbelt, hazard and ignition buttons and drops clashing ones (#100)', () => {
+    const switches = { ...wheel, seatbeltButton: 8, hazardButton: 9, ignitionButton: 10 };
+    expect(validateCalibration(switches)).toEqual(switches);
+    expect(validateCalibration(JSON.parse(JSON.stringify(switches)))).toEqual(switches);
+    // A duplicate index, a taken index (R/D, A) and a non-index are dropped one by one.
+    expect(validateCalibration({ ...wheel, seatbeltButton: 8, hazardButton: 8, ignitionButton: 4 }))
+      .toEqual({ ...wheel, seatbeltButton: 8 });
+    expect(validateCalibration({ ...wheel, hazardButton: 0, ignitionButton: 1.5 })).toEqual(wheel);
+    // Records saved before the switches existed stay valid and unchanged.
+    expect(validateCalibration(wheel)).toEqual(wheel);
+    expect(validateCalibration(wheel)).not.toHaveProperty('seatbeltButton');
+  });
+
   it('drops look buttons that clash with button-kind pedals', () => {
     expect(validateCalibration({ ...wheel, lookLeftButton: 6, lookRightButton: 8 }))
       .toEqual({ ...wheel, lookRightButton: 8 });

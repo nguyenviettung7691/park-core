@@ -2,7 +2,8 @@ import { vi } from '../messages';
 
 export type CalibrationPart =
   'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' | 'look' | 'look-stick'
-  | 'signal-left' | 'signal-right' | 'recenter' | 'pause' | 'mirror' | 'headlights' | 'wipers';
+  | 'signal-left' | 'signal-right' | 'recenter' | 'pause' | 'mirror' | 'headlights' | 'wipers'
+  | 'seatbelt' | 'hazard' | 'ignition';
 
 export interface IllustrationOptions {
   /** Steering direction being asked for; drawn as an arrow (gamepad) or wheel rotation (wheel). */
@@ -28,6 +29,9 @@ const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
   mirror: vi.calibrationPartMirror,
   headlights: vi.calibrationPartHeadlights,
   wipers: vi.calibrationPartWipers,
+  seatbelt: vi.calibrationPartSeatbelt,
+  hazard: vi.calibrationPartHazard,
+  ignition: vi.calibrationPartIgnition,
 };
 
 const WHEEL_TURN_DEGREES = 36;

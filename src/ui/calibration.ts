@@ -68,6 +68,9 @@ const BUTTON_STEPS = [
   { id: 'mirror', key: 'mirrorButton', message: 'mirrorStep', part: 'mirror' },
   { id: 'headlights', key: 'headlightsButton', message: 'headlightsStep', part: 'headlights' },
   { id: 'wipers', key: 'wipersButton', message: 'wipersStep', part: 'wipers' },
+  { id: 'seatbelt', key: 'seatbeltButton', message: 'seatbeltStep', part: 'seatbelt' },
+  { id: 'hazard', key: 'hazardButton', message: 'hazardStep', part: 'hazard' },
+  { id: 'ignition', key: 'ignitionButton', message: 'ignitionStep', part: 'ignition' },
 ] as const satisfies readonly { readonly id: string; readonly key: OptionalButtonKey;
   readonly message: MessageKey; readonly part: CalibrationPart }[];
 const LOOK_STICK_STEP = { id: 'look-stick', part: 'look-stick' } as const;
@@ -101,6 +104,7 @@ const CHECK_LABELS: Record<string, MessageKey> = {
   throttle: 'checkThrottlePressed', brake: 'checkBrakePressed',
   'signal-left': 'checkSignalLeft', 'signal-right': 'checkSignalRight',
   pause: 'checkPause', mirror: 'checkMirror', headlights: 'checkHeadlights', wipers: 'checkWipers',
+  seatbelt: 'checkSeatbelt', hazard: 'checkHazard', ignition: 'checkIgnition',
   'look-left': 'checkLookLeft', 'look-right': 'checkLookRight', 'look-back': 'checkLookBack',
   recenter: 'checkRecenter', 'look-stick': 'checkLookStick',
 };
