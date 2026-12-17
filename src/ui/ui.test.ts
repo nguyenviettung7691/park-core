@@ -2863,10 +2863,9 @@ describe('seatbelt, hazard and ignition on the telemetry panel', () => {
     expect(field('speed').textContent).toBe('18 km/h');
     hud.update({ ...base, indicator: 'left', ignition: false }, 'keyboard');
     expect(panel.dataset.ignition).toBe('off');
-    expect(field('speed').textContent).toBe('');
-    expect(field('gear').textContent).toBe('');
+    // The text stays (so the panel keeps its size); CSS hides it. The engaged gear is not lit.
     expect(panel.querySelectorAll('.gear-cell[data-active="true"]')).toHaveLength(0);
-    expect([...panel.querySelectorAll('.gear-cell')].every((cell) => cell.textContent === '')).toBe(true);
+    expect(field('indicator').textContent).toBe('');
     for (const name of ['headlights', 'wipers', 'seatbelt', 'left', 'right', 'hazard']) {
       expect(lamp(name).dataset.on, name).toBe('false');
     }

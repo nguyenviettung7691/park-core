@@ -451,8 +451,10 @@ body {
 }
 
 /* Ignition off: the readouts are blank and the panel keeps its size, so nothing jumps. */
+#telemetry[data-ignition='off'] [data-telemetry='speed'],
+#telemetry[data-ignition='off'] [data-telemetry='gear'],
 #telemetry[data-ignition='off'] .gear-rack {
-  opacity: 0.35;
+  visibility: hidden;
 }
 
 @keyframes hud-indicator-blink {

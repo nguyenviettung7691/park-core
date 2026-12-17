@@ -419,45 +419,31 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         brakeMeter.value = 0;
         return;
       }
-      telemetryNode.dataset.ignition = telemetry.ignition ? 'on' : 'off';
-      // Hazard works with the engine off; everything else on the cluster goes dark.
-      lampNodes.left.dataset.on = String(telemetry.hazard || (telemetry.ignition && telemetry.indicator === 'left'));
-      lampNodes.right.dataset.on = String(telemetry.hazard || (telemetry.ignition && telemetry.indicator === 'right'));
+      // With the ignition off the readouts keep their text (so the panel keeps its size, CSS hides
+      // them) and every lamp but the hazard flash goes dark, as on the cluster.
+      const on = telemetry.ignition;
+      telemetryNode.dataset.ignition = on ? 'on' : 'off';
+      lampNodes.left.dataset.on = String(telemetry.hazard || (on && telemetry.indicator === 'left'));
+      lampNodes.right.dataset.on = String(telemetry.hazard || (on && telemetry.indicator === 'right'));
       warningLamps.hazard.dataset.on = String(telemetry.hazard);
-      if (!telemetry.ignition) {
-        speedValue.data = '';
-        setText(speedUnit, '');
-        for (const name of ['gear', 'indicator']) setText(telemetryFields.get(name)!, '');
-        gearCells.forEach((cell) => { setText(cell, ''); cell.dataset.active = 'false'; });
-        carLamps.headlights.dataset.on = 'false';
-        carLamps.wipers.dataset.on = 'false';
-        warningLamps.seatbelt.dataset.on = 'false';
-        parkingBrakeField.dataset.on = 'false';
-        const parkingBrakeOff = `${vi.parkingBrake}: ${vi.off}`;
-        parkingBrakeField.setAttribute('aria-label', parkingBrakeOff);
-        parkingBrakeField.title = parkingBrakeOff;
-        throttleMeter.value = telemetry.throttle ?? 0;
-        brakeMeter.value = telemetry.brake;
-        telemetryNode.setAttribute('aria-label', `${vi.vehicleState} · ${source === 'keyboard' ? vi.keyboard : vi.gamepad}`);
-        return;
-      }
-      warningLamps.seatbelt.dataset.on = String(!telemetry.seatbelt);
+      warningLamps.seatbelt.dataset.on = String(on && !telemetry.seatbelt);
       const speed = `${Math.round(Math.abs(telemetry.signedSpeedMps) * 3.6)} `;
       if (speedValue.data !== speed) speedValue.data = speed;
       setText(speedUnit, 'km/h');
       const stick = shifterOf(telemetry);
       gearCells.forEach((cell) => {
         setText(cell, cell.dataset.gear!);
-        cell.dataset.active = String(stick.seated && telemetry.gear === cell.dataset.gear);
+        cell.dataset.active = String(on && stick.seated && telemetry.gear === cell.dataset.gear);
       });
-      carLamps.headlights.dataset.on = String(telemetry.headlights);
-      carLamps.wipers.dataset.on = String(telemetry.wipers);
-      telemetryFields.get('parking-brake')!.dataset.on = String(telemetry.parkingBrake);
+      carLamps.headlights.dataset.on = String(on && telemetry.headlights);
+      carLamps.wipers.dataset.on = String(on && telemetry.wipers);
+      const parkingBrakeOn = on && telemetry.parkingBrake;
+      telemetryFields.get('parking-brake')!.dataset.on = String(parkingBrakeOn);
       setText(telemetryFields.get('gear')!, gearLabel(telemetry));
-      const parkingBrakeLabel = `${vi.parkingBrake}: ${telemetry.parkingBrake ? vi.on : vi.off}`;
+      const parkingBrakeLabel = `${vi.parkingBrake}: ${parkingBrakeOn ? vi.on : vi.off}`;
       parkingBrakeField.setAttribute('aria-label', parkingBrakeLabel);
       parkingBrakeField.title = parkingBrakeLabel;
-      setText(telemetryFields.get('indicator')!, telemetry.indicator === 'off' ? '' :
+      setText(telemetryFields.get('indicator')!, !on || telemetry.indicator === 'off' ? '' :
         telemetry.indicator === 'left' ? vi.indicatorLeft : vi.indicatorRight);
       throttleMeter.value = telemetry.throttle ?? 0;
       brakeMeter.value = telemetry.brake;
