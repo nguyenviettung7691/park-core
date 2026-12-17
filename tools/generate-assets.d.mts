@@ -3,6 +3,7 @@ export const EXTERIOR_LAMPS_DEFAULT: boolean;
 export const DRIVER_SEAT_DEFAULT: boolean;
 export const SHIFTER_DEFAULT: boolean;
 export const TELLTALES_DEFAULT: boolean;
+export const SECONDARY_DEFAULT: boolean;
 /** Layout maps buildable before developer approval; not generated or checked by default. */
 export const CANDIDATE_ENVIRONMENT_IDS: readonly string[];
 
@@ -15,6 +16,8 @@ export interface BuildGlbOptions {
   readonly shifter?: boolean;
   /** Author the `HeadlightLamp`/`WiperLamp` cluster telltales (vehicles only; issue #64). */
   readonly telltales?: boolean;
+  /** Author the `SeatbeltLamp`/`HazardLamp` cluster lamps (vehicles only; issue #96 candidate). */
+  readonly secondary?: boolean;
 }
 
 export function buildGlb(
