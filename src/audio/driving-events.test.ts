@@ -18,6 +18,7 @@ function snapshot(
   options: {
     speed?: number; indicator?: Indicator; wheel0?: TyreEdgeState; wheel1?: TyreEdgeState;
     wheel1Kind?: 'curb' | 'wheel-stop'; gear?: VehicleTelemetry['gear']; parkingBrake?: boolean;
+    hazard?: boolean; ignition?: boolean;
   } = {},
 ): PhysicsSnapshot {
   const speed = options.speed ?? 1;
@@ -25,7 +26,7 @@ function snapshot(
     simulationTimeS: t, vehicleId: 'sedan', pose, headingRad: 0,
     signedSpeedMps: speed, totalSpeedMps: Math.abs(speed), angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: options.gear ?? 'D',
-    parkingBrake: options.parkingBrake ?? false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: options.indicator ?? 'off', brake: 0,
+    parkingBrake: options.parkingBrake ?? false, headlights: false, wipers: false, ignition: options.ignition ?? true, seatbelt: false, hazard: options.hazard ?? false, indicator: options.indicator ?? 'off', brake: 0,
   };
   return {
     telemetry,
@@ -65,6 +66,23 @@ describe('driving step events', () => {
       last = current;
     }
     expect(off).toHaveLength(0);
+  });
+
+  it('ticks once per flash edge for hazard, and not at all for a signal with ignition off', () => {
+    const run = (options: { hazard?: boolean; ignition?: boolean; indicator?: Indicator }) => {
+      const events: DrivingEvent[] = [];
+      let previous = snapshot(0, options);
+      for (let i = 1; i <= 120; i += 1) {
+        const current = snapshot(i / 120, options);
+        collectStepEvents(createDrivingEventState(), previous, current, events);
+        previous = current;
+      }
+      return events.filter((event) => event.kind === 'tick').length;
+    };
+    const single = run({ indicator: 'left' });
+    expect(single).toBeGreaterThan(1);
+    expect(run({ hazard: true })).toBe(single);
+    expect(run({ indicator: 'left', ignition: false })).toBe(0);
   });
 
   it('thumps on any edge state change while moving', () => {

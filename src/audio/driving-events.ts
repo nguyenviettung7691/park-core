@@ -52,11 +52,13 @@ export function collectStepEvents(
   current: PhysicsSnapshot,
   out: DrivingEvent[],
 ): void {
+  // Hazard flips both sides in the same step: that is one tick, not two.
+  const ticks = new Set<boolean>();
   for (const side of SIDES) {
-    const before = indicatorLit(previous.telemetry, side);
     const after = indicatorLit(current.telemetry, side);
-    if (before !== after) out.push({ kind: 'tick', on: after });
+    if (indicatorLit(previous.telemetry, side) !== after) ticks.add(after);
   }
+  for (const on of ticks) out.push({ kind: 'tick', on });
   const was = previous.telemetry;
   const now = current.telemetry;
   if (was.gear !== now.gear) out.push({ kind: 'gear' });
