@@ -213,7 +213,8 @@ export function createInputController(
     }
     const indicator = indicatorKeys[code];
     if (code !== 'Space' && code !== 'KeyF' && code !== 'KeyM' && code !== 'KeyL'
-      && code !== 'KeyK' && indicator === undefined) return;
+      && code !== 'KeyK' && code !== 'KeyB' && code !== 'KeyH' && code !== 'KeyI'
+      && indicator === undefined) return;
     event.preventDefault();
     if (event.repeat) return;
     if (code === 'KeyM') {
@@ -225,6 +226,12 @@ export function createInputController(
       enqueue({ type: 'toggle-headlights' });
     } else if (code === 'KeyK') {
       enqueue({ type: 'toggle-wipers' });
+    } else if (code === 'KeyB') {
+      enqueue({ type: 'toggle-seatbelt' });
+    } else if (code === 'KeyH') {
+      enqueue({ type: 'toggle-hazard' });
+    } else if (code === 'KeyI') {
+      enqueue({ type: 'toggle-ignition' });
     } else if (code === 'Space') {
       enqueue({ type: 'toggle-parking-brake' });
     } else if (indicator !== undefined) {

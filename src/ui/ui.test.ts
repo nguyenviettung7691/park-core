@@ -545,7 +545,7 @@ it('lights the headlight and wiper lamps and shows the weather hint', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'P',
-    parkingBrake: true, headlights: true, wipers: false, indicator: 'off', brake: 0,
+    parkingBrake: true, headlights: true, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0,
   };
   hud.update(telemetry, 'keyboard');
   expect(element.querySelector<HTMLElement>('[data-lamp="headlights"]')?.dataset.on).toBe('true');
@@ -618,7 +618,7 @@ it('shows separate gas and brake bars from pedal telemetry', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
-    parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0.4, throttle: 0.7,
+    parkingBrake: false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0.4, throttle: 0.7,
   };
   hud.update(base, 'gamepad');
   const meter = (name: string) => element.querySelector<HTMLMeterElement>(`meter[data-telemetry="${name}"]`)!;
@@ -655,7 +655,7 @@ it('shows the transit label while the stick is between gates', () => {
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'N',
     shifter: { row: 3, seated: false },
-    parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0.5,
+    parkingBrake: false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0.5,
   }, 'keyboard');
   expect(element.querySelector('[data-telemetry="gear"]')?.textContent).toBe('D…');
   hud.dispose();
@@ -667,7 +667,7 @@ describe('batch 06 HUD corners', () => {
     pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0.83, totalSpeedMps: 0.83, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'R',
-    parkingBrake: false, headlights: false, wipers: false, indicator: 'right', brake: 0.25,
+    parkingBrake: false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'right', brake: 0.25,
   };
 
   it('hud groups panels into corners', () => {
@@ -722,7 +722,7 @@ describe('batch 06 HUD corners', () => {
     pose: { positionM: [0, 0.52, 0], rotation: [0, 0, 0, 1] },
     headingRad: 0, signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'P',
-    parkingBrake: true, headlights: false, wipers: false, indicator: 'off', brake: 1,
+    parkingBrake: true, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 1,
     ...overrides,
   });
   const stage2Step2 = { stageId: 2, stepIndex: 2, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] } as const;
@@ -2814,3 +2814,88 @@ describe('observation recap', () => {
     expect(element.textContent).not.toContain('Quan sát');
   });
 });
+
+describe('seatbelt, hazard and ignition on the telemetry panel', () => {
+  const base: VehicleTelemetry = {
+    simulationTimeS: 1, vehicleId: 'sedan',
+    pose: { positionM: [0, 0.52, 4], rotation: [0, 0, 0, 1] },
+    headingRad: 0, signedSpeedMps: 5, totalSpeedMps: 5, angularSpeedRadps: 0,
+    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D',
+    parkingBrake: true, headlights: true, wipers: true, ignition: true, seatbelt: false, hazard: false,
+    indicator: 'off', brake: 0,
+  };
+  const mount = () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    const lamp = (name: string) => element.querySelector<HTMLElement>(`[data-lamp="${name}"]`)!;
+    const field = (name: string) => element.querySelector<HTMLElement>(`[data-telemetry="${name}"]`)!;
+    return { element, hud, lamp, field,
+      hint: element.querySelector<HTMLElement>('#weather-hint')!,
+      panel: element.querySelector<HTMLElement>('#telemetry')! };
+  };
+
+  it('lights the seatbelt lamp while unbuckled and names the new lamps', () => {
+    const { hud, lamp } = mount();
+    hud.update(base, 'keyboard');
+    expect(lamp('seatbelt').dataset.on).toBe('true');
+    expect(lamp('seatbelt').title).toBe(messages.seatbelt);
+    expect(lamp('hazard').title).toBe(messages.hazard);
+    hud.update({ ...base, seatbelt: true }, 'keyboard');
+    expect(lamp('seatbelt').dataset.on).toBe('false');
+    hud.dispose();
+  });
+
+  it('lights both arrows and the hazard lamp for hazard, and only the set side for a signal', () => {
+    const { hud, lamp } = mount();
+    hud.update({ ...base, hazard: true }, 'keyboard');
+    expect([lamp('hazard').dataset.on, lamp('left').dataset.on, lamp('right').dataset.on])
+      .toEqual(['true', 'true', 'true']);
+    hud.update({ ...base, hazard: false, indicator: 'left' }, 'keyboard');
+    expect([lamp('hazard').dataset.on, lamp('left').dataset.on, lamp('right').dataset.on])
+      .toEqual(['false', 'true', 'false']);
+    hud.dispose();
+  });
+
+  it('dims the panel with ignition off, keeps hazard, and restores everything when on again', () => {
+    const { hud, lamp, field, panel } = mount();
+    hud.update({ ...base, indicator: 'left' }, 'keyboard');
+    expect(panel.dataset.ignition).toBe('on');
+    expect(field('speed').textContent).toBe('18 km/h');
+    hud.update({ ...base, indicator: 'left', ignition: false }, 'keyboard');
+    expect(panel.dataset.ignition).toBe('off');
+    // The text stays (so the panel keeps its size); CSS hides it. The engaged gear is not lit.
+    expect(panel.querySelectorAll('.gear-cell[data-active="true"]')).toHaveLength(0);
+    expect(field('indicator').textContent).toBe('');
+    for (const name of ['headlights', 'wipers', 'seatbelt', 'left', 'right', 'hazard']) {
+      expect(lamp(name).dataset.on, name).toBe('false');
+    }
+    expect(field('parking-brake').dataset.on).toBe('false');
+    hud.update({ ...base, ignition: false, hazard: true }, 'keyboard');
+    expect([lamp('hazard').dataset.on, lamp('left').dataset.on, lamp('right').dataset.on])
+      .toEqual(['true', 'true', 'true']);
+    expect(lamp('headlights').dataset.on).toBe('false');
+    hud.update(base, 'keyboard');
+    expect(panel.dataset.ignition).toBe('on');
+    expect(field('speed').textContent).toBe('18 km/h');
+    expect(lamp('headlights').dataset.on).toBe('true');
+    hud.dispose();
+  });
+
+  it('shows the engine-off hint above the panel, and the weather hint comes back with ignition', () => {
+    const { hud, hint } = mount();
+    hud.updateWeatherHint('wipersHint');
+    hud.update({ ...base, ignition: false }, 'keyboard');
+    expect(hint.hidden).toBe(false);
+    expect(hint.textContent).toBe(messages.engineOffHint);
+    hud.update(base, 'keyboard');
+    expect(hint.textContent).toBe(messages.wipersHint);
+    hud.updateWeatherHint(null);
+    expect(hint.hidden).toBe(true);
+    hud.update({ ...base, ignition: false }, 'keyboard');
+    expect(hint.hidden).toBe(false);
+    hud.update(null, 'keyboard');
+    expect(hint.hidden).toBe(true);
+    hud.dispose();
+  });
+});
+

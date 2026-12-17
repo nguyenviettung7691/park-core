@@ -314,7 +314,7 @@ describe('authored lesson scenarios', () => {
         const telemetry = {
           simulationTimeS: 1, vehicleId: profile.id, pose, headingRad: scenario.target.region.headingRad,
           signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0, steeringWheelRad: 0,
-          frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false,
+          frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false,
           indicator: 'off', brake: 1,
         } as const;
         expect(updateParking(telemetry, profile, scenario.target, kerb, 0, 0.1).eligible,
@@ -336,7 +336,7 @@ describe('authored lesson scenarios', () => {
           const telemetry = {
             simulationTimeS: 1, vehicleId: profile.id, pose, headingRad: 0,
             signedSpeedMps: 0, totalSpeedMps: 0, angularSpeedRadps: 0, steeringWheelRad: 0,
-            frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false,
+            frontWheelAnglesRad: [0, 0], gear: 'P', parkingBrake: true, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false,
             indicator: 'off', brake: 1,
           } as const;
           // Inside the target (mirrors within the inset) and body 0.15-0.30 m off the kerb face.

@@ -18,7 +18,7 @@ function run(input: EngineInput, seconds: number, from: EngineState = initialEng
 }
 
 const drive = (overrides: Partial<EngineInput> = {}): EngineInput => ({
-  throttle: 0, speedMps: 0, gear: 'D', parkingBrake: false, ...overrides,
+  throttle: 0, speedMps: 0, gear: 'D', parkingBrake: false, ignition: true, ...overrides,
 });
 
 const none: WheelEdgeContact = { colliderId: null, kind: null, state: 'none' };
@@ -51,6 +51,15 @@ describe('engine model', () => {
     expect(engineTargets(run(drive({ parkingBrake: true }), 1, idle)).gain).toBeLessThan(0.001);
     const braked = run(drive(), 1, idle);
     expect(engineTargets(braked).gain).toBeGreaterThanOrEqual(0.9 * ENGINE_IDLE_GAIN * braked.level);
+  });
+
+  it('falls silent with ignition off and runs again when it is back on', () => {
+    const idle = run(drive({ throttle: 0.4, speedMps: 2 }), 2);
+    expect(engineTargets(idle).gain).toBeGreaterThan(0.001);
+    const off = run(drive({ throttle: 0.4, speedMps: 2, ignition: false }), 2, idle);
+    expect(off.level).toBeLessThan(0.01);
+    expect(engineTargets(off).gain).toBeLessThan(0.001);
+    expect(run(drive({ throttle: 0.4, speedMps: 2 }), 1, off).level).toBeGreaterThan(0.9);
   });
 
   it('smooths rpm', () => {

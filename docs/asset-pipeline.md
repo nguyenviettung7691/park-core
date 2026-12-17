@@ -221,6 +221,26 @@ remain the shifter-promotion record): sedan
 `df43946d300ea9a7c0dd77eea19bdb63ec806eda2c681cf07b590904b914bde1`. The environment GLBs are
 unchanged.
 
+The issue #96 seatbelt and hazard cluster lamps went through the same gate and are promoted: the
+developer approved both candidates by hash and appearance on 2026-12-17, so `SECONDARY_DEFAULT` in
+`tools\generate-assets.mjs` is on and the former opt-in `--secondary` flag is retired from the
+generator and the asset workflow. `buildGlb(id, { secondary: false })` remains as a programmatic
+opt-out. Both clusters carry `SeatbeltLamp` (red seated person with a belt) and `HazardLamp` (red
+triangle outline), lit meshes in front of the cluster face with dim prints merged into `Dashboard`;
+asset-scene hides them at load and shows them from `telemetry.seatbelt` (while unbuckled, ignition
+on) and `telemetry.hazard` (flashing with the arrows, also with ignition off); with ignition off it
+hides the rest of the cluster lamps and rests the needle at zero. Sedan: below the headlight and
+wiper lamps, either side of the dial; CUV: in the gear readout's row, right of the right dial and
+outboard of the gear letter (below the P lamp they sit behind the wheel hub from the neutral eye,
+above the dials the binnacle hood clips them). The review run has a `cluster` view
+(`asset-review.spec.ts`, `setCluster` in the phase-8 fixture) capturing unbuckled, buckled, hazard,
+ignition off and ignition off with hazard. `KEEP_UNLIT` in `src\render\lit-materials.ts` lists the two
+new node names, or they would be lit like the dashboard and render dark. Promoted vehicle GLB
+SHA-256 (these supersede the #64 hashes above, which remain the telltale-promotion record): sedan
+`aa360644aaf7bf63825c34e2eaf39ea8095db4ca5539c765041dc40383cd3064`, CUV
+`18307f3e6ddb4516bd74dd8fa91ef7ccd9d28e768cc3448cb2b9f50f1cf45edf`. The environment GLBs are
+unchanged.
+
 The issue #52 maps went through the same gate and are promoted: the developer approved the
 `alley`, `two-way` and `park` environment candidates by hash and appearance (2026-12-10, PR #54 for
 #52), so `PROMOTED_ENVIRONMENT_IDS` in `src\world\environments.ts` lists all five maps and

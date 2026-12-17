@@ -553,6 +553,9 @@ export function createVehicleRig(
   let indicator: Indicator = 'off';
   let headlights = false;
   let wipers = false;
+  let ignition = true;
+  let seatbelt = false;
+  let hazard = false;
   let steering = 0;
   let serviceBrake = 0;
   let pedalThrottle = 0;
@@ -633,7 +636,8 @@ export function createVehicleRig(
       if (disposed) throw new Error('Vehicle rig is disposed');
       armed = false;
       shifter = PARKED_SHIFTER; travel = []; travelClockS = 0;
-      parkingBrake = true; indicator = 'off'; headlights = false; wipers = false; steering = 0; serviceBrake = 0;
+      parkingBrake = true; indicator = 'off'; headlights = false; wipers = false;
+      ignition = true; seatbelt = false; hazard = false; steering = 0; serviceBrake = 0;
       pedalThrottle = 0;
       const [x, y, z] = spawn.positionM;
       body.position.set(x, y, z);
@@ -695,6 +699,12 @@ export function createVehicleRig(
           headlights = !headlights;
         } else if (action.type === 'toggle-wipers') {
           wipers = !wipers;
+        } else if (action.type === 'toggle-seatbelt') {
+          seatbelt = !seatbelt;
+        } else if (action.type === 'toggle-hazard') {
+          hazard = !hazard;
+        } else if (action.type === 'toggle-ignition') {
+          ignition = !ignition;
         }
       }
       if (travel.length > 0) {
@@ -718,7 +728,7 @@ export function createVehicleRig(
       const signed = signedSpeed();
       const direction = gear === 'D' ? 1 : gear === 'R' ? -1 : 0;
       let propulsion = 0;
-      if (direction !== 0 && !parkingBrake && brake <= BRAKE_INHIBIT) {
+      if (ignition && direction !== 0 && !parkingBrake && brake <= BRAKE_INHIBIT) {
         const directional = signed * direction;
         const target = direction > 0 ? profile.creepForwardMps : profile.creepReverseMps;
         const taper = clamp((TAPER_END_MPS - directional) / (TAPER_END_MPS - TAPER_START_MPS), 0, 1);
@@ -781,6 +791,9 @@ export function createVehicleRig(
           indicator,
           headlights,
           wipers,
+          ignition,
+          seatbelt,
+          hazard,
           brake: serviceBrake,
           throttle: pedalThrottle,
         }),

@@ -92,7 +92,7 @@ function glyphParts(part, letter, color, { center, width, height, stroke, depth,
 // cabin coordinates (pedal X follows the eye). The windshield, wheel wells and roof come
 // from the exterior. Named controls (SteeringWheelPivot,
 // SpeedometerNeedle, *Lamp, *Pedal, ParkingBrakeLever, with data.shifter ShifterPivot and
-// GearLampP/R/N/D, and with data.telltales HeadlightLamp and WiperLamp) are driven by asset-scene.ts.
+// GearLampP/R/N/D, and with data.telltales HeadlightLamp and WiperLamp, with data.secondary SeatbeltLamp and HazardLamp) are driven by asset-scene.ts.
 function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, part }, layout) {
   const cuv = layout.variant === 'cuv';
   const [dy, dz] = layout.offset;
@@ -206,6 +206,35 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
         color, [0, 0, blade])]);
   };
   const headlightLit = [0.3, 1, 0.42], wiperLit = [0.85, 0.9, 1];
+  // With data.secondary (issue #96, candidate; SECONDARY_DEFAULT in tools/generate-assets.mjs): a
+  // seatbelt telltale (a seated person with the belt across the chest) and a hazard telltale (a
+  // triangle outline), both red, about 2 x 1.6 cm with 2.5 mm strokes. Sedan: left and right of the
+  // dial, just below the headlight and wiper lamps. CUV: in the gear readout's row, right of the right
+  // dial and outboard of the gear letter (below the P lamp they sit behind the wheel hub from the
+  // neutral eye, and above the dials the binnacle hood clips them).
+  const secondaryAt = cuv
+    ? { seatbelt: [cluster[0] + 0.1215, cluster[1] - 0.022], hazard: [cluster[0] + 0.176, cluster[1] - 0.022] }
+    : { seatbelt: [cluster[0] - 0.071, cluster[1] - 0.006], hazard: [cluster[0] + 0.071, cluster[1] - 0.006] };
+  // A thin bar between two points on the cluster face.
+  const bar = (from, to, color, z, width = stroke) => part(
+    [Math.hypot(to[0] - from[0], to[1] - from[1]) + width, width, 0.002],
+    [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, z], color,
+    [0, 0, Math.atan2(to[1] - from[1], to[0] - from[0])]);
+  const seatbeltGlyph = (color, z) => {
+    const [x, y] = secondaryAt.seatbelt;
+    // About 2.4 cm tall: a head block, a torso, the belt across the chest and a seat line.
+    return mergeGeometry([
+      part([0.0055, 0.0055, 0.002], [x - 0.004, y + 0.0105, z], color),
+      bar([x - 0.004, y], [x - 0.004, y - 0.009], color, z, 0.0045),
+      bar([x - 0.0105, y + 0.0045], [x + 0.0055, y - 0.0095], color, z, 0.0025),
+      bar([x - 0.004, y - 0.0105], [x + 0.0105, y - 0.0105], color, z, 0.003)]);
+  };
+  const hazardGlyph = (color, z) => {
+    const [x, y] = secondaryAt.hazard, halfW = 0.0095, halfH = 0.0078;
+    const apex = [x, y + halfH], left = [x - halfW, y - halfH], right = [x + halfW, y - halfH];
+    return mergeGeometry([bar(apex, left, color, z), bar(apex, right, color, z), bar(left, right, color, z)]);
+  };
+  const secondaryLit = [1, 0.2, 0.16];
   const dashParts = [facesGeometry(dashFaces),
     part([0.44, 0.05, 0.13], [eyeX, 0.955, -1.445], dashDark),
     part([0.38, 0.11, 0.01], cluster, face),
@@ -217,6 +246,7 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
       part([0.01, 0.01, 0.003], [cluster[0] + dialDx, dial[1], dial[2] + 0.002], face)]
       : [part([0.03, 0.016, 0.002], [cluster[0] + 0.115, cluster[1] - 0.022, dimZ], [0.1, 0.16, 0.24])]),
     ...(data.telltales ? [headlightGlyph([0.1, 0.22, 0.12], dimZ), wiperGlyph([0.17, 0.18, 0.22], dimZ)] : []),
+    ...(data.secondary ? [seatbeltGlyph([0.24, 0.09, 0.09], dimZ), hazardGlyph([0.24, 0.09, 0.09], dimZ)] : []),
     part([0.28, 0.32, 0.06], [0, 0.69, -1.385], dashDark),
     part([0.18, 0.05, 0.008], [0, 0.765, -1.352], light),
     ...[-0.05, 0, 0.05].map((x) => part([0.03, 0.018, 0.01], [x, 0.71, -1.352], panel)),
@@ -239,6 +269,10 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
   if (data.telltales) {
     addMesh('HeadlightLamp', cockpit, headlightGlyph(headlightLit, litZ), headlightLit);
     addMesh('WiperLamp', cockpit, wiperGlyph(wiperLit, litZ), wiperLit);
+  }
+  if (data.secondary) {
+    addMesh('SeatbeltLamp', cockpit, seatbeltGlyph(secondaryLit, litZ), secondaryLit);
+    addMesh('HazardLamp', cockpit, hazardGlyph(secondaryLit, litZ), secondaryLit);
   }
   if (data.shifter) {
     for (const gear of GATE_GEARS) addMesh(`GearLamp${gear}`, cockpit, gearGlyph(gear, gearLit, litZ), gearLit);

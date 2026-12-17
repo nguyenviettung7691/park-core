@@ -28,7 +28,7 @@ function snapshot(pose: BodyPose, wheelPoses: readonly [BodyPose, BodyPose, Body
     gear: 'P',
     parkingBrake: false,
     headlights: false,
-    wipers: false,
+    wipers: false, ignition: true, seatbelt: false, hazard: false,
     indicator: 'off',
     brake: 0,
   };
@@ -326,4 +326,79 @@ it('swaps scene materials to lit but keeps mirror surfaces basic', async () => {
   expect((vehicle.getObjectByName('Exterior') as InstanceType<typeof Mesh>).material)
     .toBeInstanceOf(MeshLambertMaterial);
   expect(typeof sceneContent.lit.setEmissiveFloor).toBe('function');
+});
+
+// Flash-on at t=0.1 (phase 0), flash-off at t=0.4 (phase 1).
+const FLASH_ON_S = 0.1;
+const FLASH_OFF_S = 0.4;
+
+it('indicatorLit: hazard flashes both sides, a signal needs ignition, hazard does not', () => {
+  const at = (overrides: Partial<VehicleTelemetry>) => telemetryFrame(overrides).telemetry;
+  const both = (t: VehicleTelemetry) => [indicatorLit(t, 'left'), indicatorLit(t, 'right')];
+  expect(both(at({ hazard: true, simulationTimeS: FLASH_ON_S }))).toEqual([true, true]);
+  expect(both(at({ hazard: true, simulationTimeS: FLASH_OFF_S }))).toEqual([false, false]);
+  expect(both(at({ hazard: true, indicator: 'left', simulationTimeS: FLASH_ON_S }))).toEqual([true, true]);
+  expect(both(at({ indicator: 'left', simulationTimeS: FLASH_ON_S }))).toEqual([true, false]);
+  expect(both(at({ hazard: false, indicator: 'left', simulationTimeS: FLASH_ON_S }))).toEqual([true, false]);
+  expect(both(at({ indicator: 'left', ignition: false, simulationTimeS: FLASH_ON_S }))).toEqual([false, false]);
+  expect(both(at({ hazard: true, ignition: false, simulationTimeS: FLASH_ON_S }))).toEqual([true, true]);
+  const hazard = at({ hazard: true, simulationTimeS: FLASH_ON_S });
+  expect(exteriorLampState(hazard)).toMatchObject({ left: true, right: true });
+});
+
+function secondaryAssets() {
+  const built = cockpitAssets();
+  for (const name of ['SeatbeltLamp', 'HazardLamp', 'HeadlightLamp', 'WiperLamp',
+    ...GATE_GEARS.map((gear) => `GearLamp${gear}`)]) {
+    const lamp = new Object3D();
+    lamp.name = name;
+    built.assets.vehicle.add(lamp);
+  }
+  return built;
+}
+
+it('SeatbeltLamp shows while unbuckled with ignition on; HazardLamp blinks with hazard', () => {
+  const { assets, node } = secondaryAssets();
+  const sceneContent = createAssetScene(assets);
+  expect(node('SeatbeltLamp').visible).toBe(false);
+  expect(node('HazardLamp').visible).toBe(false);
+  const show = (overrides: Partial<VehicleTelemetry>) => {
+    const frame = telemetryFrame(overrides);
+    sceneContent.apply({ previous: frame, current: frame, alpha: 1 });
+  };
+  show({ seatbelt: false });
+  expect(node('SeatbeltLamp').visible).toBe(true);
+  show({ seatbelt: true });
+  expect(node('SeatbeltLamp').visible).toBe(false);
+  show({ hazard: true, simulationTimeS: FLASH_ON_S });
+  expect(node('HazardLamp').visible).toBe(true);
+  show({ hazard: true, simulationTimeS: FLASH_OFF_S });
+  expect(node('HazardLamp').visible).toBe(false);
+  show({ hazard: false, simulationTimeS: FLASH_ON_S });
+  expect(node('HazardLamp').visible).toBe(false);
+});
+
+it('ignition off darkens the cluster, rests the needle, and keeps hazard flashing', () => {
+  const { assets, node } = secondaryAssets();
+  const sceneContent = createAssetScene(assets);
+  const show = (overrides: Partial<VehicleTelemetry>) => {
+    const frame = telemetryFrame({ ignition: false, parkingBrake: true, headlights: true, wipers: true,
+      gear: 'D', indicator: 'left', signedSpeedMps: 5, simulationTimeS: FLASH_ON_S, ...overrides });
+    sceneContent.apply({ previous: frame, current: frame, alpha: 1 });
+  };
+  show({});
+  for (const name of ['ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'SeatbeltLamp', 'HazardLamp',
+    'IndicatorLeftLamp', 'IndicatorRightLamp', ...GATE_GEARS.map((gear) => `GearLamp${gear}`)]) {
+    expect(node(name).visible, name).toBe(false);
+  }
+  expect(node('SpeedometerNeedle').rotation.z).toBeCloseTo(speedometerAngleRad(0));
+  show({ hazard: true });
+  expect(node('HazardLamp').visible).toBe(true);
+  expect(node('IndicatorLeftLamp').visible).toBe(true);
+  expect(node('IndicatorRightLamp').visible).toBe(true);
+  expect(node('HeadlightLamp').visible).toBe(false);
+  show({ ignition: true });
+  for (const name of ['ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'GearLampD']) {
+    expect(node(name).visible, name).toBe(true);
+  }
 });

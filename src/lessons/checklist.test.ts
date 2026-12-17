@@ -29,7 +29,7 @@ function telemetry(overrides: Partial<VehicleTelemetry> = {}): VehicleTelemetry 
     gear: 'P',
     parkingBrake: true,
     headlights: false,
-    wipers: false,
+    wipers: false, ignition: true, seatbelt: false, hazard: false,
     indicator: 'off',
     brake: 1,
     ...overrides,

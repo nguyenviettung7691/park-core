@@ -11,19 +11,19 @@
     },
     {
       "paths": ["src/render/**"],
-      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts"]
+      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/vehicle/**"],
-      "specs": ["driving.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-8-assets.spec.ts", "asset-review.spec.ts"]
+      "specs": ["driving.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-8-assets.spec.ts", "asset-review.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/input/**", "src/haptics/**"],
-      "specs": ["driving.spec.ts", "phase-7.spec.ts", "lesson-completion.spec.ts"]
+      "specs": ["driving.spec.ts", "phase-7.spec.ts", "lesson-completion.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts"]
+      "specs": ["phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/storage/**"],
@@ -31,7 +31,7 @@
     },
     {
       "paths": ["src/audio/**", "src/sensors/**"],
-      "specs": ["driving.spec.ts"]
+      "specs": ["driving.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/benchmark/**"],

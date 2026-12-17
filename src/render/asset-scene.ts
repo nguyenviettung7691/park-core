@@ -23,9 +23,17 @@ export function speedometerAngleRad(speedMps: number): number {
   return SPEEDOMETER_ZERO_RAD - fraction * SPEEDOMETER_SWEEP_RAD;
 }
 
+/** The shared flash phase of every blinking lamp: lit for the first half of each period. */
+export function flashOn(telemetry: VehicleTelemetry): boolean {
+  return Math.floor(telemetry.simulationTimeS * INDICATOR_FLASH_HZ * 2) % 2 === 0;
+}
+
+/**
+ * Hazard flashes both sides, with or without ignition. A signal flashes only with ignition on,
+ * as in a real car.
+ */
 export function indicatorLit(telemetry: VehicleTelemetry, side: 'left' | 'right'): boolean {
-  return telemetry.indicator === side &&
-    Math.floor(telemetry.simulationTimeS * INDICATOR_FLASH_HZ * 2) % 2 === 0;
+  return flashOn(telemetry) && (telemetry.hazard || (telemetry.ignition && telemetry.indicator === side));
 }
 
 /** `ShifterPivot` offset [x, z] from its authored P notch: notch or channel column, row rearward. */
@@ -40,7 +48,7 @@ export function shifterOffset(s: ShifterState): [x: number, z: number] {
 export function gearLampLit(t: VehicleTelemetry, gear: Gear): boolean {
   const s = shifterOf(t);
   if (GATE_GEARS[s.row] !== gear) return false;
-  return s.seated || Math.floor(t.simulationTimeS * INDICATOR_FLASH_HZ * 2) % 2 === 0;
+  return s.seated || flashOn(t);
 }
 
 /** Brake lamps light once the brake telemetry exceeds this (above pedal noise). */
@@ -67,6 +75,8 @@ function cockpitControls(vehicle: Object3D) {
     parking: find('ParkingBrakeLamp'),
     headlight: find('HeadlightLamp'),
     wiper: find('WiperLamp'),
+    seatbelt: find('SeatbeltLamp'),
+    hazard: find('HazardLamp'),
     brake: find('BrakePedal'),
     accelerator: find('AcceleratorPedal'),
     lever: find('ParkingBrakeLever'),
@@ -78,7 +88,7 @@ function cockpitControls(vehicle: Object3D) {
     shifter: find('ShifterPivot'),
     gearLamps: GATE_GEARS.map((gear) => [gear, find(`GearLamp${gear}`)] as const),
   };
-  for (const lamp of [controls.left, controls.right, controls.parking, controls.headlight, controls.wiper, controls.brakeLit,
+  for (const lamp of [controls.left, controls.right, controls.parking, controls.headlight, controls.wiper, controls.seatbelt, controls.hazard, controls.brakeLit,
     controls.reverseLit, controls.leftLit, controls.rightLit, ...controls.gearLamps.map(([, node]) => node)]) {
     if (lamp) lamp.visible = false;
   }
@@ -150,20 +160,25 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
       const mix = (a: number, b: number) => a + (b - a) * alpha;
       // Positive steering is a left turn: counter-clockwise from the driver's seat.
       controls.steering?.rotation.set(0, 0, mix(was.steeringWheelRad, now.steeringWheelRad));
+      // With the ignition off the cluster is dark: only the hazard flash still lights the arrows.
       controls.needle?.rotation.set(0, 0,
-        speedometerAngleRad(mix(was.signedSpeedMps, now.signedSpeedMps)));
+        speedometerAngleRad(now.ignition ? mix(was.signedSpeedMps, now.signedSpeedMps) : 0));
       if (controls.left) controls.left.visible = indicatorLit(now, 'left');
       if (controls.right) controls.right.visible = indicatorLit(now, 'right');
-      if (controls.parking) controls.parking.visible = now.parkingBrake;
-      if (controls.headlight) controls.headlight.visible = now.headlights;
-      if (controls.wiper) controls.wiper.visible = now.wipers;
+      if (controls.parking) controls.parking.visible = now.ignition && now.parkingBrake;
+      if (controls.headlight) controls.headlight.visible = now.ignition && now.headlights;
+      if (controls.wiper) controls.wiper.visible = now.ignition && now.wipers;
+      if (controls.seatbelt) controls.seatbelt.visible = now.ignition && !now.seatbelt;
+      if (controls.hazard) controls.hazard.visible = now.hazard && flashOn(now);
       const lamps = exteriorLampState(now);
       if (controls.brakeLit) controls.brakeLit.visible = lamps.brake;
       if (controls.reverseLit) controls.reverseLit.visible = lamps.reverse;
       if (controls.leftLit) controls.leftLit.visible = lamps.left;
       if (controls.rightLit) controls.rightLit.visible = lamps.right;
       controls.lever?.rotation.set(now.parkingBrake ? PARKING_LEVER_RAD : 0, 0, 0);
-      for (const [gear, lamp] of controls.gearLamps) if (lamp) lamp.visible = gearLampLit(now, gear);
+      for (const [gear, lamp] of controls.gearLamps) {
+        if (lamp) lamp.visible = now.ignition && gearLampLit(now, gear);
+      }
       if (controls.shifter && authoredShifter) {
         // The pivot moves in its (unrotated) parent frame: +X toward the channel, +Z rearward.
         const [wasX, wasZ] = shifterOffset(shifterOf(was));

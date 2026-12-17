@@ -16,7 +16,7 @@ function snapshot(t: number, overrides: Partial<VehicleTelemetry> = {}, wheel0 =
     telemetry: {
       simulationTimeS: t, vehicleId: 'sedan', pose, headingRad: 0, signedSpeedMps: 1,
       totalSpeedMps: 1, angularSpeedRadps: 0, steeringWheelRad: 0, frontWheelAnglesRad: [0, 0],
-      gear: 'D', parkingBrake: false, headlights: false, wipers: false, indicator: 'off', brake: 0, throttle: 0.5, ...overrides,
+      gear: 'D', parkingBrake: false, headlights: false, wipers: false, ignition: true, seatbelt: false, hazard: false, indicator: 'off', brake: 0, throttle: 0.5, ...overrides,
     },
     wheelPoses: [pose, pose, pose, pose],
     wheelEdges: [wheel0, none, none, none],
@@ -68,6 +68,24 @@ describe('driving sounds', () => {
     expect(bus.gain.value).toBeCloseTo(0.3 * DUCK_FACTOR);
     sounds.setDucked(false);
     expect(bus.gain.value).toBeCloseTo(0.3);
+    sounds.dispose();
+  });
+
+  it('silences the engine with ignition off while tyre scrub stays, and brings it back', () => {
+    const { context, sounds } = setup();
+    const [engineGain, scrubGain] = context.gains.slice(1, 3);
+    const at = (from: number, overrides: Partial<VehicleTelemetry>) => {
+      for (let i = from; i < from + 120; i += 1) {
+        sounds.update({ snapshot: snapshot(i / 120, overrides, curb), events: [] });
+      }
+    };
+    at(0, {});
+    expect(engineGain!.gain.value).toBeGreaterThan(0.001);
+    at(120, { ignition: false });
+    expect(engineGain!.gain.value).toBeLessThan(0.001);
+    expect(scrubGain!.gain.value).toBeGreaterThan(0);
+    at(240, {});
+    expect(engineGain!.gain.value).toBeGreaterThan(0.001);
     sounds.dispose();
   });
 
