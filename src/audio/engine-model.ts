@@ -9,6 +9,8 @@ export interface EngineInput {
   readonly speedMps: number;
   readonly gear: Gear;
   readonly parkingBrake: boolean;
+  /** Engine running; off silences the engine whatever the pedals do. */
+  readonly ignition: boolean;
 }
 
 export interface EngineState {
@@ -72,7 +74,7 @@ export function stepEngine(
   const rising = target > state.rpm;
   const tau = inGear ? (rising ? RPM_RISE_S : RPM_FALL_S)
     : (rising ? RPM_RISE_FREE_S : RPM_FALL_FREE_S);
-  const levelTarget = engineHeld(input) ? 0 : 1;
+  const levelTarget = !input.ignition || engineHeld(input) ? 0 : 1;
   const levelTau = levelTarget < state.level ? LEVEL_DOWN_S : LEVEL_UP_S;
   const rpm = approach(state.rpm, target, dtS, tau);
   const load = approach(state.load, throttle, dtS, LOAD_S);

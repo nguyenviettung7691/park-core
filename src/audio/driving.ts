@@ -114,7 +114,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   const engine = initialEngineState();
   // Reused every frame so the driving update allocates nothing.
   const engineInput: { -readonly [K in keyof EngineInput]: EngineInput[K] } = {
-    throttle: 0, speedMps: 0, gear: 'P' as Gear, parkingBrake: false,
+    throttle: 0, speedMps: 0, gear: 'P' as Gear, parkingBrake: false, ignition: true,
   };
   const targets: EngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0 };
   let lastTimeS: number | null = null;
@@ -226,6 +226,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         engineInput.speedMps = speedMps;
         engineInput.gear = telemetry.gear;
         engineInput.parkingBrake = telemetry.parkingBrake;
+        engineInput.ignition = telemetry.ignition;
         stepEngine(engine, engineInput, dtS, engine);
         engineTargets(engine, targets);
         const t = now();

@@ -71,6 +71,24 @@ describe('driving sounds', () => {
     sounds.dispose();
   });
 
+  it('silences the engine with ignition off while tyre scrub stays, and brings it back', () => {
+    const { context, sounds } = setup();
+    const [engineGain, scrubGain] = context.gains.slice(1, 3);
+    const at = (from: number, overrides: Partial<VehicleTelemetry>) => {
+      for (let i = from; i < from + 120; i += 1) {
+        sounds.update({ snapshot: snapshot(i / 120, overrides, curb), events: [] });
+      }
+    };
+    at(0, {});
+    expect(engineGain!.gain.value).toBeGreaterThan(0.001);
+    at(120, { ignition: false });
+    expect(engineGain!.gain.value).toBeLessThan(0.001);
+    expect(scrubGain!.gain.value).toBeGreaterThan(0);
+    at(240, {});
+    expect(engineGain!.gain.value).toBeGreaterThan(0.001);
+    sounds.dispose();
+  });
+
   it('silences continuous voices', () => {
     const { context, sounds } = setup();
     for (let i = 0; i < 60; i += 1) {
