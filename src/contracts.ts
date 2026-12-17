@@ -149,6 +149,9 @@ export type Checkpoint =
   | { readonly kind: 'gear'; readonly gear: Gear }
   | { readonly kind: 'parking-brake'; readonly applied: boolean }
   | { readonly kind: 'indicator'; readonly value: Indicator }
+  | { readonly kind: 'seatbelt'; readonly buckled: boolean }
+  | { readonly kind: 'hazard'; readonly on: boolean }
+  | { readonly kind: 'ignition'; readonly on: boolean }
   | { readonly kind: 'acknowledgement' };
 
 export interface LessonStep {

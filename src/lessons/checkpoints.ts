@@ -50,6 +50,12 @@ export function checkpointSatisfied(
       return telemetry.parkingBrake === checkpoint.applied;
     case 'indicator':
       return telemetry.indicator === checkpoint.value;
+    case 'seatbelt':
+      return telemetry.seatbelt === checkpoint.buckled;
+    case 'hazard':
+      return telemetry.hazard === checkpoint.on;
+    case 'ignition':
+      return telemetry.ignition === checkpoint.on;
     case 'acknowledgement':
       return runtime.acknowledgedStepIds.includes(step.id);
   }
