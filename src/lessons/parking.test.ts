@@ -59,7 +59,7 @@ function telemetry(overrides: Partial<VehicleTelemetry> = {}): VehicleTelemetry 
     gear: 'P',
     parkingBrake: true,
     headlights: false,
-    wipers: false, ignition: true, seatbelt: false, hazard: false,
+    wipers: false, ignition: false, seatbelt: false, hazard: false,
     indicator: 'off',
     brake: 1,
     ...overrides,
@@ -269,7 +269,17 @@ describe('parking evaluation', () => {
     ).dwellS).toBe(0);
   });
 
-  it('stays eligible with the ignition off: parking success does not read the switches', () => {
+  it('needs the engine off: the dwell does not start or grow while it is running (#100 review)', () => {
+    const running = update(target(), telemetry({ ignition: true }), null, 1.9, 0.1);
+    expect(running).toEqual({ eligible: false, dwellS: 0, complete: false });
+    // Switching the engine off starts the two seconds from zero.
+    const off = update(target(), telemetry({ ignition: false }), null, 0, 0.1);
+    expect(off.eligible).toBe(true);
+    expect(off.dwellS).toBeCloseTo(0.1);
+    expect(off.complete).toBe(false);
+  });
+
+  it('does not read the seatbelt or hazard: the lesson steps check those', () => {
     const result = update(target(), telemetry({ ignition: false, seatbelt: false, hazard: true }), null, 1.9, 0.1);
     expect(result.eligible).toBe(true);
     expect(result.complete).toBe(true);

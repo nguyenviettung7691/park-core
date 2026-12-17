@@ -633,6 +633,14 @@ export function mountCalibration(
   ): MessageKey | null {
     if (index === 0) return 'lookButtonParkingBrake';
     if (value.mapping === 'standard' && DPAD_BUTTONS.has(index)) return 'buttonDpadReserved';
+    // R3 is the chord modifier of a standard pad: binding it to a switch would silently end the
+    // chord for the other two.
+    const stepKey = BUTTON_STEPS[stepIndex]?.key;
+    if (index === 11 && value.mapping === 'standard' && base.reverseButton === undefined
+      && base.driveButton === undefined
+      && (stepKey === 'seatbeltButton' || stepKey === 'hazardButton' || stepKey === 'ignitionButton')) {
+      return 'buttonChordReserved';
+    }
     const used = new Set<number>();
     for (const earlier of BUTTON_STEPS.slice(0, stepIndex)) {
       const bound = optionalButtons[earlier.key];

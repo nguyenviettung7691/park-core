@@ -18,7 +18,7 @@ function snapshot(
   options: {
     speed?: number; indicator?: Indicator; wheel0?: TyreEdgeState; wheel1?: TyreEdgeState;
     wheel1Kind?: 'curb' | 'wheel-stop'; gear?: VehicleTelemetry['gear']; parkingBrake?: boolean;
-    hazard?: boolean; ignition?: boolean;
+    hazard?: boolean; ignition?: boolean; wipers?: boolean; headlights?: boolean; seatbelt?: boolean;
   } = {},
 ): PhysicsSnapshot {
   const speed = options.speed ?? 1;
@@ -26,7 +26,7 @@ function snapshot(
     simulationTimeS: t, vehicleId: 'sedan', pose, headingRad: 0,
     signedSpeedMps: speed, totalSpeedMps: Math.abs(speed), angularSpeedRadps: 0,
     steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: options.gear ?? 'D',
-    parkingBrake: options.parkingBrake ?? false, headlights: false, wipers: false, ignition: options.ignition ?? true, seatbelt: false, hazard: options.hazard ?? false, indicator: options.indicator ?? 'off', brake: 0,
+    parkingBrake: options.parkingBrake ?? false, headlights: options.headlights ?? false, wipers: options.wipers ?? false, ignition: options.ignition ?? true, seatbelt: options.seatbelt ?? false, hazard: options.hazard ?? false, indicator: options.indicator ?? 'off', brake: 0,
   };
   return {
     telemetry,
@@ -34,6 +34,26 @@ function snapshot(
     wheelEdges: [edge(options.wheel0 ?? 'none'), edge(options.wheel1 ?? 'none', options.wheel1Kind), none, none],
   };
 }
+
+describe('switch events (#101)', () => {
+  const run = (options: Parameters<typeof snapshot>[1]) => {
+    const out: DrivingEvent[] = [];
+    collectStepEvents(createDrivingEventState(), snapshot(0), snapshot(0.1, options), out);
+    return out;
+  };
+
+  it('emits one event with the new state when a switch flips', () => {
+    expect(run({ wipers: true })).toEqual([{ kind: 'wipers', on: true }]);
+    expect(run({ headlights: true })).toEqual([{ kind: 'headlights', on: true }]);
+    expect(run({ seatbelt: true })).toEqual([{ kind: 'seatbelt', on: true }]);
+    expect(run({ ignition: false })).toEqual([{ kind: 'ignition', on: false }]);
+  });
+
+  it('emits nothing when no switch changed, and hazard is one event plus one tick', () => {
+    expect(run({})).toEqual([]);
+    expect(run({ hazard: true })).toEqual([{ kind: 'tick', on: true }, { kind: 'hazard', on: true }]);
+  });
+});
 
 const thumps = (events: readonly DrivingEvent[]) =>
   events.filter((event): event is Extract<DrivingEvent, { kind: 'thump' }> => event.kind === 'thump');

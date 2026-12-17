@@ -14,7 +14,11 @@ export type DrivingEvent =
   | { readonly kind: 'impact'; readonly strength: number }
   | { readonly kind: 'gear' }
   | { readonly kind: 'parking-brake'; readonly on: boolean }
-  | { readonly kind: 'stalk' };
+  | { readonly kind: 'stalk' }
+  | {
+    readonly kind: 'wipers' | 'headlights' | 'seatbelt' | 'hazard' | 'ignition';
+    readonly on: boolean;
+  };
 
 export interface DrivingEventState {
   readonly lastThumpS: [number, number, number, number];
@@ -64,6 +68,9 @@ export function collectStepEvents(
   if (was.gear !== now.gear) out.push({ kind: 'gear' });
   if (was.parkingBrake !== now.parkingBrake) out.push({ kind: 'parking-brake', on: now.parkingBrake });
   if (was.indicator !== now.indicator) out.push({ kind: 'stalk' });
+  for (const kind of ['wipers', 'headlights', 'seatbelt', 'hazard', 'ignition'] as const) {
+    if (was[kind] !== now[kind]) out.push({ kind, on: now[kind] });
+  }
   const timeS = current.telemetry.simulationTimeS;
   const speed = Math.abs(current.telemetry.signedSpeedMps);
   if (!(speed >= THUMP_MIN_SPEED_MPS)) return;
