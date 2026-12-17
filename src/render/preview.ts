@@ -780,7 +780,9 @@ export function createPreview(
               actorStep.nearMissIds,
               observationRecord,
             );
-            if (parking.complete) {
+            // Parking alone is not enough: every lesson step, up to the final "secure the vehicle"
+            // step (P, brake, hazard off, engine off), must be done first.
+            if (parking.complete && lessonRuntime.stepIndex >= mode.scenario.steps.length) {
               completeAttempt(finishAttempt(attemptTracker, { outcome: 'success' }));
               return;
             }

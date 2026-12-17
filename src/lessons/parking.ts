@@ -146,6 +146,8 @@ export function updateParking(
     && telemetry.angularSpeedRadps < ANGULAR_SPEED_LIMIT_RADPS
     && telemetry.gear === 'P'
     && telemetry.parkingBrake
+    // The two seconds count from the moment the engine is off (lesson final step).
+    && !telemetry.ignition
     && curbGapEligible;
   const dwellS = eligible
     ? Math.min(previousDwellS + deltaS, target.stationaryDwellS)

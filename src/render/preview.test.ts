@@ -940,6 +940,7 @@ describe('preview lifecycle', () => {
     f.canvas.focus();
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
+    p.enqueue({ type: 'toggle-ignition' });
     const vehicle = f.world.bodies.find((candidate) => candidate.mass > 0)!;
     vehicle.position.set(0, vehicle.position.y, -5);
     vehicle.velocity.setZero();
@@ -973,6 +974,45 @@ describe('preview lifecycle', () => {
     p.dispose();
   });
 
+  it('parks only with the engine off and every lesson step done (#100 review)', () => {
+    const f = fixture();
+    const base = scenarios[1]!;
+    const scenario = {
+      ...base,
+      steps: [{
+        ...base.steps[0]!,
+        id: 'buckle-up',
+        required: [{ kind: 'seatbelt' as const, buckled: true }],
+        alternativeRegionId: null,
+      }],
+    };
+    const p = startPreview(
+      f.canvas, f.container, f.events, { ...options(), environmentId: scenario.environmentId },
+      f.deps, { kind: 'lesson', scenario },
+    );
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    const vehicle = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    vehicle.position.set(0, vehicle.position.y, -5);
+    vehicle.velocity.setZero();
+    vehicle.angularVelocity.setZero();
+    // Engine still running: the two seconds never start, however long the car sits parked.
+    for (let step = 1; step <= 360; step++) f.frame(step * 1000 / 120);
+    expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
+    // Engine off but the belt step is not done: still no success.
+    p.enqueue({ type: 'toggle-ignition' });
+    for (let step = 361; step <= 720; step++) f.frame(step * 1000 / 120);
+    expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
+    // Finishing the last step lets the parked car pass.
+    p.enqueue({ type: 'toggle-seatbelt' });
+    for (let step = 721; step <= 960 && !f.events.onAttemptOutcome.mock.calls.length; step++) {
+      f.frame(step * 1000 / 120);
+    }
+    expect(f.events.onAttemptOutcome.mock.lastCall?.[0]).toMatchObject({ outcome: 'success' });
+    p.dispose();
+  });
+
   it('freezes lesson parking dwell while a gamepad controller is disconnected', () => {
     const f = fixture();
     const gamepad = gamepadOptions();
@@ -984,6 +1024,7 @@ describe('preview lifecycle', () => {
     );
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
+    p.enqueue({ type: 'toggle-ignition' });
     const vehicle = f.world.bodies.find((candidate) => candidate.mass > 0)!;
     vehicle.position.set(0, vehicle.position.y, -5);
     vehicle.velocity.setZero();
