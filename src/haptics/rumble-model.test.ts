@@ -174,7 +174,8 @@ describe('rumble model', () => {
 
     it('headlights ask for a trigger pulse and carry a dual-rumble fallback', () => {
       expect(played(at(createRumbleState(), 0, [{ kind: 'headlights', on: true }])))
-        .toEqual({ strong: expect.closeTo(0.14), weak: expect.closeTo(0.245), durationMs: 90, trigger: expect.closeTo(0.35) });
+        .toEqual({ strong: 0, weak: 0, durationMs: 90, trigger: expect.closeTo(0.35),
+          fallback: { strong: expect.closeTo(0.14), weak: expect.closeTo(0.245) } });
     });
 
     it('seatbelt clicks twice, hazard once', () => {
@@ -217,6 +218,38 @@ describe('rumble model', () => {
         const a = at(state, t);
         expect(a === null || a.type === 'reset').toBe(true);
       }
+    });
+
+    it('keeps every idle piece of the start sequence when frames arrive unevenly', () => {
+      const state = createRumbleState();
+      const idle: number[] = [];
+      const collect = (a: ReturnType<typeof at>) => {
+        if (a?.type === 'play' && a.effect.strong === 0 && a.effect.durationMs === 100) idle.push(a.effect.weak);
+      };
+      collect(at(state, 0, [{ kind: 'ignition', on: true }]));
+      for (let t = 0, odd = false; t < 2500; odd = !odd) {
+        t += odd ? 23 : 10;
+        collect(at(state, t));
+      }
+      expect(idle).toHaveLength(6);
+      for (let i = 1; i < idle.length; i += 1) expect(idle[i]!).toBeLessThan(idle[i - 1]!);
+    });
+
+    it('keeps short clicks short while a continuous layer is active', () => {
+      const gas = { snapshot: snapshot({ throttle: 1, speed: 0.5 }), events: [{ kind: 'hazard', on: true } as DrivingEvent] };
+      const click = played(rumbleFrame(createRumbleState(), gas, 0, on));
+      expect(click.durationMs).toBe(25);
+      expect(click.weak).toBeGreaterThanOrEqual(0.2 * 0.7 - 1e-9);
+    });
+
+    it('a headlight trigger pulse carries only the continuous level on the body motors', () => {
+      const still = played(at(createRumbleState(), 0, [{ kind: 'headlights', on: true }]));
+      expect(still).toMatchObject({ strong: 0, weak: 0, trigger: expect.closeTo(0.35) });
+      expect(still.fallback).toEqual({ strong: expect.closeTo(0.14), weak: expect.closeTo(0.245) });
+      const rub = played(rumbleFrame(createRumbleState(),
+        { snapshot: rubbing, events: [{ kind: 'headlights', on: true }] }, 0, on));
+      expect(rub.weak).toBeGreaterThan(0);
+      expect(rub.durationMs).toBe(SCRUB_PIECE_MS);
     });
 
     it('a weaker piece does not cut a stronger one that is still running', () => {

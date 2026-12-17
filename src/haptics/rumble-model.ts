@@ -22,6 +22,8 @@ export interface RumbleEffect {
   readonly durationMs: number;
   /** Trigger-motor magnitude: sent as trigger-rumble where supported, else strong/weak stand in. */
   readonly trigger?: number;
+  /** Dual-rumble stand-in for a trigger pulse on pads without trigger motors. */
+  readonly fallback?: { readonly strong: number; readonly weak: number };
 }
 
 export type RumbleAction =
@@ -31,6 +33,11 @@ export type RumbleAction =
 
 interface Candidate {
   strong: number; weak: number; durationMs: number; priority: number; trigger?: number;
+  fallback?: { strong: number; weak: number };
+  /** Part of a multi-piece sequence: waits for a running piece instead of being dropped. */
+  seq?: boolean;
+  /** A short click that must not be stretched to a scrub piece. */
+  click?: boolean;
 }
 
 /** One piece of a one-shot, due at an absolute wall-clock time. */
@@ -89,26 +96,28 @@ function piecesOf(event: DrivingEvent): readonly { readonly offsetMs: number; re
       return one({ strong: 0.6, weak: 0.5, durationMs: 140, priority: PRIORITY['parking-brake']! });
     case 'stalk': return one({ strong: 0, weak: 0.15, durationMs: 35, priority: PRIORITY.stalk! });
     case 'wipers': {
-      const swish = { strong: 0, weak: 0.45, durationMs: 70, priority: sw };
+      const swish = { strong: 0, weak: 0.45, durationMs: 70, priority: sw, seq: true };
       return [{ offsetMs: 0, piece: swish }, { offsetMs: 160, piece: swish }];
     }
     case 'headlights':
-      return one({ strong: 0.2, weak: 0.35, trigger: 0.5, durationMs: 90, priority: sw });
+      return one({
+        strong: 0, weak: 0, trigger: 0.5, fallback: { strong: 0.2, weak: 0.35 }, durationMs: 90, priority: sw,
+      });
     case 'seatbelt': {
-      const click = { strong: 0.25, weak: 0.3, durationMs: 25, priority: sw };
+      const click = { strong: 0.25, weak: 0.3, durationMs: 25, priority: sw, seq: true, click: true };
       return [{ offsetMs: 0, piece: click }, { offsetMs: 85, piece: click }];
     }
-    case 'hazard': return one({ strong: 0.15, weak: 0.2, durationMs: 25, priority: sw });
+    case 'hazard': return one({ strong: 0.15, weak: 0.2, durationMs: 25, priority: sw, click: true });
     case 'ignition': {
       if (!event.on) return one({ strong: 0.5, weak: 0.3, durationMs: 100, priority: sw });
       const pieces: { offsetMs: number; piece: Candidate }[] = [];
       for (let i = 0; i < 5; i += 1) {
-        pieces.push({ offsetMs: 140 * i, piece: { strong: 0.35, weak: 0.5, durationMs: 80, priority: sw } });
+        pieces.push({ offsetMs: 140 * i, piece: { strong: 0.35, weak: 0.5, durationMs: 80, priority: sw, seq: true } });
       }
-      pieces.push({ offsetMs: 700, piece: { strong: 0.9, weak: 0.6, durationMs: 120, priority: sw } });
+      pieces.push({ offsetMs: 700, piece: { strong: 0.9, weak: 0.6, durationMs: 120, priority: sw, seq: true } });
       for (let i = 0; i < 6; i += 1) {
         pieces.push({ offsetMs: 820 + 100 * i,
-          piece: { strong: 0, weak: 0.3 - 0.05 * i, durationMs: 100, priority: sw } });
+          piece: { strong: 0, weak: 0.3 - 0.05 * i, durationMs: 100, priority: sw, seq: true } });
       }
       return pieces;
     }
@@ -161,12 +170,16 @@ function continuousLevel(frame: DrivingFrame, state: RumbleState, nowMs: number)
 
 function effectOf(
   strong: number, weak: number, durationMs: number, intensity: number, trigger?: number,
+  fallback?: { strong: number; weak: number },
 ): RumbleEffect {
   return {
     strong: clamp01(strong * intensity),
     weak: clamp01(weak * intensity),
     durationMs: Math.min(MAX_EFFECT_MS, Math.max(0, Math.round(durationMs))),
     ...(trigger === undefined ? {} : { trigger: clamp01(trigger * intensity) }),
+    ...(fallback === undefined ? {} : {
+      fallback: { strong: clamp01(fallback.strong * intensity), weak: clamp01(fallback.weak * intensity) },
+    }),
   };
 }
 
@@ -190,12 +203,18 @@ export function rumbleFrame(
     for (const { offsetMs, piece } of piecesOf(event)) state.pending.push({ atMs: nowMs + offsetMs, piece });
   }
   let best: Candidate | null = null;
+  let bestEntry: PendingPiece | null = null;
   const later: PendingPiece[] = [];
+  const due: PendingPiece[] = [];
   for (const entry of state.pending) {
     if (entry.atMs > nowMs) { later.push(entry); continue; }
+    due.push(entry);
     const candidate = entry.piece;
     if (!best || rankOf(candidate) > rankOf(best)
-      || (rankOf(candidate) === rankOf(best) && candidate.priority > best.priority)) best = candidate;
+      || (rankOf(candidate) === rankOf(best) && candidate.priority > best.priority)) {
+      best = candidate;
+      bestEntry = entry;
+    }
   }
   state.pending = later;
   const oneShotRunning = nowMs < state.oneShotEndMs;
@@ -205,8 +224,14 @@ export function rumbleFrame(
     // it at least one scrub piece long; otherwise a light tap would make the rub drop out.
     const effect = effectOf(
       best.strong, Math.max(best.weak, scrub),
-      scrub > 0 ? Math.max(best.durationMs, SCRUB_PIECE_MS) : best.durationMs, intensity, best.trigger,
+      scrub > 0 && best.click !== true ? Math.max(best.durationMs, SCRUB_PIECE_MS) : best.durationMs,
+      intensity, best.trigger, best.fallback === undefined ? undefined : {
+        strong: best.fallback.strong, weak: Math.max(best.fallback.weak, scrub),
+      },
     );
+    // Pieces of a sequence that were due but did not play wait for the next frame, so uneven
+    // frame timing never drops a part of the start sequence.
+    state.pending.push(...due.filter((entry) => entry !== bestEntry && entry.piece.seq === true));
     if (scrub > 0) state.lastScrubMs = nowMs;
     state.oneShotEndMs = nowMs + effect.durationMs;
     state.oneShotRank = rankOf(best);
@@ -215,6 +240,8 @@ export function rumbleFrame(
     return { type: 'play', effect };
   }
   if (oneShotRunning) {
+    // Sequence pieces that were absorbed by the running piece wait for it to end.
+    state.pending.push(...due.filter((entry) => entry.piece.seq === true));
     // A weaker hit from this frame was absorbed by the stronger one still running; on a stop,
     // that one rings out in its place so the final event is still felt.
     if (best) state.oneShotInLastFrame = true;

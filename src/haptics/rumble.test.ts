@@ -58,6 +58,17 @@ describe('rumble actuator', () => {
       });
     });
 
+    it('keeps the curb rub on the body motors during a trigger pulse', () => {
+      const pad = testGamepad();
+      (pad.vibrationActuator as unknown as { effects: string[] }).effects = ['trigger-rumble'];
+      const play = vi.spyOn(pad.vibrationActuator, 'playEffect');
+      setup(pad).rumble.drive({ snapshot: snapshot(true), events: [headlights] });
+      expect(play).toHaveBeenCalledExactlyOnceWith('trigger-rumble', expect.objectContaining({
+        strongMagnitude: 0, weakMagnitude: expect.any(Number),
+      }));
+      expect(((play.mock.calls as unknown[][])[0]![1] as { weakMagnitude: number }).weakMagnitude).toBeGreaterThan(0);
+    });
+
     it('falls back to dual-rumble without trigger support, or when effects cannot be read', () => {
       const plain = testGamepad();
       const hostile = testGamepad();

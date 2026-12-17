@@ -2185,6 +2185,27 @@ it('pressing another free button rebinds', () => {
   vi.restoreAllMocks();
 });
 
+it('keeps R3 for the chord at the seatbelt, hazard and ignition steps (#100)', () => {
+  const clock = animationClock();
+  const element = root();
+  const pad = profileGamepad();
+  const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
+  const unmount = mountCalibration(element, 0, () => [pad], vi.fn(), vi.fn(), profile);
+  verifyProfileRequired(clock, pad);
+  const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
+  for (let step = 0; step < 9; step++) skip.click();
+  expect(calibrationStep(element)).toBe('wipers');
+  skip.click();
+  expect(calibrationStep(element)).toBe('seatbelt');
+  pressButton(clock, pad, 11);
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.buttonChordReserved);
+  expect(calibrationStep(element)).toBe('seatbelt');
+  pressButton(clock, pad, 13);
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe(messages.buttonDpadReserved);
+  unmount();
+  vi.restoreAllMocks();
+});
+
 it('pressing the default confirms it; earlier bindings stay in use', () => {
   const clock = animationClock();
   const element = root();

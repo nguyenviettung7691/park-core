@@ -91,13 +91,15 @@ export function createRumble(getPad: () => Gamepad | null, now: () => number): R
     const trigger = effect.trigger !== undefined && supportsTriggers(actuator) ? effect.trigger : null;
     safely(() => (typeof actuator.playEffect !== 'function' ? undefined
       : trigger !== null
+        // The body motors keep carrying the continuous layers (curb rub, steering, brake, gas).
         ? actuator.playEffect('trigger-rumble', {
-          startDelay: 0, duration: effect.durationMs, strongMagnitude: 0, weakMagnitude: 0,
-          leftTrigger: trigger, rightTrigger: trigger,
+          startDelay: 0, duration: effect.durationMs, strongMagnitude: effect.strong,
+          weakMagnitude: effect.weak, leftTrigger: trigger, rightTrigger: trigger,
         })
         : actuator.playEffect('dual-rumble', {
           startDelay: 0, duration: effect.durationMs,
-          strongMagnitude: effect.strong, weakMagnitude: effect.weak,
+          strongMagnitude: effect.fallback?.strong ?? effect.strong,
+          weakMagnitude: effect.fallback?.weak ?? effect.weak,
         })));
   }
 
