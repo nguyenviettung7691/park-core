@@ -20,6 +20,8 @@ export interface RumbleEffect {
   readonly strong: number;
   readonly weak: number;
   readonly durationMs: number;
+  /** Trigger-motor magnitude: sent as trigger-rumble where supported, else strong/weak stand in. */
+  readonly trigger?: number;
 }
 
 export type RumbleAction =
@@ -27,7 +29,16 @@ export type RumbleAction =
   | { readonly type: 'reset' }
   | null;
 
+interface Candidate {
+  strong: number; weak: number; durationMs: number; priority: number; trigger?: number;
+}
+
+/** One piece of a one-shot, due at an absolute wall-clock time. */
+interface PendingPiece { readonly atMs: number; readonly piece: Candidate }
+
 export interface RumbleState {
+  /** Pieces of one-shots that have not played yet, such as the second wiper swish. */
+  pending: PendingPiece[];
   /** Wall-clock end of the running one-shot, or -Infinity. */
   oneShotEndMs: number;
   oneShotRank: number;
@@ -41,7 +52,7 @@ export interface RumbleState {
 
 export function createRumbleState(): RumbleState {
   return {
-    oneShotEndMs: -Infinity, oneShotRank: 0, lastScrubMs: -Infinity, active: false,
+    pending: [], oneShotEndMs: -Infinity, oneShotRank: 0, lastScrubMs: -Infinity, active: false,
     oneShotInLastFrame: false,
   };
 }
@@ -50,34 +61,59 @@ const clamp01 = (value: number) => (Number.isFinite(value) ? Math.min(1, Math.ma
 
 /** Tie-break order when two one-shots have the same strength: higher wins. */
 const PRIORITY: Readonly<Record<string, number>> = {
-  impact: 6, climb: 5, bump: 4, 'parking-brake': 3, gear: 2, stalk: 1,
+  impact: 6, climb: 5, bump: 4, 'parking-brake': 3, gear: 2, stalk: 1, switch: 1,
 };
 
-interface Candidate { strong: number; weak: number; durationMs: number; priority: number }
-
-/** Level before intensity for one event, or null for events that do not rumble. */
-function levelOf(event: DrivingEvent): Candidate | null {
+/** The pieces of an event with their start offsets; empty for events that do not rumble. */
+function piecesOf(event: DrivingEvent): readonly { readonly offsetMs: number; readonly piece: Candidate }[] {
+  const one = (piece: Candidate) => [{ offsetMs: 0, piece }];
+  const sw = PRIORITY.switch!;
   switch (event.kind) {
     case 'impact': {
       const s = clamp01(event.strength);
-      return { strong: 0.4 + 0.6 * s, weak: 0.3 + 0.5 * s, durationMs: 200 + 200 * s, priority: PRIORITY.impact! };
+      return one({ strong: 0.4 + 0.6 * s, weak: 0.3 + 0.5 * s, durationMs: 200 + 200 * s, priority: PRIORITY.impact! });
     }
     case 'thump': {
       if (event.edge === 'curb' && event.to === 'climbing') {
-        return { strong: 0.8, weak: 0.5, durationMs: 160, priority: PRIORITY.climb! };
+        return one({ strong: 0.8, weak: 0.5, durationMs: 160, priority: PRIORITY.climb! });
       }
       // Floored so a creep-speed wheel-stop or curb touch is still felt (spec: strong 0.35-0.6).
       const s = clamp01(event.strength);
-      return { strong: 0.35 + 0.25 * s, weak: 0.3, durationMs: 90, priority: PRIORITY.bump! };
+      return one({ strong: 0.35 + 0.25 * s, weak: 0.3, durationMs: 90, priority: PRIORITY.bump! });
     }
-    case 'gear': return { strong: 0, weak: 0.25, durationMs: 50, priority: PRIORITY.gear! };
-    case 'parking-brake': return { strong: 0.2, weak: 0.2, durationMs: 70, priority: PRIORITY['parking-brake']! };
-    case 'stalk': return { strong: 0, weak: 0.15, durationMs: 35, priority: PRIORITY.stalk! };
-    case 'tick': return null;
+    case 'gear': return one({ strong: 0.3, weak: 0.5, durationMs: 90, priority: PRIORITY.gear! });
+    case 'parking-brake':
+      return one({ strong: 0.6, weak: 0.5, durationMs: 140, priority: PRIORITY['parking-brake']! });
+    case 'stalk': return one({ strong: 0, weak: 0.15, durationMs: 35, priority: PRIORITY.stalk! });
+    case 'wipers': {
+      const swish = { strong: 0, weak: 0.45, durationMs: 70, priority: sw };
+      return [{ offsetMs: 0, piece: swish }, { offsetMs: 160, piece: swish }];
+    }
+    case 'headlights':
+      return one({ strong: 0.2, weak: 0.35, trigger: 0.5, durationMs: 90, priority: sw });
+    case 'seatbelt': {
+      const click = { strong: 0.25, weak: 0.3, durationMs: 25, priority: sw };
+      return [{ offsetMs: 0, piece: click }, { offsetMs: 85, piece: click }];
+    }
+    case 'hazard': return one({ strong: 0.15, weak: 0.2, durationMs: 25, priority: sw });
+    case 'ignition': {
+      if (!event.on) return one({ strong: 0.5, weak: 0.3, durationMs: 100, priority: sw });
+      const pieces: { offsetMs: number; piece: Candidate }[] = [];
+      for (let i = 0; i < 5; i += 1) {
+        pieces.push({ offsetMs: 140 * i, piece: { strong: 0.35, weak: 0.5, durationMs: 80, priority: sw } });
+      }
+      pieces.push({ offsetMs: 700, piece: { strong: 0.9, weak: 0.6, durationMs: 120, priority: sw } });
+      for (let i = 0; i < 6; i += 1) {
+        pieces.push({ offsetMs: 820 + 100 * i,
+          piece: { strong: 0, weak: 0.3 - 0.05 * i, durationMs: 100, priority: sw } });
+      }
+      return pieces;
+    }
+    case 'tick': return [];
   }
 }
 
-const rankOf = (c: Candidate) => Math.max(c.strong, c.weak);
+const rankOf = (c: Candidate) => Math.max(c.strong, c.weak, c.trigger ?? 0);
 
 /** Weak-motor scrub level before intensity, or 0 when no curb is rubbing. */
 function scrubLevel(frame: DrivingFrame): number {
@@ -91,11 +127,14 @@ function scrubLevel(frame: DrivingFrame): number {
   return Math.min(0.35, 0.15 + 0.1 * Math.min(speed, 1.5) + 0.03 * (touching - 1));
 }
 
-function effectOf(strong: number, weak: number, durationMs: number, intensity: number): RumbleEffect {
+function effectOf(
+  strong: number, weak: number, durationMs: number, intensity: number, trigger?: number,
+): RumbleEffect {
   return {
     strong: clamp01(strong * intensity),
     weak: clamp01(weak * intensity),
     durationMs: Math.min(MAX_EFFECT_MS, Math.max(0, Math.round(durationMs))),
+    ...(trigger === undefined ? {} : { trigger: clamp01(trigger * intensity) }),
   };
 }
 
@@ -109,17 +148,24 @@ export function rumbleFrame(
   state.oneShotInLastFrame = false;
   const intensity = clamp01(settings.intensity);
   if (!settings.enabled || intensity === 0) {
-    if (!state.active) return null;
+    const owed = state.active;
     Object.assign(state, createRumbleState());
-    return { type: 'reset' };
+    return owed ? { type: 'reset' } : null;
+  }
+  for (const event of frame.events) {
+    // Switching the engine off cancels a start sequence that is still cranking.
+    if (event.kind === 'ignition') state.pending = [];
+    for (const { offsetMs, piece } of piecesOf(event)) state.pending.push({ atMs: nowMs + offsetMs, piece });
   }
   let best: Candidate | null = null;
-  for (const event of frame.events) {
-    const candidate = levelOf(event);
-    if (!candidate) continue;
+  const later: PendingPiece[] = [];
+  for (const entry of state.pending) {
+    if (entry.atMs > nowMs) { later.push(entry); continue; }
+    const candidate = entry.piece;
     if (!best || rankOf(candidate) > rankOf(best)
       || (rankOf(candidate) === rankOf(best) && candidate.priority > best.priority)) best = candidate;
   }
+  state.pending = later;
   const oneShotRunning = nowMs < state.oneShotEndMs;
   const scrub = scrubLevel(frame);
   if (best && (!oneShotRunning || rankOf(best) >= state.oneShotRank)) {
@@ -127,7 +173,7 @@ export function rumbleFrame(
     // it at least one scrub piece long; otherwise a light tap would make the rub drop out.
     const effect = effectOf(
       best.strong, Math.max(best.weak, scrub),
-      scrub > 0 ? Math.max(best.durationMs, SCRUB_PIECE_MS) : best.durationMs, intensity,
+      scrub > 0 ? Math.max(best.durationMs, SCRUB_PIECE_MS) : best.durationMs, intensity, best.trigger,
     );
     if (scrub > 0) state.lastScrubMs = nowMs;
     state.oneShotEndMs = nowMs + effect.durationMs;
@@ -150,7 +196,7 @@ export function rumbleFrame(
     state.active = true;
     return { type: 'play', effect: effectOf(0, scrub, SCRUB_PIECE_MS, intensity) };
   }
-  if (!state.active) return null;
+  if (!state.active || state.pending.length > 0) return null;
   state.active = false;
   state.lastScrubMs = -Infinity;
   return { type: 'reset' };
@@ -166,6 +212,7 @@ export function rumbleStop(state: RumbleState, nowMs: number): 'reset' | 'none' 
   state.oneShotInLastFrame = false;
   const owed = state.active && !ringing;
   state.lastScrubMs = -Infinity;
+  state.pending = [];
   state.active = ringing;
   if (!ringing) { state.oneShotEndMs = -Infinity; state.oneShotRank = 0; }
   return owed ? 'reset' : 'none';

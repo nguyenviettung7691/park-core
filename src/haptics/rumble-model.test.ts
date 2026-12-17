@@ -95,11 +95,93 @@ describe('rumble model', () => {
 
   it('taps lightly for operations and ignores relay ticks', () => {
     const one = (event: DrivingEvent) => rumbleFrame(createRumbleState(), { snapshot: quiet, events: [event] }, 0, on);
-    expect(played(one({ kind: 'gear' }))).toEqual({ strong: 0, weak: expect.closeTo(0.175), durationMs: 50 });
+    expect(played(one({ kind: 'gear' })))
+      .toEqual({ strong: expect.closeTo(0.21), weak: expect.closeTo(0.35), durationMs: 90 });
     expect(played(one({ kind: 'parking-brake', on: true })))
-      .toEqual({ strong: expect.closeTo(0.14), weak: expect.closeTo(0.14), durationMs: 70 });
+      .toEqual({ strong: expect.closeTo(0.42), weak: expect.closeTo(0.35), durationMs: 140 });
     expect(played(one({ kind: 'stalk' }))).toEqual({ strong: 0, weak: expect.closeTo(0.105), durationMs: 35 });
     expect(one({ kind: 'tick', on: true })).toBeNull();
+  });
+
+  describe('switch feel (#101)', () => {
+    const at = (state: ReturnType<typeof createRumbleState>, ms: number, events: DrivingEvent[] = []) =>
+      rumbleFrame(state, { snapshot: quiet, events }, ms, on);
+
+    it('wipers swish twice', () => {
+      const state = createRumbleState();
+      expect(played(at(state, 0, [{ kind: 'wipers', on: true }])))
+        .toEqual({ strong: 0, weak: expect.closeTo(0.315), durationMs: 70 });
+      expect(at(state, 100)).toBeNull();
+      expect(played(at(state, 160))).toEqual({ strong: 0, weak: expect.closeTo(0.315), durationMs: 70 });
+      expect(at(state, 240)).toEqual({ type: 'reset' });
+    });
+
+    it('headlights ask for a trigger pulse and carry a dual-rumble fallback', () => {
+      expect(played(at(createRumbleState(), 0, [{ kind: 'headlights', on: true }])))
+        .toEqual({ strong: expect.closeTo(0.14), weak: expect.closeTo(0.245), durationMs: 90, trigger: expect.closeTo(0.35) });
+    });
+
+    it('seatbelt clicks twice, hazard once', () => {
+      const state = createRumbleState();
+      expect(played(at(state, 0, [{ kind: 'seatbelt', on: true }])))
+        .toEqual({ strong: expect.closeTo(0.175), weak: expect.closeTo(0.21), durationMs: 25 });
+      expect(at(state, 40)).toBeNull();
+      expect(played(at(state, 85)).durationMs).toBe(25);
+      expect(played(at(createRumbleState(), 0, [{ kind: 'hazard', on: true }])))
+        .toEqual({ strong: expect.closeTo(0.105), weak: expect.closeTo(0.14), durationMs: 25 });
+    });
+
+    it('ignition on cranks five times, kicks, then settles into a fading idle', () => {
+      const state = createRumbleState();
+      const timeline: (ReturnType<typeof at>)[] = [];
+      let t = 0;
+      timeline.push(at(state, t, [{ kind: 'ignition', on: true }]));
+      const plays: { t: number; e: ReturnType<typeof played> }[] = [{ t: 0, e: played(timeline[0]!) }];
+      for (t = 10; t <= 1500; t += 10) {
+        const a = at(state, t);
+        if (a?.type === 'play') plays.push({ t, e: a.effect });
+      }
+      expect(plays.map((p) => p.t)).toEqual([0, 140, 280, 420, 560, 700, 820, 920, 1020, 1120, 1220, 1320]);
+      for (const p of plays.slice(0, 5)) {
+        expect(p.e).toEqual({ strong: expect.closeTo(0.245), weak: expect.closeTo(0.35), durationMs: 80 });
+      }
+      expect(plays[5]!.e).toEqual({ strong: expect.closeTo(0.63), weak: expect.closeTo(0.42), durationMs: 120 });
+      const idle = plays.slice(6).map((p) => p.e.weak);
+      expect(idle).toHaveLength(6);
+      for (let i = 1; i < idle.length; i += 1) expect(idle[i]!).toBeLessThan(idle[i - 1]!);
+      expect(plays.slice(6).every((p) => p.e.strong === 0 && p.e.durationMs === 100)).toBe(true);
+    });
+
+    it('ignition off thuds once and cancels the pending start sequence', () => {
+      const state = createRumbleState();
+      at(state, 0, [{ kind: 'ignition', on: true }]);
+      expect(played(at(state, 150, [{ kind: 'ignition', on: false }])))
+        .toEqual({ strong: expect.closeTo(0.35), weak: expect.closeTo(0.21), durationMs: 100 });
+      for (let t = 160; t <= 1500; t += 10) {
+        const a = at(state, t);
+        expect(a === null || a.type === 'reset').toBe(true);
+      }
+    });
+
+    it('a weaker piece does not cut a stronger one that is still running', () => {
+      const state = createRumbleState();
+      played(at(state, 0, [impact(1)]));
+      expect(at(state, 20, [{ kind: 'hazard', on: true }])).toBeNull();
+    });
+
+    it('reset and stop drop pending pieces', () => {
+      const state = createRumbleState();
+      at(state, 0, [{ kind: 'wipers', on: true }]);
+      expect(rumbleFrame(state, { snapshot: quiet, events: [] }, 50, { enabled: false, intensity: 0.7 }))
+        .toEqual({ type: 'reset' });
+      expect(at(state, 200)).toBeNull();
+      const stopped = createRumbleState();
+      at(stopped, 0, [{ kind: 'seatbelt', on: true }]);
+      rumbleStop(stopped, 10);
+      // The first click rings out; the second never plays, and only a reset is owed.
+      expect(at(stopped, 100)).toEqual({ type: 'reset' });
+      expect(at(stopped, 200)).toBeNull();
+    });
   });
 
   it('picks the strongest of many queued events', () => {

@@ -2254,7 +2254,7 @@ describe('controller rumble in the preview', () => {
     f.frame(20);
     tapParkingBrake(f, pad, 40);
     expect(play).toHaveBeenCalledWith('dual-rumble', {
-      startDelay: 0, duration: 70, strongMagnitude: expect.closeTo(0.14), weakMagnitude: expect.closeTo(0.14),
+      startDelay: 0, duration: 140, strongMagnitude: expect.closeTo(0.42), weakMagnitude: expect.closeTo(0.35),
     });
     p.dispose();
   });
