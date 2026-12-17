@@ -12,19 +12,22 @@ const none: WheelEdgeContact = { colliderId: null, kind: null, state: 'none' };
 const on: RumbleSettings = { enabled: true, intensity: 0.7 };
 
 function snapshot(
-  options: { speed?: number; wheel0?: TyreEdgeState; kind?: 'curb' | 'wheel-stop'; wheel1?: TyreEdgeState } = {},
+  options: {
+    speed?: number; wheel0?: TyreEdgeState; kind?: 'curb' | 'wheel-stop'; wheel1?: TyreEdgeState;
+    timeS?: number; steer?: number; brake?: number; throttle?: number; ignition?: boolean;
+  } = {},
 ): PhysicsSnapshot {
   const speed = options.speed ?? 1;
   const kind = options.kind ?? 'curb';
   const edge = (state: TyreEdgeState | undefined): WheelEdgeContact =>
     !state || state === 'none' ? none : { colliderId: kind, kind, state };
   const telemetry: VehicleTelemetry = {
-    simulationTimeS: 0, vehicleId: 'sedan', pose, headingRad: 0,
+    simulationTimeS: options.timeS ?? 0, vehicleId: 'sedan', pose, headingRad: 0,
     signedSpeedMps: speed, totalSpeedMps: Math.abs(speed), angularSpeedRadps: 0,
-    steeringWheelRad: 0, frontWheelAnglesRad: [0, 0], gear: 'D', parkingBrake: false,
+    steeringWheelRad: options.steer ?? 0, frontWheelAnglesRad: [0, 0], gear: 'D', parkingBrake: false,
     headlights: false,
-    wipers: false, ignition: true, seatbelt: false, hazard: false,
-    indicator: 'off', brake: 0,
+    wipers: false, ignition: options.ignition ?? true, seatbelt: false, hazard: false,
+    indicator: 'off', brake: options.brake ?? 0, throttle: options.throttle ?? 0,
   };
   return { telemetry, wheelPoses: [pose, pose, pose, pose], wheelEdges: [edge(options.wheel0), edge(options.wheel1), none, none] };
 }
@@ -101,6 +104,59 @@ describe('rumble model', () => {
       .toEqual({ strong: expect.closeTo(0.42), weak: expect.closeTo(0.35), durationMs: 140 });
     expect(played(one({ kind: 'stalk' }))).toEqual({ strong: 0, weak: expect.closeTo(0.105), durationMs: 35 });
     expect(one({ kind: 'tick', on: true })).toBeNull();
+  });
+
+  describe('continuous layers (#101)', () => {
+    const frame = (options: Parameters<typeof snapshot>[0]) => ({ snapshot: snapshot(options), events: [] });
+
+    it('steering rumbles by how fast the wheel turns, only while moving', () => {
+      const state = createRumbleState();
+      expect(rumbleFrame(state, frame({ timeS: 0, steer: 0 }), 0, on)).toBeNull();
+      const turning = played(rumbleFrame(state, frame({ timeS: 0.1, steer: 0.3 }), 100, on));
+      expect(turning.strong).toBe(0);
+      expect(turning.weak).toBeCloseTo((0.05 + 0.07) * 0.7);
+      // Wheel held still: the layer goes quiet.
+      expect(rumbleFrame(state, frame({ timeS: 0.2, steer: 0.3 }), 200, on)).toEqual({ type: 'reset' });
+      // Turning a stopped car does nothing.
+      const stopped = createRumbleState();
+      rumbleFrame(stopped, frame({ timeS: 0, steer: 0, speed: 0 }), 0, on);
+      expect(rumbleFrame(stopped, frame({ timeS: 0.1, steer: 0.5, speed: 0 }), 100, on)).toBeNull();
+    });
+
+    it('brake rumbles lightly with pressure while moving', () => {
+      const light = played(rumbleFrame(createRumbleState(), frame({ brake: 0.5 }), 0, on));
+      expect(light.weak).toBeCloseTo((0.04 + 0.03) * 0.7);
+      const hard = played(rumbleFrame(createRumbleState(), frame({ brake: 1 }), 0, on));
+      expect(hard.weak).toBeCloseTo(0.1 * 0.7);
+      expect(rumbleFrame(createRumbleState(), frame({ brake: 1, speed: 0 }), 0, on)).toBeNull();
+    });
+
+    it('gas stays within 0.05-0.15 and wobbles with time', () => {
+      const weaks = new Set<number>();
+      for (let ms = 0; ms < 1000; ms += 90) {
+        const effect = played(rumbleFrame(createRumbleState(), frame({ throttle: 1, speed: 3 }), ms, on));
+        expect(effect.weak).toBeGreaterThanOrEqual(0.05 * 0.7 - 1e-9);
+        expect(effect.weak).toBeLessThanOrEqual(0.15 * 0.7 + 1e-9);
+        weaks.add(Math.round(effect.weak * 1e6));
+      }
+      expect(weaks.size).toBeGreaterThan(2);
+      expect(rumbleFrame(createRumbleState(), frame({ throttle: 0 }), 0, on)).toBeNull();
+    });
+
+    it('engine off silences every layer', () => {
+      const state = createRumbleState();
+      rumbleFrame(state, frame({ timeS: 0, ignition: false }), 0, on);
+      expect(rumbleFrame(state,
+        frame({ timeS: 0.1, steer: 0.5, brake: 1, throttle: 1, ignition: false }), 100, on)).toBeNull();
+    });
+
+    it('adds to the curb scrub and refreshes at most every 80 ms', () => {
+      const state = createRumbleState();
+      const withGas = played(rumbleFrame(state, frame({ wheel0: 'touching', throttle: 1 }), 0, on));
+      const scrubOnly = played(rumbleFrame(createRumbleState(), frame({ wheel0: 'touching' }), 0, on));
+      expect(withGas.weak).toBeGreaterThan(scrubOnly.weak);
+      expect(rumbleFrame(state, frame({ wheel0: 'touching', throttle: 1 }), 50, on)).toBeNull();
+    });
   });
 
   describe('switch feel (#101)', () => {

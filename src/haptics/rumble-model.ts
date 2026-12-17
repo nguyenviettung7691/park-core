@@ -39,6 +39,9 @@ interface PendingPiece { readonly atMs: number; readonly piece: Candidate }
 export interface RumbleState {
   /** Pieces of one-shots that have not played yet, such as the second wiper swish. */
   pending: PendingPiece[];
+  /** Steering-wheel angle and simulation time of the previous frame, for the turning rate. */
+  prevSteeringRad: number | null;
+  prevSteeringS: number;
   /** Wall-clock end of the running one-shot, or -Infinity. */
   oneShotEndMs: number;
   oneShotRank: number;
@@ -52,7 +55,7 @@ export interface RumbleState {
 
 export function createRumbleState(): RumbleState {
   return {
-    pending: [], oneShotEndMs: -Infinity, oneShotRank: 0, lastScrubMs: -Infinity, active: false,
+    pending: [], prevSteeringRad: null, prevSteeringS: 0, oneShotEndMs: -Infinity, oneShotRank: 0, lastScrubMs: -Infinity, active: false,
     oneShotInLastFrame: false,
   };
 }
@@ -127,6 +130,35 @@ function scrubLevel(frame: DrivingFrame): number {
   return Math.min(0.35, 0.15 + 0.1 * Math.min(speed, 1.5) + 0.03 * (touching - 1));
 }
 
+/**
+ * Weak-motor level of everything that rumbles continuously: the curb scrub plus, with the engine
+ * on, steering (by wheel rate), brake (by pressure) and gas (by throttle, wobbling with time).
+ */
+function continuousLevel(frame: DrivingFrame, state: RumbleState, nowMs: number): number {
+  const t = frame.snapshot.telemetry;
+  let rate = 0;
+  if (state.prevSteeringRad !== null) {
+    const dt = t.simulationTimeS - state.prevSteeringS;
+    if (dt > 0) rate = Math.abs(t.steeringWheelRad - state.prevSteeringRad) / dt;
+  }
+  state.prevSteeringRad = t.steeringWheelRad;
+  state.prevSteeringS = t.simulationTimeS;
+  let level = scrubLevel(frame);
+  if (!t.ignition) return clamp01(level);
+  const speed = Math.abs(t.signedSpeedMps);
+  if (speed > 0.05 && rate > 0.05) level += 0.05 + 0.07 * Math.min(1, rate);
+  if (speed > 0.2 && t.brake > 0.05) level += 0.04 + 0.06 * clamp01(t.brake);
+  const throttle = clamp01(t.throttle ?? 0);
+  if (throttle > 0.02) {
+    // Engine-like flutter: the pulse rate climbs with speed. The refresh pieces are coarse, so
+    // this reads as an irregular idle-to-revving shudder rather than a clean tone.
+    const hz = 8 + 14 * Math.min(1, speed / 10);
+    const wobble = (1 + Math.sin(2 * Math.PI * hz * nowMs / 1000)) / 2;
+    level += 0.05 + 0.1 * throttle * wobble;
+  }
+  return clamp01(level);
+}
+
 function effectOf(
   strong: number, weak: number, durationMs: number, intensity: number, trigger?: number,
 ): RumbleEffect {
@@ -167,7 +199,7 @@ export function rumbleFrame(
   }
   state.pending = later;
   const oneShotRunning = nowMs < state.oneShotEndMs;
-  const scrub = scrubLevel(frame);
+  const scrub = continuousLevel(frame, state, nowMs);
   if (best && (!oneShotRunning || rankOf(best) >= state.oneShotRank)) {
     // The one-shot replaces the running effect, so carry the curb rub on its weak motor and keep
     // it at least one scrub piece long; otherwise a light tap would make the rub drop out.
