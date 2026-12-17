@@ -102,6 +102,15 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
     <g data-part="wipers" transform="translate(${stickX} 112)">
       <circle class="ci-ring" r="30"/>
     </g>
+    <g data-part="seatbelt" transform="translate(190 124)">
+      <circle class="ci-ring" cx="-9" cy="0" r="9"/>
+    </g>
+    <g data-part="hazard" transform="translate(190 124)">
+      <circle class="ci-ring" cx="0" cy="-9" r="9"/>
+    </g>
+    <g data-part="ignition" transform="translate(190 124)">
+      <circle class="ci-ring" cx="9" cy="0" r="9"/>
+    </g>
     <g data-part="recenter" transform="translate(226 133)">
       <circle class="ci-ring" r="18"/>
     </g>
@@ -185,6 +194,15 @@ function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
       <rect class="ci-part" width="26" height="18" rx="4"/>
     </g>
     <g data-part="wipers" transform="translate(306 24)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="seatbelt" transform="translate(100 18)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="hazard" transform="translate(134 18)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="ignition" transform="translate(168 18)">
       <rect class="ci-part" width="26" height="18" rx="4"/>
     </g>
     <g data-part="brake" transform="translate(226 134) rotate(-8 18 25)">
