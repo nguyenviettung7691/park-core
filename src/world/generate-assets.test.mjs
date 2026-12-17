@@ -397,14 +397,14 @@ describe('phase 5 original GLB generator', () => {
 
   const secondaryNodes = ['SeatbeltLamp', 'HazardLamp'];
 
-  it.each(['sedan', 'cuv'])('authors the SeatbeltLamp and HazardLamp cluster lamps for %s on request', (id) => {
-    // A candidate awaiting developer approval (issue #96): default generation leaves them out, so it
-    // still reproduces the public GLBs; promotion flips the default.
-    expect(SECONDARY_DEFAULT).toBe(false);
-    expect(buildGlb(id, { secondary: false })).toEqual(buildGlb(id));
-    const plainNames = readGlbBytes(buildGlb(id)).nodes.map((node) => node.name);
+  it.each(['sedan', 'cuv'])('authors the SeatbeltLamp and HazardLamp cluster lamps for %s by default', (id) => {
+    // The lamps were approved and promoted (issue #96), so default generation authors them;
+    // { secondary: false } remains as a programmatic opt-out.
+    expect(SECONDARY_DEFAULT).toBe(true);
+    expect(buildGlb(id, { secondary: true })).toEqual(buildGlb(id));
+    const plainNames = readGlbBytes(buildGlb(id, { secondary: false })).nodes.map((node) => node.name);
     for (const name of secondaryNodes) expect(plainNames).not.toContain(name);
-    const glb = readGlbBytes(buildGlb(id, { secondary: true }));
+    const glb = readGlbBytes(buildGlb(id));
     const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
     const bounds = (name) => glb.accessors[glb.meshes[node(name).mesh].primitives[0].attributes.POSITION];
     const cockpit = node('Cockpit');
@@ -434,29 +434,19 @@ describe('phase 5 original GLB generator', () => {
       const apart = [0, 1].some((axis) => a.min[axis] > b.max[axis] + 0.003 || b.min[axis] > a.max[axis] + 0.003);
       expect(apart, `${name} vs ${other}`).toBe(true);
     }
-    // Everything else matches the opt-out: the option only adds the two nodes.
+    // Everything else matches the opt-out: the lamps only add the two nodes.
     expect(glb.nodes.map((candidate) => candidate.name).filter((name) => !secondaryNodes.includes(name)))
       .toEqual(plainNames);
     expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
   });
 
-  it('writes and checks a secondary-lamps candidate with --secondary', () => {
+  it('no longer accepts the retired --secondary candidate flag', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-secondary-'));
     temporaryRoots.push(root);
     const result = spawnSync(process.execPath, [generator, '--secondary', '--vehicle', 'sedan', '--out', root],
       { encoding: 'utf8' });
-    expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(assetPath(root, 'sedan'))).toEqual(Buffer.from(buildGlb('sedan', { secondary: true })));
-    expect(checkAssets(root, ['sedan'], { secondary: true })[0].id).toBe('sedan');
-    expect(() => checkAssets(root, ['sedan'])).toThrow('stale or foreign');
-  });
-
-  it('refuses --secondary without a vehicle or into the repository', () => {
-    const noVehicle = spawnSync(process.execPath, [generator, '--secondary', '--out',
-      mkdtempSync(join(tmpdir(), 'park-core-secondary-'))], { encoding: 'utf8' });
-    expect(noVehicle.status).not.toBe(0);
-    const inRepo = spawnSync(process.execPath, [generator, '--secondary', '--vehicle', 'sedan'], { encoding: 'utf8' });
-    expect(inRepo.status).not.toBe(0);
+    expect(result.status).not.toBe(0);
+    expect(existsSync(assetPath(root, 'sedan'))).toBe(false);
   });
 
   it('no longer accepts the retired --telltales candidate flag', () => {

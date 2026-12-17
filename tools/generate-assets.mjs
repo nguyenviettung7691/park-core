@@ -59,12 +59,12 @@ export const TELLTALES_DEFAULT = true;
 
 /**
  * Seatbelt and hazard cluster lamps (issue #96: `SeatbeltLamp` and `HazardLamp` on the cluster face,
- * with dim prints in `Dashboard`, on both vehicles) are a candidate awaiting developer visual
- * approval, so default generation leaves them out and reproduces the public GLBs. Candidates are
- * generated with `--secondary` (or `{ secondary: true }`); promotion after approval flips this
- * default to true, retires the flag and regenerates public/ (see docs/asset-pipeline.md).
+ * with dim prints in `Dashboard`, on both vehicles) were approved by the developer (2026-12-17) and
+ * are authored by default, so default generation reproduces the promoted public vehicle GLBs; the
+ * former opt-in `--secondary` flag is retired. `buildGlb(id, { secondary: false })` remains as a
+ * programmatic opt-out.
  */
-export const SECONDARY_DEFAULT = false;
+export const SECONDARY_DEFAULT = true;
 
 function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary }) {
   const profile = profiles[id];
@@ -234,7 +234,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
  *   lamps: author the exterior lit-lamp nodes; driverSeat: author the movable DriverSeat node;
  *   shifter: author the gated-shifter cockpit parts (vehicles only); telltales: author the
  *   `HeadlightLamp`/`WiperLamp` cluster telltales (vehicles only); secondary: author the
- *   `SeatbeltLamp`/`HazardLamp` cluster lamps (vehicles only, candidate); pedestrians: add the hidden
+ *   `SeatbeltLamp`/`HazardLamp` cluster lamps (vehicles only); pedestrians: add the hidden
  *   `PedestrianTemplate` (environments only)
  * @returns {Uint8Array}
  */
@@ -272,8 +272,7 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' },
-      secondary: { type: 'boolean' } },
+    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -288,10 +287,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (values.vehicle && values.environment) throw new Error('Use --vehicle or --environment, not both');
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
   const selected = values.vehicle ?? values.environment;
-  if (values.secondary && !values.vehicle) throw new Error('--secondary needs --vehicle and --out (a candidate)');
-  if (values.secondary && resolve(outputRoot) === projectRoot) {
-    throw new Error('--secondary writes a candidate: use --out <directory> outside the repository');
-  }
-  writeAssets(outputRoot, selected ? [selected] : allAssetIds,
-    values.secondary === undefined ? {} : { secondary: values.secondary });
+  writeAssets(outputRoot, selected ? [selected] : allAssetIds);
 }

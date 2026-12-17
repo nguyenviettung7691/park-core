@@ -102,9 +102,7 @@ function assertReviewOutput(output) {
   }
 }
 
-/** `secondary` reviews a candidate generated with `--secondary` (see SECONDARY_DEFAULT). */
-export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, secondary }) {
-  const buildOptions = secondary === undefined ? {} : { secondary };
+export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }) {
   const output = resolve(out);
   assertReviewOutput(output);
   if (existsSync(output) && readdirSync(output).length > 0) {
@@ -118,13 +116,13 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, 
     'src/vehicle/shifter.ts',
     'src/vehicle/geometry.ts', 'src/vehicle/rig.ts', 'src/contracts.ts', 'tests/browser/fixtures/phase-8.ts',
     'tests/browser/asset-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
-  const report = { version: 1, vehicle, secondary: secondary ?? null, automated: 'running', visualApproval: 'pending',
+  const report = { version: 1, vehicle, automated: 'running', visualApproval: 'pending',
     performance: 'unverified', opticalCalibration: 'unverified',
     sourceHashes: Object.fromEntries(sourceFiles.map((path) =>
       [path, sha256(readFileSync(join(projectRoot, ...path.split('/'))))])),
     assets: [], error: null };
   try {
-    report.assets = checkAssets(resolve(candidate), [vehicle], buildOptions);
+    report.assets = checkAssets(resolve(candidate), [vehicle]);
     // An unapproved feature must stay an opt-in generator option, so the checked-in sync test
     // (public GLBs vs default generation) holds before and after promotion.
     run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
@@ -141,7 +139,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, 
         throw new Error(`Source changed during review: ${path}; rerun before approval`);
       }
     }
-    if (checkAssets(resolve(candidate), [vehicle], buildOptions)[0].sha256 !== report.assets[0].sha256) {
+    if (checkAssets(resolve(candidate), [vehicle])[0].sha256 !== report.assets[0].sha256) {
       throw new Error('Candidate changed during review; rerun before approval');
     }
     report.automated = 'passed';
@@ -271,10 +269,10 @@ export function reviewEnvironment({ environment, candidate, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({ allowPositionals: true,
     options: { vehicle: { type: 'string' }, environment: { type: 'string' }, candidate: { type: 'string' },
-      out: { type: 'string' }, baseline: { type: 'string' }, secondary: { type: 'boolean' } } });
+      out: { type: 'string' }, baseline: { type: 'string' } } });
   const [command] = positionals;
   if (positionals.length !== 1 || !['check', 'review'].includes(command)) {
-    throw new Error('Usage: asset-workflow.mjs check|review [--vehicle sedan|cuv | --environment id] [--candidate root] [--out directory] [--secondary]');
+    throw new Error('Usage: asset-workflow.mjs check|review [--vehicle sedan|cuv | --environment id] [--candidate root] [--out directory]');
   }
   if (values.vehicle && !['sedan', 'cuv'].includes(values.vehicle)) {
     throw new RangeError('--vehicle must be sedan or cuv');
@@ -287,18 +285,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (CANDIDATE_ENVIRONMENT_IDS.includes(values.environment) && !values.candidate) {
     throw new Error(`${values.environment} is a candidate environment: pass --candidate <root>`);
   }
-  const { secondary } = values;
-  if (secondary !== undefined && !values.vehicle) throw new Error('--secondary needs --vehicle');
   if (command === 'check') {
     const selected = values.vehicle ?? values.environment;
     console.log(JSON.stringify(checkAssets(resolve(values.candidate ?? projectRoot),
-      selected ? [selected] : ids, secondary === undefined ? {} : { secondary }), null, 2));
+      selected ? [selected] : ids), null, 2));
   } else if (values.environment) {
     if (!values.out) throw new Error('review requires --out');
     reviewEnvironment({ environment: values.environment, candidate: values.candidate, out: values.out });
   } else {
     if (!values.vehicle || !values.out) throw new Error('review requires --vehicle and --out');
     reviewAssets({ vehicle: values.vehicle, candidate: values.candidate, out: values.out,
-      baseline: values.baseline, secondary });
+      baseline: values.baseline });
   }
 }
