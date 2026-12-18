@@ -59,11 +59,11 @@ describe('driving sounds', () => {
     const sources = context.sources.length;
     const sounds = createDrivingSounds(context as unknown as AudioContext,
       context.destination as unknown as AudioNode);
-    // Two engine oscillators plus sub and pulse; the whirr and scrub are noise sources.
-    expect(context.oscillators.length - oscillators).toBe(4);
-    // Whirr, scrub and intake loop on noise.
-    expect(context.sources.length - sources).toBe(3);
-    expect(context.sources.filter((source) => source.loop)).toHaveLength(3);
+    // Two engine oscillators plus sub and pulse, and 3 car voices (2 each); the whirr and scrub are noise sources.
+    expect(context.oscillators.length - oscillators).toBe(10);
+    // Whirr, scrub and intake, and 3 car-voice wheel rolls, loop on noise.
+    expect(context.sources.length - sources).toBe(6);
+    expect(context.sources.filter((source) => source.loop)).toHaveLength(6);
     const built = context.oscillators.length;
     const builtSources = context.sources.length;
     const builtGains = context.gains.length;
@@ -409,5 +409,85 @@ describe('ignition sounds', () => {
     }
     expect(engineGain.gain.value).toBeGreaterThan(0.001);
     sounds.dispose();
+  });
+
+  describe('actors', () => {
+    const nearCar = (x: number, z: number) => ({
+      id: 'a', kind: 'car' as const, visible: true, positionM: [x, 0, z] as [number, number, number],
+      yawRad: 0, braking: false, strideM: 0, steerRad: 0, indicator: 'off' as const,
+    });
+    const gainActivity = (context: RecordingContext) =>
+      context.gains.filter((g) => context.panners.some((p) => g.connect.mock.calls.some((c) => c[0] === p)))
+        .reduce((n, g) => n + g.gain.setTargetAtTime.mock.calls
+        .filter((c) => (c[0] as number) > 0).length, 0);
+
+    it('voices a nearby car from frame.actors through update', () => {
+      const { context, sounds } = setup();
+      sounds.update({ snapshot: snapshot(0), events: [], actors: [nearCar(0, 5)] });
+      sounds.update({ snapshot: snapshot(0.1), events: [], actors: [nearCar(0, 6)] });
+      expect(context.panners.length).toBeGreaterThan(0);
+      expect(gainActivity(context)).toBeGreaterThan(0);
+      sounds.dispose();
+    });
+
+    it('takes the listener from telemetry pose and heading', () => {
+      const run = (x: number, heading: number) => {
+        const { context, sounds } = setup();
+        sounds.update({
+          snapshot: snapshot(0, {
+            pose: { positionM: [x, 0, 0], rotation: [0, 0, 0, 1] }, headingRad: heading,
+          }),
+          events: [], actors: [nearCar(10, 0)],
+        });
+        const targetOf = (p: { setTargetAtTime: { mock: { calls: unknown[][] } } }) =>
+          (p.setTargetAtTime.mock.calls.at(-1)?.[0] as number | undefined) ?? 0;
+        const panner = context.panners.find((p) => context.gains.some((g) =>
+          g.connect.mock.calls.some((c) => c[0] === p) && g.gain.setTargetAtTime.mock.calls.length > 0));
+        const voiceGains = context.gains.filter((g) =>
+          g.connect.mock.calls.some((c) => c[0] === panner));
+        const out = {
+          pan: panner ? panner.pan.value : 0,
+          gain: Math.max(0, ...voiceGains.map((g) => targetOf(g.gain))),
+        };
+        sounds.dispose();
+        return out;
+      };
+      const near = run(5, 0);      // car 5 m ahead on the right
+      const tenMetres = run(0, 0); // 10 m away: quieter than at 5 m
+      const far = run(200, 0);     // out of the 25 m range
+      const turned = run(5, Math.PI / 2); // forward is (-sin h, -cos h) = (-1, 0): the car at +x is directly behind, so pan is ~0
+      expect(near.pan).toBeGreaterThan(0.9);
+      expect(near.gain).toBeGreaterThan(0);
+      expect(near.gain).toBeGreaterThan(tenMetres.gain);
+      expect(far.gain).toBe(0);
+      expect(far.pan).toBe(0);
+      expect(Math.abs(turned.pan)).toBeLessThan(0.1);
+    });
+
+    it('behaves as before without actors', () => {
+      const { context, sounds } = setup();
+      const built = context.gains.length;
+      sounds.update({ snapshot: snapshot(0), events: [] });
+      expect(context.gains.length).toBe(built);
+      sounds.dispose();
+    });
+
+    it('silenceContinuous silences the car voices', () => {
+      const { context, sounds } = setup();
+      sounds.update({ snapshot: snapshot(0), events: [], actors: [nearCar(0, 5)] });
+      sounds.silenceContinuous();
+      const last = context.gains.filter((g) => g.gain.setTargetAtTime.mock.calls.length > 0)
+        .filter((g) => context.panners.some((p) => g.connect.mock.calls.some((c) => c[0] === p)));
+      expect(last.length).toBeGreaterThan(0);
+      for (const g of last) expect(g.gain.setTargetAtTime.mock.calls.at(-1)![0]).toBe(0);
+      sounds.dispose();
+    });
+
+    it('dispose disposes the car voices', () => {
+      const { context, sounds } = setup();
+      sounds.update({ snapshot: snapshot(0), events: [], actors: [nearCar(0, 5)] });
+      sounds.dispose();
+      for (const p of context.panners) expect(p.disconnect).toHaveBeenCalled();
+    });
   });
 });

@@ -9,6 +9,8 @@ import {
   DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, ENGINE_BRANCH_GAIN, ENGINE_SUB_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
 } from './mix';
+import type { ActorPose } from '../world/actors';
+import { createActorSounds } from './actors';
 import { createVoiceKit } from './voices/core';
 import { playHazardTick } from './voices/hazard';
 import { playIgnitionStart, playIgnitionStop } from './voices/ignition';
@@ -31,6 +33,8 @@ export interface DrivingFrame {
   readonly snapshot: PhysicsSnapshot;
   /** One-shots collected since the previous frame, each played once. */
   readonly events: readonly DrivingEvent[];
+  /** Actor poses for pedestrian and NPC car sounds; absent means none. */
+  readonly actors?: readonly ActorPose[];
 }
 
 export interface DrivingSounds {
@@ -129,6 +133,9 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   scrubGain.connect(bus);
 
   const whirr = createSteeringWhirr(kit);
+  const actorSounds = createActorSounds(kit);
+  const noActors: readonly ActorPose[] = [];
+  const listener = { positionM: [0, 0, 0] as [number, number, number], headingRad: 0 };
 
   engineLow.start();
   engineHigh.start();
@@ -206,16 +213,18 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         applyBus(DUCK_RELEASE_S / 3);
       }
     },
-    update({ snapshot, events }) {
+    update({ snapshot, events, actors }) {
       if (disposed) return;
       const telemetry = snapshot.telemetry;
       const timeS = telemetry.simulationTimeS;
       const speedMps = Math.abs(telemetry.signedSpeedMps);
       const throttle = telemetry.throttle ?? 0;
+      let actorDtS = 0;
       // Bad telemetry must never end the drive through audio: keep the last continuous targets.
       if (Number.isFinite(timeS) && Number.isFinite(speedMps) && Number.isFinite(throttle)) {
         const dtS = lastTimeS === null ? 0 : Math.min(MAX_STEP_S, Math.max(0, timeS - lastTimeS));
         lastTimeS = timeS;
+        actorDtS = dtS;
         engineInput.throttle = throttle;
         engineInput.speedMps = speedMps;
         engineInput.gear = telemetry.gear;
@@ -238,6 +247,8 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
           scrubLevel(snapshot.wheelEdges, speedMps) * SCRUB_PEAK_GAIN, t, PARAM_TIME_CONSTANT_S,
         );
       }
+      listener.positionM = telemetry.pose.positionM as [number, number, number];
+      listener.headingRad = telemetry.headingRad;
       // Same-kind one-shots in one frame (e.g. both rear wheels meeting a wheel stop) would
       // add in phase; play one per kind at the strongest strength instead.
       let thump = 0;
@@ -285,6 +296,8 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         lastBrake = brake;
         lastBrakeTimeS = timeS;
       }
+      // After the learner's own one-shots, so footsteps never take their shared slots.
+      actorSounds.update(listener, actors ?? noActors, actorDtS);
     },
     silenceContinuous() {
       const t = now();
@@ -303,6 +316,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       lastBrake = null;
       lastSteer = null;
       whirr.silence();
+      actorSounds.silence();
       wiperSweepDue(wiperClock, 0, false);
     },
     tailS() {
@@ -314,6 +328,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       crank?.stop();
       crank = null;
       whirr.dispose();
+      actorSounds.dispose();
       for (const node of [engineLow, engineHigh, engineSub, pulse, scrubSource, intakeSource]) {
         node.stop();
         node.disconnect();

@@ -8,7 +8,9 @@ import {
   drivingBusGain, DUCK_FACTOR, ENGINE_BRANCH_GAIN, ENGINE_PEAK_GAIN, ENGINE_SUB_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN, THUMP_PEAK_GAIN,
   TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN, INTAKE_PEAK_GAIN, VOICE_PEAKS,
   IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
+  NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN,
 } from './mix';
+import { MAX_CAR_VOICES } from './actor-model';
 
 const DT = 1 / 120;
 
@@ -205,6 +207,12 @@ describe('driving mix', () => {
     expect(VOICE_PEAKS).toContain(INTAKE_PEAK_GAIN);
     expect(VOICE_PEAKS).toContain(IGNITION_CRANK_PEAK_GAIN);
     expect(VOICE_PEAKS).toContain(IGNITION_STOP_PEAK_GAIN);
+    for (const peak of [NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN]) {
+      expect(VOICE_PEAKS).toContain(peak);
+    }
+    // Worst case: every car voice at full gain. The sum with the learner's engine is not asserted.
+    expect(MAX_CAR_VOICES * (NPC_ENGINE_PEAK_GAIN + NPC_WHEEL_PEAK_GAIN) * DUCK_FACTOR)
+      .toBeLessThanOrEqual(TONE_GAIN * 0.5);
     // Worst case: both engine oscillators plus the sub in phase, with scrub and intake. It
     // excludes the steering whirr and wipers (they act at low engine load) and the stop
     // shudder (the engine is already silent in the usual held stop). Full throttle with curb

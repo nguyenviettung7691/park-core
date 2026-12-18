@@ -16,6 +16,7 @@ class FakeNode {
 }
 
 class FakeGain extends FakeNode { readonly gain = new FakeParam(); }
+export class FakePanner extends FakeNode { readonly pan = new FakeParam(); }
 class FakeFilter extends FakeNode {
   type = 'lowpass';
   readonly frequency = new FakeParam();
@@ -48,10 +49,12 @@ export class RecordingContext {
   readonly filters: FakeFilter[] = [];
   readonly oscillators: FakeOscillator[] = [];
   readonly sources: FakeSource[] = [];
+  readonly panners: FakePanner[] = [];
   createGain() { const node = new FakeGain(); this.gains.push(node); return node; }
   createBiquadFilter() { const node = new FakeFilter(); this.filters.push(node); return node; }
   createOscillator() { const node = new FakeOscillator(); this.oscillators.push(node); return node; }
   createBufferSource() { const node = new FakeSource(); this.sources.push(node); return node; }
+  createStereoPanner() { const node = new FakePanner(); this.panners.push(node); return node; }
   createBuffer(_channels: number, length: number) {
     const data = new Float32Array(length);
     return { length, getChannelData: () => data };
@@ -74,5 +77,6 @@ export function drivingNodes(beep: { gainNode: unknown; oscillator: unknown }) {
     createBiquadFilter: () => driving.createBiquadFilter(),
     createBuffer: (channels: number, length: number) => driving.createBuffer(channels, length),
     createBufferSource: () => driving.createBufferSource(),
+    createStereoPanner: () => driving.createStereoPanner(),
   };
 }

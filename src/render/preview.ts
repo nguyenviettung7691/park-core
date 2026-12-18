@@ -517,12 +517,15 @@ export function createPreview(
     const drivingEventState = createDrivingEventState();
     /** One-shots collected by fixed steps since the last flush; reused every frame. */
     const drivingEvents: DrivingEvent[] = [];
-    const drivingFrame: { snapshot: PhysicsSnapshot; events: readonly DrivingEvent[] } = {
-      snapshot: current, events: drivingEvents,
+    const drivingFrame: {
+      snapshot: PhysicsSnapshot; events: readonly DrivingEvent[]; actors: readonly ActorPose[];
+    } = {
+      snapshot: current, events: drivingEvents, actors: currentPoses,
     };
     /** Hands the latest stepped state and queued one-shots to the soundscape and rumble once. */
     function flushDrivingFeedback() {
       drivingFrame.snapshot = current;
+      drivingFrame.actors = currentPoses;
       audio?.drive(drivingFrame);
       rumble.drive(drivingFrame);
       drivingEvents.length = 0;
