@@ -431,15 +431,36 @@ describe('ignition sounds', () => {
     });
 
     it('takes the listener from telemetry pose and heading', () => {
-      const { context, sounds } = setup();
-      const at = (x: number, heading: number) => snapshot(0, {
-        pose: { positionM: [x, 0, 0], rotation: [0, 0, 0, 1] }, headingRad: heading,
-      });
-      // Car at x = 10 is 5 m to the right of a listener at x = 5 heading 0 (right = +x).
-      sounds.update({ snapshot: at(5, 0), events: [], actors: [nearCar(10, 0)] });
-      const pans = context.panners.map((p) => p.pan.setTargetAtTime.mock.calls.at(-1)?.[0] as number | undefined);
-      expect(pans.some((p) => p !== undefined && p > 0.9)).toBe(true);
-      sounds.dispose();
+      const run = (x: number, heading: number) => {
+        const { context, sounds } = setup();
+        sounds.update({
+          snapshot: snapshot(0, {
+            pose: { positionM: [x, 0, 0], rotation: [0, 0, 0, 1] }, headingRad: heading,
+          }),
+          events: [], actors: [nearCar(10, 0)],
+        });
+        const targetOf = (p: { setTargetAtTime: { mock: { calls: unknown[][] } } }) =>
+          (p.setTargetAtTime.mock.calls.at(-1)?.[0] as number | undefined) ?? 0;
+        const panner = context.panners.find((p) => p.pan.setTargetAtTime.mock.calls.length > 0);
+        const voiceGains = context.gains.filter((g) =>
+          g.connect.mock.calls.some((c) => c[0] === panner));
+        const out = {
+          pan: panner ? targetOf(panner.pan) : 0,
+          gain: Math.max(0, ...voiceGains.map((g) => targetOf(g.gain))),
+        };
+        sounds.dispose();
+        return out;
+      };
+      const near = run(5, 0);      // car 5 m ahead on the right
+      const sameAtOrigin = run(0, 0); // 10 m away: quieter than at 5 m
+      const far = run(200, 0);     // out of the 25 m range
+      const turned = run(5, Math.PI / 2); // right vector is -z: the car is straight ahead
+      expect(near.pan).toBeGreaterThan(0.9);
+      expect(near.gain).toBeGreaterThan(0);
+      expect(near.gain).toBeGreaterThan(sameAtOrigin.gain);
+      expect(far.gain).toBe(0);
+      expect(far.pan).toBe(0);
+      expect(Math.abs(turned.pan)).toBeLessThan(0.1);
     });
 
     it('behaves as before without actors', () => {

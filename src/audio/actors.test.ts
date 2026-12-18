@@ -307,6 +307,15 @@ describe('createActorSounds footsteps', () => {
     expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
   });
 
+  it('dtS = 0 on the first frame records nothing: the next dtS > 0 frame only records, then steps', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [ped('p', 3, 0)], 0);
+    sounds.update(listener, [ped('p', 3, 0.8)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
+    sounds.update(listener, [ped('p', 3, 1.6)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES + 1);
+  });
+
   it('never plays a footstep for a car', () => {
     const { ctx, sounds } = setup();
     sounds.update(listener, [car('a', 0, 30, { strideM: 0 })], 0.1);

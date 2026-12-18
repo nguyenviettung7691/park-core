@@ -30,7 +30,7 @@
       "specs": ["phase-6.spec.ts", "phase-7.spec.ts"]
     },
     {
-      "paths": ["src/audio/**", "src/sensors/**"],
+      "paths": ["src/audio/**", "src/sensors/**", "src/test/fake-audio.ts"],
       "specs": ["driving.spec.ts", "secondary-features.spec.ts"]
     },
     {
