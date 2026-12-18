@@ -100,6 +100,7 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
   let hasPrev = new Uint8Array(0);
   const selected: ActorPose[] = [];
   const targets: NpcEngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0, wheelGain: 0 };
+  const previousScratch: [number, number, number] = [0, 0, 0];
   let disposed = false;
 
   function ensureCapacity(count: number) {
@@ -120,11 +121,11 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
 
   function drive(voice: CarVoice, listener: Listener, pose: ActorPose, poseIndex: number, dtS: number) {
     if (dtS > 0 && Number.isFinite(dtS)) {
+      previousScratch[0] = prev[poseIndex * 3]!;
+      previousScratch[1] = prev[poseIndex * 3 + 1]!;
+      previousScratch[2] = prev[poseIndex * 3 + 2]!;
       voice.speedMps = hasPrev[poseIndex]
-        ? actorSpeedMps(
-          [prev[poseIndex * 3]!, prev[poseIndex * 3 + 1]!, prev[poseIndex * 3 + 2]!],
-          pose.positionM, dtS,
-        )
+        ? actorSpeedMps(previousScratch, pose.positionM, dtS)
         : 0;
     }
     npcEngineTargets(voice.speedMps, pose.braking, targets);

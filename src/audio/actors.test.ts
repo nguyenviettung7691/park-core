@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../test/fake-audio';
 import type { ActorPose } from '../world/actors';
 import { createActorSounds } from './actors';
-import { actorGain, npcEngineTargets, MAX_CAR_VOICES, type Listener } from './actor-model';
+import { actorGain, actorSpeedMps, npcEngineTargets, MAX_CAR_VOICES, type Listener } from './actor-model';
 import { NPC_ENGINE_PEAK_GAIN } from './mix';
 import { createVoiceKit } from './voices/core';
+
+vi.mock('./actor-model', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./actor-model')>();
+  return { ...actual, actorSpeedMps: vi.fn(actual.actorSpeedMps) };
+});
 
 type Ctx = RecordingContext;
 
@@ -168,5 +173,74 @@ describe('createActorSounds car voices', () => {
     for (const n of [...ctx.filters, ...ctx.panners]) expect(n.disconnect).toHaveBeenCalled();
     for (const g of ctx.gains) if (g !== ctx.gains[0]) expect(g.disconnect).toHaveBeenCalled();
     sounds.update(listener, [car('a', 0, 5)], 0.5);
+  });
+
+  it('keeps the farthest of 4 cars silent', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [car('a', 0, 4), car('d', 0, 16), car('b', 0, 8), car('c', 0, 12)], 0.5);
+    const voices = voiceNodes(ctx);
+    const audible = voices.filter((v) => target(v.engine.gain) > 0);
+    expect(audible).toHaveLength(3);
+    const pans = new Set(audible.map((v) => target(v.panner.pan)));
+    expect(pans.size).toBe(1); // all straight ahead; identity checked by gain order below
+    const gains = audible.map((v) => target(v.engine.gain)).sort((x, y) => x - y);
+    const t = npcEngineTargets(0, false, { frequencyHz: 0, cutoffHz: 0, gain: 0, wheelGain: 0 });
+    const expected = [12, 8, 4].map((d) => NPC_ENGINE_PEAK_GAIN * actorGain(d, 'car') * t.gain);
+    gains.forEach((g, i) => expect(Math.abs(g - expected[i]!)).toBeLessThan(1e-6));
+    // The 16 m car (the farthest) has no voice: no audible gain matches its level.
+    const farGain = NPC_ENGINE_PEAK_GAIN * actorGain(16, 'car') * t.gain;
+    expect(gains.some((g) => Math.abs(g - farGain) < 1e-9)).toBe(false);
+  });
+
+  it('reassigns a freed voice on the following frame, not the same one', () => {
+    const { ctx, sounds } = setup();
+    const three = (ids: string[]) => ids.map((id, i) => car(id, 0, 4 + i * 4));
+    sounds.update(listener, three(['a', 'b', 'c']), 0.5);
+    // 'a' leaves, 'd' arrives while all 3 voices are busy: no free voice this frame.
+    sounds.update(listener, [car('b', 0, 8), car('c', 0, 12), car('d', 0, 16)], 0.5);
+    expect(voiceNodes(ctx).filter((v) => target(v.engine.gain) > 0)).toHaveLength(2);
+    sounds.update(listener, [car('b', 0, 8), car('c', 0, 12), car('d', 0, 16)], 0.5);
+    expect(voiceNodes(ctx).filter((v) => target(v.engine.gain) > 0)).toHaveLength(3);
+  });
+
+  it('works without a stereo panner, connecting straight to the cabin filter', () => {
+    const ctx = new RecordingContext();
+    (ctx as unknown as { createStereoPanner?: unknown }).createStereoPanner = undefined;
+    const bus = ctx.createGain();
+    const kit = createVoiceKit(ctx as unknown as AudioContext, bus as unknown as AudioNode);
+    const sounds = createActorSounds(kit);
+    const cabin = ctx.filters.find((f) => f.connect.mock.calls.some((c) => c[0] === bus))!;
+    const feeders = ctx.gains.filter((g) => g.connect.mock.calls.some((c) => c[0] === cabin));
+    expect(feeders).toHaveLength(MAX_CAR_VOICES * 2);
+    sounds.update(listener, [car('a', 3, 4)], 0.5);
+    expect(feeders.some((g) => target(g.gain) > 0)).toBe(true);
+    sounds.dispose();
+  });
+
+  it('leaves nothing playing or connected after dispose, even on later updates', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [car('a', 0, 5)], 0.5);
+    sounds.dispose();
+    const counts = allTargets(ctx).length;
+    sounds.update(listener, [car('a', 0, 5)], 0.5);
+    sounds.silence();
+    expect(allTargets(ctx).length).toBe(counts);
+    for (const n of [...ctx.filters, ...ctx.panners, ...ctx.oscillators, ...ctx.sources]) {
+      expect(n.disconnect).toHaveBeenCalledTimes(1);
+    }
+    for (const o of ctx.oscillators) expect(o.stop).toHaveBeenCalledTimes(1);
+    for (const s of ctx.sources) expect(s.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses one scratch previous-position object across updates', () => {
+    const { sounds } = setup();
+    const spy = vi.mocked(actorSpeedMps);
+    spy.mockClear();
+    sounds.update(listener, [car('a', 0, 5), car('b', 0, 8)], 0.5);
+    sounds.update(listener, [car('a', 0, 6), car('b', 0, 9)], 0.5);
+    sounds.update(listener, [car('a', 0, 7), car('b', 0, 10)], 0.5);
+    expect(spy.mock.calls.length).toBeGreaterThanOrEqual(4);
+    const first = spy.mock.calls[0]![0];
+    for (const c of spy.mock.calls) expect(c[0]).toBe(first);
   });
 });
