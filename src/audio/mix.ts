@@ -16,6 +16,8 @@ export const DUCK_RELEASE_S = 0.3;
 /** Voice peaks at bus gain 1. Ducked, each stays at least 6 dB under TONE_GAIN. */
 export const ENGINE_IDLE_GAIN = 0.03;
 export const ENGINE_PEAK_GAIN = 0.09;
+/** Two full-scale oscillators drift into phase, so each gets half of the engine peak. */
+export const ENGINE_BRANCH_GAIN = 0.5;
 export const SCRUB_PEAK_GAIN = 0.06;
 export const THUMP_PEAK_GAIN = 0.18;
 export const TICK_PEAK_GAIN = 0.06;

@@ -5,7 +5,7 @@ import {
   type EngineInput, type EngineState,
 } from './engine-model';
 import {
-  drivingBusGain, ENGINE_PEAK_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN, THUMP_PEAK_GAIN,
+  drivingBusGain, DUCK_FACTOR, ENGINE_BRANCH_GAIN, ENGINE_PEAK_GAIN, ENGINE_SUB_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN, THUMP_PEAK_GAIN,
   TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN, INTAKE_PEAK_GAIN, VOICE_PEAKS,
 } from './mix';
 
@@ -139,6 +139,10 @@ describe('driving mix', () => {
       expect(peak * bus).toBeLessThanOrEqual(TONE_GAIN * 0.5);
     }
     expect(VOICE_PEAKS).toContain(INTAKE_PEAK_GAIN);
+    // Real worst case: both engine oscillators plus the sub in phase, with scrub and intake.
+    const composite = ENGINE_PEAK_GAIN * (2 * ENGINE_BRANCH_GAIN + ENGINE_SUB_GAIN) +
+      SCRUB_PEAK_GAIN + INTAKE_PEAK_GAIN;
+    expect(composite * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
   });
 
   it('combines master volume, mute, driving volume and ducking', () => {

@@ -6,7 +6,7 @@ import {
 } from './engine-model';
 import type { Gear } from '../contracts';
 import {
-  DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, ENGINE_SUB_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
+  DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, ENGINE_BRANCH_GAIN, ENGINE_SUB_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
 } from './mix';
 import { createVoiceKit } from './voices/core';
@@ -46,8 +46,6 @@ export type DrivingSoundsFactory = (context: AudioContext, destination: AudioNod
 const PARAM_TIME_CONSTANT_S = 0.05;
 const SILENCE_TIME_CONSTANT_S = 0.01;
 const MAX_STEP_S = 0.1;
-/** Two full-scale oscillators drift into phase, so each gets half of the engine peak. */
-const ENGINE_BRANCH_GAIN = 0.5;
 
 export function createDrivingSounds(context: AudioContext, destination: AudioNode): DrivingSounds {
   const now = () => context.currentTime;
