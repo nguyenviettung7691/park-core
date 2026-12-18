@@ -200,12 +200,12 @@ describe('driving sounds', () => {
     sounds.dispose();
   });
 
-  it('plays nothing for wiper and ignition events and still plays a same-frame impact', () => {
+  it('plays nothing for a wiper event and still plays a same-frame impact', () => {
     const { context, sounds } = setup();
     const before = context.sources.length;
     sounds.update({
       snapshot: snapshot(0),
-      events: [{ kind: 'wipers', on: true }, { kind: 'ignition', on: false }],
+      events: [{ kind: 'wipers', on: true }],
     });
     expect(context.sources).toHaveLength(before);
     sounds.update({
@@ -309,6 +309,97 @@ describe('driving sounds', () => {
     for (const call of whirrGain.setTargetAtTime.mock.calls) expect(Number.isNaN(call[0])).toBe(false);
     sounds.silenceContinuous();
     expect(whirrGain.value).toBe(0);
+    sounds.dispose();
+  });
+});
+
+describe('ignition sounds', () => {
+  const on: DrivingEvent = { kind: 'ignition', on: true };
+  const off: DrivingEvent = { kind: 'ignition', on: false };
+  // A whine oscillator still live: created after the continuous voices and stopped only once.
+  const liveWhines = (context: RecordingContext, built: number) =>
+    context.oscillators.slice(built).filter((osc) => osc.type === 'sawtooth' &&
+      osc.stop.mock.calls.length === 1);
+
+  it('starts one crank for an ignition on event and covers it in the tail', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    expect(context.oscillators).toHaveLength(built + 1);
+    expect(sounds.tailS()).toBeGreaterThan(0.9);
+    expect(sounds.tailS()).toBeLessThanOrEqual(0.96);
+    sounds.dispose();
+  });
+
+  it('a second on within the crank stops the first and leaves exactly one live whine', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    context.currentTime = 0.3;
+    sounds.update({ snapshot: snapshot(0.3), events: [on] });
+    expect(context.oscillators).toHaveLength(built + 2);
+    expect(context.oscillators[built]!.stop.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(liveWhines(context, built)).toHaveLength(1);
+    sounds.dispose();
+  });
+
+  it('on, off, on within the crank leaves one live crank and the engine can run', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    const engineGain = context.gains[1]!;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    sounds.update({ snapshot: snapshot(0.1), events: [off] });
+    expect(liveWhines(context, built)).toHaveLength(0);
+    sounds.update({ snapshot: snapshot(0.2), events: [on] });
+    expect(liveWhines(context, built)).toHaveLength(1);
+    for (let i = 0; i < 240; i += 1) {
+      sounds.update({ snapshot: snapshot(0.2 + i / 120), events: [] });
+    }
+    expect(engineGain.gain.value).toBeGreaterThan(0.001);
+    sounds.dispose();
+  });
+
+  it('plays the stop sound for an ignition off event and stops a running crank', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    const sources = context.sources.length;
+    sounds.update({ snapshot: snapshot(0.05), events: [off] });
+    expect(liveWhines(context, built)).toHaveLength(0);
+    expect(context.sources.length).toBeGreaterThanOrEqual(sources + 2);
+    sounds.dispose();
+  });
+
+  it('dispose and silenceContinuous during a crank do not throw and stop it', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    expect(() => sounds.silenceContinuous()).not.toThrow();
+    expect(liveWhines(context, built)).toHaveLength(0);
+    sounds.update({ snapshot: snapshot(1), events: [on] });
+    expect(liveWhines(context, built)).toHaveLength(1);
+    expect(() => sounds.dispose()).not.toThrow();
+    expect(liveWhines(context, built)).toHaveLength(0);
+    for (const osc of context.oscillators.slice(built)) {
+      (osc as unknown as { onended?: () => void }).onended?.();
+    }
+    for (const source of context.sources) source.onended?.();
+    for (const osc of context.oscillators.slice(built)) {
+      expect(osc.disconnect).toHaveBeenCalled();
+    }
+    expect(() => sounds.dispose()).not.toThrow();
+  });
+
+  it('silenceContinuous does not leave the engine stuck silent mid-crank', () => {
+    const { context, sounds } = setup();
+    const engineGain = context.gains[1]!;
+    sounds.update({ snapshot: snapshot(0, { ignition: false }), events: [] });
+    sounds.update({ snapshot: snapshot(0.1, { ignition: true }), events: [] });
+    sounds.silenceContinuous();
+    for (let i = 0; i < 120; i += 1) {
+      sounds.update({ snapshot: snapshot(0.2 + i / 120), events: [] });
+    }
+    expect(engineGain.gain.value).toBeGreaterThan(0.001);
     sounds.dispose();
   });
 });

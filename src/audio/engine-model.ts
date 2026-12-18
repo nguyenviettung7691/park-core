@@ -18,10 +18,18 @@ export interface EngineState {
   /** 0 when silent (held), 1 when running. */
   level: number;
   load: number;
+  /** `off` silent, `crank` starter turning (silent engine), `run` normal. */
+  phase: 'off' | 'crank' | 'run';
+  /** Seconds spent in `crank`. */
+  phaseS: number;
 }
 
 export const ENGINE_IDLE_RPM = 800;
 export const ENGINE_MAX_RPM = 4000;
+/** Starter time before the engine catches. */
+export const ENGINE_CRANK_S = 0.8;
+/** The engine catches above idle and settles back down. */
+export const ENGINE_FLARE_RPM = 1500;
 
 const RPM_RISE_S = 0.25;
 const RPM_FALL_S = 0.5;
@@ -36,7 +44,8 @@ const HELD_THROTTLE = 0.02;
 const SCRUB_MIN_SPEED_MPS = 0.05;
 
 export function initialEngineState(): EngineState {
-  return { rpm: ENGINE_IDLE_RPM, level: 0, load: 0 };
+  // A session starts with ignition on, so it never cranks.
+  return { rpm: ENGINE_IDLE_RPM, level: 0, load: 0, phase: 'run', phaseS: 0 };
 }
 
 export function engineHeld(input: EngineInput): boolean {
@@ -68,20 +77,40 @@ export function stepEngine(
       !Number.isFinite(state.level) || !Number.isFinite(state.load)) {
     throw new RangeError('Engine sound input must be finite');
   }
+  let phase = state.phase;
+  let phaseS = state.phaseS;
+  let flared = false;
+  if (!input.ignition) {
+    phase = 'off';
+    phaseS = 0;
+  } else if (phase === 'off') {
+    phase = 'crank';
+    phaseS = 0;
+  }
+  if (phase === 'crank') {
+    phaseS += dtS;
+    if (phaseS >= ENGINE_CRANK_S) {
+      phase = 'run';
+      phaseS = 0;
+      flared = true;
+    }
+  }
   const throttle = Math.min(1, Math.max(0, input.throttle));
   const target = targetRpm(throttle, Math.abs(input.speedMps), input.gear);
   const inGear = input.gear === 'D' || input.gear === 'R';
   const rising = target > state.rpm;
   const tau = inGear ? (rising ? RPM_RISE_S : RPM_FALL_S)
     : (rising ? RPM_RISE_FREE_S : RPM_FALL_FREE_S);
-  const levelTarget = !input.ignition || engineHeld(input) ? 0 : 1;
+  const levelTarget = phase !== 'run' || engineHeld(input) ? 0 : 1;
   const levelTau = levelTarget < state.level ? LEVEL_DOWN_S : LEVEL_UP_S;
-  const rpm = approach(state.rpm, target, dtS, tau);
+  const rpm = flared ? ENGINE_FLARE_RPM : approach(state.rpm, target, dtS, tau);
   const load = approach(state.load, throttle, dtS, LOAD_S);
   const level = approach(state.level, levelTarget, dtS, levelTau);
   out.rpm = rpm;
   out.load = load;
   out.level = level;
+  out.phase = phase;
+  out.phaseS = phaseS;
   return out;
 }
 
@@ -101,7 +130,7 @@ export interface EngineTargets {
 
 /** Maps engine state to oscillator, filter and gain targets; writes into `out` when given. */
 export function engineTargets(
-  state: EngineState,
+  state: Pick<EngineState, 'rpm' | 'level' | 'load'>,
   out: EngineTargets = {
     frequencyHz: 0, cutoffHz: 0, gain: 0, pulseHz: 0, pulseDepth: 0, subHz: 0, intakeGain: 0,
     intakeCutoffHz: 0,

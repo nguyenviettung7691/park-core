@@ -36,6 +36,14 @@ export const HAZARD_TICK_PEAK_GAIN = 0.06;
 export const STEERING_PEAK_GAIN = 0.04;
 /** Intake hiss on throttle; a peak on the bus like the other voices. */
 export const INTAKE_PEAK_GAIN = 0.03;
+/** Starter-motor whine; the catch burst after it stays under this too. */
+export const IGNITION_CRANK_PEAK_GAIN = 0.1;
+/**
+ * Shutdown shudder plus thunk (their peaks sum to this), played while the engine fades. Alone it
+ * is well under the ducked limit; added to the engine worst case (0.2115) it would exceed it,
+ * but the engine gain is already falling then, so it is kept small instead of summed in the test.
+ */
+export const IGNITION_STOP_PEAK_GAIN = 0.05;
 /**
  * Sub-octave branch gain inside the engine voice. Like ENGINE_BRANCH_GAIN it is not a bus peak
  * (the engine gain after it is), so it is not listed in VOICE_PEAKS.
@@ -47,6 +55,7 @@ export const VOICE_PEAKS: readonly number[] = [
   HANDBRAKE_PEAK_GAIN, HEADLIGHT_PEAK_GAIN, GEAR_PEAK_GAIN, STALK_PEAK_GAIN,
   SEATBELT_PEAK_GAIN, HAZARD_BUTTON_PEAK_GAIN, PEDAL_PEAK_GAIN,
   WIPER_PEAK_GAIN, HAZARD_TICK_PEAK_GAIN, STEERING_PEAK_GAIN, INTAKE_PEAK_GAIN,
+  IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
 ];
 
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */

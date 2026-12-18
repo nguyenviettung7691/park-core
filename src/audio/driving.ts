@@ -11,6 +11,7 @@ import {
 } from './mix';
 import { createVoiceKit } from './voices/core';
 import { playHazardTick } from './voices/hazard';
+import { playIgnitionStart, playIgnitionStop } from './voices/ignition';
 import { createWiperClock, steeringWhirrLevel, wiperSweepDue } from './voices/loop-model';
 import { pedalEdge, playPedal } from './voices/pedal';
 import { createSteeringWhirr } from './voices/steering';
@@ -152,6 +153,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   const wiperClock = createWiperClock();
   // Last switch event of each kind this frame; reused so the update allocates nothing.
   const switches = new Map<SwitchEvent['kind'], SwitchEvent>();
+  let crank: { stop(): void } | null = null;
   let disposed = false;
 
   const busTarget = () => level * (ducked ? DUCK_FACTOR : 1);
@@ -238,8 +240,10 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       let thump = 0;
       let impact = 0;
       switches.clear();
+      let ignitionEvent: boolean | null = null;
       for (const event of events) {
-        if (event.kind === 'tick') play(event, telemetry.hazard);
+        if (event.kind === 'ignition') ignitionEvent = event.on;
+        else if (event.kind === 'tick') play(event, telemetry.hazard);
         else if (isSwitchEvent(event)) switches.set(event.kind, event);
         else if (event.kind === 'thump') thump = Math.max(thump, event.strength);
         else if (event.kind === 'impact') impact = Math.max(impact, event.strength);
@@ -247,6 +251,13 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       if (thump > 0) play({ kind: 'thump', strength: thump }, false);
       if (impact > 0) play({ kind: 'impact', strength: impact }, false);
       for (const event of switches.values()) playSwitch(kit, event, telemetry.gear);
+      if (ignitionEvent !== null) {
+        // One crank at a time: any new ignition event ends the one in progress.
+        crank?.stop();
+        crank = null;
+        if (ignitionEvent) crank = playIgnitionStart(kit);
+        else playIgnitionStop(kit);
+      }
       if (Number.isFinite(timeS) && wiperSweepDue(wiperClock, timeS, telemetry.wipers)) {
         playWiperSweep(kit);
       }
@@ -280,6 +291,11 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       }
       // The next drive starts its engine step from zero instead of a stale gap.
       lastTimeS = null;
+      crank?.stop();
+      crank = null;
+      // Nothing cranks after a silence; the next step runs or turns off by its ignition.
+      engine.phase = 'run';
+      engine.phaseS = 0;
       lastBrake = null;
       lastSteer = null;
       whirr.silence();
@@ -291,6 +307,8 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     dispose() {
       if (disposed) return;
       disposed = true;
+      crank?.stop();
+      crank = null;
       whirr.dispose();
       for (const node of [engineLow, engineHigh, engineSub, pulse, scrubSource, intakeSource]) {
         node.stop();

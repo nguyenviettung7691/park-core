@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { WheelEdgeContact } from '../runtime-types';
 import {
-  ENGINE_IDLE_RPM, engineHeld, engineTargets, initialEngineState, scrubLevel, stepEngine,
+  ENGINE_CRANK_S, ENGINE_FLARE_RPM, ENGINE_IDLE_RPM, engineHeld, engineTargets, initialEngineState, scrubLevel, stepEngine,
   type EngineInput, type EngineState,
 } from './engine-model';
 import {
   drivingBusGain, DUCK_FACTOR, ENGINE_BRANCH_GAIN, ENGINE_PEAK_GAIN, ENGINE_SUB_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN, THUMP_PEAK_GAIN,
   TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN, INTAKE_PEAK_GAIN, VOICE_PEAKS,
+  IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
 } from './mix';
 
 const DT = 1 / 120;
@@ -59,7 +60,7 @@ describe('engine model', () => {
     const off = run(drive({ throttle: 0.4, speedMps: 2, ignition: false }), 2, idle);
     expect(off.level).toBeLessThan(0.01);
     expect(engineTargets(off).gain).toBeLessThan(0.001);
-    expect(run(drive({ throttle: 0.4, speedMps: 2 }), 1, off).level).toBeGreaterThan(0.9);
+    expect(run(drive({ throttle: 0.4, speedMps: 2 }), 2, off).level).toBeGreaterThan(0.9);
   });
 
   it('smooths rpm', () => {
@@ -117,6 +118,49 @@ describe('engine model', () => {
   });
 });
 
+describe('engine crank', () => {
+  it('starts every session running: a fresh state never cranks', () => {
+    const fresh = initialEngineState();
+    expect(fresh.phase).toBe('run');
+    expect(fresh.phaseS).toBe(0);
+    let state = fresh;
+    for (let i = 0; i < 240; i += 1) {
+      state = stepEngine(state, drive(), DT);
+      expect(state.phase).toBe('run');
+    }
+    expect(state.level).toBeGreaterThan(0.99);
+  });
+
+  it('stays silent through the 0.8 s crank, flares to 1500 rpm, then settles to idle', () => {
+    expect(ENGINE_CRANK_S).toBe(0.8);
+    expect(ENGINE_FLARE_RPM).toBe(1500);
+    let state = run(drive({ ignition: false }), 1, run(drive(), 2));
+    expect(state.phase).toBe('off');
+    state = run(drive(), 0.7, state);
+    expect(state.phase).toBe('crank');
+    expect(state.level).toBeLessThan(0.02);
+    let flare = 0;
+    for (let i = 0; i < Math.round(0.2 / DT); i += 1) {
+      state = stepEngine(state, drive(), DT);
+      if (state.phase === 'run') flare = Math.max(flare, state.rpm);
+    }
+    expect(state.phase).toBe('run');
+    expect(flare).toBeGreaterThan(1300);
+    state = run(drive(), 2.1, state);
+    expect(Math.abs(state.rpm - ENGINE_IDLE_RPM) / ENGINE_IDLE_RPM).toBeLessThan(0.05);
+    expect(state.level).toBeGreaterThan(0.9);
+  });
+
+  it('returns to off with the level falling when ignition goes off during the crank', () => {
+    const cranking: EngineState = { rpm: 800, level: 0.5, load: 0, phase: 'crank', phaseS: 0.3 };
+    const off = stepEngine(cranking, drive({ ignition: false }), DT);
+    expect(off.phase).toBe('off');
+    expect(off.level).toBeLessThan(0.5);
+    const again = run(drive(), 0.3, off);
+    expect(again.phase).toBe('crank');
+  });
+});
+
 describe('scrub model', () => {
   it('scrubs only on moving curb touches', () => {
     const one = scrubLevel([curbTouch, none, none, none], 1);
@@ -139,6 +183,8 @@ describe('driving mix', () => {
       expect(peak * bus).toBeLessThanOrEqual(TONE_GAIN * 0.5);
     }
     expect(VOICE_PEAKS).toContain(INTAKE_PEAK_GAIN);
+    expect(VOICE_PEAKS).toContain(IGNITION_CRANK_PEAK_GAIN);
+    expect(VOICE_PEAKS).toContain(IGNITION_STOP_PEAK_GAIN);
     // Real worst case: both engine oscillators plus the sub in phase, with scrub and intake.
     const composite = ENGINE_PEAK_GAIN * (2 * ENGINE_BRANCH_GAIN + ENGINE_SUB_GAIN) +
       SCRUB_PEAK_GAIN + INTAKE_PEAK_GAIN;
