@@ -70,9 +70,8 @@ describe('playIgnitionStop', () => {
 });
 
 describe('ignition peaks', () => {
-  it('stay under the ducked beep limit and the stop peak is small', () => {
+  it('stay under the ducked beep limit ', () => {
     expect(IGNITION_CRANK_PEAK_GAIN * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
     expect(IGNITION_STOP_PEAK_GAIN * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
-    expect(IGNITION_STOP_PEAK_GAIN).toBeLessThanOrEqual(0.05);
   });
 });

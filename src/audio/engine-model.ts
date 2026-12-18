@@ -22,6 +22,8 @@ export interface EngineState {
   phase: 'off' | 'crank' | 'run';
   /** Seconds spent in `crank`. */
   phaseS: number;
+  /** Seconds left of the post-crank window in which a held engine may still be heard. */
+  settleS: number;
 }
 
 export const ENGINE_IDLE_RPM = 800;
@@ -42,10 +44,13 @@ const LEVEL_UP_S = 0.15;
 const HELD_SPEED_MPS = 0.05;
 const HELD_THROTTLE = 0.02;
 const SCRUB_MIN_SPEED_MPS = 0.05;
+/** After the crank a held engine is audible until rpm is within 5% of idle, for at most this. */
+const SETTLE_MAX_S = 1.5;
+const SETTLE_RPM_BAND = 0.05;
 
 export function initialEngineState(): EngineState {
   // A session starts with ignition on, so it never cranks.
-  return { rpm: ENGINE_IDLE_RPM, level: 0, load: 0, phase: 'run', phaseS: 0 };
+  return { rpm: ENGINE_IDLE_RPM, level: 0, load: 0, phase: 'run', phaseS: 0, settleS: 0 };
 }
 
 export function engineHeld(input: EngineInput): boolean {
@@ -80,9 +85,11 @@ export function stepEngine(
   let phase = state.phase;
   let phaseS = state.phaseS;
   let flared = false;
+  let settleS = state.settleS;
   if (!input.ignition) {
     phase = 'off';
     phaseS = 0;
+    settleS = 0;
   } else if (phase === 'off') {
     phase = 'crank';
     phaseS = 0;
@@ -93,6 +100,7 @@ export function stepEngine(
       phase = 'run';
       phaseS = 0;
       flared = true;
+      settleS = SETTLE_MAX_S;
     }
   }
   const throttle = Math.min(1, Math.max(0, input.throttle));
@@ -101,7 +109,8 @@ export function stepEngine(
   const rising = target > state.rpm;
   const tau = inGear ? (rising ? RPM_RISE_S : RPM_FALL_S)
     : (rising ? RPM_RISE_FREE_S : RPM_FALL_FREE_S);
-  const levelTarget = phase !== 'run' || engineHeld(input) ? 0 : 1;
+  const settling = settleS > 0;
+  const levelTarget = phase !== 'run' || (engineHeld(input) && !settling) ? 0 : 1;
   const levelTau = levelTarget < state.level ? LEVEL_DOWN_S : LEVEL_UP_S;
   const rpm = flared ? ENGINE_FLARE_RPM : approach(state.rpm, target, dtS, tau);
   const load = approach(state.load, throttle, dtS, LOAD_S);
@@ -111,6 +120,9 @@ export function stepEngine(
   out.level = level;
   out.phase = phase;
   out.phaseS = phaseS;
+  // The window ends when the flare has settled to idle or its time is up.
+  const settled = Math.abs(rpm - ENGINE_IDLE_RPM) <= ENGINE_IDLE_RPM * SETTLE_RPM_BAND;
+  out.settleS = flared || !settled ? Math.max(0, settleS - (flared ? 0 : dtS)) : 0;
   return out;
 }
 

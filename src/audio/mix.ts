@@ -39,9 +39,9 @@ export const INTAKE_PEAK_GAIN = 0.03;
 /** Starter-motor whine; the catch burst after it stays under this too. */
 export const IGNITION_CRANK_PEAK_GAIN = 0.1;
 /**
- * Shutdown shudder plus thunk (their peaks sum to this), played while the engine fades. Alone it
- * is well under the ducked limit; added to the engine worst case (0.2115) it would exceed it,
- * but the engine gain is already falling then, so it is kept small instead of summed in the test.
+ * Shutdown shudder plus thunk (their peaks sum to this). Alone it is under the ducked limit. Its
+ * sum with a fading engine is deliberately not asserted: the usual stop is held in P, where the
+ * engine is already silent, and a stop from D overlaps only a falling engine.
  */
 export const IGNITION_STOP_PEAK_GAIN = 0.05;
 /**

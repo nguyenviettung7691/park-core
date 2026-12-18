@@ -23,6 +23,14 @@ function snapshot(t: number, overrides: Partial<VehicleTelemetry> = {}, wheel0 =
   };
 }
 
+/** The gain fed by the 600 Hz bandpass of the steering whirr, wherever it was created. */
+function whirrGainOf(context: RecordingContext) {
+  const filter = context.filters.find((f) =>
+    f.frequency.setValueAtTime.mock.calls.some((c) => c[0] === 600))!;
+  return filter.connect.mock.calls.map((c) => c[0])
+    .find((node) => context.gains.includes(node))!;
+}
+
 function setup() {
   const context = new RecordingContext();
   const sounds = createDrivingSounds(context as unknown as AudioContext,
@@ -285,7 +293,7 @@ describe('driving sounds', () => {
 
   it('drives the steering whirr from the steering rate and mutes it with ignition off', () => {
     const { context, sounds } = setup();
-    const whirrGain = context.gains[context.gains.length - 1]!.gain;
+    const whirrGain = whirrGainOf(context).gain;
     sounds.update({ snapshot: snapshot(0, { steeringWheelRad: 0 }), events: [] });
     sounds.update({ snapshot: snapshot(0.1, { steeringWheelRad: 0.2 }), events: [] });
     expect(whirrGain.value).toBeGreaterThan(0);
@@ -300,7 +308,7 @@ describe('driving sounds', () => {
 
   it('writes no NaN gain for a non-finite steering angle and silences the whirr', () => {
     const { context, sounds } = setup();
-    const whirrGain = context.gains[context.gains.length - 1]!.gain;
+    const whirrGain = whirrGainOf(context).gain;
     sounds.update({ snapshot: snapshot(0, { steeringWheelRad: 0 }), events: [] });
     sounds.update({ snapshot: snapshot(0.1, { steeringWheelRad: 0.2 }), events: [] });
     expect(() => sounds.update({

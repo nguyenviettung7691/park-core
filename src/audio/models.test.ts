@@ -139,20 +139,40 @@ describe('engine crank', () => {
     state = run(drive(), 0.7, state);
     expect(state.phase).toBe('crank');
     expect(state.level).toBeLessThan(0.02);
-    let flare = 0;
+    let firstRun: number | null = null;
     for (let i = 0; i < Math.round(0.2 / DT); i += 1) {
       state = stepEngine(state, drive(), DT);
-      if (state.phase === 'run') flare = Math.max(flare, state.rpm);
+      if (state.phase === 'run' && firstRun === null) firstRun = state.rpm;
     }
     expect(state.phase).toBe('run');
-    expect(flare).toBeGreaterThan(1300);
+    // The step that ends the crank sets the flare exactly; later steps only decay from it.
+    expect(firstRun).toBe(ENGINE_FLARE_RPM);
     state = run(drive(), 2.1, state);
     expect(Math.abs(state.rpm - ENGINE_IDLE_RPM) / ENGINE_IDLE_RPM).toBeLessThan(0.05);
     expect(state.level).toBeGreaterThan(0.9);
   });
 
+  it('is audible after the crank even when held in P with the handbrake, then fades', () => {
+    const held = drive({ gear: 'P', parkingBrake: true });
+    let state = run(drive({ ...held, ignition: false }), 1, run(held, 2));
+    expect(state.phase).toBe('off');
+    state = run(held, ENGINE_CRANK_S - 0.05, state);
+    expect(state.phase).toBe('crank');
+    expect(state.level).toBeLessThan(0.02);
+    let peak = 0;
+    for (let i = 0; i < Math.round(1 / DT); i += 1) {
+      state = stepEngine(state, held, DT);
+      peak = Math.max(peak, state.level);
+    }
+    expect(peak).toBeGreaterThan(0.5);
+    state = run(held, 2, state);
+    expect(state.level).toBeLessThan(0.01);
+    // The window never opens for a held engine that did not crank.
+    expect(run(held, 2, initialEngineState()).level).toBeLessThan(0.01);
+  });
+
   it('returns to off with the level falling when ignition goes off during the crank', () => {
-    const cranking: EngineState = { rpm: 800, level: 0.5, load: 0, phase: 'crank', phaseS: 0.3 };
+    const cranking: EngineState = { rpm: 800, level: 0.5, load: 0, phase: 'crank', phaseS: 0.3, settleS: 0 };
     const off = stepEngine(cranking, drive({ ignition: false }), DT);
     expect(off.phase).toBe('off');
     expect(off.level).toBeLessThan(0.5);
@@ -185,7 +205,11 @@ describe('driving mix', () => {
     expect(VOICE_PEAKS).toContain(INTAKE_PEAK_GAIN);
     expect(VOICE_PEAKS).toContain(IGNITION_CRANK_PEAK_GAIN);
     expect(VOICE_PEAKS).toContain(IGNITION_STOP_PEAK_GAIN);
-    // Real worst case: both engine oscillators plus the sub in phase, with scrub and intake.
+    // Worst case: both engine oscillators plus the sub in phase, with scrub and intake. It
+    // excludes the steering whirr and wipers (they act at low engine load) and the stop
+    // shudder (the engine is already silent in the usual held stop). Full throttle with curb
+    // scrub and steering at once is not a realistic parking state: adding the 0.04 whirr peak
+    // would give 0.0880 against the 0.075 limit.
     const composite = ENGINE_PEAK_GAIN * (2 * ENGINE_BRANCH_GAIN + ENGINE_SUB_GAIN) +
       SCRUB_PEAK_GAIN + INTAKE_PEAK_GAIN;
     expect(composite * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);

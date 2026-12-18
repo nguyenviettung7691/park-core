@@ -1,7 +1,7 @@
+import { ENGINE_CRANK_S } from '../engine-model';
 import { IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN } from '../mix';
 import type { VoiceKit } from './core';
 
-const CRANK_S = 0.8;
 const WHINE_START_HZ = 90;
 const WHINE_END_HZ = 180;
 const WHINE_CUTOFF_HZ = 500;
@@ -31,7 +31,7 @@ const THUNK_SCALE = 0.3;
 export function playIgnitionStart(kit: VoiceKit): { stop(): void } {
   const { context } = kit;
   const start = context.currentTime;
-  const whineEnd = start + CRANK_S;
+  const whineEnd = start + ENGINE_CRANK_S;
   const catchEnd = whineEnd + CATCH_S;
   const peak = IGNITION_CRANK_PEAK_GAIN;
 
@@ -43,7 +43,7 @@ export function playIgnitionStart(kit: VoiceKit): { stop(): void } {
   whine.frequency.linearRampToValueAtTime(WHINE_END_HZ, whineEnd);
   whineFilter.type = 'lowpass';
   whineFilter.frequency.setValueAtTime(WHINE_CUTOFF_HZ, start);
-  const period = CRANK_S / PULSES;
+  const period = ENGINE_CRANK_S / PULSES;
   for (let i = 0; i < PULSES; i += 1) {
     const t = start + i * period;
     pulseGain.gain.setValueAtTime(peak * PULSE_LOW, t);

@@ -18,7 +18,10 @@ import { createSteeringWhirr } from './voices/steering';
 import { isSwitchEvent, playSwitch, type SwitchEvent } from './voices/switches';
 import { playWiperSweep } from './voices/wipers';
 
-/** The one-shots that make a sound; thump detail and operation events are for rumble. */
+/**
+ * The events voiced here directly (ticks, thumps, impacts); switch, wiper and ignition events
+ * are voiced by their own functions, and thump detail is for rumble.
+ */
 type VoicedEvent =
   | { readonly kind: 'tick'; readonly on: boolean }
   | { readonly kind: 'thump' | 'impact'; readonly strength: number };
@@ -114,8 +117,6 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   intakeFilter.connect(intakeGain);
   intakeGain.connect(bus);
 
-  // Created last so the whirr's gain stays the newest node.
-  const whirr = createSteeringWhirr(kit);
   const scrubSource = context.createBufferSource();
   const scrubFilter = context.createBiquadFilter();
   scrubSource.buffer = noise;
@@ -126,6 +127,8 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   scrubSource.connect(scrubFilter);
   scrubFilter.connect(scrubGain);
   scrubGain.connect(bus);
+
+  const whirr = createSteeringWhirr(kit);
 
   engineLow.start();
   engineHigh.start();
@@ -296,6 +299,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       // Nothing cranks after a silence; the next step runs or turns off by its ignition.
       engine.phase = 'run';
       engine.phaseS = 0;
+      engine.settleS = 0;
       lastBrake = null;
       lastSteer = null;
       whirr.silence();
