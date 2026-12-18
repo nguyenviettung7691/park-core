@@ -10,8 +10,12 @@ import {
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
 } from './mix';
 import { createVoiceKit } from './voices/core';
+import { playHazardTick } from './voices/hazard';
+import { createWiperClock, steeringWhirrLevel, wiperSweepDue } from './voices/loop-model';
 import { pedalEdge, playPedal } from './voices/pedal';
+import { createSteeringWhirr } from './voices/steering';
 import { isSwitchEvent, playSwitch, type SwitchEvent } from './voices/switches';
+import { playWiperSweep } from './voices/wipers';
 
 /** The one-shots that make a sound; thump detail and operation events are for rumble. */
 type VoicedEvent =
@@ -79,6 +83,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
 
   const kit = createVoiceKit(context, bus);
   const noise = kit.noise;
+  const whirr = createSteeringWhirr(kit);
   const scrubSource = context.createBufferSource();
   const scrubFilter = context.createBiquadFilter();
   scrubSource.buffer = noise;
@@ -105,6 +110,9 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   let lastTimeS: number | null = null;
   let lastBrake: number | null = null;
   let lastBrakeTimeS = 0;
+  let lastSteer: number | null = null;
+  let lastSteerTimeS = 0;
+  const wiperClock = createWiperClock();
   // Last switch event of each kind this frame; reused so the update allocates nothing.
   const switches = new Map<SwitchEvent['kind'], SwitchEvent>();
   let disposed = false;
@@ -115,8 +123,10 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     bus.gain.setTargetAtTime(busTarget(), now(), timeConstantS);
   }
 
-  function play(event: VoicedEvent) {
-    if (event.kind === 'tick') {
+  function play(event: VoicedEvent, hazard: boolean) {
+    if (event.kind === 'tick' && hazard) {
+      playHazardTick(kit, event.on);
+    } else if (event.kind === 'tick') {
       kit.burst({
         durationS: 0.015, peak: TICK_PEAK_GAIN * (event.on ? 1 : 0.6),
         filter: 'highpass', cutoffHz: event.on ? 2500 : 1500,
@@ -186,14 +196,29 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       let impact = 0;
       switches.clear();
       for (const event of events) {
-        if (event.kind === 'tick') play(event);
+        if (event.kind === 'tick') play(event, telemetry.hazard);
         else if (isSwitchEvent(event)) switches.set(event.kind, event);
         else if (event.kind === 'thump') thump = Math.max(thump, event.strength);
         else if (event.kind === 'impact') impact = Math.max(impact, event.strength);
       }
-      if (thump > 0) play({ kind: 'thump', strength: thump });
-      if (impact > 0) play({ kind: 'impact', strength: impact });
+      if (thump > 0) play({ kind: 'thump', strength: thump }, false);
+      if (impact > 0) play({ kind: 'impact', strength: impact }, false);
       for (const event of switches.values()) playSwitch(kit, event, telemetry.gear);
+      if (Number.isFinite(timeS) && wiperSweepDue(wiperClock, timeS, telemetry.wipers)) {
+        playWiperSweep(kit);
+      }
+      const steer = telemetry.steeringWheelRad;
+      if (Number.isFinite(steer) && Number.isFinite(timeS)) {
+        if (!telemetry.ignition) {
+          whirr.setLevel(0);
+        } else if (lastSteer !== null && timeS > lastSteerTimeS) {
+          whirr.setLevel(
+            steeringWhirrLevel((steer - lastSteer) / (timeS - lastSteerTimeS), telemetry.ignition),
+          );
+        }
+        lastSteer = steer;
+        lastSteerTimeS = timeS;
+      }
       const brake = telemetry.brake;
       if (Number.isFinite(brake)) {
         if (lastBrake !== null && Number.isFinite(timeS)) {
@@ -213,6 +238,9 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       // The next drive starts its engine step from zero instead of a stale gap.
       lastTimeS = null;
       lastBrake = null;
+      lastSteer = null;
+      whirr.silence();
+      wiperSweepDue(wiperClock, 0, false);
     },
     tailS() {
       return Math.max(0, kit.endS() - now());
@@ -220,6 +248,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     dispose() {
       if (disposed) return;
       disposed = true;
+      whirr.dispose();
       for (const node of [engineLow, engineHigh, scrubSource]) {
         node.stop();
         node.disconnect();

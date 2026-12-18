@@ -223,4 +223,67 @@ describe('driving sounds', () => {
     expect(context.sources).toHaveLength(before + 1);
     sounds.dispose();
   });
+  it('plays a pedal burst when the brake releases across 0.05', () => {
+    const { context, sounds } = setup();
+    sounds.update({ snapshot: snapshot(0, { brake: 0.5 }), events: [] });
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0.01, { brake: 0 }), events: [] });
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.dispose();
+  });
+
+  it('sweeps the wipers every 0.7 s while on and not while off', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    for (const t of [0, 0.35, 0.7, 1.4]) {
+      sounds.update({ snapshot: snapshot(t, { wipers: true }), events: [] });
+    }
+    expect(context.sources).toHaveLength(before + 6);
+    for (const t of [2, 3, 4]) {
+      sounds.update({ snapshot: snapshot(t, { wipers: false }), events: [] });
+    }
+    expect(context.sources).toHaveLength(before + 6);
+    sounds.dispose();
+  });
+
+  it('plays the hazard tick for a tick event while hazard is on, even with ignition off', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0, { hazard: false }), events: [{ kind: 'tick', on: true }] });
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.update({
+      snapshot: snapshot(0.01, { hazard: true, ignition: false }), events: [{ kind: 'tick', on: true }],
+    });
+    expect(context.sources).toHaveLength(before + 3);
+    sounds.dispose();
+  });
+
+  it('drives the steering whirr from the steering rate and mutes it with ignition off', () => {
+    const { context, sounds } = setup();
+    const whirrGain = context.gains[context.gains.length - 1]!.gain;
+    sounds.update({ snapshot: snapshot(0, { steeringWheelRad: 0 }), events: [] });
+    sounds.update({ snapshot: snapshot(0.1, { steeringWheelRad: 0.2 }), events: [] });
+    expect(whirrGain.value).toBeGreaterThan(0);
+    sounds.update({ snapshot: snapshot(0.2, { steeringWheelRad: 0.2 }), events: [] });
+    expect(whirrGain.value).toBe(0);
+    sounds.update({ snapshot: snapshot(0.3, { steeringWheelRad: 0.5 }), events: [] });
+    expect(whirrGain.value).toBeGreaterThan(0);
+    sounds.update({ snapshot: snapshot(0.4, { steeringWheelRad: 1, ignition: false }), events: [] });
+    expect(whirrGain.value).toBe(0);
+    sounds.dispose();
+  });
+
+  it('writes no NaN gain for a non-finite steering angle and silences the whirr', () => {
+    const { context, sounds } = setup();
+    const whirrGain = context.gains[context.gains.length - 1]!.gain;
+    sounds.update({ snapshot: snapshot(0, { steeringWheelRad: 0 }), events: [] });
+    sounds.update({ snapshot: snapshot(0.1, { steeringWheelRad: 0.2 }), events: [] });
+    expect(() => sounds.update({
+      snapshot: snapshot(0.2, { steeringWheelRad: Number.NaN }), events: [],
+    })).not.toThrow();
+    for (const call of whirrGain.setTargetAtTime.mock.calls) expect(Number.isNaN(call[0])).toBe(false);
+    sounds.silenceContinuous();
+    expect(whirrGain.value).toBe(0);
+    sounds.dispose();
+  });
 });
