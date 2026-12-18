@@ -6,7 +6,7 @@ import {
 } from './engine-model';
 import {
   drivingBusGain, ENGINE_PEAK_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN, THUMP_PEAK_GAIN,
-  TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN,
+  TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN, VOICE_PEAKS,
 } from './mix';
 
 const DT = 1 / 120;

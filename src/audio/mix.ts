@@ -21,6 +21,21 @@ export const THUMP_PEAK_GAIN = 0.18;
 export const TICK_PEAK_GAIN = 0.06;
 export const IMPACT_PEAK_GAIN = 0.2;
 
+export const HANDBRAKE_PEAK_GAIN = 0.12;
+export const HEADLIGHT_PEAK_GAIN = 0.1;
+/** Peak for P and R; D plays at two thirds of it. */
+export const GEAR_PEAK_GAIN = 0.15;
+export const STALK_PEAK_GAIN = 0.06;
+export const SEATBELT_PEAK_GAIN = 0.1;
+export const HAZARD_BUTTON_PEAK_GAIN = 0.08;
+export const PEDAL_PEAK_GAIN = 0.1;
+
+/** Every peak added for driver-control voices; models.test.ts checks them against the beep. */
+export const VOICE_PEAKS: readonly number[] = [
+  HANDBRAKE_PEAK_GAIN, HEADLIGHT_PEAK_GAIN, GEAR_PEAK_GAIN, STALK_PEAK_GAIN,
+  SEATBELT_PEAK_GAIN, HAZARD_BUTTON_PEAK_GAIN, PEDAL_PEAK_GAIN,
+];
+
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */
 export const MAX_ONE_SHOTS = 12;
 

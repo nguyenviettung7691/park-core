@@ -175,18 +175,51 @@ describe('driving sounds', () => {
     sounds.dispose();
   });
 
-  it('plays nothing for operation events and still plays a same-frame impact', () => {
+  it('plays nothing for wiper and ignition events and still plays a same-frame impact', () => {
     const { context, sounds } = setup();
     const before = context.sources.length;
     sounds.update({
       snapshot: snapshot(0),
-      events: [{ kind: 'gear' }, { kind: 'parking-brake', on: true }, { kind: 'stalk' }],
+      events: [{ kind: 'wipers', on: true }, { kind: 'ignition', on: false }],
     });
     expect(context.sources).toHaveLength(before);
     sounds.update({
       snapshot: snapshot(0.01),
-      events: [{ kind: 'impact', strength: 0.5 }, { kind: 'gear' }],
+      events: [{ kind: 'impact', strength: 0.5 }, { kind: 'wipers', on: false }],
     });
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.dispose();
+  });
+
+  it('plays a ratchet for a parking-brake event', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0), events: [{ kind: 'parking-brake', on: true }] });
+    expect(context.sources.length).toBeGreaterThan(before);
+    sounds.dispose();
+  });
+
+  it('uses the telemetry gear for a gear event and plays two gear events once', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0, { gear: 'P' }), events: [{ kind: 'gear' }] });
+    const one = context.sources.length - before;
+    expect(one).toBeGreaterThan(0);
+    sounds.update({ snapshot: snapshot(0.01), events: [{ kind: 'gear' }, { kind: 'gear' }] });
+    expect(context.sources.length - before - one).toBe(one);
+    sounds.dispose();
+  });
+
+  it('plays one pedal burst when the brake rises across 0.05 and survives NaN', () => {
+    const { context, sounds } = setup();
+    sounds.update({ snapshot: snapshot(0, { brake: 0 }), events: [] });
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0.01, { brake: 0.5 }), events: [] });
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.update({ snapshot: snapshot(0.02, { brake: 0.6 }), events: [] });
+    expect(context.sources).toHaveLength(before + 1);
+    expect(() => sounds.update({ snapshot: snapshot(0.03, { brake: Number.NaN }), events: [] }))
+      .not.toThrow();
     expect(context.sources).toHaveLength(before + 1);
     sounds.dispose();
   });

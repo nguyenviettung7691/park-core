@@ -10,6 +10,8 @@ import {
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
 } from './mix';
 import { createVoiceKit } from './voices/core';
+import { pedalEdge, playPedal } from './voices/pedal';
+import { isSwitchEvent, playSwitch, type SwitchEvent } from './voices/switches';
 
 /** The one-shots that make a sound; thump detail and operation events are for rumble. */
 type VoicedEvent =
@@ -101,6 +103,10 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   };
   const targets: EngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0 };
   let lastTimeS: number | null = null;
+  let lastBrake: number | null = null;
+  let lastBrakeTimeS = 0;
+  // Last switch event of each kind this frame; reused so the update allocates nothing.
+  const switches = new Map<SwitchEvent['kind'], SwitchEvent>();
   let disposed = false;
 
   const busTarget = () => level * (ducked ? DUCK_FACTOR : 1);
@@ -178,13 +184,25 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       // add in phase; play one per kind at the strongest strength instead.
       let thump = 0;
       let impact = 0;
+      switches.clear();
       for (const event of events) {
         if (event.kind === 'tick') play(event);
+        else if (isSwitchEvent(event)) switches.set(event.kind, event);
         else if (event.kind === 'thump') thump = Math.max(thump, event.strength);
         else if (event.kind === 'impact') impact = Math.max(impact, event.strength);
       }
       if (thump > 0) play({ kind: 'thump', strength: thump });
       if (impact > 0) play({ kind: 'impact', strength: impact });
+      for (const event of switches.values()) playSwitch(kit, event, telemetry.gear);
+      const brake = telemetry.brake;
+      if (Number.isFinite(brake)) {
+        if (lastBrake !== null && Number.isFinite(timeS)) {
+          const edge = pedalEdge(lastBrake, brake, timeS - lastBrakeTimeS);
+          if (edge) playPedal(kit, edge);
+        }
+        lastBrake = brake;
+        lastBrakeTimeS = timeS;
+      }
     },
     silenceContinuous() {
       const t = now();
@@ -194,6 +212,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       }
       // The next drive starts its engine step from zero instead of a stale gap.
       lastTimeS = null;
+      lastBrake = null;
     },
     tailS() {
       return Math.max(0, kit.endS() - now());
