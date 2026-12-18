@@ -50,12 +50,20 @@ export const IGNITION_STOP_PEAK_GAIN = 0.05;
  */
 export const ENGINE_SUB_GAIN = 0.35;
 
+/** NPC car engine and wheel-roll voices (up to three of each) and pedestrian footsteps. */
+export const NPC_ENGINE_PEAK_GAIN = 0.04;
+export const NPC_WHEEL_PEAK_GAIN = 0.012;
+export const FOOTSTEP_PEAK_GAIN = 0.03;
+/** Low-pass on actor voices so they sound heard through the cabin. */
+export const NPC_CABIN_CUTOFF_HZ = 700;
+
 /** Every peak added for driver-control voices; models.test.ts checks them against the beep. */
 export const VOICE_PEAKS: readonly number[] = [
   HANDBRAKE_PEAK_GAIN, HEADLIGHT_PEAK_GAIN, GEAR_PEAK_GAIN, STALK_PEAK_GAIN,
   SEATBELT_PEAK_GAIN, HAZARD_BUTTON_PEAK_GAIN, PEDAL_PEAK_GAIN,
   WIPER_PEAK_GAIN, HAZARD_TICK_PEAK_GAIN, STEERING_PEAK_GAIN, INTAKE_PEAK_GAIN,
   IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
+  NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN,
 ];
 
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */
