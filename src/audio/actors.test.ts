@@ -85,7 +85,7 @@ describe('createActorSounds car voices', () => {
     const { ctx, sounds } = setup();
     sounds.update(listener, [car('a', 5, 0)], 0.5);
     const voice = voiceNodes(ctx).find((v) => target(v.engine.gain) > 0)!;
-    expect(target(voice.panner.pan)).toBeGreaterThan(0);
+    expect(voice.panner.pan.value).toBeGreaterThan(0);
   });
 
   it('gives only the nearest 3 of 4 cars a voice', () => {
@@ -158,6 +158,7 @@ describe('createActorSounds car voices', () => {
       expect(target(v.engine.gain)).toBe(0);
       expect(target(v.wheel.gain)).toBe(0);
     }
+    ctx.currentTime += 0.1;
     sounds.update(listener, [car('a', 0, 7)], 0.5);
     const voice = voiceNodes(ctx).find((v) => target(v.engine.gain) > 0)!;
     expect(target(voice.wheel.gain)).toBe(0);
@@ -199,8 +200,26 @@ describe('createActorSounds car voices', () => {
     // 'a' leaves, 'd' arrives while all 3 voices are busy: no free voice this frame.
     sounds.update(listener, [car('b', 0, 8), car('c', 0, 12), car('d', 0, 16)], 0.5);
     expect(voiceNodes(ctx).filter((v) => target(v.engine.gain) > 0)).toHaveLength(2);
+    // Before the fade has finished the voice is not offered, even a frame later.
+    ctx.currentTime += 0.1;
+    sounds.update(listener, [car('b', 0, 8), car('c', 0, 12), car('d', 0, 16)], 0.5);
+    expect(voiceNodes(ctx).filter((v) => target(v.engine.gain) > 0)).toHaveLength(2);
+    ctx.currentTime += 0.2;
     sounds.update(listener, [car('b', 0, 8), car('c', 0, 12), car('d', 0, 16)], 0.5);
     expect(voiceNodes(ctx).filter((v) => target(v.engine.gain) > 0)).toHaveLength(3);
+  });
+
+  it('starts a newly assigned voice without gliding frequency, cutoff or pan', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [car('a', 5, 0)], 0.5);
+    const voice = voiceNodes(ctx).find((v) => target(v.engine.gain) > 0)!;
+    expect(voice.panner.pan.setTargetAtTime).not.toHaveBeenCalled();
+    expect(voice.panner.pan.setValueAtTime.mock.calls.at(-1)![0]).toBeGreaterThan(0);
+    for (const o of ctx.oscillators) {
+      expect(o.frequency.setValueAtTime.mock.calls[0]![0]).toBeCloseTo(800 / 30, 6);
+    }
+    sounds.update(listener, [car('a', 5, 0)], 0.5);
+    expect(voice.panner.pan.setTargetAtTime).toHaveBeenCalledTimes(1);
   });
 
   it('works without a stereo panner, connecting straight to the cabin filter', () => {
@@ -275,6 +294,15 @@ describe('createActorSounds footsteps', () => {
     expect(ctx.sources.length).toBe(MAX_CAR_VOICES + 2);
     const starts = ctx.sources.slice(MAX_CAR_VOICES).map((s) => s.start.mock.calls[0]![0] as number);
     expect(starts[1]! - starts[0]!).toBeCloseTo(0.1, 6);
+  });
+
+  it('plays one footstep burst when two pedestrians step in the same frame, at the loudest peak', () => {
+    const { ctx, bus, sounds } = setup();
+    sounds.update(listener, [ped('p', 3, 0), ped('q', 5, 0)], 0.1);
+    sounds.update(listener, [ped('p', 3, 0.8), ped('q', 5, 0.8)], 0.1);
+    const peaks = steps(ctx, bus);
+    expect(peaks).toHaveLength(1);
+    expect(peaks[0]).toBeCloseTo(FOOTSTEP_PEAK_GAIN * actorGain(3, 'pedestrian'), 9);
   });
 
   it.each([

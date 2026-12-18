@@ -249,7 +249,6 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       }
       listener.positionM = telemetry.pose.positionM as [number, number, number];
       listener.headingRad = telemetry.headingRad;
-      actorSounds.update(listener, actors ?? noActors, actorDtS);
       // Same-kind one-shots in one frame (e.g. both rear wheels meeting a wheel stop) would
       // add in phase; play one per kind at the strongest strength instead.
       let thump = 0;
@@ -297,6 +296,8 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         lastBrake = brake;
         lastBrakeTimeS = timeS;
       }
+      // After the learner's own one-shots, so footsteps never take their shared slots.
+      actorSounds.update(listener, actors ?? noActors, actorDtS);
     },
     silenceContinuous() {
       const t = now();

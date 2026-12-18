@@ -10,6 +10,10 @@ import type { BurstOptions, VoiceKit } from './voices/core';
 
 const TIME_CONSTANT_S = 0.05;
 const BRANCH_GAIN = 0.5;
+const IDLE_HZ = 800 / 30;
+/** A fade of 4 time constants leaves under 2% of the gain. */
+const FADE_TIME_S = 4 * TIME_CONSTANT_S;
+const SILENCE_TIME_CONSTANT_S = 0.01;
 const WHEEL_HZ = 900;
 const SECOND_STEP_DELAY_S = 0.1;
 
@@ -21,8 +25,12 @@ export interface ActorSounds {
 
 interface CarVoice {
   id: string | null;
-  /** Fading out; the voice is freed on the next frame. */
+  /** Fading out; the voice is freed once `freeAtS` has passed. */
   fading: boolean;
+  /** Context time from which an unassigned voice may be given a new car. */
+  freeAtS: number;
+  /** Newly assigned: its first drive sets frequency, cutoff and pan without a glide. */
+  fresh: boolean;
   speedMps: number;
   engineFilter: BiquadFilterNode;
   engineGain: GainNode;
@@ -58,6 +66,9 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
     const triBranch = context.createGain();
     const source = context.createBufferSource();
     const panner = typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
+    saw.frequency.setValueAtTime(IDLE_HZ, now());
+    tri.frequency.setValueAtTime(IDLE_HZ, now());
+    panner?.pan.setValueAtTime(0, now());
     saw.type = 'sawtooth';
     tri.type = 'triangle';
     sawBranch.gain.setValueAtTime(BRANCH_GAIN, now());
@@ -89,7 +100,7 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
     tri.start();
     source.start();
     return {
-      id: null, fading: false, speedMps: 0, engineFilter, engineGain, wheelGain, panner,
+      id: null, fading: false, freeAtS: -Infinity, fresh: false, speedMps: 0, engineFilter, engineGain, wheelGain, panner,
       oscillators: [saw, tri], source,
       nodes: [
         saw, tri, sawBranch, triBranch, engineFilter, engineGain, wheelFilter, wheelGain, source,
@@ -134,13 +145,21 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
     voice.wheelGain.gain.setTargetAtTime(0, t, TIME_CONSTANT_S);
   }
 
-  function playSteps(listener: Listener, pose: ActorPose, index: number) {
+  /** Loudest pedestrian step this frame; only that one is played (equal bursts would add in phase). */
+  let framePeak = 0;
+  let frameCount = 0;
+
+  function noteSteps(listener: Listener, pose: ActorPose, index: number) {
     if (!hasStride[index] || !pose.visible) return;
     const peak = FOOTSTEP_PEAK_GAIN * actorGain(actorDistanceM(listener, pose.positionM), 'pedestrian');
     if (!(peak > 0) || !Number.isFinite(peak)) return;
     const count = stepsDue(prevStride[index]!, pose.strideM);
-    for (let n = 0; n < count; n += 1) {
-      stepOptions.peak = peak;
+    if (count > 0 && peak > framePeak) { framePeak = peak; frameCount = count; }
+  }
+
+  function playLoudestSteps() {
+    for (let n = 0; n < frameCount; n += 1) {
+      stepOptions.peak = framePeak;
       stepOptions.delayS = n * SECOND_STEP_DELAY_S;
       kit.burst(stepOptions);
     }
@@ -158,15 +177,26 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
     npcEngineTargets(voice.speedMps, pose.braking, targets);
     const level = actorGain(actorDistanceM(listener, pose.positionM), 'car');
     const t = now();
-    voice.engineFilter.frequency.setTargetAtTime(finiteOr0(targets.cutoffHz), t, TIME_CONSTANT_S);
-    for (const osc of voice.oscillators) {
-      osc.frequency.setTargetAtTime(finiteOr0(targets.frequencyHz), t, TIME_CONSTANT_S);
+    const fresh = voice.fresh;
+    voice.fresh = false;
+    if (fresh) {
+      voice.engineFilter.frequency.setValueAtTime(finiteOr0(targets.cutoffHz), t);
+      for (const osc of voice.oscillators) osc.frequency.setValueAtTime(finiteOr0(targets.frequencyHz), t);
+    } else {
+      voice.engineFilter.frequency.setTargetAtTime(finiteOr0(targets.cutoffHz), t, TIME_CONSTANT_S);
+      for (const osc of voice.oscillators) {
+        osc.frequency.setTargetAtTime(finiteOr0(targets.frequencyHz), t, TIME_CONSTANT_S);
+      }
     }
     voice.engineGain.gain.setTargetAtTime(
       finiteOr0(NPC_ENGINE_PEAK_GAIN * level * targets.gain), t, TIME_CONSTANT_S);
     voice.wheelGain.gain.setTargetAtTime(
       finiteOr0(NPC_WHEEL_PEAK_GAIN * level * targets.wheelGain), t, TIME_CONSTANT_S);
-    voice.panner?.pan.setTargetAtTime(finiteOr0(actorPan(listener, pose.positionM)), t, TIME_CONSTANT_S);
+    if (voice.panner) {
+      const pan = finiteOr0(actorPan(listener, pose.positionM));
+      if (fresh) voice.panner.pan.setValueAtTime(pan, t);
+      else voice.panner.pan.setTargetAtTime(pan, t, TIME_CONSTANT_S);
+    }
   }
 
   return {
@@ -174,18 +204,25 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
       if (disposed) return;
       ensureCapacity(poses.length);
       selectNearestCars(poses, listener, MAX_CAR_VOICES, selected);
-      // Voices fading since the last frame are free now.
+      const nowS = now();
+      // Voices whose fade has finished are free now.
       for (const voice of voices) {
-        if (voice.fading) { voice.fading = false; voice.id = null; voice.speedMps = 0; }
+        if (voice.fading && nowS >= voice.freeAtS) {
+          voice.fading = false; voice.id = null; voice.speedMps = 0;
+        }
       }
       // Voices whose car left the selected set fade out.
       for (const voice of voices) {
-        if (voice.id === null) continue;
+        if (voice.id === null || voice.fading) continue;
         let stillSelected = false;
         for (let i = 0; i < selected.length; i += 1) {
           if (selected[i]!.id === voice.id) { stillSelected = true; break; }
         }
-        if (!stillSelected) { voice.fading = true; fadeOut(voice); }
+        if (!stillSelected) {
+          voice.fading = true;
+          voice.freeAtS = nowS + FADE_TIME_S;
+          fadeOut(voice);
+        }
       }
       // New ids take a free voice (one that was not fading this frame).
       for (let i = 0; i < selected.length; i += 1) {
@@ -194,9 +231,9 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
         let free: CarVoice | null = null;
         for (const v of voices) {
           if (v.id === pose.id) held = true;
-          else if (v.id === null && free === null) free = v;
+          else if (v.id === null && nowS >= v.freeAtS && free === null) free = v;
         }
-        if (!held && free) { free.id = pose.id; free.speedMps = 0; }
+        if (!held && free) { free.id = pose.id; free.speedMps = 0; free.fresh = true; }
       }
       for (const voice of voices) {
         if (voice.id === null || voice.fading) continue;
@@ -208,6 +245,8 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
         drive(voice, listener, pose, poses.indexOf(pose), dtS);
       }
       if (dtS > 0 && Number.isFinite(dtS)) {
+        framePeak = 0;
+        frameCount = 0;
         for (let i = 0; i < poses.length; i += 1) {
           const p = poses[i]!.positionM;
           const ok = Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
@@ -215,12 +254,13 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
           if (ok) { prev[i * 3] = p[0]; prev[i * 3 + 1] = p[1]; prev[i * 3 + 2] = p[2]; }
           const pose = poses[i]!;
           if (pose.kind === 'pedestrian') {
-            playSteps(listener, pose, i);
+            noteSteps(listener, pose, i);
             const stride = pose.strideM;
             hasStride[i] = Number.isFinite(stride) ? 1 : 0;
             if (hasStride[i]) prevStride[i] = stride;
           }
         }
+        playLoudestSteps();
       }
     },
     silence() {
@@ -229,10 +269,12 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
         const t = now();
         voice.engineGain.gain.cancelScheduledValues(t);
         voice.wheelGain.gain.cancelScheduledValues(t);
-        voice.engineGain.gain.setTargetAtTime(0, t, TIME_CONSTANT_S);
-        voice.wheelGain.gain.setTargetAtTime(0, t, TIME_CONSTANT_S);
+        voice.engineGain.gain.setTargetAtTime(0, t, SILENCE_TIME_CONSTANT_S);
+        voice.wheelGain.gain.setTargetAtTime(0, t, SILENCE_TIME_CONSTANT_S);
         voice.id = null;
         voice.fading = false;
+        voice.fresh = false;
+        voice.freeAtS = t + 4 * SILENCE_TIME_CONSTANT_S;
         voice.speedMps = 0;
       }
       hasPrev.fill(0);

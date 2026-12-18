@@ -441,23 +441,24 @@ describe('ignition sounds', () => {
         });
         const targetOf = (p: { setTargetAtTime: { mock: { calls: unknown[][] } } }) =>
           (p.setTargetAtTime.mock.calls.at(-1)?.[0] as number | undefined) ?? 0;
-        const panner = context.panners.find((p) => p.pan.setTargetAtTime.mock.calls.length > 0);
+        const panner = context.panners.find((p) => context.gains.some((g) =>
+          g.connect.mock.calls.some((c) => c[0] === p) && g.gain.setTargetAtTime.mock.calls.length > 0));
         const voiceGains = context.gains.filter((g) =>
           g.connect.mock.calls.some((c) => c[0] === panner));
         const out = {
-          pan: panner ? targetOf(panner.pan) : 0,
+          pan: panner ? panner.pan.value : 0,
           gain: Math.max(0, ...voiceGains.map((g) => targetOf(g.gain))),
         };
         sounds.dispose();
         return out;
       };
       const near = run(5, 0);      // car 5 m ahead on the right
-      const sameAtOrigin = run(0, 0); // 10 m away: quieter than at 5 m
+      const tenMetres = run(0, 0); // 10 m away: quieter than at 5 m
       const far = run(200, 0);     // out of the 25 m range
-      const turned = run(5, Math.PI / 2); // right vector is -z: the car is straight ahead
+      const turned = run(5, Math.PI / 2); // forward is (-sin h, -cos h) = (-1, 0): the car at +x is directly behind, so pan is ~0
       expect(near.pan).toBeGreaterThan(0.9);
       expect(near.gain).toBeGreaterThan(0);
-      expect(near.gain).toBeGreaterThan(sameAtOrigin.gain);
+      expect(near.gain).toBeGreaterThan(tenMetres.gain);
       expect(far.gain).toBe(0);
       expect(far.pan).toBe(0);
       expect(Math.abs(turned.pan)).toBeLessThan(0.1);
