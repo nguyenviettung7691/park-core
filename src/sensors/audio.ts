@@ -18,7 +18,7 @@ const TONE_INTERVAL_S: Readonly<Partial<Record<SensorBand, number>>> = {
 export interface AudioOutput {
   unlock(): Promise<'ready' | 'unavailable'>;
   update(sensors: SensorSnapshot, signedSpeedMps: number, simulationTimeS: number): void;
-  /** Driving sounds (engine, tyres, indicator, impacts); ignored until unlocked. */
+  /** Driving sounds (engine, tyres, indicator, impacts, control switches, wipers, hazard, steering, ignition); ignored until unlocked. */
   drive(frame: DrivingFrame): void;
   setVolume(value: number): void;
   setMuted(value: boolean): void;

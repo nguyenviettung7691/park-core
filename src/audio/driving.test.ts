@@ -23,6 +23,14 @@ function snapshot(t: number, overrides: Partial<VehicleTelemetry> = {}, wheel0 =
   };
 }
 
+/** The gain fed by the 600 Hz bandpass of the steering whirr, wherever it was created. */
+function whirrGainOf(context: RecordingContext) {
+  const filter = context.filters.find((f) =>
+    f.frequency.setValueAtTime.mock.calls.some((c) => c[0] === 600))!;
+  return filter.connect.mock.calls.map((c) => c[0])
+    .find((node) => context.gains.includes(node))!;
+}
+
 function setup() {
   const context = new RecordingContext();
   const sounds = createDrivingSounds(context as unknown as AudioContext,
@@ -43,6 +51,31 @@ describe('driving sounds', () => {
     expect(context.filters).toHaveLength(filters);
     expect(context.sources).toHaveLength(sources);
     sounds.dispose();
+  });
+
+  it('builds the sub, pulse and intake texture once at construction', () => {
+    const context = new RecordingContext();
+    const oscillators = context.oscillators.length;
+    const sources = context.sources.length;
+    const sounds = createDrivingSounds(context as unknown as AudioContext,
+      context.destination as unknown as AudioNode);
+    // Two engine oscillators plus sub and pulse; the whirr and scrub are noise sources.
+    expect(context.oscillators.length - oscillators).toBe(4);
+    // Whirr, scrub and intake loop on noise.
+    expect(context.sources.length - sources).toBe(3);
+    expect(context.sources.filter((source) => source.loop)).toHaveLength(3);
+    const built = context.oscillators.length;
+    const builtSources = context.sources.length;
+    const builtGains = context.gains.length;
+    sounds.update({ snapshot: snapshot(0), events: [] });
+    sounds.update({ snapshot: snapshot(1 / 120, { throttle: 1 }), events: [] });
+    expect(context.oscillators).toHaveLength(built);
+    expect(context.sources).toHaveLength(builtSources);
+    expect(context.gains).toHaveLength(builtGains);
+    sounds.dispose();
+    expect(context.oscillators.every((osc) => osc.stop.mock.calls.length === 1)).toBe(true);
+    expect(context.sources.filter((source) => source.loop)
+      .every((source) => source.stop.mock.calls.length === 1)).toBe(true);
   });
 
   it('plays one buffer source per one-shot event and reports its tail', () => {
@@ -175,19 +208,206 @@ describe('driving sounds', () => {
     sounds.dispose();
   });
 
-  it('plays nothing for operation events and still plays a same-frame impact', () => {
+  it('plays nothing for a wiper event and still plays a same-frame impact', () => {
     const { context, sounds } = setup();
     const before = context.sources.length;
     sounds.update({
       snapshot: snapshot(0),
-      events: [{ kind: 'gear' }, { kind: 'parking-brake', on: true }, { kind: 'stalk' }],
+      events: [{ kind: 'wipers', on: true }],
     });
     expect(context.sources).toHaveLength(before);
     sounds.update({
       snapshot: snapshot(0.01),
-      events: [{ kind: 'impact', strength: 0.5 }, { kind: 'gear' }],
+      events: [{ kind: 'impact', strength: 0.5 }, { kind: 'wipers', on: false }],
     });
     expect(context.sources).toHaveLength(before + 1);
+    sounds.dispose();
+  });
+
+  it('plays a ratchet for a parking-brake event', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0), events: [{ kind: 'parking-brake', on: true }] });
+    expect(context.sources.length).toBeGreaterThan(before);
+    sounds.dispose();
+  });
+
+  it('uses the telemetry gear for a gear event and plays two gear events once', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0, { gear: 'P' }), events: [{ kind: 'gear' }] });
+    const one = context.sources.length - before;
+    expect(one).toBeGreaterThan(0);
+    sounds.update({ snapshot: snapshot(0.01), events: [{ kind: 'gear' }, { kind: 'gear' }] });
+    expect(context.sources.length - before - one).toBe(one);
+    sounds.dispose();
+  });
+
+  it('plays one pedal burst when the brake rises across 0.05 and survives NaN', () => {
+    const { context, sounds } = setup();
+    sounds.update({ snapshot: snapshot(0, { brake: 0 }), events: [] });
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0.01, { brake: 0.5 }), events: [] });
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.update({ snapshot: snapshot(0.02, { brake: 0.6 }), events: [] });
+    expect(context.sources).toHaveLength(before + 1);
+    expect(() => sounds.update({ snapshot: snapshot(0.03, { brake: Number.NaN }), events: [] }))
+      .not.toThrow();
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.dispose();
+  });
+  it('plays a pedal burst when the brake releases across 0.05', () => {
+    const { context, sounds } = setup();
+    sounds.update({ snapshot: snapshot(0, { brake: 0.5 }), events: [] });
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0.01, { brake: 0 }), events: [] });
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.dispose();
+  });
+
+  it('sweeps the wipers every 0.7 s while on and not while off', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    for (const t of [0, 0.35, 0.7, 1.4]) {
+      sounds.update({ snapshot: snapshot(t, { wipers: true }), events: [] });
+    }
+    expect(context.sources).toHaveLength(before + 6);
+    for (const t of [2, 3, 4]) {
+      sounds.update({ snapshot: snapshot(t, { wipers: false }), events: [] });
+    }
+    expect(context.sources).toHaveLength(before + 6);
+    sounds.dispose();
+  });
+
+  it('plays the hazard tick for a tick event while hazard is on, even with ignition off', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    sounds.update({ snapshot: snapshot(0, { hazard: false }), events: [{ kind: 'tick', on: true }] });
+    expect(context.sources).toHaveLength(before + 1);
+    sounds.update({
+      snapshot: snapshot(0.01, { hazard: true, ignition: false }), events: [{ kind: 'tick', on: true }],
+    });
+    expect(context.sources).toHaveLength(before + 3);
+    sounds.dispose();
+  });
+
+  it('drives the steering whirr from the steering rate and mutes it with ignition off', () => {
+    const { context, sounds } = setup();
+    const whirrGain = whirrGainOf(context).gain;
+    sounds.update({ snapshot: snapshot(0, { steeringWheelRad: 0 }), events: [] });
+    sounds.update({ snapshot: snapshot(0.1, { steeringWheelRad: 0.2 }), events: [] });
+    expect(whirrGain.value).toBeGreaterThan(0);
+    sounds.update({ snapshot: snapshot(0.2, { steeringWheelRad: 0.2 }), events: [] });
+    expect(whirrGain.value).toBe(0);
+    sounds.update({ snapshot: snapshot(0.3, { steeringWheelRad: 0.5 }), events: [] });
+    expect(whirrGain.value).toBeGreaterThan(0);
+    sounds.update({ snapshot: snapshot(0.4, { steeringWheelRad: 1, ignition: false }), events: [] });
+    expect(whirrGain.value).toBe(0);
+    sounds.dispose();
+  });
+
+  it('writes no NaN gain for a non-finite steering angle and silences the whirr', () => {
+    const { context, sounds } = setup();
+    const whirrGain = whirrGainOf(context).gain;
+    sounds.update({ snapshot: snapshot(0, { steeringWheelRad: 0 }), events: [] });
+    sounds.update({ snapshot: snapshot(0.1, { steeringWheelRad: 0.2 }), events: [] });
+    expect(() => sounds.update({
+      snapshot: snapshot(0.2, { steeringWheelRad: Number.NaN }), events: [],
+    })).not.toThrow();
+    for (const call of whirrGain.setTargetAtTime.mock.calls) expect(Number.isNaN(call[0])).toBe(false);
+    sounds.silenceContinuous();
+    expect(whirrGain.value).toBe(0);
+    sounds.dispose();
+  });
+});
+
+describe('ignition sounds', () => {
+  const on: DrivingEvent = { kind: 'ignition', on: true };
+  const off: DrivingEvent = { kind: 'ignition', on: false };
+  // A whine oscillator still live: created after the continuous voices and stopped only once.
+  const liveWhines = (context: RecordingContext, built: number) =>
+    context.oscillators.slice(built).filter((osc) => osc.type === 'sawtooth' &&
+      osc.stop.mock.calls.length === 1);
+
+  it('starts one crank for an ignition on event and covers it in the tail', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    expect(context.oscillators).toHaveLength(built + 1);
+    expect(sounds.tailS()).toBeGreaterThan(0.9);
+    expect(sounds.tailS()).toBeLessThanOrEqual(0.96);
+    sounds.dispose();
+  });
+
+  it('a second on within the crank stops the first and leaves exactly one live whine', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    context.currentTime = 0.3;
+    sounds.update({ snapshot: snapshot(0.3), events: [on] });
+    expect(context.oscillators).toHaveLength(built + 2);
+    expect(context.oscillators[built]!.stop.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(liveWhines(context, built)).toHaveLength(1);
+    sounds.dispose();
+  });
+
+  it('on, off, on within the crank leaves one live crank and the engine can run', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    const engineGain = context.gains[1]!;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    sounds.update({ snapshot: snapshot(0.1), events: [off] });
+    expect(liveWhines(context, built)).toHaveLength(0);
+    sounds.update({ snapshot: snapshot(0.2), events: [on] });
+    expect(liveWhines(context, built)).toHaveLength(1);
+    for (let i = 0; i < 240; i += 1) {
+      sounds.update({ snapshot: snapshot(0.2 + i / 120), events: [] });
+    }
+    expect(engineGain.gain.value).toBeGreaterThan(0.001);
+    sounds.dispose();
+  });
+
+  it('plays the stop sound for an ignition off event and stops a running crank', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    const sources = context.sources.length;
+    sounds.update({ snapshot: snapshot(0.05), events: [off] });
+    expect(liveWhines(context, built)).toHaveLength(0);
+    expect(context.sources.length).toBeGreaterThanOrEqual(sources + 2);
+    sounds.dispose();
+  });
+
+  it('dispose and silenceContinuous during a crank do not throw and stop it', () => {
+    const { context, sounds } = setup();
+    const built = context.oscillators.length;
+    sounds.update({ snapshot: snapshot(0), events: [on] });
+    expect(() => sounds.silenceContinuous()).not.toThrow();
+    expect(liveWhines(context, built)).toHaveLength(0);
+    sounds.update({ snapshot: snapshot(1), events: [on] });
+    expect(liveWhines(context, built)).toHaveLength(1);
+    expect(() => sounds.dispose()).not.toThrow();
+    expect(liveWhines(context, built)).toHaveLength(0);
+    for (const osc of context.oscillators.slice(built)) {
+      (osc as unknown as { onended?: () => void }).onended?.();
+    }
+    for (const source of context.sources) source.onended?.();
+    for (const osc of context.oscillators.slice(built)) {
+      expect(osc.disconnect).toHaveBeenCalled();
+    }
+    expect(() => sounds.dispose()).not.toThrow();
+  });
+
+  it('silenceContinuous does not leave the engine stuck silent mid-crank', () => {
+    const { context, sounds } = setup();
+    const engineGain = context.gains[1]!;
+    sounds.update({ snapshot: snapshot(0, { ignition: false }), events: [] });
+    sounds.update({ snapshot: snapshot(0.1, { ignition: true }), events: [] });
+    sounds.silenceContinuous();
+    for (let i = 0; i < 120; i += 1) {
+      sounds.update({ snapshot: snapshot(0.2 + i / 120), events: [] });
+    }
+    expect(engineGain.gain.value).toBeGreaterThan(0.001);
     sounds.dispose();
   });
 });

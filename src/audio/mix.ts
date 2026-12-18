@@ -16,10 +16,50 @@ export const DUCK_RELEASE_S = 0.3;
 /** Voice peaks at bus gain 1. Ducked, each stays at least 6 dB under TONE_GAIN. */
 export const ENGINE_IDLE_GAIN = 0.03;
 export const ENGINE_PEAK_GAIN = 0.09;
+/** Two full-scale oscillators drift into phase, so each gets half of the engine peak. */
+export const ENGINE_BRANCH_GAIN = 0.5;
 export const SCRUB_PEAK_GAIN = 0.06;
 export const THUMP_PEAK_GAIN = 0.18;
 export const TICK_PEAK_GAIN = 0.06;
 export const IMPACT_PEAK_GAIN = 0.2;
+
+export const HANDBRAKE_PEAK_GAIN = 0.12;
+export const HEADLIGHT_PEAK_GAIN = 0.1;
+/** Peak for P and R; D plays at two thirds of it. */
+export const GEAR_PEAK_GAIN = 0.15;
+export const STALK_PEAK_GAIN = 0.06;
+export const SEATBELT_PEAK_GAIN = 0.1;
+export const HAZARD_BUTTON_PEAK_GAIN = 0.08;
+export const PEDAL_PEAK_GAIN = 0.1;
+export const WIPER_PEAK_GAIN = 0.05;
+export const HAZARD_TICK_PEAK_GAIN = 0.06;
+export const STEERING_PEAK_GAIN = 0.04;
+/** Intake hiss on throttle; a peak on the bus like the other voices. */
+export const INTAKE_PEAK_GAIN = 0.03;
+/** Starter-motor whine; the catch burst after it stays under this too. */
+export const IGNITION_CRANK_PEAK_GAIN = 0.1;
+/**
+ * Shutdown shudder plus thunk (their peaks sum to this). Alone it is under the ducked limit. Its
+ * sum with a fading engine is deliberately not asserted: the usual stop is held in P, where the
+ * engine is already silent, and a stop from D overlaps only a falling engine.
+ */
+export const IGNITION_STOP_PEAK_GAIN = 0.05;
+/**
+ * Sub-octave branch gain inside the engine voice. Like ENGINE_BRANCH_GAIN it is not a bus peak
+ * (the engine gain after it is), so it is not listed in VOICE_PEAKS.
+ */
+export const ENGINE_SUB_GAIN = 0.35;
+
+/** Every peak added for driver-control voices; models.test.ts checks them against the beep. */
+export const VOICE_PEAKS: readonly number[] = [
+  HANDBRAKE_PEAK_GAIN, HEADLIGHT_PEAK_GAIN, GEAR_PEAK_GAIN, STALK_PEAK_GAIN,
+  SEATBELT_PEAK_GAIN, HAZARD_BUTTON_PEAK_GAIN, PEDAL_PEAK_GAIN,
+  WIPER_PEAK_GAIN, HAZARD_TICK_PEAK_GAIN, STEERING_PEAK_GAIN, INTAKE_PEAK_GAIN,
+  IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
+];
+
+/** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */
+export const MAX_ONE_SHOTS = 12;
 
 export function drivingBusGain(
   volume: number, muted: boolean, drivingVolume: number, ducked: boolean,
