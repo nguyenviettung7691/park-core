@@ -21,6 +21,9 @@ export const THUMP_PEAK_GAIN = 0.18;
 export const TICK_PEAK_GAIN = 0.06;
 export const IMPACT_PEAK_GAIN = 0.2;
 
+/** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */
+export const MAX_ONE_SHOTS = 12;
+
 export function drivingBusGain(
   volume: number, muted: boolean, drivingVolume: number, ducked: boolean,
 ): number {

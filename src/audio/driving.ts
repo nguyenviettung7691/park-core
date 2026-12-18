@@ -9,6 +9,7 @@ import {
   DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
 } from './mix';
+import { createVoiceKit } from './voices/core';
 
 /** The one-shots that make a sound; thump detail and operation events are for rumble. */
 type VoicedEvent =
@@ -39,27 +40,8 @@ export type DrivingSoundsFactory = (context: AudioContext, destination: AudioNod
 const PARAM_TIME_CONSTANT_S = 0.05;
 const SILENCE_TIME_CONSTANT_S = 0.01;
 const MAX_STEP_S = 0.1;
-const SILENT = 0.0001;
-/** Noise and sine body each reach full scale, so each branch gets half of the burst peak. */
-const BURST_BRANCH_GAIN = 0.5;
-
-/** Long enough that a looped scrub does not audibly repeat. */
-const NOISE_SECONDS = 2.5;
 /** Two full-scale oscillators drift into phase, so each gets half of the engine peak. */
 const ENGINE_BRANCH_GAIN = 0.5;
-
-/** Deterministic white noise (a small LCG) so the buffer is identical every run. */
-function noiseBuffer(context: AudioContext): AudioBuffer {
-  const length = Math.max(1, Math.round(context.sampleRate * NOISE_SECONDS));
-  const buffer = context.createBuffer(1, length, context.sampleRate);
-  const data = buffer.getChannelData(0);
-  let seed = 0x2545f491;
-  for (let i = 0; i < length; i += 1) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    data[i] = seed / 0x80000000 - 1;
-  }
-  return buffer;
-}
 
 export function createDrivingSounds(context: AudioContext, destination: AudioNode): DrivingSounds {
   const now = () => context.currentTime;
@@ -93,7 +75,8 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   engineFilter.connect(engineGain);
   engineGain.connect(bus);
 
-  const noise = noiseBuffer(context);
+  const kit = createVoiceKit(context, bus);
+  const noise = kit.noise;
   const scrubSource = context.createBufferSource();
   const scrubFilter = context.createBiquadFilter();
   scrubSource.buffer = noise;
@@ -118,7 +101,6 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   };
   const targets: EngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0 };
   let lastTimeS: number | null = null;
-  let oneShotEndS = -Infinity;
   let disposed = false;
 
   const busTarget = () => level * (ducked ? DUCK_FACTOR : 1);
@@ -127,65 +109,19 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     bus.gain.setTargetAtTime(busTarget(), now(), timeConstantS);
   }
 
-  /** A filtered noise burst, optionally with a decaying sine body. */
-  function burst(options: {
-    durationS: number; peak: number; filter: BiquadFilterType; cutoffHz: number; bodyHz?: number;
-  }) {
-    const start = now();
-    const end = start + options.durationS;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(options.peak, start);
-    gain.gain.exponentialRampToValueAtTime(SILENT, end);
-    gain.connect(bus);
-    const hasBody = options.bodyHz !== undefined;
-    const noiseBranch = context.createGain();
-    noiseBranch.gain.setValueAtTime(hasBody ? BURST_BRANCH_GAIN : 1, start);
-    noiseBranch.connect(gain);
-    const source = context.createBufferSource();
-    const filter = context.createBiquadFilter();
-    source.buffer = noise;
-    filter.type = options.filter;
-    filter.frequency.setValueAtTime(options.cutoffHz, start);
-    source.connect(filter);
-    filter.connect(noiseBranch);
-    const body = hasBody ? context.createOscillator() : null;
-    const bodyBranch = hasBody ? context.createGain() : null;
-    if (body && bodyBranch) {
-      bodyBranch.gain.setValueAtTime(BURST_BRANCH_GAIN, start);
-      bodyBranch.connect(gain);
-      body.type = 'sine';
-      body.frequency.setValueAtTime(options.bodyHz!, start);
-      body.frequency.exponentialRampToValueAtTime(options.bodyHz! * 0.6, end);
-      body.connect(bodyBranch);
-      body.start(start);
-      body.stop(end);
-    }
-    source.onended = () => {
-      source.disconnect();
-      filter.disconnect();
-      noiseBranch.disconnect();
-      body?.disconnect();
-      bodyBranch?.disconnect();
-      gain.disconnect();
-    };
-    source.start(start);
-    source.stop(end);
-    oneShotEndS = Math.max(oneShotEndS, end);
-  }
-
   function play(event: VoicedEvent) {
     if (event.kind === 'tick') {
-      burst({
+      kit.burst({
         durationS: 0.015, peak: TICK_PEAK_GAIN * (event.on ? 1 : 0.6),
         filter: 'highpass', cutoffHz: event.on ? 2500 : 1500,
       });
     } else if (event.kind === 'thump') {
-      burst({
+      kit.burst({
         durationS: 0.12, peak: THUMP_PEAK_GAIN * event.strength,
         filter: 'lowpass', cutoffHz: 200, bodyHz: 70,
       });
     } else {
-      burst({
+      kit.burst({
         durationS: 0.3 + 0.2 * event.strength, peak: IMPACT_PEAK_GAIN * event.strength,
         filter: 'lowpass', cutoffHz: 400 + 3600 * event.strength, bodyHz: 55,
       });
@@ -260,7 +196,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       lastTimeS = null;
     },
     tailS() {
-      return Math.max(0, oneShotEndS - now());
+      return Math.max(0, kit.endS() - now());
     },
     dispose() {
       if (disposed) return;
