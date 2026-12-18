@@ -59,11 +59,11 @@ describe('driving sounds', () => {
     const sources = context.sources.length;
     const sounds = createDrivingSounds(context as unknown as AudioContext,
       context.destination as unknown as AudioNode);
-    // Two engine oscillators plus sub and pulse; the whirr and scrub are noise sources.
-    expect(context.oscillators.length - oscillators).toBe(4);
-    // Whirr, scrub and intake loop on noise.
-    expect(context.sources.length - sources).toBe(3);
-    expect(context.sources.filter((source) => source.loop)).toHaveLength(3);
+    // Two engine oscillators plus sub and pulse, and 3 car voices (2 each); the whirr and scrub are noise sources.
+    expect(context.oscillators.length - oscillators).toBe(10);
+    // Whirr, scrub and intake, and 3 car-voice wheel rolls, loop on noise.
+    expect(context.sources.length - sources).toBe(6);
+    expect(context.sources.filter((source) => source.loop)).toHaveLength(6);
     const built = context.oscillators.length;
     const builtSources = context.sources.length;
     const builtGains = context.gains.length;
@@ -409,5 +409,63 @@ describe('ignition sounds', () => {
     }
     expect(engineGain.gain.value).toBeGreaterThan(0.001);
     sounds.dispose();
+  });
+
+  describe('actors', () => {
+    const nearCar = (x: number, z: number) => ({
+      id: 'a', kind: 'car' as const, visible: true, positionM: [x, 0, z] as [number, number, number],
+      yawRad: 0, braking: false, strideM: 0, steerRad: 0, indicator: 'off' as const,
+    });
+    const gainActivity = (context: RecordingContext) =>
+      context.gains.filter((g) => context.panners.some((p) => g.connect.mock.calls.some((c) => c[0] === p)))
+        .reduce((n, g) => n + g.gain.setTargetAtTime.mock.calls
+        .filter((c) => (c[0] as number) > 0).length, 0);
+
+    it('voices a nearby car from frame.actors through update', () => {
+      const { context, sounds } = setup();
+      sounds.update({ snapshot: snapshot(0), events: [], actors: [nearCar(0, 5)] });
+      sounds.update({ snapshot: snapshot(0.1), events: [], actors: [nearCar(0, 6)] });
+      expect(context.panners.length).toBeGreaterThan(0);
+      expect(gainActivity(context)).toBeGreaterThan(0);
+      sounds.dispose();
+    });
+
+    it('takes the listener from telemetry pose and heading', () => {
+      const { context, sounds } = setup();
+      const at = (x: number, heading: number) => snapshot(0, {
+        pose: { positionM: [x, 0, 0], rotation: [0, 0, 0, 1] }, headingRad: heading,
+      });
+      // Car at x = 10 is 5 m to the right of a listener at x = 5 heading 0 (right = +x).
+      sounds.update({ snapshot: at(5, 0), events: [], actors: [nearCar(10, 0)] });
+      const pans = context.panners.map((p) => p.pan.setTargetAtTime.mock.calls.at(-1)?.[0] as number | undefined);
+      expect(pans.some((p) => p !== undefined && p > 0.9)).toBe(true);
+      sounds.dispose();
+    });
+
+    it('behaves as before without actors', () => {
+      const { context, sounds } = setup();
+      const built = context.gains.length;
+      sounds.update({ snapshot: snapshot(0), events: [] });
+      expect(context.gains.length).toBe(built);
+      sounds.dispose();
+    });
+
+    it('silenceContinuous silences the car voices', () => {
+      const { context, sounds } = setup();
+      sounds.update({ snapshot: snapshot(0), events: [], actors: [nearCar(0, 5)] });
+      sounds.silenceContinuous();
+      const last = context.gains.filter((g) => g.gain.setTargetAtTime.mock.calls.length > 0)
+        .filter((g) => context.panners.some((p) => g.connect.mock.calls.some((c) => c[0] === p)));
+      expect(last.length).toBeGreaterThan(0);
+      for (const g of last) expect(g.gain.setTargetAtTime.mock.calls.at(-1)![0]).toBe(0);
+      sounds.dispose();
+    });
+
+    it('dispose disposes the car voices', () => {
+      const { context, sounds } = setup();
+      sounds.update({ snapshot: snapshot(0), events: [], actors: [nearCar(0, 5)] });
+      sounds.dispose();
+      for (const p of context.panners) expect(p.disconnect).toHaveBeenCalled();
+    });
   });
 });

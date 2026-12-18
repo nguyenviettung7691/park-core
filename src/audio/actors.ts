@@ -1,14 +1,17 @@
 import type { ActorPose } from '../world/actors';
 import {
-  MAX_CAR_VOICES, actorDistanceM, actorGain, actorPan, actorSpeedMps, npcEngineTargets,
-  selectNearestCars, type Listener, type NpcEngineTargets,
+  MAX_CAR_VOICES, actorDistanceM, actorGain, actorPan, actorSpeedMps,
+  npcEngineTargets, selectNearestCars, stepsDue, type Listener, type NpcEngineTargets,
 } from './actor-model';
-import { NPC_CABIN_CUTOFF_HZ, NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN } from './mix';
-import type { VoiceKit } from './voices/core';
+import {
+  FOOTSTEP_PEAK_GAIN, NPC_CABIN_CUTOFF_HZ, NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN,
+} from './mix';
+import type { BurstOptions, VoiceKit } from './voices/core';
 
 const TIME_CONSTANT_S = 0.05;
 const BRANCH_GAIN = 0.5;
 const WHEEL_HZ = 900;
+const SECOND_STEP_DELAY_S = 0.1;
 
 export interface ActorSounds {
   update(listener: Listener, poses: readonly ActorPose[], dtS: number): void;
@@ -100,6 +103,12 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
   let hasPrev = new Uint8Array(0);
   const selected: ActorPose[] = [];
   const targets: NpcEngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0, wheelGain: 0 };
+  /** Last stride by pose index and whether one is stored (footsteps). */
+  let prevStride = new Float64Array(0);
+  let hasStride = new Uint8Array(0);
+  const stepOptions: BurstOptions = {
+    durationS: 0.05, peak: 0, filter: 'lowpass', cutoffHz: 400, bodyHz: 120, delayS: 0,
+  };
   const previousScratch: [number, number, number] = [0, 0, 0];
   let disposed = false;
 
@@ -109,6 +118,12 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
     nextPrev.set(prev);
     const nextHas = new Uint8Array(count);
     nextHas.set(hasPrev);
+    const nextStride = new Float64Array(count);
+    nextStride.set(prevStride);
+    const nextHasStride = new Uint8Array(count);
+    nextHasStride.set(hasStride);
+    prevStride = nextStride;
+    hasStride = nextHasStride;
     prev = nextPrev;
     hasPrev = nextHas;
   }
@@ -117,6 +132,18 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
     const t = now();
     voice.engineGain.gain.setTargetAtTime(0, t, TIME_CONSTANT_S);
     voice.wheelGain.gain.setTargetAtTime(0, t, TIME_CONSTANT_S);
+  }
+
+  function playSteps(listener: Listener, pose: ActorPose, index: number) {
+    if (!hasStride[index] || !pose.visible) return;
+    const peak = FOOTSTEP_PEAK_GAIN * actorGain(actorDistanceM(listener, pose.positionM), 'pedestrian');
+    if (!(peak > 0) || !Number.isFinite(peak)) return;
+    const count = stepsDue(prevStride[index]!, pose.strideM);
+    for (let n = 0; n < count; n += 1) {
+      stepOptions.peak = peak;
+      stepOptions.delayS = n * SECOND_STEP_DELAY_S;
+      kit.burst(stepOptions);
+    }
   }
 
   function drive(voice: CarVoice, listener: Listener, pose: ActorPose, poseIndex: number, dtS: number) {
@@ -186,6 +213,13 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
           const ok = Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
           hasPrev[i] = ok ? 1 : 0;
           if (ok) { prev[i * 3] = p[0]; prev[i * 3 + 1] = p[1]; prev[i * 3 + 2] = p[2]; }
+          const pose = poses[i]!;
+          if (pose.kind === 'pedestrian') {
+            playSteps(listener, pose, i);
+            const stride = pose.strideM;
+            hasStride[i] = Number.isFinite(stride) ? 1 : 0;
+            if (hasStride[i]) prevStride[i] = stride;
+          }
         }
       }
     },
@@ -202,6 +236,7 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
         voice.speedMps = 0;
       }
       hasPrev.fill(0);
+      hasStride.fill(0);
       selected.length = 0;
     },
     dispose() {

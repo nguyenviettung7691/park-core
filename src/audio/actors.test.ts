@@ -3,7 +3,7 @@ import { RecordingContext } from '../test/fake-audio';
 import type { ActorPose } from '../world/actors';
 import { createActorSounds } from './actors';
 import { actorGain, actorSpeedMps, npcEngineTargets, MAX_CAR_VOICES, type Listener } from './actor-model';
-import { NPC_ENGINE_PEAK_GAIN } from './mix';
+import { FOOTSTEP_PEAK_GAIN, NPC_ENGINE_PEAK_GAIN } from './mix';
 import { createVoiceKit } from './voices/core';
 
 vi.mock('./actor-model', async (importOriginal) => {
@@ -242,5 +242,97 @@ describe('createActorSounds car voices', () => {
     expect(spy.mock.calls.length).toBeGreaterThanOrEqual(4);
     const first = spy.mock.calls[0]![0];
     for (const c of spy.mock.calls) expect(c[0]).toBe(first);
+  });
+});
+
+function ped(id: string, z: number, strideM: number, extra: Partial<ActorPose> = {}): ActorPose {
+  return car(id, 0, z, { kind: 'pedestrian', strideM, ...extra });
+}
+
+/** Footstep one-shots: the gains wired straight to the bus, with their first scheduled value. */
+function steps(ctx: Ctx, bus: unknown) {
+  return ctx.gains
+    .filter((g) => g !== bus && g.connect.mock.calls.some((c) => c[0] === bus))
+    .map((g) => g.gain.setValueAtTime.mock.calls[0]![0] as number);
+}
+
+describe('createActorSounds footsteps', () => {
+  it('plays one footstep for 0.8 m of stride with the distance-scaled peak', () => {
+    const { ctx, bus, sounds } = setup();
+    sounds.update(listener, [ped('p', 3, 0)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
+    sounds.update(listener, [ped('p', 3, 0.8)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES + 1);
+    const peaks = steps(ctx, bus);
+    expect(peaks).toHaveLength(1);
+    expect(peaks[0]).toBeCloseTo(FOOTSTEP_PEAK_GAIN * actorGain(3, 'pedestrian'), 9);
+  });
+
+  it('plays two footsteps for 1.5 m of stride, the second delayed 0.1 s', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [ped('p', 3, 0)], 0.1);
+    sounds.update(listener, [ped('p', 3, 1.5)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES + 2);
+    const starts = ctx.sources.slice(MAX_CAR_VOICES).map((s) => s.start.mock.calls[0]![0] as number);
+    expect(starts[1]! - starts[0]!).toBeCloseTo(0.1, 6);
+  });
+
+  it.each([
+    ['too far', ped('p', 9, 0.8)],
+    ['hidden', ped('p', 3, 0.8, { visible: false })],
+    ['backwards stride', ped('p', 3, -1)],
+    ['5 m stride jump', ped('p', 3, 5)],
+    ['non-finite stride', ped('p', 3, Number.NaN)],
+    ['non-finite position', ped('p', 3, 0.8, { positionM: [Number.NaN, 0, 3] })],
+  ])('plays no footstep when %s', (_name, pose) => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [ped('p', pose.positionM[2], 0, { visible: pose.visible, positionM: pose.positionM })], 0.1);
+    sounds.update(listener, [pose], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
+  });
+
+  it('plays none on a repeated frame with dtS = 0', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [ped('p', 3, 0)], 0.1);
+    sounds.update(listener, [ped('p', 3, 0.8)], 0);
+    sounds.update(listener, [ped('p', 3, 0.8)], 0);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
+    sounds.update(listener, [ped('p', 3, 0.8)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES + 1);
+  });
+
+  it('only records the stride on the first update', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [ped('p', 3, 5.6)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
+  });
+
+  it('never plays a footstep for a car', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [car('a', 0, 30, { strideM: 0 })], 0.1);
+    sounds.update(listener, [car('a', 0, 30, { strideM: 3 })], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
+  });
+
+  it('silence() forgets stride so the next update only records', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, [ped('p', 3, 0)], 0.1);
+    sounds.silence();
+    sounds.update(listener, [ped('p', 3, 0.8)], 0.1);
+    expect(ctx.sources.length).toBe(MAX_CAR_VOICES);
+  });
+
+  it('allocates no arrays per frame when nothing steps', () => {
+    const { sounds } = setup();
+    const poses = [ped('p', 3, 0), car('a', 0, 5)];
+    sounds.update(listener, poses, 0.1);
+    sounds.update(listener, poses, 0.1);
+    const spy = vi.spyOn(Array.prototype, 'filter');
+    const fromSpy = vi.spyOn(Array, 'from');
+    sounds.update(listener, poses, 0.1);
+    expect(spy).not.toHaveBeenCalled();
+    expect(fromSpy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    fromSpy.mockRestore();
   });
 });
