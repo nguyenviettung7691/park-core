@@ -34,7 +34,7 @@
 
 - [ ] **Step 1:** Create three issues titled "Sound effects: driver controls (task 1 of #91)", "Sound effects: pedestrians and NPC cars (task 2 of #91)" and "Sound effects: weather, time of day and map ambience (task 3 of #91)" with `gh issue create`. Task 1's body links the design doc and lists the voices table; Task 3's body notes "synthesis vs samples to be decided again".
 - [ ] **Step 2:** Link each as a sub-issue of #91 with the GitHub sub-issues API (`gh api repos/{owner}/{repo}/issues/91/sub_issues -f sub_issue_id=<id>`, where `<id>` is the issue's numeric `id`, not its number).
-- [ ] **Step 3:** Branch `sfx-driver-controls` from this branch's tip. The design doc is already committed. The PR will say "Closes #<task 1>" and "Part of #91".
+- [ ] **Step 3:** Branch `sfx-driver-controls` from this branch's tip. The design doc is already committed. The PR will say "Closes #105" and "Part of #91".
 
 ---
 
@@ -57,7 +57,7 @@
 - [ ] **Step 3:** Move `noiseBuffer` and `burst` (with its `onended` cleanup and `BURST_BRANCH_GAIN`) out of `driving.ts` into `core.ts` unchanged, adding `delayS` (start = now + delayS), `attackS` (linear ramp from `SILENT` to `peak` over `attackS` before the exponential decay) and the cap (count scheduled end times greater than `context.currentTime`, drop the burst at `MAX_ONE_SHOTS`). `endS()` returns the latest end time seen, replacing `oneShotEndS`.
 - [ ] **Step 4:** In `driving.ts` build `const kit = createVoiceKit(context, bus)`, route the existing tick, thump and impact through `kit.burst`, and make `tailS()` use `kit.endS()`.
 - [ ] **Step 5:** Run `npx vitest run src/audio`. Expect all existing audio tests plus the new ones PASS.
-- [ ] **Step 6: Commit** `refactor audio: extract voice kit from driving sounds (#<task 1>)`.
+- [ ] **Step 6: Commit** `refactor audio: extract voice kit from driving sounds (#105)`.
 
 ---
 
@@ -85,7 +85,7 @@
 - [ ] **Step 3:** Implement `playSwitch` and `playPedal` with `kit.burst`. Shapes are named constants at the top of each file (starting values; the exact numbers are the builder's call): ratchet = 5 highpass clicks of 0.012 s at 2800 to 1800 Hz, 0.025 s apart, descending; release clunk = lowpass 220 Hz, 0.09 s, body 80 Hz; headlight = bandpass click 1600 Hz (on) or 1100 Hz (off), 0.02 s plus 0.05 s lowpass body; gear = lowpass 260 Hz clunk 0.08 s plus 0.01 s highpass tick, peak ×1.5 for P and R; stalk = 0.01 s highpass 2200 Hz; seatbelt snap = bandpass 3200 Hz 0.015 s then 0.012 s at 4200 Hz 0.04 s later, release = one 0.02 s at 2400 Hz; hazard button = 0.015 s at 1800 Hz; pedal = lowpass 180 Hz 0.06 s with body 90 Hz, release peak ×0.6.
 - [ ] **Step 4:** In `driving.ts` `update()`: collect events as today; for `gear`, `parking-brake`, `stalk`, `headlights`, `seatbelt`, `hazard` keep the last event of each kind this frame and call `playSwitch(kit, event, telemetry.gear)` once per kind. Track `lastBrake` and call `pedalEdge` then `playPedal`; reset `lastBrake` to `null` in `silenceContinuous()`; skip when `brake` is not finite.
 - [ ] **Step 5:** Run `npx vitest run src/audio`. Expect PASS.
-- [ ] **Step 6: Commit** `add switch and pedal sound effects (#<task 1>)`.
+- [ ] **Step 6: Commit** `add switch and pedal sound effects (#105)`.
 
 ---
 
@@ -109,7 +109,7 @@
 - [ ] **Step 3:** Implement the three voice files and `loop-model.ts` as specified. The steering rate is `(steer - lastSteer) / dt` from consecutive snapshot times (skipped, keeping the last level, for non-finite values or `dt <= 0`); the gain moves with `setTargetAtTime` like the engine.
 - [ ] **Step 4:** Wire into `driving.ts`: a `WiperClock` checked each `update()` using `telemetry.wipers`; the `tick` branch chooses hazard tick or normal tick from `snapshot.telemetry.hazard`; create the whirr once; `silenceContinuous()` calls `whirr.silence()` and resets the wiper clock; `dispose()` calls `whirr.dispose()`.
 - [ ] **Step 5:** Run `npx vitest run src/audio`. Expect PASS.
-- [ ] **Step 6: Commit** `add wiper, hazard and steering sound effects (#<task 1>)`.
+- [ ] **Step 6: Commit** `add wiper, hazard and steering sound effects (#105)`.
 
 ---
 
@@ -125,7 +125,7 @@
 - [ ] **Step 2:** Run `npx vitest run src/audio`. Expect FAIL.
 - [ ] **Step 3:** Extend `engineTargets` with the formulas above. In `driving.ts` add, created once: a sine sub oscillator into `engineFilter`, a sine pulse oscillator through a depth gain into a tremolo gain placed between `engineFilter` and `engineGain`, and a looping noise source through a bandpass into an intake gain on the bus. Move all of them with `setTargetAtTime` in the existing engine block; stop and disconnect them in `dispose()`; the intake gain goes to 0 in `silenceContinuous()`.
 - [ ] **Step 4:** Run `npx vitest run src/audio`. Expect PASS.
-- [ ] **Step 5: Commit** `give the engine firing pulse, sub and intake texture (#<task 1>)`.
+- [ ] **Step 5: Commit** `give the engine firing pulse, sub and intake texture (#105)`.
 
 ---
 
@@ -145,11 +145,11 @@
 - [ ] **Step 2:** Run `npx vitest run src/audio`. Expect FAIL.
 - [ ] **Step 3:** Implement as specified. In `driving.ts` keep `let crank: { stop(): void } | null`; on `ignition` on: `crank?.stop()` then `crank = playIgnitionStart(kit)`; on off: `crank?.stop(); crank = null; playIgnitionStop(kit)`; clear it in `silenceContinuous()` and `dispose()`.
 - [ ] **Step 4:** Run `npx vitest run src/audio`, then `npm run typecheck` and `npm run test:affected`. Expect PASS.
-- [ ] **Step 5: Commit** `add ignition start and stop sound effects (#<task 1>)`.
+- [ ] **Step 5: Commit** `add ignition start and stop sound effects (#105)`.
 
 ---
 
 ### Task 6: Verify and open the PR
 
 - [ ] **Step 1:** `npm run test:affected` and `npm run typecheck`. Expect PASS. Check by hand that the dev server (`npm run dev`) starts and a drive plays without console errors.
-- [ ] **Step 2:** Open the PR "Sound effects: driver controls" with "Closes #<task 1> · Part of #91", mirroring any PR template, and say plainly that the values were not auditioned by ear and need a listening and tuning pass.
+- [ ] **Step 2:** Open the PR "Sound effects: driver controls" with "Closes #105 · Part of #91", mirroring any PR template, and say plainly that the values were not auditioned by ear and need a listening and tuning pass.

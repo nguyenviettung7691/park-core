@@ -1,6 +1,6 @@
 # Sound effects for driver controls (voice library) — design
 
-Task 1 of #91 (Improve Sound Effect Immersion; sub-issue to be linked under #91).
+Task 1 of #91 (Improve Sound Effect Immersion; sub-issue #105).
 
 ## Intent
 Today's sound is a placeholder: one two-oscillator engine, a curb scrub, and noise-burst ticks,
