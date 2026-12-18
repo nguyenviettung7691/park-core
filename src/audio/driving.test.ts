@@ -45,6 +45,31 @@ describe('driving sounds', () => {
     sounds.dispose();
   });
 
+  it('builds the sub, pulse and intake texture once at construction', () => {
+    const context = new RecordingContext();
+    const oscillators = context.oscillators.length;
+    const sources = context.sources.length;
+    const sounds = createDrivingSounds(context as unknown as AudioContext,
+      context.destination as unknown as AudioNode);
+    // Two engine oscillators plus sub and pulse; the whirr and scrub are noise sources.
+    expect(context.oscillators.length - oscillators).toBe(4);
+    // Whirr, scrub and intake loop on noise.
+    expect(context.sources.length - sources).toBe(3);
+    expect(context.sources.filter((source) => source.loop)).toHaveLength(3);
+    const built = context.oscillators.length;
+    const builtSources = context.sources.length;
+    const builtGains = context.gains.length;
+    sounds.update({ snapshot: snapshot(0), events: [] });
+    sounds.update({ snapshot: snapshot(1 / 120, { throttle: 1 }), events: [] });
+    expect(context.oscillators).toHaveLength(built);
+    expect(context.sources).toHaveLength(builtSources);
+    expect(context.gains).toHaveLength(builtGains);
+    sounds.dispose();
+    expect(context.oscillators.every((osc) => osc.stop.mock.calls.length === 1)).toBe(true);
+    expect(context.sources.filter((source) => source.loop)
+      .every((source) => source.stop.mock.calls.length === 1)).toBe(true);
+  });
+
   it('plays one buffer source per one-shot event and reports its tail', () => {
     const { context, sounds } = setup();
     const before = context.sources.length;

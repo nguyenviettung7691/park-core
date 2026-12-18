@@ -1,6 +1,6 @@
 import type { Gear } from '../contracts';
 import type { WheelEdgeContact } from '../runtime-types';
-import { ENGINE_IDLE_GAIN, ENGINE_PEAK_GAIN } from './mix';
+import { ENGINE_IDLE_GAIN, ENGINE_PEAK_GAIN, INTAKE_PEAK_GAIN } from './mix';
 
 /** A sound-only rev model: it is never read by the physics. */
 export interface EngineInput {
@@ -85,17 +85,38 @@ export function stepEngine(
   return out;
 }
 
-export interface EngineTargets { frequencyHz: number; cutoffHz: number; gain: number }
+export interface EngineTargets {
+  frequencyHz: number;
+  cutoffHz: number;
+  gain: number;
+  /** Firing-pulse (tremolo) rate: one pulse per cylinder firing group, rpm / 30. */
+  pulseHz: number;
+  /** Tremolo depth 0-1: 0.15 at idle load rising to 0.35 at full load. */
+  pulseDepth: number;
+  /** Sub-octave of the firing frequency. */
+  subHz: number;
+  intakeGain: number;
+  intakeCutoffHz: number;
+}
 
 /** Maps engine state to oscillator, filter and gain targets; writes into `out` when given. */
 export function engineTargets(
-  state: EngineState, out: EngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0 },
+  state: EngineState,
+  out: EngineTargets = {
+    frequencyHz: 0, cutoffHz: 0, gain: 0, pulseHz: 0, pulseDepth: 0, subHz: 0, intakeGain: 0,
+    intakeCutoffHz: 0,
+  },
 ): EngineTargets {
   const load = Math.min(1, Math.max(0, state.load));
   // Four-cylinder firing frequency: two pulses per revolution.
   out.frequencyHz = state.rpm / 60 * 2;
   out.cutoffHz = 300 + 1500 * load;
   out.gain = state.level * (ENGINE_IDLE_GAIN + (ENGINE_PEAK_GAIN - ENGINE_IDLE_GAIN) * load);
+  out.pulseHz = state.rpm / 30;
+  out.pulseDepth = 0.15 + 0.2 * load;
+  out.subHz = out.frequencyHz / 2;
+  out.intakeGain = state.level * load * INTAKE_PEAK_GAIN;
+  out.intakeCutoffHz = 500 + 0.5 * state.rpm;
   return out;
 }
 

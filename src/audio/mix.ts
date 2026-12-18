@@ -32,12 +32,19 @@ export const PEDAL_PEAK_GAIN = 0.1;
 export const WIPER_PEAK_GAIN = 0.05;
 export const HAZARD_TICK_PEAK_GAIN = 0.06;
 export const STEERING_PEAK_GAIN = 0.04;
+/** Intake hiss on throttle; a peak on the bus like the other voices. */
+export const INTAKE_PEAK_GAIN = 0.03;
+/**
+ * Sub-octave branch gain inside the engine voice. Like ENGINE_BRANCH_GAIN it is not a bus peak
+ * (the engine gain after it is), so it is not listed in VOICE_PEAKS.
+ */
+export const ENGINE_SUB_GAIN = 0.35;
 
 /** Every peak added for driver-control voices; models.test.ts checks them against the beep. */
 export const VOICE_PEAKS: readonly number[] = [
   HANDBRAKE_PEAK_GAIN, HEADLIGHT_PEAK_GAIN, GEAR_PEAK_GAIN, STALK_PEAK_GAIN,
   SEATBELT_PEAK_GAIN, HAZARD_BUTTON_PEAK_GAIN, PEDAL_PEAK_GAIN,
-  WIPER_PEAK_GAIN, HAZARD_TICK_PEAK_GAIN, STEERING_PEAK_GAIN,
+  WIPER_PEAK_GAIN, HAZARD_TICK_PEAK_GAIN, STEERING_PEAK_GAIN, INTAKE_PEAK_GAIN,
 ];
 
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */

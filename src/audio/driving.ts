@@ -6,7 +6,7 @@ import {
 } from './engine-model';
 import type { Gear } from '../contracts';
 import {
-  DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
+  DUCK_ATTACK_S, DUCK_FACTOR, DUCK_RELEASE_S, ENGINE_SUB_GAIN, IMPACT_PEAK_GAIN, SCRUB_PEAK_GAIN,
   THUMP_PEAK_GAIN, TICK_PEAK_GAIN,
 } from './mix';
 import { createVoiceKit } from './voices/core';
@@ -78,11 +78,44 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   engineHigh.connect(engineHighBranch);
   engineLowBranch.connect(engineFilter);
   engineHighBranch.connect(engineFilter);
-  engineFilter.connect(engineGain);
+  // Sub octave joins the engine tone; a pulse oscillator wobbles the level (tremolo) between the
+  // filter and the engine gain: gain = (1 - depth) + depth * sine, so it never exceeds 1.
+  const engineSub = context.createOscillator();
+  const engineSubBranch = context.createGain();
+  const pulse = context.createOscillator();
+  const pulseDepth = context.createGain();
+  const tremolo = context.createGain();
+  engineSub.type = 'sine';
+  pulse.type = 'sine';
+  engineSub.frequency.setValueAtTime(idleHz / 2, now());
+  pulse.frequency.setValueAtTime(ENGINE_IDLE_RPM / 30, now());
+  engineSubBranch.gain.setValueAtTime(ENGINE_SUB_GAIN, now());
+  pulseDepth.gain.setValueAtTime(0.15, now());
+  tremolo.gain.setValueAtTime(0.85, now());
+  engineSub.connect(engineSubBranch);
+  engineSubBranch.connect(engineFilter);
+  pulse.connect(pulseDepth);
+  pulseDepth.connect(tremolo.gain);
+  engineFilter.connect(tremolo);
+  tremolo.connect(engineGain);
   engineGain.connect(bus);
 
   const kit = createVoiceKit(context, bus);
   const noise = kit.noise;
+  const intakeSource = context.createBufferSource();
+  const intakeFilter = context.createBiquadFilter();
+  const intakeGain = context.createGain();
+  intakeSource.buffer = noise;
+  intakeSource.loop = true;
+  intakeFilter.type = 'bandpass';
+  intakeFilter.frequency.setValueAtTime(900, now());
+  intakeFilter.Q.setValueAtTime(0.7, now());
+  intakeGain.gain.setValueAtTime(0, now());
+  intakeSource.connect(intakeFilter);
+  intakeFilter.connect(intakeGain);
+  intakeGain.connect(bus);
+
+  // Created last so the whirr's gain stays the newest node.
   const whirr = createSteeringWhirr(kit);
   const scrubSource = context.createBufferSource();
   const scrubFilter = context.createBiquadFilter();
@@ -97,6 +130,9 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
 
   engineLow.start();
   engineHigh.start();
+  engineSub.start();
+  pulse.start();
+  intakeSource.start();
   scrubSource.start();
 
   let level = 0;
@@ -106,7 +142,10 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
   const engineInput: { -readonly [K in keyof EngineInput]: EngineInput[K] } = {
     throttle: 0, speedMps: 0, gear: 'P' as Gear, parkingBrake: false, ignition: true,
   };
-  const targets: EngineTargets = { frequencyHz: 0, cutoffHz: 0, gain: 0 };
+  const targets: EngineTargets = {
+    frequencyHz: 0, cutoffHz: 0, gain: 0, pulseHz: 0, pulseDepth: 0, subHz: 0, intakeGain: 0,
+    intakeCutoffHz: 0,
+  };
   let lastTimeS: number | null = null;
   let lastBrake: number | null = null;
   let lastBrakeTimeS = 0;
@@ -186,6 +225,12 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         engineHigh.frequency.setTargetAtTime(targets.frequencyHz * 1.005, t, PARAM_TIME_CONSTANT_S);
         engineFilter.frequency.setTargetAtTime(targets.cutoffHz, t, PARAM_TIME_CONSTANT_S);
         engineGain.gain.setTargetAtTime(targets.gain, t, PARAM_TIME_CONSTANT_S);
+        engineSub.frequency.setTargetAtTime(targets.subHz, t, PARAM_TIME_CONSTANT_S);
+        pulse.frequency.setTargetAtTime(targets.pulseHz, t, PARAM_TIME_CONSTANT_S);
+        pulseDepth.gain.setTargetAtTime(targets.pulseDepth, t, PARAM_TIME_CONSTANT_S);
+        tremolo.gain.setTargetAtTime(1 - targets.pulseDepth, t, PARAM_TIME_CONSTANT_S);
+        intakeFilter.frequency.setTargetAtTime(targets.intakeCutoffHz, t, PARAM_TIME_CONSTANT_S);
+        intakeGain.gain.setTargetAtTime(targets.intakeGain, t, PARAM_TIME_CONSTANT_S);
         scrubGain.gain.setTargetAtTime(
           scrubLevel(snapshot.wheelEdges, speedMps) * SCRUB_PEAK_GAIN, t, PARAM_TIME_CONSTANT_S,
         );
@@ -231,7 +276,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
     },
     silenceContinuous() {
       const t = now();
-      for (const gain of [engineGain.gain, scrubGain.gain]) {
+      for (const gain of [engineGain.gain, scrubGain.gain, intakeGain.gain]) {
         gain.cancelScheduledValues(t);
         gain.setTargetAtTime(0, t, SILENCE_TIME_CONSTANT_S);
       }
@@ -249,12 +294,13 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       if (disposed) return;
       disposed = true;
       whirr.dispose();
-      for (const node of [engineLow, engineHigh, scrubSource]) {
+      for (const node of [engineLow, engineHigh, engineSub, pulse, scrubSource, intakeSource]) {
         node.stop();
         node.disconnect();
       }
       for (const node of [
-        engineLowBranch, engineHighBranch, engineFilter, scrubFilter, engineGain, scrubGain, bus,
+        engineLowBranch, engineHighBranch, engineSubBranch, pulseDepth, tremolo, engineFilter,
+        scrubFilter, intakeFilter, engineGain, scrubGain, intakeGain, bus,
       ]) node.disconnect();
     },
   };
