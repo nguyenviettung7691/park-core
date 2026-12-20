@@ -9,6 +9,8 @@ import {
   TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN, INTAKE_PEAK_GAIN, VOICE_PEAKS,
   IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
   NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN,
+  RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
+  THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
 } from './mix';
 import { MAX_CAR_VOICES } from './actor-model';
 
@@ -210,6 +212,17 @@ describe('driving mix', () => {
     for (const peak of [NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN]) {
       expect(VOICE_PEAKS).toContain(peak);
     }
+    for (const peak of [
+      RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
+      THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
+    ]) {
+      expect(VOICE_PEAKS).toContain(peak);
+    }
+    // Worst simultaneous ambience sets: weather, and map plus time-of-day sounds.
+    expect((RAIN_PEAK_GAIN + WIND_PEAK_GAIN + THUNDER_PEAK_GAIN) * DUCK_FACTOR)
+      .toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    expect((AIR_PEAK_GAIN + MARKET_PEAK_GAIN + BIRD_PEAK_GAIN + ROOSTER_PEAK_GAIN +
+      BARK_PEAK_GAIN + ROOM_PEAK_GAIN) * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
     // Worst case: every car voice at full gain. The sum with the learner's engine is not asserted.
     expect(MAX_CAR_VOICES * (NPC_ENGINE_PEAK_GAIN + NPC_WHEEL_PEAK_GAIN) * DUCK_FACTOR)
       .toBeLessThanOrEqual(TONE_GAIN * 0.5);
