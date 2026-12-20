@@ -277,7 +277,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         if (ignitionEvent) crank = playIgnitionStart(kit);
         else playIgnitionStop(kit);
       }
-      if (Number.isFinite(timeS) && wiperSweepDue(wiperClock, timeS, telemetry.wipers)) {
+      if (Number.isFinite(timeS) && wiperSweepDue(wiperClock, timeS, telemetry.wipers && telemetry.ignition)) {
         playWiperSweep(kit);
       }
       const steer = telemetry.steeringWheelRad;

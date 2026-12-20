@@ -9,6 +9,7 @@ import {
   TICK_PEAK_GAIN, TONE_GAIN, ENGINE_IDLE_GAIN, INTAKE_PEAK_GAIN, VOICE_PEAKS,
   IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
   NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN,
+  PEDAL_PEAK_GAIN, STEERING_PEAK_GAIN, SEATBELT_PEAK_GAIN, GEAR_PEAK_GAIN,
   RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
   THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
 } from './mix';
@@ -218,6 +219,12 @@ describe('driving mix', () => {
     ]) {
       expect(VOICE_PEAKS).toContain(peak);
     }
+    // The issue's loudness classes: pedals very light, steering subtle, clear clicks louder.
+    expect(PEDAL_PEAK_GAIN).toBeLessThan(STEERING_PEAK_GAIN);
+    expect(STEERING_PEAK_GAIN).toBeLessThan(SEATBELT_PEAK_GAIN);
+    expect(SEATBELT_PEAK_GAIN).toBeLessThan(GEAR_PEAK_GAIN);
+    expect(FOOTSTEP_PEAK_GAIN).toBeLessThanOrEqual(NPC_ENGINE_PEAK_GAIN);
+    expect(NPC_WHEEL_PEAK_GAIN).toBeLessThan(NPC_ENGINE_PEAK_GAIN);
     // Worst simultaneous ambience sets: weather, and map plus time-of-day sounds.
     expect((RAIN_PEAK_GAIN + WIND_PEAK_GAIN + THUNDER_PEAK_GAIN) * DUCK_FACTOR)
       .toBeLessThanOrEqual(TONE_GAIN * 0.5);

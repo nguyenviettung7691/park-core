@@ -118,7 +118,7 @@ export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan
     out.thunderLevel = 0.6;
   }
   if (timeOfDay === 'daybreak') out.rooster = ROOSTER_GAP;
-  if (env === 'park' && timeOfDay !== 'night' && weather !== 'storm') {
+  if ((env === 'park' || env === 'roadside') && timeOfDay !== 'night' && weather !== 'storm') {
     out.birds = weather === 'light-rain' || weather === 'heavy-rain' ? BIRD_GAP_RAIN : BIRD_GAP;
   }
   if (env === 'alley' && weather !== 'storm') {
