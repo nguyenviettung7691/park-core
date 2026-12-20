@@ -30,6 +30,37 @@ body {
   line-height: 1.5;
   overflow: hidden;
   overflow-wrap: anywhere;
+  min-width: 1024px;
+}
+
+/* Desktop-only product: below 1024px the layout is not supported, so say so. */
+.screen-notice {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  /* body's overflow:hidden would otherwise clip the 1024px minimum instead of letting it scroll. */
+  html {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .screen-notice {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    box-sizing: border-box;
+    z-index: 100;
+    padding: 6px 12px;
+    background: var(--warn);
+    color: #1a1208;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    text-align: center;
+    pointer-events: none;
+  }
 }
 
 #app {

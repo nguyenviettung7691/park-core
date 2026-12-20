@@ -152,3 +152,14 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   expect(errors).toEqual([]);
 });
+
+test('screen notice shows below 1024px and hides at 1024px', async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await page.goto('/');
+  const notice = page.locator('.screen-notice');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('1024px');
+  await expect(page.getByRole('button').first()).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(notice).toBeHidden();
+});
