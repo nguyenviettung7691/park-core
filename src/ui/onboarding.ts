@@ -7,6 +7,8 @@ import {
   createWheelIllustration,
 } from './onboarding-illustrations';
 import { trapFocus } from './popup-frame';
+import { formatControls, getDeviceContext } from './control-text';
+import { guideContext } from './controls-lines';
 import { renderGamepadControls, renderKindSwitch, type GuideKind } from './gamepad-guide';
 
 const ICONS = {
@@ -220,10 +222,11 @@ export function mountOnboarding(
         keycaps(card, keys);
         el('p', '', card, text);
       }
-      el('p', 'control-extra', cards, vi.keyboardExtra);
+      el('p', 'control-extra', cards, formatControls(vi.keyboardExtra));
     } else {
       // A short keycapped summary; the full gamepad guide lives in Help.
-      el('div', 'control-row control-row--text', cards).append(renderGamepadControls(vi.tutorialGamepadControls));
+      el('div', 'control-row control-row--text', cards).append(renderGamepadControls(
+        vi.tutorialGamepadControls, guideContext('gamepad', getDeviceContext().kind)));
       const ready = Boolean(input?.ready);
       const banner = el('p', `controller-status controller-status--${ready ? 'ready' : 'needs-setup'}`, content);
       banner.dataset.controllerStatus = ready ? 'ready' : 'needs-setup';

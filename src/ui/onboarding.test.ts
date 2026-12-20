@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { formatControls } from './control-text';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountOnboarding } from './onboarding';
@@ -201,7 +202,7 @@ it('gamepad step shows a short keycapped summary of the Xbox buttons', () => {
   mount(1, { ctx: gamepadContext, input: { ...keyboardInput, source: 'gamepad', ready: true } });
   const list = document.querySelector('.control-row--text .controls-guide-list')!;
   const caps = [...list.querySelectorAll('kbd')].map((node) => node.textContent);
-  for (const key of ['D-pad', 'A', 'LB / RB', 'X / Y / B', 'View', 'Menu', 'R / D']) {
+  for (const key of ['D-pad', 'A', 'LB', 'RB', 'X', 'Y', 'B', 'View', 'Menu']) {
     expect(caps).toContain(key);
   }
   expect(caps).not.toContain('P');
@@ -210,7 +211,7 @@ it('gamepad step shows a short keycapped summary of the Xbox buttons', () => {
 
 it('keyboard step teaches the real extras', () => {
   mount(1);
-  expect(document.body.textContent).toContain(messages.keyboardExtra);
+  expect(document.body.textContent).toContain(formatControls(messages.keyboardExtra));
 });
 
 it('backdrop follows origin', () => {

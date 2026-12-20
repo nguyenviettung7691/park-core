@@ -26,6 +26,13 @@ describe('formatControls', () => {
     expect(formatControls(template, gamepad)).toBe('Thắt dây an toàn (R3 + D-pad Trái)');
   });
 
+  it('names the keyboard key without a note for {kb:action}', () => {
+    expect(formatControls('{kb:acknowledge}', gamepad)).toBe('F');
+    const holder = document.createElement('p');
+    holder.append(renderControls('{kb:acknowledge}', gamepad));
+    expect(holder.textContent).toBe('F');
+  });
+
   it('leaves text without tokens and foreign placeholders unchanged', () => {
     expect(formatControls('Tiến (D) vào ô', gamepad)).toBe('Tiến (D) vào ô');
     expect(formatControls('Nhấn {button} để xác nhận', gamepad)).toBe('Nhấn {button} để xác nhận');
@@ -89,7 +96,7 @@ describe('message templates', () => {
     const known = new Set<string>([...Object.keys(KEYBOARD_BINDINGS), 'button']);
     for (const [key, value] of Object.entries(vi)) {
       if (typeof value !== 'string') continue;
-      for (const match of value.matchAll(/\{([A-Za-z0-9]+)\}/g)) {
+      for (const match of value.matchAll(/\{(?:kb:)?([A-Za-z0-9]+)\}/g)) {
         expect(known.has(match[1]!), `${key}: {${match[1]}}`).toBe(true);
       }
     }

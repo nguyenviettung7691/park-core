@@ -1,12 +1,14 @@
 import type { ControllerCalibration } from '../contracts';
 import { vi } from '../messages';
+import type { DeviceContext } from '../input/bindings';
+import { controlsTemplate, guideContext } from './controls-lines';
 import { renderTokenList } from './token-list';
 import { createControllerIllustration } from './controller-illustrations';
 
 /* Gamepad / wheel controls guide (UI batch 04, #41). */
 
-// Single letters only when standalone, so letters inside Vietnamese words stay text.
-const GAMEPAD_TOKENS = /R \/ D|Q \/ E|LB \/ RB|X \/ Y \/ B|D-pad|nút 0|Space|Escape|R3|L3|LT|RT|View|Menu|(?<![\p{L}\p{N}])[ABXYFMCOTNLKHI](?![\p{L}\p{N}])/gu;
+// Device-structural text only; action keys come from `{tokens}` in the templates (#102).
+const GAMEPAD_TOKENS = /D-pad/gu;
 
 export type GuideKind = 'gamepad' | 'wheel';
 
@@ -19,8 +21,10 @@ export function guideKindFor(
 }
 
 /** Gamepad controls copy as a keycapped list: the full guide, or onboarding's short summary. */
-export function renderGamepadControls(text: string = vi.gamepadControls): HTMLUListElement {
-  return renderTokenList(text, GAMEPAD_TOKENS);
+export function renderGamepadControls(
+  text: string = controlsTemplate('gamepad'), ctx?: DeviceContext,
+): HTMLUListElement {
+  return renderTokenList(text, GAMEPAD_TOKENS, undefined, ctx);
 }
 
 /** Gamepad / wheel toggle for the guide figures; the caller swaps the art in `onChange`. */
@@ -63,12 +67,18 @@ export function renderGamepadGuide(kind: GuideKind): HTMLDivElement {
   const captionFor = (value: GuideKind) => value === 'wheel' ? vi.wheelGuideCaption : vi.gamepadGuideCaption;
   caption.textContent = captionFor(kind);
   figure.append(caption);
+  const controls = (value: GuideKind) =>
+    renderGamepadControls(controlsTemplate(value), guideContext('gamepad', value));
+  let list = controls(kind);
   const switcher = renderKindSwitch(kind, (next) => {
     const replacement = draw(next);
     art.replaceWith(replacement);
     art = replacement;
     caption.textContent = captionFor(next);
+    const nextList = controls(next);
+    list.replaceWith(nextList);
+    list = nextList;
   });
-  root.append(figure, switcher, renderGamepadControls());
+  root.append(figure, switcher, list);
   return root;
 }

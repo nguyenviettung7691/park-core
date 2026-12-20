@@ -4,7 +4,8 @@ import {
 
 /* Expands {action} tokens in message templates for the current device (#102). */
 
-const TOKEN = /\{([A-Za-z0-9]+)\}/g;
+/** `{action}` follows the device; `{kb:action}` always names the keyboard key, with no note. */
+export const TOKEN = /\{(kb:)?([A-Za-z0-9]+)\}/g;
 
 export const DEFAULT_DEVICE_CONTEXT: DeviceContext = {
   source: 'keyboard', kind: 'gamepad', calibration: null, lamps: null, switches: null,
@@ -52,13 +53,15 @@ export function onDeviceContextChange(listener: () => void, signal?: AbortSignal
 
 /** The control actions a template names; other `{placeholders}` are not control tokens. */
 export function controlTokens(template: string): ControlAction[] {
-  return [...template.matchAll(TOKEN)].map((match) => match[1]!).filter(isAction);
+  return [...template.matchAll(TOKEN)].map((match) => match[2]!).filter(isAction);
 }
 
 /** Template with each `{action}` replaced by the plain-text label for the device. */
 export function formatControls(template: string, ctx: DeviceContext = current): string {
-  return template.replace(TOKEN, (whole, name: string) =>
-    isAction(name) ? controlLabel(name, ctx).text : whole);
+  return template.replace(TOKEN, (whole, keyboard: string | undefined, name: string) => {
+    if (!isAction(name)) return whole;
+    return keyboard ? KEYBOARD_BINDINGS[name].label : controlLabel(name, ctx).text;
+  });
 }
 
 /** Same expansion as DOM: each keycap is a `kbd.keycap`, the keyboard note stays plain text. */
@@ -66,11 +69,13 @@ export function renderControls(template: string, ctx: DeviceContext = current): 
   const fragment = document.createDocumentFragment();
   let cursor = 0;
   for (const match of template.matchAll(TOKEN)) {
-    const name = match[1]!;
+    const name = match[2]!;
     if (!isAction(name)) continue;
     const at = match.index;
     if (at > cursor) fragment.append(template.slice(cursor, at));
-    const label = controlLabel(name, ctx);
+    const label = match[1]
+      ? { caps: [KEYBOARD_BINDINGS[name].label], keyboardOnly: false }
+      : controlLabel(name, ctx);
     label.caps.forEach((cap, index) => {
       if (index > 0) fragment.append(' + ');
       const key = document.createElement('kbd');

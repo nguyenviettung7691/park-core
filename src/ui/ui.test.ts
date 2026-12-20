@@ -2653,7 +2653,7 @@ it('lists the mirror adjustment key in the paused controls help', () => {
     acknowledgedStepIds: [] };
   mountScreen(element, { kind: 'paused', lesson, reason: 'user' }, context, vi.fn());
   expect(element.textContent).toContain('M: chọn gương');
-  expect(messages.keyboardExtra).toContain('M: chọn gương');
+  expect(messages.keyboardExtra).toContain('{mirror}: chọn gương');
 });
 
 it('tells the driver the car must be stopped before adjusting a mirror', () => {

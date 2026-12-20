@@ -1,19 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { vi } from '../messages';
+import { formatControls } from './control-text';
 import { renderControlsFor, renderControlsGuide } from './controls-guide';
 
 describe('controls guide', () => {
   it('keycaps the controls help', () => {
     const list = renderControlsGuide(vi.controlsHelp);
     expect(list.className).toBe('controls-guide-list');
-    expect(list.textContent).toBe(vi.controlsHelp);
+    expect(list.textContent).toBe(formatControls(vi.controlsHelp));
     const caps = [...list.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
     for (const key of ['W', 'S', 'A', 'D', 'Space', 'Q', 'E', 'F', 'M', 'Escape', '→', '↓', '←']) {
       expect(caps).toContain(key);
     }
     for (const key of ['B', 'H', 'I']) expect(caps).toContain(key);
-    expect(vi.controlsHelp).toContain('B: dây an toàn; H: đèn khẩn cấp; I: khởi động/tắt động cơ');
+    expect(vi.controlsHelp).toContain('{seatbelt}: dây an toàn; {hazard}: đèn khẩn cấp; {ignition}: khởi động/tắt động cơ');
     const accent = list.querySelectorAll('kbd.keycap--accent');
     expect(accent).toHaveLength(1);
     expect(accent[0]!.textContent).toBe('P→D');
@@ -22,7 +23,7 @@ describe('controls guide', () => {
 
   it('controls guide renders quick-settings keys as keycaps', () => {
     expect(vi.controlsHelp).toContain(
-      'C: đổi góc nhìn; O: bật/tắt camera 360°; T: bật/tắt quỹ đạo; N: tắt/bật âm thanh; R: bật/tắt cảm biến; V: bật/tắt toàn màn hình; Escape: tạm dừng.',
+      '{cameraView}: đổi góc nhìn; {camera360}: bật/tắt camera 360°; {trajectory}: bật/tắt quỹ đạo; {sound}: tắt/bật âm thanh; {sensors}: bật/tắt cảm biến; {fullscreen}: bật/tắt toàn màn hình; {pause}: tạm dừng.',
     );
     const list = renderControlsGuide(vi.controlsHelp);
     const caps = [...list.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
@@ -64,7 +65,7 @@ it('keyboard guide mentions mouse look', () => {
 it('source switch picks the guide', () => {
   const keyboard = renderControlsFor('keyboard');
   expect(keyboard.matches('ul.controls-guide-list')).toBe(true);
-  expect(keyboard.textContent).toBe(vi.controlsHelp);
+  expect(keyboard.textContent).toBe(formatControls(vi.controlsHelp));
   const pad = renderControlsFor('gamepad', 'wheel');
   expect(pad.matches('.gamepad-guide')).toBe(true);
   expect(pad.querySelector('svg[data-controller-kind="wheel"]')).not.toBeNull();

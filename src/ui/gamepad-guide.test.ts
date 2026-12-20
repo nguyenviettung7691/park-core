@@ -1,49 +1,50 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import type { ControllerCalibration } from '../contracts';
+import { calibrationForProfile } from '../input/profiles';
 import { vi } from '../messages';
+import { formatControls } from './control-text';
+import { controlsTemplate, guideContext } from './controls-lines';
 import { guideKindFor, renderGamepadControls, renderGamepadGuide } from './gamepad-guide';
 
 const chips = (root: HTMLElement) => [...root.querySelectorAll('kbd.keycap')].map((k) => k.textContent);
-const count = (text: string, token: string) => text.split(token).length - 1;
+const padGuide = () => renderGamepadControls(controlsTemplate('gamepad'), guideContext('gamepad', 'gamepad'));
 
-it('list text equals gamepadControls', () => {
-  expect(renderGamepadGuide('gamepad').querySelector('ul')!.textContent).toBe(vi.gamepadControls);
+it('list text equals the formatted gamepad template', () => {
+  expect(renderGamepadGuide('gamepad').querySelector('ul')!.textContent)
+    .toBe(formatControls(controlsTemplate('gamepad'), guideContext('gamepad', 'gamepad')));
 });
 
-it('teaches the R3 chord, the calibrated buttons and the keyboard keys for the switches (#100)', () => {
-  expect(vi.gamepadControls).toContain('Giữ R3 rồi bấm D-pad Trái / Lên / Phải');
-  expect(vi.gamepadControls).toContain('dây an toàn / đèn khẩn cấp / khởi động hoặc tắt động cơ');
-  expect(vi.gamepadControls).toContain('B: dây an toàn; H: đèn khẩn cấp; I: khởi động/tắt động cơ');
-  expect(chips(renderGamepadControls())).toEqual(expect.arrayContaining(['R3', 'B', 'H', 'I']));
-  for (const caption of [vi.wheelGuideCaption, vi.gamepadGuideCaption, vi.guideWheelExtras]) {
+it('teaches the R3 chord and the keyboard keys for the switches (#100)', () => {
+  const found = chips(padGuide());
+  expect(found).toEqual(expect.arrayContaining(['R3', 'D-pad Trái', 'D-pad Lên', 'D-pad Phải', 'F']));
+  for (const caption of [vi.wheelGuideCaption, vi.guideWheelExtras]) {
     expect(caption).toMatch(/dây an toàn/);
     expect(caption).toMatch(/đèn khẩn cấp/);
     expect(caption).toMatch(/khởi động/);
   }
-  expect(vi.gamepadGuideCaption).toContain('R3');
 });
 
-it('keycaps the Xbox tokens', () => {
-  const found = chips(renderGamepadControls());
-  for (const token of ['LB / RB', 'X / Y / B', 'A', 'R3', 'LT', 'RT', 'View', 'Menu', 'D-pad']) {
+it('keycaps the Xbox buttons', () => {
+  const found = chips(padGuide());
+  for (const token of ['LB', 'RB', 'X', 'Y', 'B', 'A', 'R3', 'LT', 'RT', 'View', 'Menu', 'D-pad']) {
     expect(found).toContain(token);
   }
 });
 
-it('chips the control tokens', () => {
-  const found = chips(renderGamepadGuide('gamepad'));
-  for (const token of ['D-pad', 'R / D', 'F']) {
-    expect(found).toContain(token);
-  }
-  expect(found.filter((t) => t === 'R / D')).toHaveLength(count(vi.gamepadControls, 'R / D'));
+it('wheel guide names the assigned buttons and R / D', () => {
+  const calibration = { ...calibrationForProfile('logitech-g29', 'g29'), indicatorLeftButton: 3 };
+  const ctx = { ...guideContext('gamepad', 'wheel'), calibration };
+  const found = chips(renderGamepadControls(controlsTemplate('wheel'), ctx));
+  expect(found).toContain('nút R / D');
+  expect(found).toContain('nút 3');
 });
 
-it('no longer points at on-screen gear buttons; arrows reach every gear', () => {
-  for (const text of [vi.gamepadControls, vi.tutorialGamepadCaption]) {
+it('arrows reach every gear and no on-screen gear buttons are mentioned', () => {
+  for (const text of [vi.guideIntroGamepad, vi.tutorialGamepadCaption]) {
     expect(text).not.toMatch(/P \/ R \/ N \/ D|trên màn hình/);
   }
-  expect(vi.gamepadControls).toContain('giữ phanh và dùng phím mũi tên');
+  expect(vi.guideIntroGamepad).toContain('giữ phanh và dùng phím mũi tên');
 });
 
 it('draws the requested kind with labels', () => {
@@ -90,9 +91,15 @@ it('caption follows the gamepad / wheel switch', () => {
   expect(caption()).toBe(vi.gamepadGuideCaption);
 });
 
-it('lists L3 for the headlights and the L / K keys', () => {
-  expect(vi.gamepadControls).toContain('L3: bật/tắt đèn pha (giữ L3: gạt mưa)');
-  expect(vi.gamepadControls).toContain('L: đèn pha; K: gạt mưa');
-  const found = chips(renderGamepadControls());
-  for (const token of ['L3', 'L', 'K']) expect(found).toContain(token);
+it('lists L3 for the headlights and holding it for the wipers', () => {
+  const found = chips(padGuide());
+  for (const token of ['L3', 'giữ L3']) expect(found).toContain(token);
+});
+
+it('the list follows the gamepad / wheel switch', () => {
+  const guide = renderGamepadGuide('gamepad');
+  expect(chips(guide)).toContain('LT');
+  guide.querySelector<HTMLButtonElement>('[data-guide-kind="wheel"]')!.click();
+  expect(chips(guide)).not.toContain('LT');
+  expect(guide.querySelectorAll('ul.controls-guide-list')).toHaveLength(1);
 });

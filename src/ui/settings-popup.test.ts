@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { formatControls } from './control-text';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen, type InputSetup } from './screens';
@@ -166,7 +167,7 @@ it('input tab has the controls guide', () => {
   expect(card.querySelector('#input-source')).not.toBeNull();
   const guide = card.querySelector('details.controls-guide')!;
   expect(guide.querySelector('summary')?.textContent).toBe(messages.fullControls);
-  expect(guide.querySelector('ul.controls-guide-list')?.textContent).toBe(messages.controlsHelp);
+  expect(guide.querySelector('ul.controls-guide-list')?.textContent).toBe(formatControls(messages.controlsHelp));
 });
 
 it('escape cancels a pending record reset', () => {

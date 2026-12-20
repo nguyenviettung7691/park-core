@@ -1,9 +1,9 @@
 import type { ControllerCalibration, InputSource } from '../contracts';
 import type { GuideKind } from '../ui/gamepad-guide';
-import { L3_BUTTON, type LampBinding } from './lamp-buttons';
+import { claimedButtons, L3_BUTTON, lampBinding, type LampBinding } from './lamp-buttons';
 import type { OptionalButtonKey } from './calibration';
 import { XBOX_BUTTONS } from './profiles';
-import type { SwitchBinding, SwitchName } from './switch-buttons';
+import { switchBinding, type SwitchBinding, type SwitchName } from './switch-buttons';
 
 /* One table of what the player presses per action on each device (#102). */
 
@@ -101,8 +101,21 @@ function padButton(action: ControlAction, ctx: DeviceContext): ControlLabel | nu
   return label([isDefault ? known.name : buttonCap(index)]);
 }
 
+/** A standard gamepad with no calibration yet: the Xbox defaults the controller would resolve. */
+const DEFAULT_LAMPS: LampBinding = { headlights: L3_BUTTON, wipers: null, holdForWipers: true };
+const DEFAULT_SWITCHES: SwitchBinding = { seatbelt: null, hazard: null, ignition: null, chord: true };
+const isUncalibratedPad = (ctx: DeviceContext): boolean => ctx.kind === 'gamepad' && ctx.calibration === null;
+
+/** Resolves a binding from the calibration when the context did not carry one. */
+function derived<T>(
+  ctx: DeviceContext,
+  resolve: (cal: ControllerCalibration, standard: boolean, claimed: ReadonlySet<number>) => T,
+): T | null {
+  return ctx.calibration ? resolve(ctx.calibration, ctx.kind === 'gamepad', claimedButtons(ctx.calibration)) : null;
+}
+
 function lampLabel(action: 'headlights' | 'wipers', ctx: DeviceContext): ControlLabel | null {
-  const { lamps } = ctx;
+  const lamps = ctx.lamps ?? derived(ctx, lampBinding) ?? (isUncalibratedPad(ctx) ? DEFAULT_LAMPS : null);
   if (lamps === null) return null;
   const nameOf = (index: number) => (ctx.kind === 'gamepad' && index === L3_BUTTON ? 'L3' : buttonCap(index));
   if (action === 'headlights') return lamps.headlights === null ? null : label([nameOf(lamps.headlights)]);
@@ -112,7 +125,7 @@ function lampLabel(action: 'headlights' | 'wipers', ctx: DeviceContext): Control
 }
 
 function switchLabel(action: SwitchName, ctx: DeviceContext): ControlLabel | null {
-  const { switches } = ctx;
+  const switches = ctx.switches ?? derived(ctx, switchBinding) ?? (isUncalibratedPad(ctx) ? DEFAULT_SWITCHES : null);
   if (switches === null) return null;
   const index = switches[action];
   if (index !== null) return label([buttonCap(index)]);

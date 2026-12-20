@@ -54,6 +54,13 @@ describe('gamepad labels', () => {
     expect(controlLabel('ignition', ctx).text).toBe('R3 + D-pad Phải');
   });
 
+  it('assumes the Xbox defaults before any calibration exists', () => {
+    const ctx: DeviceContext = { source: 'gamepad', kind: 'gamepad', calibration: null, lamps: null, switches: null };
+    expect(controlLabel('headlights', ctx).caps).toEqual(['L3']);
+    expect(controlLabel('seatbelt', ctx).caps).toEqual(['R3', 'D-pad Trái']);
+    expect(controlLabel('mirror', ctx).caps).toEqual(['Menu']);
+  });
+
   it('keeps acknowledge on the keyboard with a note', () => {
     const label = controlLabel('acknowledge', xbox());
     expect(label).toEqual({ text: `F ${KEYBOARD_NOTE}`, caps: ['F'], keyboardOnly: true });
