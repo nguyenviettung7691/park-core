@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getDeviceContext } from './ui/control-text';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import { scenarios } from './lessons/scenarios';
@@ -393,6 +394,22 @@ describe('menu lesson preview', () => {
     expect(f.root.querySelector('#vehicle')).not.toBe(select);
     expect(document.activeElement?.id).toBe('vehicle');
     expect(f.root.querySelector('header')?.textContent).toContain(messages.cuv);
+    app.dispose();
+  });
+
+  it('publishes the selected input source and controller kind as the device context', () => {
+    const f = fixture();
+    const app = f.app({ getGamepads: () => [testGamepad()] });
+    expect(getDeviceContext().source).toBe('keyboard');
+    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
+    source.value = 'gamepad';
+    source.dispatchEvent(new Event('change'));
+    expect(getDeviceContext().source).toBe('gamepad');
+    expect(getDeviceContext().kind).toBe('gamepad');
+    const redrawn = f.root.querySelector<HTMLSelectElement>('#input-source')!;
+    redrawn.value = 'keyboard';
+    redrawn.dispatchEvent(new Event('change'));
+    expect(getDeviceContext().source).toBe('keyboard');
     app.dispose();
   });
 

@@ -4,6 +4,7 @@ import type {
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
+import { deviceContextVersion, onDeviceContextChange } from './control-text';
 import { L3_BUTTON, type LampBinding } from '../input/lamp-buttons';
 import type { SwitchBinding } from '../input/switch-buttons';
 import { GATE_GEARS, shifterOf } from '../vehicle/shifter';
@@ -318,7 +319,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     const ticks = steps[lesson.stepIndex]?.items.map((item) => Number(item.done)).join('') ?? '';
     // After the last step the list stays up, all done, while parking completion is evaluated.
     const shown = Math.min(lesson.stepIndex + 1, total);
-    renderCoach(total ? `${lesson.stageId}:${lesson.stepIndex}:${acknowledgement}:${ticks}` : '', () => {
+    renderCoach(total ? `${lesson.stageId}:${lesson.stepIndex}:${acknowledgement}:${ticks}:${deviceContextVersion()}` : '', () => {
       const list = el('ol', 'step-list');
       for (const value of steps) list.append(checklistRow(value, detailed));
       return [
@@ -363,6 +364,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       announcedWarnings = nextWarnings;
     }
   }
+  onDeviceContextChange(() => {
+    renderLesson();
+    renderWeatherHint();
+  }, listeners.signal);
   return {
     updateLesson(lesson) {
       lastLesson = lesson;

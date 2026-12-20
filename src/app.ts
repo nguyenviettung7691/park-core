@@ -20,6 +20,7 @@ import { mountHud } from './ui/hud';
 
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { toggleFullscreen } from './ui/fullscreen';
+import { setDeviceContext } from './ui/control-text';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
@@ -250,7 +251,23 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       guideKind: guideKindFor(matchedProfile?.kind, calibration),
     };
   }
+  /** Tells every renderer which device the control text should name (#102). */
+  function refreshDeviceContext() {
+    const pad = devices.find((candidate) => candidate.index === gamepadIndex);
+    const calibration = pad ? calibrations.get(pad.id) ?? null : null;
+    const matchedProfile = pad ? findControllerProfile(pad) ?? undefined : undefined;
+    const standard = pad?.mapping === 'standard';
+    const claimed = calibration ? claimedButtons(calibration) : null;
+    setDeviceContext({
+      source: context.settings.inputSource,
+      kind: guideKindFor(matchedProfile?.kind, calibration ?? undefined),
+      calibration,
+      lamps: calibration && claimed ? lampBinding(calibration, standard, claimed) : null,
+      switches: calibration && claimed ? switchBinding(calibration, standard, claimed) : null,
+    });
+  }
   function drawScreen() {
+    refreshDeviceContext();
     hud.setSession(view.calibrating ? 'closed' : view.preview);
     hud.updateLesson(currentLesson);
     root.querySelector<HTMLElement>('#hud')!.inert = Boolean(view.overlay || view.calibrating);

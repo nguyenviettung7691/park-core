@@ -18,6 +18,7 @@ function isAction(name: string): name is ControlAction {
 
 let current: DeviceContext = DEFAULT_DEVICE_CONTEXT;
 let currentKey = contextKey(current);
+let version = 0;
 const listeners = new Set<() => void>();
 
 /** What the player would read for every action: equal keys render identical text. */
@@ -34,7 +35,13 @@ export function setDeviceContext(ctx: DeviceContext): void {
   current = ctx;
   if (key === currentKey) return;
   currentKey = key;
+  version++;
   for (const listener of [...listeners]) listener();
+}
+
+/** Changes whenever the control text changes; renderers fold it into their cache keys. */
+export function deviceContextVersion(): number {
+  return version;
 }
 
 export function onDeviceContextChange(listener: () => void, signal?: AbortSignal): void {
