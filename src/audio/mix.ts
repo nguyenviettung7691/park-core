@@ -57,6 +57,22 @@ export const FOOTSTEP_PEAK_GAIN = 0.03;
 /** Low-pass on actor voices so they sound heard through the cabin. */
 export const NPC_CABIN_CUTOFF_HZ = 700;
 
+/** Weather, time-of-day and map ambience, heard through one shared cabin low-pass. */
+export const RAIN_PEAK_GAIN = 0.05;
+export const WIND_PEAK_GAIN = 0.035;
+export const AIR_PEAK_GAIN = 0.03;
+export const MARKET_PEAK_GAIN = 0.03;
+export const ROOM_PEAK_GAIN = 0.02;
+/** Above the engine's idle gain: thunder is rare and mostly sub-bass, so it may exceed it. */
+export const THUNDER_PEAK_GAIN = 0.07;
+/** Tonal one-shots stay at or under ENGINE_IDLE_GAIN; provisional until a listening pass. */
+export const ROOSTER_PEAK_GAIN = 0.02;
+export const BIRD_PEAK_GAIN = 0.02;
+export const BARK_PEAK_GAIN = 0.025;
+export const AMBIENCE_CABIN_CUTOFF_HZ = 1200;
+/** Outdoor ambience scale when the map is covered; approached with a time constant. */
+export const SHELTER_OUTDOOR_SCALE = 0.1;
+
 /** Every peak added for driver-control voices; models.test.ts checks them against the beep. */
 export const VOICE_PEAKS: readonly number[] = [
   HANDBRAKE_PEAK_GAIN, HEADLIGHT_PEAK_GAIN, GEAR_PEAK_GAIN, STALK_PEAK_GAIN,
@@ -64,6 +80,8 @@ export const VOICE_PEAKS: readonly number[] = [
   WIPER_PEAK_GAIN, HAZARD_TICK_PEAK_GAIN, STEERING_PEAK_GAIN, INTAKE_PEAK_GAIN,
   IGNITION_CRANK_PEAK_GAIN, IGNITION_STOP_PEAK_GAIN,
   NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN,
+  RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
+  THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
 ];
 
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */

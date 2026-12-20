@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import type { EnvironmentId } from '../contracts';
+import {
+  ambienceLevels, barkCount, nextGapS, oneShotPlan,
+  type AmbienceFrame, type AmbienceLevels, type OneShotPlan,
+} from './ambience-model';
+import { SHELTER_OUTDOOR_SCALE } from './mix';
+import { TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather } from '../world/weather/conditions';
+
+const levelsOut = (): AmbienceLevels => ({ rain: 9, wind: 9, air: 9, market: 9, room: 9 });
+const planOut = (): OneShotPlan => ({
+  thunder: [1, 1], thunderLevel: 9, rooster: [1, 1], birds: [1, 1], barks: [1, 1],
+});
+const frame = (
+  environmentId: EnvironmentId, weather: Weather = 'clear', timeOfDay: TimeOfDay = 'noon',
+  covered = false,
+): AmbienceFrame => ({ environmentId, conditions: { timeOfDay, weather }, covered });
+const levels = (f: AmbienceFrame) => ambienceLevels(f, levelsOut());
+const plan = (f: AmbienceFrame) => oneShotPlan(f, planOut());
+
+describe('ambience levels', () => {
+  it('maps weather to rain strength', () => {
+    expect(levels(frame('park', 'light-rain')).rain).toBe(0.35);
+    expect(levels(frame('park', 'heavy-rain')).rain).toBe(0.7);
+    expect(levels(frame('park', 'storm')).rain).toBe(1);
+    expect(levels(frame('park', 'clear')).rain).toBe(0);
+  });
+
+  it('scales wind by weather and map openness', () => {
+    expect(levels(frame('park', 'clear')).wind).toBeCloseTo(0.1);
+    expect(levels(frame('park', 'storm')).wind).toBe(1);
+    expect(levels(frame('alley', 'storm')).wind).toBeCloseTo(0.5);
+    expect(levels(frame('garage', 'storm')).wind).toBeCloseTo(0.3);
+    expect(levels(frame('carpark', 'fog')).wind).toBeCloseTo(0.015);
+  });
+
+  it('shelters outdoor levels; the room tone is full under cover and 0.3 in the open', () => {
+    const open = levels(frame('garage', 'storm'));
+    const open2 = { ...open };
+    const covered = levels(frame('garage', 'storm', 'noon', true));
+    expect(covered.rain).toBeCloseTo(open2.rain * SHELTER_OUTDOOR_SCALE);
+    expect(covered.wind).toBeCloseTo(open2.wind * SHELTER_OUTDOOR_SCALE);
+    expect(covered.air).toBeCloseTo(open2.air * SHELTER_OUTDOOR_SCALE);
+    expect(covered.room).toBe(1);
+    expect(open2.room).toBeCloseTo(0.3);
+    expect(levels(frame('carpark', 'clear', 'noon', true)).room).toBe(1);
+    expect(levels(frame('carpark', 'clear', 'noon', false)).room).toBeCloseTo(0.3);
+    const market = levels(frame('two-way', 'clear', 'noon'));
+    const marketCovered = levels(frame('two-way', 'clear', 'noon', true));
+    expect(marketCovered.market).toBeCloseTo(market.market * SHELTER_OUTDOOR_SCALE);
+  });
+
+  it('is loudest by day and quietest at night for the air bed', () => {
+    const air = (t: TimeOfDay) => levels(frame('park', 'clear', t)).air;
+    for (const t of ['daytime', 'noon', 'afternoon'] as const) {
+      expect(air(t)).toBeGreaterThan(air('daybreak'));
+    }
+    expect(air('daybreak')).toBe(air('sunset'));
+    expect(air('daybreak')).toBeGreaterThan(air('night'));
+    expect(air('night')).toBeGreaterThan(0);
+  });
+
+  it('plays the market only in two-way and not at night', () => {
+    expect(levels(frame('two-way', 'clear', 'noon')).market).toBeGreaterThan(0);
+    expect(levels(frame('two-way', 'clear', 'night')).market).toBe(0);
+    for (const env of ['park', 'roadside', 'alley', 'garage', 'carpark'] as const) {
+      expect(levels(frame(env)).market).toBe(0);
+    }
+  });
+
+  it('plays room tone only in garage and carpark', () => {
+    expect(levels(frame('garage')).room).toBeGreaterThan(0);
+    expect(levels(frame('carpark')).room).toBeGreaterThan(0);
+    for (const env of ['park', 'roadside', 'alley', 'two-way'] as const) {
+      expect(levels(frame(env)).room).toBe(0);
+    }
+  });
+
+  it('stays finite and within 0..1 for every combination', () => {
+    for (const env of ['roadside', 'garage', 'alley', 'two-way', 'park', 'carpark'] as const) {
+      for (const w of WEATHERS) for (const t of TIMES_OF_DAY) for (const c of [false, true]) {
+        for (const v of Object.values(levels(frame(env, w, t, c)))) {
+          expect(Number.isFinite(v)).toBe(true);
+          expect(v).toBeGreaterThanOrEqual(0);
+          expect(v).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+});
+
+describe('one-shot plan', () => {
+  it('schedules thunder in storm and heavy rain only', () => {
+    expect(plan(frame('park', 'storm')).thunder).toEqual([10, 30]);
+    const heavy = plan(frame('park', 'heavy-rain'));
+    expect(heavy.thunder).toEqual([45, 90]);
+    expect(heavy.thunderLevel).toBeLessThan(plan(frame('park', 'storm')).thunderLevel);
+    for (const w of ['clear', 'cloudy', 'fog', 'light-rain'] as const) {
+      expect(plan(frame('park', w)).thunder).toBeNull();
+    }
+  });
+
+  it('crows only at daybreak', () => {
+    expect(plan(frame('park', 'clear', 'daybreak')).rooster).toEqual([40, 90]);
+    for (const t of TIMES_OF_DAY.filter((x) => x !== 'daybreak')) {
+      expect(plan(frame('park', 'clear', t)).rooster).toBeNull();
+    }
+  });
+
+  it('plays birds only in the park from daybreak to sunset, not in a storm', () => {
+    for (const t of ['daybreak', 'daytime', 'noon', 'afternoon', 'sunset'] as const) {
+      expect(plan(frame('park', 'clear', t)).birds).not.toBeNull();
+    }
+    expect(plan(frame('park', 'clear', 'night')).birds).toBeNull();
+    expect(plan(frame('park', 'storm', 'noon')).birds).toBeNull();
+    expect(plan(frame('alley', 'clear', 'noon')).birds).toBeNull();
+  });
+
+  it('thins birds in rain: wider gaps in light and heavy rain', () => {
+    for (const w of ['clear', 'cloudy', 'fog'] as const) {
+      expect(plan(frame('park', w, 'noon')).birds).toEqual([6, 18]);
+    }
+    for (const w of ['light-rain', 'heavy-rain'] as const) {
+      expect(plan(frame('park', w, 'noon')).birds).toEqual([15, 40]);
+    }
+  });
+
+  it('barks only in the alley', () => {
+    expect(plan(frame('alley', 'clear', 'noon')).barks).toEqual([20, 60]);
+    expect(plan(frame('alley', 'clear', 'night')).barks).toEqual([12, 30]);
+    expect(plan(frame('alley', 'storm', 'noon')).barks).toBeNull();
+    expect(plan(frame('park', 'clear', 'noon')).barks).toBeNull();
+  });
+});
+
+describe('gap and bark helpers', () => {
+  it('maps random to the range ends and null to Infinity', () => {
+    expect(nextGapS([10, 30], () => 0)).toBe(10);
+    expect(nextGapS([10, 30], () => 1)).toBe(30);
+    expect(nextGapS([10, 30], () => 0.5)).toBe(20);
+    expect(nextGapS(null, () => 0.5)).toBe(Infinity);
+  });
+
+  it('keeps bark counts in 2..4', () => {
+    for (const r of [0, 0.34, 0.5, 0.67, 0.999, 1]) {
+      const n = barkCount(() => r);
+      expect(n).toBeGreaterThanOrEqual(2);
+      expect(n).toBeLessThanOrEqual(4);
+      expect(Number.isInteger(n)).toBe(true);
+    }
+  });
+});
+
+describe('bad input', () => {
+  const bad: AmbienceFrame[] = [
+    { environmentId: 'park', conditions: { timeOfDay: 'noon', weather: 'mist' as Weather }, covered: false },
+    { environmentId: 'park', conditions: { timeOfDay: 'dusk' as TimeOfDay, weather: 'storm' }, covered: false },
+    { environmentId: 'moon' as EnvironmentId, conditions: { timeOfDay: 'noon', weather: 'storm' }, covered: false },
+    { environmentId: 'park', conditions: { timeOfDay: 'noon', weather: NaN as unknown as Weather }, covered: false },
+    { environmentId: 'park', conditions: { timeOfDay: 'noon', weather: 'storm' }, covered: NaN as unknown as boolean },
+  ];
+  it('returns zero levels and a null plan', () => {
+    for (const f of bad) {
+      expect(levels(f)).toEqual({ rain: 0, wind: 0, air: 0, market: 0, room: 0 });
+      const p = plan(f);
+      expect(p).toMatchObject({ thunder: null, rooster: null, birds: null, barks: null });
+      expect(p.thunderLevel).toBe(0);
+    }
+  });
+
+  it('does not allocate', () => {
+    const l = levelsOut();
+    const p = planOut();
+    expect(ambienceLevels(frame('park', 'storm'), l)).toBe(l);
+    expect(oneShotPlan(frame('park', 'storm'), p)).toBe(p);
+    expect(ambienceLevels(bad[0]!, l)).toBe(l);
+    expect(oneShotPlan(bad[0]!, p)).toBe(p);
+  });
+});
