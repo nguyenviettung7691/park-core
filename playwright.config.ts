@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: 'tests/browser',
   fullyParallel: false,
   retries: 0,
+  // The first test of a run also pays for the dev server's cold start on a slow runner.
+  timeout: 60_000,
   workers: 1,
   updateSnapshots: 'none',
   snapshotPathTemplate: process.env.PARK_CORE_ASSET_BASELINES

@@ -533,6 +533,9 @@ export async function driveLesson(
   // True once the looks are fresh enough for the move-off that follows: set by an observation,
   // cleared when the car has to wait for an actor.
   let committedToMove = false;
+  // Once the car has moved the reverse is recorded; only a rest of REVERSE_REST_S makes a new one,
+  // which the actor-wait rule below covers.
+  let hasMoved = false;
   const observeBounded = async () => {
     if (options.skipObservation) return;
     await observe(page, async (lookInput) => {
@@ -651,7 +654,8 @@ export async function driveLesson(
         continue;
       }
     }
-    if (phase === 'drive' && !options.skipObservation && !committedToMove && speed < ACTOR_WAIT_REST_MPS
+    if (speed > ACTOR_WAIT_REST_MPS) hasMoved = true;
+    if (phase === 'drive' && !options.skipObservation && !committedToMove && !hasMoved && speed < ACTOR_WAIT_REST_MPS
       && observedAtS !== null && tel.simulationTimeS - observedAtS > OBSERVATION_FRESH_S) {
       // Still at rest and the looks are about to age out of the window: look again, then go.
       await observeBounded();
