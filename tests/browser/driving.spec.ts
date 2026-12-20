@@ -485,13 +485,13 @@ test('keeps the sensors silhouette and distance visible while warnings are muted
   const proximity = page.locator('#proximity');
   await expect(proximity).toContainText(/\d\.\dm|2\.5m\+/);
   await expect(page.locator('.sensor-guidance')).toHaveCount(0);
-  await page.setViewportSize({ width: 640, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   for (const locator of [proximity]) {
     await expect(locator).toBeVisible();
     const box = await locator.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(640);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(900);
   }
@@ -747,13 +747,13 @@ test('renders camera modes, bounded look, resized overhead, trajectory and mirro
   await page.locator('#trajectory-view').uncheck();
   await closeSettings(page);
   if (browser.browserType().name() === 'chromium') {
-    await page.setViewportSize({ width: 800, height: 600 });
+    await page.setViewportSize({ width: 1024, height: 600 });
     await expect.poll(() => canvas.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
       return [Math.round(bounds.width), Math.round(bounds.height)];
-    })).toEqual([800, 600]);
+    })).toEqual([1024, 600]);
   } else {
-    await checkFreshViewport(browser, page.url(), 800, 600);
+    await checkFreshViewport(browser, page.url(), 1024, 600);
   }
   const beforeDrive = await canvas.screenshot();
   await resume.click();

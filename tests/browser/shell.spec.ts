@@ -70,9 +70,9 @@ test('menu, real rendering, resize, keyboard focus and repeated preview lifecycl
   expect(colors).toBeGreaterThan(2);
   if (browser.browserType().name() === 'firefox') {
     await checkFreshViewport(browser, page.url(), 5000, 300);
-    await checkFreshViewport(browser, page.url(), 400, 3000);
+    await checkFreshViewport(browser, page.url(), 1024, 3000);
   } else {
-    for (const [width, height] of [[5000, 300], [400, 3000], [1280, 720]]) {
+    for (const [width, height] of [[5000, 300], [1024, 3000], [1280, 720]]) {
       await page.setViewportSize({ width, height });
       await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) =>
         element.width <= 2560 && element.height <= 1440)).toBe(true);
@@ -151,4 +151,15 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   await expect(resume).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   expect(errors).toEqual([]);
+});
+
+test('screen notice shows below 1024px and hides at 1024px', async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await page.goto('/');
+  const notice = page.locator('.screen-notice');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('1024px');
+  await expect(page.getByRole('button').first()).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(notice).toBeHidden();
 });

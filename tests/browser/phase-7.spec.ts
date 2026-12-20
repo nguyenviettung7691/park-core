@@ -67,7 +67,7 @@ test('pause help and settings contain focus and never resume driving on close', 
   await expect(page.locator('#camera-mode')).toHaveValue('chase');
 });
 
-for (const [width, height] of [[1440, 900], [412, 915], [390, 844]]) {
+for (const [width, height] of [[1440, 900], [1024, 768]]) {
   test(`HUD reserves the real overhead inset at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
@@ -94,7 +94,7 @@ for (const [width, height] of [[1440, 900], [412, 915], [390, 844]]) {
 }
 
 test('grouped calibration supports long device names, cancel, save and disconnect', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await installObservationAndPad(page);
   await page.goto('/');
   await enterLessonMenu(page);
@@ -145,7 +145,7 @@ test('canceling scoped storage recovery retains unreadable data', async ({ page 
   expect(await page.evaluate(() => localStorage.getItem('park-core.settings.v1'))).toBe('{unreadable');
 });
 
-for (const [width, height] of [[2560, 1440], [1440, 900], [1280, 720], [390, 844]]) {
+for (const [width, height] of [[2560, 1440], [1440, 900], [1280, 720], [1024, 768]]) {
   test(`lesson journey remains readable at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
