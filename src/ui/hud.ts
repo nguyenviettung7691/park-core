@@ -4,9 +4,7 @@ import type {
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
-import { deviceContextVersion, onDeviceContextChange } from './control-text';
-import { L3_BUTTON, type LampBinding } from '../input/lamp-buttons';
-import type { SwitchBinding } from '../input/switch-buttons';
+import { deviceContextVersion, formatControls, onDeviceContextChange, renderControls } from './control-text';
 import { GATE_GEARS, shifterOf } from '../vehicle/shifter';
 import { selectMostSevereWarning } from '../sensors/warnings';
 import type { ObservationPrompt } from '../lessons/observation';
@@ -22,10 +20,6 @@ export interface Hud {
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
   updateSensors(sensors: SensorSnapshot | null): void;
   updateWeatherHint(key: MessageKey | null): void;
-  /** The resolved lamp buttons of the active gamepad calibration; null until known. */
-  setLampButtons(binding: LampBinding | null): void;
-  /** The resolved seatbelt, hazard and ignition buttons; names the engine-start control. */
-  setSwitchButtons(binding: SwitchBinding | null): void;
   updateSettings(settings: SettingsSaveV1): void;
   setSession(phase: PreviewPhase): void;
   dispose(): void;
@@ -56,7 +50,7 @@ function ariaHidden<T extends Element>(element: T): T {
 /** Escape keycap and the short pause hint, shown under every lesson-strip card. */
 function pauseHintRow(): HTMLElement {
   const row = el('p', 'hud-hint');
-  row.append(el('kbd', 'keycap', undefined, 'Escape'), ' ', el('span', '', undefined, vi.pauseHintShort));
+  row.append(renderControls('{pause}'), ' ', el('span', '', undefined, vi.pauseHintShort));
   return row;
 }
 
@@ -169,36 +163,14 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const weatherHintNode = nodes.get('weather-hint')!;
   weatherHintNode.className = 'hud-panel hud-hint weather-hint';
   weatherHintNode.setAttribute('role', 'status');
-  // Hints name the control for the input source in use. The gamepad wording names L3 only when
-  // the active calibration really makes L3 the headlights (tap) or the hold-for-wipers button;
-  // otherwise (wheels, rebound or claimed L3) it points to the pause panel switches.
+  // Hints name the control for the device in use: their `{tokens}` resolve against the device context.
   let weatherHintKey: MessageKey | null = null;
   // Ignition off takes the hint slot: it says how to wake the car, and the weather hint returns after.
   let engineOff = false;
-  let hintSource: InputSource = 'keyboard';
-  let lampButtons: LampBinding | null = null;
-  let switchButtons: SwitchBinding | null = null;
-  /** The engine-off hint names the pad's own control: a calibrated button, else the R3 chord. */
-  function engineOffKey(): MessageKey {
-    if (hintSource !== 'gamepad' || switchButtons === null) return 'engineOffHint';
-    if (switchButtons.ignition !== null) return 'engineOffHintPad';
-    return switchButtons.chord ? 'engineOffHintChord' : 'engineOffHint';
-  }
-  function gamepadHint(key: MessageKey): MessageKey {
-    if (key === 'headlightsHint') {
-      return lampButtons?.headlights === L3_BUTTON ? 'headlightsHintGamepad' : 'headlightsHintKey';
-    }
-    if (key === 'wipersHint') {
-      return lampButtons?.headlights === L3_BUTTON && lampButtons.holdForWipers
-        ? 'wipersHintGamepad' : 'wipersHintKey';
-    }
-    return key;
-  }
   function renderWeatherHint() {
-    const key = engineOff ? engineOffKey() : weatherHintKey;
+    const key = engineOff ? 'engineOffHint' : weatherHintKey;
     weatherHintNode.hidden = key === null;
-    const shown = key !== null && !engineOff && hintSource === 'gamepad' ? gamepadHint(key) : key;
-    setText(weatherHintNode, shown === null ? '' : vi[shown]);
+    setText(weatherHintNode, key === null ? '' : formatControls(vi[key]));
   }
   // Lower row: parking brake, the P R N D rack with the gear label, the indicator text, then the pedals.
   telemetrySub.append(telemetryFields.get('parking-brake')!, gearRack, telemetryFields.get('gear')!,
@@ -286,15 +258,15 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     if (step.state !== 'upcoming') {
       el('span', 'sr-only', head, step.state === 'done' ? vi.checklistStateDone : vi.checklistStateCurrent);
     }
-    el('span', 'step-title', head, vi[step.titleKey]);
+    el('span', 'step-title', head, formatControls(vi[step.titleKey]));
     if (step.state !== 'current' || !detailed) return row;
-    el('p', 'step-instruction', row, vi[step.instructionKey]);
+    el('p', 'step-instruction', row, formatControls(vi[step.instructionKey]));
     const items = el('ul', 'step-items', row);
     for (const item of step.items) {
       const node = el('li', 'step-item', items);
       node.dataset.done = String(item.done);
       node.append(ariaHidden(el('span', 'step-item-mark', undefined, item.done ? '✓' : '☐')));
-      el('span', 'step-item-label', node, vi[item.labelKey]);
+      el('span', 'step-item-label', node, formatControls(vi[item.labelKey]));
     }
     return row;
   }
@@ -325,7 +297,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       return [
         el('p', 'step-eyebrow', undefined, `${vi.taskLabel} ${shown} / ${total}`),
         list,
-        ...(acknowledgement ? [el('p', 'step-acknowledge', undefined, vi.acknowledgeHint)] : []),
+        ...(acknowledgement ? [el('p', 'step-acknowledge', undefined, formatControls(vi.acknowledgeHint))] : []),
         pauseHintRow(),
       ];
     });
@@ -407,10 +379,6 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     update(telemetry, source) {
       lastTelemetry = telemetry;
       if (lastLesson) renderLesson();
-      if (source !== hintSource) {
-        hintSource = source;
-        renderWeatherHint();
-      }
       telemetryNode.hidden = telemetry === null;
       const ignitionOff = telemetry !== null && !telemetry.ignition;
       if (ignitionOff !== engineOff) {
@@ -472,14 +440,6 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     },
     updateWeatherHint(key) {
       weatherHintKey = key;
-      renderWeatherHint();
-    },
-    setLampButtons(binding) {
-      lampButtons = binding;
-      renderWeatherHint();
-    },
-    setSwitchButtons(binding) {
-      switchButtons = binding;
       renderWeatherHint();
     },
     updateSettings(value) {

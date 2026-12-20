@@ -102,6 +102,14 @@ describe('message templates', () => {
     }
   });
 
+  it('has no hard-coded key letters in parentheses (gear letters D and R and the keyboard-only S pedal excepted)', () => {
+    for (const [key, value] of Object.entries(vi)) {
+      if (typeof value !== 'string') continue;
+      const letters = [...value.matchAll(/\(([A-Z])\)/g)].map((m) => m[1]!).filter((l) => l !== 'D' && l !== 'R' && l !== 'S');
+      expect(letters, key).toEqual([]);
+    }
+  });
+
   it('controlTokens lists the actions a template uses', () => {
     expect(controlTokens('{seatbelt} và {hazard}, {button}')).toEqual(['seatbelt', 'hazard']);
   });

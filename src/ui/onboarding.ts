@@ -7,7 +7,7 @@ import {
   createWheelIllustration,
 } from './onboarding-illustrations';
 import { trapFocus } from './popup-frame';
-import { formatControls, getDeviceContext } from './control-text';
+import { formatControls, getDeviceContext, renderControls } from './control-text';
 import { guideContext } from './controls-lines';
 import { renderGamepadControls, renderKindSwitch, type GuideKind } from './gamepad-guide';
 
@@ -236,11 +236,11 @@ export function mountOnboarding(
   } else {
     stageLabel = vi.tutorialReadyStage;
     stageTag = vi.tutorialReadyTag;
-    captionText = vi.tutorialReadyCaption;
+    captionText = formatControls(vi.tutorialReadyCaption);
     art.append(createReadyIllustration());
     headline.textContent = vi.tutorialReady;
     const lead = el('p', 'step-lead', content);
-    withKeycap(lead, vi.tutorialReadyCopy, 'Escape');
+    lead.append(renderControls(vi.tutorialReadyCopy));
     const notice = el('div', 'notice-callout', content);
     const title = el('p', 'notice-title', notice);
     title.append(icon('info'), vi.tutorialNoticeTitle);

@@ -10,6 +10,8 @@ import type {
 } from '../contracts';
 import { testGamepad } from '../test/gamepad';
 import { vi as messages } from '../messages';
+import type { DeviceContext } from '../input/bindings';
+import { DEFAULT_DEVICE_CONTEXT, formatControls, setDeviceContext } from './control-text';
 import { calibrationForProfile, controllerProfiles } from '../input/profiles';
 import { scenarios } from '../lessons/scenarios';
 import { STAGE_IDS } from '../lessons/stage-ids';
@@ -115,11 +117,11 @@ it('shows the F stopped hint only on the current acknowledgement step', () => {
     acknowledgedStepIds: [] };
   const element = root();
   mountScreen(element, { kind: 'playing', lesson }, context, vi.fn());
-  expect(element.textContent).toContain(messages.acknowledgeHint);
-  expect(messages.acknowledgeHint).toContain('F');
+  expect(element.textContent).toContain(formatControls(messages.acknowledgeHint));
+  expect(formatControls(messages.acknowledgeHint)).toContain('F');
   element.replaceChildren();
   mountScreen(element, { kind: 'playing', lesson: { ...lesson, stepIndex: 0 } }, context, vi.fn());
-  expect(element.textContent).not.toContain(messages.acknowledgeHint);
+  expect(element.textContent).not.toContain(formatControls(messages.acknowledgeHint));
 });
 
 it('offers lesson, free-drive, and history entry points from the main menu', () => {
@@ -189,7 +191,7 @@ it('localizes acknowledged steps and obstacle labels in history details', () => 
     kind: 'history-detail', record, status: 'persistent', resetRequested: false,
   }, context, vi.fn());
 
-  expect(element.textContent).toContain(messages.lessonSurveySpace);
+  expect(element.textContent).toContain(formatControls(messages.lessonSurveySpace));
   expect(element.textContent).toContain('Xe đỗ bên trái');
   expect(element.textContent).toContain(`${messages.metricCurbTouches}4`);
   expect(element.textContent).not.toContain('survey-space');
@@ -574,19 +576,22 @@ it('keeps the weather hint out of the telemetry panel so showing it moves nothin
   hud.dispose();
 });
 
-it('words the weather hint for the input source in use', () => {
+const gamepadContext = (over: Partial<DeviceContext> = {}): DeviceContext => ({
+  ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad', kind: 'gamepad', ...over,
+});
+afterEach(() => setDeviceContext(DEFAULT_DEVICE_CONTEXT));
+
+it('words the weather hint for the device in use', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   const hint = element.querySelector<HTMLElement>('.weather-hint')!;
-  hud.setLampButtons({ headlights: 10, wipers: null, holdForWipers: true });
-  hud.update(null, 'gamepad');
+  setDeviceContext(gamepadContext({ lamps: { headlights: 10, wipers: null, holdForWipers: true } }));
   hud.updateWeatherHint('headlightsHint');
   expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
   hud.updateWeatherHint('wipersHint');
-  expect(hint.textContent).toBe(messages.wipersHintGamepad);
-  expect(hint.textContent).toBe('Trời mưa: giữ L3 để bật gạt mưa');
-  // Switching source rewords the hint already showing.
-  hud.update(null, 'keyboard');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (giữ L3)');
+  // Switching device rewords the hint already showing.
+  setDeviceContext(DEFAULT_DEVICE_CONTEXT);
   expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (K)');
   hud.dispose();
 });
@@ -595,16 +600,15 @@ it('names the keyboard key when L3 is not the lamp button', () => {
   const element = root();
   const hud = mountHud(element, vi.fn());
   const hint = element.querySelector<HTMLElement>('.weather-hint')!;
-  hud.update(null, 'gamepad');
   // No lamp button resolved (wheel, claimed or rebound L3).
-  hud.setLampButtons({ headlights: null, wipers: null, holdForWipers: false });
+  setDeviceContext(gamepadContext({ lamps: { headlights: null, wipers: null, holdForWipers: false } }));
   hud.updateWeatherHint('headlightsHint');
-  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha bằng phím L trên bàn phím');
+  expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L (bàn phím))');
   hud.updateWeatherHint('wipersHint');
-  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
-  // Headlights on L3 with a separate wipers button: the wipers hint cannot say hold L3.
-  hud.setLampButtons({ headlights: 10, wipers: 3, holdForWipers: false });
-  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (K (bàn phím))');
+  // Headlights on L3 with a separate wipers button: the wipers hint names that button.
+  setDeviceContext(gamepadContext({ lamps: { headlights: 10, wipers: 3, holdForWipers: false } }));
+  expect(hint.textContent).toBe('Trời mưa: bật gạt mưa (nút 3)');
   hud.updateWeatherHint('headlightsHint');
   expect(hint.textContent).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
   hud.dispose();
@@ -696,6 +700,41 @@ describe('batch 06 HUD corners', () => {
     hud.dispose();
   });
 
+  it('step card and checklist name the controls of the device and follow a device change', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    hud.updateLesson({ stageId: 1, stepIndex: 0, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+    expect(coach.querySelector('p.step-instruction')?.textContent).toContain('Thắt dây an toàn (B)');
+    expect(coach.querySelector('.step-item-label')?.textContent).toBe('Thắt dây an toàn (B)');
+    setDeviceContext(gamepadContext());
+    expect(coach.querySelector('p.step-instruction')?.textContent).toContain('Thắt dây an toàn (R3 + D-pad Trái)');
+    expect(coach.querySelector('.step-item-label')?.textContent).toBe('Thắt dây an toàn (R3 + D-pad Trái)');
+    expect(coach.querySelector('.hud-hint kbd.keycap')?.textContent).toBe('View');
+    setDeviceContext(DEFAULT_DEVICE_CONTEXT);
+    expect(coach.querySelector('.step-item-label')?.textContent).toBe('Thắt dây an toàn (B)');
+    hud.dispose();
+  });
+
+  it('acknowledge hint stays on the keyboard key for a gamepad player', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    setDeviceContext(gamepadContext());
+    hud.updateLesson({ stageId: 2, stepIndex: 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+    expect(element.querySelector('.step-acknowledge')?.textContent)
+      .toBe('Khi xe đã dừng hẳn, nhấn F (bàn phím) để xác nhận bước này.');
+    hud.dispose();
+  });
+
+  it('mirror messages name the calibrated mirror button', () => {
+    const calibration = { ...calibrationForProfile('xbox-series-x', 'xbox'), mirrorButton: 5 };
+    const ctx = gamepadContext({ calibration });
+    expect(formatControls(messages.mirrorAdjustLeft, ctx)).toContain('nhấn nút 5 để chuyển gương');
+    expect(formatControls(messages.mirrorAdjustLeft, DEFAULT_DEVICE_CONTEXT)).toContain('nhấn M để chuyển gương');
+  });
+
   it('lesson step card shows the current step', () => {
     const element = root();
     const hud = mountHud(element, vi.fn());
@@ -712,7 +751,7 @@ describe('batch 06 HUD corners', () => {
     expect(coach.querySelector('p.step-eyebrow')?.textContent).toBe(`Thao tác 2 / ${total}`);
     expect(coach.querySelector('.step-segments')).toBeNull();
     expect(coach.querySelector('p.step-instruction')?.textContent)
-      .toBe(messages[scenarios[1].steps[1].instructionKey]);
+      .toBe(formatControls(messages[scenarios[1].steps[1].instructionKey]));
     expect(coach.textContent).toContain(messages.pauseHintShort);
     hud.dispose();
   });
@@ -2922,9 +2961,9 @@ describe('seatbelt, hazard and ignition on the telemetry panel', () => {
     hud.updateWeatherHint('wipersHint');
     hud.update({ ...base, ignition: false }, 'keyboard');
     expect(hint.hidden).toBe(false);
-    expect(hint.textContent).toBe(messages.engineOffHint);
+    expect(hint.textContent).toBe(formatControls(messages.engineOffHint));
     hud.update(base, 'keyboard');
-    expect(hint.textContent).toBe(messages.wipersHint);
+    expect(hint.textContent).toBe(formatControls(messages.wipersHint));
     hud.updateWeatherHint(null);
     expect(hint.hidden).toBe(true);
     hud.update({ ...base, ignition: false }, 'keyboard');
@@ -2934,24 +2973,19 @@ describe('seatbelt, hazard and ignition on the telemetry panel', () => {
     hud.dispose();
   });
 
-  it('names the engine start control for the input source in use (#100)', () => {
+  it('names the engine start control for the device in use (#100)', () => {
     const { hud, hint } = mount();
     const off = { ...base, ignition: false };
-    hud.setSwitchButtons({ seatbelt: null, hazard: null, ignition: null, chord: true });
-    hud.update(off, 'keyboard');
-    expect(hint.textContent).toBe(messages.engineOffHint);
+    setDeviceContext(gamepadContext({ switches: { seatbelt: null, hazard: null, ignition: null, chord: true } }));
     hud.update(off, 'gamepad');
-    expect(hint.textContent).toBe(messages.engineOffHintChord);
-    hud.setSwitchButtons({ seatbelt: null, hazard: null, ignition: 9, chord: true });
-    expect(hint.textContent).toBe(messages.engineOffHintPad);
-    hud.update(off, 'keyboard');
-    expect(hint.textContent).toBe(messages.engineOffHint);
+    expect(hint.textContent).toBe('Động cơ tắt: nhấn R3 + D-pad Phải để khởi động');
+    setDeviceContext(gamepadContext({ switches: { seatbelt: null, hazard: null, ignition: 9, chord: true } }));
+    expect(hint.textContent).toBe('Động cơ tắt: nhấn nút 9 để khởi động');
+    setDeviceContext(DEFAULT_DEVICE_CONTEXT);
+    expect(hint.textContent).toBe('Động cơ tắt: nhấn I để khởi động');
     // No chord and no calibrated button (a wheel without one): only the keyboard key remains.
-    hud.setSwitchButtons({ seatbelt: null, hazard: null, ignition: null, chord: false });
-    hud.update(off, 'gamepad');
-    expect(hint.textContent).toBe(messages.engineOffHint);
-    hud.setSwitchButtons(null);
-    expect(hint.textContent).toBe(messages.engineOffHint);
+    setDeviceContext(gamepadContext({ kind: 'wheel', switches: { seatbelt: null, hazard: null, ignition: null, chord: false } }));
+    expect(hint.textContent).toBe('Động cơ tắt: nhấn I (bàn phím) để khởi động');
     hud.dispose();
   });
 });

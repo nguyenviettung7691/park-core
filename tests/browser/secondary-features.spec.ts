@@ -127,7 +127,7 @@ test('an Xbox pad toggles the seatbelt, hazard and ignition with R3 + D-pad and 
   await expect(lamp('hazard')).toHaveAttribute('data-on', 'true');
   await chord(15);
   await expect(panel).toHaveAttribute('data-ignition', 'off');
-  await expect(page.locator('#weather-hint')).toHaveText(vi.engineOffHintChord);
+  await expect(page.locator('#weather-hint')).toHaveText('Động cơ tắt: nhấn R3 + D-pad Phải để khởi động');
   await chord(15);
   await expect(panel).toHaveAttribute('data-ignition', 'on');
   // The D-pad stayed a chord while R3 was held: no gear was shifted out of P.

@@ -1,6 +1,7 @@
 import type {
   AttemptSummary, CompletedAttemptRecord, FailureReason, ObservationRecord, ObservationTarget,
 } from '../contracts';
+import { formatControls } from './control-text';
 import { vi } from '../messages';
 import type { AttemptHistoryStatus } from '../runtime-types';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
@@ -20,7 +21,7 @@ const FAILURE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
 };
 const STEP_LABELS = new Map(
   Object.values(scenarios).flatMap(({ steps }) =>
-    steps.map((step) => [step.id, vi[step.instructionKey]] as const)),
+    steps.map((step) => [step.id, formatControls(vi[step.instructionKey])] as const)),
 );
 const OBSTACLE_MESSAGES: Readonly<Record<string, keyof typeof vi>> = {
   ground: 'obstacleGround',

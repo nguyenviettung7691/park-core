@@ -880,22 +880,22 @@ describe('lamp hints follow the active calibration', () => {
 
   it('a wheel points to the keyboard keys', async () => {
     const r = await drive('wheel', { reverseButton: 4, driveButton: 5 });
-    expect(r.wipers).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
-    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha bằng phím L trên bàn phím');
+    expect(r.wipers).toBe('Trời mưa: bật gạt mưa (K (bàn phím))');
+    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha (L (bàn phím))');
     r.app.dispose();
   });
 
   it('an Xbox default calibration says hold L3', async () => {
     const r = await drive('Xbox Wireless Controller Series X', { headlightsButton: 10 });
-    expect(r.wipers).toBe('Trời mưa: giữ L3 để bật gạt mưa');
+    expect(r.wipers).toBe('Trời mưa: bật gạt mưa (giữ L3)');
     expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha (L3)');
     r.app.dispose();
   });
 
   it('a pad whose L3 is claimed by recenter points to the keyboard keys', async () => {
     const r = await drive('Xbox Wireless Controller Series X', { recenterButton: 10 });
-    expect(r.wipers).toBe('Trời mưa: bật gạt mưa bằng phím K trên bàn phím');
-    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha bằng phím L trên bàn phím');
+    expect(r.wipers).toBe('Trời mưa: bật gạt mưa (K (bàn phím))');
+    expect(r.headlights).toBe('Trời tối hoặc sương mù: bật đèn pha (L (bàn phím))');
     r.app.dispose();
   });
 });
