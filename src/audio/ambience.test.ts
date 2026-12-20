@@ -2,13 +2,21 @@ import { describe, expect, it } from 'vitest';
 import type { EnvironmentId } from '../contracts';
 import { RecordingContext } from '../test/fake-audio';
 import type { TimeOfDay, Weather } from '../world/weather/conditions';
-import { createAmbienceSounds } from './ambience';
-import type { AmbienceFrame } from './ambience-model';
 import {
-  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, MARKET_PEAK_GAIN, RAIN_PEAK_GAIN, ROOM_PEAK_GAIN,
-  SHELTER_OUTDOOR_SCALE, WIND_PEAK_GAIN,
+  createAmbienceSounds, synthOneShots, type AmbienceOneShot, type AmbienceOneShots,
+} from './ambience';
+import { barkCount, nextGapS, type AmbienceFrame } from './ambience-model';
+import {
+  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, MARKET_PEAK_GAIN,
+  RAIN_PEAK_GAIN, ROOM_PEAK_GAIN, ROOSTER_PEAK_GAIN, SHELTER_OUTDOOR_SCALE, THUNDER_PEAK_GAIN,
+  WIND_PEAK_GAIN,
 } from './mix';
-import { createVoiceKit } from './voices/core';
+import { synthBird } from './voices/birds';
+import { BED_SPECS } from './voices/beds';
+import { createVoiceKit, type VoiceKit } from './voices/core';
+import { synthBark } from './voices/dog';
+import { synthRooster } from './voices/rooster';
+import { synthThunder } from './voices/thunder';
 
 type Ctx = RecordingContext;
 type Param = { setTargetAtTime: { mock: { calls: unknown[][] } } };
@@ -45,6 +53,17 @@ function bedOutputs(ctx: Ctx, bus: unknown) {
 }
 
 const bedTargets = (ctx: Ctx, bus: unknown) => bedOutputs(ctx, bus).map((g) => last(g.gain));
+
+/** Rain's patter band: only the rain bed has a layer filter at this frequency. */
+const RAIN_PATTER_HZ = BED_SPECS.rain.layers[1]!.hz;
+
+/** The bed output fed (through a layer gain) by a filter set to `hz`, whatever the build order. */
+function bedWithBand(ctx: Ctx, bus: unknown, hz: number) {
+  const layerGains = ctx.gains.filter((g) => ctx.filters.some((f) =>
+    f.frequency.value === hz && f.connect.mock.calls.some((c) => c[0] === g)));
+  return bedOutputs(ctx, bus).find((out) =>
+    layerGains.some((g) => g.connect.mock.calls.some((c) => c[0] === out)));
+}
 
 function allTargets(ctx: Ctx): number[] {
   const out: number[] = [];
@@ -98,8 +117,7 @@ describe('createAmbienceSounds beds', () => {
     const rainTarget = (weather: Weather) => {
       const { ctx, bus, sounds } = setup();
       sounds.update(frame('roadside', weather), 0.016);
-      // Rain is the first bed built.
-      return bedTargets(ctx, bus)[0]!;
+      return last(bedWithBand(ctx, bus, RAIN_PATTER_HZ)!.gain);
     };
     const light = rainTarget('light-rain');
     const heavy = rainTarget('heavy-rain');
@@ -125,6 +143,26 @@ describe('createAmbienceSounds beds', () => {
       expect(g.gain.setValueAtTime.mock.calls.length).toBe(jumps[i]);
       const calls = g.gain.setTargetAtTime.mock.calls as unknown[][];
       expect(calls[calls.length - 1]![2]).toBeGreaterThan(0);
+    });
+  });
+
+  it('covered toggling every frame glides, builds nothing and never jumps a bed gain', () => {
+    const { ctx, bus, sounds } = setup();
+    sounds.update(frame('two-way', 'storm'), 0.016);
+    const before = counts(ctx);
+    const outputs = bedOutputs(ctx, bus);
+    const jumps = outputs.map((g) => g.gain.setValueAtTime.mock.calls.length);
+    // 300 frames of 16 ms stay inside the first thunder gap, so no one-shot builds nodes.
+    for (let i = 0; i < 300; i += 1) {
+      sounds.update(frame('two-way', 'storm', 'noon', i % 2 === 0), 0.016);
+    }
+    expect(counts(ctx)).toEqual(before);
+    expect(bedOutputs(ctx, bus)).toEqual(outputs);
+    outputs.forEach((g, i) => {
+      expect(g.gain.setValueAtTime.mock.calls.length).toBe(jumps[i]);
+      for (const c of g.gain.setTargetAtTime.mock.calls as unknown[][]) {
+        expect(c[2] as number).toBeGreaterThan(0);
+      }
     });
   });
 
@@ -232,5 +270,210 @@ describe('createAmbienceSounds beds', () => {
     for (const g of ctx.gains.slice(1)) {
       for (const c of g.connect.mock.calls) expect(c[0]).not.toBe(bus);
     }
+  });
+});
+
+type Kind = keyof AmbienceOneShots;
+interface Play { kind: Kind; peak: number; delayS: number }
+
+/** Stub one-shots that only record their calls: the seam a sample player would use. */
+function recorder(random: () => number = () => 0) {
+  const ctx = new RecordingContext();
+  const bus = ctx.createGain();
+  const kit = createVoiceKit(ctx as unknown as AudioContext, bus as unknown as AudioNode);
+  const plays: Play[] = [];
+  const kits: VoiceKit[] = [];
+  const stub = (kind: Kind): AmbienceOneShot => ({
+    play(k, peak, delayS) { plays.push({ kind, peak, delayS }); kits.push(k); },
+  });
+  const oneShots: AmbienceOneShots = {
+    thunder: stub('thunder'), rooster: stub('rooster'), bird: stub('bird'), bark: stub('bark'),
+  };
+  const sounds = createAmbienceSounds(kit, random, oneShots);
+  const of = (kind: Kind) => plays.filter((p) => p.kind === kind);
+  /** Advance `seconds` of 50 ms frames. */
+  const run = (f: AmbienceFrame, seconds: number, dtS = 0.05) => {
+    const n = Math.round(seconds / dtS);
+    for (let i = 0; i < n; i += 1) sounds.update(f, dtS);
+  };
+  return { ctx, bus, kit, sounds, plays, kits, of, run };
+}
+
+/** With random () => 0 every gap is its range minimum: storm thunder every 10 s. */
+const STORM = frame('roadside', 'storm', 'noon');
+
+describe('createAmbienceSounds one-shots', () => {
+  it('defaults to the synthesised voices', () => {
+    expect(synthOneShots).toEqual({
+      thunder: synthThunder, rooster: synthRooster, bird: synthBird, bark: synthBark,
+    });
+  });
+
+  it('the first frame schedules a gap and plays nothing; thunder then fires once per gap', () => {
+    const { sounds, of, run } = recorder();
+    sounds.update(STORM, 0.05);
+    expect(of('thunder')).toHaveLength(0);
+    run(STORM, 9.5);
+    expect(of('thunder')).toHaveLength(0);
+    run(STORM, 1);
+    expect(of('thunder')).toHaveLength(1);
+    run(STORM, 20);
+    expect(of('thunder')).toHaveLength(3);
+  });
+
+  it('the first gap comes from nextGapS with the injected random', () => {
+    const { sounds, of, run } = recorder(() => 1);
+    sounds.update(STORM, 0.05);
+    const gap = nextGapS([10, 30], () => 1);
+    expect(gap).toBe(30);
+    run(STORM, gap - 0.5);
+    expect(of('thunder')).toHaveLength(0);
+    run(STORM, 1);
+    expect(of('thunder')).toHaveLength(1);
+  });
+
+  it('dtS = 0, negative and NaN frames advance no timer', () => {
+    const { sounds, of, run } = recorder();
+    sounds.update(STORM, 0.05);
+    for (let i = 0; i < 1000; i += 1) sounds.update(STORM, 0);
+    sounds.update(STORM, -50);
+    sounds.update(STORM, NaN);
+    expect(of('thunder')).toHaveLength(0);
+    run(STORM, 9.5);
+    expect(of('thunder')).toHaveLength(0);
+  });
+
+  it('a huge dtS after resume plays at most one and fires no backlog', () => {
+    const { sounds, plays, run } = recorder();
+    sounds.update(STORM, 0.05);
+    sounds.update(STORM, 600);
+    expect(plays).toHaveLength(0);
+    run(STORM, 9.9);
+    sounds.update(STORM, 600);
+    sounds.update(STORM, Infinity);
+    expect(plays.filter((p) => p.kind === 'thunder').length).toBeLessThanOrEqual(1);
+    const before = plays.length;
+    sounds.update(STORM, 600);
+    expect(plays.length - before).toBeLessThanOrEqual(1);
+  });
+
+  it('never plays a kind twice in one frame', () => {
+    // Every kind scheduled at once: alley at daybreak (rooster, barks), heavy rain (thunder).
+    const { sounds, plays } = recorder(() => 0);
+    const f = frame('alley', 'heavy-rain', 'daybreak');
+    for (let i = 0; i < 2000; i += 1) {
+      const before = plays.length;
+      sounds.update(f, i % 7 === 0 ? 600 : 0.05);
+      const fresh = plays.slice(before);
+      for (const kind of ['thunder', 'rooster', 'bird'] as const) {
+        expect(fresh.filter((p) => p.kind === kind).length).toBeLessThanOrEqual(1);
+      }
+      // One bark outburst per frame: 2 to 4 barks, the first at no delay.
+      expect(fresh.filter((p) => p.kind === 'bark' && p.delayS === 0).length).toBeLessThanOrEqual(1);
+    }
+    expect(plays.some((p) => p.kind === 'thunder')).toBe(true);
+    expect(plays.some((p) => p.kind === 'rooster')).toBe(true);
+    expect(plays.some((p) => p.kind === 'bark')).toBe(true);
+  });
+
+  it('silence() resets timers so the next update starts a fresh gap', () => {
+    const { sounds, of, run } = recorder();
+    sounds.update(STORM, 0.05);
+    run(STORM, 9.5);
+    sounds.silence();
+    sounds.update(STORM, 0.05);
+    run(STORM, 9.5);
+    expect(of('thunder')).toHaveLength(0);
+    run(STORM, 1);
+    expect(of('thunder')).toHaveLength(1);
+  });
+
+  it('a kind whose plan goes null, or an absent frame, clears its timer', () => {
+    const { sounds, of, run } = recorder();
+    sounds.update(STORM, 0.05);
+    run(STORM, 9.5);
+    sounds.update(frame('roadside', 'clear', 'noon'), 0.05);
+    run(STORM, 9.5);
+    expect(of('thunder')).toHaveLength(0);
+    sounds.update(undefined, 0.05);
+    run(STORM, 9.5);
+    expect(of('thunder')).toHaveLength(0);
+    run(STORM, 1);
+    expect(of('thunder')).toHaveLength(1);
+  });
+
+  it('passes the peak constants, scaled for shelter, and always finite', () => {
+    const peakOf = (f: AmbienceFrame, kind: Kind) => {
+      const { of, run } = recorder();
+      run(f, 100);
+      const p = of(kind);
+      expect(p.length).toBeGreaterThan(0);
+      for (const x of p) {
+        expect(Number.isFinite(x.peak)).toBe(true);
+        expect(Number.isFinite(x.delayS)).toBe(true);
+      }
+      return p[0]!.peak;
+    };
+    expect(peakOf(STORM, 'thunder')).toBeCloseTo(THUNDER_PEAK_GAIN, 12);
+    expect(peakOf(frame('roadside', 'storm', 'noon', true), 'thunder'))
+      .toBeCloseTo(THUNDER_PEAK_GAIN * SHELTER_OUTDOOR_SCALE, 12);
+    expect(peakOf(frame('roadside', 'heavy-rain'), 'thunder')).toBeCloseTo(THUNDER_PEAK_GAIN * 0.6, 12);
+    expect(peakOf(frame('roadside', 'clear', 'daybreak'), 'rooster')).toBeCloseTo(ROOSTER_PEAK_GAIN, 12);
+    expect(peakOf(frame('roadside', 'clear', 'daybreak', true), 'rooster'))
+      .toBeCloseTo(ROOSTER_PEAK_GAIN * SHELTER_OUTDOOR_SCALE, 12);
+    expect(peakOf(frame('park', 'clear', 'daytime'), 'bird')).toBeCloseTo(BIRD_PEAK_GAIN, 12);
+    expect(peakOf(frame('park', 'clear', 'daytime', true), 'bird'))
+      .toBeCloseTo(BIRD_PEAK_GAIN * SHELTER_OUTDOOR_SCALE, 12);
+    expect(peakOf(frame('alley', 'clear', 'night'), 'bark')).toBeCloseTo(BARK_PEAK_GAIN, 12);
+    expect(peakOf(frame('alley', 'clear', 'night', true), 'bark'))
+      .toBeCloseTo(BARK_PEAK_GAIN * SHELTER_OUTDOOR_SCALE, 12);
+  });
+
+  it('a bark event plays barkCount barks 0.25 to 0.4 s apart', () => {
+    for (const r of [0, 0.5, 0.99]) {
+      const { of, run } = recorder(() => r);
+      run(frame('alley', 'clear', 'night'), 40);
+      const barks = of('bark');
+      const firsts = barks.map((b, i) => (b.delayS === 0 ? i : -1)).filter((i) => i >= 0);
+      expect(firsts.length).toBeGreaterThan(0);
+      const outburst = barks.slice(firsts[0]!, firsts[1] ?? barks.length);
+      expect(outburst).toHaveLength(barkCount(() => r));
+      for (let i = 1; i < outburst.length; i += 1) {
+        const step = outburst[i]!.delayS - outburst[i - 1]!.delayS;
+        expect(step).toBeGreaterThanOrEqual(0.25);
+        expect(step).toBeLessThanOrEqual(0.4);
+      }
+    }
+  });
+
+  it('hands one-shots a kit that plays into the shared cabin, not straight to the bus', () => {
+    const { ctx, bus, kits, run } = recorder();
+    run(STORM, 11);
+    expect(kits.length).toBeGreaterThan(0);
+    const [filter] = cabin(ctx, bus);
+    const master = ctx.gains.find((g) => g.connect.mock.calls.some((c) => c[0] === filter));
+    for (const k of kits) expect(k.bus).toBe(master);
+  });
+
+  it('synthesised one-shots on RecordingContext all stop and only the cabin reaches the bus', () => {
+    const { ctx, bus, sounds } = setup();
+    const frames = [STORM, frame('alley', 'clear', 'daybreak'), frame('park', 'clear', 'daytime')];
+    // Build every bed first (dtS = 0 plays nothing); what is created afterwards is one-shots.
+    for (const f of frames) sounds.update(f, 0);
+    const [sources0, oscillators0] = [ctx.sources.length, ctx.oscillators.length];
+    for (const f of frames) {
+      for (let i = 0; i < 2400; i += 1) sounds.update(f, 0.05);
+    }
+    const played = [...ctx.sources.slice(sources0), ...ctx.oscillators.slice(oscillators0)];
+    expect(ctx.sources.length).toBeGreaterThan(sources0);
+    expect(ctx.oscillators.length).toBeGreaterThan(oscillators0);
+    for (const n of played) {
+      expect(n.stop).toHaveBeenCalledTimes(1);
+      expect(Number.isFinite(n.stop.mock.calls[0]![0] as number)).toBe(true);
+    }
+    const toBus = [...ctx.gains, ...ctx.filters, ...ctx.sources, ...ctx.oscillators]
+      .filter((n) => n.connect.mock.calls.some((c) => c[0] === bus));
+    expect(toBus).toEqual(cabin(ctx, bus));
+    for (const v of allTargets(ctx)) expect(Number.isFinite(v)).toBe(true);
   });
 });

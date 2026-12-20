@@ -16,6 +16,8 @@ export interface BurstOptions {
   delayS?: number;
   /** Linear rise from silence to peak over this long, before the exponential decay. */
   attackS?: number;
+  /** Where the burst plays; the kit's bus by default. */
+  destination?: AudioNode;
 }
 
 export interface VoiceKit {
@@ -63,7 +65,7 @@ export function createVoiceKit(context: AudioContext, bus: AudioNode): VoiceKit 
       gain.gain.setValueAtTime(options.peak, start);
     }
     gain.gain.exponentialRampToValueAtTime(SILENT, end);
-    gain.connect(bus);
+    gain.connect(options.destination ?? bus);
     const hasBody = options.bodyHz !== undefined;
     const noiseBranch = context.createGain();
     noiseBranch.gain.setValueAtTime(hasBody ? BURST_BRANCH_GAIN : 1, start);

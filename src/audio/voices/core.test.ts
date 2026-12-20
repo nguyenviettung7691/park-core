@@ -48,6 +48,15 @@ describe('voice kit', () => {
     expect(context.sources).toHaveLength(MAX_ONE_SHOTS + 1);
   });
 
+  it('burst plays into destination instead of the bus when one is given', () => {
+    const { context, bus, kit } = setup();
+    const cabin = context.createGain();
+    kit.burst({ ...opts, destination: cabin as unknown as AudioNode });
+    const all = [...context.gains, ...context.filters, ...context.sources];
+    expect(all.some((n) => n.connect.mock.calls.some((c) => c[0] === bus))).toBe(false);
+    expect(context.gains.some((g) => g.connect.mock.calls.some((c) => c[0] === cabin))).toBe(true);
+  });
+
   it('track(endS) raises endS()', () => {
     const { kit } = setup();
     kit.track(3);
