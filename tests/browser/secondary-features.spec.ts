@@ -42,7 +42,7 @@ test('B, H and I drive the seatbelt, hazard and ignition lamps on the telemetry 
   await page.keyboard.press('i');
   await expect(panel).toHaveAttribute('data-ignition', 'off');
   await expect(hint).toBeVisible();
-  await expect(hint).toHaveText(vi.engineOffHint);
+  await expect(hint).toHaveText('Động cơ tắt: nhấn I để khởi động');
   await expect(page.locator('[data-telemetry="speed"]')).toBeHidden();
   await expect(page.locator('.gear-rack')).toBeHidden();
   // Hazard still flashes with the engine off; the rest of the cluster is dark.

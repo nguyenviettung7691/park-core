@@ -19,11 +19,11 @@
     },
     {
       "paths": ["src/input/**", "src/haptics/**"],
-      "specs": ["driving.spec.ts", "phase-7.spec.ts", "lesson-completion.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["driving.spec.ts", "phase-7.spec.ts", "lesson-completion.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts"]
     },
     {
       "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts"]
     },
     {
       "paths": ["src/storage/**"],
