@@ -63,11 +63,12 @@ export const WIND_PEAK_GAIN = 0.035;
 export const AIR_PEAK_GAIN = 0.03;
 export const MARKET_PEAK_GAIN = 0.03;
 export const ROOM_PEAK_GAIN = 0.02;
-export const THUNDER_PEAK_GAIN = 0.10;
-export const ROOSTER_PEAK_GAIN = 0.04;
-/** Raised to 0.04 so chirps read through the cabin; the map set stays inside the headroom. */
-export const BIRD_PEAK_GAIN = 0.04;
-export const BARK_PEAK_GAIN = 0.05;
+/** Above the engine's idle gain: thunder is rare and mostly sub-bass, so it may exceed it. */
+export const THUNDER_PEAK_GAIN = 0.07;
+/** Tonal one-shots stay at or under ENGINE_IDLE_GAIN; provisional until a listening pass. */
+export const ROOSTER_PEAK_GAIN = 0.02;
+export const BIRD_PEAK_GAIN = 0.02;
+export const BARK_PEAK_GAIN = 0.025;
 export const AMBIENCE_CABIN_CUTOFF_HZ = 1200;
 /** Outdoor ambience scale when the map is covered; approached with a time constant. */
 export const SHELTER_OUTDOOR_SCALE = 0.1;

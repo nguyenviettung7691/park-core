@@ -44,12 +44,18 @@ function cabin(ctx: Ctx, bus: unknown) {
   return ctx.filters.filter((f) => f.connect.mock.calls.some((c) => c[0] === bus));
 }
 
-/** Bed output gains, in creation order: gains feeding the node that feeds the cabin. */
-function bedOutputs(ctx: Ctx, bus: unknown) {
+/** Gains feeding the cabin: the bed master first, then the one-shot gain (built together). */
+function cabinInputs(ctx: Ctx, bus: unknown) {
   const [filter] = cabin(ctx, bus);
   if (!filter) return [];
-  const masters = ctx.gains.filter((g) => g.connect.mock.calls.some((c) => c[0] === filter));
-  return ctx.gains.filter((g) => g.connect.mock.calls.some((c) => masters.includes(c[0] as never)));
+  return ctx.gains.filter((g) => g.connect.mock.calls.some((c) => c[0] === filter));
+}
+
+/** Bed output gains, in creation order: gains feeding the bed master. */
+function bedOutputs(ctx: Ctx, bus: unknown) {
+  const [master] = cabinInputs(ctx, bus);
+  if (!master) return [];
+  return ctx.gains.filter((g) => g.connect.mock.calls.some((c) => c[0] === master));
 }
 
 const bedTargets = (ctx: Ctx, bus: unknown) => bedOutputs(ctx, bus).map((g) => last(g.gain));
@@ -172,6 +178,18 @@ describe('createAmbienceSounds beds', () => {
     const targets = bedTargets(ctx, bus);
     expect(hasTarget(targets, ROOM_PEAK_GAIN)).toBe(true);
     expect(hasTarget(targets, RAIN_PEAK_GAIN * SHELTER_OUTDOOR_SCALE)).toBe(true);
+  });
+
+  it('pitches the room hum high enough to hear yet under the cabin cutoff', () => {
+    const hz = BED_SPECS.room.layers.map((l) => l.hz);
+    expect(Math.max(...hz)).toBeGreaterThanOrEqual(200);
+    for (const h of hz) expect(h).toBeLessThan(AMBIENCE_CABIN_CUTOFF_HZ);
+  });
+
+  it('keeps the room tone low in an open garage', () => {
+    const { ctx, bus, sounds } = setup();
+    sounds.update(frame('garage', 'clear', 'noon', false), 0.016);
+    expect(hasTarget(bedTargets(ctx, bus), ROOM_PEAK_GAIN * 0.3)).toBe(true);
   });
 
   it('creates no nodes on dtS = 0 frames or repeated identical frames', () => {
@@ -450,9 +468,59 @@ describe('createAmbienceSounds one-shots', () => {
     const { ctx, bus, kits, run } = recorder();
     run(STORM, 11);
     expect(kits.length).toBeGreaterThan(0);
-    const [filter] = cabin(ctx, bus);
-    const master = ctx.gains.find((g) => g.connect.mock.calls.some((c) => c[0] === filter));
-    for (const k of kits) expect(k.bus).toBe(master);
+    const [master, oneShotGain] = cabinInputs(ctx, bus);
+    expect(oneShotGain).toBeDefined();
+    expect(oneShotGain).not.toBe(master);
+    for (const k of kits) expect(k.bus).toBe(oneShotGain);
+  });
+
+  it('silence() fades the one-shot path to 0 and the next one-shot restores it', () => {
+    const { ctx, bus, sounds, of, run } = recorder();
+    sounds.update(STORM, 0.05);
+    run(STORM, 11);
+    expect(of('thunder')).toHaveLength(1);
+    const [, oneShotGain] = cabinInputs(ctx, bus);
+    const g = oneShotGain!.gain;
+    sounds.silence();
+    expect(g.cancelScheduledValues).toHaveBeenCalled();
+    const fade = g.setTargetAtTime.mock.calls.at(-1)! as unknown as number[];
+    expect(fade[0]).toBe(0);
+    expect(fade[2]).toBeCloseTo(0.01);
+    expect(g.value).toBe(0);
+    sounds.update(STORM, 0.05);
+    run(STORM, 11);
+    expect(of('thunder')).toHaveLength(2);
+    expect(g.value).toBe(1);
+    expect(g.setValueAtTime.mock.invocationCallOrder.at(-1)!)
+      .toBeGreaterThan(g.setTargetAtTime.mock.invocationCallOrder.at(-1)!);
+  });
+
+  it('a burst without a destination lands on the one-shot path, not the raw bus', () => {
+    const ctx = new RecordingContext();
+    const bus = ctx.createGain();
+    const kit = createVoiceKit(ctx as unknown as AudioContext, bus as unknown as AudioNode);
+    const careless: AmbienceOneShot = {
+      play(k, peak) { k.burst({ durationS: 0.1, peak, filter: 'lowpass', cutoffHz: 500 }); },
+    };
+    const sounds = createAmbienceSounds(kit, () => 0, {
+      thunder: careless, rooster: careless, bird: careless, bark: careless,
+    });
+    sounds.update(STORM, 0.05);
+    for (let i = 0; i < 220; i += 1) sounds.update(STORM, 0.05);
+    expect(ctx.sources.some((s) => !s.loop)).toBe(true);
+    const [, oneShotGain] = cabinInputs(ctx, bus);
+    const toBus = ctx.gains.filter((g) => g.connect.mock.calls.some((c) => c[0] === bus));
+    expect(toBus).toHaveLength(0);
+    expect(ctx.gains.some((g) => g.connect.mock.calls.some((c) => c[0] === oneShotGain))).toBe(true);
+  });
+
+  it('dispose() releases the one-shot gain exactly once', () => {
+    const { ctx, bus, sounds, run } = recorder();
+    run(STORM, 11);
+    const [, oneShotGain] = cabinInputs(ctx, bus);
+    sounds.dispose();
+    sounds.dispose();
+    expect(oneShotGain!.disconnect).toHaveBeenCalledTimes(1);
   });
 
   it('synthesised one-shots on RecordingContext all stop and only the cabin reaches the bus', () => {

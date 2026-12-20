@@ -133,9 +133,18 @@ describe('ambience one-shot voices under the shared cap', () => {
 });
 
 describe('voice shapes', () => {
+  /** Plays storm-level thunder in fresh contexts until one has a crack (they alternate). */
+  function crackingThunder() {
+    for (let i = 0; i < 2; i += 1) {
+      const { ctx, kit } = setup();
+      synthThunder.play(kit, THUNDER_PEAK_GAIN, 0);
+      if (ctx.filters.some((f) => f.type !== 'lowpass')) return ctx;
+    }
+    throw new Error('no crack in two storm calls');
+  }
+
   it('thunder: a bright crack then a low-passed rumble of 2 to 5 s', () => {
-    const { ctx, kit } = setup();
-    synthThunder.play(kit, THUNDER_PEAK_GAIN, 0);
+    const ctx = crackingThunder();
     const lows = ctx.filters.filter((f) => f.type === 'lowpass');
     const brights = ctx.filters.filter((f) => f.type !== 'lowpass');
     expect(brights.length).toBe(1);
@@ -147,6 +156,19 @@ describe('voice shapes', () => {
     expect(rumbleS).toBeLessThanOrEqual(5);
     expect(rumble.start.mock.calls[0]![0] as number)
       .toBeGreaterThan(crack.start.mock.calls[0]![0] as number);
+  });
+
+  it('storm thunder alternates crack and no crack; heavy-rain thunder never cracks', () => {
+    const cracks = (level: number) => {
+      const { ctx, kit } = setup();
+      synthThunder.play(kit, THUNDER_PEAK_GAIN * level, 0);
+      return ctx.filters.some((f) => f.type !== 'lowpass');
+    };
+    const storm = [cracks(1), cracks(1), cracks(1), cracks(1)];
+    expect(storm.filter(Boolean)).toHaveLength(2);
+    for (let i = 1; i < storm.length; i += 1) expect(storm[i]).not.toBe(storm[i - 1]);
+    // Heavy rain plays thunder at 0.6 of the peak: always distant, never a crack.
+    for (let i = 0; i < 4; i += 1) expect(cracks(0.6)).toBe(false);
   });
 
   it('distant (quiet) thunder skips the crack and rumbles for at least 2 s', () => {

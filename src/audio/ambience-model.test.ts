@@ -34,15 +34,17 @@ describe('ambience levels', () => {
     expect(levels(frame('carpark', 'fog')).wind).toBeCloseTo(0.015);
   });
 
-  it('shelters outdoor levels but not the room', () => {
+  it('shelters outdoor levels; the room tone is full under cover and 0.3 in the open', () => {
     const open = levels(frame('garage', 'storm'));
     const open2 = { ...open };
     const covered = levels(frame('garage', 'storm', 'noon', true));
     expect(covered.rain).toBeCloseTo(open2.rain * SHELTER_OUTDOOR_SCALE);
     expect(covered.wind).toBeCloseTo(open2.wind * SHELTER_OUTDOOR_SCALE);
     expect(covered.air).toBeCloseTo(open2.air * SHELTER_OUTDOOR_SCALE);
-    expect(covered.room).toBe(open2.room);
-    expect(covered.room).toBeGreaterThan(0);
+    expect(covered.room).toBe(1);
+    expect(open2.room).toBeCloseTo(0.3);
+    expect(levels(frame('carpark', 'clear', 'noon', true)).room).toBe(1);
+    expect(levels(frame('carpark', 'clear', 'noon', false)).room).toBeCloseTo(0.3);
     const market = levels(frame('two-way', 'clear', 'noon'));
     const marketCovered = levels(frame('two-way', 'clear', 'noon', true));
     expect(marketCovered.market).toBeCloseTo(market.market * SHELTER_OUTDOOR_SCALE);
@@ -112,6 +114,15 @@ describe('one-shot plan', () => {
     expect(plan(frame('park', 'clear', 'night')).birds).toBeNull();
     expect(plan(frame('park', 'storm', 'noon')).birds).toBeNull();
     expect(plan(frame('alley', 'clear', 'noon')).birds).toBeNull();
+  });
+
+  it('thins birds in rain: wider gaps in light and heavy rain', () => {
+    for (const w of ['clear', 'cloudy', 'fog'] as const) {
+      expect(plan(frame('park', w, 'noon')).birds).toEqual([6, 18]);
+    }
+    for (const w of ['light-rain', 'heavy-rain'] as const) {
+      expect(plan(frame('park', w, 'noon')).birds).toEqual([15, 40]);
+    }
   });
 
   it('barks only in the alley', () => {

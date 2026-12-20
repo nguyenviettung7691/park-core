@@ -61,9 +61,12 @@ export const BED_SPECS: Readonly<Record<BedKind, BedSpec>> = {
       { layer: 1, param: 'gain', rateHz: 0.23, depth: 0.15 },
     ],
   },
-  /** Low hum of an enclosed space. */
+  /** Hum of an enclosed space: a 100/200 Hz pair, both well under the cabin low-pass. */
   room: {
-    layers: [{ filter: 'lowpass', hz: 120, q: 0.7, gain: 1 }],
+    layers: [
+      { filter: 'bandpass', hz: 100, q: 2, gain: 0.6 },
+      { filter: 'bandpass', hz: 200, q: 2, gain: 0.4 },
+    ],
     lfos: [],
   },
 };

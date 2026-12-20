@@ -223,6 +223,14 @@ describe('driving mix', () => {
       .toBeLessThanOrEqual(TONE_GAIN * 0.5);
     expect((AIR_PEAK_GAIN + MARKET_PEAK_GAIN + BIRD_PEAK_GAIN + ROOSTER_PEAK_GAIN +
       BARK_PEAK_GAIN + ROOM_PEAK_GAIN) * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    // Ambience stays under the learner's engine at idle: each tonal one-shot peak is at most
+    // the idle gain (thunder is rare and mostly sub-bass, so it may exceed it). Values are
+    // provisional; a listening pass will retune them.
+    for (const peak of [BIRD_PEAK_GAIN, ROOSTER_PEAK_GAIN, BARK_PEAK_GAIN]) {
+      expect(peak).toBeLessThanOrEqual(ENGINE_IDLE_GAIN);
+    }
+    // The cross-set sum (weather set + map set + engine) is not asserted: storms and the map's
+    // own sounds rarely peak together with the engine, as with the car voices below.
     // Worst case: every car voice at full gain. The sum with the learner's engine is not asserted.
     expect(MAX_CAR_VOICES * (NPC_ENGINE_PEAK_GAIN + NPC_WHEEL_PEAK_GAIN) * DUCK_FACTOR)
       .toBeLessThanOrEqual(TONE_GAIN * 0.5);

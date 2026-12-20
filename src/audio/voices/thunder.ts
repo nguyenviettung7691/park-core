@@ -1,8 +1,11 @@
 import type { AmbienceOneShot } from '../ambience';
 import { THUNDER_PEAK_GAIN } from '../mix';
 
-/** Near thunder (at least this fraction of the full peak) opens with a bright crack. */
-const CRACK_FROM = 0.5;
+/**
+ * Only near thunder (at least this fraction of the full peak) can crack, so heavy-rain thunder
+ * (level 0.6) never does; near thunder alternates crack and no crack ("sometimes a crack").
+ */
+const CRACK_FROM = 0.8;
 const CRACK_S = 0.3;
 const CRACK_HZ = 600;
 const CRACK_SCALE = 0.6;
@@ -18,6 +21,9 @@ const RUMBLE_ATTACK_S = 0.35;
 const level = (peak: number) => (Number.isFinite(peak) && peak > 0 ? peak : 0);
 const offset = (delayS: number) => (Number.isFinite(delayS) && delayS > 0 ? delayS : 0);
 
+/** Counts near thunder so every other near strike cracks. */
+let nearStrikes = 0;
+
 /** Two kit.burst calls: an optional crack, then a long low-passed rumble that swells in. */
 export const synthThunder: AmbienceOneShot = {
   play(kit, peak, delayS) {
@@ -26,7 +32,11 @@ export const synthThunder: AmbienceOneShot = {
     // `near` comes from the shelter-scaled peak, so covered thunder is deliberately the distant,
     // no-crack shape.
     const near = Math.min(1, p / THUNDER_PEAK_GAIN);
-    const crack = near >= CRACK_FROM;
+    let crack = false;
+    if (near >= CRACK_FROM) {
+      crack = nearStrikes % 2 === 0;
+      nearStrikes = (nearStrikes + 1) % 2;
+    }
     if (crack) {
       kit.burst({
         durationS: CRACK_S, peak: p * CRACK_SCALE, filter: 'highpass', cutoffHz: CRACK_HZ,

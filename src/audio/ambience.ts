@@ -21,6 +21,8 @@ import { synthThunder } from './voices/thunder';
 
 /** Level changes, including shelter, glide with this time constant. */
 const TIME_CONSTANT_S = 0.4;
+/** silence() fades the one-shot path this fast. */
+const SILENCE_TIME_CONSTANT_S = 0.01;
 
 const BED_KINDS: readonly BedKind[] = ['rain', 'wind', 'air', 'market', 'room'];
 
@@ -37,8 +39,9 @@ export interface AmbienceSounds {
 
 /**
  * A scheduled one-shot voice; the seam where a sample player could replace synthesis. The `kit`
- * it receives is bound to the ambience cabin (its `bus` is the cabin input): a voice that calls
- * `kit.burst` must pass `destination: kit.bus`, or the burst plays on the raw driving bus.
+ * it receives is bound to the ambience one-shot path (its `bus` is the one-shot gain into the
+ * cabin), and its `burst` defaults `destination` to that path, so a voice cannot bypass the cabin
+ * by forgetting it. Nodes a voice builds itself must connect to `kit.bus`.
  */
 export interface AmbienceOneShot {
   play(kit: VoiceKit, peak: number, delayS: number): void;
@@ -78,8 +81,14 @@ export function createAmbienceSounds(
   /** Beds feed the master, the master the cabin low-pass, the cabin the bus; built on first use. */
   let master: GainNode | null = null;
   let cabin: BiquadFilterNode | null = null;
-  /** The kit handed to one-shots: same cap and noise, but its bus is the master (the cabin). */
+  /**
+   * One-shots play through their own gain into the cabin so silence() can fade them without
+   * touching the beds; the kit handed to them shares the cap and noise but plays into that gain.
+   */
+  let oneShotGain: GainNode | null = null;
   let oneShotKit: VoiceKit | null = null;
+  /** True after silence() faded the one-shot gain; the next one-shot restores it to 1. */
+  let oneShotsSilenced = false;
   let disposed = false;
 
   function clearTimers() {
@@ -104,6 +113,13 @@ export function createAmbienceSounds(
 
   function playOne(voice: AmbienceOneShot, peak: number, delayS: number) {
     ensureMaster();
+    if (oneShotsSilenced) {
+      // A fresh gap (at least 6 s) has passed since silence(), so the 10 ms fade is long done.
+      const t = context.currentTime;
+      oneShotGain!.gain.cancelScheduledValues(t);
+      oneShotGain!.gain.setValueAtTime(1, t);
+      oneShotsSilenced = false;
+    }
     voice.play(oneShotKit!, Number.isFinite(peak) ? peak : 0, delayS);
   }
 
@@ -137,7 +153,15 @@ export function createAmbienceSounds(
     master = context.createGain();
     master.gain.setValueAtTime(1, t);
     master.connect(cabin);
-    oneShotKit = { ...kit, bus: master };
+    const path = context.createGain();
+    path.gain.setValueAtTime(1, t);
+    path.connect(cabin);
+    oneShotGain = path;
+    oneShotKit = {
+      ...kit,
+      bus: path,
+      burst: (o) => kit.burst(o.destination ? o : { ...o, destination: path }),
+    };
     return master;
   }
 
@@ -167,12 +191,20 @@ export function createAmbienceSounds(
       if (disposed) return;
       for (const kind of BED_KINDS) beds[kind]?.silence();
       clearTimers();
+      if (oneShotGain) {
+        // Long one-shots (thunder, rooster) must not freeze mid-envelope across a suspend.
+        const t = context.currentTime;
+        oneShotGain.gain.cancelScheduledValues(t);
+        oneShotGain.gain.setTargetAtTime(0, t, SILENCE_TIME_CONSTANT_S);
+        oneShotsSilenced = true;
+      }
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       for (const kind of BED_KINDS) beds[kind]?.dispose();
       master?.disconnect();
+      oneShotGain?.disconnect();
       cabin?.disconnect();
     },
   };

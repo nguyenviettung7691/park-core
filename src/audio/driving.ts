@@ -303,7 +303,9 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       }
       // After the learner's own one-shots, so footsteps never take their shared slots.
       actorSounds.update(listener, actors ?? noActors, actorDtS);
-      // Last, after the one-shots and actors, so ambience never takes their shared slots.
+      // Last, after the one-shots and actors, so within a frame ambience never takes their shared
+      // slots. Across frames a long thunder or a bark outburst can still hold up to about 6 of
+      // the MAX_ONE_SHOTS slots.
       ambienceSounds.update(ambience, actorDtS);
     },
     silenceContinuous() {

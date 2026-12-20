@@ -34,10 +34,15 @@ export interface OneShotPlan {
   barks: GapRange;
 }
 
+/** Room tone level in a garage or carpark when the car is not under cover. */
+const ROOM_OPEN_LEVEL = 0.3;
+
 const THUNDER_STORM: GapRange = [10, 30];
 const THUNDER_HEAVY: GapRange = [45, 90];
 const ROOSTER_GAP: GapRange = [40, 90];
 const BIRD_GAP: GapRange = [6, 18];
+/** Birds thin out in rain. */
+const BIRD_GAP_RAIN: GapRange = [15, 40];
 const BARK_GAP_DAY: GapRange = [20, 60];
 const BARK_GAP_NIGHT: GapRange = [12, 30];
 
@@ -95,7 +100,8 @@ export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): Ambie
   out.wind = windByWeather(weather) * openness(env) * shelter;
   out.air = airByTime(timeOfDay) * shelter;
   out.market = env === 'two-way' && timeOfDay !== 'night' ? shelter : 0;
-  out.room = env === 'garage' || env === 'carpark' ? 1 : 0;
+  // The enclosed hum is full under cover and faint where the driver is out in the open.
+  out.room = env === 'garage' || env === 'carpark' ? (frame.covered ? 1 : ROOM_OPEN_LEVEL) : 0;
   return out;
 }
 
@@ -112,7 +118,9 @@ export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan
     out.thunderLevel = 0.6;
   }
   if (timeOfDay === 'daybreak') out.rooster = ROOSTER_GAP;
-  if (env === 'park' && timeOfDay !== 'night' && weather !== 'storm') out.birds = BIRD_GAP;
+  if (env === 'park' && timeOfDay !== 'night' && weather !== 'storm') {
+    out.birds = weather === 'light-rain' || weather === 'heavy-rain' ? BIRD_GAP_RAIN : BIRD_GAP;
+  }
   if (env === 'alley' && weather !== 'storm') {
     out.barks = timeOfDay === 'night' ? BARK_GAP_NIGHT : BARK_GAP_DAY;
   }
