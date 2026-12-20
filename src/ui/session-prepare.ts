@@ -1,4 +1,5 @@
 import type { MessageKey, StageId } from '../contracts';
+import { formatControls } from './control-text';
 import { scenarios } from '../lessons/scenarios';
 import { LAST_STAGE_ID } from '../lessons/stage-ids';
 import { vi } from '../messages';
@@ -83,7 +84,7 @@ export function renderBriefingPopup(
     const card = el('section', 'objective-card', body);
     const heading = el('h2', 'objective-title', card);
     heading.append(prepareIcon('target'), vi.briefingStep);
-    el('p', '', card, vi[firstStep.instructionKey]);
+    el('p', '', card, formatControls(vi[firstStep.instructionKey]));
   }
 
   const actions = el('div', 'popup-actions popup-actions--stack', body);

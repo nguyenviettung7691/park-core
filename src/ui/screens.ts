@@ -1,4 +1,5 @@
 import type { AppState, InputSource } from '../contracts';
+import { formatControls } from './control-text';
 import { vi } from '../messages';
 import type {
   PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
@@ -282,13 +283,13 @@ export function mountScreen(
     const step = scenarios[state.lesson.stageId].steps[state.lesson.stepIndex];
     const instruction = step?.instructionKey;
     if (instruction) {
-      const status = text('p', vi[instruction]);
+      const status = text('p', formatControls(vi[instruction]));
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
     }
     if (step?.required.some((checkpoint) => checkpoint.kind === 'acknowledgement')
       && !state.lesson.acknowledgedStepIds.includes(step.id)) {
-      text('p', vi.acknowledgeHint);
+      text('p', formatControls(vi.acknowledgeHint));
     }
   } else if (state.kind === 'error') {
     screen.setAttribute('role', 'dialog');

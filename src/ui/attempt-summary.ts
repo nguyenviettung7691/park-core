@@ -1,6 +1,7 @@
 import type {
   AttemptSummary, CompletedAttemptRecord, FailureReason, ObservationRecord, ObservationTarget,
 } from '../contracts';
+import { formatControls } from './control-text';
 import { vi } from '../messages';
 import type { AttemptHistoryStatus } from '../runtime-types';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
@@ -20,7 +21,7 @@ const FAILURE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
 };
 const STEP_LABELS = new Map(
   Object.values(scenarios).flatMap(({ steps }) =>
-    steps.map((step) => [step.id, vi[step.instructionKey]] as const)),
+    steps.map((step) => [step.id, step.instructionKey] as const)),
 );
 const OBSTACLE_MESSAGES: Readonly<Record<string, keyof typeof vi>> = {
   ground: 'obstacleGround',
@@ -121,7 +122,10 @@ export function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
     : `${summary.closestSampledClearanceM.toFixed(2)} m`;
   const steps = summary.acknowledgedStepIds.length
     ? summary.acknowledgedStepIds
-      .map((id) => STEP_LABELS.get(id) ?? vi.historyUnknownStep).join('; ')
+      .map((id) => {
+        const key = STEP_LABELS.get(id);
+        return key ? formatControls(vi[key]) : vi.historyUnknownStep;
+      }).join('; ')
     : vi.noRecordedValue;
   const aids = summary.usedAids.length
     ? summary.usedAids.map((aid) => vi[aid === 'chase' ? 'aidChase'

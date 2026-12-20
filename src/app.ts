@@ -20,6 +20,7 @@ import { mountHud } from './ui/hud';
 
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { toggleFullscreen } from './ui/fullscreen';
+import { formatControls, setDeviceContext } from './ui/control-text';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
@@ -160,7 +161,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     clearTimeout(noticeTimer);
     if (key === 'audioUnavailable') audioUnavailable = true;
     status.setAttribute('aria-live', key === 'gearRejected' ? 'off' : 'polite');
-    if (status.textContent !== vi[key]) status.textContent = vi[key];
+    const shown = formatControls(vi[key]);
+    if (status.textContent !== shown) status.textContent = shown;
     // The paused status pill turns rose for the contact stop.
     if (key === 'contactStop') status.dataset.tone = 'danger';
     else delete status.dataset.tone;
@@ -250,7 +252,23 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       guideKind: guideKindFor(matchedProfile?.kind, calibration),
     };
   }
+  /** Tells every renderer which device the control text should name (#102). */
+  function refreshDeviceContext() {
+    const pad = devices.find((candidate) => candidate.index === gamepadIndex);
+    const calibration = pad ? calibrations.get(pad.id) ?? null : null;
+    const matchedProfile = pad ? findControllerProfile(pad) ?? undefined : undefined;
+    const standard = pad?.mapping === 'standard';
+    const claimed = calibration ? claimedButtons(calibration) : null;
+    setDeviceContext({
+      source: context.settings.inputSource,
+      kind: guideKindFor(matchedProfile?.kind, calibration ?? undefined),
+      calibration,
+      lamps: calibration && claimed ? lampBinding(calibration, standard, claimed) : null,
+      switches: calibration && claimed ? switchBinding(calibration, standard, claimed) : null,
+    });
+  }
   function drawScreen() {
+    refreshDeviceContext();
     hud.setSession(view.calibrating ? 'closed' : view.preview);
     hud.updateLesson(currentLesson);
     root.querySelector<HTMLElement>('#hud')!.inert = Boolean(view.overlay || view.calibrating);
@@ -467,11 +485,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     });
     if (currentLesson) observe(token, { kind: 'lesson', lesson: currentLesson });
     const pad = devices.find((candidate) => candidate.index === gamepadIndex);
-    const setSwitchButtons = (): void => {
-      const active = pad ? calibrations.get(pad.id) : undefined;
-      hud.setSwitchButtons(active && pad
-        ? switchBinding(active, pad.mapping === 'standard', claimedButtons(active)) : null);
-    };
     try {
       const opened = deps.createPreview(canvas, root, {
         onPaused(reason) {
@@ -503,17 +516,12 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         },
         onTelemetry(value) {
           if (!disposed && token === generation && view.preview === 'running') {
-            if (!value.ignition) setSwitchButtons();
             hud.update(value, context.settings.inputSource);
             observe(token, { kind: 'telemetry', telemetry: value });
           }
         },
         onWeatherHint(key) {
           if (disposed || token !== generation) return;
-          const active = pad ? calibrations.get(pad.id) : undefined;
-          hud.setLampButtons(active && pad
-            ? lampBinding(active, pad.mapping === 'standard', claimedButtons(active)) : null);
-          setSwitchButtons();
           hud.updateWeatherHint(key);
         },
         onSensors(value) {

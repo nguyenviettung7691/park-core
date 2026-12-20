@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { formatControls } from './control-text';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen } from './screens';
@@ -103,8 +104,8 @@ it('briefing copy', () => {
   expect(screen.textContent).toContain(messages.cuv);
   expect(screen.querySelector('[role="status"]')?.textContent).toBe(messages.briefingNotice);
   const key = scenarios[4].steps[0]!.instructionKey;
-  expect(screen.querySelector('.objective-card')?.textContent).toContain(messages[key]);
-  expect(screen.querySelector('.objective-card p')?.textContent).toBe(messages[key]);
+  expect(screen.querySelector('.objective-card')?.textContent).toContain(formatControls(messages[key]));
+  expect(screen.querySelector('.objective-card p')?.textContent).toBe(formatControls(messages[key]));
 });
 
 it('briefing actions', () => {

@@ -397,7 +397,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
     await waitForAnimationFrames(page, 3);
   };
   await press(9);
-  await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustLeft);
+  await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustLeft.replace('{mirror}', 'Menu'));
   // With LT held, D-pad right would move the stick out of P; in mirror mode it yaws the mirror.
   const savedLeft = () => page.evaluate(() =>
     JSON.parse(localStorage.getItem('park-core.settings.v1') ?? '{}').mirrorAdjustments?.sedan?.left);

@@ -1,6 +1,7 @@
 import type {
   ControllerCalibration, InputAction, InputFrame, InputSource, Indicator, MessageKey, ShiftMove,
 } from '../contracts';
+import { KEYBOARD_BINDINGS as K } from './bindings';
 import type { InputPoll } from '../runtime-types';
 import { LAMP_PRESS_IDLE, claimedButtons, lampBinding, stepLampPress, type LampPressState } from './lamp-buttons';
 import { CHORD_DIRECTIONS, CHORD_MODIFIER_BUTTON, switchBinding, type SwitchName } from './switch-buttons';
@@ -224,27 +225,26 @@ export function createInputController(
       return;
     }
     const indicator = indicatorKeys[code];
-    if (code !== 'Space' && code !== 'KeyF' && code !== 'KeyM' && code !== 'KeyL'
-      && code !== 'KeyK' && code !== 'KeyB' && code !== 'KeyH' && code !== 'KeyI'
-      && indicator === undefined) return;
+    const single = [K.handbrake, K.mirror, K.acknowledge, K.headlights, K.wipers, K.seatbelt, K.hazard, K.ignition];
+    if (!single.some((binding) => binding.code === code) && indicator === undefined) return;
     event.preventDefault();
     if (event.repeat) return;
-    if (code === 'KeyM') {
+    if (code === K.mirror.code) {
       if (mirrorAllowed) selectNextMirror();
       else mirrorBlocked = true;
-    } else if (code === 'KeyF') {
+    } else if (code === K.acknowledge.code) {
       enqueue({ type: 'acknowledge-step' });
-    } else if (code === 'KeyL') {
+    } else if (code === K.headlights.code) {
       enqueue({ type: 'toggle-headlights' });
-    } else if (code === 'KeyK') {
+    } else if (code === K.wipers.code) {
       enqueue({ type: 'toggle-wipers' });
-    } else if (code === 'KeyB') {
+    } else if (code === K.seatbelt.code) {
       enqueue({ type: 'toggle-seatbelt' });
-    } else if (code === 'KeyH') {
+    } else if (code === K.hazard.code) {
       enqueue({ type: 'toggle-hazard' });
-    } else if (code === 'KeyI') {
+    } else if (code === K.ignition.code) {
       enqueue({ type: 'toggle-ignition' });
-    } else if (code === 'Space') {
+    } else if (code === K.handbrake.code) {
       enqueue({ type: 'toggle-parking-brake' });
     } else if (indicator !== undefined) {
       enqueue({ type: 'set-indicator', indicator: indicatorIntent === indicator ? 'off' : indicator });
