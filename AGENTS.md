@@ -21,3 +21,7 @@ full suite.
   until you do.
 - Browser specs wait on the app, not the clock. Use the helpers in `tests/browser/frames.ts`.
   Use `page.waitForTimeout` only when nothing observable exists, with a comment saying why.
+- The full-tests workflow runs four jobs side by side: one lesson journey per vehicle, `driving.spec.ts`, and every other
+  spec. Lesson journeys save the "performance" graphics preset (`useLightGraphics`) because they test lesson logic and
+  software GL is slow. Wait on simulated time (`untilSimulated`, `untilText` in driving.spec), never a wall-clock
+  `timeout:`, for anything the drive produces.
