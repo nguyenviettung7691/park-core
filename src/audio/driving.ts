@@ -11,6 +11,8 @@ import {
 } from './mix';
 import type { ActorPose } from '../world/actors';
 import { createActorSounds } from './actors';
+import { createAmbienceSounds } from './ambience';
+import type { AmbienceFrame } from './ambience-model';
 import { createVoiceKit } from './voices/core';
 import { playHazardTick } from './voices/hazard';
 import { playIgnitionStart, playIgnitionStop } from './voices/ignition';
@@ -35,6 +37,8 @@ export interface DrivingFrame {
   readonly events: readonly DrivingEvent[];
   /** Actor poses for pedestrian and NPC car sounds; absent means none. */
   readonly actors?: readonly ActorPose[];
+  /** Weather, time of day and map for the ambience beds; absent means none. */
+  readonly ambience?: AmbienceFrame;
 }
 
 export interface DrivingSounds {
@@ -134,6 +138,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
 
   const whirr = createSteeringWhirr(kit);
   const actorSounds = createActorSounds(kit);
+  const ambienceSounds = createAmbienceSounds(kit);
   const noActors: readonly ActorPose[] = [];
   const listener = { positionM: [0, 0, 0] as [number, number, number], headingRad: 0 };
 
@@ -213,7 +218,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
         applyBus(DUCK_RELEASE_S / 3);
       }
     },
-    update({ snapshot, events, actors }) {
+    update({ snapshot, events, actors, ambience }) {
       if (disposed) return;
       const telemetry = snapshot.telemetry;
       const timeS = telemetry.simulationTimeS;
@@ -298,6 +303,8 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       }
       // After the learner's own one-shots, so footsteps never take their shared slots.
       actorSounds.update(listener, actors ?? noActors, actorDtS);
+      // Last, after the one-shots and actors, so ambience never takes their shared slots.
+      ambienceSounds.update(ambience, actorDtS);
     },
     silenceContinuous() {
       const t = now();
@@ -317,6 +324,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       lastSteer = null;
       whirr.silence();
       actorSounds.silence();
+      ambienceSounds.silence();
       wiperSweepDue(wiperClock, 0, false);
     },
     tailS() {
@@ -329,6 +337,7 @@ export function createDrivingSounds(context: AudioContext, destination: AudioNod
       crank = null;
       whirr.dispose();
       actorSounds.dispose();
+      ambienceSounds.dispose();
       for (const node of [engineLow, engineHigh, engineSub, pulse, scrubSource, intakeSource]) {
         node.stop();
         node.disconnect();

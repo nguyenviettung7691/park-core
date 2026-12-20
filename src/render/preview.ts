@@ -519,13 +519,20 @@ export function createPreview(
     const drivingEvents: DrivingEvent[] = [];
     const drivingFrame: {
       snapshot: PhysicsSnapshot; events: readonly DrivingEvent[]; actors: readonly ActorPose[];
+      ambience: { environmentId: EnvironmentId; conditions: Conditions; covered: boolean };
     } = {
       snapshot: current, events: drivingEvents, actors: currentPoses,
+      ambience: { environmentId: prototype.environmentId, conditions: prototype.conditions, covered: false },
     };
     /** Hands the latest stepped state and queued one-shots to the soundscape and rumble once. */
     function flushDrivingFeedback() {
       drivingFrame.snapshot = current;
       drivingFrame.actors = currentPoses;
+      drivingFrame.ambience.environmentId = prototype.environmentId;
+      drivingFrame.ambience.conditions = prototype.conditions;
+      drivingFrame.ambience.covered = isCovered(
+        prototype.environmentId, current.telemetry.pose.positionM,
+      );
       audio?.drive(drivingFrame);
       rumble.drive(drivingFrame);
       drivingEvents.length = 0;
