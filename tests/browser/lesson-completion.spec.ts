@@ -7,6 +7,7 @@ import { STAGE_IDS, nextStageId } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
 import {
   calibrateThroughUi, driveLesson, ensureGamepadReady, installObservationAndPad, releasePad,
+  useLightGraphics,
 } from './lesson-driver';
 
 // A hang guard: each drive is bounded in simulated time (lesson-driver.ts), and on software GL
@@ -116,6 +117,8 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
       'park-core.calibration.v1'].map((key) => localStorage.getItem(key)))).toEqual([null, null, null]);
     await calibrateThroughUi(page);
     await expect(page.locator('#start-stage')).toBeEnabled();
+    await useLightGraphics(page);
+    await openMenuAfterReload(page);
 
     try {
       for (const stageId of STAGE_IDS) {
@@ -155,6 +158,8 @@ test('stage 6 reverse without observation fails', async ({ page }) => {
   await enterLessonMenu(page);
   await calibrateThroughUi(page);
   await expect(page.locator('#start-stage')).toBeEnabled();
+  await useLightGraphics(page);
+  await openMenuAfterReload(page);
   await startStage(page, 'sedan', 6);
 
   const result = await driveLesson(page, 6, 'sedan', undefined, undefined, { skipObservation: true });

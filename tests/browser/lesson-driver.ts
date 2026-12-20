@@ -35,8 +35,16 @@ export async function boundedStep<T>(work: Promise<T>, timeoutMs: number, timeou
 }
 const FIRST_SAMPLE_MS = 10_000;
 const TARGET_SPEED_MPS = 0.7;
-// Stage 6 only: approach speed tapers with remaining route distance (m/s per m) so the final brake starts from a crawl.
-const STAGE6_MIN_APPROACH_MPS = 0.15;
+// Stages whose target leaves almost no room past the stop (6: wheel stop; 8: the target ends 5 cm
+// short of the next car's nose): approach speed tapers with remaining route distance (m/s per m) so
+// the final brake starts from a crawl and the stop does not depend on how late the brake lands.
+const TAPERED_STAGES: ReadonlySet<StageId> = new Set<StageId>([6, 8]);
+const TAPERED_MIN_APPROACH_MPS = 0.15;
+// Stage 8's S-curve ends with its second arc, and the car only settles square to the kerb once it
+// has run on a little: stopped at the route's end it sits about 3 degrees off, 2 cm from the kerb
+// gap's limit. A short straight past the end settles it, and the car still stops 9 cm inside the
+// target's rear edge (the car behind starts 5 cm past it).
+const ROUTE_OVERRUN_M: Readonly<Partial<Record<StageId, number>>> = { 8: 0.1 };
 const ROUTE_RADIUS_M = 5;
 const ROUTE_SPACING_M = 0.04;
 const LOOKAHEAD_SAMPLES = 30;
@@ -72,6 +80,13 @@ export const OBSERVATION_RELEASE_S = 0.3;
 /** At rest this long while yielding to actors and the next reverse may be due again (rule: 1.5 s). */
 const ACTOR_WAIT_OBSERVE_S = 1.0;
 const ACTOR_WAIT_REST_MPS = 0.1;
+/**
+ * The hard tier counts looks only from the last WINDOW_S (8 s) before the car starts to move, and
+ * the sequence takes about 6.1 s. A car that waits longer than this at rest after the last look
+ * (for an actor to pass, or on a slow runner) must look again before it moves. Measured in
+ * simulation seconds, so the answer does not depend on how fast the runner draws frames.
+ */
+const OBSERVATION_FRESH_S = 0.5;
 
 export interface PollInput {
   readonly steering: number;
@@ -296,6 +311,28 @@ export async function calibrateThroughUi(page: Page): Promise<void> {
   }
 }
 
+/**
+ * Saves the cheapest graphics settings (the "performance" preset) for the page's origin. Lesson
+ * drives test lesson logic, not rendering, and CI's software GL draws only a few frames a second at
+ * full quality: the fixed-step clock then falls far behind wall time and a drive takes minutes. At
+ * the preset a frame costs about a third as much. Reload afterwards (ensureGamepadReady follows);
+ * the saved record keeps its other settings, such as the input source.
+ */
+export async function useLightGraphics(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const key = 'park-core.settings.v1';
+    const saved = localStorage.getItem(key);
+    const settings = saved ? JSON.parse(saved) : {
+      version: 1, volume: 0.5, muted: false, driverFovDeg: 60, cameraMode: 'driver',
+      overhead: false, trajectory: false, inputSource: 'keyboard',
+    };
+    localStorage.setItem(key, JSON.stringify({
+      ...settings, preset: 'performance', resolutionScale: 0.5, frameRateCap: 60,
+      antialias: false, mirrorQuality: 'low', overheadQuality: 'low',
+    }));
+  });
+}
+
 export async function releasePad(page: Page): Promise<void> {
   await page.evaluate(() => {
     const pad = window.lessonPad;
@@ -337,10 +374,21 @@ export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Da
     rearAxleCenter(wheelStopTouchingPose(scenario, stop, profile).pose, profile))];
   const fromStart = (rear: Vec3Data) => Math.hypot(rear[0] - startRear[0], rear[2] - startRear[2]);
   const targetRear = ends.reduce((best, rear) => fromStart(rear) < fromStart(best) ? rear : best);
-  return rearAxlePath({ rearM: startRear, yawRad: spawn.yawRad },
+  const gear = lessonGear(scenario);
+  const route = rearAxlePath({ rearM: startRear, yawRad: spawn.yawRad },
     { rearM: targetRear, yawRad: region.headingRad },
-    { radiusM: ROUTE_RADIUS_M, gear: lessonGear(scenario), spacingM: ROUTE_SPACING_M })
-    .map(({ rearM }) => [rearM[0], rearM[1], rearM[2]]);
+    { radiusM: ROUTE_RADIUS_M, gear, spacingM: ROUTE_SPACING_M })
+    .map(({ rearM }): Vec3Data => [rearM[0], rearM[1], rearM[2]]);
+  // Straight on past the end, in the direction of travel (reversing: the car's backward axis).
+  const overrunM = ROUTE_OVERRUN_M[stageId] ?? 0;
+  const end = route[route.length - 1];
+  const sense = gear === 'R' ? 1 : -1;
+  const yaw = region.headingRad;
+  for (let i = 1; i <= Math.round(overrunM / ROUTE_SPACING_M); i++) {
+    route.push([end[0] + sense * Math.sin(yaw) * ROUTE_SPACING_M * i, end[1],
+      end[2] + sense * Math.cos(yaw) * ROUTE_SPACING_M * i]);
+  }
+  return route;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -480,11 +528,18 @@ export async function driveLesson(
   };
 
   const poll = pollPage(page);
+  // Simulation time of the last sample taken while observing; null before the first observation.
+  let observedAtS: number | null = null;
+  // True once the looks are fresh enough for the move-off that follows: set by an observation,
+  // cleared when the car has to wait for an actor.
+  let committedToMove = false;
   const observeBounded = async () => {
     if (options.skipObservation) return;
     await observe(page, async (lookInput) => {
       const snap = await bounded(poll(lookInput), 'observation poll');
       lastKnown = describe(stageId, vehicleId, `${phase}/observe`, snap);
+      observedAtS = snap.telemetry?.simulationTimeS ?? observedAtS;
+      committedToMove = true;
       if (pastDeadline(snap.telemetry?.simulationTimeS)) {
         throw new Error(`${STAGE_DRIVE_DEADLINE_S}s drive deadline exceeded: ${lastKnown}`);
       }
@@ -582,6 +637,7 @@ export async function driveLesson(
     if (phase === 'drive' && snap.actorsActive > 0) {
       // Yield to scripted actors: wait on the brake until every one has gone.
       input = { steering: 0, throttle: 0, brake: 1 };
+      committedToMove = false;
       if (speed < ACTOR_WAIT_REST_MPS) actorRestSinceSimS ??= tel.simulationTimeS;
       else actorRestSinceSimS = null;
       continue;
@@ -595,13 +651,19 @@ export async function driveLesson(
         continue;
       }
     }
+    if (phase === 'drive' && !options.skipObservation && !committedToMove && speed < ACTOR_WAIT_REST_MPS
+      && observedAtS !== null && tel.simulationTimeS - observedAtS > OBSERVATION_FRESH_S) {
+      // Still at rest and the looks are about to age out of the window: look again, then go.
+      await observeBounded();
+      continue;
+    }
     if (phase === 'drive') {
       if (near >= route.length - 3) phase = 'stop';
       else {
         const end = route[route.length - 1];
         const remainingM = Math.hypot(end[0] - rear[0], end[2] - rear[2]);
-        if (stageId === 6) {
-          const approachMps = Math.min(TARGET_SPEED_MPS, Math.max(STAGE6_MIN_APPROACH_MPS, remainingM));
+        if (TAPERED_STAGES.has(stageId)) {
+          const approachMps = Math.min(TARGET_SPEED_MPS, Math.max(TAPERED_MIN_APPROACH_MPS, remainingM));
           input = { steering: axis, throttle: speed < approachMps ? 0.3 : 0, brake: speed > approachMps + 0.1 ? 0.5 : 0 };
           continue;
         }

@@ -157,6 +157,18 @@ async function creepToWall(page: Page) {
   await expect(proximity).toContainText(/\d\.\dm/);
 }
 
+/**
+ * Waits until the text of `selector` matches, for `seconds` of simulated drive time. A wall-clock
+ * timeout is wrong here: CI's software GL draws a few frames a second, so the simulation (and the
+ * speed, contact or distance it produces) runs well below real time.
+ */
+async function untilText(page: Page, selector: string, expected: string | RegExp, seconds: number, what: string) {
+  await untilSimulated(page, seconds, async () => {
+    const text = await page.locator(selector).textContent() ?? '';
+    return typeof expected === 'string' ? text.includes(expected) : expected.test(text);
+  }, what);
+}
+
 async function setButton(page: Page, index: number, value: number) {
   await page.evaluate(({ index, value }) => {
     window.testPad.buttons[index] = { value, pressed: value > 0.5, touched: value > 0 };
@@ -171,7 +183,7 @@ test('real keyboard drivetrain, brake, invalid shift, pause, stale key and reset
   const before = await canvas.screenshot();
   await keyboardDrive(page);
   await expect(page.locator('#telemetry')).toContainText('D');
-  await expect(page.locator('#telemetry')).toContainText('3 km/h', { timeout: 10000 });
+  await untilText(page, '#telemetry', '3 km/h', 10, 'the car reaching 3 km/h');
   expect((await canvas.screenshot()).equals(before)).toBe(false);
   // Rolling with no brake: the stick may not leave D.
   await page.keyboard.press('ArrowRight');
@@ -249,7 +261,7 @@ test('real contact stops the prototype until Reset or Menu', async ({ page }) =>
   await open(page);
   await keyboardDrive(page);
   await page.keyboard.down('w');
-  await expect(page.locator('#status-message')).toContainText('Xe đã chạm', { timeout: 20000 });
+  await untilText(page, '#status-message', 'Xe đã chạm', 20, 'the car touching the wall');
   await page.keyboard.up('w');
   await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Đặt lại xe', exact: true })).toBeVisible();
@@ -501,7 +513,7 @@ test('keeps visual proximity warnings when AudioContext is unavailable', async (
   await expect(page.locator('#status-message')).toContainText('Âm thanh cảnh báo không khả dụng');
   await keyboardDrive(page);
   await page.keyboard.down('w');
-  await expect(page.locator('#proximity')).toContainText(/\d\.\dm/, { timeout: 25000 });
+  await untilText(page, '#proximity', /\d\.\dm/, 25, 'the sensors card reading a distance');
   await page.keyboard.up('w');
   await expect(page.locator('#proximity')).toBeVisible();
   expect(errors).toEqual([]);
@@ -749,7 +761,7 @@ test('renders camera modes, bounded look, resized overhead, trajectory and mirro
   // Already in D from the start of this test; only the parking brake is released here.
   await keyboardDrive(page, { fromPark: false });
   await page.keyboard.down('w');
-  await expect(page.locator('#telemetry')).toContainText(/[1-9]\d* km\/h/, { timeout: 10000 });
+  await untilText(page, '#telemetry', /[1-9]\d* km\/h/, 10, 'the car moving');
   await page.keyboard.up('w');
   expect((await canvas.screenshot()).equals(beforeDrive)).toBe(false);
   expect(errors).toEqual([]);
@@ -911,7 +923,7 @@ test('moves the driver seat in P, locks it while rolling in D, and restores it o
 
   // Rolling in D: the seat is not adjustable, like the mirrors.
   await keyboardDrive(page);
-  await expect(page.locator('#telemetry')).toContainText('3 km/h', { timeout: 10000 });
+  await untilText(page, '#telemetry', '3 km/h', 10, 'the car reaching 3 km/h');
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
   await openSettings(page, 'view');

@@ -2,6 +2,12 @@ name: Full tests
 
 # The whole browser suite, which PR CI (pages.yml) does not run: nightly on main, on demand, and on
 # pull requests that carry the `full-tests` label (#65).
+#
+# The suite is cut into four jobs that run side by side, so a run lasts as long as its slowest
+# job instead of the sum of all of them (a single job took over an hour). The two lesson journeys
+# (tests/browser/lesson-completion.spec.ts) are the longest tests by far, one per vehicle;
+# driving.spec.ts is next; every other spec, new ones included, runs in the last job. Playwright's
+# own --shard is not used: it cuts by file and left one half three times the other.
 on:
   schedule:
     - cron: '17 19 * * *' # 02:17 in Vietnam
@@ -14,14 +20,30 @@ permissions:
 
 jobs:
   browser-full:
+    name: browser-full (${{ matrix.name }})
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-tests')
     # Job-level, so a skipped run (another label added to the PR) never joins the group and so
-    # never cancels a full run already in progress.
+    # never cancels a full run already in progress. One group per matrix job: a shared one would
+    # let each job cancel its siblings.
     concurrency:
-      group: full-tests-${{ github.ref }}
+      group: full-tests-${{ github.ref }}-${{ matrix.name }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
+    strategy:
+      # A failing job must not hide the result of the others.
+      fail-fast: false
+      matrix:
+        include:
+          - name: lessons-sedan
+            filter: --grep=sedan.completes.every.lesson
+          - name: lessons-cuv
+            filter: --grep=cuv.completes.every.lesson
+          - name: driving
+            filter: --grep=driving.spec
+          - name: other
+            filter: --grep-invert="completes.every.lesson|driving.spec"
+            production: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,20 +63,22 @@ jobs:
         run: npx playwright install --with-deps chromium
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - name: Run the full browser suite
+      - name: Run the browser suite (${{ matrix.name }})
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
-        run: xvfb-run --auto-servernum -- npm run test:browser -- --headed --reporter=line,json --output=test-results/browser
+        run: xvfb-run --auto-servernum -- npm run test:browser -- --headed --reporter=line,json --output=test-results/browser ${{ matrix.filter }}
       - name: Run production tests
-        if: always()
+        if: always() && matrix.production
         run: xvfb-run --auto-servernum -- npm run test:production -- --headed --output=test-results/production
       - name: Slowest tests summary
         if: always()
-        run: node tools/test-report-summary.mjs test-results/report.json >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "## ${{ matrix.name }}" >> "$GITHUB_STEP_SUMMARY"
+          node tools/test-report-summary.mjs test-results/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: full-test-results
+          name: full-test-results-${{ matrix.name }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
