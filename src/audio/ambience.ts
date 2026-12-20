@@ -35,7 +35,11 @@ export interface AmbienceSounds {
   dispose(): void;
 }
 
-/** A scheduled one-shot voice; the seam where a sample player could replace synthesis. */
+/**
+ * A scheduled one-shot voice; the seam where a sample player could replace synthesis. The `kit`
+ * it receives is bound to the ambience cabin (its `bus` is the cabin input): a voice that calls
+ * `kit.burst` must pass `destination: kit.bus`, or the burst plays on the raw driving bus.
+ */
 export interface AmbienceOneShot {
   play(kit: VoiceKit, peak: number, delayS: number): void;
 }

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { RecordingContext } from '../../test/fake-audio';
 import type { AmbienceOneShot } from '../ambience';
 import {
-  BARK_PEAK_GAIN, BIRD_PEAK_GAIN, MAX_ONE_SHOTS, ROOSTER_PEAK_GAIN, THUNDER_PEAK_GAIN,
+  AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, MAX_ONE_SHOTS, ROOSTER_PEAK_GAIN,
+  THUNDER_PEAK_GAIN,
 } from '../mix';
 import { synthBird } from './birds';
 import { createVoiceKit, type VoiceKit } from './core';
@@ -171,14 +172,26 @@ describe('voice shapes', () => {
     expect(hz[2]!).toBeLessThan(from[2]!); // falls
   });
 
-  it('bird: two to four short sine chirps, and repeated calls vary', () => {
+  it('bird: chirp fundamentals stay in the cabin passband (at most 1.3x the cutoff)', () => {
+    for (let i = 0; i < 6; i += 1) {
+      const { ctx, kit } = setup();
+      synthBird.play(kit, BIRD_PEAK_GAIN, 0);
+      const f = ctx.oscillators[0]!.frequency;
+      const hz = [...f.setValueAtTime.mock.calls, ...f.exponentialRampToValueAtTime.mock.calls]
+        .map((c) => c[0] as number);
+      expect(hz.length).toBeGreaterThan(0);
+      for (const h of hz) expect(h).toBeLessThanOrEqual(AMBIENCE_CABIN_CUTOFF_HZ * 1.3);
+    }
+  });
+
+  it('bird: two to four short triangle chirps, and repeated calls vary', () => {
     const shapes = new Set<string>();
     for (let i = 0; i < 6; i += 1) {
       const { ctx, kit } = setup();
       synthBird.play(kit, BIRD_PEAK_GAIN, 0);
       expect(ctx.oscillators).toHaveLength(1);
       const osc = ctx.oscillators[0]!;
-      expect(osc.type).toBe('sine');
+      expect(osc.type).toBe('triangle');
       const chirps = osc.frequency.exponentialRampToValueAtTime.mock.calls.length;
       expect(chirps).toBeGreaterThanOrEqual(2);
       expect(chirps).toBeLessThanOrEqual(4);

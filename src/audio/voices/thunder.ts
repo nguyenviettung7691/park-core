@@ -23,6 +23,8 @@ export const synthThunder: AmbienceOneShot = {
   play(kit, peak, delayS) {
     const p = level(peak);
     const d = offset(delayS);
+    // `near` comes from the shelter-scaled peak, so covered thunder is deliberately the distant,
+    // no-crack shape.
     const near = Math.min(1, p / THUNDER_PEAK_GAIN);
     const crack = near >= CRACK_FROM;
     if (crack) {

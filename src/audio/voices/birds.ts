@@ -4,8 +4,10 @@ const SILENT = 0.0001;
 const CHIRP_S = 0.07;
 const CHIRP_GAP_S = 0.05;
 const ATTACK_S = 0.008;
-const LOW_HZ = 2200;
-const HIGH_HZ = 3400;
+/** Fundamentals sit in the cabin low-pass passband (AMBIENCE_CABIN_CUTOFF_HZ); a triangle's odd
+ * partials keep the chirp bright. */
+const LOW_HZ = 900;
+const HIGH_HZ = 1500;
 /** Calls cycle through 2, 3 and 4 chirps, alternately rising and falling, so a park varies. */
 const MIN_CHIRPS = 2;
 const CHIRP_KINDS = 3;
@@ -14,7 +16,7 @@ const level = (peak: number) => (Number.isFinite(peak) && peak > 0 ? peak : 0);
 const offset = (delayS: number) => (Number.isFinite(delayS) && delayS > 0 ? delayS : 0);
 
 /**
- * A short sine chirp phrase on one oscillator. Built from its own envelope (kit.burst has no
+ * A short triangle chirp phrase on one oscillator. Built from its own envelope (kit.burst has no
  * rising glide), so it is not counted against MAX_ONE_SHOTS; kit.track(end) keeps tailS covering
  * it. The schedule (6 s gaps or more for a phrase under 0.5 s) bounds it to one at a time.
  */
@@ -32,7 +34,7 @@ function createBird(): AmbienceOneShot {
 
       const osc = context.createOscillator();
       const gain = context.createGain();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       let end = start;
       for (let i = 0; i < chirps; i += 1) {
         const t = start + i * (CHIRP_S + CHIRP_GAP_S);
