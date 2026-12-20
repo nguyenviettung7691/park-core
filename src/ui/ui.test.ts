@@ -198,6 +198,21 @@ it('localizes acknowledged steps and obstacle labels in history details', () => 
   expect(element.textContent).not.toContain('stage1-parked-left');
 });
 
+it('history step labels name the controls of the device in use, not the one at load', () => {
+  const element = root();
+  const summary: AttemptSummary = {
+    stageId: 1, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
+    elapsedSimulationS: 1, closestSampledClearanceM: null, peakSpeedMps: 0.2, directionChanges: 0,
+    curbTouches: 0, nearMisses: [], observations: [], acknowledgedStepIds: ['survey-space'], usedAids: [],
+  };
+  const record: CompletedAttemptRecord = { id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary };
+  setDeviceContext(gamepadContext());
+  mountScreen(element, { kind: 'history-detail', record, status: 'persistent', resetRequested: false },
+    context, vi.fn());
+  expect(element.textContent).toContain('Thắt dây an toàn (R3 + D-pad Trái)');
+  setDeviceContext(DEFAULT_DEVICE_CONTEXT);
+});
+
 const recap: AttemptSummary = {
   stageId: 9, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
   elapsedSimulationS: 40, closestSampledClearanceM: null, peakSpeedMps: 0.4,
@@ -714,6 +729,20 @@ describe('batch 06 HUD corners', () => {
     expect(coach.querySelector('.hud-hint kbd.keycap')?.textContent).toBe('View');
     setDeviceContext(DEFAULT_DEVICE_CONTEXT);
     expect(coach.querySelector('.step-item-label')?.textContent).toBe('Thắt dây an toàn (B)');
+    hud.dispose();
+  });
+
+  it('free-drive pause keycap follows a device change', () => {
+    const element = root();
+    const hud = mountHud(element, vi.fn());
+    hud.setSession('running');
+    const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+    hud.updateLesson(null);
+    expect(coach.querySelector('kbd.keycap')?.textContent).toBe('Escape');
+    setDeviceContext(gamepadContext());
+    expect(coach.querySelector('kbd.keycap')?.textContent).toBe('View');
+    setDeviceContext(DEFAULT_DEVICE_CONTEXT);
+    expect(coach.querySelector('kbd.keycap')?.textContent).toBe('Escape');
     hud.dispose();
   });
 

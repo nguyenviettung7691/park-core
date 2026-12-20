@@ -274,7 +274,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     const lesson = lastLesson;
     coach.hidden = lesson === null && hud.dataset.session !== 'running';
     if (!lesson) {
-      renderCoach(coach.hidden ? '' : 'free-drive', () => {
+      renderCoach(coach.hidden ? '' : `free-drive:${deviceContextVersion()}`, () => {
         const mode = el('p', 'hud-mode');
         mode.append(ariaHidden(el('span', 'live-dot')), el('span', '', undefined, vi.previewBadge));
         return [mode, pauseHintRow()];
