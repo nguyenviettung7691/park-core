@@ -281,6 +281,16 @@ describe('driving sounds', () => {
     sounds.dispose();
   });
 
+  it('does not sweep the wipers while the ignition is off', () => {
+    const { context, sounds } = setup();
+    const before = context.sources.length;
+    for (const t of [0, 0.7, 1.4, 2.1]) {
+      sounds.update({ snapshot: snapshot(t, { wipers: true, ignition: false }), events: [] });
+    }
+    expect(context.sources).toHaveLength(before);
+    sounds.dispose();
+  });
+
   it('plays the hazard tick for a tick event while hazard is on, even with ignition off', () => {
     const { context, sounds } = setup();
     const before = context.sources.length;

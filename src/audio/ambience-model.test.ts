@@ -107,12 +107,14 @@ describe('one-shot plan', () => {
     }
   });
 
-  it('plays birds only in the park from daybreak to sunset, not in a storm', () => {
+  it('plays birds only in the park and on the roadside from daybreak to sunset, not in a storm', () => {
     for (const t of ['daybreak', 'daytime', 'noon', 'afternoon', 'sunset'] as const) {
       expect(plan(frame('park', 'clear', t)).birds).not.toBeNull();
     }
     expect(plan(frame('park', 'clear', 'night')).birds).toBeNull();
     expect(plan(frame('park', 'storm', 'noon')).birds).toBeNull();
+    expect(plan(frame('roadside', 'clear', 'noon')).birds).toEqual([6, 18]);
+    expect(plan(frame('roadside', 'clear', 'night')).birds).toBeNull();
     expect(plan(frame('alley', 'clear', 'noon')).birds).toBeNull();
   });
 
