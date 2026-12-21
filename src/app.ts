@@ -1019,6 +1019,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         deps.offline?.applyUpdate();
         break;
       case 'install-app':
+        // The button hides once pressed; keep keyboard focus in the menu instead of the page body.
+        if (document.activeElement?.id === 'install-app') {
+          layer.querySelector<HTMLElement>('#start-stage')?.focus();
+        }
         void deps.install?.prompt();
         break;
       case 'reset-preview':

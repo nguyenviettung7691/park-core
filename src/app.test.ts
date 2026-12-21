@@ -2397,6 +2397,20 @@ describe('installation (#4)', () => {
     app.dispose();
   });
 
+  it('keyboard focus stays in the menu after the install button hides', () => {
+    const f = fixture();
+    const install = fakeInstall();
+    vi.mocked(install.controller.prompt).mockImplementation(async () => install.emit(false));
+    const app = f.app({ install: install.controller });
+    install.emit(true);
+    const button = installButton(f)!;
+    button.focus();
+    button.click();
+    expect(button.hidden).toBe(true);
+    expect(document.activeElement).toBe(f.root.querySelector('#start-stage'));
+    app.dispose();
+  });
+
   it('dispose stops following install offers', () => {
     const f = fixture();
     const install = fakeInstall();
