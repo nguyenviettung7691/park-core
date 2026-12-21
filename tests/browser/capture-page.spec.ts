@@ -24,3 +24,12 @@ test('a WebGL context lost while the capture fixture loads is reloaded once on a
   expect(await page.evaluate(() => Boolean(window.phase8ContextLost))).toBe(false);
   expect(test.info().annotations.map((note) => note.type)).toContain('webgl-context-lost');
 });
+
+test('a capture fixture that takes longer than the default expect timeout to settle still opens', async ({ page }) => {
+  // The first fixture a CI job opens compiles its shaders cold on software GL and has needed over 5 s.
+  await page.route('**/assets/vehicles/sedan.glb', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 6000));
+    await route.continue();
+  });
+  expect(await openCapture(page, '/tests/browser/fixtures/phase-8.html?vehicle=sedan&environment=garage')).toBe('ready');
+});

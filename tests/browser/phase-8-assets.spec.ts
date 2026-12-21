@@ -13,7 +13,7 @@ for (const vehicle of ['sedan', 'cuv']) {
     test(`${vehicle}-${environment} original assets render within per-pass budgets`, async ({ page }, info) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}`, { timeout: 10000 })).toBe('ready');
+      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}`)).toBe('ready');
       const report = await page.evaluate(() => window.phase8Capture.report());
       for (const frame of report.frames) {
         expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(100);
