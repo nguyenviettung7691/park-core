@@ -42,6 +42,10 @@
       "specs": ["asset-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts", "capture-page.spec.ts"]
     },
     {
+      "paths": ["src/pwa/**"],
+      "specs": []
+    },
+    {
       "paths": ["src/test/affected-tests.test.mjs", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
       "specs": []
     }
