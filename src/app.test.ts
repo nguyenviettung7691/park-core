@@ -10,6 +10,7 @@ import {
 import { testGamepad } from './test/gamepad';
 import type { AttemptSummary, SensorSnapshot, VehicleTelemetry } from './contracts';
 import type { AppObservation } from './app-observation';
+import type { OfflineController, OfflineStatus } from './pwa/offline';
 import type { AssetLoadProgress, SceneAssets, ScreenAction } from './runtime-types';
 import { collidersForEnvironment } from './world/colliders';
 import { profiles } from './vehicle/profiles';
@@ -2134,4 +2135,202 @@ it('links the garage indoor-weather note to the map select, and only when it sho
   expect(f.root.querySelector('#indoor-weather-note')).toBeNull();
   expect(map().hasAttribute('aria-describedby')).toBe(false);
   app.dispose();
+});
+
+describe('offline status and updates (#4)', () => {
+  function fakeOffline() {
+    let current: OfflineStatus = { ready: false, updateReady: false, outdated: false };
+    const listeners = new Set<() => void>();
+    const unsubscribe = vi.fn();
+    const controller: OfflineController = {
+      start: vi.fn(async () => {}),
+      status: () => current,
+      subscribe: vi.fn((listener: () => void) => {
+        listeners.add(listener);
+        return () => { unsubscribe(); listeners.delete(listener); };
+      }),
+      checkForUpdate: vi.fn(),
+      applyUpdate: vi.fn(),
+      reload: vi.fn(),
+    };
+    return {
+      controller, unsubscribe,
+      emit(change: Partial<OfflineStatus>) {
+        current = { ...current, ...change };
+        for (const listener of [...listeners]) listener();
+      },
+    };
+  }
+  const atMenu = (f: ReturnType<typeof fixture>) => f.root.querySelector('#start-stage') !== null;
+
+  it('a status change updates the menu without moving focus', () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    const freeDrive = [...f.root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((node) => node.textContent === messages.freeDrive)!;
+    const details = f.root.querySelector<HTMLDetailsElement>('.full-controls')!;
+    details.open = true;
+    freeDrive.focus();
+    offline.emit({ ready: true });
+    expect(f.root.querySelector('#offline-ready')?.textContent).toBe('Sẵn sàng dùng ngoại tuyến');
+    expect(document.activeElement).toBe(freeDrive);
+    expect(f.root.querySelector<HTMLDetailsElement>('.full-controls')).toBe(details);
+    expect(details.open).toBe(true);
+    app.dispose();
+  });
+
+  it('the update button applies the update', () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    offline.emit({ ready: true, updateReady: true });
+    f.click('Cập nhật ngay');
+    expect(offline.controller.applyUpdate).toHaveBeenCalledTimes(1);
+    app.dispose();
+  });
+
+  it('no update notice outside the menu', async () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller, createAttemptHistoryStore: () => appHistory() });
+    const noNotice = () => {
+      offline.emit({ ready: true, updateReady: true });
+      expect(f.root.querySelector('#offline-status')).toBeNull();
+      expect(offline.controller.reload).not.toHaveBeenCalled();
+    };
+    f.click('Bắt đầu bài học');
+    noNotice(); // loading
+    await f.flush();
+    noNotice(); // briefing
+    f.click('Bắt đầu lái');
+    await f.flush();
+    noNotice(); // driving
+    f.events.onPaused('focus');
+    noNotice(); // paused
+    f.events.onAttemptOutcome!({ ...attemptSummary, outcome: 'fail', failureReason: 'collision' });
+    await f.flush();
+    noNotice(); // recap
+    f.click(messages.closePreview);
+    expect(f.root.querySelector('#update-available')?.textContent).toBe('Đã có phiên bản mới.');
+    app.dispose();
+  });
+
+  it('an outdated menu reloads', () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    offline.emit({ outdated: true });
+    expect(offline.controller.reload).toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('an outdated session reloads only at the menu', async () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    await f.openPreview();
+    offline.emit({ outdated: true });
+    expect(offline.controller.reload).not.toHaveBeenCalled();
+    f.leaveRunning();
+    expect(offline.controller.reload).toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('starting a lesson right after pressing update is not interrupted', async () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    offline.emit({ ready: true, updateReady: true });
+    f.click('Cập nhật ngay');
+    f.click('Bắt đầu bài học');
+    await f.flush();
+    offline.emit({ updateReady: false, outdated: true });
+    f.click('Bắt đầu lái');
+    await f.flush();
+    expect(f.factory).toHaveBeenCalledOnce();
+    expect(offline.controller.reload).not.toHaveBeenCalled();
+    f.leaveRunning();
+    expect(offline.controller.reload).toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('an open popup delays the reload', () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    f.click(messages.settingsTitle);
+    offline.emit({ outdated: true });
+    expect(offline.controller.reload).not.toHaveBeenCalled();
+    f.click(messages.tutorialBack);
+    expect(offline.controller.reload).toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('an outdated tab does not load models', async () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const loadSceneAssets = vi.fn(async () => makeSceneAssets());
+    const app = f.app({
+      offline: offline.controller, loadSceneAssets, createAttemptHistoryStore: () => appHistory(),
+    });
+    f.click('Bắt đầu bài học');
+    await f.flush();
+    f.click('Bắt đầu lái');
+    await f.flush();
+    f.events.onAttemptOutcome!({ ...attemptSummary, outcome: 'fail', failureReason: 'collision' });
+    await f.flush();
+    offline.emit({ outdated: true });
+    f.click('Thử lại bài học');
+    await f.flush();
+    expect(loadSceneAssets).toHaveBeenCalledOnce();
+    expect(atMenu(f)).toBe(true);
+    expect(offline.controller.reload).toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('models that were loading during a takeover are discarded', async () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const assets = makeSceneAssets();
+    const dispose = vi.spyOn(assets, 'dispose');
+    let resolveAssets!: (value: SceneAssets) => void;
+    const app = f.app({
+      offline: offline.controller,
+      loadSceneAssets: () => new Promise<SceneAssets>((resolve) => { resolveAssets = resolve; }),
+    });
+    f.click(messages.freeDrive);
+    offline.emit({ outdated: true });
+    expect(offline.controller.reload).not.toHaveBeenCalled();
+    resolveAssets(assets);
+    await f.flush();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(f.factory).not.toHaveBeenCalled();
+    expect(atMenu(f)).toBe(true);
+    expect(offline.controller.reload).toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('returning to the menu checks for an update', async () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    expect(offline.controller.checkForUpdate).toHaveBeenCalledTimes(1);
+    const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
+    vehicle.value = 'cuv';
+    vehicle.dispatchEvent(new Event('change'));
+    expect(offline.controller.checkForUpdate).toHaveBeenCalledTimes(1);
+    await f.openPreview();
+    f.leaveRunning();
+    expect(offline.controller.checkForUpdate).toHaveBeenCalledTimes(2);
+    app.dispose();
+  });
+
+  it('dispose unsubscribes', () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    app.dispose();
+    expect(offline.unsubscribe).toHaveBeenCalledOnce();
+  });
 });

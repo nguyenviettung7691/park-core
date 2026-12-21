@@ -24,6 +24,8 @@ import { formatControls, setDeviceContext } from './ui/control-text';
 import { guideKindFor } from './ui/gamepad-guide';
 import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
+import { refreshOfflineStatus } from './ui/offline-status';
+import type { OfflineController } from './pwa/offline';
 import { createOnboarding } from './storage/onboarding';
 import { createPersistence, unlockedStages, type PersistenceStore } from './storage/persistence';
 import { createAttemptHistoryStore } from './storage/attempt-history';
@@ -52,6 +54,8 @@ export interface AppDeps {
   createAttemptHistoryStore: () => AttemptHistoryStore;
   getGamepads: () => readonly (Gamepad | null)[];
   onObservation?: (event: AppObservation) => void;
+  /** Offline use and updates (#4); production only. */
+  offline?: OfflineController;
 }
 
 export interface AppHandle {
@@ -312,7 +316,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       unmountScreen = undefined;
     } else {
       unmountScreen = mountScreen(
-        layer, view.state, context, onAction, { ...view, seat: seatView() }, inputSetup(),
+        layer, view.state, context, onAction,
+        { ...view, seat: seatView(), offline: deps.offline?.status() }, inputSetup(),
         () => context.settings,
       );
     }
@@ -325,6 +330,25 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           !(node instanceof HTMLButtonElement && node.disabled));
       target?.focus();
     }
+    followOfflineStatus();
+  }
+  /** The plain main menu: no session, popup or calibration. Only here may the page reload (#4). */
+  function atMenu() {
+    return view.state.kind === 'menu' && view.preview === 'closed' && !view.overlay && !view.calibrating;
+  }
+  let wasAtMenu = false;
+  function followOfflineStatus() {
+    const offline = deps.offline;
+    if (!offline) return;
+    const here = atMenu();
+    const arrived = here && !wasAtMenu;
+    wasAtMenu = here;
+    if (here && offline.status().outdated) offline.reload();
+    else if (arrived) offline.checkForUpdate();
+  }
+  /** A newer release took over this tab: it may not load models from that release (#4). */
+  function outdated() {
+    return deps.offline?.status().outdated === true;
   }
   function seatView() {
     return {
@@ -630,6 +654,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   }
   function openPreview(mode: 'lesson' | 'sandbox', stageId = context.selectedStageId) {
     if (!ready()) return;
+    if (outdated()) {
+      onAction({ type: 'menu' });
+      return;
+    }
     closePreview();
     const token = generation;
     const controller = new AbortController();
@@ -672,6 +700,11 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           return;
         }
         assetLoadController = null;
+        if (outdated()) {
+          assets.dispose();
+          onAction({ type: 'menu' });
+          return;
+        }
         if (mode === 'lesson' && scenario) {
           retainedAssets = assets;
           view = { state: { kind: 'briefing', stageId }, preview: 'closed' };
@@ -977,6 +1010,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       case 'open-preview':
         openPreview('sandbox');
         break;
+      case 'apply-update':
+        deps.offline?.applyUpdate();
+        break;
       case 'reset-preview':
       case 'retry':
         context = { ...context, previewStageId: null };
@@ -1127,6 +1163,17 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   }
   window.addEventListener('gamepaddisconnected', onConnection, { signal: listeners.signal });
   window.addEventListener('gamepadconnected', onConnection, { signal: listeners.signal });
+  const unsubscribeOffline = deps.offline?.subscribe(() => {
+    if (disposed) return;
+    const status = deps.offline!.status();
+    if (atMenu() && status.outdated) {
+      deps.offline!.reload();
+      return;
+    }
+    // Refresh in place: a redraw would move the learner's focus.
+    const node = layer.querySelector<HTMLElement>('#offline-status');
+    if (node) refreshOfflineStatus(node, status);
+  });
   drawScreen();
   return {
     recordConfirmedStageSuccess(stageId) {
@@ -1141,6 +1188,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       if (disposed) return;
       disposed = true;
       listeners.abort();
+      unsubscribeOffline?.();
       try {
         closePreview();
       } finally {
