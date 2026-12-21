@@ -205,6 +205,7 @@ export type ScreenAction =
   | { readonly type: 'cancel-reset' }
   | { readonly type: 'retry' }
   | { readonly type: 'apply-update' }
+  | { readonly type: 'install-app' }
   | { readonly type: 'menu' }
   | { readonly type: 'continue' }
   | { readonly type: 'resume' }
@@ -250,4 +251,6 @@ export interface ShellView {
   readonly assetLoadProgress?: AssetLoadProgress | null;
   /** Offline status for the main menu (#4). */
   readonly offline?: OfflineStatus;
+  /** The browser offers installation (#4). */
+  readonly installAvailable?: boolean;
 }

@@ -11,6 +11,7 @@ import { testGamepad } from './test/gamepad';
 import type { AttemptSummary, SensorSnapshot, VehicleTelemetry } from './contracts';
 import type { AppObservation } from './app-observation';
 import type { OfflineController, OfflineStatus } from './pwa/offline';
+import type { InstallController } from './pwa/install';
 import type { AssetLoadProgress, SceneAssets, ScreenAction } from './runtime-types';
 import { collidersForEnvironment } from './world/colliders';
 import { profiles } from './vehicle/profiles';
@@ -2332,5 +2333,89 @@ describe('offline status and updates (#4)', () => {
     const app = f.app({ offline: offline.controller });
     app.dispose();
     expect(offline.unsubscribe).toHaveBeenCalledOnce();
+  });
+});
+
+describe('installation (#4)', () => {
+  function fakeInstall() {
+    let available = false;
+    const listeners = new Set<() => void>();
+    const unsubscribe = vi.fn();
+    const controller: InstallController = {
+      available: () => available,
+      subscribe: vi.fn((listener: () => void) => {
+        listeners.add(listener);
+        return () => { unsubscribe(); listeners.delete(listener); };
+      }),
+      prompt: vi.fn(async () => {}),
+    };
+    return {
+      controller, unsubscribe,
+      emit(next: boolean) {
+        available = next;
+        for (const listener of [...listeners]) listener();
+      },
+    };
+  }
+  const installButton = (f: ReturnType<typeof fixture>) => f.root.querySelector<HTMLButtonElement>('#install-app');
+
+  it('an install offer shows the button without moving focus', () => {
+    const f = fixture();
+    const install = fakeInstall();
+    const app = f.app({ install: install.controller });
+    expect(installButton(f)?.hidden).toBe(true);
+    const freeDrive = [...f.root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((node) => node.textContent === messages.freeDrive)!;
+    freeDrive.focus();
+    install.emit(true);
+    expect(installButton(f)?.hidden).toBe(false);
+    expect(document.activeElement).toBe(freeDrive);
+    app.dispose();
+  });
+
+  it('the install button opens the browser dialog', () => {
+    const f = fixture();
+    const install = fakeInstall();
+    const app = f.app({ install: install.controller });
+    install.emit(true);
+    installButton(f)!.click();
+    expect(install.controller.prompt).toHaveBeenCalledTimes(1);
+    app.dispose();
+  });
+
+  it('an offer during a drive appears back at the menu', async () => {
+    const f = fixture();
+    const install = fakeInstall();
+    const app = f.app({ install: install.controller });
+    await f.openPreview();
+    const screen = f.root.firstElementChild;
+    install.emit(true);
+    expect(f.root.firstElementChild).toBe(screen);
+    expect(installButton(f)).toBeNull();
+    f.leaveRunning();
+    expect(installButton(f)?.hidden).toBe(false);
+    app.dispose();
+  });
+
+  it('keyboard focus stays in the menu after the install button hides', () => {
+    const f = fixture();
+    const install = fakeInstall();
+    vi.mocked(install.controller.prompt).mockImplementation(async () => install.emit(false));
+    const app = f.app({ install: install.controller });
+    install.emit(true);
+    const button = installButton(f)!;
+    button.focus();
+    button.click();
+    expect(button.hidden).toBe(true);
+    expect(document.activeElement).toBe(f.root.querySelector('#start-stage'));
+    app.dispose();
+  });
+
+  it('dispose stops following install offers', () => {
+    const f = fixture();
+    const install = fakeInstall();
+    const app = f.app({ install: install.controller });
+    app.dispose();
+    expect(install.unsubscribe).toHaveBeenCalled();
   });
 });

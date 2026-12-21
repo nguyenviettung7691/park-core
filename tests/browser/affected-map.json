@@ -46,6 +46,10 @@
       "specs": []
     },
     {
+      "paths": ["tools/generate-icons.mjs", "public/icons/**"],
+      "specs": []
+    },
+    {
       "paths": ["src/test/affected-tests.test.mjs", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
       "specs": []
     }

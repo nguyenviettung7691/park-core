@@ -12,6 +12,7 @@ import { renderControlsFor } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
 import type { InputSetup } from './screens';
 import { mountOfflineStatus } from './offline-status';
+import { mountInstallButton } from './install-button';
 import type { OfflineStatus } from '../pwa/offline';
 
 /* Main menu lesson hub (UI batch 02, #37). */
@@ -24,6 +25,7 @@ export interface MainMenuDeps {
   inputControls(parent: HTMLElement): void;
   persistenceNotices(parent: HTMLElement): void;
   readonly offline?: OfflineStatus;
+  readonly installAvailable?: boolean;
 }
 
 const ICONS = {
@@ -112,6 +114,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   };
   badge(vi.menuVehicleBadge, vehicleName);
   badge(vi.menuInputBadge, context.settings.inputSource === 'gamepad' ? vi.gamepad : vi.keyboard);
+  mountInstallButton(badges, deps.installAvailable === true, () => onAction({ type: 'install-app' }));
 
   const body = el('div', 'menu-body', screen);
 

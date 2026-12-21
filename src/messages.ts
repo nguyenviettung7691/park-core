@@ -394,6 +394,7 @@ export const vi = {
   offlineReady: 'Sẵn sàng dùng ngoại tuyến',
   updateAvailable: 'Đã có phiên bản mới.',
   updateNow: 'Cập nhật ngay',
+  installApp: 'Cài đặt ứng dụng',
   webglUnsupported: 'Trình duyệt hoặc thiết bị này không hỗ trợ WebGL2 nên không thể hiển thị bản xem thử.',
   webglContextLost: 'Mất ngữ cảnh đồ họa WebGL. Hãy quay lại menu hoặc tải lại trang rồi thử lại.',
   runtimeError: 'Đã xảy ra lỗi khi chạy bản xem thử. Hãy thử lại hoặc tải lại trang.',

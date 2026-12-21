@@ -308,7 +308,7 @@ export function mountScreen(
   } else if (state.kind === 'menu') {
     renderMainMenu(screen, context, {
       onAction, input, signal: listeners.signal, button, inputControls, persistenceNotices,
-      offline: view?.offline,
+      offline: view?.offline, installAvailable: view?.installAvailable,
     });
   }
   root.append(screen);

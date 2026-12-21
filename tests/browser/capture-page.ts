@@ -1,11 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
 export interface OpenCaptureOptions {
-  /** Poll timeout for the fixture to settle (default: Playwright's expect timeout). */
+  /** Poll timeout for the fixture to settle (default: SETTLE_TIMEOUT_MS). */
   readonly timeout?: number;
   /** Runs before the one reload after a lost context, e.g. to reset served-bytes counters. */
   readonly beforeRetry?: () => void;
 }
+
+/**
+ * The first fixture a job opens compiles its shaders cold on software GL in CI and has needed over 5 s,
+ * Playwright's default expect timeout. A ready fixture is seen on the next poll, so the margin costs nothing.
+ */
+const SETTLE_TIMEOUT_MS = 10_000;
 
 /**
  * Opens the phase-8 capture fixture and returns 'ready' or the fixture's failure text.
@@ -22,7 +28,7 @@ export async function openCapture(page: Page, path: string, options: OpenCapture
       state = await page.evaluate(() => (window.phase8Capture?.ready
         ? 'ready' : document.querySelector('#failure')?.textContent || 'loading'));
       return state;
-    }, { timeout: options.timeout }).not.toBe('loading');
+    }, { timeout: options.timeout ?? SETTLE_TIMEOUT_MS }).not.toBe('loading');
     const lost = await page.evaluate(() => Boolean(window.phase8ContextLost));
     if (!lost) return state;
     expect(attempt, `WebGL context lost twice loading ${path}`).toBe(0);

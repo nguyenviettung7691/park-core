@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "icons:generate": "node tools/generate-icons.mjs",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:unit:changed": "vitest run --changed refs/remotes/origin/main --passWithNoTests",
