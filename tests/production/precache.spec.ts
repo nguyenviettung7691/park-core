@@ -40,3 +40,17 @@ test('files with stable names are fingerprinted by content', () => {
     expect(revision, file).toBe(HASHED.test(file) ? null : md5(readFileSync(join(DIST, file))));
   }
 });
+
+test('the manifest and icons are saved for offline use', () => {
+  const entries = precacheEntries();
+  for (const file of [
+    'manifest.webmanifest', 'icons/park-core-192.png', 'icons/park-core-512.png',
+    'icons/park-core-maskable-512.png', 'icons/apple-touch-icon-180.png',
+  ]) expect(entries.has(file), file).toBe(true);
+});
+
+test('each file is listed once', () => {
+  const worker = readFileSync(join(DIST, 'sw.js'), 'utf8');
+  const urls = [...worker.matchAll(/\{url:"([^"]+)",revision:/g)].map(([, url]) => url);
+  expect(urls.length).toBe(new Set(urls).size);
+});
