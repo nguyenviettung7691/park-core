@@ -268,3 +268,15 @@ it('the roadmap carries its wide-screen column count', () => {
   const list = element.querySelector<HTMLElement>('.stage-list')!;
   expect(list.style.getPropertyValue('--stage-columns')).toBe(String(roadmapColumns(STAGE_IDS.length)));
 });
+
+it('the menu places the status above the setup panel', () => {
+  const element = document.createElement('div');
+  document.body.append(element);
+  mountScreen(element, { kind: 'menu' }, context, vi.fn(), {
+    state: { kind: 'menu' }, preview: 'closed', offline: { ready: true, updateReady: false, outdated: false },
+  }, keyboard);
+  const status = element.querySelector('#offline-status')!;
+  const setup = element.querySelector('.setup-panel')!;
+  expect(status.textContent).toContain('Sẵn sàng dùng ngoại tuyến');
+  expect(status.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

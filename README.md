@@ -105,6 +105,12 @@ Vietnamese.
 - **Parking sensors:** Front and rear proximity readings presented in the HUD.
 - **Local progress:** Settings, stage progress, and completed-attempt history
   persist in the browser.
+- **Offline use:** After one complete online visit, the whole app works without
+  internet: every lesson, map and vehicle, Settings, Help, History, calibration and
+  the benchmark. The download (about 6.7 MB) runs in the background after the app has
+  loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
+  new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
+  ngay*; it never interrupts a lesson or drive, and saved progress is untouched.
 - **Source areas:** `src/app.ts` and `src/contracts.ts` coordinate typed runtime
   state; `src/vehicle` implements vehicle physics; `src/world` defines
   environments; `src/render` and `src/views` handle rendering and cameras;
@@ -273,6 +279,16 @@ the custom-domain verification, DNS record, and HTTPS certificate. For a
 release, merge to `main` or run the workflow manually, then verify the Actions
 run and load the deployed app. To recover a deployment, restore a known-good
 change through `main` so it passes the same checks and redeploys.
+
+Offline copies follow releases on their own schedule. A learner moves to a new
+release when they press *Cập nhật ngay* or close every Park-Core tab and window, and a
+rollback through `main` reaches them the same way. The service worker is generated
+from `vite.config.ts` (`VitePWA`) and registered only by the production build.
+
+To withdraw offline support, set `selfDestroying: true` in the `VitePWA` options and
+deploy. The worker then removes itself and its saved files. It reloads open tabs
+once, even during a drive, so use it only in an emergency. Keep that worker
+deployed: deleting `sw.js` would leave existing learners on the old one.
 
 ## Prototype Limits
 

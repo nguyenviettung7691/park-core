@@ -95,6 +95,7 @@ export interface InputPoll {
 }
 
 import type { GraphicsSettings } from './views/graphics-settings';
+import type { OfflineStatus } from './pwa/offline';
 
 export interface SettingsSaveV1 extends GraphicsSettings {
   readonly version: 1;
@@ -203,6 +204,7 @@ export type ScreenAction =
   | { readonly type: 'confirm-reset'; readonly record: PersistenceRecord }
   | { readonly type: 'cancel-reset' }
   | { readonly type: 'retry' }
+  | { readonly type: 'apply-update' }
   | { readonly type: 'menu' }
   | { readonly type: 'continue' }
   | { readonly type: 'resume' }
@@ -246,4 +248,6 @@ export interface ShellView {
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   readonly assetLoadProgress?: AssetLoadProgress | null;
+  /** Offline status for the main menu (#4). */
+  readonly offline?: OfflineStatus;
 }
