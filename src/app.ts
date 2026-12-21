@@ -26,6 +26,8 @@ import { mountCalibration, mountScreen, type InputSetup } from './ui/screens';
 import { mountOnboarding } from './ui/onboarding';
 import { refreshOfflineStatus } from './ui/offline-status';
 import type { OfflineController } from './pwa/offline';
+import { refreshInstallButton } from './ui/install-button';
+import type { InstallController } from './pwa/install';
 import { createOnboarding } from './storage/onboarding';
 import { createPersistence, unlockedStages, type PersistenceStore } from './storage/persistence';
 import { createAttemptHistoryStore } from './storage/attempt-history';
@@ -56,6 +58,8 @@ export interface AppDeps {
   onObservation?: (event: AppObservation) => void;
   /** Offline use and updates (#4); production only. */
   offline?: OfflineController;
+  /** Installation (#4); production only. */
+  install?: InstallController;
 }
 
 export interface AppHandle {
@@ -317,7 +321,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     } else {
       unmountScreen = mountScreen(
         layer, view.state, context, onAction,
-        { ...view, seat: seatView(), offline: deps.offline?.status() }, inputSetup(),
+        { ...view, seat: seatView(), offline: deps.offline?.status(),
+          installAvailable: deps.install?.available() }, inputSetup(),
         () => context.settings,
       );
     }
@@ -1013,6 +1018,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       case 'apply-update':
         deps.offline?.applyUpdate();
         break;
+      case 'install-app':
+        void deps.install?.prompt();
+        break;
       case 'reset-preview':
       case 'retry':
         context = { ...context, previewStageId: null };
@@ -1174,6 +1182,12 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const node = layer.querySelector<HTMLElement>('#offline-status');
     if (node) refreshOfflineStatus(node, status);
   });
+  const unsubscribeInstall = deps.install?.subscribe(() => {
+    if (disposed) return;
+    // Refresh in place: a redraw would move the learner's focus.
+    const button = layer.querySelector<HTMLButtonElement>('#install-app');
+    if (button) refreshInstallButton(button, deps.install!.available());
+  });
   drawScreen();
   return {
     recordConfirmedStageSuccess(stageId) {
@@ -1189,6 +1203,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       disposed = true;
       listeners.abort();
       unsubscribeOffline?.();
+      unsubscribeInstall?.();
       try {
         closePreview();
       } finally {

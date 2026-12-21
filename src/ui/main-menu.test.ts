@@ -280,3 +280,14 @@ it('the menu places the status above the setup panel', () => {
   expect(status.textContent).toContain('Sẵn sàng dùng ngoại tuyến');
   expect(status.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+it('the install button sits in the menu header', () => {
+  const element = document.createElement('div');
+  document.body.append(element);
+  mountScreen(element, { kind: 'menu' }, context, vi.fn(), {
+    state: { kind: 'menu' }, preview: 'closed', installAvailable: true,
+  }, keyboard);
+  const button = element.querySelector<HTMLButtonElement>('.menu-header #install-app');
+  expect(button).not.toBeNull();
+  expect(button!.hidden).toBe(false);
+});

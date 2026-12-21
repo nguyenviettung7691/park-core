@@ -3779,3 +3779,22 @@ button.quick-chip {
   color: var(--text-muted, var(--text-body));
   font-size: 0.85em;
 }
+
+/* Main-menu install button (#4): sits with the header badges, as compact as they are. */
+.menu-badges .install-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+}
+
+.menu-badges .install-action[hidden] {
+  display: none;
+}
+
+.menu-badges .install-action .action-icon {
+  width: 14px;
+  height: 14px;
+}
