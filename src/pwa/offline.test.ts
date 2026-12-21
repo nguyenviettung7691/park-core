@@ -208,6 +208,17 @@ describe('createOffline', () => {
     }
   });
 
+  it('a register call that resolves without a registration is ignored', async () => {
+    // Some environments (Playwright's serviceWorkers: 'block') resolve register() with nothing.
+    const { offline } = setup((container) => {
+      container.register = vi.fn(async () => undefined as unknown as FakeRegistration);
+    });
+    await expect(offline.start()).resolves.toBeUndefined();
+    offline.checkForUpdate();
+    offline.applyUpdate();
+    expect(offline.status()).toEqual({ ready: false, updateReady: false, outdated: false });
+  });
+
   it('unsubscribe stops notifications', async () => {
     const container = new FakeContainer();
     const offline = createOffline(container as unknown as ServiceWorkerContainer, vi.fn());

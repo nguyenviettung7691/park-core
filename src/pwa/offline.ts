@@ -50,17 +50,21 @@ export function createOffline(
   return {
     async start() {
       if (!container) return;
+      let registered: ServiceWorkerRegistration | undefined;
       try {
-        registration = await container.register('/sw.js');
+        registered = await container.register('/sw.js');
       } catch {
         return;
       }
-      if (registration.active) {
+      // Some environments (Playwright's serviceWorkers: 'block') resolve with nothing.
+      if (!registered) return;
+      registration = registered;
+      if (registered.active) {
         hadRelease = true;
         check();
       }
-      watch(registration.installing);
-      registration.addEventListener('updatefound', () => watch(registration!.installing));
+      watch(registered.installing);
+      registered.addEventListener('updatefound', () => watch(registered.installing));
       notify();
     },
     status() {
