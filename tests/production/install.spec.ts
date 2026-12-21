@@ -75,6 +75,24 @@ test('icons have the right sizes and shapes', async ({ page }) => {
   }
 });
 
+test('the Apple touch icon fills its tile', async ({ page }) => {
+  // Apple icons have no maskable safe zone, so the mark is drawn at 90%: 10% in from the
+  // left edge, halfway down, is the mark, not the background.
+  await page.goto('/');
+  const pixel = await page.evaluate(async () => {
+    const image = new Image();
+    image.src = '/icons/apple-touch-icon-180.png';
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(18, 90, 1, 1).data];
+  });
+  expect(pixel).not.toEqual([7, 5, 12, 255]);
+});
+
 test('Chrome accepts the app as installable', async ({ page, context }) => {
   await page.goto('/');
   const cdp = await context.newCDPSession(page);

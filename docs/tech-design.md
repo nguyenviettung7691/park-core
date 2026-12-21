@@ -224,8 +224,8 @@ returns it to the menu, which reloads it. The dev server never registers the wor
 The plugin also writes `manifest.webmanifest` (name, Vietnamese description,
 standalone display, `#07050c` colours) and links it from both pages; it and the PNG
 icons in `public/icons/` are saved with the rest, so an installed copy starts offline.
-`src/pwa/install.ts` keeps the browser's install offer from the moment the page
-loads; the main menu shows its install button only while an offer is held and never
+`src/pwa/install.ts` keeps the browser's install offer from when the app script runs
+(before the page's load event, when Chrome normally offers it); the main menu shows its install button only while an offer is held and never
 inside the installed window, and opens the browser's dialog only on a click.
 
 See the [detailed design](detail-design.md) for approved product requirements,

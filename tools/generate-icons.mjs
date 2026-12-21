@@ -5,12 +5,13 @@ import { chromium } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 
 const BACKGROUND = '#07050c';
-// Full-bleed icons keep the mark at 60% so it stays inside the maskable 80% safe circle.
+// The maskable icon keeps the mark at 60% so it stays inside the 80% safe circle; the Apple
+// icon has no safe zone, so the mark fills 90% of it.
 const ICONS = [
   { file: 'park-core-192.png', size: 192, background: null, scale: 1 },
   { file: 'park-core-512.png', size: 512, background: null, scale: 1 },
   { file: 'park-core-maskable-512.png', size: 512, background: BACKGROUND, scale: 0.6 },
-  { file: 'apple-touch-icon-180.png', size: 180, background: BACKGROUND, scale: 0.6 },
+  { file: 'apple-touch-icon-180.png', size: 180, background: BACKGROUND, scale: 0.9 },
 ];
 
 const channelIndex = process.argv.indexOf('--channel');

@@ -6,7 +6,8 @@ import { dispatchAppObservation } from './app-observation';
 import { createOffline, type OfflineController } from './pwa/offline';
 import { createInstall } from './pwa/install';
 
-// Installation (#4): listen from the first moment, so an early browser offer is not missed.
+// Installation (#4): listen as soon as the app script runs, before the page's load event,
+// which is when Chrome normally offers installation.
 const install = import.meta.env.PROD ? createInstall(window) : undefined;
 
 /** Offline use and updates (#4): production only; the dev server never registers a worker. */

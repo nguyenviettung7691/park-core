@@ -113,7 +113,9 @@ Vietnamese.
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.
 - **Installation:** Where the browser offers it (Chrome and Edge on desktop), the
   main menu shows *Cài đặt ứng dụng*. The installed app opens in its own window with
-  the Park-Core icon and has the same features, offline included. The icons in
+  the Park-Core icon and has the same features, offline included. Each browser keeps
+  its own progress, so an app installed from Chrome and one from Edge do not share
+  settings or history. The icons in
   `public/icons/` are rendered from `public/park-core-mark.svg`; after changing the
   mark, run `npm run icons:generate` (add `-- --channel chrome` to use an installed
   Chrome) and commit the PNGs.
