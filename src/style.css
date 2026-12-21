@@ -2208,6 +2208,42 @@ svg {
   gap: 8px;
 }
 
+/* Offline status (#4). Empty parts leave the layout but stay rendered, so their live
+   regions still announce later changes; display:none would not. */
+.offline-status {
+  display: grid;
+  gap: 8px;
+}
+
+.offline-status:not([data-update]):not([data-ready]),
+.offline-status:not([data-update]) .offline-update,
+.offline-status:not([data-ready]) .offline-ready {
+  position: absolute;
+}
+
+.offline-status[data-update] .offline-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgb(192 132 252 / 0.4);
+  border-left: 3px solid var(--accent-300);
+  border-radius: var(--radius);
+  background: rgb(168 85 247 / 0.1);
+}
+
+.offline-update p,
+.offline-ready {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.offline-ready {
+  color: var(--text-muted);
+}
+
 .menu-notices .storage-notice {
   padding: 10px 14px;
   border: 1px solid var(--line-strong);
@@ -3742,4 +3778,23 @@ button.quick-chip {
   flex-basis: 100%;
   color: var(--text-muted, var(--text-body));
   font-size: 0.85em;
+}
+
+/* Main-menu install button (#4): sits with the header badges, as compact as they are. */
+.menu-badges .install-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+}
+
+.menu-badges .install-action[hidden] {
+  display: none;
+}
+
+.menu-badges .install-action .action-icon {
+  width: 14px;
+  height: 14px;
 }

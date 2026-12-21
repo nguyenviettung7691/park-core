@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "icons:generate": "node tools/generate-icons.mjs",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:unit:changed": "vitest run --changed refs/remotes/origin/main --passWithNoTests",
@@ -25,13 +26,14 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "^24.19.3",
     "@types/three": "0.187.0",
     "fake-indexeddb": "^6.2.9",
-    "jsdom": "31.2.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.2"
   }
 }

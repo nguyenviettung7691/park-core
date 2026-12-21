@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { VitePWA } from 'vite-plugin-pwa';
 
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 
@@ -11,6 +12,43 @@ export default defineConfig({
       input: { main: 'index.html', benchmark: 'benchmark.html' },
     },
   },
+  // Offline use (#4): a generated service worker saves every built file. It is active only in
+  // the production build; src/pwa/offline.ts registers it.
+  plugins: [VitePWA({
+    strategies: 'generateSW',
+    registerType: 'prompt',
+    injectRegister: false,
+    // The icons are saved through globPatterns (png), with the Apple touch icon the manifest does not list.
+    includeManifestIcons: false,
+    manifest: {
+      id: '/',
+      name: 'Park-Core',
+      short_name: 'Park-Core',
+      description: 'Mô phỏng luyện đỗ xe 3D',
+      lang: 'vi',
+      start_url: '/',
+      scope: '/',
+      display: 'standalone',
+      theme_color: '#07050c',
+      background_color: '#07050c',
+      // Rendered from public/park-core-mark.svg by `npm run icons:generate`.
+      icons: [
+        { src: '/icons/park-core-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icons/park-core-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icons/park-core-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    workbox: {
+      globPatterns: ['**/*.{html,js,css,glb,woff2,svg,png}'],
+      // Only Vite's hashed JS/CSS. The default also skips the GLBs, so changed models would be missed.
+      dontCacheBustURLsMatching: /^assets\/[^/]+-[\w-]{8}\.(?:js|css)$/,
+      ignoreURLParametersMatching: [/.*/],
+      navigateFallback: null,
+      clientsClaim: true,
+      skipWaiting: false,
+      cleanupOutdatedCaches: true,
+    },
+  })],
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.mjs'],

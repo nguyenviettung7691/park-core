@@ -11,6 +11,9 @@ import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { renderControlsFor } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
 import type { InputSetup } from './screens';
+import { mountOfflineStatus } from './offline-status';
+import { mountInstallButton } from './install-button';
+import type { OfflineStatus } from '../pwa/offline';
 
 /* Main menu lesson hub (UI batch 02, #37). */
 
@@ -21,6 +24,8 @@ export interface MainMenuDeps {
   button(label: string, handler: () => void, parent?: HTMLElement): HTMLButtonElement;
   inputControls(parent: HTMLElement): void;
   persistenceNotices(parent: HTMLElement): void;
+  readonly offline?: OfflineStatus;
+  readonly installAvailable?: boolean;
 }
 
 const ICONS = {
@@ -109,6 +114,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   };
   badge(vi.menuVehicleBadge, vehicleName);
   badge(vi.menuInputBadge, context.settings.inputSource === 'gamepad' ? vi.gamepad : vi.keyboard);
+  mountInstallButton(badges, deps.installAvailable === true, () => onAction({ type: 'install-app' }));
 
   const body = el('div', 'menu-body', screen);
 
@@ -179,6 +185,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   const notices = el('div', 'menu-notices', body);
   deps.persistenceNotices(notices);
   if (!notices.childElementCount) notices.remove();
+  mountOfflineStatus(body, deps.offline, () => onAction({ type: 'apply-update' }));
 
   // 4. Vehicle and controls
   const setup = el('section', 'setup-panel', body);
