@@ -111,6 +111,12 @@ Vietnamese.
   loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
   new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.
+- **Installation:** Where the browser offers it (Chrome and Edge on desktop), the
+  main menu shows *Cài đặt ứng dụng*. The installed app opens in its own window with
+  the Park-Core icon and has the same features, offline included. The icons in
+  `public/icons/` are rendered from `public/park-core-mark.svg`; after changing the
+  mark, run `npm run icons:generate` (add `-- --channel chrome` to use an installed
+  Chrome) and commit the PNGs.
 - **Source areas:** `src/app.ts` and `src/contracts.ts` coordinate typed runtime
   state; `src/vehicle` implements vehicle physics; `src/world` defines
   environments; `src/render` and `src/views` handle rendering and cameras;

@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { vi } from '../../src/messages';
+import { enterLessonMenu } from '../ui-journey';
+import { startReleaseServer } from './release-server';
 
 // Installation (#4 requirement 4): the web app manifest, its icons, and Chrome's own
 // installability check on the production build.
@@ -81,4 +84,59 @@ test('Chrome accepts the app as installable', async ({ page, context }) => {
     return installabilityErrors.map((error) => error.errorId).filter((id) => id !== 'in-incognito');
   }).toEqual([]);
   expect((await cdp.send('Page.getAppManifest')).errors).toEqual([]);
+});
+
+/** Chrome never offers installation in Playwright's incognito contexts, so the page gets the
+ * same event the browser would send: cancelable, with prompt() and userChoice. */
+const offerInstall = (page: Page) => page.evaluate(() => {
+  const state = window as unknown as { __prompted?: boolean; __choice?: string };
+  const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+    prompt: async () => { state.__prompted = true; },
+    userChoice: Promise.resolve({ outcome: state.__choice ?? 'dismissed' }),
+  });
+  window.dispatchEvent(event);
+});
+
+test('the install button follows the browser offer', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await page.goto('/');
+  await enterLessonMenu(page);
+  const button = page.locator('#install-app');
+  await expect(button).toBeHidden();
+  await offerInstall(page);
+  await expect(button).toBeVisible();
+  await expect(button).toHaveText('Cài đặt ứng dụng');
+  await page.evaluate(() => { (window as unknown as { __choice: string }).__choice = 'dismissed'; });
+  await button.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __prompted?: boolean }).__prompted)).toBe(true);
+  await expect(button).toBeHidden();
+  await offerInstall(page);
+  await expect(button).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(button).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test.describe('with the service worker', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('the manifest and icons work offline', async ({ page }) => {
+    const server = await startReleaseServer();
+    try {
+      await page.goto(server.url);
+      await enterLessonMenu(page);
+      await expect(page.locator('#offline-ready')).toHaveText(vi.offlineReady, { timeout: 60_000 });
+      await server.stop();
+      for (const path of [
+        '/manifest.webmanifest', '/icons/park-core-192.png', '/icons/park-core-512.png',
+        '/icons/park-core-maskable-512.png', '/icons/apple-touch-icon-180.png',
+      ]) {
+        const status = await page.evaluate((target) => fetch(target).then((r) => r.status, () => 0), path);
+        expect(status, path).toBe(200);
+      }
+    } finally {
+      await server.stop();
+    }
+  });
 });

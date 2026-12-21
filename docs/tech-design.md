@@ -221,6 +221,13 @@ reloads a replaced page. A tab whose release was replaced during a session keeps
 session. Its saved files are gone, so it loads no more models: a retry or new lesson
 returns it to the menu, which reloads it. The dev server never registers the worker.
 
+The plugin also writes `manifest.webmanifest` (name, Vietnamese description,
+standalone display, `#07050c` colours) and links it from both pages; it and the PNG
+icons in `public/icons/` are saved with the rest, so an installed copy starts offline.
+`src/pwa/install.ts` keeps the browser's install offer from the moment the page
+loads; the main menu shows its install button only while an offer is held and never
+inside the installed window, and opens the browser's dialog only on a click.
+
 See the [detailed design](detail-design.md) for approved product requirements,
 and the [README](../README.md) for current setup, controls and deployment.
 Current asset details and measurements are in the linked asset pipeline and
