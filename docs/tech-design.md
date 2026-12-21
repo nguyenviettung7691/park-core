@@ -142,7 +142,9 @@ Completed attempt history uses IndexedDB when available and retains a
 session-only recap if persistence fails. Progress, settings (including
 graphics settings), and controller calibration use separate versioned local
 records; onboarding completion uses its own `park-core.onboarding.v1` record.
-There are no accounts or cloud synchronization.
+There are no accounts or cloud synchronization. The offline copy of the app
+(service worker caches) is separate from these learner records: downloading,
+updating or withdrawing it never reads, changes or clears them.
 
 ## 7. Learner interface
 
@@ -201,6 +203,23 @@ browsers or physical controller support. The approved 1440p/60 Hz benchmark
 has not established a result on reference hardware. Supported-hardware,
 physical-wheel, instructor, learner, route-feasibility and training-readiness
 validation remain separate from software acceptance.
+
+### Offline use and updates
+
+`vite-plugin-pwa` generates `sw.js`, which saves every built HTML, JS, CSS, GLB, font
+and SVG file; `tests/production/precache.spec.ts` fails if a built file is neither
+saved nor explicitly excluded. Vite's hashed JS and CSS need no fingerprint, but the
+GLBs, fonts and HTML keep their names between releases, so each carries an MD5 content
+fingerprint and a changed file is downloaded again. A new release downloads completely
+before it is offered and replaces the whole saved set at once.
+
+`src/pwa/offline.ts` registers the worker after the page loads and reports whether the
+page is ready offline, whether an update is waiting, and whether a newer release has
+taken over the page. `src/app.ts` acts on that only on the plain main menu (no session,
+popup or calibration): there it checks for updates, shows the update button and
+reloads a replaced page. A tab whose release was replaced during a session keeps its
+session. Its saved files are gone, so it loads no more models: a retry or new lesson
+returns it to the menu, which reloads it. The dev server never registers the worker.
 
 See the [detailed design](detail-design.md) for approved product requirements,
 and the [README](../README.md) for current setup, controls and deployment.
