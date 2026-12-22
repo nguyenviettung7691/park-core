@@ -21,9 +21,10 @@ import {
 // hanging signs, sign plates, lamps and cables leave theirs only above HEADROOM_M, over every car.
 //
 // Every mesh costs a draw call wherever the driver looks, and five actors in a storm leave room for
-// few: street furniture of every art class is one mesh, parts over head height join what they hang from, the roofs and the school out of reach behind the houses join
-// StreetSurface, and `LampsAndShopsLit` holds the unlit parts (lamp faces, hanging signs, shop
-// insides), which look lit at night and add no light.
+// few: street furniture of every art class is one mesh, parts over head height join what they hang
+// from, the roofs and the school out of reach behind the houses join StreetSurface, and
+// `LampsAndShopsLit` holds the unlit parts (lamp faces, hanging signs, shop insides), which look lit
+// at night and add no light.
 
 const W = DECOR_MAX_M;
 /** The art classes drawn together as `FurnitureSolids`. */
