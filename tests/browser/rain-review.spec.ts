@@ -17,11 +17,12 @@ const vehicles = requested ? [requested] : ids;
 
 const roadsideShots: Shot[] = ['driver', 'driver-left', 'driver-right', 'chase', 'front', 'rear',
   'mirror-rear', 'mirror-left', 'mirror-right'];
-const looks = [{ yawRad: 1.92, pitchRad: 0 }, { yawRad: -1.92, pitchRad: 0 }, { yawRad: -2.8, pitchRad: -0.09 }];
-/** Free-drive maps with the most cars, then lessons with parked and moving cars. */
+const looks = [{ yawRad: 0, pitchRad: 0 }, { yawRad: 1.92, pitchRad: 0 }, { yawRad: -1.92, pitchRad: 0 },
+  { yawRad: -2.8, pitchRad: -0.09 }];
+/** Free-drive maps with the most cars, each at its busiest moment for draw calls. */
 const callScenes = [
   { name: 'carpark', query: 'environment=carpark&actorsAtS=14', limit: 100 },
-  { name: 'two-way', query: 'environment=two-way&actorsAtS=22', limit: 100 },
+  { name: 'two-way', query: 'environment=two-way&actorsAtS=84', limit: 100 },
 ] as const;
 
 /** The candidate's model when it has one (NPC cars may be the other model), else the public one. */
@@ -75,8 +76,8 @@ for (const vehicle of vehicles) {
 
     const calls: Record<string, { limit: number; main: number[] }> = {};
     const measure = async (name: string, limit: number) => {
-      const report = await page.evaluate(() => window.phase8Capture.report());
-      const main = report.frames.slice(1).map((frame) => frame.find((pass) => pass.name === 'main')!.calls);
+      // Measured now, not from the page-load report: the learner's car has no drops yet at load.
+      const main: number[] = [];
       for (const look of looks) {
         main.push((await page.evaluate((pose) => window.phase8Capture.setDriverPose(pose),
           { foreAftM: 0, heightM: 0, ...look })).main.calls);
@@ -94,6 +95,7 @@ for (const vehicle of vehicles) {
       const { environmentId, actors } = scenarios[stage];
       const at = Math.max(0, ...actors.map((entry) => entry.delayS)) + 1;
       await open(`environment=${environmentId}&stage=${stage}&actorsAtS=${at}`);
+      await stepRain(1, true);
       await measure(`lesson ${stage}`, 140);
     }
     const evidence = { vehicle, visualApproval: 'pending', hasArms,

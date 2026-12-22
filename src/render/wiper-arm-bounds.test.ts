@@ -36,3 +36,31 @@ it.each(['sedan', 'cuv'] as const)('wiper arms ride along on NPC and parked %s c
     expect(now!.max.distanceTo(was!.max)).toBeLessThan(1e-6);
   }
 });
+
+it.each(['sedan', 'cuv'] as const)('a parked %s is one draw call that keeps every visible triangle', async (id) => {
+  const template = (await parseGlb(buildGlb(id))).children[0]!;
+  const car = createParkedVehicle(template, { id: 'parked', kind: 'obstacle', centerM: [2, 0.8, -5],
+    halfExtentsM: [0.9, 0.8, 2.2], yawRad: 0.5 });
+  const visible = (root: Object3D, skip = '') => {
+    const found: Mesh[] = [];
+    root.traverseVisible((node) => { if (node instanceof Mesh && node.name !== skip) found.push(node); });
+    return found;
+  };
+  const triangles = (meshes: Mesh[]) => meshes.reduce((sum, { geometry }) => sum + geometry.getIndex()!.count / 3, 0);
+  const wheels = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].map((name) => template.getObjectByName(name)!);
+  const lit = /Lit$/;
+  // Parked cars swap the one-sided outer glass for the plain panes (`ParkedGlazing`).
+  const expected = [template.getObjectByName('Exterior')!, ...wheels]
+    .flatMap((root) => visible(root, 'ExteriorWindowFaces')).filter(({ name }) => !lit.test(name));
+  if (!expected.some(({ name }) => name === 'StaticWindowFaces')) {
+    expected.push(template.getObjectByName('StaticWindowFaces') as Mesh);
+  }
+  expect(expected.length).toBeGreaterThan(10);
+  expect(visible(car)).toHaveLength(1);
+  expect(triangles(visible(car))).toBe(triangles(expected));
+  // Wheels stay where they were: the shell still reaches the ground and fills the collider.
+  car.rotation.y = 0;
+  const bounds = new Box3().setFromObject(car);
+  expect(bounds.min.y).toBeCloseTo(0, 4);
+  expect(bounds.max.z - bounds.min.z).toBeCloseTo(4.4, 4);
+});

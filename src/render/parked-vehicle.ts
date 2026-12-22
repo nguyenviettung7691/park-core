@@ -1,21 +1,38 @@
-import { Box3, BufferGeometry, Group, Material, Mesh, Vector3, type Object3D } from 'three';
+import {
+  Box3, BufferGeometry, Group, Material, Mesh, Vector3, type MeshLambertMaterial, type Object3D,
+} from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ColliderBox } from '../runtime-types';
 
-/** A parked car's wipers never move: they join the body mesh, so they cost no draw calls. */
-function bakeWiperArms(shape: Object3D) {
+/** Materials that draw the same way, whatever their names. */
+function looksAlike(a: Material, b: Material): boolean {
+  return a.type === b.type && a.side === b.side && a.vertexColors && b.vertexColors &&
+    !a.transparent && !b.transparent &&
+    (a as MeshLambertMaterial).color.equals((b as MeshLambertMaterial).color);
+}
+
+/**
+ * Nothing on a parked car moves, so its visible parts (panels, glass, wheels, wiper arms) join the
+ * `Body` mesh and the whole car is one draw call. Hidden parts and other materials stay as they are.
+ */
+function mergeShell(shape: Object3D) {
   const body = shape.getObjectByName('Body');
   if (!(body instanceof Mesh)) return;
-  const arms = ['WiperArmLeft', 'WiperArmRight'].map((name) => shape.getObjectByName(name))
-    .filter((arm) => arm instanceof Mesh);
-  if (arms.length === 0) return;
-  const own: BufferGeometry = body.geometry;
-  const merged = mergeGeometries([own, ...arms.map((arm) => {
-    arm.updateMatrix();
-    return (arm.geometry as BufferGeometry).applyMatrix4(arm.matrix);
-  })]) as BufferGeometry | null;
-  if (!merged) throw new Error('Wiper arms do not match the body mesh');
-  for (const arm of arms) arm.removeFromParent();
+  shape.updateMatrixWorld(true);
+  const toBody = body.matrixWorld.clone().invert();
+  const parts: Mesh<BufferGeometry, Material>[] = [];
+  shape.traverseVisible((node) => {
+    if (node !== body && node instanceof Mesh && node.children.length === 0 &&
+      !Array.isArray(node.material) && looksAlike(body.material as Material, node.material as Material)) {
+      parts.push(node as Mesh<BufferGeometry, Material>);
+    }
+  });
+  if (parts.length === 0) return;
+  const merged = mergeGeometries([body.geometry as BufferGeometry, ...parts.map((part) =>
+    // Cloned: parts may share a geometry.
+    part.geometry.clone().applyMatrix4(toBody.clone().multiply(part.matrixWorld)))]) as BufferGeometry | null;
+  if (!merged) throw new Error('Parked-car parts do not match the body mesh');
+  for (const part of parts) part.removeFromParent();
   body.geometry = merged;
 }
 
@@ -48,7 +65,6 @@ export function createParkedVehicle(template: Object3D, collider: ColliderBox): 
     });
     shape.add(clone);
   }
-  bakeWiperArms(shape);
   const glazing = shape.getObjectByName('ParkedGlazing');
   if (glazing) glazing.visible = true;
   const exteriorGlazing = shape.getObjectByName('ExteriorGlazing');
@@ -65,6 +81,7 @@ export function createParkedVehicle(template: Object3D, collider: ColliderBox): 
   }
   const bounds = new Box3().setFromObject(shape);
   for (const { lamp, parent } of lamps) parent.add(lamp);
+  mergeShell(shape);
   const size = bounds.getSize(new Vector3());
   if ([size.x, size.y, size.z].some((value) => !Number.isFinite(value) || value <= 0)) {
     throw new Error('Invalid parked-car template bounds');
