@@ -483,10 +483,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     stageId: 9,
     environmentId: 'roadside',
     titleKey: 'stage9',
-    spawnByVehicle: spawns(-1.5, -7.32, 0),
+    // In the right lane, its body 5 cm over the lane line (x = -1.15): the passing car has room.
+    spawnByVehicle: spawns(-0.3, -7.32, 0),
     drivingBounds: roadsideBounds,
     regions: {
-      setup: region(-1.5, -7.3, 2, 2),
+      setup: region(-0.3, -7.3, 2, 2),
       target: region(2.9, 1, 1.25, 3.25),
     },
     target: target(2.9, 1, 2.5, 6.5, 0, 'roadside-curb-right'),

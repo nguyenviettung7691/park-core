@@ -13,7 +13,8 @@ export interface LayoutSolid {
   /** Tilt about the local X before yaw (ramps); omitted on flat solids. */
   readonly pitchRad?: number;
   readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard'
-    | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet' | 'boom';
+    | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet' | 'boom'
+    | 'pole' | 'stall' | 'cafe' | 'bin' | 'sign';
 }
 
 /** A route vertex (x, z) with an optional floor height y (absent = 0). */

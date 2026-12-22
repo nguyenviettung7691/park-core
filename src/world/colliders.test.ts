@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { EnvironmentId } from '../contracts';
-import { addColliderBoxes, collidersForEnvironment, createWorld } from './colliders';
+import { profiles } from '../vehicle/profiles';
+import {
+  addColliderBoxes, collidersForEnvironment, createWorld, prototypeSpawn, sandboxSpawn,
+} from './colliders';
 import { boxQuaternion } from './oriented-box';
+
+describe('the garage, which has no layout', () => {
+  it('keeps its hand-authored colliders', () => {
+    expect(collidersForEnvironment('garage').map((box) => box.id)).toContain('garage-back-wall');
+  });
+
+  it('spawns free drive at the prototype pose', () => {
+    expect(sandboxSpawn('garage', profiles.sedan)).toEqual(prototypeSpawn(profiles.sedan));
+  });
+});
 
 describe('tilted colliders', () => {
   it('gives a pitched box the yaw-then-pitch body quaternion', () => {

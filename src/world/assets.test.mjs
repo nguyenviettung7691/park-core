@@ -7,6 +7,7 @@ import { buildGlb } from '../../tools/generate-assets.mjs';
 import { AssetLoadError, loadSceneAssets } from './assets.ts';
 import { collidersForEnvironment, prototypeYard } from './colliders.ts';
 import { alleyLayout } from './maps/alley.ts';
+import { oneWayLayout } from './maps/oneWay.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { parkLayout } from './maps/park.ts';
 import { carparkLayout } from './maps/carpark.ts';
@@ -803,6 +804,7 @@ describe('phase 5 scene asset loading', () => {
   });
 
   it('keeps physics colliders explicit and environment-specific', () => {
+    testLayouts.roadside = oneWayLayout;
     const garage = collidersForEnvironment('garage');
     const roadside = collidersForEnvironment('roadside');
     expect(garage.find((box) => box.id === 'garage-ground')).toMatchObject({

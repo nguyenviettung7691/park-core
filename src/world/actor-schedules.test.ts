@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EnvironmentId, LessonActorEntry } from '../contracts';
+import type { EnvironmentId, LessonActorEntry, OrientedRegion, VehicleProfile } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { profiles } from '../vehicle/profiles';
 import { rotate, vehicleFootprint } from '../vehicle/geometry';
@@ -16,7 +16,7 @@ import { orientedRectangle, polygonsOverlap } from './footprint';
 import { colliderPolygon, verticalExtent } from './maps/layout-test-utils';
 import {
   DT, CAR_WHEEL_HALF_WIDTH_M, CAR_WHEEL_HALF_LENGTH_M, DETOUR_MIN_TRANSITION_M, DETOUR_MAX_YAW_RAD,
-  stages, vehicles, spawnPose, parked, simulate, lessonWorld, boxPolygon,
+  stages, vehicles, spawnPose, parked, simulate, lessonWorld, boxPolygon, poseLearner,
 } from './actor-schedules-test-utils';
 
 describe('actor schedules', () => {
@@ -200,13 +200,14 @@ describe('actor schedules', () => {
       ...stages.flatMap((stageId) => scenarios[stageId].actors.map((entry) => ({
         actor: entry.actor, environmentId: scenarios[stageId].environmentId,
         colliders: collidersForScenario(scenarios[stageId]),
+        bounds: scenarios[stageId].drivingBounds as OrientedRegion | null,
       }))),
       ...(['garage', 'roadside'] as const).flatMap((environmentId) =>
         ambientSchedules[environmentId].map(({ actor }) => ({
-          actor, environmentId, colliders: collidersForEnvironment(environmentId),
+          actor, environmentId, colliders: collidersForEnvironment(environmentId), bounds: null,
         }))),
     ];
-    for (const { actor, colliders } of entries) {
+    for (const { actor, colliders, bounds } of entries) {
       if (actor.id === 'car-stage5-behind') continue;
       const check = (centre: readonly [number, number], yawRad: number, label: string) => {
         expect(hitsStatic(colliders, actor.kind, [centre[0], 0, centre[1]], actor.halfExtentsM,
@@ -234,7 +235,12 @@ describe('actor schedules', () => {
       const lateral = actor.detour.lateralM;
       const at = (d: number, side: number): [number, number] =>
         [x0 + dir[0] * d + left[0] * side, z0 + dir[1] * d + left[1] * side];
-      for (let d = 0; d <= length; d += 0.5) {
+      // Only a learner blocks a lesson car, and leaving the driving bounds ends the attempt, so no
+      // detour starts once the car's centre is past them.
+      const lastBlockM = bounds === null ? length : Math.max(...orientedRectangle(
+        bounds.centerM, bounds.halfWidthM, bounds.halfLengthM, bounds.headingRad,
+      ).map(([x, , z]) => (x - x0) * dir[0] + (z - z0) * dir[1]));
+      for (let d = 0; d <= Math.min(length, lastBlockM); d += 0.5) {
         const transitionM = Math.max(DETOUR_MIN_TRANSITION_M,
           Math.abs(lateral) / Math.tan(DETOUR_MAX_YAW_RAD));
         const join = Math.min(d + transitionM, length);
@@ -250,21 +256,38 @@ describe('actor schedules', () => {
     }
   });
 
-  it('the stage 9 car yields behind the learner, waits, then leaves without contact', () => {
+  /** The stage 9 car against a learner stopped at `x`: how long it is held, when it is gone. */
+  function stage9Car(profile: VehicleProfile, x: number) {
+    let state = lessonWorld(9);
+    let blockedS = 0, lastActiveS = 0, lastZ = Infinity;
+    const learnerZ = scenarios[9].spawnByVehicle[profile.id].positionM[2];
+    for (let step = 1; step <= 20 / DT; step += 1) {
+      const result = stepActors(state, poseLearner(profile, x, learnerZ), DT);
+      state = result.state;
+      expect(result.contactId).toBeNull();
+      const box = actorBoxes(state).find(({ id }) => id === 'car-stage5-behind');
+      if (!box) continue;
+      lastActiveS = step * DT;
+      lastZ = box.centerM[2];
+      if (state.cursors[0].speedMps === 0 && state.cursors[0].detour === null) blockedS += DT;
+    }
+    return { blockedS, lastActiveS, lastZ };
+  }
+
+  it('the stage 9 car passes the learner at its spawn without stopping', () => {
     for (const profile of vehicles) {
-      let blockedS = 0;
-      let lastActiveS = 0;
-      let timeS = 0;
-      simulate(lessonWorld(9), profile, 9, 20, (state, contactId) => {
-        timeS += DT;
-        expect(contactId).toBeNull();
-        const box = actorBoxes(state).find(({ id }) => id === 'car-stage5-behind');
-        if (!box) return;
-        lastActiveS = timeS;
-        if (state.cursors[0].speedMps === 0 && state.cursors[0].detour === null) blockedS += DT;
-      });
-      expect(blockedS, `${profile.id} yields`).toBeGreaterThanOrEqual(BLOCKED_WAIT_S - 0.1);
-      expect(lastActiveS, `${profile.id} gone in time`).toBeLessThanOrEqual(15);
+      const car = stage9Car(profile, scenarios[9].spawnByVehicle[profile.id].positionM[0]);
+      expect(car.blockedS, `${profile.id} held`).toBe(0);
+      expect(car.lastZ, `${profile.id} drives out ahead`).toBeLessThan(-18);
+      expect(car.lastActiveS, `${profile.id} gone in time`).toBeLessThanOrEqual(15);
+    }
+  });
+
+  it('the stage 9 car yields behind a learner across the lane line, waits, then leaves', () => {
+    for (const profile of vehicles) {
+      const car = stage9Car(profile, -1.5);
+      expect(car.blockedS, `${profile.id} yields`).toBeGreaterThanOrEqual(BLOCKED_WAIT_S - 0.1);
+      expect(car.lastActiveS, `${profile.id} gone in time`).toBeLessThanOrEqual(15);
     }
   });
 

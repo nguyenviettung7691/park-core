@@ -39,7 +39,7 @@ export const prototypeYard: readonly ColliderBox[] = Object.freeze([
   { id: 'barrier', kind: 'obstacle', centerM: [0, 0.5, -10], halfExtentsM: [4, 0.5, 0.05], yawRad: 0 },
 ] satisfies ColliderBox[]);
 
-// Hand-authored colliders for the maps without a layout (garage, roadside).
+// Hand-authored colliders for the map without a layout (the garage).
 const environmentColliders: Readonly<Partial<Record<EnvironmentId, readonly ColliderBox[]>>> = {
   garage: Object.freeze([
     { id: 'garage-ground', kind: 'ground', centerM: [0, -0.125, 0],
@@ -58,18 +58,6 @@ const environmentColliders: Readonly<Partial<Record<EnvironmentId, readonly Coll
       halfExtentsM: [0.35, 2.45, 0.35], yawRad: 0 },
     { id: 'garage-pillar-rb', kind: 'obstacle', centerM: [9, 2.45, 8],
       halfExtentsM: [0.35, 2.45, 0.35], yawRad: 0 },
-  ] satisfies ColliderBox[]),
-  roadside: Object.freeze([
-    { id: 'roadside-ground', kind: 'ground', centerM: [0, -0.12, 0],
-      halfExtentsM: [25, 0.12, 16], yawRad: 0 },
-    { id: 'roadside-curb-left', kind: 'curb', centerM: [-4.2, 0.055, 0],
-      halfExtentsM: [0.15, 0.055, 16], yawRad: 0 },
-    { id: 'roadside-curb-right', kind: 'curb', centerM: [4.2, 0.055, 0],
-      halfExtentsM: [0.15, 0.055, 16], yawRad: 0 },
-    { id: 'roadside-fence', kind: 'obstacle', centerM: [8, 0.9, 0],
-      halfExtentsM: [0.09, 0.9, 14], yawRad: 0 },
-    { id: 'roadside-block', kind: 'obstacle', centerM: [-7.2, 0.35, -1],
-      halfExtentsM: [0.6, 0.35, 0.35], yawRad: 0 },
   ] satisfies ColliderBox[]),
 };
 
@@ -143,7 +131,7 @@ export function collidersForScenario(scenario: ScenarioDefinition): readonly Col
   return boxes;
 }
 
-/** The development-yard spawn, also free drive's on garage and roadside (no layout). */
+/** The development-yard spawn, also free drive's in the garage (no layout). */
 export const prototypeSpawn = (profile: VehicleProfile): SpawnPose =>
   ({ positionM: [0, profile.centerOfMassHeightM, 4], yawRad: 0 });
 

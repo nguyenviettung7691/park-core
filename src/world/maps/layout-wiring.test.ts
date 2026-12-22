@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { profiles } from '../../vehicle/profiles';
-import { collidersForEnvironment, prototypeSpawn, sandboxSpawn } from '../colliders';
+import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { DEFAULT_WORLD_ELEMENTS } from '../world-elements';
 import type { MapLayout } from './layout';
 
@@ -49,15 +49,10 @@ describe('layout-driven environments', () => {
     expect(ids).toEqual(['garage-ground', 'garage-house', 'garage-map-end']);
   });
 
-  it('keeps hand-authored colliders for maps without a layout', () => {
-    expect(collidersForEnvironment('roadside').map((box) => box.id)).toContain('roadside-fence');
-  });
-
   it('spawns free drive at the layout spawn at centre-of-mass height', () => {
     expect(sandboxSpawn('garage', profiles.cuv)).toEqual({
       positionM: [-6, profiles.cuv.centerOfMassHeightM, 7], yawRad: -Math.PI / 2,
     });
-    expect(sandboxSpawn('roadside', profiles.sedan)).toEqual(prototypeSpawn(profiles.sedan));
   });
 });
 
