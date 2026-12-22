@@ -1468,6 +1468,48 @@ describe('blocked cars wait or pass', () => {
     }
   });
 
+  it('pass: stops for a learner who changes into its lane ahead and stops there', () => {
+    // The learner drives off from z = 0 and stops in the left lane at stopZ, turned back to yaw 0.
+    const changingLane = (fromS: number, speed: number, stopZ: number) => (timeS: number) => {
+      const done = Math.min(Math.max(0, timeS - fromS) * speed / -stopZ, 1);
+      const isMoving = timeS >= fromS && done < 1;
+      const yaw = isMoving ? Math.atan2(RIGHT_X - LEFT_X, -stopZ) : 0;
+      return {
+        ...poseLearner(profiles.sedan, RIGHT_X + (LEFT_X - RIGHT_X) * done, stopZ * done, yaw),
+        signedSpeedMps: isMoving ? speed : 0,
+      };
+    };
+    for (const fromS of [12, 12.5, 13]) {
+      for (const speed of [2.5, 3.5]) {
+        for (let stopZ = -14; stopZ <= -9; stopZ += 1) {
+          drive(world(passing()), changingLane(fromS, speed, stopZ), 25);
+        }
+      }
+    }
+  });
+
+  it('pass: never meets a car that appears mid-pass and crosses the way back', () => {
+    for (let z = -12; z <= -8; z += 1) {
+      for (let startS = 12; startS <= 17; startS += 0.5) {
+        const crossing = {
+          actor: npcCar('car-cross', [[-14, z], [14, z]], 3, waitDetour), startS, periodS: 1000,
+        };
+        drovePast(drive(world(passing(), crossing), () => at(RIGHT_X, 0), 40));
+      }
+    }
+  });
+
+  it('pass: never meets a fast car crossing its path from the other side', () => {
+    for (let z = -14; z <= -8; z += 2) {
+      for (let startS = 12.5; startS <= 15.5; startS += 0.75) {
+        const crossing = {
+          actor: npcCar('car-cross', [[14, z], [-14, z]], 5.56, waitDetour), startS, periodS: 1000,
+        };
+        drovePast(drive(world(passing(), crossing), () => at(RIGHT_X, 0), 40));
+      }
+    }
+  });
+
   it('pass: stays out past the learner, signalling back in, until the way back is clear', () => {
     const { poses, state, last } = drive(world(passing()), settingOff(12, 6, 2.5), 45);
     drovePast({ state, poses, last });

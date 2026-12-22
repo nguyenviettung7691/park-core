@@ -190,7 +190,10 @@ export type ActorDetour = { readonly kind: 'turn-back' }
   | { readonly kind: 'offset'; readonly lateralM: number }
   /** Wait for as long as it takes (in a lesson, up to its lifetime): never turn back or step aside. */
   | { readonly kind: 'wait' }
-  /** Move to the other lane and back round a stopped learner, only within this stretch of the route. */
+  /**
+   * Move to the other lane and back round a stopped learner, only within this stretch of the route.
+   * `betweenM` must cover a straight stretch: the pass is measured along the car's heading.
+   */
   | { readonly kind: 'pass'; readonly lateralM: number; readonly betweenM: readonly [fromM: number, toM: number] };
 
 /**

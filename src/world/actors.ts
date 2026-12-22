@@ -1,5 +1,6 @@
 import type {
   ActorDefinition,
+  ActorDetour,
   ActorKind,
   ActorRules,
   ActorSchedule,
@@ -183,8 +184,18 @@ interface StepAside {
   readonly lateralM: number;
   /** Route distance where the step-aside began (null: not on the scheduled route). */
   readonly startRouteM: number | null;
+  /** Passes only: the look-ahead while the way back in is undecided. */
+  readonly stayOut?: StayOut;
   /** Past backM, route distance = distance + routeOffsetM (null: not on the scheduled route). */
   readonly routeOffsetM: number | null;
+}
+
+/** A pass that stays out in the other lane; the same path as the pass itself up to the pass's toM. */
+interface StayOut {
+  /** Runs on in the other lane beyond lastM by more than the car ever looks ahead. */
+  readonly path: PathGeometry;
+  /** The last point the car can go back in from and be in lane by the end of its stretch. */
+  readonly lastM: number;
 }
 
 export interface ActorWorldState {
@@ -710,11 +721,14 @@ interface ActorFrame {
   path: PathGeometry;
   distanceM: number;
   aheadM: number;
+  /** The path its own corridor is swept along (lookPathOf). */
+  lookPath: PathGeometry;
   /** Held by the learner or already leaving on a detour: it will not yield, so others do. */
   committed: boolean;
   onDetour: boolean;
   /** Box 0: current box. Boxes 1..projectionEnd-1: next OTHER_HORIZON_S at its current speed
-   * (sampled every OTHER_SAMPLE_M, then the end of the horizon, box `reachBox`, or -1).
+   * along lookPath, and on the way back in while that is undecided (sampled every
+   * OTHER_SAMPLE_M, then the end of the horizon, box `reachBox`, or -1).
    * Boxes 0..pathEnd-1 except reachBox: its path ahead (OTHER_PATH_MARGIN_M past the horizon). */
   boxes: Float64Array;
   reachBox: number;
@@ -735,7 +749,8 @@ const framePool: ActorFrame[] = [];
 function frameAt(slot: number): ActorFrame {
   framePool[slot] ??= {
     index: 0, definition: undefined as unknown as ActorDefinition,
-    path: undefined as unknown as PathGeometry, distanceM: 0, aheadM: 0, committed: false,
+    path: undefined as unknown as PathGeometry, distanceM: 0, aheadM: 0,
+    lookPath: undefined as unknown as PathGeometry, committed: false,
     onDetour: false, boxes: new Float64Array(8 * 32), reachBox: -1, projectionEnd: 0, pathEnd: 0,
     boxBounds: new Float64Array(4 * 32), sweepBounds: new Float64Array(4),
     corridor: new Float64Array(8 * 96), corridorCount: 0, corridorBounds: new Float64Array(4),
@@ -746,13 +761,23 @@ function frameAt(slot: number): ActorFrame {
 
 function aheadOf(definition: ActorDefinition, cursor: ActorCursor): number {
   const stopM = (cursor.speedMps * cursor.speedMps) / (2 * decelOf(definition));
-  const aheadM = cursor.distanceM + stopM + LOOKAHEAD_MARGIN_M[definition.kind];
-  // A passing car does not go past its hold before it has found the way back clear (decideWayBack).
-  const aside = cursor.stepAside ? cursor.detour?.aside : undefined;
-  return aside?.kind === 'pass' && cursor.distanceM <= aside.toM ? Math.min(aheadM, aside.toM) : aheadM;
+  return cursor.distanceM + stopM + LOOKAHEAD_MARGIN_M[definition.kind];
 }
 
-function pushBox(frame: ActorFrame, count: number, distanceM: number): number {
+/**
+ * The path an actor looks ahead along (same distances as `path` up to where it is): its own, except
+ * that a passing car which can still stay out looks along the other lane. What stands beside the way
+ * back in must not stop it there; decideWayBack looks at the way back before the car takes it.
+ */
+function lookPathOf(definition: ActorDefinition, cursor: ActorCursor, path: PathGeometry): PathGeometry {
+  const aside = cursor.stepAside ? path.aside : undefined;
+  if (aside?.stayOut === undefined || cursor.distanceM > aside.toM) return path;
+  const stopM = (cursor.speedMps * cursor.speedMps) / (2 * decelOf(definition));
+  return cursor.stayOutS !== null || cursor.distanceM + stopM <= aside.stayOut.lastM
+    ? aside.stayOut.path : path;
+}
+
+function pushBox(frame: ActorFrame, count: number, distanceM: number, path: PathGeometry): number {
   if (frame.boxes.length < 8 * (count + 1)) {
     const grown = new Float64Array(frame.boxes.length * 2);
     grown.set(frame.boxes);
@@ -761,7 +786,7 @@ function pushBox(frame: ActorFrame, count: number, distanceM: number): number {
     bounds.set(frame.boxBounds);
     frame.boxBounds = bounds;
   }
-  writeBox(frame.boxes, 8 * count, frame.definition, frame.path, distanceM, 0);
+  writeBox(frame.boxes, 8 * count, frame.definition, path, distanceM, 0);
   writeBounds(boxScratch, frame.boxes, 8 * count, 4);
   frame.boxBounds.set(boxScratch.subarray(0, 4), 4 * count);
   return count + 1;
@@ -783,27 +808,34 @@ function actorFrames(state: ActorWorldState): readonly (ActorFrame | undefined)[
     frame.path = pathOf(state, index, cursor);
     frame.distanceM = cursor.distanceM;
     frame.aheadM = aheadOf(frame.definition, cursor);
+    frame.lookPath = lookPathOf(frame.definition, cursor, frame.path);
     // A walker past its step-aside's rejoin is back on its route: no longer detouring.
     const aside = cursor.stepAside ? cursor.detour?.aside : undefined;
     frame.onDetour = cursor.detour !== null
       && !(aside !== undefined && cursor.distanceM > aside.backM);
     frame.committed = cursor.learnerHeld || frame.onDetour;
     frame.corridorBuilt = false;
-    const { path } = frame;
+    const path = frame.lookPath;
     const reachM = Math.min(path.lengthM, cursor.distanceM + cursor.speedMps * OTHER_HORIZON_S);
-    let count = pushBox(frame, 0, cursor.distanceM);
+    let count = pushBox(frame, 0, cursor.distanceM, path);
     for (let at = cursor.distanceM + OTHER_SAMPLE_M; at < reachM; at += OTHER_SAMPLE_M) {
-      count = pushBox(frame, count, at);
+      count = pushBox(frame, count, at, path);
+    }
+    if (path !== frame.path) {
+      // A passing car that may yet go back in or stay out: others see it coming both ways.
+      for (let at = frame.path.aside!.toM; at < reachM; at += OTHER_SAMPLE_M) {
+        count = pushBox(frame, count, at, frame.path);
+      }
     }
     frame.reachBox = -1;
-    if (reachM > cursor.distanceM) { frame.reachBox = count; count = pushBox(frame, count, reachM); }
+    if (reachM > cursor.distanceM) { frame.reachBox = count; count = pushBox(frame, count, reachM, path); }
     frame.projectionEnd = count;
     // Path ahead: the projection boxes, then on to OTHER_PATH_MARGIN_M past it.
     const pathEndM = Math.min(path.lengthM, reachM + OTHER_PATH_MARGIN_M);
     let at = cursor.distanceM + OTHER_SAMPLE_M;
     while (at < reachM) at += OTHER_SAMPLE_M;
-    for (; at < pathEndM; at += OTHER_SAMPLE_M) count = pushBox(frame, count, at);
-    count = pushBox(frame, count, pathEndM);
+    for (; at < pathEndM; at += OTHER_SAMPLE_M) count = pushBox(frame, count, at, path);
+    count = pushBox(frame, count, pathEndM, path);
     frame.pathEnd = count;
     writeBounds(frame.sweepBounds, frame.boxes, 0, 4 * count);
     frames[index] = frame;
@@ -814,7 +846,7 @@ function actorFrames(state: ActorWorldState): readonly (ActorFrame | undefined)[
 /** Builds the frame's own Rule 1 corridor boxes (same samples as corridorBlocked) once per step. */
 function ensureCorridor(frame: ActorFrame): void {
   if (frame.corridorBuilt) return;
-  const { definition, path, distanceM: fromM } = frame;
+  const { definition, lookPath: path, distanceM: fromM } = frame;
   const end = Math.min(frame.aheadM, path.lengthM);
   let count = 0;
   const add = (distanceM: number) => {
@@ -838,6 +870,15 @@ function corridorMeets(frame: ActorFrame, other: ActorFrame, k: number): boolean
   if (boundsApart(frame.corridorBounds, 0, other.boxBounds, 4 * k)) return false;
   for (let c = 0; c < frame.corridorCount; c += 1) {
     if (flatOverlap(frame.corridor, 8 * c, 4, other.boxes, 8 * k, 4)) return true;
+  }
+  return false;
+}
+
+/** The frame's present box is on the other's path ahead: it keeps going to clear it, not stopping there. */
+function isClearing(frame: ActorFrame, other: ActorFrame): boolean {
+  for (let k = 0; k < other.pathEnd; k += 1) {
+    if (k !== other.reachBox && !boundsApart(frame.boxBounds, 0, other.boxBounds, 4 * k)
+      && flatOverlap(frame.boxes, 0, 4, other.boxes, 8 * k, 4)) return true;
   }
   return false;
 }
@@ -912,6 +953,8 @@ function offsetPath(path: PathGeometry, distanceM: number, lateralM: number): Pa
   }
   return buildPath(points);
 }
+
+type PassDetour = Extract<ActorDetour, { readonly kind: 'pass' }>;
 
 interface StepAsideOptions {
   readonly kind: StepAside['kind'];
@@ -1042,21 +1085,37 @@ function driveTimeS(state: ActorWorldState, definition: ActorDefinition, path: P
   return timeS;
 }
 
-/** The pass that leaves the route at startRouteM and stays out over holdM of it. */
-function passPath(scheduled: PathGeometry, startRouteM: number, lateralM: number,
-  holdM: number): PathGeometry {
-  return stepAsidePath(scheduled, startRouteM, lateralM, holdM,
-    { kind: 'pass', sideLateralM: lateralM, routeOffsetM: 0 });
-}
-
-/** The longest hold of a pass from startRouteM that is back in lane by the end of the stretch. */
+/**
+ * The longest hold of a pass from startRouteM that is back in lane by the end of the car's stretch
+ * (and of its route).
+ */
 function longestHoldM(scheduled: PathGeometry, startRouteM: number, lateralM: number,
   betweenEndM: number): number {
   return Math.min(betweenEndM, scheduled.lengthM) - startRouteM - 2 * detourTransitionM(lateralM);
 }
 
-const passOwn = new Float64Array(8);
-const passOwnBounds = new Float64Array(4);
+/** The pass that leaves the route at startRouteM and stays out over holdM of it. */
+function passPath(definition: ActorDefinition, detour: PassDetour, scheduled: PathGeometry,
+  startRouteM: number, holdM: number): PathGeometry {
+  const { lateralM, betweenM } = detour;
+  const options = { kind: 'pass', sideLateralM: lateralM, routeOffsetM: 0 } as const;
+  const pass = stepAsidePath(scheduled, startRouteM, lateralM, holdM, options);
+  const longestM = longestHoldM(scheduled, startRouteM, lateralM, betweenM[1]);
+  const lookM = (definition.cruiseMps * definition.cruiseMps) / (2 * decelOf(definition))
+    + LOOKAHEAD_MARGIN_M[definition.kind];
+  const aside = pass.aside!;
+  return {
+    ...pass,
+    aside: {
+      ...aside,
+      stayOut: {
+        path: stepAsidePath(scheduled, startRouteM, lateralM, longestM + lookM, options),
+        lastM: aside.fromM + longestM,
+      },
+    },
+  };
+}
+
 const passOther = new Float64Array(8);
 const passOtherBounds = new Float64Array(4);
 
@@ -1066,8 +1125,8 @@ const passOtherBounds = new Float64Array(4);
  * stretch's end, or not clear. Clear: the car's box, swept along the whole pass, meets neither the
  * learner nor the box of any other visible actor on its floor, from now until PASS_SPARE_S after
  * the pass, each driven at its cruise speed along its present path (even if it is standing now).
- * An actor whose way leads through this car's present box does not count: it yields to that box
- * (Rule 1b), so a queue behind the car cannot keep it there.
+ * An actor that comes up to this car's present box first does not count beyond it (othersClear), so
+ * a queue behind the car cannot keep it there.
  */
 function clearPassPath(state: ActorWorldState, index: number, cursor: ActorCursor,
   path: PathGeometry, distanceM: number): PathGeometry | null {
@@ -1087,44 +1146,62 @@ function clearPassPath(state: ActorWorldState, index: number, cursor: ActorCurso
   const holdM = Math.max(0,
     farM + definition.halfExtentsM[2] + PASS_CLEAR_M - detourTransitionM(lateralM));
   if (holdM >= longestHoldM(scheduled, startM, lateralM, betweenM[1])) return null;
-  const pass = passPath(scheduled, startM, lateralM, holdM);
+  const pass = passPath(definition, definition.detour, scheduled, startM, holdM);
   const passM = pass.aside!.backM;
   if (corridorBlocked(definition, pass, 0, passM, learnerScratch.points, 0, learnerScratch.count,
     learnerScratch.bounds)) return null;
   const untilS = driveTimeS(state, definition, pass, 0, passM, 0) + PASS_SPARE_S;
-  writeBox(passOwn, 0, definition, path, distanceM, 0);
-  writeBounds(passOwnBounds, passOwn, 0, 4);
+  return othersClear(state, index, path, distanceM, pass, 0, untilS, false) ? pass : null;
+}
+
+/**
+ * No other visible actor on the car's floor meets its box swept along the pass from passFromM until
+ * it is back in lane, over the next untilS at its cruise speed along its present path (even if it
+ * is standing now). An actor is followed only until it comes up to the car's present box (at
+ * distanceM on path): it yields to that box (Rule 1b), so a queue behind the car does not count.
+ * With heldByLearner it goes no further than the learner either.
+ */
+function othersClear(state: ActorWorldState, index: number, path: PathGeometry, distanceM: number,
+  pass: PathGeometry, passFromM: number, untilS: number, heldByLearner: boolean): boolean {
+  const definition = definitionOf(state.schedule, index);
+  const passM = pass.aside!.backM;
   for (let j = 0; j < state.cursors.length; j += 1) {
     const other = state.cursors[j];
     const otherDefinition = definitionOf(state.schedule, j);
     if (j === index || !isVisible(other) || !sameActorFloor(definition, otherDefinition)) continue;
     const otherPath = pathOf(state, j, other);
     const reachM = Math.min(otherPath.lengthM, other.distanceM + otherDefinition.cruiseMps * untilS);
-    if (corridorBlocked(otherDefinition, otherPath, other.distanceM, reachM, passOwn, 0, 4,
-      passOwnBounds)) continue;
     for (let at = other.distanceM; ; at += OTHER_SAMPLE_M) {
       writeBox(passOther, 0, otherDefinition, otherPath, Math.min(at, reachM), 0);
       writeBounds(passOtherBounds, passOther, 0, 4);
-      if (corridorBlocked(definition, pass, 0, passM, passOther, 0, 4, passOtherBounds)) return null;
-      if (at >= reachM) break;
+      if (corridorBlocked(definition, pass, passFromM, passM, passOther, 0, 4, passOtherBounds)) {
+        return false;
+      }
+      // OTHER_SAMPLE_M of its own path behind the car stands for the actor's next step up to it.
+      if (at >= reachM || corridorBlocked(definition, path, Math.max(0, distanceM - OTHER_SAMPLE_M),
+        distanceM, passOther, 0, 4, passOtherBounds) || (heldByLearner
+        && overlapsLearner(otherDefinition, otherPath, at, OTHER_SAMPLE_M))) break;
     }
   }
-  return pass;
+  return true;
 }
 
 let learnerOn = new Float64Array(8);
 const learnerOnBounds = new Float64Array(4);
 
 /**
- * The learner, now and driving on at its present velocity until the car is back in lane, stays off
- * the rest of the passing path from distanceM, with PASS_CLEAR_M to spare ahead of it.
+ * The rest of the passing path from distanceM stays clear until the car is back in lane: of the
+ * other actors (othersClear), and of the learner, now and driving on at its present velocity, with
+ * PASS_CLEAR_M to spare ahead of it.
  */
-function wayBackClear(state: ActorWorldState, definition: ActorDefinition, pass: PathGeometry,
+function wayBackClear(state: ActorWorldState, index: number, pass: PathGeometry,
   distanceM: number, speedMps: number, learner: LearnerState): boolean {
-  if (!learnerOnFloorOf(definition)) return true;
+  const definition = definitionOf(state.schedule, index);
   const { backM } = pass.aside!;
-  const movedM = learner.signedSpeedMps
-    * driveTimeS(state, definition, pass, distanceM, backM, speedMps);
+  const backS = driveTimeS(state, definition, pass, distanceM, backM, speedMps);
+  if (!othersClear(state, index, pass, distanceM, pass, distanceM, backS, true)) return false;
+  if (!learnerOnFloorOf(definition)) return true;
+  const movedM = learner.signedSpeedMps * backS;
   const { points, count } = learnerScratch;
   if (learnerOn.length < points.length) learnerOn = new Float64Array(points.length);
   const fromM = Math.min(0, movedM);
@@ -1158,28 +1235,30 @@ function decideWayBack(state: ActorWorldState, index: number, cursor: ActorCurso
   const pass = cursor.detour;
   const aside = pass?.aside;
   if (definition.detour.kind !== 'pass' || !pass || aside === undefined
-    || aside.startRouteM === null || cursor.distanceM > aside.toM) return cursor;
+    || aside.startRouteM === null || aside.stayOut === undefined
+    || cursor.distanceM > aside.toM) return cursor;
   const { distanceM, speedMps } = cursor;
-  const { lateralM, betweenM } = definition.detour;
+  const { startRouteM, stayOut: { lastM } } = aside;
+  const { detour } = definition;
   const scheduled = state.paths[index];
+  const holdUntil = (toM: number) =>
+    passPath(definition, detour, scheduled, startRouteM, toM - aside.fromM);
   if (cursor.stayOutS !== null) {
     const stayOutS = cursor.stayOutS + dtS;
     if (stayOutS < PASS_RETRY_S - TIME_EPSILON_S || distanceM < aside.fromM) {
       return { ...cursor, stayOutS };
     }
-    const fromHere = passPath(scheduled, aside.startRouteM, lateralM, distanceM - aside.fromM);
-    return wayBackClear(state, definition, fromHere, distanceM, speedMps, learner)
+    const fromHere = holdUntil(distanceM);
+    return wayBackClear(state, index, fromHere, distanceM, speedMps, learner)
       ? { ...cursor, detour: fromHere, stayOutS: null } : { ...cursor, stayOutS: 0 };
   }
-  const longestM = longestHoldM(scheduled, aside.startRouteM, lateralM, betweenM[1]);
-  const lastM = aside.fromM + longestM;
   const stopM = (speedMps * speedMps) / (2 * decelOf(definition));
   const nextM = distanceM + (speedMps + ACCEL_MPS2[definition.kind] * dtS) * dtS;
   if (nextM < Math.min(aside.toM, lastM - stopM - LAST_RETURN_MARGIN_M)) return cursor;
   // Too late to stop out there: go back in, and brake for the learner like any other car.
   if (distanceM + stopM > lastM
-    || wayBackClear(state, definition, pass, distanceM, speedMps, learner)) return cursor;
-  return { ...cursor, detour: passPath(scheduled, aside.startRouteM, lateralM, longestM), stayOutS: 0 };
+    || wayBackClear(state, index, pass, distanceM, speedMps, learner)) return cursor;
+  return { ...cursor, detour: holdUntil(lastM), stayOutS: 0 };
 }
 
 /** Plan corners of the actor's box at distanceM. */
@@ -1349,7 +1428,8 @@ function advanceActor(
   const aheadM = aheadOf(definition, cursor);
   const learnerAhead = decision !== null
     ? decision === 'yield' || decision === 'blocked'
-    : learnerOnFloorOf(definition) && corridorBlocked(definition, path, cursor.distanceM,
+    : learnerOnFloorOf(definition) && corridorBlocked(definition,
+      lookPathOf(definition, cursor, path), cursor.distanceM,
       aheadM + passStandoffM(definition, cursor, path), learnerScratch.points, 0,
       learnerScratch.count, learnerScratch.bounds);
   // Rule 1b: other actors in the corridor (never near misses or contacts). Deadlock-free:
@@ -1358,10 +1438,13 @@ function advanceActor(
   //   committed (held by the learner, or leaving on a detour), and only while this actor's own box
   //   is not already on the other's path ahead (then stopping would leave it there; keep clearing);
   // - a detouring actor yields only to other actors' current boxes (never to projections), and
-  //   a detourer held BLOCKED_WAIT_S simply finishes, so there is no deadlock.
+  //   a detourer held BLOCKED_WAIT_S simply finishes, so there is no deadlock;
+  // - except that a passing car also yields to the projection of an actor clearing its path, which
+  //   will not stop for it.
   // A mutual hold (both boxes in each other's corridors) ends via the Rule 5 detour timer, which
   // 'wait' and 'pass' cars do not have: their routes must not let one arise.
   const own = frames[index];
+  const passing = cursor.stepAside && path.aside?.kind === 'pass';
   const yieldsTo = (other: ActorFrame | undefined): boolean => {
     if (own === undefined || other === undefined || other === own) return false;
     if (!sameActorFloor(own.definition, other.definition)) return false;
@@ -1370,8 +1453,8 @@ function advanceActor(
     ensureCorridor(own);
     if (boundsApart(own.corridorBounds, 0, other.sweepBounds, 0)) return false;
     if (corridorMeets(own, other, 0)) return true;
-    if (own.onDetour) return false;
-    if (!(other.index < index || other.committed)) return false;
+    if (own.onDetour && (!passing || !isClearing(other, own))) return false;
+    if (!own.onDetour && !(other.index < index || other.committed)) return false;
     // A yield-or-go walker also yields to the other's path just ahead of its projection: an
     // actor pulling away from a stop projects almost nothing at first, and a walker brakes late.
     const projectionEnd = yields !== undefined ? other.pathEnd : other.projectionEnd;
@@ -1379,12 +1462,7 @@ function advanceActor(
     for (let k = 1; k < projectionEnd && !projected; k += 1) {
       projected = corridorMeets(own, other, k);
     }
-    if (!projected) return false;
-    for (let k = 0; k < other.pathEnd; k += 1) {
-      if (k !== other.reachBox && !boundsApart(own.boxBounds, 0, other.boxBounds, 4 * k)
-        && flatOverlap(own.boxes, 0, 4, other.boxes, 8 * k, 4)) return false;
-    }
-    return true;
+    return projected && (own.onDetour || !isClearing(own, other));
   };
   // A yield-or-go walker still yields to other actors while it waits for the learner.
   const actorAhead = (decision !== null || !learnerAhead) && frames.some(yieldsTo);
