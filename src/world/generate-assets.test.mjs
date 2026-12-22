@@ -21,7 +21,7 @@ import { oneWayLayout, oneWayStreet } from './maps/oneWay.ts';
 import { parkLayout } from './maps/park.ts';
 import { carparkLayout } from './maps/carpark.ts';
 import { toBoxLocal } from './oriented-box.ts';
-import { oneWayArrows } from '../../tools/asset-designs/oneWay.mjs';
+import { doorCanopy, oneWayArrows } from '../../tools/asset-designs/oneWay.mjs';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -799,9 +799,10 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   const CANOPY_BASE_M = 2.2, CANOPY_RADIUS_M = 2.6;
   /**
    * How far parts of the one-way street may reach out of their solid above CANOPY_BASE_M: awnings
-   * and balconies, sign plates, and the cables that run from pole to pole.
+   * and balconies, sign plates, meter boxes. Only up among the cables may more hang from a pole.
    */
-  const OVERHEAD_M = { building: 1.2, sign: 0.4, pole: 25 };
+  const OVERHEAD_M = { building: 1.2, sign: 0.4, pole: 0.25 };
+  const CABLES = { fromY: 3.9, toY: 6.8, reachM: 11.2 };
   /** The one-way street draws all its furniture as one mesh, to save draw calls. */
   const drawnAs = (id, art) => (id === 'roadside'
     && ['bin', 'cafe', 'pole', 'sign', 'stall', 'wall'].includes(art) ? 'furniture' : art);
@@ -873,9 +874,13 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       const inCanopy = (solid, point) => art === 'tree-trunk' && point[1] >= CANOPY_BASE_M
         && point[1] <= mapHeightM && Math.hypot(point[0] - solid.centerM[0], point[2] - solid.centerM[2])
           <= CANOPY_RADIUS_M;
-      const overhead = (solid, point) => id === 'roadside' && point[1] >= CANOPY_BASE_M
-        && point[1] <= mapHeightM && [0, 2].every((axis) =>
-        Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + (OVERHEAD_M[solid.art] ?? 0.05));
+      const overhead = (solid, point) => {
+        if (id !== 'roadside' || point[1] < CANOPY_BASE_M || point[1] > mapHeightM) return false;
+        const amongCables = solid.art === 'pole' && point[1] >= CABLES.fromY && point[1] <= CABLES.toY;
+        const reachM = amongCables ? CABLES.reachM : OVERHEAD_M[solid.art] ?? 0.05;
+        return [0, 2].every((axis) =>
+          Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
+      };
       for (const point of points) {
         expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
           || overhead(solid, point)),
@@ -963,6 +968,30 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         expect(heading, `${street} ${x}, ${z}`).toEqual(expected);
       }
       expect([...seen].sort()).toEqual(['back', 'exit', `main ${leftLaneX}`, `main ${rightLaneX}`, 'return']);
+    });
+
+    it('turns the last arrow of each street round the block right, where the road only goes right', () => {
+      const { leftLaneX, rightLaneX } = oneWayStreet;
+      const loop = oneWayArrows.filter(({ x }) => x !== leftLaneX && x !== rightLaneX);
+      expect(loop.map(({ x, z, turn }) => [x, z, turn])).toEqual([
+        [14, -37.5, 'right'], [26.5, -25, 'ahead'], [26.5, 0, 'ahead'], [26.5, 25, 'right'], [14, 38.5, 'right'],
+      ]);
+      // On the main street the exit side street is a choice.
+      expect(oneWayArrows.filter(({ x, turn }) => x === rightLaneX && turn !== 'ahead'))
+        .toEqual([{ x: rightLaneX, z: -19, yawRad: 0, turn: 'ahead-right' }]);
+    });
+
+    it('closes the tin roofs over the doors on every side but the wall', () => {
+      const faces = doorCanopy({ at: (s, y, w) => [s, y, w] }, 0, [1, 1, 1]);
+      const edges = faces.flatMap(({ points }) => points.map((from, i) => [from, points[(i + 1) % points.length]]));
+      const names = edges.map((edge) => edge.map((point) => point.join()).join(' > '));
+      expect(new Set(names).size).toBe(names.length);
+      for (const [from, to] of edges.filter((edge) => edge.some(([, , w]) => w > 0))) {
+        expect(names, `the other side of ${from} > ${to}`).toContain(`${to.join()} > ${from.join()}`);
+      }
+      // The first face is the roof: seen from above.
+      const [a, b, c] = faces[0].points;
+      expect((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])).toBeGreaterThan(0);
     });
 
     it('leaves the maps that share its drawing code byte for byte as approved', () => {

@@ -171,14 +171,15 @@ const { leftLaneX, rightLaneX, exitStreetZ, returnStreetZ, backLaneX } = oneWayS
 const middle = ([from, to]) => (from + to) / 2;
 /**
  * Painted arrows, one every 25 m in each lane. Yaw 0 points along -Z and turns left as it grows,
- * like a car's; `turn` adds a branch to the right for the exit side street.
+ * like a car's. `turn`: straight on, with a branch to the right for the exit side street, or right
+ * only at the last arrow before each corner of the loop.
  */
 export const oneWayArrows = [
   ...[leftLaneX, rightLaneX].flatMap((x) => [56, 31, 6, -19, -44].map((z) =>
-    ({ x, z, yawRad: 0, turn: x === rightLaneX && z === -19 }))),
-  { x: 14, z: middle(exitStreetZ), yawRad: -Math.PI / 2, turn: false },
-  ...[-25, 0, 25].map((z) => ({ x: middle(backLaneX), z, yawRad: Math.PI, turn: false })),
-  { x: 14, z: middle(returnStreetZ), yawRad: Math.PI / 2, turn: false },
+    ({ x, z, yawRad: 0, turn: x === rightLaneX && z === -19 ? 'ahead-right' : 'ahead' }))),
+  { x: 14, z: middle(exitStreetZ), yawRad: -Math.PI / 2, turn: 'right' },
+  ...[-25, 0, 25].map((z) => ({ x: middle(backLaneX), z, yawRad: Math.PI, turn: z === 25 ? 'right' : 'ahead' })),
+  { x: 14, z: middle(returnStreetZ), yawRad: Math.PI / 2, turn: 'right' },
 ];
 
 /** An arrow 4 m long, centred on its point. */
@@ -187,11 +188,18 @@ function arrow({ x, z, yawRad, turn }) {
   // (r, f): metres right of and ahead of the middle, as the driver sees it.
   const at = ([r, f]) => [x + r * cos - f * sin, Y.paint, z - r * sin - f * cos];
   const shape = (...points) => ({ color: palette.roadWhite, points: points.map(at) });
+  if (turn === 'right') {
+    return [
+      shape([-0.34, -2], [-0.16, -2], [-0.16, 1.3], [-0.34, 1.3]),
+      shape([-0.16, 0.85], [0.2, 0.85], [0.2, 1.3], [-0.16, 1.3]),
+      shape([0.2, 0.3], [0.8, 1.075], [0.2, 1.85]),
+    ];
+  }
   const parts = [
     shape([-0.09, -2], [0.09, -2], [0.09, 0.6], [-0.09, 0.6]),
     shape([-0.42, 0.6], [0.42, 0.6], [0, 2]),
   ];
-  if (turn) {
+  if (turn === 'ahead-right') {
     parts.push(shape([0.09, -1.1], [0.55, -0.5], [0.55, -0.2], [0.09, -0.75]),
       shape([0.55, -0.95], [1, -0.35], [0.55, 0.25]));
   }
@@ -421,12 +429,20 @@ const copingAndGrime = (frame, topM, grime = true) => [
   ...grime ? [rect(frame, [-frame.half, frame.half], [0, 0.35], 0.01, palette.grime)] : [],
 ];
 
-/** A small tin roof over a door. */
-const doorCanopy = (frame, s, color) => [
-  { color, points: [[s - 0.85, 2.42, 0.7], [s + 0.85, 2.42, 0.7], [s + 0.85, 2.7, 0], [s - 0.85, 2.7, 0]]
-    .map((point) => frame.at(...point)) },
-  rect(frame, [s - 0.85, s + 0.85], [2.34, 2.42], 0.7, color),
-];
+/** A small tin roof over a door, a sloped slab 0.08 m thick. */
+export function doorCanopy({ at }, s, color) {
+  const [s0, s1] = [s - 0.85, s + 0.85];
+  const edge = (side) => ({ low: at(side, 2.34, 0.7), front: at(side, 2.42, 0.7), top: at(side, 2.7, 0),
+    foot: at(side, 2.62, 0) });
+  const [left, right] = [edge(s0), edge(s1)];
+  return [
+    [left.front, right.front, right.top, left.top],
+    [left.low, right.low, right.front, left.front],
+    [left.foot, right.foot, right.low, left.low],
+    [left.foot, left.low, left.front, left.top],
+    [right.low, right.foot, right.top, right.front],
+  ].map((points) => ({ color, points }));
+}
 
 /** A plain house wall on the quieter streets: coping, one door and two windows. */
 function plainWall(solid, axis, sign, variant, out, doorS = null) {
