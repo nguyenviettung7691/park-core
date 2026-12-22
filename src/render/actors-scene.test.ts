@@ -50,6 +50,7 @@ describe('actors scene', () => {
     const { cars, group } = build();
     expect(cars.map(({ model }) => model)).toEqual(['sedan']);
     expect(cars[0]!.root.parent).toBe(group.getObjectByName('car-1'));
+    expect(cars[0]!.template.getObjectByName('Exterior')).toBeDefined();
   });
 
   it('placeholder pedestrian has six named nodes, <= 6 meshes, 1.7 m tall on y = 0', () => {

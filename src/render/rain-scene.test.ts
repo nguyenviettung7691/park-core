@@ -1,9 +1,11 @@
-import { Group, InstancedMesh, PerspectiveCamera, type Object3D } from 'three';
+import { Group, InstancedMesh, Matrix4, PerspectiveCamera, Vector3, type Object3D } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import type { EnvironmentId, VehicleId } from '../contracts';
 import { parseGlb } from '../test/parse-glb';
+import { windshields } from '../vehicle/asset-contract';
 import type { Weather } from '../world/weather/conditions';
+import { sampleBeads } from './bead-layout';
 import { createNpcCar } from './npc-car';
 import { createParkedVehicle } from './parked-vehicle';
 import { beadLimits, createRainScene, type RainSceneOptions } from './rain-scene';
@@ -23,7 +25,7 @@ function setup(environmentId: EnvironmentId, weather: Weather, extra: Partial<Ra
     const { root } = createNpcCar(models[model], model);
     wrapper.add(root);
     wrapper.position.set(...(at.npc ?? [0, 0, -10]));
-    return { model, root, wrapper };
+    return { model, root, wrapper, template: models[model] };
   };
   const npcCars = [npc('sedan'), npc('cuv')];
   const parked = createParkedVehicle(models.sedan, { id: 'parked', kind: 'obstacle',
@@ -79,6 +81,17 @@ describe('rain on every car', () => {
     expect(beads(vehicle)).toHaveLength(2);
     expect(beads(npcCars[0]!.root)).toHaveLength(2);
     expect(beads(parked)).toHaveLength(1);
+  });
+
+  it('wets the paint and glass of an NPC car of the other model, whatever its meshes', () => {
+    const { npcCars } = setup('roadside', 'storm');
+    const body = beads(npcCars[1]!.root).find(({ name }) => name === 'rain-body')!;
+    const spots = sampleBeads(models.cuv, windshields.cuv, 300, 118).slice(0, body.count);
+    const matrix = new Matrix4(), at = new Vector3();
+    spots.forEach(({ position }, i) => {
+      body.getMatrixAt(i, matrix);
+      expect(at.setFromMatrixPosition(matrix).distanceTo(new Vector3(...position))).toBeLessThan(0.01);
+    });
   });
 
   it('keeps a car parked under cover dry', () => {

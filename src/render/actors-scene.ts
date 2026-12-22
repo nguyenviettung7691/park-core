@@ -10,8 +10,8 @@ export interface ActorsScene {
   readonly group: Group;
   /** One headlight beam per NPC car, in definition order. */
   readonly beams: readonly SpotLight[];
-  /** The NPC cars, in definition order. */
-  readonly cars: readonly { readonly model: VehicleId; readonly root: Object3D }[];
+  /** The NPC cars, in definition order, with the model each was made from. */
+  readonly cars: readonly { readonly model: VehicleId; readonly root: Object3D; readonly template: Object3D }[];
   update(previous: readonly ActorPose[], current: readonly ActorPose[], alpha: number,
     timeS: number): void;
   dispose(): void;
@@ -89,7 +89,7 @@ export function createActorsScene(
   group.name = 'lesson-actors';
   const visuals = new Map<string, ActorVisual>();
   const beams: SpotLight[] = [];
-  const cars: { model: VehicleId; root: Object3D }[] = [];
+  const cars: { model: VehicleId; root: Object3D; template: Object3D }[] = [];
   for (const definition of definitions) {
     const wrapper = new Group();
     wrapper.name = definition.id;
@@ -99,10 +99,11 @@ export function createActorsScene(
     let car: NpcCar | undefined;
     if (definition.kind === 'car') {
       const model = definition.model ?? 'sedan';
-      car = createNpcCar(vehicleTemplates[model], model);
+      const template = vehicleTemplates[model];
+      car = createNpcCar(template, model);
       body = car.root;
       beams.push(car.beam);
-      cars.push({ model, root: car.root });
+      cars.push({ model, root: car.root, template });
     } else {
       if (pedestrianTemplate) {
         body = cloneOwned(pedestrianTemplate);

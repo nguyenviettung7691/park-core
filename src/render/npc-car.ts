@@ -6,6 +6,7 @@ import {
 import type { Indicator, VehicleId } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { makeLit } from './lit-materials';
+import { mergeShell } from './merge-shell';
 
 /** Turn-lamp flash rate: on for half of each 1 / BLINK_HZ period. */
 export const BLINK_HZ = 1.5;
@@ -60,6 +61,7 @@ export function glareFacing(lampForward: Vector3, toCamera: Vector3): number {
 }
 
 const WHEELS = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'] as const;
+const WIPER_ARMS = ['WiperArmLeft', 'WiperArmRight'];
 const LIT_LAMPS = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
 
 export interface NpcCarPose {
@@ -80,7 +82,7 @@ export interface NpcCar {
 /**
  * A true-proportion NPC car: the template's exterior and wheels, scaled uniformly to the
  * model's body length. Wheels spin about their axle inside a steer pivot, so roll and steer
- * compose. Lamps are meshes; the headlights add one combined `SpotLight` beam (mirroring the
+ * compose. The fixed shell is one mesh, so a car costs few draw calls. Lamps are meshes; the headlights add one combined `SpotLight` beam (mirroring the
  * learner's lamps) and two additive glare sprites that fade with the viewing angle. All
  * materials are made light-receiving so either model's body picks up other cars' beams.
  */
@@ -148,6 +150,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
   }
   const bounds = new Box3().setFromObject(shape);
   for (const { lamp, parent } of lamps) parent.add(lamp);
+  mergeShell(shape, [...WHEELS, ...WIPER_ARMS]);
   const size = bounds.getSize(new Vector3());
   if ([size.x, size.y, size.z].some((value) => !Number.isFinite(value) || value <= 0)) {
     throw new Error('Invalid NPC car template bounds');

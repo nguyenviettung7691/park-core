@@ -1,7 +1,10 @@
 import {
   Box3, BoxGeometry, Light, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Sprite, SpriteMaterial, Vector3,
 } from 'three';
+import type { VehicleId } from '../contracts';
 import { describe, expect, it } from 'vitest';
+import { buildGlb } from '../../tools/generate-assets.mjs';
+import { parseGlb } from '../test/parse-glb';
 import { vehicleTemplate } from '../test/vehicle-template';
 import { createNpcCar, glareFacing } from './npc-car';
 
@@ -228,5 +231,67 @@ describe('npc car', () => {
       }
       expect((car.root.getObjectByName('HeadlampLeft') as Mesh).material).toBeInstanceOf(MeshBasicMaterial);
     }
+  });
+});
+
+describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: VehicleId) => {
+  const load = async () => (await parseGlb(buildGlb(id))).children[0]!;
+  const MOVING = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'WiperArmLeft', 'WiperArmRight'];
+  const shown = (root: Object3D) => {
+    const meshes: Mesh[] = [];
+    root.traverseVisible((node) => { if (node instanceof Mesh) meshes.push(node); });
+    return meshes;
+  };
+  /** Every triangle corner in drawing order: place and normal in `frame`, and colour. */
+  function corners(meshes: readonly Mesh[], frame: Object3D): number[][] {
+    const toFrame = frame.matrixWorld.clone().invert();
+    return meshes.flatMap((mesh) => {
+      const matrix = toFrame.clone().multiply(mesh.matrixWorld);
+      const { position, normal, color } = mesh.geometry.attributes;
+      return Array.from(mesh.geometry.getIndex()!.array, (i) => [
+        ...new Vector3().fromBufferAttribute(position!, i).applyMatrix4(matrix).toArray(),
+        ...new Vector3().fromBufferAttribute(normal!, i).transformDirection(matrix).toArray(),
+        color!.getX(i), color!.getY(i), color!.getZ(i),
+      ]);
+    });
+  }
+
+  it('is one mesh beside the wheels and the wiper arms, which still move on their own', async () => {
+    const car = createNpcCar(await load(), id);
+    car.update(calm, false, 0);
+    expect(shown(car.root).map(({ name }) => name).sort()).toEqual(['Body', ...MOVING].sort());
+    const tyre = car.root.getObjectByName('WheelFL')!;
+    car.update({ ...calm, strideM: 1, steerRad: 0.2 }, false, 0);
+    expect(tyre.rotation.x).not.toBe(0);
+    expect(tyre.parent!.rotation.y).toBeCloseTo(0.2, 6);
+  });
+
+  it('keeps every triangle, normal and colour of the separate parts in place', async () => {
+    const template = await load();
+    const car = createNpcCar(template, id);
+    // Parts as the model has them, with the plain panes in place of the one-sided outer glass.
+    template.getObjectByName('ParkedGlazing')!.visible = true;
+    template.getObjectByName('ExteriorGlazing')!.visible = false;
+    const source = template.getObjectByName('Exterior')!;
+    const parts = shown(source).filter(({ name }) => !name.endsWith('Lit') && !MOVING.includes(name));
+    expect(parts.length).toBeGreaterThan(5);
+    template.updateMatrixWorld(true);
+    car.root.updateMatrixWorld(true);
+    const separate = corners([...parts].sort((a, b) => Number(b.name === 'Body') - Number(a.name === 'Body')), source);
+    const merged = corners([car.root.getObjectByName('Body') as Mesh], car.root.getObjectByName('Exterior')!);
+    expect(merged).toHaveLength(separate.length);
+    const off = merged.map((corner, i) => Math.max(...corner.map((value, k) => Math.abs(value - separate[i]![k]!))));
+    expect(Math.max(...off)).toBeLessThan(1e-5);
+  });
+
+  it('still lights its lamps, and leaves the model it was made from whole', async () => {
+    const template = await load();
+    const before = shown(template).map(({ name, geometry }) => `${name} ${geometry.uuid}`);
+    const car = createNpcCar(template, id);
+    car.update({ ...calm, braking: true, indicator: 'left' }, true, 0);
+    const lit = shown(car.root).map(({ name }) => name);
+    expect(lit).toEqual(expect.arrayContaining(['BrakeLampsLit', 'TurnSignalLeftLit', 'HeadlampLeft', 'HeadlampRight']));
+    expect(lit).not.toContain('ReverseLampsLit');
+    expect(shown(template).map(({ name, geometry }) => `${name} ${geometry.uuid}`)).toEqual(before);
   });
 });
