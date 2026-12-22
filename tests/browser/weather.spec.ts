@@ -26,6 +26,10 @@ test('night heavy rain on the roadside: L and K light the HUD headlight and wipe
   const hint = page.locator('#weather-hint');
   await expect(hint).toBeVisible();
   const telemetryWithHint = await page.locator('#telemetry').boundingBox();
+  // The tip is as wide as the panels it sits on, not the whole corner (#116).
+  const hintBox = await hint.boundingBox();
+  expect(hintBox!.x).toBeCloseTo(telemetryWithHint!.x, 0);
+  expect(hintBox!.width).toBeCloseTo(telemetryWithHint!.width, 0);
   await page.keyboard.press('l');
   await page.keyboard.press('k');
   await expect(headlights).toHaveAttribute('data-on', 'true');

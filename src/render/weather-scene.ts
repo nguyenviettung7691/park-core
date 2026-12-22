@@ -9,6 +9,7 @@ import {
   LineBasicMaterial,
   LineSegments,
   Object3D,
+  Matrix4,
   SpotLight,
   Vector3,
   type Camera,
@@ -18,6 +19,7 @@ import type { EnvironmentId, VehicleProfile, VehicleTelemetry } from '../contrac
 import type { GraphicsPreset } from '../views/graphics-settings';
 import { rainStrength, type Conditions } from '../world/weather/conditions';
 import { coversWholeMap, isCovered } from '../world/weather/covered';
+import { createCabinVolume, readGlassPanes } from './cabin-glass';
 import { lightingFor, type LightingState } from './lighting-presets';
 import type { LitMaterials } from './lit-materials';
 
@@ -32,7 +34,7 @@ export interface WeatherSceneOptions {
    * is sized once here, so a graphics preset change applies from the next drive.
    */
   readonly rainCount: number;
-  /** Places the headlights at the front corners of the body. */
+  /** Places the headlights at the front corners of the body, and bounds the dry cabin. */
   readonly profile: VehicleProfile;
   /** Lightning timing; defaults to Math.random. */
   readonly random?: () => number;
@@ -78,6 +80,8 @@ const RAIN_HALF_WIDTH_M = 15;
 const RAIN_HALF_HEIGHT_M = 10;
 const RAIN_FALL_MPS = 9;
 const RAIN_STREAK_M = 0.45;
+/** Streaks further than this from the car, on any axis, cannot reach its cabin. */
+const CABIN_REACH_M = 4;
 const STORM_TILT_RAD = (15 * Math.PI) / 180;
 
 const FLASH_MIN_S = 8;
@@ -173,6 +177,19 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
   const streakX = isStorm ? Math.sin(STORM_TILT_RAD) * RAIN_STREAK_M : 0;
   const streakY = isStorm ? Math.cos(STORM_TILT_RAD) * RAIN_STREAK_M : RAIN_STREAK_M;
 
+  // Rain falls all round the camera, so inside the car it has to be left out.
+  const cabin = createCabinVolume(profile, readGlassPanes(vehicle));
+  const toVehicle = new Matrix4();
+  const head = new Vector3();
+  const tail = new Vector3();
+  function inCabin(x: number, y: number, z: number): boolean {
+    if (Math.abs(x - vehiclePosition.x) > CABIN_REACH_M || Math.abs(y - vehiclePosition.y) > CABIN_REACH_M
+      || Math.abs(z - vehiclePosition.z) > CABIN_REACH_M) return false;
+    head.set(x, y, z).applyMatrix4(toVehicle);
+    tail.set(x - streakX, y + streakY, z).applyMatrix4(toVehicle);
+    return cabin.crossedBy(head, tail);
+  }
+
   const cameraPosition = new Vector3();
   const vehiclePosition = new Vector3();
   const point: [number, number, number] = [0, 0, 0];
@@ -224,6 +241,8 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
     if (rainCount === 0) return;
     const cx = cameraPosition.x, cy = cameraPosition.y, cz = cameraPosition.z;
     const out = rainPositions.array as Float32Array;
+    vehicle.getWorldPosition(vehiclePosition);
+    toVehicle.copy(vehicle.matrixWorld).invert();
     for (let i = 0; i < rainCount; i += 1) {
       const j = i * 3;
       const x = wrap(drops[j]! + windX * dtS, cx, RAIN_HALF_WIDTH_M);
@@ -236,8 +255,10 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
       out[k] = x;
       out[k + 1] = y;
       out[k + 2] = z;
-      out[k + 3] = x - streakX;
-      out[k + 4] = y + streakY;
+      // A streak without length draws nothing; the drop itself keeps falling.
+      const dry = inCabin(x, y, z);
+      out[k + 3] = dry ? x : x - streakX;
+      out[k + 4] = dry ? y : y + streakY;
       out[k + 5] = z;
     }
     rainPositions.needsUpdate = true;

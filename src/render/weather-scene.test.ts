@@ -1,6 +1,6 @@
 import {
   Color, DirectionalLight, Fog, Group, HemisphereLight, OrthographicCamera, PerspectiveCamera, Scene,
-  SpotLight,
+  SpotLight, Vector3,
   type LineSegments, type Object3D,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,8 @@ import type { Conditions } from '../world/weather/conditions';
 import { profiles } from '../vehicle/profiles';
 import { CARPARK_FLOORS_Y } from '../world/maps/carpark';
 import { lightingFor } from './lighting-presets';
+import { loadVehicleGlb } from '../test/vehicle-glb';
+import { createCabinVolume, readGlassPanes } from './cabin-glass';
 import { createWeatherScene, rainCountFor } from './weather-scene';
 
 function telemetry(headlights = false): VehicleTelemetry {
@@ -269,5 +271,51 @@ describe('rainCountFor', () => {
     expect(rainCountFor('balanced')).toBe(3000);
     expect(rainCountFor('performance')).toBe(1200);
     expect(rainCountFor('custom')).toBe(3000);
+  });
+});
+
+describe('rain and the cabin (#116)', () => {
+  /** Streaks whose both ends are drawn, as vehicle-local segments, after a step in a storm. */
+  async function streaks(yaw: number) {
+    // Seeded, and denser than any preset, so the same streaks fall on every run.
+    let seed = 1;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const scene = new Scene();
+    const vehicle = await loadVehicleGlb('sedan');
+    vehicle.position.set(3, 0.52, -4);
+    vehicle.rotation.y = yaw;
+    scene.add(vehicle);
+    scene.updateMatrixWorld(true);
+    const weather = createWeatherScene({
+      scene, vehicle, lit: { setEmissiveFloor: vi.fn() }, environmentId: 'roadside',
+      conditions: { timeOfDay: 'noon', weather: 'storm' }, rainCount: 30_000, profile: profiles.sedan, random,
+    });
+    const camera = new PerspectiveCamera();
+    camera.position.set(3, 1.2, -4);
+    camera.updateMatrixWorld();
+    const position = find<LineSegments>(scene, 'weather-rain').geometry.getAttribute('position');
+    const drawn: [Vector3, Vector3][] = [];
+    let hidden = 0;
+    for (let step = 0; step < 8; step++) {
+      weather.update(1 / 30, telemetry(), camera);
+      for (let i = 0; i < position.count; i += 2) {
+        const a = new Vector3().fromBufferAttribute(position, i);
+        const b = new Vector3().fromBufferAttribute(position, i + 1);
+        if (a.equals(b)) hidden += 1;
+        else drawn.push([vehicle.worldToLocal(a), vehicle.worldToLocal(b)]);
+      }
+    }
+    return { drawn, hidden, cabin: createCabinVolume(profiles.sedan, readGlassPanes(vehicle)) };
+  }
+
+  it.each([0, 0.9])('draws no streak inside the car and keeps the rest (yaw %s)', async (yaw) => {
+    const { drawn, hidden, cabin } = await streaks(yaw);
+    expect(hidden).toBeGreaterThan(0);
+    expect(drawn.filter(([a, b]) => cabin.crossedBy(a, b))).toHaveLength(0);
+    // The cabin is a sliver of the 30 x 20 x 30 m rain box: nearly all the rain stays.
+    expect(hidden / (hidden + drawn.length)).toBeLessThan(0.005);
+    const overBonnet = drawn.filter(([a]) => Math.abs(a.x) < 0.8 && a.z > -2.2 && a.z < -1.75
+      && a.y > 0.4 && a.y < 1.2);
+    expect(overBonnet.length).toBeGreaterThan(0);
   });
 });

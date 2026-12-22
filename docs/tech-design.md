@@ -136,7 +136,8 @@ same step.
 Completed outcomes include a measured recap and persist in browser-local
 attempt history. Only confirmed lesson success unlocks the next contiguous
 stage. `Lái tự do` remains a separate Garage sandbox and cannot award lesson
-progress. In free drive, contact halts motion until Reset or Menu.
+progress. In free drive, contact with an obstacle, an
+NPC car or a walker halts motion until Reset or Menu.
 
 Completed attempt history uses IndexedDB when available and retains a
 session-only recap if persistence fails. Progress, settings (including

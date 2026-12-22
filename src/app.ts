@@ -1,4 +1,5 @@
 import { vi } from './messages';
+import { CONTACT_STOP_KEYS, contactStopKey } from './contact-stop';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, LessonRuntime, MessageKey, StageId,
   VehicleId,
@@ -41,6 +42,7 @@ import {
   DEFAULT_GRAPHICS_CAPABILITIES,
   parseGraphicsSettings,
 } from './views/graphics-settings';
+import { createPauseButtonWatch } from './input/pause-button';
 import { offsetsFromSaved, savedFromOffsets, ZERO_MIRROR_OFFSETS } from './views/mirror-adjust';
 import { seatFromSaved, savedFromSeat } from './views/seat-position';
 import { ZERO_SEAT } from './views/head-pose';
@@ -172,7 +174,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const shown = formatControls(vi[key]);
     if (status.textContent !== shown) status.textContent = shown;
     // The paused status pill turns rose for the contact stop.
-    if (key === 'contactStop') status.dataset.tone = 'danger';
+    if (CONTACT_STOP_KEYS.has(key)) status.dataset.tone = 'danger';
     else delete status.dataset.tone;
     if (key === 'gearRejected' || key === 'mirrorAdjustBlocked' || key === 'mirrorAdjustDone') {
       noticeTimer = setTimeout(clearStatus, 5000);
@@ -275,7 +277,26 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       switches: calibration && claimed ? switchBinding(calibration, standard, claimed) : null,
     });
   }
+  const pauseButton = createPauseButtonWatch(() => {
+    // A pad press meant for another window must not start the drive.
+    if (gamepadIndex === null || !document.hasFocus()) return null;
+    try {
+      const pad = deps.getGamepads()[gamepadIndex];
+      const calibration = pad ? calibrations.get(pad.id) : undefined;
+      if (!pad?.connected || verified.get(gamepadIndex) !== pad.id
+        || calibration?.pauseButton === undefined) return null;
+      return pad.buttons[calibration.pauseButton]?.pressed ?? null;
+    } catch {
+      return null;
+    }
+  }, () => onAction({ type: 'resume' }));
+  /** The pause menu itself is showing: no popup, calibration, result or collision stop over it. */
+  function atPauseMenu() {
+    return view.preview === 'paused' && (view.state.kind === 'menu' || view.state.kind === 'paused')
+      && !view.overlay && !view.calibrating && view.pauseReason !== 'contact';
+  }
   function drawScreen() {
+    pauseButton.setActive(!disposed && context.settings.inputSource === 'gamepad' && atPauseMenu());
     refreshDeviceContext();
     hud.setSession(view.calibrating ? 'closed' : view.preview);
     hud.updateLesson(currentLesson);
@@ -516,7 +537,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const pad = devices.find((candidate) => candidate.index === gamepadIndex);
     try {
       const opened = deps.createPreview(canvas, root, {
-        onPaused(reason) {
+        onPaused(reason, contactWith) {
           if (disposed || token !== generation) return;
           resumeAttempt++;
           resumePending = false;
@@ -530,13 +551,16 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
               },
               preview: 'paused',
               pauseReason: reason,
+              contactWith: contactWith ?? null,
             };
           } else {
-            view = { ...view, preview: 'paused', pauseReason: reason };
+            view = {
+              ...view, preview: 'paused', pauseReason: reason, contactWith: contactWith ?? null,
+            };
           }
           hud.update(null, context.settings.inputSource);
           observe(token, { kind: 'paused', reason });
-          notice(reason === 'contact' ? 'contactStop' : 'pausedNotice');
+          notice(reason === 'contact' ? contactStopKey(contactWith) : 'pausedNotice');
           drawScreen();
         },
         onFault(kind) {
@@ -1205,6 +1229,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     dispose() {
       if (disposed) return;
       disposed = true;
+      pauseButton.setActive(false);
       listeners.abort();
       unsubscribeOffline?.();
       unsubscribeInstall?.();

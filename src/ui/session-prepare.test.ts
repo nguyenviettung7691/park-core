@@ -9,6 +9,8 @@ import { vi as messages } from '../messages';
 import { scenarios } from '../lessons/scenarios';
 import { STAGE_IDS } from '../lessons/stage-ids';
 import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
+import { prepareIcon } from './session-prepare';
+import type { TimeOfDay, Weather } from '../world/weather/conditions';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -220,4 +222,19 @@ it('error retry action', () => {
   const { screen, action } = failure('rendererFailed', true);
   actionButtons(screen)[0]!.click();
   expect(action).toHaveBeenCalledWith({ type: 'retry' });
+});
+
+it('gives every time of day and weather its own icon', () => {
+  const ids = [...Object.keys(TIME_NAMES), ...Object.keys(WEATHER_NAMES)] as (TimeOfDay | Weather)[];
+  const drawings = ids.map((id) => prepareIcon(id).innerHTML);
+  expect(drawings.every((drawing) => drawing.length > 0 && drawing !== 'undefined')).toBe(true);
+  expect(new Set(drawings).size).toBe(12);
+});
+
+it('puts an icon on every briefing tag without changing its text', () => {
+  const { screen } = mountBriefing(1);
+  const tags = [...screen.querySelectorAll('.meta-chip')];
+  const { timeOfDay, weather } = scenarios[1].conditions;
+  expect(tags.map((tag) => tag.textContent)).toEqual([TIME_NAMES[timeOfDay], WEATHER_NAMES[weather]]);
+  for (const tag of tags) expect(tag.querySelector('svg.action-icon[aria-hidden="true"]')).not.toBeNull();
 });
