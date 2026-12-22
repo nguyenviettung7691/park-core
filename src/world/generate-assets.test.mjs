@@ -10,6 +10,7 @@ import {
   SECONDARY_DEFAULT, TELLTALES_DEFAULT, buildGlb, layoutAuthors,
 } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
+import { windshields } from '../vehicle/asset-contract.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
@@ -393,6 +394,34 @@ describe('phase 5 original GLB generator', () => {
     expect(glb.nodes.map((candidate) => candidate.name).filter((name) => !telltaleNodes.includes(name)))
       .toEqual(plainNames);
     expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
+  });
+
+  /** Every vertex of a named mesh in its own node frame. */
+  function meshVertices(bytes, name) {
+    const buffer = Buffer.from(bytes);
+    const json = readGlbBytes(bytes);
+    const node = json.nodes.find((candidate) => candidate.name === name);
+    const accessor = json.accessors[json.meshes[node.mesh].primitives[0].attributes.POSITION];
+    const start = 20 + buffer.readUInt32LE(12) + 8 + json.bufferViews[accessor.bufferView].byteOffset;
+    return Array.from({ length: accessor.count }, (_, i) =>
+      [0, 1, 2].map((axis) => buffer.readFloatLE(start + (i * 3 + axis) * 4)));
+  }
+
+  /** A windshield-plane point (x right, y up the slope, n outward) in the Body frame. */
+  function onWindshield(spec, x, y, n = 0) {
+    const s = Math.sin(spec.slopeRad), c = Math.cos(spec.slopeRad);
+    return [spec.footM[0] + x, spec.footM[1] + y * s + n * c, spec.footM[2] + y * c - n * s];
+  }
+
+  it.each(['sedan', 'cuv'])('places the %s windshield contract on the authored glass', (id) => {
+    const spec = windshields[id];
+    const vertices = meshVertices(buildGlb(id), 'StaticWindowFaces');
+    for (const [x, y] of [[-spec.halfWidthBottomM, 0], [spec.halfWidthBottomM, 0],
+      [spec.halfWidthTopM, spec.heightM], [-spec.halfWidthTopM, spec.heightM]]) {
+      const corner = onWindshield(spec, x, y);
+      const nearest = Math.min(...vertices.map((v) => Math.hypot(...v.map((value, i) => value - corner[i]))));
+      expect(nearest).toBeLessThan(0.002);
+    }
   });
 
   const secondaryNodes = ['SeatbeltLamp', 'HazardLamp'];
