@@ -426,10 +426,10 @@ describe('phase 5 original GLB generator', () => {
 
   const wiperNodes = ['WiperArmLeft', 'WiperArmRight'];
 
-  it.each(['sedan', 'cuv'])('authors two %s wiper arms only when asked', (id) => {
-    expect(WIPER_ARMS_DEFAULT).toBe(false);
-    expect(buildGlb(id, { wiperArms: false })).toEqual(buildGlb(id));
-    const plain = readGlbBytes(buildGlb(id)), bytes = buildGlb(id, { wiperArms: true });
+  it.each(['sedan', 'cuv'])('authors two %s wiper arms unless opted out', (id) => {
+    expect(WIPER_ARMS_DEFAULT).toBe(true);
+    expect(buildGlb(id, { wiperArms: true })).toEqual(buildGlb(id));
+    const plain = readGlbBytes(buildGlb(id, { wiperArms: false })), bytes = buildGlb(id);
     const glb = readGlbBytes(bytes), spec = windshields[id];
     const names = (json) => json.nodes.map((node) => node.name);
     for (const name of wiperNodes) expect(names(plain)).not.toContain(name);
@@ -478,21 +478,14 @@ describe('phase 5 original GLB generator', () => {
     expect(parkedTriangles).toBeLessThanOrEqual(4000);
   });
 
-  it('writes and checks a wiper-arm candidate only outside the repository', () => {
-    const root = mkdtempSync(join(tmpdir(), 'park-core-wipers-'));
-    temporaryRoots.push(root);
-    const run = (...args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
-    const made = run(generator, '--wiper-arms', '--vehicle', 'sedan', '--out', root);
-    expect(made.status, made.stderr).toBe(0);
-    expect(readFileSync(assetPath(root, 'sedan'))).toEqual(Buffer.from(buildGlb('sedan', { wiperArms: true })));
-    const workflow = join(projectRoot, 'tools', 'asset-workflow.mjs');
-    const checked = run(workflow, 'check', '--vehicle', 'sedan', '--candidate', root, '--wiper-arms');
-    expect(checked.status, checked.stderr).toBe(0);
-    expect(run(workflow, 'check', '--vehicle', 'sedan', '--candidate', root).status).not.toBe(0);
-    expect(run(workflow, 'check', '--vehicle', 'sedan', '--wiper-arms').stderr).toContain('--candidate');
-    const refused = run(generator, '--wiper-arms', '--vehicle', 'sedan');
-    expect(refused.status).not.toBe(0);
-    expect(refused.stderr).toContain('--out');
+  it('has retired the wiper-arm candidate flag', () => {
+    for (const args of [[generator, '--wiper-arms', '--vehicle', 'sedan'],
+      [join(projectRoot, 'tools', 'asset-workflow.mjs'), 'check', '--vehicle', 'sedan', '--wiper-arms']]) {
+      const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('--wiper-arms');
+      expect(result.stderr).toContain('ERR_PARSE_ARGS_UNKNOWN_OPTION');
+    }
   });
 
   const secondaryNodes = ['SeatbeltLamp', 'HazardLamp'];

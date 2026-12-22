@@ -102,7 +102,7 @@ function assertReviewOutput(output) {
   }
 }
 
-export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, options = {} }) {
+export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }) {
   const output = resolve(out);
   assertReviewOutput(output);
   if (existsSync(output) && readdirSync(output).length > 0) {
@@ -124,7 +124,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, 
       [path, sha256(readFileSync(join(projectRoot, ...path.split('/'))))])),
     assets: [], error: null };
   try {
-    report.assets = checkAssets(resolve(candidate), [vehicle], options);
+    report.assets = checkAssets(resolve(candidate), [vehicle]);
     // An unapproved feature must stay an opt-in generator option, so the checked-in sync test
     // (public GLBs vs default generation) holds before and after promotion.
     run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
@@ -141,7 +141,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline, 
         throw new Error(`Source changed during review: ${path}; rerun before approval`);
       }
     }
-    if (checkAssets(resolve(candidate), [vehicle], options)[0].sha256 !== report.assets[0].sha256) {
+    if (checkAssets(resolve(candidate), [vehicle])[0].sha256 !== report.assets[0].sha256) {
       throw new Error('Candidate changed during review; rerun before approval');
     }
     report.automated = 'passed';
@@ -271,7 +271,7 @@ export function reviewEnvironment({ environment, candidate, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({ allowPositionals: true,
     options: { vehicle: { type: 'string' }, environment: { type: 'string' }, candidate: { type: 'string' },
-      out: { type: 'string' }, baseline: { type: 'string' }, 'wiper-arms': { type: 'boolean' } } });
+      out: { type: 'string' }, baseline: { type: 'string' } } });
   const [command] = positionals;
   if (positionals.length !== 1 || !['check', 'review'].includes(command)) {
     throw new Error('Usage: asset-workflow.mjs check|review [--vehicle sedan|cuv | --environment id] [--candidate root] [--out directory]');
@@ -287,18 +287,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (CANDIDATE_ENVIRONMENT_IDS.includes(values.environment) && !values.candidate) {
     throw new Error(`${values.environment} is a candidate environment: pass --candidate <root>`);
   }
-  const options = values['wiper-arms'] ? { wiperArms: true } : {};
-  if (options.wiperArms && !values.candidate) throw new Error('--wiper-arms requires --candidate <root>');
   if (command === 'check') {
     const selected = values.vehicle ?? values.environment;
     console.log(JSON.stringify(checkAssets(resolve(values.candidate ?? projectRoot),
-      selected ? [selected] : ids, options), null, 2));
+      selected ? [selected] : ids), null, 2));
   } else if (values.environment) {
     if (!values.out) throw new Error('review requires --out');
     reviewEnvironment({ environment: values.environment, candidate: values.candidate, out: values.out });
   } else {
     if (!values.vehicle || !values.out) throw new Error('review requires --vehicle and --out');
     reviewAssets({ vehicle: values.vehicle, candidate: values.candidate, out: values.out,
-      baseline: values.baseline, options });
+      baseline: values.baseline });
   }
 }

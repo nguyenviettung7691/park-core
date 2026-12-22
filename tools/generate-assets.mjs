@@ -68,10 +68,11 @@ export const SECONDARY_DEFAULT = true;
 
 /**
  * Physical wiper arms (issue #118: `WiperArmLeft` and `WiperArmRight` on the windshield of both
- * vehicles) are a candidate awaiting developer approval: off by default, authored with
- * `--wiper-arms --out <root>` or `buildGlb(id, { wiperArms: true })`.
+ * vehicles) are approved by the developer (2026-12-22) and promoted, so the former opt-in
+ * `--wiper-arms` flag is retired. `buildGlb(id, { wiperArms: false })` remains as a programmatic
+ * opt-out.
  */
-export const WIPER_ARMS_DEFAULT = false;
+export const WIPER_ARMS_DEFAULT = true;
 
 function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms }) {
   const profile = profiles[id];
@@ -242,7 +243,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
  *   shifter: author the gated-shifter cockpit parts (vehicles only); telltales: author the
  *   `HeadlightLamp`/`WiperLamp` cluster telltales (vehicles only); secondary: author the
  *   `SeatbeltLamp`/`HazardLamp` cluster lamps (vehicles only); wiperArms: author the
- *   `WiperArmLeft`/`WiperArmRight` nodes (vehicles only, candidate); pedestrians: add the hidden
+ *   `WiperArmLeft`/`WiperArmRight` nodes (vehicles only); pedestrians: add the hidden
  *   `PedestrianTemplate` (environments only)
  * @returns {Uint8Array}
  */
@@ -280,8 +281,7 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' },
-      'wiper-arms': { type: 'boolean' } },
+    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -295,10 +295,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   if (values.vehicle && values.environment) throw new Error('Use --vehicle or --environment, not both');
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
-  const wiperArms = values['wiper-arms'] ?? false;
-  if (wiperArms && outputRoot === projectRoot) {
-    throw new Error('--wiper-arms is a candidate: write it with --out <directory> outside the repository');
-  }
   const selected = values.vehicle ?? values.environment;
-  writeAssets(outputRoot, selected ? [selected] : allAssetIds, wiperArms ? { wiperArms } : {});
+  writeAssets(outputRoot, selected ? [selected] : allAssetIds);
 }

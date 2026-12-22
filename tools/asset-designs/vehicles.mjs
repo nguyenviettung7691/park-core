@@ -590,7 +590,7 @@ function authorClosedShell({ addNode, addMesh }, data, s, shape) {
   return { body, sill, archRadius, aPillarBaseZ: frontEdge(belt) + aWidth };
 }
 
-// Wiper arms (issue #118, candidate; WIPER_ARMS_DEFAULT in tools/generate-assets.mjs). Each node's
+// Wiper arms (issue #118; WIPER_ARMS_DEFAULT in tools/generate-assets.mjs). Each node's
 // origin is its pivot from the shared windshield contract. Its +X runs along the resting blade, +Y a
 // quarter turn up the glass and +Z into the car, so a positive Z rotation sweeps the blade up from
 // the car's right. The blade spans to the contract length: what it covers is what the rain

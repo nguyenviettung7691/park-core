@@ -19,7 +19,7 @@ export interface BuildGlbOptions {
   readonly telltales?: boolean;
   /** Author the `SeatbeltLamp`/`HazardLamp` cluster lamps (vehicles only; issue #96 candidate). */
   readonly secondary?: boolean;
-  /** Author the `WiperArmLeft`/`WiperArmRight` nodes (vehicles only; issue #118 candidate). */
+  /** Author the `WiperArmLeft`/`WiperArmRight` nodes (vehicles only; issue #118). */
   readonly wiperArms?: boolean;
 }
 

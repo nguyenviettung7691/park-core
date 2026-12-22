@@ -241,6 +241,20 @@ SHA-256 (these supersede the #64 hashes above, which remain the telltale-promoti
 `18307f3e6ddb4516bd74dd8fa91ef7ccd9d28e768cc3448cb2b9f50f1cf45edf`. The environment GLBs are
 unchanged.
 
+The issue #118 wiper arms went through the same gate and are promoted: the developer approved both
+candidates by hash and appearance on 2026-12-22, so `WIPER_ARMS_DEFAULT` in
+`tools\generate-assets.mjs` is on and the former opt-in `--wiper-arms` flag is retired from the
+generator and the asset workflow. `buildGlb(id, { wiperArms: false })` remains as a programmatic
+opt-out. Both vehicles carry `WiperArmLeft` and `WiperArmRight` under `Body`; their geometry comes
+from `windshields` in `src\vehicle\asset-contract.ts`, shared with the rain simulation. The review run
+has a `rain` view (`rain-review.spec.ts`, `stepRain` and the `rain` parameter in the phase-8 fixture)
+capturing a storm before, during and after a wipe and gating main-pass calls on the busiest maps and
+lessons. Promoted vehicle GLB SHA-256 (these supersede the #96 hashes above, which remain the
+cluster-lamp record): sedan
+`ee1dbcf1b7e6266f18a2a9e130dacf14d8aff13fab9eda811eb95053db632fd3`, CUV
+`13db6fc2a2676d9e0d177b3abe8281a1c9ba16bbb029f6b3b5e4179895e7757a`. The environment GLBs are
+unchanged.
+
 The issue #52 maps went through the same gate and are promoted: the developer approved the
 `alley`, `two-way` and `park` environment candidates by hash and appearance (2026-12-10, PR #54 for
 #52), so `PROMOTED_ENVIRONMENT_IDS` in `src\world\environments.ts` lists all five maps and
