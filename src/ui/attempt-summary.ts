@@ -43,6 +43,8 @@ const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   [/-ground$/, 'obstacleGround'],
   [/-parked-car(-\d+)?$/, 'obstacleParkedCar'],
   [/-bike-/, 'obstacleMotorbike'],
+  // Before the buildings: the kerbs round the block are `roadside-curb-loop-block-*`.
+  [/^roadside-curb-/, 'obstacleRoadsideCurb'],
   [/-(house|block)-/, 'obstacleBuilding'],
   [/^alley-(gate|end)-/, 'obstacleWall'],
   [/-tree-/, 'obstacleTree'],
@@ -63,7 +65,6 @@ const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   [/-cafe-/, 'obstacleCafe'],
   [/-bin-/, 'obstacleBin'],
   [/-sign-/, 'obstacleSign'],
-  [/^roadside-curb-/, 'obstacleRoadsideCurb'],
   [/^roadside-wall-school$/, 'obstacleSchoolFence'],
   [/^two-way-curb-/, 'obstacleRoadsideCurb'],
   [/^two-way-fence-/, 'obstacleSchoolFence'],

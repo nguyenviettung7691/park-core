@@ -310,16 +310,25 @@ describe('one-way street layout', () => {
     }
   });
 
-  it('gives every solid and prop a history label other than the generic one', () => {
+  it('gives every solid and prop the history label of what it is', () => {
     const summary: AttemptSummary = {
       stageId: 4, vehicleId: 'sedan', outcome: 'fail', failureReason: 'collision', obstacleId: null,
       elapsedSimulationS: 1, closestSampledClearanceM: null, peakSpeedMps: 1, directionChanges: 0,
       curbTouches: 0, nearMisses: [], acknowledgedStepIds: [], usedAids: [], observations: [],
     };
-    for (const { id: obstacleId } of [...solids, ...props]) {
+    const labels: Readonly<Record<string, string>> = {
+      curb: messages.obstacleRoadsideCurb, building: messages.obstacleBuilding,
+      wall: messages.obstacleSchoolFence, pole: messages.obstaclePole,
+      'tree-trunk': messages.obstacleTree, bin: messages.obstacleBin, sign: messages.obstacleSign,
+      stall: messages.obstacleStall, cafe: messages.obstacleCafe,
+      motorbike: messages.obstacleMotorbike, 'parked-car': messages.obstacleParkedCar,
+    };
+    const named = [...solids.map((solid) => [solid.id, solid.art] as const),
+      ...props.map((prop) => [prop.id, prop.kind] as const)];
+    expect(new Set(named.map(([, what]) => what))).toEqual(new Set(Object.keys(labels)));
+    for (const [obstacleId, what] of named) {
       const row = summaryRows({ ...summary, obstacleId }).find(([label]) => label === messages.historyObstacle);
-      expect(row, obstacleId).toBeDefined();
-      expect(row![1], obstacleId).not.toBe(messages.historyObstacleGeneric);
+      expect(row?.[1], obstacleId).toBe(labels[what]);
     }
   });
 
