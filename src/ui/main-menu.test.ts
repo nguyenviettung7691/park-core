@@ -55,6 +55,11 @@ it('header shows the emblem, title, chip and current vehicle and input', () => {
   for (const text of [messages.menuChip, messages.sedan, messages.keyboard]) expect(header).toContain(text);
 });
 
+it('names lessons 4 and 9 after the one-way street', () => {
+  expect(messages.stage4).toBe('Giai đoạn 4 — Đường 1 chiều: đỗ song song');
+  expect(messages.stage9).toBe('Giai đoạn 9 — Đường 1 chiều: đỗ song song thích ứng');
+});
+
 it('spotlight follows the preview', () => {
   const { element } = mount({ previewStageId: 4 });
   const spotlight = element.querySelector<HTMLElement>('.lesson-spotlight')!;
@@ -139,7 +144,7 @@ it('free-drive map picker lists every map in order and emits the choice', () => 
   const { element, action } = mount({ selectedFreeDriveMap: 'park' });
   const select = element.querySelector<HTMLSelectElement>('#free-drive-map')!;
   expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
-    ['garage', 'Hầm gửi xe B1'], ['roadside', 'Đỗ xe ven đường'], ['alley', 'Ngõ hẹp'],
+    ['garage', 'Hầm gửi xe B1'], ['roadside', 'Đường 1 chiều'], ['alley', 'Ngõ hẹp'],
     ['two-way', 'Đường hai chiều'], ['park', 'Công viên – đường quê'], ['carpark', 'Bãi đỗ xe nhiều tầng'],
   ]);
   expect(select.value).toBe('park');
