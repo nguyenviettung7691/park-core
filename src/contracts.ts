@@ -188,7 +188,7 @@ export type ActorTrigger = 'moving-off' | 'reverse-selected' | 'indicator-left'
 export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-right';
 export type ActorDetour = { readonly kind: 'turn-back' }
   | { readonly kind: 'offset'; readonly lateralM: number }
-  /** Wait for as long as it takes: never turn back, step aside or vanish. */
+  /** Wait for as long as it takes (in a lesson, up to its lifetime): never turn back or step aside. */
   | { readonly kind: 'wait' }
   /** Move to the other lane and back round a stopped learner, only within this stretch of the route. */
   | { readonly kind: 'pass'; readonly lateralM: number; readonly betweenM: readonly [fromM: number, toM: number] };

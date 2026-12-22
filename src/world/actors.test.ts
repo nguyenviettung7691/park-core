@@ -1311,12 +1311,15 @@ describe('blocked cars wait or pass', () => {
     expect(result.last.z).toBeLessThan(6);
   });
 
-  it('wait: a lesson car outlives the lesson lifetime while it waits', () => {
-    const start = createActorWorld(lesson({
-      actor: waiting, trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off', side: 'left',
-    }), 'realistic', { forceTriggersAtS: 0 });
-    expect(visible(drive(start, () => at(RIGHT_X, 0), LESSON_LIFETIME_S + 10).state)).toBe(true);
-  });
+  it.each([['wait', waiting], ['pass', passing()]] as const)(
+    '%s: a held lesson car still leaves at the lesson lifetime', (_kind, definition) => {
+      const start = createActorWorld(lesson({
+        actor: definition, trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off', side: 'left',
+      }), 'realistic', { forceTriggersAtS: 0 });
+      const { state, last } = drive(start, () => at(-1.15, 0), LESSON_LIFETIME_S + 5);
+      expect(visible(state)).toBe(false);
+      expect(Math.abs(last.timeS - LESSON_LIFETIME_S)).toBeLessThanOrEqual(2 * DT);
+    });
 
   it('wait: holds behind another stopped car, then follows it', () => {
     const front = { ...waiting, id: 'car-front', path: [[RIGHT_X, 20], [RIGHT_X, -START_Z]] as const };
@@ -1433,5 +1436,101 @@ describe('blocked cars wait or pass', () => {
     const result = drive(world(passing()), (t) => at(RIGHT_X, 20 - 0.5 * t, 0.5), 60);
     expect(visible(result.state)).toBe(true);
     expect(result.poses.every(({ x }) => x === RIGHT_X)).toBe(true);
+  });
+
+  it('pass: two queued pass cars both get by a parked learner', () => {
+    const second = { actor: { ...passing(), id: 'car-second' }, startS: 4, periodS: 1000 };
+    const result = drive(world(passing(), second), () => at(RIGHT_X, 0), 90);
+    drovePast(result);
+    expect(activeActorCount(result.state)).toBe(0);
+  });
+
+  it('pass: gets by a parked learner with a wait car queued behind it', () => {
+    const second = { actor: { ...waiting, id: 'car-second' }, startS: 4, periodS: 1000 };
+    const result = drive(world(passing(), second), () => at(RIGHT_X, 0), 90);
+    drovePast(result);
+    expect(actorPoses(result.state)[1].visible).toBe(true);
+  });
+
+  /** A learner parked at z = 0 that sets off at fromS, drives distM forward at speed and stops. */
+  const settingOff = (fromS: number, distM: number, speed: number) => (timeS: number) => {
+    const movedM = Math.min(Math.max(0, timeS - fromS) * speed, distM);
+    return at(RIGHT_X, -movedM, timeS >= fromS && movedM < distM ? speed : 0);
+  };
+
+  it('pass: never cuts in on a learner who sets off while it is passing', () => {
+    for (const speed of [1, 2.5]) {
+      for (const distM of [6, 14]) {
+        for (let fromS = 12; fromS <= 17; fromS += 0.5) {
+          drovePast(drive(world(passing()), settingOff(fromS, distM, speed), 45));
+        }
+      }
+    }
+  });
+
+  it('pass: stays out past the learner, signalling back in, until the way back is clear', () => {
+    const { poses, state, last } = drive(world(passing()), settingOff(12, 6, 2.5), 45);
+    drovePast({ state, poses, last });
+    const out = poses.filter(({ x }) => x < LEFT_X + 1e-6);
+    // Past a learner still at z = 0 it would come back in from z = -5.5.
+    expect(out[out.length - 1].z).toBeLessThan(-7.5);
+    expect(new Set(out.filter(({ z }) => z < -6).map(({ indicator }) => indicator)))
+      .toEqual(new Set(['right']));
+  });
+
+  it('pass: waits at the last point it can still get back from, then goes back in', () => {
+    // Back in lane 80 m along (z = -20) at the latest; the learner parks beside the way back.
+    const input = (timeS: number) => (timeS < 45 ? settingOff(12, 14, 2.5)(timeS) : away);
+    const result = drive(world(passing([10, 80])), input, 75);
+    const held = result.poses.filter(({ timeS }) => timeS > 30 && timeS < 45);
+    expect(held.every(({ x, z, indicator }) => Math.abs(x - LEFT_X) < 1e-6 && z === held[0].z
+      && indicator === 'right')).toBe(true);
+    expect(held[0].z).toBeCloseTo(-20 + 2.9 / Math.tan(Math.PI / 9), 1);
+    drovePast(result);
+    for (const { x, z } of result.poses) if (z < -20) expect(Math.abs(x - RIGHT_X)).toBeLessThan(0.05);
+  });
+
+  describe('give-way after a pass', () => {
+    const CROSS_Z = -30;
+    const crossLane: ActorDefinition['path'] = [[-20, CROSS_Z], [20, CROSS_Z]];
+    const passer = { ...passing([10, 75]) };
+
+    it('a car back from a pass still gives way at its stretch', () => {
+      // Its stretch is z = -24 to -36, 84 to 96 m along; the crossing car creeps through it.
+      const giving = { ...passer, giveWayM: [84, 96] as const };
+      const crossing = { actor: npcCar('car-cross', [[-12, CROSS_Z], [20, CROSS_Z]], 1, waitDetour), startS: 8, periodS: 1000 };
+      const result = drive(world(giving, crossing), () => at(RIGHT_X, 20), 90);
+      expect(Math.min(...result.poses.map(({ x }) => x))).toBeCloseTo(LEFT_X, 6);
+      const held = result.poses.filter(({ z }, i) => i > 0 && z < 0 && z === result.poses[i - 1].z);
+      expect(held.length).toBeGreaterThan(1 / DT);
+      expect(held.every(({ z }) => z > -24)).toBe(true);
+      expect(held[0].z).toBeLessThan(-23);
+      drovePast(result);
+    });
+
+    it('a car on or back from a pass is given way to, at every meeting offset', () => {
+      let gaveWay = false;
+      for (let startS = 8; startS <= 20; startS += 1) {
+        const giving = { ...npcCar('car-cross', crossLane, 5.56, waitDetour), giveWayM: [14, 26] as const };
+        let state = world(passer, { actor: giving, startS, periodS: 1000 });
+        let heldSteps = 0;
+        let previousX = -Infinity;
+        for (let i = 0; i < 60 / DT; i += 1) {
+          state = stepActors(state, at(RIGHT_X, 20), DT).state;
+          const [first, second] = actorBoxes(state).map((box) =>
+            orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
+          if (second !== undefined && polygonsOverlap(first, second)) expect.fail(`overlap, start ${startS}`);
+          const pose = actorPoses(state)[1];
+          if (pose.visible && pose.positionM[0] === previousX) {
+            heldSteps += 1;
+            expect(previousX).toBeLessThan(-6);
+          }
+          previousX = pose.positionM[0];
+        }
+        expect(activeActorCount(state)).toBe(0);
+        gaveWay ||= heldSteps > 0;
+      }
+      expect(gaveWay).toBe(true);
+    });
   });
 });
