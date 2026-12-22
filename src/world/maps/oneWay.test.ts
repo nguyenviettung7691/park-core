@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { AttemptSummary, OrientedRegion, VehicleProfile } from '../../contracts';
+import type {
+  ActorDefinition, ActorSchedule, AttemptSummary, GroundPoint, OrientedRegion, StageId, VehicleProfile,
+} from '../../contracts';
 import type { ColliderBox } from '../../runtime-types';
 import { scenarios } from '../../lessons/scenarios';
 import { vi as messages } from '../../messages';
 import { summaryRows } from '../../ui/attempt-summary';
 import { profiles } from '../../vehicle/profiles';
+import { ambientSchedules, ROADSIDE_CAR_MPS, scheduleForMode } from '../actor-schedules';
+import {
+  CAR_WHEEL_HALF_LENGTH_M, CAR_WHEEL_HALF_WIDTH_M, DETOUR_MAX_YAW_RAD, DT, boxPolygon, lessonWorld,
+  parked, poseLearner,
+} from '../actor-schedules-test-utils';
+import {
+  actorBoxes, createActorWorld, MAX_AMBIENT_ACTIVE, stepActors, type ActorBox, type LearnerState,
+} from '../actors';
 import { collidersForEnvironment, collidersForScenario, sandboxSpawn } from '../colliders';
 import { environmentDimensions } from '../environments';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
@@ -14,7 +24,7 @@ import { mapLayouts, showsBaysInLessons } from './index';
 import type { LayoutSolid } from './layout';
 import {
   blockingColliders, colliderPolygon, footprintAtAxle, kinematicPathIsClear, manoeuvre, routeIsClear,
-  spawnIsClear, turningRadius, type AxlePose,
+  routeSamples, spawnIsClear, turningRadius, type AxlePose,
 } from './layout-test-utils';
 import { oneWayLayout, oneWayStreet } from './oneWay';
 
@@ -339,4 +349,251 @@ describe('one-way street layout', () => {
       'roadside-end-north', 'roadside-end-south']);
     expect(furniture.length).toBeGreaterThan(20);
   });
+});
+
+describe('one-way street traffic', () => {
+  const entries = ambientSchedules.roadside;
+  const actorOf = (actorId: string) => entries.find(({ actor }) => actor.id === actorId)!.actor;
+  const cars = entries.filter(({ actor }) => actor.kind === 'car').map(({ actor }) => actor);
+  const [leftCar, rightCar, loopCar] = ['left', 'right', 'loop'].map((name) => actorOf(`car-roadside-${name}`)) as
+    [ActorDefinition, ActorDefinition, ActorDefinition];
+  const { leftLaneX, rightLaneX, zebraZ } = oneWayStreet;
+  const sedan = profiles.sedan;
+  const away = poseLearner(sedan, 0, 300);
+  /** Everything a car or walker could hit; traffic drives through the unseen end boundaries. */
+  const standing = blockingColliders(oneWayLayout).filter(({ boundary }) => !boundary)
+    .map((box) => [box.id, colliderPolygon(box)] as const);
+  const kerbs = curbs.map((box) => [box.id, colliderPolygon(box)] as const);
+  const hit = (polygon: ReturnType<typeof boxPolygon>, others: typeof standing) =>
+    others.find(([, other]) => polygonsOverlap(polygon, other))?.[0] ?? null;
+  const expectClear = (actor: ActorDefinition, x: number, z: number, yawRad: number) => {
+    const at = `${actor.id} at (${x.toFixed(2)}, ${z.toFixed(2)})`;
+    const [halfX, , halfZ] = actor.halfExtentsM;
+    const body = hit(orientedRectangle([x, 0, z], halfX, halfZ, yawRad), standing);
+    if (body !== null) expect.fail(`${at} hits ${body}`);
+    if (actor.kind !== 'car') return;
+    const wheels = hit(orientedRectangle([x, 0, z], CAR_WHEEL_HALF_WIDTH_M, CAR_WHEEL_HALF_LENGTH_M, yawRad), kerbs);
+    if (wheels !== null) expect.fail(`${at} mounts ${wheels}`);
+  };
+
+  /** The one-way directions of the streets at a point: two where the loop turns from one to the next. */
+  function directionsAt(x: number, z: number): readonly GroundPoint[] {
+    const { kerbX, backLaneX, exitStreetZ, returnStreetZ } = oneWayStreet;
+    const directions: GroundPoint[] = [];
+    if (x < kerbX) directions.push([0, -1]);
+    else if (z < exitStreetZ[1]) directions.push([1, 0]);
+    else if (z > returnStreetZ[0]) directions.push([-1, 0]);
+    if (x > backLaneX[0]) directions.push([0, 1]);
+    return directions;
+  }
+
+  /** Steps the world, failing on any overlap, contact or move against the one-way direction. */
+  function simulate(schedule: ActorSchedule, learnerAt: (timeS: number) => LearnerState, seconds: number,
+    label: string, once = false) {
+    let state = createActorWorld(schedule, 'realistic');
+    const finishedAtS = new Map<string, number[]>(schedule.entries.map(({ actor }) => [actor.id, []]));
+    let before: readonly ActorBox[] = [];
+    let peak = 0;
+    let latestStartS = 0;
+    for (let i = 1; i <= Math.round(seconds / DT); i += 1) {
+      const atS = i * DT;
+      const previous = state.cursors;
+      const result = stepActors(state, learnerAt(atS), DT);
+      state = result.state;
+      if (result.contactId !== null) {
+        expect.fail(`${label}: ${result.contactId} touches the learner at ${atS.toFixed(2)} s`);
+      }
+      const boxes = actorBoxes(state);
+      peak = Math.max(peak, boxes.length);
+      boxes.forEach((a, k) => {
+        for (const b of boxes.slice(k + 1)) {
+          if (Math.hypot(a.centerM[0] - b.centerM[0], a.centerM[2] - b.centerM[2]) < 6
+            && polygonsOverlap(boxPolygon(a), boxPolygon(b))) {
+            expect.fail(`${label}: ${a.id} and ${b.id} overlap at ${atS.toFixed(2)} s`);
+          }
+        }
+        if (!a.id.startsWith('car-')) return;
+        const from = before.find((box) => box.id === a.id);
+        if (from === undefined) return;
+        const [dx, dz] = [a.centerM[0] - from.centerM[0], a.centerM[2] - from.centerM[2]];
+        for (const [x, z] of directionsAt(from.centerM[0], from.centerM[2])) {
+          if (dx * x + dz * z < -1e-9) {
+            expect.fail(`${label}: ${a.id} moves against the traffic at ${atS.toFixed(2)} s`);
+          }
+        }
+      });
+      before = boxes;
+      schedule.entries.forEach((entry, k) => {
+        if (!('periodS' in entry) || state.cursors[k]!.activeSinceS !== atS) return;
+        latestStartS = Math.max(latestStartS, (atS - entry.startS) % entry.periodS);
+      });
+      // Cars vanish only at the end of their route.
+      schedule.entries.forEach(({ actor }, k) => {
+        if (!state.cursors[k]!.finished || previous[k]!.finished) return;
+        const last = actor.path.at(-1)!;
+        const path = state.cursors[k]!.detour ?? state.paths[k]!;
+        const end = path.points.at(-1)!;
+        if (end[0] === last[0] && end[1] === last[1] && state.cursors[k]!.distanceM === path.lengthM) {
+          finishedAtS.get(actor.id)!.push(atS);
+        } else if (actor.kind === 'car') expect.fail(`${label}: ${actor.id} vanishes at ${atS.toFixed(2)} s`);
+      });
+      if (once && state.cursors.every(({ finished }) => finished)) break;
+    }
+    return { finishedAtS, peak, latestStartS };
+  }
+
+  it('drives a car down each lane and one round the block, with four walkers', () => {
+    expect(entries.map(({ actor }) => actor.id)).toEqual([
+      'car-roadside-left', 'car-roadside-right', 'car-roadside-loop',
+      'ped-roadside-left', 'ped-roadside-right', 'ped-roadside-zebra', 'ped-roadside-block',
+    ]);
+    expect(leftCar.path).toEqual([[leftLaneX, 59.5], [leftLaneX, -59.5]]);
+    expect(rightCar.path).toEqual([[rightLaneX, 59.5], [rightLaneX, -59.5]]);
+    expect(loopCar.path[0]).toEqual([rightLaneX, 59.5]);
+    expect(loopCar.path.at(-1)).toEqual([leftLaneX, -59.5]);
+    expect(entries.find(({ actor }) => actor === loopCar)!.periodS).toBeGreaterThanOrEqual(90);
+    for (const { cruiseMps } of cars) expect(cruiseMps).toBe(ROADSIDE_CAR_MPS);
+  });
+
+  it('passes only from z = 34 to -20, well before the loop car has to give way', () => {
+    for (const { id: carId, path, detour } of cars) {
+      if (detour.kind !== 'pass') expect.fail(`${carId} does not pass`);
+      expect(detour.betweenM.map((m) => 59.5 - m), carId).toEqual([34, -20]);
+      // Into the other lane; left of travel (towards -X) is positive.
+      expect(path[0]![0] - detour.lateralM, carId).toBeCloseTo(path[0]![0] === rightLaneX ? leftLaneX : rightLaneX, 9);
+    }
+    expect(loopCar.giveWayM![0]).toBeGreaterThanOrEqual(79.5 + 3);
+  });
+
+  it('sweeps every actor along its path without touching a solid, a parked car or a kerb it should not cross', () => {
+    for (const { actor } of entries) {
+      for (const { x, z, yawRad } of routeSamples(actor.path, 0.1)) expectClear(actor, x, z, yawRad);
+    }
+  });
+
+  it('keeps cars changing lane clear of everything, wherever between z = 34 and -20 they do it', () => {
+    for (const actor of cars) {
+      for (const x of [leftLaneX, rightLaneX]) {
+        for (let z = 34; z >= -20; z -= 0.1) {
+          for (const yawRad of [-DETOUR_MAX_YAW_RAD, DETOUR_MAX_YAW_RAD]) expectClear(actor, x, z, yawRad);
+        }
+      }
+    }
+  });
+
+  const street = scheduleForMode({ kind: 'sandbox', environmentId: 'roadside' }).schedule;
+  const places: readonly (readonly [string, LearnerState])[] = [
+    ['away', away],
+    ['at the spawn', poseLearner(sedan, 0.3, 20)],
+    ['across both lanes', poseLearner(sedan, -1.15, 0)],
+    ['in the exit street', poseLearner(sedan, 14, -37.5, -Math.PI / 2)],
+    ['in the back lane', poseLearner(sedan, 26.5, 0, Math.PI)],
+    ['at the spawn facing the traffic', poseLearner(sedan, 0.3, 20, Math.PI)],
+  ];
+  const seconds = 600;
+  it.each(places)('never overlaps, touches or drives against the traffic in 600 s with the learner %s',
+    (place, learner) => {
+      const { finishedAtS, peak, latestStartS } = simulate(street, () => learner, seconds, place);
+      expect(peak).toBeLessThanOrEqual(MAX_AMBIENT_ACTIVE);
+      if (place === 'away') {
+        // No start waits for a place under the cap: no more than five actors are ever due together.
+        expect(latestStartS).toBeLessThan(2 * DT);
+        for (const [actorId, times] of finishedAtS) expect(times.length, actorId).toBeGreaterThanOrEqual(3);
+      }
+      if (place === 'at the spawn') {
+        // Every car gets to its end within each 240 s, however long the learner stays.
+        for (const { id: carId } of cars) {
+          const times = [0, ...finishedAtS.get(carId)!, seconds];
+          for (let i = 1; i < times.length; i += 1) {
+            expect(times[i]! - times[i - 1]!, `${carId} after ${times[i - 1]} s`).toBeLessThanOrEqual(240);
+          }
+        }
+      }
+    }, 30_000);
+
+  /** Runs the cars once from the given starts; every one must drive out by the end. */
+  function expectAllOut(starts: readonly (readonly [ActorDefinition, number])[],
+    learnerAt: (timeS: number) => LearnerState, seconds: number, label: string) {
+    const schedule: ActorSchedule = {
+      kind: 'ambient', entries: starts.map(([actor, startS]) => ({ actor, startS, periodS: 1000 })),
+    };
+    const { finishedAtS } = simulate(schedule, learnerAt, seconds, label, true);
+    for (const [actorId, times] of finishedAtS) expect(times.length, `${label}: ${actorId} drives out`).toBe(1);
+    return finishedAtS;
+  }
+
+  /** The loop car from 12 m before its give-way line in the return street. */
+  const RUN_UP_M = 12;
+  const rejoiningCar = ((): ActorDefinition => {
+    const [lineM, settledM] = loopCar.giveWayM!;
+    let travelled = 0;
+    const first = loopCar.path.findIndex((point, i) => {
+      if (i > 0) travelled += Math.hypot(point[0] - loopCar.path[i - 1]![0], point[1] - loopCar.path[i - 1]![1]);
+      return Math.abs(travelled - lineM) < 1e-9;
+    });
+    const [lineX, lineZ] = loopCar.path[first]!;
+    return {
+      ...loopCar, path: [[lineX + RUN_UP_M, lineZ], ...loopCar.path.slice(first)],
+      detour: { kind: 'wait' }, giveWayM: [RUN_UP_M, RUN_UP_M + settledM - lineM],
+    };
+  })();
+
+  it.each([['left', leftCar], ['right', rightCar]] as const)(
+    'gives way at the rejoin to the %s car: no overlap and both drive out at every offset from -8 to 8 s',
+    (_name, main) => {
+      // Offset 0: the main-street car would draw level with the return street as the loop car gets
+      // to its line.
+      const mainS = (59.5 - 38.5) / ROADSIDE_CAR_MPS;
+      const loopS = RUN_UP_M / ROADSIDE_CAR_MPS;
+      const freeS = expectAllOut([[rejoiningCar, 0]], () => away, 60, 'alone').get(rejoiningCar.id)![0]!;
+      let gaveWay = false;
+      // In steps of 0.1 s where the cars can meet, 0.5 s further out.
+      for (let k = -80; k <= 80; k += Math.abs(k) < 50 || k === -50 ? 1 : 5) {
+        const startS = 10 + loopS - mainS + k / 10;
+        const finished = expectAllOut([[main, startS], [rejoiningCar, 10]], () => away, 90, `offset ${k / 10} s`);
+        gaveWay ||= finished.get(rejoiningCar.id)![0]! - 10 > freeS + 1;
+        // The main-street car never has to slow for it.
+        expect(finished.get(main.id)![0]! - startS, `offset ${k / 10} s: ${main.id}`)
+          .toBeCloseTo(119 / ROADSIDE_CAR_MPS, 1);
+      }
+      expect(gaveWay, 'the loop car gave way at least once').toBe(true);
+    }, 30_000);
+
+  it('rejoins safely beside a learner stopped near the return street, whom the main-street cars pass', () => {
+    // The loop car has itself passed the learner at the spawn; the others arrive as it rejoins.
+    for (const [x, z] of [[rightLaneX, 20], [leftLaneX, 20], [rightLaneX, 26], [leftLaneX, 26]] as const) {
+      const learner = poseLearner(sedan, x, z);
+      for (const startS of [40, 43, 46, 49]) {
+        expectAllOut([[leftCar, startS], [rightCar, startS + 1.5], [loopCar, 0]],
+          (timeS) => (timeS < 75 ? learner : away), 200, `learner at (${x}, ${z}), cars from ${startS} s`);
+      }
+    }
+  }, 30_000);
+
+  it('starts the zebra walker clear of the walker on the left pavement, and leads to a shop door', () => {
+    const zebra = actorOf('ped-roadside-zebra');
+    const pavement = actorOf('ped-roadside-left');
+    expect(zebra.path.map(([, z]) => z)).toEqual([zebraZ, zebraZ]);
+    expect(zebra.path[0]![0] - zebra.halfExtentsM[0]).toBeGreaterThan(pavement.path[0]![0] + pavement.halfExtentsM[0]);
+    expect(zebra.path.at(-1)![0]).toBe(7.5);
+  });
+
+  it.each(([4, 9] as const).flatMap((stageId) => byVehicle.map(([vehicleId, profile]) =>
+    [stageId, vehicleId, profile] as const)))('lets the lesson %d car pass the %s at its spawn',
+    (stageId: StageId, _vehicle, profile) => {
+      const index = scenarios[stageId].actors.findIndex(({ actor }) => actor.kind === 'car');
+      const { id: carId, path } = scenarios[stageId].actors[index]!.actor;
+      const learner = parked(profile, stageId);
+      let state = lessonWorld(stageId);
+      for (let i = 0; i < 20 / DT && !state.cursors[index]!.finished; i += 1) {
+        const result = stepActors(state, learner, DT);
+        expect(result.contactId, carId).toBeNull();
+        state = result.state;
+      }
+      const cursor = state.cursors[index]!;
+      expect(cursor.finished, carId).toBe(true);
+      expect(cursor.distanceM, `${carId} drives past to the end`)
+        .toBeCloseTo((cursor.detour ?? state.paths[index]!).lengthM, 6);
+      expect(path[0]![1]).toBeGreaterThan(path.at(-1)![1]);
+    });
 });

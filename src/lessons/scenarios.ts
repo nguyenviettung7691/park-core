@@ -19,6 +19,7 @@ import {
   offsetDetour,
   pedestrian,
   turnBackDetour,
+  waitDetour,
 } from '../world/actor-schedules';
 import { carparkBay } from '../world/maps/carpark';
 
@@ -508,8 +509,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     conditions: { timeOfDay: 'sunset', weather: 'storm' },
     strictness: 'hard',
     actors: [{
-      actor: car('car-stage5-behind', [[-2.6, 18.5], [-2.6, -18.5]], ROADSIDE_CAR_MPS,
-        turnBackDetour),
+      actor: car('car-stage5-behind', [[-2.6, 18.5], [-2.6, -18.5]], ROADSIDE_CAR_MPS, waitDetour),
       trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'left',
     }, {
       actor: pedestrian('ped-stage5-sidewalk', [[6, 9], [6, -9]], turnBackDetour),

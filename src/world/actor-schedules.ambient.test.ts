@@ -6,7 +6,7 @@ import {
   activeActorCount, actorBoxes, actorPoses, createActorWorld, stepActors, BLOCKED_WAIT_S,
   HELD_BY_LEARNER_MAX_S, MAX_AMBIENT_ACTIVE, sensorBoxes, type LearnerState,
 } from './actors';
-import { prototypeSpawn } from './colliders';
+import { sandboxSpawn } from './colliders';
 import { polygonsOverlap } from './footprint';
 import {
   DT, vehicles, parked, boxPolygon, sandboxWorld, prototypeLearner, poseLearner,
@@ -22,7 +22,7 @@ describe('actor schedules', () => {
             .reduce((a, b) => (a * b) / gcd(a, b));
           const learner = (): LearnerState => ({
             footprint: vehicleFootprint({
-              positionM: prototypeSpawn(profile).positionM, rotation: [0, 0, 0, 1],
+              positionM: sandboxSpawn(environmentId, profile).positionM, rotation: [0, 0, 0, 1],
             }, profile),
             headingRad: 0, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
           });
@@ -46,7 +46,7 @@ describe('actor schedules', () => {
           }
         }
       }
-    });
+    }, 60_000);
 
     it('at most MAX_AMBIENT_ACTIVE active at once over 240 s', () => {
       for (const environmentId of ['garage', 'roadside'] as const) {
@@ -131,8 +131,8 @@ describe('actor schedules', () => {
     it('a learner creeping in place in a car lane holds the car at most HELD_BY_LEARNER_MAX_S', () => {
       expect(HELD_BY_LEARNER_MAX_S).toBe(10);
       for (const speed of [0.25, 0.5]) {
-        const { heldAtS, detourAtS, contacts } = holdRun('roadside', 'car-roadside-a', 40,
-          () => moving(poseLearner(profiles.sedan, -2.35, 0), speed));
+        const { heldAtS, detourAtS, contacts } = holdRun('garage', 'car-garage-ambient', 60,
+          () => moving(poseLearner(profiles.sedan, 0, -1), speed));
         expect(contacts, `${speed} m/s`).toBe(0);
         expect(heldAtS, `${speed} m/s`).not.toBeNull();
         expect(detourAtS, `${speed} m/s`).not.toBeNull();
@@ -175,7 +175,7 @@ describe('actor schedules', () => {
     it('an ambient actor does not start into a learner parked on its first stretch', () => {
       const cases = [
         { environmentId: 'garage', x: -9, z: -1, actorId: 'car-garage-ambient', leaveS: 30 },
-        { environmentId: 'roadside', x: -2, z: 12, actorId: 'car-roadside-a', leaveS: 15 },
+        { environmentId: 'roadside', x: -2.6, z: 55, actorId: 'car-roadside-left', leaveS: 15 },
       ] as const;
       for (const profile of vehicles) {
         for (const { environmentId, x, z, actorId, leaveS } of cases) {
@@ -206,9 +206,9 @@ describe('actor schedules', () => {
         // A learner on the start of the left-wall walker's path (-13.9, 14.2).
         ...[15, 20, 25, 30, 32].map((leaveS) => ({
           environmentId: 'garage' as const, x: -13.4, z: 12, leaveS, seconds: 80 })),
-        { environmentId: 'roadside', x: -2.35, z: 16, leaveS: 20, seconds: 60 },
-        // A learner holding car-roadside-a in its lane (creeping in place) across period boundaries.
-        { environmentId: 'roadside', x: -2.35, z: 0, leaveS: 70, speed: 0.5, seconds: 80 },
+        { environmentId: 'roadside', x: -2.6, z: 55, leaveS: 20, seconds: 60 },
+        // A learner holding car-roadside-left in its lane (creeping in place) across period boundaries.
+        { environmentId: 'roadside', x: -2.6, z: 0, leaveS: 70, speed: 0.5, seconds: 80 },
       ];
       for (const { environmentId, x, z, leaveS, speed = 0, seconds } of cases) {
         const label = `${environmentId}@(${x},${z}) leave ${leaveS} s`;
@@ -273,8 +273,9 @@ describe('actor schedules', () => {
         const sampleAtS = 47;
         const samples: ReturnType<typeof actorPoses>[] = [];
         let state = sandboxWorld(environmentId);
-        const first = Math.round(sampleAtS / DT);
-        const second = Math.round((sampleAtS + lcm) / DT);
+        // From the second cycle on: the first lacks the street's loop car of the cycle before.
+        const first = Math.round((sampleAtS + lcm) / DT);
+        const second = Math.round((sampleAtS + 2 * lcm) / DT);
         for (let i = 1; i <= second; i += 1) {
           state = stepActors(state, prototypeLearner(), DT).state;
           if (i === first || i === second) samples.push(actorPoses(state));
@@ -287,6 +288,6 @@ describe('actor schedules', () => {
             expect(value, `${pose.id} axis ${axis}`).toBeCloseTo(pose.positionM[axis], 3));
         });
       }
-    });
+    }, 30_000);
   });
 });

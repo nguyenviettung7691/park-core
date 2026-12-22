@@ -208,7 +208,6 @@ describe('actor schedules', () => {
         }))),
     ];
     for (const { actor, colliders, bounds } of entries) {
-      if (actor.id === 'car-stage5-behind') continue;
       const check = (centre: readonly [number, number], yawRad: number, label: string) => {
         expect(hitsStatic(colliders, actor.kind, [centre[0], 0, centre[1]], actor.halfExtentsM,
           yawRad), `${actor.id} ${label}`).toBeNull();
@@ -283,10 +282,12 @@ describe('actor schedules', () => {
     }
   });
 
-  it('the stage 9 car yields behind a learner across the lane line, waits, then leaves', () => {
+  it('the stage 9 car waits behind a learner across the lane line and never turns back', () => {
     for (const profile of vehicles) {
       const car = stage9Car(profile, -1.5);
-      expect(car.blockedS, `${profile.id} yields`).toBeGreaterThanOrEqual(BLOCKED_WAIT_S - 0.1);
+      expect(car.blockedS, `${profile.id} yields`).toBeGreaterThan(2 * BLOCKED_WAIT_S);
+      expect(car.lastZ, `${profile.id} still behind the learner`)
+        .toBeGreaterThan(scenarios[9].spawnByVehicle[profile.id].positionM[2]);
       expect(car.lastActiveS, `${profile.id} gone in time`).toBeLessThanOrEqual(15);
     }
   });
@@ -470,7 +471,7 @@ describe('ambient walker routes', () => {
   /** A learner driving past before it stops: its state until untilS. */
   interface PassBy { readonly untilS: number; readonly at: (atS: number) => LearnerState }
 
-  // One walker alone for 90 s with a learner stopped at (x, z) (after an optional pass-by): every
+  // One walker alone for 150 s with a learner stopped at (x, z) (after an optional pass-by): every
   // solid and the learner checked each step. Reports whether it walked round, stepped aside and
   // got back on its line, or turned back (and when), where it was last, and when it was first
   // held up by the stopped learner.
@@ -493,7 +494,7 @@ describe('ambient walker routes', () => {
     let heldAtS: number | null = null;
     let turnedBackAtS: number | null = null;
     let last: readonly number[] | null = null;
-    for (let i = 0; i < 90 / DT; i += 1) {
+    for (let i = 0; i < 150 / DT; i += 1) {
       const passing = passBy !== undefined && i * DT < passBy.untilS;
       const result = stepActors(state, passing ? passBy.at(i * DT) : learner, DT);
       state = result.state;
@@ -528,7 +529,7 @@ describe('ambient walker routes', () => {
   it('a stopped learner on a wall-side walker\'s line is walked round on the lane side', () => {
     const cases = [
       { environmentId: 'garage', walkerId: 'ped-garage-ambient', x: -13.4, z: 8, yawRad: 0 },
-      { environmentId: 'roadside', walkerId: 'ped-roadside-fence', x: 6.85, z: 0, yawRad: 0 },
+      { environmentId: 'roadside', walkerId: 'ped-roadside-block', x: 23.5, z: 20, yawRad: 0 },
       { environmentId: 'alley', walkerId: 'ped-alley-ambient', x: -2, z: -1.45, yawRad: Math.PI / 2 },
       { environmentId: 'two-way', walkerId: 'ped-two-way-walk-north', x: 10, z: 5.4,
         yawRad: Math.PI / 2 },

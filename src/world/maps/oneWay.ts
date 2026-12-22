@@ -172,8 +172,14 @@ const BAYS: readonly { readonly z: number; readonly free?: true }[] = [
   { z: 26 }, { z: 54 },
 ];
 
+/**
+ * Parked cars stand 0.1 m nearer the kerb than their bay's middle: a passing traffic car, turned
+ * 20 degrees as it changes lane, swings its corner out to x = 2.083.
+ */
+const PARKED_X = BAY_CENTER_X + 0.1;
+
 const parkedCars = BAYS.filter(({ free }) => !free).map(({ z }, i): PropPlacement => ({
-  id: `roadside-parked-car-${i + 1}`, kind: 'parked-car', x: BAY_CENTER_X, z, yawRad: 0,
+  id: `roadside-parked-car-${i + 1}`, kind: 'parked-car', x: PARKED_X, z, yawRad: 0,
   // The lessons park their own cars here.
   ...(z > lessonZ[0] && z < lessonZ[1] ? { freeDriveOnly: true as const } : {}),
 }));
