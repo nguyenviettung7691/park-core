@@ -277,6 +277,9 @@ describe('rainCountFor', () => {
 describe('rain and the cabin (#116)', () => {
   /** Streaks whose both ends are drawn, as vehicle-local segments, after a step in a storm. */
   async function streaks(yaw: number) {
+    // Seeded, and denser than any preset, so the same streaks fall on every run.
+    let seed = 1;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const scene = new Scene();
     const vehicle = await loadVehicleGlb('sedan');
     vehicle.position.set(3, 0.52, -4);
@@ -285,7 +288,7 @@ describe('rain and the cabin (#116)', () => {
     scene.updateMatrixWorld(true);
     const weather = createWeatherScene({
       scene, vehicle, lit: { setEmissiveFloor: vi.fn() }, environmentId: 'roadside',
-      conditions: { timeOfDay: 'noon', weather: 'storm' }, rainCount: 6000, profile: profiles.sedan,
+      conditions: { timeOfDay: 'noon', weather: 'storm' }, rainCount: 30_000, profile: profiles.sedan, random,
     });
     const camera = new PerspectiveCamera();
     camera.position.set(3, 1.2, -4);
@@ -293,7 +296,7 @@ describe('rain and the cabin (#116)', () => {
     const position = find<LineSegments>(scene, 'weather-rain').geometry.getAttribute('position');
     const drawn: [Vector3, Vector3][] = [];
     let hidden = 0;
-    for (let step = 0; step < 20; step++) {
+    for (let step = 0; step < 8; step++) {
       weather.update(1 / 30, telemetry(), camera);
       for (let i = 0; i < position.count; i += 2) {
         const a = new Vector3().fromBufferAttribute(position, i);
