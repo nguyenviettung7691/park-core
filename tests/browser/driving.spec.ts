@@ -413,9 +413,15 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   await expect.poll(async () => Math.abs((await savedLeft())?.yawDeg ?? 0)).toBeGreaterThan(1);
   await expect(gear).toHaveText('P');
 
-  // View (8) pauses; resuming stays a click.
+  // View (8) pauses, and a fresh press in the pause menu goes back to the drive (#116).
+  const resume = page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true });
   await press(8);
-  await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toBeVisible();
+  await expect(resume).toBeVisible();
+  await expect(page.locator('#profile-match-status')).toHaveCount(0);
+  await press(8);
+  await waitForPointerLock(page);
+  await expect(resume).toHaveCount(0);
+  await expect(page.locator('#telemetry')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
