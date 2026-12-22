@@ -159,6 +159,14 @@ describe('actors scene', () => {
     for (const spy of mapSpies) expect(spy).not.toHaveBeenCalled();
   });
 
+  it('disposes the headlamp panels with the rest', () => {
+    const scene = build();
+    const panels = scene.group.getObjectByName('HeadlampsLit') as Mesh<BoxGeometry, MeshBasicMaterial>;
+    const spies = [vi.spyOn(panels.geometry, 'dispose'), vi.spyOn(panels.material, 'dispose')];
+    scene.dispose();
+    for (const spy of spies) expect(spy).toHaveBeenCalledOnce();
+  });
+
   it('exposes one beam per NPC car', () => {
     const scene = build();
     expect(scene.beams).toHaveLength(1);

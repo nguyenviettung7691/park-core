@@ -117,23 +117,28 @@ describe('npc car', () => {
     let lights = 0;
     car.root.traverse((node) => { if (node instanceof Light) lights += 1; });
     expect(lights).toBe(1);
-    // Two 0.3 x 0.12 m panels at the nose, inboard of the body sides.
-    const panels: Mesh[] = [];
-    headlamps.traverse((node) => { if (node instanceof Mesh) panels.push(node); });
-    expect(panels.length).toBe(2);
+    // One mesh of two 0.3 x 0.12 m panels at the nose, inboard of the body sides, facing ahead.
+    const meshes: Mesh[] = [];
+    headlamps.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });
+    expect(meshes).toHaveLength(1);
+    const [panels] = meshes;
+    const material = panels!.material as MeshBasicMaterial;
+    expect(material).toBeInstanceOf(MeshBasicMaterial);
+    expect(material.color.getHexString()).toBe('fff4d6');
     car.root.updateMatrixWorld(true);
-    for (const panel of panels) {
-      const at = panel.getWorldPosition(new Vector3());
-      expect(Math.abs(at.x)).toBeCloseTo(1.8 / 2 - 0.3, 6);
+    const { position, normal } = panels!.geometry.attributes;
+    const corners = Array.from({ length: position!.count }, (_, k) =>
+      new Vector3().fromBufferAttribute(position!, k).applyMatrix4(panels!.matrixWorld));
+    for (const side of [-1, 1]) {
+      const panel = new Box3().setFromPoints(corners.filter(({ x }) => Math.sign(x) === side));
+      const at = panel.getCenter(new Vector3()), size = panel.getSize(new Vector3());
+      expect(at.x).toBeCloseTo(side * (1.8 / 2 - 0.3), 6);
       expect(at.y).toBeCloseTo(0.65, 6);
       expect(at.z).toBeCloseTo(-4.6 / 2 - 0.01, 6);
-      const material = panel.material as MeshBasicMaterial;
-      expect(material).toBeInstanceOf(MeshBasicMaterial);
-      expect(material.color.getHexString()).toBe('fff4d6');
-      panel.geometry.computeBoundingBox();
-      const size = panel.geometry.boundingBox!.getSize(new Vector3());
-      expect([size.x, size.y].map((v) => Number(v.toFixed(6)))).toEqual([0.3, 0.12]);
+      expect(size.x).toBeCloseTo(0.3, 6);
+      expect(size.y).toBeCloseTo(0.12, 6);
     }
+    for (let k = 0; k < normal!.count; k++) expect(normal!.getZ(k)).toBeCloseTo(-1, 6);
   });
 
   it('owns its geometries and materials', () => {
@@ -229,7 +234,7 @@ describe('npc car', () => {
           expect(node.material).not.toBeInstanceOf(MeshBasicMaterial);
         });
       }
-      expect((car.root.getObjectByName('HeadlampLeft') as Mesh).material).toBeInstanceOf(MeshBasicMaterial);
+      expect((car.root.getObjectByName('HeadlampsLit') as Mesh).material).toBeInstanceOf(MeshBasicMaterial);
     }
   });
 });
@@ -290,7 +295,7 @@ describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: Ve
     const car = createNpcCar(template, id);
     car.update({ ...calm, braking: true, indicator: 'left' }, true, 0);
     const lit = shown(car.root).map(({ name }) => name);
-    expect(lit).toEqual(expect.arrayContaining(['BrakeLampsLit', 'TurnSignalLeftLit', 'HeadlampLeft', 'HeadlampRight']));
+    expect(lit).toEqual(expect.arrayContaining(['BrakeLampsLit', 'TurnSignalLeftLit', 'HeadlampsLit']));
     expect(lit).not.toContain('ReverseLampsLit');
     expect(shown(template).map(({ name, geometry }) => `${name} ${geometry.uuid}`)).toEqual(before);
   });

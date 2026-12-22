@@ -3,6 +3,7 @@ import {
   MeshBasicMaterial, Object3D, PlaneGeometry, RGBAFormat, Sprite, SpriteMaterial, SpotLight,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Indicator, VehicleId } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { makeLit } from './lit-materials';
@@ -161,18 +162,13 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
     -(bounds.min.z + bounds.max.z) / 2 * scale);
   root.add(shape);
 
-  const headlamps = new Group();
+  // Both panels are one mesh: they switch together, so they cost one draw call.
+  const headlamps = new Mesh(mergeGeometries([-1, 1].map((side) =>
+    new PlaneGeometry(...HEADLAMP_SIZE_M).rotateY(Math.PI) // faces −z
+      .translate(side * (bodyWidthM / 2 - HEADLAMP_INSET_M), HEADLAMP_HEIGHT_M, -bodyLengthM / 2 - HEADLAMP_PROUD_M))),
+  new MeshBasicMaterial({ color: HEADLAMP_COLOR }));
   headlamps.name = 'HeadlampsLit';
   headlamps.visible = false;
-  const panelGeometry = new PlaneGeometry(...HEADLAMP_SIZE_M).rotateY(Math.PI); // faces −z
-  const panelMaterial = new MeshBasicMaterial({ color: HEADLAMP_COLOR });
-  for (const side of [-1, 1]) {
-    const panel = new Mesh(panelGeometry, panelMaterial);
-    panel.name = side < 0 ? 'HeadlampLeft' : 'HeadlampRight';
-    panel.position.set(side * (bodyWidthM / 2 - HEADLAMP_INSET_M), HEADLAMP_HEIGHT_M,
-      -bodyLengthM / 2 - HEADLAMP_PROUD_M);
-    headlamps.add(panel);
-  }
   root.add(headlamps);
 
   const forward = new Vector3();
