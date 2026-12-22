@@ -721,14 +721,14 @@ interface ActorFrame {
   path: PathGeometry;
   distanceM: number;
   aheadM: number;
-  /** The path its own corridor is swept along (lookPathOf). */
+  /** The path its corridor and projection are swept along (lookPathOf). */
   lookPath: PathGeometry;
-  /** Held by the learner or already leaving on a detour: it will not yield, so others do. */
+  /** Held by the learner, leaving on a detour, or past one round the learner: others yield to it. */
   committed: boolean;
   onDetour: boolean;
   /** Box 0: current box. Boxes 1..projectionEnd-1: next OTHER_HORIZON_S at its current speed
-   * along lookPath, and on the way back in while that is undecided (sampled every
-   * OTHER_SAMPLE_M, then the end of the horizon, box `reachBox`, or -1).
+   * along lookPath (sampled every OTHER_SAMPLE_M, then the end of the horizon, box `reachBox`,
+   * or -1).
    * Boxes 0..pathEnd-1 except reachBox: its path ahead (OTHER_PATH_MARGIN_M past the horizon). */
   boxes: Float64Array;
   reachBox: number;
@@ -777,7 +777,7 @@ function lookPathOf(definition: ActorDefinition, cursor: ActorCursor, path: Path
     ? aside.stayOut.path : path;
 }
 
-function pushBox(frame: ActorFrame, count: number, distanceM: number, path: PathGeometry): number {
+function pushBox(frame: ActorFrame, count: number, distanceM: number): number {
   if (frame.boxes.length < 8 * (count + 1)) {
     const grown = new Float64Array(frame.boxes.length * 2);
     grown.set(frame.boxes);
@@ -786,7 +786,7 @@ function pushBox(frame: ActorFrame, count: number, distanceM: number, path: Path
     bounds.set(frame.boxBounds);
     frame.boxBounds = bounds;
   }
-  writeBox(frame.boxes, 8 * count, frame.definition, path, distanceM, 0);
+  writeBox(frame.boxes, 8 * count, frame.definition, frame.lookPath, distanceM, 0);
   writeBounds(boxScratch, frame.boxes, 8 * count, 4);
   frame.boxBounds.set(boxScratch.subarray(0, 4), 4 * count);
   return count + 1;
@@ -813,29 +813,25 @@ function actorFrames(state: ActorWorldState): readonly (ActorFrame | undefined)[
     const aside = cursor.stepAside ? cursor.detour?.aside : undefined;
     frame.onDetour = cursor.detour !== null
       && !(aside !== undefined && cursor.distanceM > aside.backM);
-    frame.committed = cursor.learnerHeld || frame.onDetour;
+    // A car that has passed stays committed: a car that has begun to yield to it on its way back in
+    // must not take the road again the moment it is back in lane.
+    frame.committed = cursor.learnerHeld || frame.onDetour || aside?.kind === 'pass';
     frame.corridorBuilt = false;
     const path = frame.lookPath;
     const reachM = Math.min(path.lengthM, cursor.distanceM + cursor.speedMps * OTHER_HORIZON_S);
-    let count = pushBox(frame, 0, cursor.distanceM, path);
+    let count = pushBox(frame, 0, cursor.distanceM);
     for (let at = cursor.distanceM + OTHER_SAMPLE_M; at < reachM; at += OTHER_SAMPLE_M) {
-      count = pushBox(frame, count, at, path);
-    }
-    if (path !== frame.path) {
-      // A passing car that may yet go back in or stay out: others see it coming both ways.
-      for (let at = frame.path.aside!.toM; at < reachM; at += OTHER_SAMPLE_M) {
-        count = pushBox(frame, count, at, frame.path);
-      }
+      count = pushBox(frame, count, at);
     }
     frame.reachBox = -1;
-    if (reachM > cursor.distanceM) { frame.reachBox = count; count = pushBox(frame, count, reachM, path); }
+    if (reachM > cursor.distanceM) { frame.reachBox = count; count = pushBox(frame, count, reachM); }
     frame.projectionEnd = count;
     // Path ahead: the projection boxes, then on to OTHER_PATH_MARGIN_M past it.
     const pathEndM = Math.min(path.lengthM, reachM + OTHER_PATH_MARGIN_M);
     let at = cursor.distanceM + OTHER_SAMPLE_M;
     while (at < reachM) at += OTHER_SAMPLE_M;
-    for (; at < pathEndM; at += OTHER_SAMPLE_M) count = pushBox(frame, count, at, path);
-    count = pushBox(frame, count, pathEndM, path);
+    for (; at < pathEndM; at += OTHER_SAMPLE_M) count = pushBox(frame, count, at);
+    count = pushBox(frame, count, pathEndM);
     frame.pathEnd = count;
     writeBounds(frame.sweepBounds, frame.boxes, 0, 4 * count);
     frames[index] = frame;
@@ -1116,6 +1112,8 @@ function passPath(definition: ActorDefinition, detour: PassDetour, scheduled: Pa
   };
 }
 
+const passOwn = new Float64Array(8);
+const passOwnBounds = new Float64Array(4);
 const passOther = new Float64Array(8);
 const passOtherBounds = new Float64Array(4);
 
@@ -1157,14 +1155,16 @@ function clearPassPath(state: ActorWorldState, index: number, cursor: ActorCurso
 /**
  * No other visible actor on the car's floor meets its box swept along the pass from passFromM until
  * it is back in lane, over the next untilS at its cruise speed along its present path (even if it
- * is standing now). An actor is followed only until it comes up to the car's present box (at
- * distanceM on path): it yields to that box (Rule 1b), so a queue behind the car does not count.
+ * is standing now). An actor is followed only until it stops short of the car's present box (at
+ * distanceM on path), as Rule 1b makes it: a queue behind the car does not count.
  * With heldByLearner it goes no further than the learner either.
  */
 function othersClear(state: ActorWorldState, index: number, path: PathGeometry, distanceM: number,
   pass: PathGeometry, passFromM: number, untilS: number, heldByLearner: boolean): boolean {
   const definition = definitionOf(state.schedule, index);
   const passM = pass.aside!.backM;
+  writeBox(passOwn, 0, definition, path, distanceM, 0);
+  writeBounds(passOwnBounds, passOwn, 0, 4);
   for (let j = 0; j < state.cursors.length; j += 1) {
     const other = state.cursors[j];
     const otherDefinition = definitionOf(state.schedule, j);
@@ -1177,9 +1177,8 @@ function othersClear(state: ActorWorldState, index: number, path: PathGeometry, 
       if (corridorBlocked(definition, pass, passFromM, passM, passOther, 0, 4, passOtherBounds)) {
         return false;
       }
-      // OTHER_SAMPLE_M of its own path behind the car stands for the actor's next step up to it.
-      if (at >= reachM || corridorBlocked(definition, path, Math.max(0, distanceM - OTHER_SAMPLE_M),
-        distanceM, passOther, 0, 4, passOtherBounds) || (heldByLearner
+      if (at >= reachM || corridorBlocked(otherDefinition, otherPath, at,
+        at + LOOKAHEAD_MARGIN_M[otherDefinition.kind], passOwn, 0, 4, passOwnBounds) || (heldByLearner
         && overlapsLearner(otherDefinition, otherPath, at, OTHER_SAMPLE_M))) break;
     }
   }

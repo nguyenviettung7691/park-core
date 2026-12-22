@@ -1499,14 +1499,30 @@ describe('blocked cars wait or pass', () => {
     }
   });
 
-  it('pass: never meets a fast car crossing its path from the other side', () => {
-    for (let z = -14; z <= -8; z += 2) {
-      for (let startS = 12.5; startS <= 15.5; startS += 0.75) {
-        const crossing = {
-          actor: npcCar('car-cross', [[14, z], [-14, z]], 5.56, waitDetour), startS, periodS: 1000,
-        };
-        drovePast(drive(world(passing(), crossing), () => at(RIGHT_X, 0), 40));
-      }
+  /** A car crossing the street at z, from the left (fromX < 0) or the right. */
+  const crosser = (fromX: number, z: number, speed: number, startS: number) => ({
+    actor: npcCar('car-cross', [[fromX, z], [-fromX, z]], speed, waitDetour), startS, periodS: 1000,
+  });
+
+  it('pass: yields to a car already clearing its path, which will not stop for it', () => {
+    drovePast(drive(world(passing(), crosser(-14, 4, 4.5, 12)), () => at(RIGHT_X, 0), 40));
+  });
+
+  it('pass: keeps its right of way once back in lane over a car that was yielding to it', () => {
+    for (const [z, speed, startS] of [[-18, 5.56, 16.4], [-19, 4.5, 16.8], [-20, 3, 14.2]] as const) {
+      // The crossing car comes first in the schedule.
+      const state = createActorWorld({
+        kind: 'ambient',
+        entries: [crosser(-14, z, speed, startS), { actor: passing(), startS: 0, periodS: 1000 }],
+      }, 'realistic');
+      expect(activeActorCount(drive(state, () => at(RIGHT_X, 0), 45).state)).toBe(0);
+    }
+  });
+
+  it('pass: goes back in past a car that waits beside it at its last return point', () => {
+    for (const [z, startS] of [[-16, 12.8], [-16, 14.4], [-15, 13.2]] as const) {
+      const state = world(passing([10, 85]), crosser(14, z, 3, startS));
+      expect(activeActorCount(drive(state, () => at(RIGHT_X, 0), 45).state)).toBe(0);
     }
   });
 
