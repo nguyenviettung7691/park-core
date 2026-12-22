@@ -7,9 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, mapModules, reviewAssets, reviewEnvironment } from '../../tools/asset-workflow.mjs';
 import {
   CANDIDATE_ENVIRONMENT_IDS, DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT,
-  SECONDARY_DEFAULT, TELLTALES_DEFAULT, buildGlb, layoutAuthors,
+  SECONDARY_DEFAULT, TELLTALES_DEFAULT, WIPER_ARMS_DEFAULT, buildGlb, layoutAuthors,
 } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
+import { windshields } from '../vehicle/asset-contract.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
@@ -393,6 +394,98 @@ describe('phase 5 original GLB generator', () => {
     expect(glb.nodes.map((candidate) => candidate.name).filter((name) => !telltaleNodes.includes(name)))
       .toEqual(plainNames);
     expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
+  });
+
+  /** Every vertex of a named mesh in its own node frame. */
+  function meshVertices(bytes, name) {
+    const buffer = Buffer.from(bytes);
+    const json = readGlbBytes(bytes);
+    const node = json.nodes.find((candidate) => candidate.name === name);
+    const accessor = json.accessors[json.meshes[node.mesh].primitives[0].attributes.POSITION];
+    const start = 20 + buffer.readUInt32LE(12) + 8 + json.bufferViews[accessor.bufferView].byteOffset;
+    return Array.from({ length: accessor.count }, (_, i) =>
+      [0, 1, 2].map((axis) => buffer.readFloatLE(start + (i * 3 + axis) * 4)));
+  }
+
+  /** A windshield-plane point (x right, y up the slope, n outward) in the Body frame. */
+  function onWindshield(spec, x, y, n = 0) {
+    const s = Math.sin(spec.slopeRad), c = Math.cos(spec.slopeRad);
+    return [spec.footM[0] + x, spec.footM[1] + y * s + n * c, spec.footM[2] + y * c - n * s];
+  }
+
+  it.each(['sedan', 'cuv'])('places the %s windshield contract on the authored glass', (id) => {
+    const spec = windshields[id];
+    const vertices = meshVertices(buildGlb(id), 'StaticWindowFaces');
+    for (const [x, y] of [[-spec.halfWidthBottomM, 0], [spec.halfWidthBottomM, 0],
+      [spec.halfWidthTopM, spec.heightM], [-spec.halfWidthTopM, spec.heightM]]) {
+      const corner = onWindshield(spec, x, y);
+      const nearest = Math.min(...vertices.map((v) => Math.hypot(...v.map((value, i) => value - corner[i]))));
+      expect(nearest).toBeLessThan(0.002);
+    }
+  });
+
+  const wiperNodes = ['WiperArmLeft', 'WiperArmRight'];
+
+  it.each(['sedan', 'cuv'])('authors two %s wiper arms unless opted out', (id) => {
+    expect(WIPER_ARMS_DEFAULT).toBe(true);
+    expect(buildGlb(id, { wiperArms: true })).toEqual(buildGlb(id));
+    const plain = readGlbBytes(buildGlb(id, { wiperArms: false })), bytes = buildGlb(id);
+    const glb = readGlbBytes(bytes), spec = windshields[id];
+    const names = (json) => json.nodes.map((node) => node.name);
+    for (const name of wiperNodes) expect(names(plain)).not.toContain(name);
+    expect(names(glb).filter((name) => !wiperNodes.includes(name))).toEqual(names(plain));
+    const body = glb.nodes.find((node) => node.name === 'Body');
+    const rotate = ([qx, qy, qz, qw], v) => {
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const t = cross([qx, qy, qz], v).map((value) => 2 * value), u = cross([qx, qy, qz], t);
+      return v.map((value, i) => value + qw * t[i] + u[i]);
+    };
+    wiperNodes.forEach((name, index) => {
+      const node = glb.nodes.find((candidate) => candidate.name === name);
+      const blade = spec.blades[index];
+      expect(body.children).toContain(glb.nodes.indexOf(node));
+      const pivot = onWindshield(spec, blade.pivotXM, spec.pivotYM);
+      node.translation.forEach((value, axis) => expect(value).toBeCloseTo(pivot[axis], 3));
+      const vertices = meshVertices(bytes, name);
+      // A vertex on the plane with the arm turned `angle` from rest: [right, up the slope, outward].
+      const placed = (v, angle) => {
+        const turned = [v[0] * Math.cos(angle) - v[1] * Math.sin(angle), v[0] * Math.sin(angle) + v[1] * Math.cos(angle), v[2]];
+        const at = rotate(node.rotation, turned).map((value, axis) => value + node.translation[axis] - spec.footM[axis]);
+        const s = Math.sin(spec.slopeRad), c = Math.cos(spec.slopeRad);
+        return [at[0], at[1] * s + at[2] * c, at[1] * c - at[2] * s];
+      };
+      for (const angle of [0, spec.sweepRad]) {
+        const points = vertices.map((v) => placed(v, angle));
+        for (const [, , out] of points) {
+          expect(out).toBeGreaterThanOrEqual(0.002);
+          expect(out).toBeLessThanOrEqual(0.06);
+        }
+        const along = spec.restRad + angle;
+        const reach = Math.max(...points.map(([x, y]) =>
+          (x - blade.pivotXM) * Math.cos(along) + (y - spec.pivotYM) * Math.sin(along)));
+        expect(Math.abs(reach - blade.lengthM)).toBeLessThan(0.01);
+      }
+      const triangles = glb.accessors[glb.meshes[node.mesh].primitives[0].indices].count / 3;
+      expect(triangles).toBeLessThanOrEqual(120);
+    });
+    expect(triangleCount(glb)).toBeLessThanOrEqual(10_000);
+    // Parked cars clone Exterior and the wheels.
+    const subtree = (index) => [glb.nodes[index], ...(glb.nodes[index].children ?? []).flatMap(subtree)];
+    const parked = glb.nodes.flatMap((node, index) =>
+      node.name === 'Exterior' || /^Wheel[FR][LR]$/.test(node.name) ? subtree(index) : []);
+    const parkedTriangles = parked.filter((node) => node.mesh !== undefined).reduce((sum, node) =>
+      sum + glb.accessors[glb.meshes[node.mesh].primitives[0].indices].count / 3, 0);
+    expect(parkedTriangles).toBeLessThanOrEqual(4000);
+  });
+
+  it('has retired the wiper-arm candidate flag', () => {
+    for (const args of [[generator, '--wiper-arms', '--vehicle', 'sedan'],
+      [join(projectRoot, 'tools', 'asset-workflow.mjs'), 'check', '--vehicle', 'sedan', '--wiper-arms']]) {
+      const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('--wiper-arms');
+      expect(result.stderr).toContain('ERR_PARSE_ARGS_UNKNOWN_OPTION');
+    }
   });
 
   const secondaryNodes = ['SeatbeltLamp', 'HazardLamp'];

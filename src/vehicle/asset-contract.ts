@@ -82,6 +82,53 @@ export const GATE_NOTCH_X = 0;
 export const GATE_CHANNEL_X = 0.03;
 export const GATE_ROW_PITCH_M = 0.035;
 
+export interface WiperBladeSpec {
+  readonly pivotXM: number;
+  readonly lengthM: number;
+}
+
+/**
+ * Windshield glass and its two tandem wipers (issue #118), shared by the generator art, the drop
+ * simulation and the arm animation. Plane coordinates in metres: origin at the centre of the glass
+ * foot, +x the car's right, +y up the slope. Blade angles run from +x towards +y.
+ */
+export interface WindshieldSpec {
+  /** Plane origin in the `Body` frame (ground-relative). */
+  readonly footM: Vec3Data;
+  /** Slope above horizontal: up-slope is [0, sin, cos], the outward normal [0, cos, -sin]. */
+  readonly slopeRad: number;
+  readonly heightM: number;
+  readonly halfWidthBottomM: number;
+  readonly halfWidthTopM: number;
+  /** Height of both pivots on the plane: at the glass foot, so the resting blades clear the hood. */
+  readonly pivotYM: number;
+  /** Blade angle at rest, raised enough that the parallel blades do not cross. */
+  readonly restRad: number;
+  /** Travel from rest to the turn of the stroke. */
+  readonly sweepRad: number;
+  readonly blades: readonly [left: WiperBladeSpec, right: WiperBladeSpec];
+}
+
+export const windshields: Readonly<Record<VehicleId, WindshieldSpec>> = {
+  sedan: {
+    footM: [0, 0.83, -1.68], slopeRad: Math.atan2(0.62, 0.465),
+    heightM: 0.7125, halfWidthBottomM: 0.74, halfWidthTopM: 0.6573,
+    pivotYM: 0.012, restRad: 0.06, sweepRad: 1.74,
+    blades: [{ pivotXM: -0.5, lengthM: 0.68 }, { pivotXM: 0.04, lengthM: 0.68 }],
+  },
+  cuv: {
+    footM: [0, 0.99, -1.62], slopeRad: Math.atan2(0.555, 0.5238),
+    heightM: 0.6944, halfWidthBottomM: 0.75, halfWidthTopM: 0.6772,
+    pivotYM: 0.012, restRad: 0.06, sweepRad: 1.74,
+    blades: [{ pivotXM: -0.52, lengthM: 0.66 }, { pivotXM: 0.06, lengthM: 0.66 }],
+  },
+};
+
+/** Half the glass width at `yM` up the slope. */
+export function windshieldHalfWidthM(spec: WindshieldSpec, yM: number): number {
+  return spec.halfWidthBottomM + (spec.halfWidthTopM - spec.halfWidthBottomM) * yM / spec.heightM;
+}
+
 export const vehicleNodeNames = [
   'Exterior', 'ParkedGlazing', 'ExteriorGlazing',
   'Body', 'WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DriverEye',

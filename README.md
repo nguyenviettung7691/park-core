@@ -43,8 +43,9 @@ Vietnamese.
   (daybreak, morning, noon, afternoon, sunset, night) and *Thời tiết* (clear, cloudy,
   fog, light rain, heavy rain, storm), remembered with your progress; lessons always
   run at clear noon. Scenes are lit by a sky light and a sun or moon, fog and rain
-  shorten the view, wet roads cut tyre grip (x0.75 / x0.6 / x0.55), and rain builds
-  drops on the windscreen in the driver view. `L` (gamepad L3) toggles the headlights
+  shorten the view, wet roads cut tyre grip (x0.75 / x0.6 / x0.55), and rain leaves
+  drops on the windows and body of every car, cleared from the windscreen by its
+  wipers. `L` (gamepad L3) toggles the headlights
   and `K` the wipers, also from the pause panel; the HUD shows both and hints when
   they are needed. The garage and the car park's covered decks stay dry under steady
   ceiling light.

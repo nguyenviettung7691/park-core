@@ -2,7 +2,7 @@ import {
   Box3, Box3Helper, BufferGeometry, Color, Group, LineBasicMaterial, LineLoop,
   Mesh, MeshBasicMaterial, OrthographicCamera,
   PerspectiveCamera, PlaneGeometry, Raycaster, Scene,
-  Vector3, WebGLRenderer, type Object3D, type WebGLRenderTarget,
+  Vector3, WebGLRenderer, type Camera, type Object3D, type WebGLRenderTarget,
 } from 'three';
 import type {
   EnvironmentId, ScenarioDefinition, SpawnPose, StageId, Vec3Data, VehicleProfile,
@@ -13,6 +13,10 @@ import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
 import { createLessonScene } from '../../../src/render/lesson-scene';
 import { createPropsScene } from '../../../src/render/props-scene';
+import { createRainScene } from '../../../src/render/rain-scene';
+import { createWeatherScene, rainCountFor } from '../../../src/render/weather-scene';
+import { isCovered } from '../../../src/world/weather/covered';
+import { OVERHEAD_EXCLUDED_LAYER } from '../../../src/runtime-types';
 import { profiles } from '../../../src/vehicle/profiles';
 import { deriveVehicleAssetContract, type MirrorId } from '../../../src/vehicle/asset-contract';
 import { deriveGeometry, vehicleFootprint } from '../../../src/vehicle/geometry';
@@ -35,7 +39,8 @@ import {
 export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
   'driver-left' | 'driver-right' | 'overhead' | 'environment' | 'overview' | 'props' | 'alignment' |
   'mirror-rear' | 'mirror-left' | 'mirror-right' | 'steering' | 'chase' | 'stop-closeup' |
-  'lamps-rear' | 'lamps-front' | 'curb-closeup' | 'console' | 'overhead-inset';
+  'lamps-rear' | 'lamps-front' | 'curb-closeup' | 'console' | 'overhead-inset' |
+  'parked-closeup' | 'npc-closeup';
 /** Exterior lamp states for review: telemetry-driven except all-lit, which shows every lit node. */
 export type LampState = 'unlit' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
 export const LAMP_NODES = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
@@ -94,6 +99,8 @@ declare global {
       setDriverPose(pose: DriverPose): { eyeLocalM: number[]; main: Pass };
       /** Renders the gameplay view (driver at its current look, or chase) and returns its main pass. */
       measureMain(mode: 'driver' | 'chase'): Pass;
+      /** Advances the rain (needs the `rain` parameter); `armRad` is null without wiper arm nodes. */
+      stepRain(seconds: number, wipers: boolean): { windshieldDrops: number; bodyBeads: number; armRad: number | null };
     };
   }
 }
@@ -168,6 +175,10 @@ async function setup() {
   const actorsAtS = params.has('actorsAtS') ? Number(params.get('actorsAtS')) : null;
   if (actorsAtS !== null && !(Number.isFinite(actorsAtS) && actorsAtS >= 0 && actorsAtS <= 300)) {
     throw new Error('Invalid capture actorsAtS');
+  }
+  const rain = params.get('rain');
+  if (rain !== null && rain !== 'light-rain' && rain !== 'heavy-rain' && rain !== 'storm') {
+    throw new Error('Invalid capture rain');
   }
   const scenario = stage === null ? null : scenarios[stage as StageId];
   if (scenario && scenario.environmentId !== environment) throw new Error('Capture stage/environment mismatch');
@@ -254,10 +265,31 @@ async function setup() {
     content.scene.add(scene.group);
     return scene;
   })();
+  // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
+  const conditions = { timeOfDay: 'noon', weather: rain ?? 'clear' } as const;
+  let randomState = 118;
+  const random = () => (randomState = (randomState * 48271) % 2147483647) / 2147483647;
+  const wiperArm = assets.vehicle.getObjectByName('WiperArmLeft');
+  const wiperRest = wiperArm?.quaternion.clone();
+  const rainScene = rain === null ? null : createRainScene({
+    vehicle: assets.vehicle, vehicleId: vehicle, npcCars: actors?.cars ?? [],
+    parkedCars: [...props.parkedCars, ...lesson?.parkedCars ?? []],
+    environmentId: environment, conditions, preset: 'high', random,
+  });
+  const weather = rain === null ? null : createWeatherScene({
+    scene: content.scene, vehicle: assets.vehicle, lit: content.lit, environmentId: environment,
+    conditions, rainCount: rainCountFor('high'), profile: profiles[vehicle], random,
+  });
+  const weatherBackground = weather ? content.scene.background : null;
+  const learnerRain = { wipers: false, covered: isCovered(environment, [...current.telemetry.pose.positionM]) };
+  function updateRain(dtS: number, from: Camera) {
+    rainScene?.update(dtS, learnerRain, from);
+    weather?.update(dtS, current.telemetry, from);
+  }
   const views = createViews(renderer, content.scene, assets, profiles[vehicle], boxes, {
     mirrorQuality: quality,
     overheadQuality: 'high',
-  });
+  }, { beforeView: (view) => weather?.beforeView(view) });
   views.resize(width, height, 1);
   views.setFov(fov);
   views.setOverhead(true);
@@ -292,6 +324,7 @@ async function setup() {
   for (const now of [0, 20, 80]) {
     passes = [];
     mirrorIndex = 0;
+    updateRain(0, views.mainCamera());
     views.render(frame, now);
     frames.push(passes);
   }
@@ -396,6 +429,8 @@ async function setup() {
   content.scene.add(studioFloor);
   const camera = new PerspectiveCamera(40, width / height, 0.05, 200);
   camera.layers.enable(1);
+  // Raindrops, as in the gameplay views.
+  if (rainScene) camera.layers.enable(OVERHEAD_EXCLUDED_LAYER);
   const consoleCamera = new PerspectiveCamera(55, width / height, 0.02, 50);
   consoleCamera.layers.enable(1);
   const overhead = new OrthographicCamera(-5.4 * width / height, 5.4 * width / height, 5.4, -5.4, 0.1, 100);
@@ -407,6 +442,17 @@ async function setup() {
   mapOverhead.position.set(0, 25, 0.01);
   mapOverhead.lookAt(0, 0, 0);
   let time = 150;
+  /** One frame of the current gameplay view, with every auxiliary view due. */
+  function renderViews() {
+    updateRain(0, views.mainCamera());
+    views.render(frame, time += 100);
+  }
+  /** The world from a review camera. */
+  function renderFrom(view: Camera) {
+    updateRain(0, view);
+    weather?.beforeView(view);
+    renderer.render(content.scene, view);
+  }
   window.phase8Capture = {
     ready: true,
     report: () => ({ ...report, mirrorVisibility: mirrorVisibility() }),
@@ -426,7 +472,7 @@ async function setup() {
       mirrorIndex = 0;
       recording = true;
       // Mirrors are due (15 FPS) so their targets reflect this eye before any mirror shot.
-      views.render(frame, time += 100);
+      renderViews();
       recording = false;
       const main = passes.find((pass) => pass.name === 'main');
       if (!main) throw new Error('Driver pose rendered no main pass');
@@ -434,10 +480,12 @@ async function setup() {
     },
     measureMain(mode) {
       views.setCamera(mode);
+      // The rain's draw distance follows the camera, which this first frame moves.
+      if (rainScene) renderViews();
       passes = [];
       mirrorIndex = 0;
       recording = true;
-      views.render(frame, time += 100);
+      renderViews();
       recording = false;
       const main = passes.find((pass) => pass.name === 'main');
       if (!main) throw new Error(`${mode} view rendered no main pass`);
@@ -505,6 +553,14 @@ async function setup() {
         [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as
         Record<(typeof CLUSTER_NODES)[number], boolean | null>;
     },
+    stepRain(seconds, wipers) {
+      if (!rainScene) throw new Error('stepRain needs the rain parameter');
+      learnerRain.wipers = wipers;
+      for (let i = 0; i < Math.round(seconds * 60); i++) updateRain(1 / 60, views.mainCamera());
+      const { windshieldDrops, bodyBeads } = rainScene.learner;
+      return { windshieldDrops, bodyBeads,
+        armRad: wiperArm && wiperRest ? wiperRest.angleTo(wiperArm.quaternion) : null };
+    },
     checkMirror(id, flipFault = false) {
       const markers = new Group();
       // Markers sit in the reflected view: placed through the live mirror camera (virtual eye
@@ -561,21 +617,22 @@ async function setup() {
       alignment.visible = shot === 'alignment';
       alignment.position.copy(assets.vehicle.position);
       alignment.quaternion.copy(assets.vehicle.quaternion);
-      content.scene.background = new Color(studio ? '#b8b0a5' : framing.background);
+      content.scene.background = !studio && weatherBackground
+        ? weatherBackground : new Color(studio ? '#b8b0a5' : framing.background);
       if (shot.startsWith('mirror-')) {
-        views.render(frame, time += 100);
+        renderViews();
         showMirror(shot.slice(7) as MirrorId);
         return;
       }
       if (shot === 'overhead-inset') {
         // The overhead pass is due (30 FPS) at this time step, so the target shows this pose.
-        views.render(frame, time += 100);
+        renderViews();
         showOverheadInset();
         return;
       }
       if (shot === 'chase') {
         views.setCamera('chase');
-        views.render(frame, time += 100);
+        renderViews();
         return;
       }
       if (shot === 'driver' || shot.startsWith('driver-')) {
@@ -583,7 +640,7 @@ async function setup() {
         // Same poses as the former mouse-look deltas (0.002 rad/px): (0, 80), (550, 0), (-550, 0).
         const yawRad = shot === 'driver-left' ? -1.1 : shot === 'driver-right' ? 1.1 : 0;
         views.setLookPose({ yawRad, pitchRad: shot === 'driver' ? -0.16 : 0 });
-        views.render(frame, time += 100);
+        renderViews();
         return;
       }
       if (shot === 'console') {
@@ -595,18 +652,18 @@ async function setup() {
         consoleCamera.position.copy(cockpit.localToWorld(new Vector3(0.16, 1.0, -0.5)));
         consoleCamera.up.set(0, 1, 0).applyQuaternion(assets.vehicle.quaternion);
         consoleCamera.lookAt(cockpit.localToWorld(new Vector3(0.03, 0.43, -1.0)));
-        renderer.render(content.scene, consoleCamera);
+        renderFrom(consoleCamera);
         return;
       }
       const origin = assets.vehicle.position;
       if (shot === 'overhead' && framing.wholeMapOverhead) {
-        renderer.render(content.scene, mapOverhead);
+        renderFrom(mapOverhead);
         return;
       }
       if (shot === 'overhead') {
         overhead.position.copy(origin).add(new Vector3(0, 25, 0.01));
         overhead.lookAt(origin);
-        renderer.render(content.scene, overhead);
+        renderFrom(overhead);
         return;
       }
       if (studio) {
@@ -626,6 +683,15 @@ async function setup() {
             ? new Vector3(7, 1, 0) : new Vector3(4.1, 2.2, shot === 'rear' ? 5.8 : -5.8));
           camera.lookAt(origin.clone().add(new Vector3(0, 0.1, 0)));
         }
+      } else if (shot === 'parked-closeup' || shot === 'npc-closeup') {
+        const car = shot === 'parked-closeup' ? props.parkedCars[0]
+          : actors?.cars.find(({ root }) => root.parent?.visible)?.root;
+        const shell = car?.getObjectByName('Exterior');
+        if (!shell) throw new Error(`Capture has no car for ${shot}`);
+        // Front quarter from the car's left, close enough to see single drops and both arms.
+        shell.updateWorldMatrix(true, true);
+        camera.position.copy(shell.localToWorld(new Vector3(-1.9, 1.3, -3.1)));
+        camera.lookAt(shell.localToWorld(new Vector3(0, 0.35, -0.9)));
       } else if (shot === 'stop-closeup') {
         const stop = scenario?.obstacles.find(({ kind }) => kind === 'wheel-stop');
         if (!stop) throw new Error('Capture stage has no wheel stop');
@@ -649,10 +715,12 @@ async function setup() {
         camera.position.copy(target).add(new Vector3(...framing.environment.offset));
         camera.lookAt(target);
       }
-      renderer.render(content.scene, camera);
+      renderFrom(camera);
     },
   };
   window.addEventListener('beforeunload', () => {
+    rainScene?.dispose();
+    weather?.dispose();
     views.dispose();
     lesson?.dispose();
     actors?.dispose();

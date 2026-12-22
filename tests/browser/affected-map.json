@@ -11,7 +11,7 @@
     },
     {
       "paths": ["src/render/**"],
-      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/vehicle/**"],
@@ -39,7 +39,7 @@
     },
     {
       "paths": ["public/assets/**", "tools/asset*", "tools/asset-designs/**", "tools/generate-assets*"],
-      "specs": ["asset-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts", "capture-page.spec.ts"]
+      "specs": ["asset-review.spec.ts", "rain-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts", "capture-page.spec.ts"]
     },
     {
       "paths": ["src/pwa/**"],

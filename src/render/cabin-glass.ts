@@ -23,18 +23,6 @@ export function readGlassPanes(vehicle: Object3D): readonly GlassPane[] {
   return panes;
 }
 
-const meanZ = (pane: GlassPane) => pane.reduce((sum, { z }) => sum + z, 0) / 4;
-
-/** The front pane, ordered bottom left, bottom right, top right, top left as the driver sees it. */
-export function windscreenPane(panes: readonly GlassPane[]): GlassPane | null {
-  if (panes.length === 0) return null;
-  const front = panes.reduce((best, pane) => meanZ(pane) < meanZ(best) ? pane : best);
-  const byHeight = [...front].sort((a, b) => a.y - b.y);
-  const [bottomLeft, bottomRight] = byHeight.slice(0, 2).sort((a, b) => a.x - b.x);
-  const [topLeft, topRight] = byHeight.slice(2).sort((a, b) => a.x - b.x);
-  return [bottomLeft!, bottomRight!, topRight!, topLeft!];
-}
-
 export interface CabinVolume {
   /** Whether any part of the segment (vehicle-local ends) is inside the car. */
   crossedBy(from: Vector3, to: Vector3): boolean;

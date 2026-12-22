@@ -46,6 +46,12 @@ function bodyBounds(root: Object3D): Box3 {
 }
 
 describe('actors scene', () => {
+  it('lists its cars with their model, and no pedestrians', () => {
+    const { cars, group } = build();
+    expect(cars.map(({ model }) => model)).toEqual(['sedan']);
+    expect(cars[0]!.root.parent).toBe(group.getObjectByName('car-1'));
+  });
+
   it('placeholder pedestrian has six named nodes, <= 6 meshes, 1.7 m tall on y = 0', () => {
     const ped = createPlaceholderPedestrian();
     for (const name of ['PedestrianBody', 'PedestrianHead', 'PedestrianLegL', 'PedestrianLegR',

@@ -6,6 +6,8 @@ import { createParkedVehicle } from './parked-vehicle';
 
 export interface PropsScene {
   readonly group: Group;
+  /** The parked-car clones in `group`. */
+  readonly parkedCars: readonly Object3D[];
   dispose(): void;
 }
 
@@ -32,12 +34,12 @@ export function createPropsScene(
 ): PropsScene {
   const group = new Group();
   group.name = 'map-props';
-  const parkedCars: PropPlacement[] = [];
+  const carPlacements: PropPlacement[] = [];
   const byTemplate = new Map<string, PropPlacement[]>();
   for (const placement of placements) {
     const template = PROP_SPECS[placement.kind].template;
     if (template === null) {
-      parkedCars.push(placement);
+      carPlacements.push(placement);
       continue;
     }
     const list = byTemplate.get(template) ?? [];
@@ -46,9 +48,9 @@ export function createPropsScene(
   }
   // Resolve every template before cloning anything, so a missing one leaks nothing.
   const templates = [...byTemplate].map(([name, list]) => [templateMesh(environment, name), list] as const);
-  for (const placement of parkedCars) {
-    group.add(createParkedVehicle(vehicleTemplate, propCollider(placement)));
-  }
+  const parkedCars = carPlacements.map((placement) =>
+    createParkedVehicle(vehicleTemplate, propCollider(placement)));
+  for (const car of parkedCars) group.add(car);
   const matrix = new Matrix4();
   const rotation = new Quaternion();
   const position = new Vector3();
@@ -72,6 +74,7 @@ export function createPropsScene(
   let disposed = false;
   return {
     group,
+    parkedCars,
     dispose() {
       if (disposed) return;
       disposed = true;

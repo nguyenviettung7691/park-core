@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
-import { Box3, BufferGeometry, Color, Float32BufferAttribute, Group, type InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import {
+  Box3, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3,
+  Vector4,
+} from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
@@ -2591,38 +2594,99 @@ describe('weather conditions in the preview', () => {
     expect(first?.parkingBrake).toBe(true);
     p.dispose();
   });
+});
 
-  it('puts the rain on the windscreen of the car, for the driver view only, and cleans up', () => {
-    const f = fixture();
-    const config = { ...options(), environmentId: 'roadside' as const,
-      conditions: { timeOfDay: 'noon', weather: 'storm' } as const };
-    const { vehicle } = config.sceneAssets;
-    // One forward pane, as the shipped models have (bottom edge first, leaning back).
-    const glazing = new BufferGeometry();
-    glazing.setAttribute('position', new Float32BufferAttribute([
-      -0.7, 0.3, -1.6, 0.7, 0.3, -1.6, 0.6, 0.8, -1.2, -0.6, 0.8, -1.2], 3));
-    const panes = new Mesh(glazing, new MeshBasicMaterial());
-    panes.name = 'StaticWindowFaces';
-    vehicle.add(panes);
-    const p = startPreview(f.canvas, f.container, f.events, config, f.deps);
+describe('rain on the cars in the preview', () => {
+  /** A drive whose car has the parts rain needs: a body to land on and a wiper arm. */
+  function drive(f: ReturnType<typeof fixture>, environmentId: 'roadside' | 'garage' = 'roadside',
+    weather: 'storm' | 'clear' = 'storm') {
+    const opts = { ...options(), environmentId, conditions: { timeOfDay: 'noon', weather } as const };
+    const { vehicle } = opts.sceneAssets;
+    const exterior = vehicle.getObjectByName('Exterior')!;
+    const body = new Mesh(new BoxGeometry(1.8, 0.6, 4), new MeshBasicMaterial());
+    body.name = 'Body';
+    const arm = new Group();
+    arm.name = 'WiperArmLeft';
+    body.add(arm);
+    exterior.add(body);
+    const p = startPreview(f.canvas, f.container, f.events, opts, f.deps);
     f.canvas.focus();
     void p.requestPointerLock();
     p.resume();
-    const glass = vehicle.getObjectByName('windscreen')!;
-    const drops = glass.getObjectByName('windscreen-drops') as InstancedMesh;
-    for (let t = 1; t <= 60; t++) f.frame(t * 50);
-    expect(drops.count).toBeGreaterThan(0);
+    const beads = (name: string) => exterior.getObjectByName(name) as InstancedMesh | undefined;
+    const armRad = () => 2 * Math.asin(Math.min(1, Math.abs(arm.quaternion.z)));
+    let time = 0;
+    const seconds = (s: number) => { for (let i = 0; i < Math.round(s * 50); i++) f.frame(time += 20); };
+    return { p, exterior, beads, armRad, seconds };
+  }
+
+  it('puts growing drops on the car instead of a screen overlay', () => {
+    const f = fixture();
+    const { p, beads, seconds } = drive(f);
     expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
-    const seen = new Map<string, boolean>();
-    f.renderer.render.mockImplementation((_scene, camera) => { seen.set(camera.name, glass.visible); });
-    f.frame(3100);
-    expect(seen.get('driver-camera')).toBe(true);
-    expect(seen.get('mirror-rear-camera')).toBe(false);
-    p.updateSettings({ ...settings, cameraMode: 'chase' });
-    f.frame(3200);
-    expect(seen.get('chase-camera')).toBe(false);
+    seconds(1);
+    const early = beads('rain-windshield')!.count, earlyBody = beads('rain-body')!.count;
+    seconds(2);
+    expect(early).toBeGreaterThan(5);
+    expect(beads('rain-windshield')!.count).toBeGreaterThan(early);
+    expect(beads('rain-body')!.count).toBeGreaterThan(earlyBody);
     p.dispose();
-    expect(vehicle.getObjectByName('windscreen')).toBeUndefined();
+  });
+
+  it.each(['driver', 'chase'] as const)('sweeps the wiper arms in %s view', (cameraMode) => {
+    const f = fixture();
+    const { p, armRad, seconds } = drive(f);
+    p.updateSettings({ ...settings, cameraMode });
+    seconds(0.1);
+    expect(armRad()).toBeCloseTo(0, 6);
+    p.enqueue({ type: 'toggle-wipers' });
+    seconds(0.5);
+    expect(armRad()).toBeGreaterThan(0.5);
+    p.dispose();
+  });
+
+  it('sweeps dry glass in the garage without any beads', () => {
+    const f = fixture();
+    const { p, armRad, beads, seconds } = drive(f, 'garage');
+    p.enqueue({ type: 'toggle-wipers' });
+    seconds(0.5);
+    expect(armRad()).toBeGreaterThan(0.5);
+    expect(beads('rain-windshield')).toBeUndefined();
+    p.dispose();
+  });
+
+  it('holds the rain while paused', () => {
+    const f = fixture();
+    const { p, beads, seconds } = drive(f);
+    seconds(2);
+    const before = beads('rain-windshield')!.count;
+    p.pause();
+    f.setTime(60_000);
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.frame(60_020);
+    expect(beads('rain-windshield')!.count - before).toBeLessThanOrEqual(2);
+    p.dispose();
+  });
+
+  it('has its beads in the scene before shaders are compiled', () => {
+    const f = fixture();
+    let meshes = 0;
+    f.renderer.compile.mockImplementation((scene: Group) => {
+      if (!meshes) scene.traverse((node) => { if (node instanceof InstancedMesh && node.name.startsWith('rain-')) meshes++; });
+    });
+    const { p } = drive(f);
+    expect(meshes).toBeGreaterThanOrEqual(2);
+    p.dispose();
+  });
+
+  it('leaves no beads on the car after the drive', () => {
+    const f = fixture();
+    const { p, beads, seconds } = drive(f);
+    seconds(0.5);
+    p.dispose();
+    expect(beads('rain-windshield')).toBeUndefined();
+    expect(beads('rain-body')).toBeUndefined();
   });
 });
 

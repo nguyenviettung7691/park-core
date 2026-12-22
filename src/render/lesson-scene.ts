@@ -19,6 +19,8 @@ const FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 
 
 export interface LessonScene {
   readonly group: Group;
+  /** The parked-car clones in `group`. */
+  readonly parkedCars: readonly Object3D[];
   update(runtime: LessonRuntime): void;
   dispose(): void;
 }
@@ -80,18 +82,22 @@ export function createLessonScene(
   highlight.position.y = HIGHLIGHT_LIFT_M;
   highlight.renderOrder = 2;
   group.add(highlight);
+  const parkedCars: Object3D[] = [];
   for (const collider of scenario.obstacles) {
     if (collider.kind === 'wheel-stop') {
       if (!wheelStopTemplate) throw new Error('Missing environment node: WheelStopTemplate');
       group.add(createWheelStop(wheelStopTemplate, collider));
     } else {
-      group.add(createParkedVehicle(vehicleTemplate, collider));
+      const car = createParkedVehicle(vehicleTemplate, collider);
+      parkedCars.push(car);
+      group.add(car);
     }
   }
 
   let disposed = false;
   return {
     group,
+    parkedCars,
     update(runtime) {
       if (disposed) return;
       const step = scenario.steps[runtime.stepIndex];

@@ -115,7 +115,9 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     'src/world/assets.ts', 'src/views/cameras.ts', 'src/views/head-pose.ts', 'src/render/asset-scene.ts',
     'src/vehicle/shifter.ts',
     'src/vehicle/geometry.ts', 'src/vehicle/rig.ts', 'src/contracts.ts', 'tests/browser/fixtures/phase-8.ts',
-    'tests/browser/asset-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
+    'tests/browser/asset-review.spec.ts', 'tests/browser/rain-review.spec.ts', 'src/render/car-rain.ts',
+    'src/render/rain-scene.ts', 'src/render/bead-layout.ts', 'src/render/bead-mesh.ts',
+    'src/render/windshield-drops.ts', 'playwright.config.ts', 'package-lock.json'];
   const report = { version: 1, vehicle, automated: 'running', visualApproval: 'pending',
     performance: 'unverified', opticalCalibration: 'unverified',
     sourceHashes: Object.fromEntries(sourceFiles.map((path) =>
@@ -128,7 +130,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
       'src/world/assets.test.mjs', 'src/world/head-clearance.test.ts', 'src/vehicle/asset-contract.test.ts',
       'src/views/views.test.ts', 'src/render/parked-vehicle.test.ts']);
-    run(playwrightCli(), ['test', 'asset-review.spec.ts',
+    run(playwrightCli(), ['test', 'asset-review.spec.ts', 'rain-review.spec.ts',
       '--output', join(output, 'browser')], {
       ...process.env, PARK_CORE_REVIEW_VEHICLE: vehicle,
       PARK_CORE_REVIEW_CANDIDATE: resolve(candidate), PARK_CORE_REVIEW_OUTPUT: output,
@@ -154,7 +156,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     writeFileSync(join(output, 'index.html'), `<!doctype html><meta charset="utf-8">
 <title>${vehicle} asset review</title><h1>${vehicle} asset review</h1>
 <p>Automated: ${report.automated}. Developer visual approval: pending. Hardware and optical validation: unverified.</p>
-<ul>${['garage', 'roadside', 'view-limits', 'seat', 'lamps', 'shifter', 'cluster'].map((view) =>
+<ul>${['garage', 'roadside', 'view-limits', 'seat', 'lamps', 'shifter', 'cluster', 'rain'].map((view) =>
     `<li><a href="${vehicle}-${view}/review.html">${view}</a></li>`).join('')}</ul>
 <p>Links may be unavailable when validation failed; see report.json and browser artifacts.</p><pre>${text}</pre>`);
   }

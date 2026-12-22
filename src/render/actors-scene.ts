@@ -10,6 +10,8 @@ export interface ActorsScene {
   readonly group: Group;
   /** One headlight beam per NPC car, in definition order. */
   readonly beams: readonly SpotLight[];
+  /** The NPC cars, in definition order. */
+  readonly cars: readonly { readonly model: VehicleId; readonly root: Object3D }[];
   update(previous: readonly ActorPose[], current: readonly ActorPose[], alpha: number,
     timeS: number): void;
   dispose(): void;
@@ -87,6 +89,7 @@ export function createActorsScene(
   group.name = 'lesson-actors';
   const visuals = new Map<string, ActorVisual>();
   const beams: SpotLight[] = [];
+  const cars: { model: VehicleId; root: Object3D }[] = [];
   for (const definition of definitions) {
     const wrapper = new Group();
     wrapper.name = definition.id;
@@ -99,6 +102,7 @@ export function createActorsScene(
       car = createNpcCar(vehicleTemplates[model], model);
       body = car.root;
       beams.push(car.beam);
+      cars.push({ model, root: car.root });
     } else {
       if (pedestrianTemplate) {
         body = cloneOwned(pedestrianTemplate);
@@ -123,6 +127,7 @@ export function createActorsScene(
   return {
     group,
     beams,
+    cars,
     update(previous, current, alpha, timeS) {
       if (disposed) return;
       const before = new Map(previous.map((pose) => [pose.id, pose]));

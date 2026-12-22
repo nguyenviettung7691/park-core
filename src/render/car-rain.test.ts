@@ -1,0 +1,127 @@
+import { Euler, Group, InstancedMesh, Object3D, Quaternion } from 'three';
+import { describe, expect, it } from 'vitest';
+import { windshields } from '../vehicle/asset-contract';
+import type { Bead } from './bead-layout';
+import { createCarRain, type CarRainOptions } from './car-rain';
+import { wiperAngleRad } from './windshield-drops';
+
+const REST = new Quaternion().setFromEuler(new Euler(0.6, 0, 0.06));
+const layout: readonly Bead[] = Array.from({ length: 40 }, (_, i) =>
+  ({ position: [i / 40, 0, 0], normal: [0, 1, 0], radiusM: 0.003 }));
+
+function exterior(arms = true): Group {
+  const root = new Group();
+  root.name = 'Exterior';
+  if (arms) for (const name of ['WiperArmLeft', 'WiperArmRight']) {
+    const arm = new Object3D();
+    arm.name = name;
+    arm.quaternion.copy(REST);
+    root.add(arm);
+  }
+  return root;
+}
+
+const meshes = (root: Object3D) => root.children.filter((node) => node instanceof InstancedMesh) as InstancedMesh[];
+function car(root: Object3D, options: Partial<CarRainOptions> = {}) {
+  return createCarRain({ exterior: root, model: 'sedan', layout, mode: 'learner', startWet: false,
+    random: Math.random, ...options });
+}
+function run(rain: ReturnType<typeof car>, seconds: number, strength: number, wipers: boolean) {
+  for (let i = 0; i < Math.round(seconds * 60); i++) rain.step(1 / 60, strength, wipers);
+}
+
+describe('rain on one car', () => {
+  it('fills the windshield and the body at the same pace', () => {
+    const root = exterior(), rain = car(root);
+    expect(meshes(root).map((mesh) => mesh.count)).toEqual([0, 0]);
+    run(rain, 6.25, 1, false);
+    expect(rain.state).toMatchObject({ windshieldDrops: 75, bodyBeads: 20 });
+    run(rain, 7, 1, false);
+    expect(rain.state).toMatchObject({ windshieldDrops: 150, bodyBeads: 40 });
+    expect(meshes(root).map((mesh) => mesh.count).sort((a, b) => a - b)).toEqual([40, 150]);
+  });
+
+  it('keeps its drops when the rain stops', () => {
+    const rain = car(exterior());
+    run(rain, 5, 1, false);
+    const before = { ...rain.state };
+    run(rain, 5, 0, false);
+    expect(rain.state).toEqual(before);
+  });
+
+  it('starts full when the car was already out in the rain', () => {
+    const root = exterior(), rain = car(root, { mode: 'npc', startWet: true, startPhase: 0.25 });
+    expect(rain.state).toEqual({ windshieldDrops: 150, bodyBeads: 40, wiperPhase: 0.25 });
+    expect(meshes(root)).toHaveLength(2);
+  });
+
+  it('turns both arms with the sweep that clears the drops', () => {
+    const root = exterior(), rain = car(root);
+    const { sweepRad } = windshields.sedan;
+    for (let i = 0; i < 5; i++) {
+      rain.step(0.13, 0, true);
+      for (const name of ['WiperArmLeft', 'WiperArmRight']) {
+        const turned = REST.angleTo(root.getObjectByName(name)!.quaternion);
+        expect(turned).toBeCloseTo(wiperAngleRad(rain.state.wiperPhase, sweepRad), 5);
+      }
+    }
+    expect(rain.state.wiperPhase).toBeCloseTo(0.65, 6);
+  });
+
+  it('wipes only the windshield', () => {
+    const rain = car(exterior(), { startWet: true });
+    run(rain, 1, 0, true);
+    expect(rain.state.windshieldDrops).toBeLessThan(75);
+    expect(rain.state.bodyBeads).toBe(40);
+  });
+
+  it('sweeps on a dry drive without drawing any beads', () => {
+    const root = exterior(), rain = car(root, { layout: [] });
+    run(rain, 0.5, 0, true);
+    expect(meshes(root)).toHaveLength(0);
+    expect(REST.angleTo(root.getObjectByName('WiperArmLeft')!.quaternion)).toBeGreaterThan(1);
+    rain.setDetailVisible(false);
+    rain.dispose();
+  });
+
+  it('still clears drops on a model without wiper arms', () => {
+    const rain = car(exterior(false), { startWet: true });
+    run(rain, 1, 0, true);
+    expect(rain.state.windshieldDrops).toBeLessThan(75);
+  });
+
+  it('draws a parked car once and never updates it', () => {
+    const root = exterior(), rain = car(root, { mode: 'parked', startWet: true });
+    expect(meshes(root)).toHaveLength(1);
+    expect(meshes(root)[0]!.count).toBe(190);
+    run(rain, 1, 1, true);
+    expect(rain.state).toEqual({ windshieldDrops: 150, bodyBeads: 40, wiperPhase: 0 });
+    expect(root.getObjectByName('WiperArmLeft')!.quaternion.angleTo(REST)).toBeCloseTo(0, 6);
+    const dry = exterior();
+    car(dry, { mode: 'parked' });
+    expect(meshes(dry)).toHaveLength(0);
+  });
+
+  it('hides and shows its beads and wiper arms', () => {
+    const root = exterior(), rain = car(root, { startWet: true });
+    rain.setDetailVisible(false);
+    expect(meshes(root).every((mesh) => !mesh.visible)).toBe(true);
+    expect(root.getObjectByName('WiperArmLeft')!.visible).toBe(false);
+    rain.setDetailVisible(true);
+    expect(meshes(root).every((mesh) => mesh.visible)).toBe(true);
+    expect(root.getObjectByName('WiperArmLeft')!.visible).toBe(true);
+    rain.setDetailVisible(false);
+    rain.dispose();
+    expect(root.getObjectByName('WiperArmLeft')!.visible).toBe(true);
+  });
+
+  it('leaves the car as it found it', () => {
+    const root = exterior(), rain = car(root, { startWet: true });
+    run(rain, 0.4, 1, true);
+    rain.dispose();
+    expect(meshes(root)).toHaveLength(0);
+    for (const name of ['WiperArmLeft', 'WiperArmRight']) {
+      expect(root.getObjectByName(name)!.quaternion.toArray()).toEqual(REST.toArray());
+    }
+  });
+});
