@@ -101,6 +101,8 @@ declare global {
       setDriverPose(pose: DriverPose): { eyeLocalM: number[]; main: Pass };
       /** Renders the gameplay view (driver at its current look, or chase) and returns its main pass. */
       measureMain(mode: 'driver' | 'chase'): Pass;
+      /** Steps the actors on to `toS` (needs `actorsAtS`; never back) and returns how many are visible. */
+      stepActors(toS: number): number;
       /** Advances the rain (needs the `rain` parameter); `armRad` is null without wiper arm nodes. */
       stepRain(seconds: number, wipers: boolean): { windshieldDrops: number; bodyBeads: number; armRad: number | null };
     };
@@ -244,6 +246,8 @@ async function setup() {
   const props = createPropsScene(scenario ? lessonProps(placements) : placements,
     assets.environment, assets.vehicle);
   content.scene.add(props.group);
+  // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
+  const conditions = { timeOfDay: timeOfDay ?? 'noon', weather: rain ?? 'clear' } as const;
   // Scripted actors: triggers forced at 0, stepped to actorsAtS with the learner held at the spawn.
   let actorsVisible: number | null = null;
   let actorsMaxVisible: number | null = null;
@@ -258,22 +262,33 @@ async function setup() {
       gear: telemetry.gear, parkingBrake: telemetry.parkingBrake, indicator: telemetry.indicator,
     });
     let maxVisible = activeActorCount(state);
-    const steps = Math.round(actorsAtS * 120);
-    for (let step = 0; step < steps; step++) {
-      state = stepActors(state, learnerAtSpawn(), 1 / 120).state;
-      maxVisible = Math.max(maxVisible, activeActorCount(state));
-    }
+    let step = 0;
+    const stepTo = (toS: number) => {
+      for (const steps = Math.round(toS * 120); step < steps; step++) {
+        state = stepActors(state, learnerAtSpawn(), 1 / 120).state;
+        maxVisible = Math.max(maxVisible, activeActorCount(state));
+      }
+    };
+    stepTo(actorsAtS);
     actorsVisible = activeActorCount(state);
     actorsMaxVisible = maxVisible;
     const scene = createActorsScene(plan.schedule.entries.map((entry) => entry.actor),
-      assets.npcVehicles, assets.environment.getObjectByName('PedestrianTemplate') ?? null);
-    const poses = actorPoses(state);
-    scene.update(poses, poses, 1, 0);
+      assets.npcVehicles, assets.environment.getObjectByName('PedestrianTemplate') ?? null,
+      // NPC headlights, as the app switches them; a capture without `time` or `rain` has no lights.
+      rain === null && timeOfDay === null ? undefined
+        : { conditions, isCovered: (point) => isCovered(environment, point) });
+    const pose = () => {
+      const poses = actorPoses(state);
+      scene.update(poses, poses, 1, 0);
+    };
+    pose();
     content.scene.add(scene.group);
-    return scene;
+    return { ...scene, advance(toS: number) {
+      stepTo(toS);
+      pose();
+      return activeActorCount(state);
+    } };
   })();
-  // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
-  const conditions = { timeOfDay: timeOfDay ?? 'noon', weather: rain ?? 'clear' } as const;
   let randomState = 118;
   const random = () => (randomState = (randomState * 48271) % 2147483647) / 2147483647;
   const wiperArm = assets.vehicle.getObjectByName('WiperArmLeft');
@@ -559,6 +574,10 @@ async function setup() {
       return Object.fromEntries(CLUSTER_NODES.map((name) =>
         [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as
         Record<(typeof CLUSTER_NODES)[number], boolean | null>;
+    },
+    stepActors(toS) {
+      if (!actors) throw new Error('stepActors needs the actorsAtS parameter');
+      return actors.advance(toS);
     },
     stepRain(seconds, wipers) {
       if (!rainScene) throw new Error('stepRain needs the rain parameter');

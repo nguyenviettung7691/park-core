@@ -230,6 +230,7 @@ export const oneWayLayout: MapLayout = {
     { id: 'spawn', x: spawn.x, y: 0, z: spawn.z, yawRad: 0 },
     { id: 'lesson-area', x: rightLaneX, y: 0, z: 6, yawRad: 0 },
     { id: 'zebra', x: rightLaneX, y: 0, z: -18, yawRad: 0 },
+    { id: 'exit-corner', x: rightLaneX, y: 0, z: -30, yawRad: 0 },
     { id: 'exit-street', x: 10, y: 0, z: middle(exitStreetZ), yawRad: -Math.PI / 2 },
     { id: 'back-street', x: middle(backLaneX), y: 0, z: -28, yawRad: Math.PI },
     { id: 'return-street', x: 20, y: 0, z: middle(returnStreetZ), yawRad: Math.PI / 2 },

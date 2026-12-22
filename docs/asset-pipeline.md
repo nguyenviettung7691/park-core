@@ -134,8 +134,11 @@ the one-way `roadside` street) also gets captures at each pose: the
 fixture settles the car there in P with the parking brake (`pose=<id>`), and
 the spec captures chase, driver and `overhead-inset` (the in-game overhead
 inset at full size, whose near plane stops under the deck above) and gates
-that pose's main pass too. The spec is skipped without the review environment
-variables.
+that pose's main pass too. `busiestAtS` in the spec lists a map's busiest moments
+per pose, which are gated in a storm at night: find them by stepping the actors
+through at least one full traffic cycle in one page (`stepActors`), and again
+after changing the map's art, props or traffic. The spec is skipped without the
+review environment variables.
 The spec lights the scene like the app's clear daytime (`time=daytime`); a fixture page
 opened without `time` or `rain` has no lights and renders black.
 The developer approves each map by hash and captures; only then is the GLB
