@@ -1565,6 +1565,25 @@ it('keeps the preview paused and displays a Vietnamese notice when pointer lock 
   app.dispose();
 });
 
+it.each([['car', 'contactStopCar'], ['pedestrian', 'contactStopPedestrian']] as const)(
+  'names a %s in the collision stop, and forgets it after a reset', async (kind, key) => {
+    const f = fixture();
+    const app = f.app();
+    await f.openPreview();
+    f.events.onPaused('contact', kind);
+    f.events.onNotice(key);
+    const status = f.root.querySelector<HTMLElement>('#status-message')!;
+    expect(status.textContent).toBe(messages[key]);
+    expect(status.dataset.tone).toBe('danger');
+    expect(f.root.querySelector('.pause-dock__alert')?.textContent).toBe(messages[key]);
+    f.click(messages.resetPreview);
+    await f.flush();
+    f.events.onPaused('contact');
+    expect(status.textContent).toBe(messages.contactStop);
+    expect(f.root.querySelector('.pause-dock__alert')?.textContent).toBe(messages.contactStop);
+    app.dispose();
+  });
+
 it('tones the status pill rose for a contact stop and clears the tone on reset', async () => {
   const f = fixture();
   const app = f.app();

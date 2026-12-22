@@ -1,4 +1,5 @@
-import type { AppState, FailureReason, StageId, VehicleId } from '../contracts';
+import { contactStopKey } from '../contact-stop';
+import type { ActorKind, AppState, FailureReason, StageId, VehicleId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
@@ -22,7 +23,11 @@ export interface PauseDeps {
 
 export type PauseVariant =
   | { readonly kind: 'lesson'; readonly stageId: StageId }
-  | { readonly kind: 'drive'; readonly vehicleId: VehicleId; readonly contact: boolean };
+  | {
+    readonly kind: 'drive'; readonly vehicleId: VehicleId; readonly contact: boolean;
+    /** The NPC traffic a contact stop hit, if any. */
+    readonly contactWith?: ActorKind | null;
+  };
 
 /** The panel title; the pause screen is labelled by it. */
 export const PAUSE_TITLE_ID = 'pause-dock-title';
@@ -98,7 +103,7 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
   if (variant.contact) {
     const callout = el('div', 'popup-callout popup-callout--danger pause-dock__alert', screen);
     callout.append(prepareIcon('warning'));
-    el('p', '', callout, vi.contactStop).id = PAUSE_ALERT_ID;
+    el('p', '', callout, vi[contactStopKey(variant.contactWith)]).id = PAUSE_ALERT_ID;
     const list = actions();
     action(list, vi.resetPreview, { type: 'reset-preview' }, true);
     action(list, vi.settingsTitle, { type: 'open-settings', tab: 'view' });

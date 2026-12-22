@@ -1,4 +1,5 @@
 import { vi } from './messages';
+import { CONTACT_STOP_KEYS, contactStopKey } from './contact-stop';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, LessonRuntime, MessageKey, StageId,
   VehicleId,
@@ -173,7 +174,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const shown = formatControls(vi[key]);
     if (status.textContent !== shown) status.textContent = shown;
     // The paused status pill turns rose for the contact stop.
-    if (key === 'contactStop') status.dataset.tone = 'danger';
+    if (CONTACT_STOP_KEYS.has(key)) status.dataset.tone = 'danger';
     else delete status.dataset.tone;
     if (key === 'gearRejected' || key === 'mirrorAdjustBlocked' || key === 'mirrorAdjustDone') {
       noticeTimer = setTimeout(clearStatus, 5000);
@@ -536,7 +537,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const pad = devices.find((candidate) => candidate.index === gamepadIndex);
     try {
       const opened = deps.createPreview(canvas, root, {
-        onPaused(reason) {
+        onPaused(reason, contactWith) {
           if (disposed || token !== generation) return;
           resumeAttempt++;
           resumePending = false;
@@ -550,13 +551,16 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
               },
               preview: 'paused',
               pauseReason: reason,
+              contactWith: contactWith ?? null,
             };
           } else {
-            view = { ...view, preview: 'paused', pauseReason: reason };
+            view = {
+              ...view, preview: 'paused', pauseReason: reason, contactWith: contactWith ?? null,
+            };
           }
           hud.update(null, context.settings.inputSource);
           observe(token, { kind: 'paused', reason });
-          notice(reason === 'contact' ? 'contactStop' : 'pausedNotice');
+          notice(reason === 'contact' ? contactStopKey(contactWith) : 'pausedNotice');
           drawScreen();
         },
         onFault(kind) {

@@ -308,6 +308,7 @@ export function mountScreen(
   } else if (state.kind === 'menu' && preview === 'paused') {
     pausePanel({
       kind: 'drive', vehicleId: context.selectedVehicleId, contact: view?.pauseReason === 'contact',
+      contactWith: view?.contactWith,
     });
   } else if (state.kind === 'menu' && preview !== 'closed') {
     const badge = text('h1', vi.previewBadge);

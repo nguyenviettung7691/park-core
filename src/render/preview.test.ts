@@ -2617,3 +2617,69 @@ describe('weather conditions in the preview', () => {
     expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
   });
 });
+
+describe('free-drive contact with NPC traffic (#116)', () => {
+  /** A free drive with one kind of actor, run until one is on the road; returns it. */
+  function meet(kind: 'car' | 'pedestrian') {
+    const f = fixture();
+    const config = { ...options(), environmentId: 'two-way' as const,
+      worldElements: { pedestrians: kind === 'pedestrian', cars: kind === 'car', obstacles: false } };
+    const contacts: ((colliderId: string) => void)[] = [];
+    const createRig = rigModule.createVehicleRig;
+    vi.spyOn(rigModule, 'createVehicleRig').mockImplementation((...args) => {
+      const rig = createRig(...args);
+      return { ...rig, onContact: (handler) => {
+        contacts.push(handler as (colliderId: string) => void);
+        return rig.onContact(handler);
+      } };
+    });
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps, { kind: 'sandbox' });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    const actors = config.sceneAssets.vehicle.parent!.getObjectByName('lesson-actors')!;
+    let t = 0;
+    let actor = actors.children.find((node) => node.visible);
+    for (let i = 0; i < 1200 && !actor; i++) {
+      t += 50;
+      f.frame(t);
+      actor = actors.children.find((node) => node.visible);
+    }
+    expect(actor, `no ${kind} appeared`).toBeDefined();
+    expect(f.events.onPaused).not.toHaveBeenCalled();
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    /** Puts the learner's car on the actor and runs one frame. */
+    const collide = () => {
+      body.position.x = actor!.position.x;
+      body.position.z = actor!.position.z;
+      f.frame(t + 1000 / 60);
+    };
+    return { f, p, contacts, collide };
+  }
+
+  it.each([
+    ['car', 'contactStopCar'], ['pedestrian', 'contactStopPedestrian'],
+  ] as const)('stops for good on contact with a %s', (kind, notice) => {
+    const { f, p, collide } = meet(kind);
+    collide();
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact', kind);
+    expect(f.events.onNotice).toHaveBeenLastCalledWith(notice);
+    expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
+    expect(f.frames.size).toBe(0);
+    expect(p.resume()).toBe(false);
+    p.dispose();
+  });
+
+  it('reports only the wall when both are hit in the same step', () => {
+    const { f, p, contacts, collide } = meet('car');
+    const step = f.world.step.bind(f.world);
+    vi.spyOn(f.world, 'step').mockImplementationOnce((...args) => {
+      step(...args);
+      contacts[0]!('some-wall');
+    });
+    collide();
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    expect(f.events.onNotice).toHaveBeenLastCalledWith('contactStop');
+    p.dispose();
+  });
+});

@@ -418,6 +418,8 @@ export const vi = {
   resetMirrors: 'Đặt lại gương',
   physicsStartFailed: 'Không thể ổn định mô hình vật lý. Hãy thử lại.',
   contactStop: 'Xe đã chạm vật cản hoặc mặt đất. Đặt lại xe hoặc quay lại menu.',
+  contactStopCar: 'Xe đã va chạm với xe khác. Đặt lại xe hoặc quay lại menu.',
+  contactStopPedestrian: 'Xe đã va chạm với người đi bộ. Đặt lại xe hoặc quay lại menu.',
   pause: 'Tạm dừng',
   resetPreview: 'Đặt lại xe',
   inputSource: 'Nguồn điều khiển',
