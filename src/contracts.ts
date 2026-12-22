@@ -187,7 +187,11 @@ export type ActorTrigger = 'moving-off' | 'reverse-selected' | 'indicator-left'
   | 'indicator-right' | 'first-stop';
 export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-right';
 export type ActorDetour = { readonly kind: 'turn-back' }
-  | { readonly kind: 'offset'; readonly lateralM: number };
+  | { readonly kind: 'offset'; readonly lateralM: number }
+  /** Wait for as long as it takes: never turn back, step aside or vanish. */
+  | { readonly kind: 'wait' }
+  /** Move to the other lane and back round a stopped learner, only within this stretch of the route. */
+  | { readonly kind: 'pass'; readonly lateralM: number; readonly betweenM: readonly [fromM: number, toM: number] };
 
 /**
  * How an ambient walker yields on one path segment. `roomM`: the furthest the walker may move off

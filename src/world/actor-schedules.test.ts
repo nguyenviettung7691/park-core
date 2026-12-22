@@ -223,6 +223,7 @@ describe('actor schedules', () => {
         }
         continue;
       }
+      if (actor.detour.kind !== 'offset') continue; // 'wait' and 'pass' cars stay on the route here
       // Offset detour: blocked at any distance d, it moves to the left of travel (lateralM),
       // joining the shifted path after a max(2, |lateral| / tan 20 deg) transition (as in actors.ts).
       const [[x0, z0], [x1, z1]] = [actor.path[0], actor.path[actor.path.length - 1]];
