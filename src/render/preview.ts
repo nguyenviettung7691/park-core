@@ -8,7 +8,7 @@ import type {
 import type {
   PhysicsSnapshot, PreviewPauseReason, SceneAssets, SettingsSaveV1,
 } from '../runtime-types';
-import { contactStopKey } from '../contact-stop';
+import { contactStopKey, type ContactWith } from '../contact-stop';
 import { createClock } from '../clock';
 import { createInputController } from '../input/controller';
 import { advanceLesson } from '../lessons/checkpoints';
@@ -44,8 +44,8 @@ import {
   type ActorPose, type ActorWorldState, type LearnerState,
 } from '../world/actors';
 import { scheduleForMode } from '../world/actor-schedules';
-import { mapLayouts } from '../world/maps/index';
-import { filterProps, type WorldElements } from '../world/world-elements';
+import { mapLayouts, showsBaysInLessons } from '../world/maps/index';
+import { filterProps, lessonProps, type WorldElements } from '../world/world-elements';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { createViews, type ViewSystem } from '../views/cameras';
 import { headEyeLocal, ZERO_SEAT, type SeatOffset } from '../views/head-pose';
@@ -110,8 +110,8 @@ export interface PreviewFrameSample {
 }
 export interface PreviewEvents {
   onFrame?(sample: PreviewFrameSample): void;
-  /** `contactWith` is set only when a 'contact' pause hit NPC traffic. */
-  onPaused(reason: PreviewPauseReason, contactWith?: ActorKind): void;
+  /** `contactWith` is set only when a 'contact' pause hit NPC traffic or the map end. */
+  onPaused(reason: PreviewPauseReason, contactWith?: ContactWith): void;
   onFault(kind: 'context-lost' | 'runtime-error', error?: unknown): void;
   onTelemetry(telemetry: VehicleTelemetry): void;
   onSensors(sensors: SensorSnapshot): void;
@@ -275,6 +275,8 @@ export function createPreview(
       ? collidersForScenario(mode.scenario)
       : collidersForEnvironment(prototype.environmentId, prototype.worldElements);
     const colliderCleanup = addColliderBoxes(world, boxes);
+    const boundaryIds: ReadonlySet<string> = new Set(
+      boxes.filter(({ boundary }) => boundary).map(({ id }) => id));
     cleanups.push(colliderCleanup);
     const profile = profiles[prototype.vehicleId];
     const rig = createVehicleRig(world, profile, colliderCleanup.idForBody,
@@ -338,17 +340,18 @@ export function createPreview(
     sceneContent.scene.add(actorsScene.group);
     cleanups.push(() => actorsScene.dispose());
     const propsScene = createPropsScene(mode.kind === 'lesson'
-      ? mapLayouts[prototype.environmentId]?.props ?? []
+      ? lessonProps(mapLayouts[prototype.environmentId]?.props ?? [])
       : filterProps(mapLayouts[prototype.environmentId]?.props ?? [], prototype.worldElements),
       prototype.sceneAssets.environment, prototype.sceneAssets.vehicle);
     sceneContent.scene.add(propsScene.group);
     cleanups.push(() => propsScene.dispose());
     actorsScene.update(previousPoses, currentPoses, 0, simulationTime);
     const genericMarkings = prototype.sceneAssets.environment.getObjectByName('ParkingMarkings');
-    // Garage and roadside lessons lay out their own bays over the generic ones; layout maps
-    // (park lay-bys, alley spots) keep their markings, which the lessons drive into.
+    // Some maps' lessons lay out their own bays over the generic ones; the others (park lay-bys,
+    // alley spots) keep their markings, which the lessons drive into.
     if (genericMarkings) {
-      genericMarkings.visible = mode.kind === 'sandbox' || mapLayouts[prototype.environmentId] !== undefined;
+      genericMarkings.visible =
+        mode.kind === 'sandbox' || showsBaysInLessons(prototype.environmentId);
     }
     let lessonRuntime: LessonRuntime | null = mode.kind === 'lesson'
       ? {
@@ -570,7 +573,7 @@ export function createPreview(
       lessonEvents.onAttemptOutcome(summary);
     }
 
-    function pause(reason: PreviewPauseReason, contactWith?: ActorKind) {
+    function pause(reason: PreviewPauseReason, contactWith?: ContactWith) {
       if (!running || disposed || faulted) return;
       stop();
       // Stale travel would resume with the brake released and reject; leave the stick where it is.
@@ -585,7 +588,7 @@ export function createPreview(
       else events.onPaused(reason);
     }
     /** Ends a free drive on contact: only a reset or the menu continue from here. */
-    function stopOnContact(contactWith?: ActorKind) {
+    function stopOnContact(contactWith?: ContactWith) {
       contactStopped = true;
       pause('contact', contactWith);
       events.onNotice(contactStopKey(contactWith));
@@ -941,7 +944,7 @@ export function createPreview(
         if (pendingContactId === null) pendingContactId = colliderId;
         return;
       }
-      stopOnContact();
+      stopOnContact(colliderId !== null && boundaryIds.has(colliderId) ? 'map-end' : undefined);
     }));
     resize();
     sceneContent.apply({ previous, current, alpha: 0 });

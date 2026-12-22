@@ -30,7 +30,8 @@ import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
 } from '../../../src/world/actors';
 import { npcCarModels, scheduleForMode } from '../../../src/world/actor-schedules';
-import { mapLayouts } from '../../../src/world/maps/index';
+import { mapLayouts, showsBaysInLessons } from '../../../src/world/maps/index';
+import { lessonProps } from '../../../src/world/world-elements';
 import { wheelStops, wheelStopTouchingPose } from '../../../src/test/wheel-stop-pose';
 import {
   addColliderBoxes, collidersForEnvironment, collidersForScenario, createWorld, sandboxSpawn,
@@ -232,10 +233,12 @@ async function setup() {
     content.scene.add(lesson.group);
     lesson.update({ stageId: scenario!.stageId, stepIndex: 0, stepDwellS: 0,
       parkingDwellS: 0, acknowledgedStepIds: [] });
-    // Mirrors the preview: only garage/roadside lessons hide the generic bays for their own.
-    assets.environment.getObjectByName('ParkingMarkings')!.visible = mapLayouts[environment] !== undefined;
+    // Mirrors the preview: some maps' lessons hide the generic bays for their own.
+    assets.environment.getObjectByName('ParkingMarkings')!.visible = showsBaysInLessons(environment);
   }
-  const props = createPropsScene(mapLayouts[environment]?.props ?? [], assets.environment, assets.vehicle);
+  const placements = mapLayouts[environment]?.props ?? [];
+  const props = createPropsScene(scenario ? lessonProps(placements) : placements,
+    assets.environment, assets.vehicle);
   content.scene.add(props.group);
   // Scripted actors: triggers forced at 0, stepped to actorsAtS with the learner held at the spawn.
   let actorsVisible: number | null = null;

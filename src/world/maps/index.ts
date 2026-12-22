@@ -13,3 +13,9 @@ export const mapLayouts: Readonly<Partial<Record<EnvironmentId, MapLayout>>> = {
   park: parkLayout,
   carpark: carparkLayout,
 };
+
+/** Whether lessons on this map keep its ParkingMarkings. */
+export function showsBaysInLessons(id: EnvironmentId): boolean {
+  const layout = mapLayouts[id];
+  return layout !== undefined && !layout.ownLessonBays;
+}

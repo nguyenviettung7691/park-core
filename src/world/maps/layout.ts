@@ -38,4 +38,10 @@ export interface MapLayout {
     readonly id: string; readonly x: number; readonly y: number; readonly z: number;
     readonly yawRad: number;
   }[];
+  /** Unseen map-end walls: they stop the car, but the parking sensors never report them. */
+  readonly boundaries?: readonly {
+    readonly id: string; readonly centerM: Vec3Data; readonly halfExtentsM: Vec3Data;
+  }[];
+  /** The lessons lay out their own bays, so the map's ParkingMarkings are hidden in them. */
+  readonly ownLessonBays?: true;
 }

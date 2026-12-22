@@ -11,7 +11,9 @@ import { mapLayouts } from './maps/index';
 import type { MapLayout } from './maps/layout';
 import { boxQuaternion } from './oriented-box';
 import { propColliders } from './props';
-import { DEFAULT_WORLD_ELEMENTS, filterProps, type WorldElements } from './world-elements';
+import {
+  DEFAULT_WORLD_ELEMENTS, filterProps, lessonProps, type WorldElements,
+} from './world-elements';
 
 export function createWorld(): CANNON.World {
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0), allowSleep: false });
@@ -79,8 +81,16 @@ function assertLevelEdge(box: ColliderBox): void {
   }
 }
 
-/** Layout maps: the flat ground slab (top at y = 0), then the layout solids, then solid props. */
-function layoutColliders(layout: MapLayout, elements: WorldElements): readonly ColliderBox[] {
+export type DriveKind = 'free-drive' | 'lesson';
+
+/**
+ * Layout maps: the flat ground slab (top at y = 0), then the layout solids, the map-end
+ * boundaries and the solid props.
+ */
+function layoutColliders(
+  layout: MapLayout, elements: WorldElements, drive: DriveKind,
+): readonly ColliderBox[] {
+  const props = filterProps(layout.props, elements);
   const [x, , z] = environmentDimensions[layout.id];
   return Object.freeze([
     { id: `${layout.id}-ground`, kind: 'ground', centerM: [0, -0.12, 0],
@@ -92,7 +102,9 @@ function layoutColliders(layout: MapLayout, elements: WorldElements): readonly C
       assertLevelEdge(box);
       return box;
     }),
-    ...propColliders(filterProps(layout.props, elements)),
+    ...(layout.boundaries ?? []).map(({ id, centerM, halfExtentsM }): ColliderBox =>
+      ({ id, kind: 'obstacle', centerM, halfExtentsM, yawRad: 0, boundary: true })),
+    ...propColliders(drive === 'lesson' ? lessonProps(props) : props),
   ] satisfies ColliderBox[]);
 }
 
@@ -101,6 +113,7 @@ const layoutColliderCache = new Map<string, readonly ColliderBox[]>();
 export function collidersForEnvironment(
   id: EnvironmentId,
   elements: WorldElements = DEFAULT_WORLD_ELEMENTS,
+  drive: DriveKind = 'free-drive',
 ): readonly ColliderBox[] {
   const layout = mapLayouts[id];
   if (!layout) {
@@ -108,17 +121,20 @@ export function collidersForEnvironment(
     if (!boxes) throw new Error(`No colliders for environment: ${id}`);
     return boxes;
   }
-  const key = `${id}:${elements.obstacles}`;
+  const key = `${id}:${elements.obstacles}:${drive}`;
   let boxes = layoutColliderCache.get(key);
   if (!boxes) {
-    boxes = layoutColliders(layout, elements);
+    boxes = layoutColliders(layout, elements, drive);
     layoutColliderCache.set(key, boxes);
   }
   return boxes;
 }
 
 export function collidersForScenario(scenario: ScenarioDefinition): readonly ColliderBox[] {
-  const boxes = [...collidersForEnvironment(scenario.environmentId), ...scenario.obstacles];
+  const boxes = [
+    ...collidersForEnvironment(scenario.environmentId, DEFAULT_WORLD_ELEMENTS, 'lesson'),
+    ...scenario.obstacles,
+  ];
   const ids = new Set<string>();
   for (const box of boxes) {
     if (ids.has(box.id)) throw new Error(`Duplicate collider ID: ${box.id}`);
@@ -148,6 +164,8 @@ export interface ColliderCleanup {
   readonly edges: readonly ColliderEdge[];
   /** Bodies of `ground` boxes (floors, slabs, ramps), which the proximity sensors never report. */
   readonly groundBodies: ReadonlySet<CANNON.Body>;
+  /** Bodies of the map-end boundaries, which the proximity sensors never report either. */
+  readonly boundaryBodies: ReadonlySet<CANNON.Body>;
 }
 
 export function addColliderBoxes(
@@ -178,5 +196,6 @@ export function addColliderBoxes(
       box.kind === 'curb' || box.kind === 'wheel-stop'
         ? [Object.freeze({ box, body: bodies[i] })] : [])),
     groundBodies: new Set(boxes.flatMap((box, i) => box.kind === 'ground' ? [bodies[i]] : [])),
+    boundaryBodies: new Set(boxes.flatMap((box, i) => box.boundary ? [bodies[i]] : [])),
   });
 }

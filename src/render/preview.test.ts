@@ -8,6 +8,7 @@ import {
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
+import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
@@ -808,6 +809,57 @@ describe('preview lifecycle', () => {
     const p = startPreview(f.canvas, f.container, f.events, config, f.deps, { kind: 'lesson', scenario });
     expect(config.sceneAssets.environment.getObjectByName('ParkingMarkings')!.visible).toBe(true);
     p.dispose();
+  });
+
+  /** Stands a hand-built layout in for the garage while `run` builds and drives a preview. */
+  function withGarageLayout(layout: Partial<MapLayout>, run: () => void) {
+    const layouts = mapLayouts as Partial<Record<'garage', MapLayout>>;
+    layouts.garage = {
+      id: 'garage', solids: [], props: [], spawn: { x: 0, z: 4, yawRad: 0 }, route: [],
+      parkingSpots: [], ...layout,
+    };
+    try { run(); } finally { delete layouts.garage; }
+  }
+
+  it('hides own-bay maps\' markings and free-drive-only props in a lesson', () => {
+    // Built outside the stand-in: options() would cache its free-drive colliders for the next test.
+    const config = options();
+    withGarageLayout({
+      ownLessonBays: true,
+      // No template in the stand-in environment: drawing this motorbike would fail to start.
+      props: [{ id: 'garage-prop-m1', kind: 'motorbike', x: 6, z: 6, yawRad: 0, freeDriveOnly: true }],
+    }, () => {
+      const f = fixture();
+      const p = startPreview(f.canvas, f.container, f.events, config, f.deps,
+        { kind: 'lesson', scenario: scenarios[1]! });
+      expect(config.sceneAssets.environment.getObjectByName('ParkingMarkings')!.visible).toBe(false);
+      p.dispose();
+    });
+  });
+
+  // The boundary ends the street on the left half, an ordinary wall on the right half.
+  it.each([
+    [-7, ['contact', 'map-end'], 'contactStopMapEnd'],
+    [7, ['contact'], 'contactStop'],
+  ] as const)('names what a free drive hit at x = %i', (x, paused, notice) => {
+    withGarageLayout({
+      solids: [{ id: 'garage-wall', kind: 'obstacle', art: 'wall', centerM: [7.5, 2.8, -14.8],
+        halfExtentsM: [7.5, 2.8, 0.2], yawRad: 0 }],
+      boundaries: [{ id: 'garage-map-end', centerM: [-7.5, 2.8, -14.8],
+        halfExtentsM: [7.5, 2.8, 0.2] }],
+    }, () => {
+      const f = fixture();
+      const p = createPreview(f.canvas, f.container, f.events, f.deps);
+      const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+      body.position.x = x;
+      body.position.z = -12.415;
+      body.velocity.z = -15 / 3.6;
+      f.frame(100);
+      expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith(...paused);
+      expect(f.events.onNotice).toHaveBeenCalledWith(notice);
+      expect(p.resume()).toBe(false);
+      p.dispose();
+    });
   });
 
   it('fails a lesson on mapped chassis contact before advancing its checkpoint', () => {
