@@ -24,7 +24,8 @@ const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 
 const actorsAtS: Record<string, number> = { garage: 22, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
 /**
  * Times (s, ascending) of the most main-pass calls at a review pose, found by sweeping the actors
- * in a storm at night, when every car also has its headlights, wipers and raindrops. Sweep again
+ * in a storm at night, when every car also has its headlights, wipers and raindrops. The chase
+ * camera turns with the last of `looks`, so it looks back at the traffic behind. Sweep again
  * (`stepActors`) after changing the map's art, props or traffic.
  */
 const busiestAtS: Record<string, Record<string, readonly number[]>> = {
@@ -32,6 +33,7 @@ const busiestAtS: Record<string, Record<string, readonly number[]>> = {
     spawn: [70.5, 77.5, 142],
     zebra: [125.5, 127, 138],
     'exit-corner': [20, 50.5, 136.5],
+    'north-end': [34, 87, 150],
     'south-end': [35.5, 39.5, 66],
     'lesson-area': [72, 72.5, 225.5],
     'exit-street': [17.5, 146, 154],

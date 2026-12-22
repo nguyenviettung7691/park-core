@@ -20,7 +20,7 @@ export const oneWayStreet = {
   passZ: [34, -20],
 } as const;
 
-const { kerbX, bayX, rightLaneX, playZ, lessonZ, exitStreetZ, returnStreetZ, backLaneX } = oneWayStreet;
+const { kerbX, bayX, laneLineX, rightLaneX, playZ, lessonZ, exitStreetZ, returnStreetZ, backLaneX } = oneWayStreet;
 
 /** Kerbs and houses stop half a metre short of the ground's edge. */
 const END_Z = 59.5;
@@ -224,13 +224,17 @@ export const oneWayLayout: MapLayout = {
     centerM: [BAY_CENTER_X, 0, z], halfWidthM: (bayX[1] - bayX[0]) / 2, halfLengthM: BAY_LENGTH_M / 2,
     headingRad: 0,
   })),
-  /** Down the whole street from its south end, at the spawn, then round the loop. */
+  /**
+   * Down the whole street from its south end, at the spawn, then round the loop. At `north-end` a
+   * car stands across both lanes with the traffic queued behind it, where most is drawn at once.
+   */
   reviewPoses: [
     { id: 'south-end', x: rightLaneX, y: 0, z: 46, yawRad: 0 },
     { id: 'spawn', x: spawn.x, y: 0, z: spawn.z, yawRad: 0 },
     { id: 'lesson-area', x: rightLaneX, y: 0, z: 6, yawRad: 0 },
     { id: 'zebra', x: rightLaneX, y: 0, z: -18, yawRad: 0 },
     { id: 'exit-corner', x: rightLaneX, y: 0, z: -30, yawRad: 0 },
+    { id: 'north-end', x: laneLineX, y: 0, z: -47, yawRad: 0 },
     { id: 'exit-street', x: 10, y: 0, z: middle(exitStreetZ), yawRad: -Math.PI / 2 },
     { id: 'back-street', x: middle(backLaneX), y: 0, z: -28, yawRad: Math.PI },
     { id: 'return-street', x: 20, y: 0, z: middle(returnStreetZ), yawRad: Math.PI / 2 },
