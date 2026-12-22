@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
-import { Box3, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import { Box3, BufferGeometry, Color, Float32BufferAttribute, Group, type InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
@@ -122,7 +122,6 @@ function shiftTo(f: { key(code: string, type?: string): void }, gear: keyof type
 }
 
 function fixture() {
-  // jsdom has no 2D canvas; the windscreen overlay copes with a null context.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   const canvas = document.createElement('canvas');
@@ -2593,28 +2592,37 @@ describe('weather conditions in the preview', () => {
     p.dispose();
   });
 
-  it('hides the windscreen overlay while paused', () => {
+  it('puts the rain on the windscreen of the car, for the driver view only, and cleans up', () => {
     const f = fixture();
-    const p = start(f, 'roadside', 'storm');
-    f.frame(20);
-    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
-    expect(overlay.hidden).toBe(false);
-    p.pause();
-    expect(overlay.hidden).toBe(true);
-    p.dispose();
-  });
-
-  it('shows the windscreen overlay only in driver view and removes it on dispose', () => {
-    const f = fixture();
-    const p = start(f, 'roadside', 'storm');
-    f.frame(20);
-    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
-    expect(overlay.hidden).toBe(false);
-    p.updateSettings({ ...settings, cameraMode: 'chase' });
-    f.frame(40);
-    expect(overlay.hidden).toBe(true);
-    p.dispose();
+    const config = { ...options(), environmentId: 'roadside' as const,
+      conditions: { timeOfDay: 'noon', weather: 'storm' } as const };
+    const { vehicle } = config.sceneAssets;
+    // One forward pane, as the shipped models have (bottom edge first, leaning back).
+    const glazing = new BufferGeometry();
+    glazing.setAttribute('position', new Float32BufferAttribute([
+      -0.7, 0.3, -1.6, 0.7, 0.3, -1.6, 0.6, 0.8, -1.2, -0.6, 0.8, -1.2], 3));
+    const panes = new Mesh(glazing, new MeshBasicMaterial());
+    panes.name = 'StaticWindowFaces';
+    vehicle.add(panes);
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    const glass = vehicle.getObjectByName('windscreen')!;
+    const drops = glass.getObjectByName('windscreen-drops') as InstancedMesh;
+    for (let t = 1; t <= 60; t++) f.frame(t * 50);
+    expect(drops.count).toBeGreaterThan(0);
     expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
+    const seen = new Map<string, boolean>();
+    f.renderer.render.mockImplementation((_scene, camera) => { seen.set(camera.name, glass.visible); });
+    f.frame(3100);
+    expect(seen.get('driver-camera')).toBe(true);
+    expect(seen.get('mirror-rear-camera')).toBe(false);
+    p.updateSettings({ ...settings, cameraMode: 'chase' });
+    f.frame(3200);
+    expect(seen.get('chase-camera')).toBe(false);
+    p.dispose();
+    expect(vehicle.getObjectByName('windscreen')).toBeUndefined();
   });
 });
 

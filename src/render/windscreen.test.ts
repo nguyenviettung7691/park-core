@@ -1,7 +1,6 @@
-// @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import {
-  createWindscreenOverlay, emptyDrops, stepDrops, WIPER_CYCLE_S, wiperAngleRad, type DropsState,
+  clipBlade, emptyDrops, stepDrops, WIPER_BLADES, WIPER_CYCLE_S, wiperAngleRad, type DropsState,
 } from './windscreen';
 
 const random = () => 0.5;
@@ -65,96 +64,20 @@ it('adds no drops without rain', () => {
   expect(run(5, 0, false).drops).toHaveLength(0);
 });
 
-it('mounts a non-interactive hidden canvas and removes it on dispose', () => {
-  const parent = document.createElement('div');
-  const overlay = createWindscreenOverlay(parent);
-  const canvas = parent.querySelector('canvas')!;
-  expect(canvas.style.pointerEvents).toBe('none');
-  expect(canvas.getAttribute('aria-hidden')).toBe('true');
-  overlay.draw(run(2, 1, false), false);
-  expect(canvas.hidden).toBe(true);
-  overlay.draw(run(2, 1, false), true);
-  expect(canvas.hidden).toBe(false);
-  overlay.dispose();
-  expect(parent.querySelector('canvas')).toBeNull();
-});
-
-afterEach(() => vi.restoreAllMocks());
-
-function fakeContext() {
-  const context = {
-    clearRect: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(),
-    setTransform: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), fillStyle: '', strokeStyle: '',
-    lineWidth: 1, lineCap: 'butt',
-  };
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
-    .mockReturnValue(context as unknown as CanvasRenderingContext2D);
-  return context;
-}
-
-it('skips repainting a glass that was and still is dry', () => {
-  const context = fakeContext();
-  const overlay = createWindscreenOverlay(document.createElement('div'));
-  overlay.draw(emptyDrops(), true);
-  overlay.draw(emptyDrops(), true);
-  expect(context.clearRect).not.toHaveBeenCalled();
-  overlay.draw(run(1, 1, false), true);
-  expect(context.clearRect).toHaveBeenCalledTimes(1);
-  expect(context.arc).toHaveBeenCalledTimes(12);
-  // Wiped dry: one clear, then nothing more while it stays dry.
-  overlay.draw(emptyDrops(), true);
-  overlay.draw(emptyDrops(), true);
-  expect(context.clearRect).toHaveBeenCalledTimes(2);
-});
-
-it('sizes the backing store on resize with the device pixel ratio, not per frame', () => {
-  const context = fakeContext();
-  const parent = document.createElement('div');
-  const overlay = createWindscreenOverlay(parent);
-  const canvas = parent.querySelector('canvas')!;
-  const clientWidth = vi.spyOn(canvas, 'clientWidth', 'get');
-  overlay.resize(400, 200, 2);
-  expect([canvas.width, canvas.height]).toEqual([800, 400]);
-  expect(context.setTransform).toHaveBeenLastCalledWith(2, 0, 0, 2, 0, 0);
-  overlay.draw(run(1, 1, false), true);
-  expect(clientWidth).not.toHaveBeenCalled();
-  // Drops are placed in CSS pixels: x = 0.5 of a 400 px wide glass.
-  expect(context.arc.mock.calls[0]?.[0]).toBe(200);
-  expect(context.clearRect).toHaveBeenLastCalledWith(0, 0, 400, 200);
-});
-
-it('hides the overlay on request', () => {
-  fakeContext();
-  const parent = document.createElement('div');
-  const overlay = createWindscreenOverlay(parent);
-  const canvas = parent.querySelector('canvas')!;
-  overlay.draw(run(1, 1, false), true);
-  expect(canvas.hidden).toBe(false);
-  overlay.hide();
-  expect(canvas.hidden).toBe(true);
-});
-
-it('draws two blade strokes while the wipers are mid-cycle', () => {
-  const context = fakeContext();
-  const overlay = createWindscreenOverlay(document.createElement('div'));
-  overlay.draw(run(0.25, 0, true), true);
-  expect(context.lineTo).toHaveBeenCalledTimes(2);
-  expect(context.stroke.mock.calls.length).toBeGreaterThanOrEqual(2);
-});
-
-it('draws no blades while parked', () => {
-  const context = fakeContext();
-  const overlay = createWindscreenOverlay(document.createElement('div'));
-  overlay.draw(run(2, 1, false), true);
-  expect(context.lineTo).not.toHaveBeenCalled();
-});
-
-it('clears once when the blades park on a dry glass, then stops repainting', () => {
-  const context = fakeContext();
-  const overlay = createWindscreenOverlay(document.createElement('div'));
-  overlay.draw(run(0.25, 0, true), true);
-  const parked = run(2, 0, false);
-  overlay.draw(parked, true);
-  overlay.draw(parked, true);
-  expect(context.clearRect).toHaveBeenCalledTimes(2);
+it('clips a blade to the glass and drops a blade that is off it', () => {
+  for (const blade of WIPER_BLADES) {
+    expect(clipBlade(blade, 0)).toBeNull(); // parked below the glass
+    for (const phase of [0.2, 0.5 * 0.7, 0.4]) {
+      const clipped = clipBlade(blade, wiperAngleRad(phase))!;
+      expect(clipped).not.toBeNull();
+      for (const value of clipped.flat()) {
+        expect(value).toBeGreaterThanOrEqual(-1e-9);
+        expect(value).toBeLessThanOrEqual(1 + 1e-9);
+      }
+    }
+  }
+  // Straight up from its pivot, the left blade crosses the whole glass.
+  const [from, to] = clipBlade(WIPER_BLADES[0]!, Math.PI / 2)!;
+  expect(from[0]).toBeCloseTo(0.28); expect(from[1]).toBeCloseTo(1);
+  expect(to[0]).toBeCloseTo(0.28); expect(to[1]).toBeCloseTo(0);
 });

@@ -64,7 +64,9 @@ import { gripMultiplier, rainStrength, type Conditions } from '../world/weather/
 import { isCovered } from '../world/weather/covered';
 import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
-import { createWindscreenOverlay, emptyDrops, stepDrops } from './windscreen';
+import { emptyDrops, stepDrops } from './windscreen';
+import { createWindscreenScene } from './windscreen-scene';
+import { readGlassPanes, windscreenPane } from './cabin-glass';
 import { fitDrawingBuffer } from './fit';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
@@ -379,7 +381,8 @@ export function createPreview(
       profile,
     });
     cleanups.push(() => weather.dispose());
-    const windscreen = createWindscreenOverlay(container, canvas);
+    const { vehicle } = prototype.sceneAssets;
+    const windscreen = createWindscreenScene(vehicle, windscreenPane(readGlassPanes(vehicle)));
     cleanups.push(() => windscreen.dispose());
     let drops = emptyDrops();
     // Weather only reaches a car that is not under cover; checked at the body each physics step.
@@ -403,7 +406,12 @@ export function createPreview(
         mirrorQuality: prototype.settings.mirrorQuality,
         overheadQuality: prototype.settings.overheadQuality,
       },
-      { beforeView: (camera) => weather.beforeView(camera) },
+      {
+        beforeView: (camera) => {
+          weather.beforeView(camera);
+          windscreen.beforeView(camera);
+        },
+      },
     );
     cleanups.push(() => views.dispose());
     // Compile every visible-light-count shader variant now, before the first frame, so NPC beams
@@ -565,7 +573,6 @@ export function createPreview(
       rig.cancelTravel();
       input.clear();
       syncMirror(0);
-      windscreen.hide();
       flushDrivingFeedback();
       audio?.suspend();
       rumble.stop();
@@ -593,7 +600,6 @@ export function createPreview(
     function resize() {
       const rect = container.getBoundingClientRect();
       container.style.setProperty('--overhead-inset-size', `${getOverheadInset(rect.width, rect.height).size}px`);
-      windscreen.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       const requestedPixelRatio = window.devicePixelRatio * currentSettings.resolutionScale;
       const size = fitDrawingBuffer(rect.width, rect.height, requestedPixelRatio);
       if (!size) {
@@ -837,7 +843,7 @@ export function createPreview(
           drops = stepDrops(drops, renderDtS,
             carCovered ? 0 : rainStrength(prototype.conditions.weather),
             current.telemetry.wipers, Math.random);
-          windscreen.draw(drops, currentSettings.cameraMode === 'driver');
+          windscreen.update(drops);
           views.render({ previous, current, alpha }, time);
           renderedFrames += 1;
           lastRenderTime = time;
