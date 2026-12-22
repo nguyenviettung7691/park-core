@@ -97,7 +97,48 @@ export function mountScreen(
     }
   }
 
-  function inputControls(parent: HTMLElement = screen) {
+  /** Profile match status, the default profiles and the device search. */
+  function profileChoices(parent: HTMLElement, input: InputSetup) {
+    const matchStatus = text('p',
+      input.matchedProfileId ? vi.profileMatchSuggested : vi.profileMatchNone, parent);
+    matchStatus.className = input.matchedProfileId
+      ? 'popup-callout popup-callout--accent' : 'popup-callout popup-callout--info';
+    matchStatus.dataset.profileMatchStatus = '';
+    matchStatus.id = 'profile-match-status';
+    const choices = document.createElement('div');
+    choices.className = 'controller-profile-list';
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', vi.controllerProfiles);
+    for (const profile of input.profiles) {
+      const choice = button(profile.name, () => onAction({
+        type: 'open-profile-verification', profileId: profile.id,
+      }), choices);
+      choice.dataset.controllerProfile = profile.id;
+      choice.setAttribute('aria-label', profile.name);
+      choice.setAttribute('aria-describedby', matchStatus.id);
+      if (profile.id === input.matchedProfileId) {
+        choice.dataset.suggested = 'true';
+        const tag = document.createElement('span');
+        tag.className = 'profile-tag';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.textContent = vi.profileSuggestedTag;
+        choice.append(tag);
+      }
+      choice.disabled = input.index === null;
+    }
+    parent.append(choices);
+    const discover = button(vi.discoverDevices, () => onAction({
+      type: 'select-input', source: 'gamepad', gamepadIndex: input.index,
+    }), parent);
+    discover.id = 'discover-devices';
+    discover.className = 'quiet-action';
+  }
+
+  /**
+   * Input source and device setup. `compact` (the pause menu) keeps only what gets a controller
+   * going again; matching, default profiles and help stay in Settings and the main menu (#116).
+   */
+  function inputControls(parent: HTMLElement = screen, compact = false) {
     if (!input) return;
     function select(
       name: string, labelText: string, options: readonly (readonly [string, string])[],
@@ -123,48 +164,16 @@ export function mountScreen(
         onAction({ type: 'select-input', source, gamepadIndex: input.index });
       });
     if (input.source === 'gamepad') {
-      text('p', vi.deviceHelp, parent).className = 'helper-note';
+      if (!compact) text('p', vi.deviceHelp, parent).className = 'helper-note';
       select('input-device', vi.device,
         [['', vi.controllerDisconnected], ...input.devices.map((device) =>
           [String(device.index), device.id] as const)], input.index === null ? '' : String(input.index),
         (value) => onAction({
           type: 'select-input', source: 'gamepad', gamepadIndex: value === '' ? null : Number(value),
         }));
-      const matchStatus = text('p',
-        input.matchedProfileId ? vi.profileMatchSuggested : vi.profileMatchNone, parent);
-      matchStatus.className = input.matchedProfileId
-        ? 'popup-callout popup-callout--accent' : 'popup-callout popup-callout--info';
-      matchStatus.dataset.profileMatchStatus = '';
-      matchStatus.id = 'profile-match-status';
-      const choices = document.createElement('div');
-      choices.className = 'controller-profile-list';
-      choices.setAttribute('role', 'group');
-      choices.setAttribute('aria-label', vi.controllerProfiles);
-      for (const profile of input.profiles) {
-        const choice = button(profile.name, () => onAction({
-          type: 'open-profile-verification', profileId: profile.id,
-        }), choices);
-        choice.dataset.controllerProfile = profile.id;
-        choice.setAttribute('aria-label', profile.name);
-        choice.setAttribute('aria-describedby', matchStatus.id);
-        if (profile.id === input.matchedProfileId) {
-          choice.dataset.suggested = 'true';
-          const tag = document.createElement('span');
-          tag.className = 'profile-tag';
-          tag.setAttribute('aria-hidden', 'true');
-          tag.textContent = vi.profileSuggestedTag;
-          choice.append(tag);
-        }
-        choice.disabled = input.index === null;
-      }
-      parent.append(choices);
-      const discover = button(vi.discoverDevices, () => onAction({
-        type: 'select-input', source: 'gamepad', gamepadIndex: input.index,
-      }), parent);
-      discover.id = 'discover-devices';
-      discover.className = 'quiet-action';
+      if (!compact) profileChoices(parent, input);
       if (input.savedCalibrationAvailable) {
-        text('p', vi.savedCalibrationHelp, parent).className = 'helper-note';
+        if (!compact) text('p', vi.savedCalibrationHelp, parent).className = 'helper-note';
         const verify = button(vi.verifySavedCalibration, () =>
           onAction({ type: 'verify-saved-calibration' }), parent);
         verify.id = 'verify-saved-calibration';
@@ -173,7 +182,7 @@ export function mountScreen(
       if (!input.ready) {
         text('p', vi.controllerNeedsSetup, parent).className = 'popup-callout popup-callout--info';
       }
-      if (input.lookButtonsMissing) {
+      if (input.lookButtonsMissing && !compact) {
         const lookNotice = text('p', vi.lookButtonsNotice, parent);
         lookNotice.id = 'look-buttons-notice';
         lookNotice.className = 'popup-callout popup-callout--warn';
@@ -197,7 +206,7 @@ export function mountScreen(
       onAction,
       signal: listeners.signal,
       settings: getSettings(),
-      inputControls,
+      inputControls: (parent) => inputControls(parent, true),
       controlsHelp: (parent) => parent.append(
         renderControlsFor(input?.source ?? context.settings.inputSource, input?.guideKind),
       ),

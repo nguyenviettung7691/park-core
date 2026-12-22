@@ -6,6 +6,7 @@ import { summaryRows } from './attempt-summary';
 import { mountScreen, type InputSetup } from './screens';
 import { PAUSE_TITLE_ID, renderPausePanel, type PauseDeps } from './session-popups';
 import type { ScreenContext, ShellView } from '../runtime-types';
+import { controllerProfiles } from '../input/profiles';
 import { vi as messages } from '../messages';
 import { scenarios } from '../lessons/scenarios';
 
@@ -312,5 +313,33 @@ describe('recap popups', () => {
     const shown = [...screen.querySelectorAll('details dt')].map((term, index) =>
       [term.textContent, screen.querySelectorAll('details dd')[index]?.textContent]);
     expect(shown).toEqual(rows);
+  });
+});
+
+describe('device panel in the pause menu (#116)', () => {
+  const pad = {
+    source: 'gamepad' as const, index: 0, devices: [{ index: 0, id: 'Unknown pad' }],
+    lookButtonsMissing: true, profiles: controllerProfiles, matchedProfileId: null,
+  };
+
+  it('offers only what gets a controller going again', () => {
+    const { screen, action } = mountLessonPause({ ...pad, ready: false, savedCalibrationAvailable: true });
+    for (const id of ['input-source', 'input-device', 'calibrate-device', 'verify-saved-calibration']) {
+      expect(screen.querySelector(`#${id}`), id).not.toBeNull();
+    }
+    expect(screen.textContent).toContain(messages.controllerNeedsSetup);
+    for (const gone of ['.helper-note', '#profile-match-status', '[data-controller-profile]',
+      '#discover-devices', '#look-buttons-notice']) {
+      expect(screen.querySelector(gone), gone).toBeNull();
+    }
+    screen.querySelector<HTMLButtonElement>('#verify-saved-calibration')!.click();
+    expect(action).toHaveBeenCalledWith({ type: 'verify-saved-calibration' });
+  });
+
+  it('shows no notice and no saved-calibration button once the controller is ready', () => {
+    const { screen } = mountLessonPause({ ...pad, ready: true, savedCalibrationAvailable: false });
+    expect(screen.textContent).not.toContain(messages.controllerNeedsSetup);
+    expect(screen.querySelector('#verify-saved-calibration')).toBeNull();
+    expect(screen.querySelector('#calibrate-device')).not.toBeNull();
   });
 });
