@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
-import { Box3, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import {
+  Box3, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3,
+  Vector4,
+} from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
@@ -122,7 +125,7 @@ function shiftTo(f: { key(code: string, type?: string): void }, gear: keyof type
 }
 
 function fixture() {
-  // jsdom has no 2D canvas; the windscreen overlay copes with a null context.
+  // jsdom has no canvas contexts.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   const canvas = document.createElement('canvas');
@@ -2592,28 +2595,98 @@ describe('weather conditions in the preview', () => {
     expect(first?.parkingBrake).toBe(true);
     p.dispose();
   });
+});
 
-  it('hides the windscreen overlay while paused', () => {
+describe('rain on the cars in the preview', () => {
+  /** A drive whose car has the parts rain needs: a body to land on and a wiper arm. */
+  function drive(f: ReturnType<typeof fixture>, environmentId: 'roadside' | 'garage' = 'roadside',
+    weather: 'storm' | 'clear' = 'storm') {
+    const opts = { ...options(), environmentId, conditions: { timeOfDay: 'noon', weather } as const };
+    const { vehicle } = opts.sceneAssets;
+    const exterior = vehicle.getObjectByName('Exterior')!;
+    const body = new Mesh(new BoxGeometry(1.8, 0.6, 4), new MeshBasicMaterial());
+    body.name = 'Body';
+    const arm = new Group();
+    arm.name = 'WiperArmLeft';
+    body.add(arm);
+    exterior.add(body);
+    const p = startPreview(f.canvas, f.container, f.events, opts, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    const beads = (name: string) => exterior.getObjectByName(name) as InstancedMesh | undefined;
+    const armRad = () => 2 * Math.asin(Math.min(1, Math.abs(arm.quaternion.z)));
+    let time = 0;
+    const seconds = (s: number) => { for (let i = 0; i < Math.round(s * 50); i++) f.frame(time += 20); };
+    return { p, exterior, beads, armRad, seconds };
+  }
+
+  it('puts growing drops on the car instead of a screen overlay', () => {
     const f = fixture();
-    const p = start(f, 'roadside', 'storm');
-    f.frame(20);
-    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
-    expect(overlay.hidden).toBe(false);
-    p.pause();
-    expect(overlay.hidden).toBe(true);
+    const { p, beads, seconds } = drive(f);
+    expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
+    seconds(1);
+    const early = beads('rain-windshield')!.count, earlyBody = beads('rain-body')!.count;
+    seconds(2);
+    expect(early).toBeGreaterThan(5);
+    expect(beads('rain-windshield')!.count).toBeGreaterThan(early);
+    expect(beads('rain-body')!.count).toBeGreaterThan(earlyBody);
     p.dispose();
   });
 
-  it('shows the windscreen overlay only in driver view and removes it on dispose', () => {
+  it.each(['driver', 'chase'] as const)('sweeps the wiper arms in %s view', (cameraMode) => {
     const f = fixture();
-    const p = start(f, 'roadside', 'storm');
-    f.frame(20);
-    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
-    expect(overlay.hidden).toBe(false);
-    p.updateSettings({ ...settings, cameraMode: 'chase' });
-    f.frame(40);
-    expect(overlay.hidden).toBe(true);
+    const { p, armRad, seconds } = drive(f);
+    p.updateSettings({ ...settings, cameraMode });
+    seconds(0.1);
+    expect(armRad()).toBeCloseTo(0, 6);
+    p.enqueue({ type: 'toggle-wipers' });
+    seconds(0.5);
+    expect(armRad()).toBeGreaterThan(0.5);
     p.dispose();
-    expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
+  });
+
+  it('sweeps dry glass in the garage without any beads', () => {
+    const f = fixture();
+    const { p, armRad, beads, seconds } = drive(f, 'garage');
+    p.enqueue({ type: 'toggle-wipers' });
+    seconds(0.5);
+    expect(armRad()).toBeGreaterThan(0.5);
+    expect(beads('rain-windshield')).toBeUndefined();
+    p.dispose();
+  });
+
+  it('holds the rain while paused', () => {
+    const f = fixture();
+    const { p, beads, seconds } = drive(f);
+    seconds(2);
+    const before = beads('rain-windshield')!.count;
+    p.pause();
+    f.setTime(60_000);
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.frame(60_020);
+    expect(beads('rain-windshield')!.count - before).toBeLessThanOrEqual(2);
+    p.dispose();
+  });
+
+  it('has its beads in the scene before shaders are compiled', () => {
+    const f = fixture();
+    let meshes = 0;
+    f.renderer.compile.mockImplementation((scene: Group) => {
+      if (!meshes) scene.traverse((node) => { if (node instanceof InstancedMesh && node.name.startsWith('rain-')) meshes++; });
+    });
+    const { p } = drive(f);
+    expect(meshes).toBeGreaterThanOrEqual(2);
+    p.dispose();
+  });
+
+  it('leaves no beads on the car after the drive', () => {
+    const f = fixture();
+    const { p, beads, seconds } = drive(f);
+    seconds(0.5);
+    p.dispose();
+    expect(beads('rain-windshield')).toBeUndefined();
+    expect(beads('rain-body')).toBeUndefined();
   });
 });

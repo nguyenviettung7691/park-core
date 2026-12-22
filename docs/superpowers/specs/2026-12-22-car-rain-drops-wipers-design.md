@@ -111,7 +111,7 @@ purpose, as we read it, is immersion: rain that belongs to the cars from every c
 - Beads are instanced: at most two draw calls per car, windshield plus the rest, and one where the
   car is static. They are children of the car, so they follow pose and scale.
 - Beads show in the main view and mirrors but not the overhead view, where they are too small to
-  see. Beads on other cars are not drawn beyond about 25 m (call).
+  see. Beads and wiper arms on other cars are not drawn beyond 15 m, where they are under a pixel wide (measured).
 - In dry weather, or on a wholly covered map, no beads are created.
 - Bead shaders are compiled at load with the existing light variants.
 - The 2D overlay, its canvas and its calls in `preview.ts` are removed. While paused, the last 3D

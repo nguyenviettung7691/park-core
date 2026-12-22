@@ -44,8 +44,8 @@ export function beadLimits(preset: GraphicsPreset): BeadLimits {
   return BEAD_LIMITS[preset];
 }
 
-/** Beads on other cars are too small to see beyond this. */
-const DRAW_DISTANCE_M = 25;
+/** Beads and wiper arms on other cars are under a pixel wide beyond this. */
+const DRAW_DISTANCE_M = 15;
 /** NPC roots sit on the ground; cover is judged at body height. */
 const BODY_HEIGHT_M = 0.8;
 const LAYOUT_SEED = 118;
@@ -107,10 +107,9 @@ export function createRainScene(options: RainSceneOptions): RainScene {
         const wet = rainy && outdoors(root, BODY_HEIGHT_M);
         rain.step(dtS, wet ? strength : 0, wet);
       }
-      if (!rainy) return;
       camera.getWorldPosition(eye);
       for (const { root, rain } of others) {
-        rain.setBeadsVisible(root.getWorldPosition(at).distanceTo(eye) <= DRAW_DISTANCE_M);
+        rain.setDetailVisible(root.getWorldPosition(at).distanceTo(eye) <= DRAW_DISTANCE_M);
       }
     },
     get learner() { return learner.state; },

@@ -1,5 +1,23 @@
 import { Box3, BufferGeometry, Group, Material, Mesh, Vector3, type Object3D } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ColliderBox } from '../runtime-types';
+
+/** A parked car's wipers never move: they join the body mesh, so they cost no draw calls. */
+function bakeWiperArms(shape: Object3D) {
+  const body = shape.getObjectByName('Body');
+  if (!(body instanceof Mesh)) return;
+  const arms = ['WiperArmLeft', 'WiperArmRight'].map((name) => shape.getObjectByName(name))
+    .filter((arm) => arm instanceof Mesh);
+  if (arms.length === 0) return;
+  const own: BufferGeometry = body.geometry;
+  const merged = mergeGeometries([own, ...arms.map((arm) => {
+    arm.updateMatrix();
+    return (arm.geometry as BufferGeometry).applyMatrix4(arm.matrix);
+  })]) as BufferGeometry | null;
+  if (!merged) throw new Error('Wiper arms do not match the body mesh');
+  for (const arm of arms) arm.removeFromParent();
+  body.geometry = merged;
+}
 
 export function createParkedVehicle(template: Object3D, collider: ColliderBox): Group {
   const car = new Group();
@@ -30,6 +48,7 @@ export function createParkedVehicle(template: Object3D, collider: ColliderBox): 
     });
     shape.add(clone);
   }
+  bakeWiperArms(shape);
   const glazing = shape.getObjectByName('ParkedGlazing');
   if (glazing) glazing.visible = true;
   const exteriorGlazing = shape.getObjectByName('ExteriorGlazing');

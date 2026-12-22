@@ -58,11 +58,11 @@ import { createActorsScene } from './actors-scene';
 import { prewarmLightVariants } from './light-variants';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { createWeatherScene, rainCountFor } from './weather-scene';
-import { gripMultiplier, rainStrength, type Conditions } from '../world/weather/conditions';
+import { gripMultiplier, type Conditions } from '../world/weather/conditions';
 import { isCovered } from '../world/weather/covered';
 import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
-import { createWindscreenOverlay, emptyDrops, stepDrops } from './windscreen';
+import { createRainScene } from './rain-scene';
 import { fitDrawingBuffer } from './fit';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
@@ -374,9 +374,17 @@ export function createPreview(
       profile,
     });
     cleanups.push(() => weather.dispose());
-    const windscreen = createWindscreenOverlay(container, canvas);
-    cleanups.push(() => windscreen.dispose());
-    let drops = emptyDrops();
+    // Before the shader prewarm below, so the beads never compile a program mid-drive.
+    const rainScene = createRainScene({
+      vehicle: prototype.sceneAssets.vehicle,
+      vehicleId: prototype.vehicleId,
+      npcCars: actorsScene.cars,
+      parkedCars: [...propsScene.parkedCars, ...lessonScene?.parkedCars ?? []],
+      environmentId: prototype.environmentId,
+      conditions: prototype.conditions,
+      preset: prototype.settings.preset,
+    });
+    cleanups.push(() => rainScene.dispose());
     // Weather only reaches a car that is not under cover; checked at the body each physics step.
     let carCovered = false;
     // Undefined until the first step reports, so every drive opens with its hint (or none).
@@ -560,7 +568,6 @@ export function createPreview(
       rig.cancelTravel();
       input.clear();
       syncMirror(0);
-      windscreen.hide();
       flushDrivingFeedback();
       audio?.suspend();
       rumble.stop();
@@ -581,7 +588,6 @@ export function createPreview(
     function resize() {
       const rect = container.getBoundingClientRect();
       container.style.setProperty('--overhead-inset-size', `${getOverheadInset(rect.width, rect.height).size}px`);
-      windscreen.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       const requestedPixelRatio = window.devicePixelRatio * currentSettings.resolutionScale;
       const size = fitDrawingBuffer(rect.width, rect.height, requestedPixelRatio);
       if (!size) {
@@ -817,10 +823,8 @@ export function createPreview(
           const renderDtS = Number.isFinite(lastRenderTime)
             ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0;
           weather.update(renderDtS, current.telemetry, views.mainCamera());
-          drops = stepDrops(drops, renderDtS,
-            carCovered ? 0 : rainStrength(prototype.conditions.weather),
-            current.telemetry.wipers, Math.random);
-          windscreen.draw(drops, currentSettings.cameraMode === 'driver');
+          rainScene.update(renderDtS,
+            { wipers: current.telemetry.wipers, covered: carCovered }, views.mainCamera());
           views.render({ previous, current, alpha }, time);
           renderedFrames += 1;
           lastRenderTime = time;

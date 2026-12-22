@@ -80,7 +80,7 @@ describe('rain on one car', () => {
     run(rain, 0.5, 0, true);
     expect(meshes(root)).toHaveLength(0);
     expect(REST.angleTo(root.getObjectByName('WiperArmLeft')!.quaternion)).toBeGreaterThan(1);
-    rain.setBeadsVisible(false);
+    rain.setDetailVisible(false);
     rain.dispose();
   });
 
@@ -102,12 +102,17 @@ describe('rain on one car', () => {
     expect(meshes(dry)).toHaveLength(0);
   });
 
-  it('hides and shows its beads', () => {
+  it('hides and shows its beads and wiper arms', () => {
     const root = exterior(), rain = car(root, { startWet: true });
-    rain.setBeadsVisible(false);
+    rain.setDetailVisible(false);
     expect(meshes(root).every((mesh) => !mesh.visible)).toBe(true);
-    rain.setBeadsVisible(true);
+    expect(root.getObjectByName('WiperArmLeft')!.visible).toBe(false);
+    rain.setDetailVisible(true);
     expect(meshes(root).every((mesh) => mesh.visible)).toBe(true);
+    expect(root.getObjectByName('WiperArmLeft')!.visible).toBe(true);
+    rain.setDetailVisible(false);
+    rain.dispose();
+    expect(root.getObjectByName('WiperArmLeft')!.visible).toBe(true);
   });
 
   it('leaves the car as it found it', () => {

@@ -22,7 +22,8 @@ export interface CarRainOptions {
 
 export interface CarRain {
   step(dtS: number, rain: number, wipers: boolean): void;
-  setBeadsVisible(visible: boolean): void;
+  /** Shows or hides what is too small to see from afar: the beads and the wiper arms. */
+  setDetailVisible(visible: boolean): void;
   readonly state: { readonly windshieldDrops: number; readonly bodyBeads: number; readonly wiperPhase: number };
   dispose(): void;
 }
@@ -86,8 +87,9 @@ export function createCarRain(options: CarRainOptions): CarRain {
       }
       poseArms();
     },
-    setBeadsVisible(visible) {
+    setDetailVisible(visible) {
       for (const { mesh } of meshes) mesh.visible = visible;
+      for (const { node } of arms) node.visible = visible;
     },
     get state() {
       return { windshieldDrops: drops.drops.length, bodyBeads: bodyBeads(), wiperPhase: drops.wiper.phase };
@@ -97,7 +99,10 @@ export function createCarRain(options: CarRainOptions): CarRain {
         beads.mesh.removeFromParent();
         beads.dispose();
       }
-      for (const { node, rest } of arms) node.quaternion.copy(rest);
+      for (const { node, rest } of arms) {
+        node.quaternion.copy(rest);
+        node.visible = true;
+      }
     },
   };
 }

@@ -120,16 +120,28 @@ describe('rain on every car', () => {
     expect(armX(npcCars[0]!.root)).toEqual(before);
   });
 
-  it('draws beads on other cars only within 25 m of the camera', () => {
+  it('draws beads on other cars only within 15 m of the camera', () => {
     const { vehicle, npcCars, parked, camera, step } = setup('roadside', 'storm', {},
       { npc: [0, 0, -10], parked: [0, 0.8, -10] });
-    camera.position.set(0, 0.8, 14);
+    camera.position.set(0, 0.8, 4);
     step(1 / 60);
     for (const root of [parked, npcCars[0]!.root]) expect(beads(root).every((mesh) => mesh.visible)).toBe(true);
-    camera.position.set(0, 0.8, 16);
+    camera.position.set(0, 0.8, 6);
     step(1 / 60);
     for (const root of [parked, npcCars[0]!.root]) expect(beads(root).every((mesh) => !mesh.visible)).toBe(true);
     expect(beads(vehicle).every((mesh) => mesh.visible)).toBe(true);
+  });
+
+  it('draws the wiper arms of other cars only that close too, dry or wet', () => {
+    const { vehicle, npcCars, camera, step } = setup('roadside', 'clear');
+    const arm = (root: Object3D) => root.getObjectByName('WiperArmLeft')!;
+    camera.position.set(0, 0.8, 4);
+    step(1 / 60);
+    expect(arm(npcCars[0]!.root).visible).toBe(true);
+    camera.position.set(0, 0.8, 30);
+    step(1 / 60);
+    expect(arm(npcCars[0]!.root).visible).toBe(false);
+    expect(arm(vehicle).visible).toBe(true);
   });
 
   it('removes every bead on dispose', () => {

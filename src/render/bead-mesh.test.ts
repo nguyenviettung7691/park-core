@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, type Material } from 'three';
+import { FrontSide, Matrix4, Vector3, type Material } from 'three';
 import { expect, it, vi } from 'vitest';
 import { OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import type { Bead } from './bead-layout';
@@ -35,11 +35,44 @@ it('is a small translucent dome that the overhead view leaves out', () => {
   const { mesh } = createBeadMesh('test', 1);
   expect(mesh.layers.mask).toBe(1 << OVERHEAD_EXCLUDED_LAYER);
   const triangles = (mesh.geometry.getIndex()?.count ?? mesh.geometry.getAttribute('position').count) / 3;
-  expect(triangles).toBeLessThanOrEqual(20);
+  expect(triangles).toBeLessThanOrEqual(24);
   const material = mesh.material as Material;
   expect(material.transparent).toBe(true);
   expect(material.depthWrite).toBe(false);
   expect(material.type).toBe('MeshLambertMaterial');
+});
+
+it('shows from both sides of the glass in one draw call', () => {
+  // The driver looks at the underside. It needs its own faces: a two-sided material would light them from
+  // inside the cabin and draw the mesh twice.
+  const { mesh } = createBeadMesh('test', 1);
+  expect((mesh.material as Material).side).toBe(FrontSide);
+  const position = mesh.geometry.getAttribute('position'), normal = mesh.geometry.getAttribute('normal');
+  const index = mesh.geometry.getIndex()!;
+  let underside = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position, index.getX(i + k)));
+    const facing = b!.sub(a!).cross(c!.sub(a!));
+    if (facing.y >= -1e-9) continue;
+    underside += facing.length() / 2;
+    for (const k of [0, 1, 2]) expect(normal.getY(index.getX(i + k))).toBe(1);
+  }
+  expect(underside).toBeGreaterThan(2);
+});
+
+it('is dark towards the top and bright towards the bottom, to stand out on sky and road alike', () => {
+  const { mesh } = createBeadMesh('test', 1);
+  // Local +Z points up a sloping surface (see `set`).
+  const position = mesh.geometry.getAttribute('position'), color = mesh.geometry.getAttribute('color');
+  for (let i = 0; i < position.count; i++) {
+    if (position.getZ(i) > 0.5) expect(color.getX(i)).toBeLessThan(0.5);
+    if (position.getZ(i) < -0.5) expect(color.getX(i)).toBeGreaterThan(1.2);
+  }
+  const { mesh: placed, set } = createBeadMesh('test', 1);
+  set([bead(0, [0, 0.6, -0.8])]);
+  const matrix = new Matrix4();
+  placed.getMatrixAt(0, matrix);
+  expect(new Vector3().setFromMatrixColumn(matrix, 2).normalize().distanceTo(new Vector3(0, 0.8, 0.6))).toBeLessThan(1e-6);
 });
 
 it('frees everything it owns', () => {
