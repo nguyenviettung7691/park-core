@@ -360,9 +360,20 @@ describe('phase 5 scene asset loading', () => {
       const halfExtentsM = PROP_SPECS['parked-car'].halfExtentsM;
       const car = createParkedVehicle(assets.vehicle,
         { id: 'parked', kind: 'obstacle', centerM: [0, halfExtentsM[1], 0], halfExtentsM, yawRad: 0 });
-      expect(car.getObjectByName('MirrorHousingLeft')).toBeTruthy();
-      expect(car.getObjectByName('MirrorHousingRight')).toBeTruthy();
       car.updateMatrixWorld(true);
+      assets.vehicle.updateMatrixWorld(true);
+      // The housings are merged into the body mesh, so look for their vertices rather than their nodes.
+      const shell = car.getObjectByName('Body');
+      const position = shell.geometry.getAttribute('position');
+      for (const name of ['MirrorHousingLeft', 'MirrorHousingRight']) {
+        const housing = assets.vehicle.getObjectByName(name);
+        const where = new Box3().setFromObject(housing).applyMatrix4(car.children[0].matrixWorld).expandByScalar(1e-4);
+        let found = 0;
+        for (let i = 0; i < position.count; i++) {
+          if (where.containsPoint(new Vector3().fromBufferAttribute(position, i).applyMatrix4(shell.matrixWorld))) found++;
+        }
+        expect(found, name).toBeGreaterThanOrEqual(housing.geometry.getAttribute('position').count);
+      }
       const size = new Box3().setFromObject(car).getSize(new Vector3());
       expect(size.x).toBeLessThanOrEqual(halfExtentsM[0] * 2 + 1e-4);
       expect(size.z).toBeLessThanOrEqual(halfExtentsM[2] * 2 + 1e-4);

@@ -118,6 +118,26 @@ GLBs carry them. Promoted SHA-256 (superseding the shifter hashes above): sedan
 `df43946d300ea9a7c0dd77eea19bdb63ec806eda2c681cf07b590904b914bde1`.
 `buildGlb(id, { telltales: false })` remains as a programmatic opt-out.
 
+Both cars carry two physical wiper arms, `WiperArmLeft` and `WiperArmRight`
+(issue #118), under `Body` on the windshield. Pivots, blade lengths, rest angle
+and sweep come from `windshields` in `src/vehicle/asset-contract.ts`, which the
+rain simulation (`src/render/windshield-drops.ts`) also uses, so the glass a
+blade covers is the glass it clears: about 75% (sedan) and 73% (CUV).
+`src/render/car-rain.ts` turns the learner's and NPC cars' arms; a parked car's
+arms, wheels, glass and trim join its body mesh, so it is one draw call. Raindrops are runtime geometry, not part of the GLBs.
+Stored triangles: 6,896 (sedan) and 7,486 (CUV), within the 10,000 gate.
+Highest main-pass calls measured by the `rain` review view in a storm at High:
+71 (sedan) and 69 (CUV) of 100 in free drive, on the two-way street 84 s in, and
+72 of 140 in lessons 4, 8 and 9.
+
+The arms were **approved by the developer** by hash and appearance (2026-12-22)
+and are promoted: default generation authors them and the public GLBs carry
+them. Promoted SHA-256 (superseding the issue #96 hashes in
+[asset-pipeline.md](asset-pipeline.md)): sedan
+`ee1dbcf1b7e6266f18a2a9e130dacf14d8aff13fab9eda811eb95053db632fd3`, CUV
+`13db6fc2a2676d9e0d177b3abe8281a1c9ba16bbb029f6b3b5e4179895e7757a`.
+`buildGlb(id, { wiperArms: false })` remains as a programmatic opt-out.
+
 ### Sedan: front and rear
 
 Sedan exterior redesigned for issue #12 (captured 2026-11-25). The windshield foot

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
-import { deriveVehicleAssetContract, mirrorBoxes } from './asset-contract';
+import {
+  deriveVehicleAssetContract, mirrorBoxes, windshieldHalfWidthM, windshields, type WindshieldSpec,
+} from './asset-contract';
 import { profiles } from './profiles';
 import { deriveGeometry, vehicleFootprint } from './geometry';
 import { headEyeLocal, headOffsetLocal, type SeatOffset } from '../views/head-pose';
@@ -190,5 +192,43 @@ describe.each(['sedan', 'cuv'] as const)('%s seat range and head clearance contr
         expect(raw[axis]!).toBeLessThanOrEqual(maxM[axis]! + 1e-9);
       }
     }
+  });
+});
+
+describe('windshield and wiper contract', () => {
+  function tip(spec: WindshieldSpec, blade: 0 | 1, angle: number): [number, number] {
+    const { pivotXM, lengthM } = spec.blades[blade];
+    return [pivotXM + lengthM * Math.cos(angle), spec.pivotYM + lengthM * Math.sin(angle)];
+  }
+
+  it.each(['sedan', 'cuv'] as const)('sweeps at least 70%% of the %s windshield', (id) => {
+    const spec = windshields[id];
+    let glass = 0, swept = 0;
+    for (let i = 0; i < 200; i++) for (let j = 0; j < 100; j++) {
+      const x = ((i + 0.5) / 100 - 1) * spec.halfWidthBottomM, y = (j + 0.5) / 100 * spec.heightM;
+      if (Math.abs(x) > windshieldHalfWidthM(spec, y)) continue;
+      glass++;
+      if (spec.blades.some(({ pivotXM, lengthM }) => {
+        const angle = Math.atan2(y - spec.pivotYM, x - pivotXM);
+        return Math.hypot(x - pivotXM, y - spec.pivotYM) <= lengthM &&
+          angle >= spec.restRad && angle <= spec.restRad + spec.sweepRad;
+      })) swept++;
+    }
+    expect(swept / glass).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it.each(['sedan', 'cuv'] as const)('keeps every %s blade tip on the glass', (id) => {
+    const spec = windshields[id];
+    for (const blade of [0, 1] as const) for (let k = 0; k <= 30; k++) {
+      const [x, y] = tip(spec, blade, spec.restRad + spec.sweepRad * k / 30);
+      expect(y).toBeLessThanOrEqual(spec.heightM);
+      if (y >= 0) expect(Math.abs(x)).toBeLessThanOrEqual(windshieldHalfWidthM(spec, y));
+    }
+  });
+
+  it.each(['sedan', 'cuv'] as const)('rests the parallel %s blades at least 3 cm apart', (id) => {
+    const spec = windshields[id];
+    const apart = (spec.blades[1].pivotXM - spec.blades[0].pivotXM) * Math.sin(spec.restRad);
+    expect(apart).toBeGreaterThanOrEqual(0.03);
   });
 });
