@@ -935,7 +935,7 @@ describe('batch 06 HUD corners', () => {
     hud.update(telemetry, 'keyboard');
     // The arrow lamps say it all: no text names the signal (#116).
     expect(node.querySelector('[data-telemetry="indicator"]')).toBeNull();
-    expect(node.querySelector('#telemetry')?.textContent).not.toMatch(/xi.nhan/i);
+    expect(node.textContent).not.toMatch(/xi.nhan/i);
     expect(node.querySelector('[data-telemetry="brake"]')?.tagName).toBe('METER');
     expect(node.querySelector('[data-lamp="right"]')?.getAttribute('data-on')).toBe('true');
     expect(node.querySelector('[data-lamp="left"]')?.getAttribute('data-on')).toBe('false');
