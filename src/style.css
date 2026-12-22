@@ -114,6 +114,14 @@ body {
 .hud-corner--bl {
   grid-area: bl;
   align-self: end;
+  justify-self: start;
+  max-width: 100%;
+}
+
+/* The tip follows the width of the panels below it and wraps, instead of setting the width. */
+#weather-hint {
+  width: 0;
+  min-width: 100%;
 }
 
 .hud-corner--br {
@@ -568,16 +576,6 @@ body {
   border-color: color-mix(in srgb, var(--danger) 50%, transparent);
   background: color-mix(in srgb, var(--danger) 15%, transparent);
   color: var(--danger);
-}
-
-[data-telemetry='indicator'] {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ok);
-}
-
-[data-telemetry='indicator']:empty {
-  display: none;
 }
 
 /* Gas and brake pedal bars: one icon row each, gas green and brake rose. */
@@ -2669,7 +2667,9 @@ svg {
   font-weight: 600;
 }
 
-.vehicle-chip .action-icon {
+.vehicle-chip .action-icon,
+.meta-chip .action-icon {
+  flex: none;
   width: 18px;
   height: 18px;
   color: var(--accent-300);

@@ -387,7 +387,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   await setButton(page, 4, 1);
   await waitForAnimationFrames(page, 3);
   await setButton(page, 4, 0);
-  await expect(page.locator('[data-telemetry="indicator"]')).toContainText(vi.indicatorLeft);
+  await expect(page.locator('[data-lamp="left"]')).toHaveAttribute('data-on', 'true');
 
   // The car starts held (gear P, parking brake on). Menu (9) selects the left mirror.
   const press = async (index: number) => {

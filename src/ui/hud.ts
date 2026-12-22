@@ -126,7 +126,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const telemetryMain = el('div', 'telemetry-main', telemetryNode);
   const telemetrySub = el('div', 'telemetry-sub', telemetryNode);
   const telemetryFields = new Map<string, HTMLSpanElement>();
-  for (const name of ['speed', 'gear', 'parking-brake', 'indicator']) {
+  for (const name of ['speed', 'gear', 'parking-brake']) {
     const field = document.createElement('span');
     field.dataset.telemetry = name;
     telemetryFields.set(name, field);
@@ -172,9 +172,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     weatherHintNode.hidden = key === null;
     setText(weatherHintNode, key === null ? '' : formatControls(vi[key]));
   }
-  // Lower row: parking brake, the P R N D rack with the gear label, the indicator text, then the pedals.
-  telemetrySub.append(telemetryFields.get('parking-brake')!, gearRack, telemetryFields.get('gear')!,
-    telemetryFields.get('indicator')!);
+  // Lower row: parking brake, the P R N D rack with the gear label, then the pedals.
+  telemetrySub.append(telemetryFields.get('parking-brake')!, gearRack, telemetryFields.get('gear')!);
   // Gas and brake are separate pedals and can be held together (gamepad triggers), so each
   // gets its own bar; one shared bar could not show both at once. An icon names each bar
   // visually; the meter carries the accessible name.
@@ -388,7 +387,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       if (!telemetry) {
         speedValue.data = '';
         setText(speedUnit, '');
-        for (const name of ['gear', 'indicator']) setText(telemetryFields.get(name)!, '');
+        setText(telemetryFields.get('gear')!, '');
         parkingBrakeField.dataset.on = 'false';
         parkingBrakeField.removeAttribute('aria-label');
         parkingBrakeField.removeAttribute('title');
@@ -428,8 +427,6 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       const parkingBrakeLabel = `${vi.parkingBrake}: ${parkingBrakeOn ? vi.on : vi.off}`;
       parkingBrakeField.setAttribute('aria-label', parkingBrakeLabel);
       parkingBrakeField.title = parkingBrakeLabel;
-      setText(telemetryFields.get('indicator')!, !on || telemetry.indicator === 'off' ? '' :
-        telemetry.indicator === 'left' ? vi.indicatorLeft : vi.indicatorRight);
       throttleMeter.value = telemetry.throttle ?? 0;
       brakeMeter.value = telemetry.brake;
       telemetryNode.setAttribute('aria-label', `${vi.vehicleState} · ${source === 'keyboard' ? vi.keyboard : vi.gamepad}`);
