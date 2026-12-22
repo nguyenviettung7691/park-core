@@ -4,6 +4,7 @@ import {
 import type { ActorDefinition, Vec3Data, VehicleId } from '../contracts';
 import type { ActorPose } from '../world/actors';
 import { npcHeadlightsOn, type Conditions } from '../world/weather/conditions';
+import { mergeShell } from './merge-shell';
 import { createNpcCar, type NpcCar } from './npc-car';
 
 export interface ActorsScene {
@@ -17,6 +18,7 @@ export interface ActorsScene {
   dispose(): void;
 }
 
+const LIMBS = ['PedestrianLegL', 'PedestrianLegR', 'PedestrianArmL', 'PedestrianArmR'];
 const SWING_RAD = 0.5;
 const STRIDE_PERIOD_M = 0.7;
 const HIP_Y = 0.8;
@@ -111,6 +113,8 @@ export function createActorsScene(
       } else {
         body = createPlaceholderPedestrian();
       }
+      // The head never moves on its own, so it joins the body.
+      mergeShell(body, LIMBS, 'PedestrianBody');
     }
     wrapper.add(body);
     group.add(wrapper);

@@ -1,7 +1,9 @@
 import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Sprite, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { buildGlb } from '../../tools/generate-assets.mjs';
 import type { ActorDefinition } from '../contracts';
 import type { ActorPose } from '../world/actors';
+import { parseGlb } from '../test/parse-glb';
 import { vehicleTemplate } from '../test/vehicle-template';
 import { createActorsScene, createPlaceholderPedestrian } from './actors-scene';
 
@@ -185,6 +187,45 @@ describe('actors scene', () => {
     scene.dispose();
     expect(spy).not.toHaveBeenCalled();
   });
+
+  it.each(['template', 'placeholder'] as const)(
+    'draws head and body of a %s walker as one mesh, looking the same, beside its swinging limbs', async (kind) => {
+      const template = kind === 'placeholder' ? null
+        : (await parseGlb(buildGlb('roadside'))).getObjectByName('PedestrianTemplate')!;
+      const whole = template ?? createPlaceholderPedestrian();
+      const names = ['PedestrianBody', 'PedestrianHead'];
+      const parts = names.map((name) => whole.getObjectByName(name) as Mesh);
+      const scene = createActorsScene([definitions[0]!], templates(), template);
+      const walker = scene.group.children[0]!.children[0]!;
+      const meshes: Mesh[] = [];
+      walker.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });
+      expect(meshes.map(({ name }) => name).sort()).toEqual(
+        ['PedestrianArmL', 'PedestrianArmR', 'PedestrianBody', 'PedestrianLegL', 'PedestrianLegR']);
+      // Every corner of both parts: place, normal and, on the model, colour, in the walker's frame.
+      const corners = (root: Object3D, from: readonly Mesh[]) => {
+        root.updateWorldMatrix(true, true);
+        const toRoot = root.matrixWorld.clone().invert();
+        return from.flatMap((mesh) => {
+          const matrix = toRoot.clone().multiply(mesh.matrixWorld);
+          const { position, normal, color } = mesh.geometry.attributes;
+          return Array.from(mesh.geometry.getIndex()!.array, (i) => [
+            ...new Vector3().fromBufferAttribute(position!, i).applyMatrix4(matrix).toArray(),
+            ...new Vector3().fromBufferAttribute(normal!, i).transformDirection(matrix).toArray(),
+            ...color ? [color.getX(i), color.getY(i), color.getZ(i)] : [],
+          ]);
+        });
+      };
+      const separate = corners(whole, parts);
+      const merged = corners(walker, [walker.getObjectByName('PedestrianBody') as Mesh]);
+      expect(merged).toHaveLength(separate.length);
+      const off = merged.map((corner, i) => Math.max(...corner.map((value, k) => Math.abs(value - separate[i]![k]!))));
+      expect(Math.max(...off)).toBeLessThan(1e-5);
+      // The model it was cloned from keeps its head; what the walker draws is freed with the scene.
+      expect(names.every((name) => whole.getObjectByName(name))).toBe(true);
+      const spies = meshes.map(({ geometry }) => vi.spyOn(geometry, 'dispose'));
+      scene.dispose();
+      for (const spy of spies) expect(spy).toHaveBeenCalledOnce();
+    });
 
   it('gives a CUV definition a CUV-length car', () => {
     const cuv = { ...definitions[1], id: 'car-2', model: 'cuv' } as ActorDefinition;
