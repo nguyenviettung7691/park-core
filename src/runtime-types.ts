@@ -8,6 +8,7 @@ import type { QuickSetting } from './ui/quick-settings';
 import type { Conditions } from './world/weather/conditions';
 import type { WorldElements } from './world/world-elements';
 import type {
+  ActorKind,
   AppState,
   AttemptSummary,
   BodyPose,
@@ -246,6 +247,8 @@ export interface ShellView {
   readonly calibrating?: boolean;
   readonly calibrationProfileId?: ControllerProfileId | null;
   readonly pauseReason?: PreviewPauseReason | null;
+  /** What a 'contact' pause hit when it was NPC traffic; null for a wall, kerb or the ground. */
+  readonly contactWith?: ActorKind | null;
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   readonly assetLoadProgress?: AssetLoadProgress | null;

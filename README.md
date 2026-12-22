@@ -245,7 +245,7 @@ Keyboard is selected by default:
   | `LB` / `RB` | Left / right indicator |
   | `X` / `Y` / `B` | Look left / look back / look right |
   | `R3` | Recentre the view |
-  | `View` (Back) | Pause (resuming is a click; the pad never resumes) |
+  | `View` (Back) | Pause; press again in the pause menu to resume |
   | `Menu` (Start) | Select a mirror, cycling left, right, rear, done; only while the car is held (gear `P` or parking brake) |
   | D-pad | Move the gear stick while braking; tilts the selected mirror instead while one is selected |
 
@@ -255,9 +255,10 @@ Keyboard is selected by default:
   `C` / `O` / `T` / `N` and `Escape` (pause) keep working in Gamepad input
   mode while the simulation canvas is focused, alongside the gamepad buttons
   above (on the pad, `View` pauses and `Menu` then the D-pad adjusts mirrors;
-  `M` with the arrows is the keyboard equivalent). A gamepad never
-  resumes a paused session: click Resume. Throttle, brake, and steering stay
-  source-specific.
+  `M` with the arrows is the keyboard equivalent). In the pause menu the
+  calibrated pause button resumes, once the pedals are released; if the browser
+  refuses to capture the pointer without a click, click Resume. Throttle, brake,
+  and steering stay source-specific.
 
 For a gamepad or simulation wheel, select the Gamepad input source, then choose
 a suggested or other controller profile and complete its movement checks.

@@ -1,4 +1,4 @@
-/** One raindrop on the glass; x and y are fractions of the screen, radius in CSS pixels. */
+/** One raindrop; x and y are fractions of the windscreen from its top left, radius in CSS pixels. */
 export interface Drop {
   readonly x: number;
   readonly y: number;
@@ -18,7 +18,7 @@ export interface DropsState {
   readonly carry?: number;
 }
 
-/** A wiper blade: pivot and length in screen fractions, pivot below the bottom edge. */
+/** A wiper blade: pivot and length in glass fractions, pivot below the bottom edge. */
 export interface WiperBlade {
   readonly pivotX: number;
   readonly pivotY: number;
@@ -26,7 +26,7 @@ export interface WiperBlade {
 }
 
 const DROPS_PER_RAIN_PER_S = 12;
-const MAX_DROPS = 150;
+export const MAX_DROPS = 150;
 const EPSILON = 1e-9;
 export const WIPER_CYCLE_S = 1;
 /** Tandem blades (both sweep the same way); together their sweep covers the whole glass. */
@@ -40,7 +40,7 @@ export function emptyDrops(): DropsState {
   return { drops: [], wiper: { phase: 0, on: false }, carry: 0 };
 }
 
-/** Blade angle above the +x axis: 0 parked (off-screen), largest at mid-cycle. */
+/** Blade angle above the +x axis: 0 parked (off the glass), largest at mid-cycle. */
 export function wiperAngleRad(phase: number): number {
   return ((1 - Math.cos(2 * Math.PI * phase)) / 2) * MAX_SWEEP_RAD;
 }
@@ -91,73 +91,27 @@ function swept(blade: WiperBlade, drop: Drop, lo: number, hi: number): boolean {
   return angle >= lo - EPSILON && angle <= hi + EPSILON;
 }
 
-export interface WindscreenOverlay {
-  /** Paints the drops; a glass that was and stays dry is left alone. */
-  draw(state: DropsState, visible: boolean): void;
-  /** Sizes the backing store to the CSS size times the device pixel ratio. */
-  resize(widthPx: number, heightPx: number, pixelRatio: number): void;
-  /** Hides the overlay, e.g. while paused. */
-  hide(): void;
-  dispose(): void;
-}
-
-/** A 2D canvas laid over the game canvas (after `after`, if given) that paints the drops. */
-export function createWindscreenOverlay(parent: HTMLElement, after?: Element): WindscreenOverlay {
-  const canvas = document.createElement('canvas');
-  canvas.className = 'windscreen-overlay';
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.hidden = true;
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
-  if (after && after.parentElement === parent) after.after(canvas);
-  else parent.append(canvas);
-  const context = canvas.getContext('2d');
-  // CSS size; the backing store is this times the pixel ratio.
-  let width = 300;
-  let height = 150;
-  let painted = false;
-  return {
-    draw(state, visible) {
-      canvas.hidden = !visible;
-      if (!visible || !context) return;
-      const bladesOut = state.wiper.phase > 0;
-      if (state.drops.length === 0 && !bladesOut && !painted) return;
-      context.clearRect(0, 0, width, height);
-      painted = state.drops.length > 0 || bladesOut;
-      if (!painted) return;
-      context.fillStyle = 'rgba(200, 220, 235, 0.28)';
-      context.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-      context.lineWidth = 1;
-      for (const drop of state.drops) {
-        context.beginPath();
-        context.arc(drop.x * width, drop.y * height, drop.radiusPx, 0, Math.PI * 2);
-        context.fill();
-        context.stroke();
-      }
-      if (bladesOut) {
-        const angle = wiperAngleRad(state.wiper.phase);
-        context.strokeStyle = 'rgba(20, 22, 26, 0.85)';
-        context.lineWidth = 6;
-        context.lineCap = 'round';
-        for (const blade of WIPER_BLADES) {
-          const [tipX, tipY] = bladeTip(blade, angle);
-          context.beginPath();
-          context.moveTo(blade.pivotX * width, blade.pivotY * height);
-          context.lineTo(tipX * width, tipY * height);
-          context.stroke();
-        }
-      }
-    },
-    resize(widthPx, heightPx, pixelRatio) {
-      width = Math.max(1, widthPx);
-      height = Math.max(1, heightPx);
-      const ratio = pixelRatio > 0 ? pixelRatio : 1;
-      // Resizing clears the backing store, so the next frame with drops repaints in full.
-      canvas.width = Math.max(1, Math.round(width * ratio));
-      canvas.height = Math.max(1, Math.round(height * ratio));
-      context?.setTransform(ratio, 0, 0, ratio, 0, 0);
-      painted = false;
-    },
-    hide() { canvas.hidden = true; },
-    dispose() { canvas.remove(); },
-  };
+/** The part of a blade that lies on the glass, as [x, y] ends in glass fractions; null when none does. */
+export function clipBlade(
+  blade: WiperBlade, angleRad: number,
+): readonly [readonly [number, number], readonly [number, number]] | null {
+  const [tipX, tipY] = bladeTip(blade, angleRad);
+  const dx = tipX - blade.pivotX;
+  const dy = tipY - blade.pivotY;
+  let start = 0;
+  let end = 1;
+  // Each edge as p * t <= q along the blade (Liang-Barsky).
+  for (const [p, q] of [
+    [-dx, blade.pivotX], [dx, 1 - blade.pivotX], [-dy, blade.pivotY], [dy, 1 - blade.pivotY],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return null;
+    } else if (p < 0) start = Math.max(start, q / p);
+    else end = Math.min(end, q / p);
+  }
+  if (start >= end) return null;
+  return [
+    [blade.pivotX + dx * start, blade.pivotY + dy * start],
+    [blade.pivotX + dx * end, blade.pivotY + dy * end],
+  ];
 }

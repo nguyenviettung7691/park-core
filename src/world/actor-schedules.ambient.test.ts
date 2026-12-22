@@ -14,7 +14,7 @@ import {
 
 describe('actor schedules', () => {
   describe('ambient traffic', () => {
-    it('ambient actors never overlap each other over a full cycle with a stationary learner', () => {
+    it('ambient actors never overlap each other or a car parked at the spawn over a full cycle', () => {
       const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
       for (const profile of vehicles) {
         for (const environmentId of ['garage', 'roadside'] as const) {
@@ -28,7 +28,12 @@ describe('actor schedules', () => {
           });
           let state = sandboxWorld(environmentId);
           for (let i = 0; i < lcm / DT; i += 1) {
-            state = stepActors(state, learner(), DT).state;
+            const step = stepActors(state, learner(), DT);
+            state = step.state;
+            // Contact stops a free drive (#116), so waiting at the spawn must stay safe.
+            if (step.contactId !== null) {
+              throw new Error(`${profile.id}/${environmentId} touched by ${step.contactId}`);
+            }
             const boxes = actorBoxes(state);
             for (let a = 0; a < boxes.length; a += 1) {
               for (let b = a + 1; b < boxes.length; b += 1) {

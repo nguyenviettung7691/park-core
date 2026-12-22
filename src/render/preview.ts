@@ -3,10 +3,12 @@ import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
   MessageKey, ObservationRecord, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
+  ActorKind,
 } from '../contracts';
 import type {
   PhysicsSnapshot, PreviewPauseReason, SceneAssets, SettingsSaveV1,
 } from '../runtime-types';
+import { contactStopKey } from '../contact-stop';
 import { createClock } from '../clock';
 import { createInputController } from '../input/controller';
 import { advanceLesson } from '../lessons/checkpoints';
@@ -62,7 +64,9 @@ import { gripMultiplier, rainStrength, type Conditions } from '../world/weather/
 import { isCovered } from '../world/weather/covered';
 import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
-import { createWindscreenOverlay, emptyDrops, stepDrops } from './windscreen';
+import { emptyDrops, stepDrops } from './windscreen';
+import { createWindscreenScene } from './windscreen-scene';
+import { readGlassPanes, windscreenPane } from './cabin-glass';
 import { fitDrawingBuffer } from './fit';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
@@ -108,7 +112,8 @@ export interface PreviewFrameSample {
 }
 export interface PreviewEvents {
   onFrame?(sample: PreviewFrameSample): void;
-  onPaused(reason: PreviewPauseReason): void;
+  /** `contactWith` is set only when a 'contact' pause hit NPC traffic. */
+  onPaused(reason: PreviewPauseReason, contactWith?: ActorKind): void;
   onFault(kind: 'context-lost' | 'runtime-error', error?: unknown): void;
   onTelemetry(telemetry: VehicleTelemetry): void;
   onSensors(sensors: SensorSnapshot): void;
@@ -297,6 +302,8 @@ export function createPreview(
         kind: 'sandbox', environmentId: prototype.environmentId,
         worldElements: prototype.worldElements,
       });
+    const actorKinds: ReadonlyMap<string, ActorKind> = new Map(
+      actorPlan.schedule.entries.map(({ actor }) => [actor.id, actor.kind]));
     // Ambient cars slow for corners and rain; lessons keep their timing (no speed scale).
     let actorState: ActorWorldState = createActorWorld(actorPlan.schedule, actorPlan.rules,
       mode.kind === 'sandbox'
@@ -374,7 +381,8 @@ export function createPreview(
       profile,
     });
     cleanups.push(() => weather.dispose());
-    const windscreen = createWindscreenOverlay(container, canvas);
+    const { vehicle } = prototype.sceneAssets;
+    const windscreen = createWindscreenScene(vehicle, windscreenPane(readGlassPanes(vehicle)));
     cleanups.push(() => windscreen.dispose());
     let drops = emptyDrops();
     // Weather only reaches a car that is not under cover; checked at the body each physics step.
@@ -398,7 +406,12 @@ export function createPreview(
         mirrorQuality: prototype.settings.mirrorQuality,
         overheadQuality: prototype.settings.overheadQuality,
       },
-      { beforeView: (camera) => weather.beforeView(camera) },
+      {
+        beforeView: (camera) => {
+          weather.beforeView(camera);
+          windscreen.beforeView(camera);
+        },
+      },
     );
     cleanups.push(() => views.dispose());
     // Compile every visible-light-count shader variant now, before the first frame, so NPC beams
@@ -553,19 +566,25 @@ export function createPreview(
       lessonEvents.onAttemptOutcome(summary);
     }
 
-    function pause(reason: PreviewPauseReason) {
+    function pause(reason: PreviewPauseReason, contactWith?: ActorKind) {
       if (!running || disposed || faulted) return;
       stop();
       // Stale travel would resume with the brake released and reject; leave the stick where it is.
       rig.cancelTravel();
       input.clear();
       syncMirror(0);
-      windscreen.hide();
       flushDrivingFeedback();
       audio?.suspend();
       rumble.stop();
       releasePointerLock();
-      events.onPaused(reason);
+      if (contactWith) events.onPaused(reason, contactWith);
+      else events.onPaused(reason);
+    }
+    /** Ends a free drive on contact: only a reset or the menu continue from here. */
+    function stopOnContact(contactWith?: ActorKind) {
+      contactStopped = true;
+      pause('contact', contactWith);
+      events.onNotice(contactStopKey(contactWith));
     }
     function fault(kind: 'context-lost' | 'runtime-error', error?: unknown) {
       if (disposed || faulted) return;
@@ -581,7 +600,6 @@ export function createPreview(
     function resize() {
       const rect = container.getBoundingClientRect();
       container.style.setProperty('--overhead-inset-size', `${getOverheadInset(rect.width, rect.height).size}px`);
-      windscreen.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       const requestedPixelRatio = window.devicePixelRatio * currentSettings.resolutionScale;
       const size = fitDrawingBuffer(rect.width, rect.height, requestedPixelRatio);
       if (!size) {
@@ -652,8 +670,10 @@ export function createPreview(
           // A contact pause inside world.step has already flushed this drive's audio.
           if (running) collectStepEvents(drivingEventState, previous, current, drivingEvents);
           const actorStep = stepActors(actorState, learner, 1 / 120);
-          if (actorStep.contactId !== null && mode.kind === 'lesson') {
-            // Actor contacts end a lesson attempt; `previous` holds the pre-contact speed.
+          // A wall hit inside world.step has already stopped a free drive (`running` is false).
+          const actorContactId = running ? actorStep.contactId : null;
+          if (actorContactId !== null) {
+            // Actor contacts end the drive; `previous` holds the pre-contact speed.
             queueImpact(drivingEventState, previous.telemetry.totalSpeedMps, simulationTime,
               drivingEvents);
           }
@@ -665,6 +685,10 @@ export function createPreview(
             activeActors = nextActive;
             events.onActors?.(activeActors);
             if (!running || disposed || faulted) return;
+          }
+          if (actorContactId !== null && mode.kind === 'sandbox') {
+            stopOnContact(actorKinds.get(actorContactId));
+            return;
           }
           const curbBegan = curbTouchBegan(previous.wheelEdges, current.wheelEdges);
           const inLesson = mode.kind === 'lesson' && lessonRuntime !== null && attemptTracker !== null;
@@ -686,8 +710,7 @@ export function createPreview(
               profile,
               current.telemetry,
               boxes,
-              // Actor contacts reach only lessons; in the sandbox they cause no failure.
-              pendingContactId ?? actorStep.contactId,
+              pendingContactId ?? actorContactId,
               current.wheelEdges,
               speedEnvelopeDwellS,
               1 / 120,
@@ -820,7 +843,7 @@ export function createPreview(
           drops = stepDrops(drops, renderDtS,
             carCovered ? 0 : rainStrength(prototype.conditions.weather),
             current.telemetry.wipers, Math.random);
-          windscreen.draw(drops, currentSettings.cameraMode === 'driver');
+          windscreen.update(drops);
           views.render({ previous, current, alpha }, time);
           renderedFrames += 1;
           lastRenderTime = time;
@@ -916,9 +939,7 @@ export function createPreview(
         if (pendingContactId === null) pendingContactId = colliderId;
         return;
       }
-      contactStopped = true;
-      pause('contact');
-      events.onNotice('contactStop');
+      stopOnContact();
     }));
     resize();
     sceneContent.apply({ previous, current, alpha: 0 });

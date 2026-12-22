@@ -1565,6 +1565,25 @@ it('keeps the preview paused and displays a Vietnamese notice when pointer lock 
   app.dispose();
 });
 
+it.each([['car', 'contactStopCar'], ['pedestrian', 'contactStopPedestrian']] as const)(
+  'names a %s in the collision stop, and forgets it after a reset', async (kind, key) => {
+    const f = fixture();
+    const app = f.app();
+    await f.openPreview();
+    f.events.onPaused('contact', kind);
+    f.events.onNotice(key);
+    const status = f.root.querySelector<HTMLElement>('#status-message')!;
+    expect(status.textContent).toBe(messages[key]);
+    expect(status.dataset.tone).toBe('danger');
+    expect(f.root.querySelector('.pause-dock__alert')?.textContent).toBe(messages[key]);
+    f.click(messages.resetPreview);
+    await f.flush();
+    f.events.onPaused('contact');
+    expect(status.textContent).toBe(messages.contactStop);
+    expect(f.root.querySelector('.pause-dock__alert')?.textContent).toBe(messages.contactStop);
+    app.dispose();
+  });
+
 it('tones the status pill rose for a contact stop and clears the tone on reset', async () => {
   const f = fixture();
   const app = f.app();
@@ -2417,5 +2436,124 @@ describe('installation (#4)', () => {
     const app = f.app({ install: install.controller });
     app.dispose();
     expect(install.unsubscribe).toHaveBeenCalled();
+  });
+});
+
+describe('the pause button resumes from the pause menu (#116)', () => {
+  async function pausedDrive(open: 'Lái tự do' | 'lesson' = 'Lái tự do') {
+    const f = fixture();
+    const pad = testGamepad();
+    const frames = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.set(++id, callback);
+      return id;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((handle) => { frames.delete(handle); });
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const persistence = appPersistence({
+      calibration: JSON.stringify({ version: 1, entries: [{
+        version: 3, deviceId: 'wheel', steeringAxis: 0, steeringLeft: -1, steeringCenter: 0, steeringRight: 1,
+        throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
+        brake: { kind: 'button', index: 6, released: 0, pressed: 1 },
+        reverseButton: 4, driveButton: 5, pauseButton: 8,
+      }] }),
+    });
+    const app = f.app({ createPersistence: () => persistence.store, getGamepads: () => [pad] });
+    const choose = (id: string, value: string) => {
+      const select = f.root.querySelector<HTMLSelectElement>(id)!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    choose('#input-source', 'gamepad');
+    choose('#input-device', '0');
+    f.click('Dùng hiệu chuẩn đã lưu');
+    if (open === 'lesson') {
+      f.root.querySelector<HTMLButtonElement>('#start-stage')!.click();
+      await f.flush();
+      f.click(messages.startDriving);
+    } else f.click(open);
+    await f.flush();
+    await f.flush();
+    const resume = vi.mocked(f.previews[0]!.resume);
+    const poll = async (pressed: boolean) => {
+      pad.buttons[8] = { value: Number(pressed), pressed, touched: pressed };
+      for (const [handle, callback] of [...frames]) { frames.delete(handle); callback(0); }
+      await f.flush();
+    };
+    const pause = (reason: 'user' | 'contact' = 'user') => {
+      f.events.onPaused(reason);
+      resume.mockClear();
+    };
+    return { f, app, pad, focus, frames, resume, poll, pause, choose,
+      running: () => f.root.querySelector('.pause-dock') === null };
+  }
+
+  it.each(['Lái tự do', 'lesson'] as const)('goes back to the drive on a fresh press: %s', async (open) => {
+    const d = await pausedDrive(open);
+    d.pause();
+    await d.poll(true); // still held from the press that paused
+    expect(d.resume).not.toHaveBeenCalled();
+    await d.poll(false);
+    await d.poll(true);
+    expect(d.resume).toHaveBeenCalledOnce();
+    expect(d.running()).toBe(true);
+    expect(d.frames.size).toBe(0);
+    d.app.dispose();
+  });
+
+  it('stays paused when the drive refuses to resume, and the next fresh press retries', async () => {
+    const d = await pausedDrive();
+    d.pause();
+    d.resume.mockReturnValueOnce(false); // a pedal is still held
+    await d.poll(false); await d.poll(true);
+    expect(d.running()).toBe(false);
+    await d.poll(true);
+    expect(d.resume).toHaveBeenCalledOnce();
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).toHaveBeenCalledTimes(2);
+    expect(d.running()).toBe(true);
+    d.app.dispose();
+  });
+
+  it('does nothing after a collision stop', async () => {
+    const d = await pausedDrive();
+    d.pause('contact');
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).not.toHaveBeenCalled();
+    d.app.dispose();
+  });
+
+  it.each([messages.settingsTitle, messages.help, messages.calibrate])('does nothing while %s is open', async (label) => {
+    const d = await pausedDrive();
+    d.pause();
+    d.f.click(label);
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).not.toHaveBeenCalled();
+    d.app.dispose();
+  });
+
+  it('does nothing in another window, with the keyboard selected, or once the app is gone', async () => {
+    const d = await pausedDrive();
+    d.pause();
+    d.focus.mockReturnValue(false);
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).not.toHaveBeenCalled();
+    d.focus.mockReturnValue(true);
+    d.choose('#input-source', 'keyboard');
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).not.toHaveBeenCalled();
+    d.choose('#input-source', 'gamepad');
+    d.app.dispose();
+    expect(d.frames.size).toBe(0);
+  });
+
+  it('does nothing on a lesson result', async () => {
+    const d = await pausedDrive('lesson');
+    d.f.events.onAttemptOutcome!({ ...attemptSummary, outcome: 'fail', failureReason: 'collision' });
+    d.resume.mockClear();
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).not.toHaveBeenCalled();
+    d.app.dispose();
   });
 });

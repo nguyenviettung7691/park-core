@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
-import { Box3, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import { Box3, BufferGeometry, Color, Float32BufferAttribute, Group, type InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
@@ -122,7 +122,6 @@ function shiftTo(f: { key(code: string, type?: string): void }, gear: keyof type
 }
 
 function fixture() {
-  // jsdom has no 2D canvas; the windscreen overlay copes with a null context.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   const canvas = document.createElement('canvas');
@@ -2593,27 +2592,102 @@ describe('weather conditions in the preview', () => {
     p.dispose();
   });
 
-  it('hides the windscreen overlay while paused', () => {
+  it('puts the rain on the windscreen of the car, for the driver view only, and cleans up', () => {
     const f = fixture();
-    const p = start(f, 'roadside', 'storm');
-    f.frame(20);
-    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
-    expect(overlay.hidden).toBe(false);
-    p.pause();
-    expect(overlay.hidden).toBe(true);
+    const config = { ...options(), environmentId: 'roadside' as const,
+      conditions: { timeOfDay: 'noon', weather: 'storm' } as const };
+    const { vehicle } = config.sceneAssets;
+    // One forward pane, as the shipped models have (bottom edge first, leaning back).
+    const glazing = new BufferGeometry();
+    glazing.setAttribute('position', new Float32BufferAttribute([
+      -0.7, 0.3, -1.6, 0.7, 0.3, -1.6, 0.6, 0.8, -1.2, -0.6, 0.8, -1.2], 3));
+    const panes = new Mesh(glazing, new MeshBasicMaterial());
+    panes.name = 'StaticWindowFaces';
+    vehicle.add(panes);
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    const glass = vehicle.getObjectByName('windscreen')!;
+    const drops = glass.getObjectByName('windscreen-drops') as InstancedMesh;
+    for (let t = 1; t <= 60; t++) f.frame(t * 50);
+    expect(drops.count).toBeGreaterThan(0);
+    expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
+    const seen = new Map<string, boolean>();
+    f.renderer.render.mockImplementation((_scene, camera) => { seen.set(camera.name, glass.visible); });
+    f.frame(3100);
+    expect(seen.get('driver-camera')).toBe(true);
+    expect(seen.get('mirror-rear-camera')).toBe(false);
+    p.updateSettings({ ...settings, cameraMode: 'chase' });
+    f.frame(3200);
+    expect(seen.get('chase-camera')).toBe(false);
+    p.dispose();
+    expect(vehicle.getObjectByName('windscreen')).toBeUndefined();
+  });
+});
+
+describe('free-drive contact with NPC traffic (#116)', () => {
+  /** A free drive with one kind of actor, run until one is on the road; returns it. */
+  function meet(kind: 'car' | 'pedestrian') {
+    const f = fixture();
+    const config = { ...options(), environmentId: 'two-way' as const,
+      worldElements: { pedestrians: kind === 'pedestrian', cars: kind === 'car', obstacles: false } };
+    const contacts: ((colliderId: string) => void)[] = [];
+    const createRig = rigModule.createVehicleRig;
+    vi.spyOn(rigModule, 'createVehicleRig').mockImplementation((...args) => {
+      const rig = createRig(...args);
+      return { ...rig, onContact: (handler) => {
+        contacts.push(handler as (colliderId: string) => void);
+        return rig.onContact(handler);
+      } };
+    });
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps, { kind: 'sandbox' });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    const actors = config.sceneAssets.vehicle.parent!.getObjectByName('lesson-actors')!;
+    let t = 0;
+    let actor = actors.children.find((node) => node.visible);
+    for (let i = 0; i < 1200 && !actor; i++) {
+      t += 50;
+      f.frame(t);
+      actor = actors.children.find((node) => node.visible);
+    }
+    expect(actor, `no ${kind} appeared`).toBeDefined();
+    expect(f.events.onPaused).not.toHaveBeenCalled();
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    /** Puts the learner's car on the actor and runs one frame. */
+    const collide = () => {
+      body.position.x = actor!.position.x;
+      body.position.z = actor!.position.z;
+      f.frame(t + 1000 / 60);
+    };
+    return { f, p, contacts, collide };
+  }
+
+  it.each([
+    ['car', 'contactStopCar'], ['pedestrian', 'contactStopPedestrian'],
+  ] as const)('stops for good on contact with a %s', (kind, notice) => {
+    const { f, p, collide } = meet(kind);
+    collide();
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact', kind);
+    expect(f.events.onNotice).toHaveBeenLastCalledWith(notice);
+    expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
+    expect(f.frames.size).toBe(0);
+    expect(p.resume()).toBe(false);
     p.dispose();
   });
 
-  it('shows the windscreen overlay only in driver view and removes it on dispose', () => {
-    const f = fixture();
-    const p = start(f, 'roadside', 'storm');
-    f.frame(20);
-    const overlay = f.container.querySelector<HTMLCanvasElement>('canvas.windscreen-overlay')!;
-    expect(overlay.hidden).toBe(false);
-    p.updateSettings({ ...settings, cameraMode: 'chase' });
-    f.frame(40);
-    expect(overlay.hidden).toBe(true);
+  it('reports only the wall when both are hit in the same step', () => {
+    const { f, p, contacts, collide } = meet('car');
+    const step = f.world.step.bind(f.world);
+    vi.spyOn(f.world, 'step').mockImplementationOnce((...args) => {
+      step(...args);
+      contacts[0]!('some-wall');
+    });
+    collide();
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    expect(f.events.onNotice).toHaveBeenLastCalledWith('contactStop');
     p.dispose();
-    expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
   });
 });

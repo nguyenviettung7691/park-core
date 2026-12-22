@@ -933,7 +933,9 @@ describe('batch 06 HUD corners', () => {
     expect(brake.getAttribute('aria-label')).toBe('Phanh tay: Bật');
     expect(brake.dataset.on).toBe('true');
     hud.update(telemetry, 'keyboard');
-    expect(node.querySelector('[data-telemetry="indicator"]')?.textContent).toBe(messages.indicatorRight);
+    // The arrow lamps say it all: no text names the signal (#116).
+    expect(node.querySelector('[data-telemetry="indicator"]')).toBeNull();
+    expect(node.textContent).not.toMatch(/xi.nhan/i);
     expect(node.querySelector('[data-telemetry="brake"]')?.tagName).toBe('METER');
     expect(node.querySelector('[data-lamp="right"]')?.getAttribute('data-on')).toBe('true');
     expect(node.querySelector('[data-lamp="left"]')?.getAttribute('data-on')).toBe('false');
@@ -2969,7 +2971,6 @@ describe('seatbelt, hazard and ignition on the telemetry panel', () => {
     expect(panel.dataset.ignition).toBe('off');
     // The text stays (so the panel keeps its size); CSS hides it. The engaged gear is not lit.
     expect(panel.querySelectorAll('.gear-cell[data-active="true"]')).toHaveLength(0);
-    expect(field('indicator').textContent).toBe('');
     for (const name of ['headlights', 'wipers', 'seatbelt', 'left', 'right', 'hazard']) {
       expect(lamp(name).dataset.on, name).toBe('false');
     }
