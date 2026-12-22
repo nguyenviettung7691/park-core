@@ -100,7 +100,7 @@ export interface WindshieldSpec {
   readonly heightM: number;
   readonly halfWidthBottomM: number;
   readonly halfWidthTopM: number;
-  /** Height of both pivots on the plane: just below the glass. */
+  /** Height of both pivots on the plane: at the glass foot, so the resting blades clear the hood. */
   readonly pivotYM: number;
   /** Blade angle at rest, raised enough that the parallel blades do not cross. */
   readonly restRad: number;
@@ -113,14 +113,14 @@ export const windshields: Readonly<Record<VehicleId, WindshieldSpec>> = {
   sedan: {
     footM: [0, 0.83, -1.68], slopeRad: Math.atan2(0.62, 0.465),
     heightM: 0.7125, halfWidthBottomM: 0.74, halfWidthTopM: 0.6573,
-    pivotYM: -0.03, restRad: 0.07, sweepRad: 1.63,
-    blades: [{ pivotXM: -0.56, lengthM: 0.72 }, { pivotXM: 0.02, lengthM: 0.7 }],
+    pivotYM: 0.012, restRad: 0.06, sweepRad: 1.74,
+    blades: [{ pivotXM: -0.5, lengthM: 0.68 }, { pivotXM: 0.04, lengthM: 0.68 }],
   },
   cuv: {
     footM: [0, 0.99, -1.62], slopeRad: Math.atan2(0.555, 0.5238),
     heightM: 0.6944, halfWidthBottomM: 0.75, halfWidthTopM: 0.6772,
-    pivotYM: -0.03, restRad: 0.07, sweepRad: 1.78,
-    blades: [{ pivotXM: -0.48, lengthM: 0.7 }, { pivotXM: 0.04, lengthM: 0.7 }],
+    pivotYM: 0.012, restRad: 0.06, sweepRad: 1.74,
+    blades: [{ pivotXM: -0.52, lengthM: 0.66 }, { pivotXM: 0.06, lengthM: 0.66 }],
   },
 };
 

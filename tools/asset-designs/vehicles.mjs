@@ -2,7 +2,7 @@
 import { boxGeometry, cylinderXGeometry, facesGeometry, mergeGeometry,
   torusGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { palette } from './palette.mjs';
-import { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M } from '../../src/vehicle/asset-contract.ts';
+import { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M, windshields } from '../../src/vehicle/asset-contract.ts';
 import { GATE_GEARS } from '../../src/vehicle/shifter.ts';
 
 export function authorVehicle({ root, addNode, addMesh }, assetId, data) {
@@ -586,7 +586,32 @@ function authorClosedShell({ addNode, addMesh }, data, s, shape) {
   }));
   outerGlass.singleSided = true;
   addMesh('ExteriorWindowFaces', addNode('ExteriorGlazing', body), outerGlass, palette.glass);
+  if (data.wiperArms) authorWiperArms({ addMesh }, body, windshields[data.id]);
   return { body, sill, archRadius, aPillarBaseZ: frontEdge(belt) + aWidth };
+}
+
+// Wiper arms (issue #118, candidate; WIPER_ARMS_DEFAULT in tools/generate-assets.mjs). Each node's
+// origin is its pivot from the shared windshield contract. Its +X runs along the resting blade, +Y a
+// quarter turn up the glass and +Z into the car, so a positive Z rotation sweeps the blade up from
+// the car's right. The blade spans to the contract length: what it covers is what the rain
+// simulation clears.
+const wiperBlack = [0.06, 0.06, 0.07], wiperMetal = [0.13, 0.13, 0.14];
+function authorWiperArms({ addMesh }, body, spec) {
+  const part = (size, center, color) => transformGeometry(boxGeometry(size, color), center);
+  const s = Math.sin(spec.slopeRad), c = Math.cos(spec.slopeRad);
+  const tilt = Math.PI / 2 - spec.slopeRad, halfTilt = tilt / 2, halfRest = spec.restRad / 2;
+  // [right, up, inward] = [x, [0, s, c], [0, -c, s]] is a turn of `tilt` about X.
+  const [a, w] = [Math.sin(halfTilt), Math.cos(halfTilt)], [z, k] = [Math.sin(halfRest), Math.cos(halfRest)];
+  const rotation = [a * k, -a * z, w * z, w * k];
+  spec.blades.forEach(({ pivotXM, lengthM }, index) => {
+    const armLength = lengthM * 0.6, bladeFrom = 0.05;
+    addMesh(index === 0 ? 'WiperArmLeft' : 'WiperArmRight', body, mergeGeometry([
+      part([0.034, 0.034, 0.03], [0, 0, -0.02], wiperBlack),
+      part([armLength, 0.014, 0.008], [armLength / 2, 0, -0.03], wiperMetal),
+      part([lengthM * 0.35, 0.012, 0.01], [armLength, 0, -0.021], wiperBlack),
+      part([lengthM - bladeFrom, 0.008, 0.013], [(lengthM + bladeFrom) / 2, 0, -0.0095], wiperBlack),
+    ]), wiperBlack, [spec.footM[0] + pivotXM, spec.footM[1] + spec.pivotYM * s, spec.footM[2] + spec.pivotYM * c], rotation);
+  });
 }
 
 // Telemetry-driven exterior lamps (issue #11). Each node is one batched mesh of thin bright

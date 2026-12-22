@@ -57,8 +57,8 @@ purpose, as we read it, is immersion: rain that belongs to the cars from every c
 - Windshield corners, pivots, rest angle, sweep angle and blade length live once, per vehicle, in
   `src/vehicle/asset-contract.ts`. The generator and the runtime both read them.
 - Starting geometry, from a coverage calculation on both windshields: pivots about 0.5 m left of
-  centre and at centre, blades about 0.7 m, sweep about 100 degrees. That clears about 76% of the
-  sedan glass and 77% of the CUV glass without passing the glass edge. **The swept share must be at
+  centre and at centre, blades about 0.7 m, sweep about 100 degrees. That clears about 75% of the
+  sedan glass and 73% of the CUV glass without passing the glass edge. **The swept share must be at
   least 70%.** Today's blades sweep the whole screen, so the unswept corners staying wet is new and
   intended.
 - NPC and parked cars get the arms because they clone `Exterior`. The arms must not change the
