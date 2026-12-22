@@ -251,6 +251,11 @@ export interface AmbientActorEntry {
   readonly actor: ActorDefinition;
   readonly startS: number;
   readonly periodS: number;
+  /**
+   * A due start waits while any of the learner's footprint is in this area: where a learner who has
+   * found the road clear would be hit by an actor appearing now. Absent: no such wait.
+   */
+  readonly startClearOf?: OrientedRegion;
 }
 
 export type ActorSchedule =

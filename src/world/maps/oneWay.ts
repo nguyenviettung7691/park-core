@@ -16,6 +16,8 @@ export const oneWayStreet = {
   kerbX: 4.05, laneLineX: -1.15, leftLaneX: -2.6, rightLaneX: 0.3, bayX: [1.75, 4.05],
   playZ: [-50, 50], lessonZ: [-15.5, 15.5], zebraZ: -26, zebraHalfWidthM: 1.5,
   exitStreetZ: [-40, -35], returnStreetZ: [36, 41], backLaneX: [24, 29],
+  /** Where on the main street a traffic car may pass a stopped learner. */
+  passZ: [34, -20],
 } as const;
 
 const { kerbX, bayX, rightLaneX, playZ, lessonZ, exitStreetZ, returnStreetZ, backLaneX } = oneWayStreet;

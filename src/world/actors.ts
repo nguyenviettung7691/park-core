@@ -319,7 +319,21 @@ function sameActorFloor(a: ActorDefinition, b: ActorDefinition): boolean {
   return (a.floorY ?? 0) === (b.floorY ?? 0);
 }
 
+/** The learner is in the area this entry's starts keep clear of (AmbientActorEntry.startClearOf). */
+function startHeldByLearner(state: ActorWorldState, index: number): boolean {
+  const entry = state.schedule.entries[index];
+  if (!('periodS' in entry) || entry.startClearOf === undefined
+    || !learnerOnFloorOf(entry.actor)) return false;
+  const { centerM, halfWidthM, halfLengthM, headingRad } = entry.startClearOf;
+  orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad).forEach(([x, , z], i) => {
+    spawnBox[2 * i] = x;
+    spawnBox[2 * i + 1] = z;
+  });
+  return flatOverlap(spawnBox, 0, 4, learnerScratch.points, 0, learnerScratch.count);
+}
+
 function spawnClear(state: ActorWorldState, cursors: readonly ActorCursor[], index: number): boolean {
+  if (startHeldByLearner(state, index)) return false;
   const definition = definitionOf(state.schedule, index);
   const path = state.paths[index];
   if (learnerOnFloorOf(definition) && corridorBlocked(definition, path, 0, START_CLEAR_M,
@@ -359,7 +373,7 @@ function startDueActors(state: ActorWorldState, cursors: ActorCursor[],
       // Free-drive cap: stay hidden (and retry next step) while the cap is already reached.
       if (cursors.filter(isVisible).length >= MAX_AMBIENT_ACTIVE) return;
       // Spawn clear: same retry while the learner or another visible actor sits on the first
-      // START_CLEAR_M of the path.
+      // START_CLEAR_M of the path, or the learner is in the entry's startClearOf area.
       if (before !== null && !spawnClear(state, cursors, index)) return;
       cursors[index] = activate(cursors[index], entry.actor, timeS, cycle,
         targetSpeed(state, entry.actor, state.paths[index], 0));
@@ -635,7 +649,9 @@ function giveWayHeld(
       startsInS = state.timeS < entry.startS
         ? entry.startS - state.timeS
         : due > other.cycle ? 0 : entry.startS + (due + 1) * entry.periodS - state.timeS;
-      if (startsInS >= crossS) continue;
+      // A start the learner is holding back does not count: were the learner queueing behind this
+      // car, the two would wait for each other for good.
+      if (startsInS >= crossS || startHeldByLearner(state, j)) continue;
     }
     const visible = isVisible(other);
     const otherPath = visible ? pathOf(state, j, other) : state.paths[j];

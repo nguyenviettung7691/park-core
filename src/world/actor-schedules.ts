@@ -6,6 +6,7 @@ import type {
   AmbientActorEntry,
   EnvironmentId,
   GroundPoint,
+  OrientedRegion,
   PedestrianYield,
   ScenarioDefinition,
   VehicleId,
@@ -87,8 +88,9 @@ export const waitDetour: ActorDetour = { kind: 'wait' };
 export const passDetour = (lateralM: number, betweenM: readonly [number, number]): ActorDetour =>
   ({ kind: 'pass', lateralM, betweenM });
 
-function ambient(actor: ActorDefinition, startS: number, periodS: number): AmbientActorEntry {
-  return { actor, startS, periodS };
+function ambient(actor: ActorDefinition, startS: number, periodS: number,
+  startClearOf?: OrientedRegion): AmbientActorEntry {
+  return { actor, startS, periodS, ...(startClearOf === undefined ? {} : { startClearOf }) };
 }
 
 /**
@@ -170,8 +172,20 @@ const LOOP_ROUTE = (() => {
   };
 })();
 
-/** Route distances of the main street's passing stretch, z = 34 to -20, for a car from its south end. */
-const PASS_BETWEEN_M = [STREET_END_Z - 34, STREET_END_Z + 20] as const;
+/** Route distances of the main street's passing stretch for a car from its south end. */
+const PASS_BETWEEN_M = [STREET_END_Z - oneWayStreet.passZ[0], STREET_END_Z - oneWayStreet.passZ[1]] as const;
+/**
+ * The end of the return street and its mouth across both main-street lanes, x = -4.05 to 15 and
+ * z = 33 to 41. A car appears 3.8 s from here at full speed: none does while the learner, who may
+ * have found the road clear and be pulling out, is in it.
+ */
+const REJOIN_AREA: OrientedRegion = (() => {
+  const x = [-oneWayStreet.kerbX, 15] as const, z = [33, oneWayStreet.returnStreetZ[1]] as const;
+  return {
+    centerM: [middle(x), 0, middle(z)], halfWidthM: (x[1] - x[0]) / 2, halfLengthM: (z[1] - z[0]) / 2,
+    headingRad: 0,
+  };
+})();
 /** Lane centre to lane centre. */
 const LANE_CHANGE_M = oneWayStreet.rightLaneX - oneWayStreet.leftLaneX;
 
@@ -215,18 +229,19 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // out by the left lane. On the main street from z = 34 to -20 a car held by a stopped learner
     // passes it through the other lane; elsewhere it waits. Two such cars that stopped for each
     // other would stay so for good, so the loop car gives way from its line in the return street
-    // until it is straight in the left lane: it holds on the line, in nobody's path.
+    // until it is straight in the left lane: it holds on the line, in nobody's path. No car appears
+    // while the learner is where the return street meets the main street.
     // Walkers keep to the pavements and step away from the kerb. The one at the zebra starts beside
     // the kerb, off the left pavement's line; the one round the block keeps nearer the shops than
     // the walker on the right pavement and crosses no street. The starts and periods never have
     // more than five actors on the map together in clear weather with no learner in the way.
     roadside: Object.freeze([
       ambient(car('car-roadside-left', laneRoute(oneWayStreet.leftLaneX), ROADSIDE_CAR_MPS,
-        passDetour(-LANE_CHANGE_M, PASS_BETWEEN_M)), 2, 30),
+        passDetour(-LANE_CHANGE_M, PASS_BETWEEN_M)), 2, 30, REJOIN_AREA),
       ambient(car('car-roadside-right', laneRoute(oneWayStreet.rightLaneX), ROADSIDE_CAR_MPS,
-        passDetour(LANE_CHANGE_M, PASS_BETWEEN_M), { model: 'cuv' }), 8, 30),
+        passDetour(LANE_CHANGE_M, PASS_BETWEEN_M), { model: 'cuv' }), 8, 30, REJOIN_AREA),
       ambient(car('car-roadside-loop', LOOP_ROUTE.path, ROADSIDE_CAR_MPS,
-        passDetour(LANE_CHANGE_M, PASS_BETWEEN_M), { giveWayM: LOOP_ROUTE.giveWayM }), 15, 90),
+        passDetour(LANE_CHANGE_M, PASS_BETWEEN_M), { giveWayM: LOOP_ROUTE.giveWayM }), 15, 90, REJOIN_AREA),
       walker('ped-roadside-left', [[-5.6, 45], [-5.6, -45]],
         [along('left', 0.5, [1.28, 0.35])], 1, 180),
       walker('ped-roadside-right', [[5.6, 33], [5.6, -33]],
