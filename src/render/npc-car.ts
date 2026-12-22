@@ -8,6 +8,7 @@ import type { Indicator, VehicleId } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { makeLit } from './lit-materials';
 import { mergeShell } from './merge-shell';
+import { instanceParts } from './part-instances';
 
 /** Turn-lamp flash rate: on for half of each 1 / BLINK_HZ period. */
 export const BLINK_HZ = 1.5;
@@ -83,9 +84,11 @@ export interface NpcCar {
 /**
  * A true-proportion NPC car: the template's exterior and wheels, scaled uniformly to the
  * model's body length. Wheels spin about their axle inside a steer pivot, so roll and steer
- * compose. The fixed shell is one mesh, so a car costs few draw calls. Lamps are meshes; the headlights add one combined `SpotLight` beam (mirroring the
- * learner's lamps) and two additive glare sprites that fade with the viewing angle. All
- * materials are made light-receiving so either model's body picks up other cars' beams.
+ * compose. To cost few draw calls the fixed shell is one mesh, and the wheels and the wiper arms
+ * are one instanced mesh each, whose copies follow the named nodes. Lamps are meshes; the
+ * headlights add one combined `SpotLight` beam (mirroring the learner's lamps) and two additive
+ * glare sprites that fade with the viewing angle. All materials are made light-receiving so
+ * either model's body picks up other cars' beams.
  */
 export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
   const profile = profiles[model];
@@ -121,7 +124,6 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
 
   shape.add(cloneOwned('Exterior'));
   // Each wheel sits in a pivot at its hub: the pivot yaws (steer), the wheel spins about x.
-  const wheels: Object3D[] = [];
   const steerPivots: Object3D[] = [];
   for (const name of WHEELS) {
     const wheel = cloneOwned(name);
@@ -131,7 +133,6 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
     wheel.position.set(0, 0, 0);
     pivot.add(wheel);
     shape.add(pivot);
-    wheels.push(wheel);
     if (name === 'WheelFL' || name === 'WheelFR') steerPivots.push(pivot);
   }
 
@@ -152,6 +153,11 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
   const bounds = new Box3().setFromObject(shape);
   for (const { lamp, parent } of lamps) parent.add(lamp);
   mergeShell(shape, [...WHEELS, ...WIPER_ARMS]);
+  const meshes = (names: readonly string[]) => names.map((name) => shape.getObjectByName(name))
+    .filter((node): node is Mesh<BufferGeometry, Material> => node instanceof Mesh);
+  instanceParts(shape, meshes(WHEELS), 'Wheels');
+  instanceParts(shape, meshes(WIPER_ARMS), 'WiperArms');
+  const wheels = WHEELS.map((name) => shape.getObjectByName(name)!);
   const size = bounds.getSize(new Vector3());
   if ([size.x, size.y, size.z].some((value) => !Number.isFinite(value) || value <= 0)) {
     throw new Error('Invalid NPC car template bounds');

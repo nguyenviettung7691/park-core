@@ -42,7 +42,7 @@ function setup(environmentId: EnvironmentId, weather: Weather, extra: Partial<Ra
 
 function beads(root: Object3D): InstancedMesh[] {
   const found: InstancedMesh[] = [];
-  root.traverse((node) => { if (node instanceof InstancedMesh) found.push(node); });
+  root.traverse((node) => { if (node instanceof InstancedMesh && node.name.startsWith('rain-')) found.push(node); });
   return found;
 }
 const count = (root: Object3D) => beads(root).reduce((sum, mesh) => sum + mesh.count, 0);

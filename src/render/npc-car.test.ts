@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, Light, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Sprite, SpriteMaterial, Vector3,
+  Box3, BoxGeometry, InstancedMesh, Light, Matrix4, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import type { VehicleId } from '../contracts';
 import { describe, expect, it } from 'vitest';
@@ -30,8 +30,9 @@ function bodyBounds(root: Object3D): Box3 {
   const visit = (node: Object3D) => {
     if (node.name.endsWith('Lit')) return;
     if (node instanceof Mesh) {
-      node.geometry.computeBoundingBox();
-      bounds.union(node.geometry.boundingBox!.clone().applyMatrix4(node.matrixWorld));
+      const source = node instanceof InstancedMesh ? node : node.geometry;
+      source.computeBoundingBox();
+      bounds.union(source.boundingBox!.clone().applyMatrix4(node.matrixWorld));
     }
     for (const child of node.children) visit(child);
   };
@@ -241,7 +242,7 @@ describe('npc car', () => {
 
 describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: VehicleId) => {
   const load = async () => (await parseGlb(buildGlb(id))).children[0]!;
-  const MOVING = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'WiperArmLeft', 'WiperArmRight'];
+  const WHEELS = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'], ARMS = ['WiperArmLeft', 'WiperArmRight'];
   const shown = (root: Object3D) => {
     const meshes: Mesh[] = [];
     root.traverseVisible((node) => { if (node instanceof Mesh) meshes.push(node); });
@@ -261,14 +262,78 @@ describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: Ve
     });
   }
 
-  it('is one mesh beside the wheels and the wiper arms, which still move on their own', async () => {
+  it('is one mesh beside one for the wheels and one for the wiper arms', async () => {
     const car = createNpcCar(await load(), id);
     car.update(calm, false, 0);
-    expect(shown(car.root).map(({ name }) => name).sort()).toEqual(['Body', ...MOVING].sort());
-    const tyre = car.root.getObjectByName('WheelFL')!;
-    car.update({ ...calm, strideM: 1, steerRad: 0.2 }, false, 0);
-    expect(tyre.rotation.x).not.toBe(0);
-    expect(tyre.parent!.rotation.y).toBeCloseTo(0.2, 6);
+    expect(shown(car.root).map(({ name }) => name).sort()).toEqual(['Body', 'Wheels', 'WiperArms']);
+  });
+
+  it('draws each wheel and arm where its own node is, however they turn', async () => {
+    const template = await load();
+    const car = createNpcCar(template, id);
+    const drawn = (name: string) => car.root.getObjectByName(name) as InstancedMesh;
+    const expectInPlace = () => {
+      car.root.updateMatrixWorld();
+      for (const [mesh, names] of [[drawn('Wheels'), WHEELS], [drawn('WiperArms'), ARMS]] as const) {
+        expect(mesh.count).toBe(names.length);
+        names.forEach((name, i) => {
+          const matrix = new Matrix4();
+          mesh.getMatrixAt(i, matrix);
+          const node = car.root.getObjectByName(name)!.matrixWorld.elements;
+          matrix.premultiply(mesh.matrixWorld).elements.forEach((value, k) => expect(value).toBeCloseTo(node[k]!, 5));
+          const shape = (template.getObjectByName(name) as Mesh).geometry;
+          for (const part of ['position', 'normal', 'color']) {
+            expect(mesh.geometry.getAttribute(part).array).toEqual(shape.getAttribute(part).array);
+          }
+        });
+      }
+    };
+    expectInPlace();
+    car.root.position.set(3, 0, -7);
+    car.root.rotation.y = 0.8;
+    car.update({ ...calm, strideM: 1.3, steerRad: 0.4 }, false, 0);
+    for (const name of ARMS) car.root.getObjectByName(name)!.rotateZ(1.2);
+    expectInPlace();
+    // Nothing is sent to the GPU again until something turns.
+    const { version } = drawn('Wheels').instanceMatrix;
+    car.root.updateMatrixWorld();
+    expect(drawn('Wheels').instanceMatrix.version).toBe(version);
+    car.update({ ...calm, strideM: 1.4, steerRad: 0.4 }, false, 0);
+    car.root.updateMatrixWorld();
+    expect(drawn('Wheels').instanceMatrix.version).toBeGreaterThan(version);
+  });
+
+  it('hides an arm with its node', async () => {
+    const car = createNpcCar(await load(), id);
+    const arms = car.root.getObjectByName('WiperArms') as InstancedMesh;
+    const show = (visible: boolean) => {
+      for (const name of ARMS) car.root.getObjectByName(name)!.visible = visible;
+      car.root.updateMatrixWorld();
+      return arms.count;
+    };
+    expect(show(false)).toBe(0);
+    expect(show(true)).toBe(2);
+  });
+
+  it('is never culled while a wheel or an arm is in view', async () => {
+    const car = createNpcCar(await load(), id);
+    for (const [name, nodes] of [['Wheels', WHEELS], ['WiperArms', ARMS]] as const) {
+      const mesh = car.root.getObjectByName(name) as InstancedMesh;
+      const { position } = mesh.geometry.attributes;
+      for (const turn of [0, 0.6, 1.5, 3]) {
+        car.update({ ...calm, strideM: turn, steerRad: 0.6 }, false, 0);
+        for (const node of nodes) if (name === 'WiperArms') car.root.getObjectByName(node)!.rotateZ(turn);
+        car.root.updateMatrixWorld();
+        const sphere = mesh.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld);
+        for (const node of nodes) {
+          const { matrixWorld } = car.root.getObjectByName(node)!;
+          for (let i = 0; i < position!.count; i++) {
+            const at = new Vector3().fromBufferAttribute(position!, i).applyMatrix4(matrixWorld);
+            expect(sphere.distanceToPoint(at)).toBeLessThan(1e-4);
+          }
+        }
+      }
+    }
   });
 
   it('keeps every triangle, normal and colour of the separate parts in place', async () => {
@@ -278,7 +343,7 @@ describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: Ve
     template.getObjectByName('ParkedGlazing')!.visible = true;
     template.getObjectByName('ExteriorGlazing')!.visible = false;
     const source = template.getObjectByName('Exterior')!;
-    const parts = shown(source).filter(({ name }) => !name.endsWith('Lit') && !MOVING.includes(name));
+    const parts = shown(source).filter(({ name }) => !name.endsWith('Lit') && ![...WHEELS, ...ARMS].includes(name));
     expect(parts.length).toBeGreaterThan(5);
     template.updateMatrixWorld(true);
     car.root.updateMatrixWorld(true);

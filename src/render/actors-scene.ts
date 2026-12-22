@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry, Sprite, type Material, type Object3D, type SpotLight,
+  BoxGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, SphereGeometry, Sprite, type Material, type Object3D, type SpotLight,
 } from 'three';
 import type { ActorDefinition, Vec3Data, VehicleId } from '../contracts';
 import type { ActorPose } from '../world/actors';
@@ -178,6 +178,7 @@ export function createActorsScene(
         // Glare sprite materials are per car; their texture is a shared cache and stays alive.
         if (object instanceof Sprite) { resources.add(object.material); return; }
         if (!(object instanceof Mesh)) return;
+        if (object instanceof InstancedMesh) resources.add(object);
         resources.add(object.geometry);
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const material of materials) resources.add(material);

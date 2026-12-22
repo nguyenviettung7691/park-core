@@ -2,7 +2,7 @@ import { BufferGeometry, Material, Mesh, type MeshLambertMaterial, type Object3D
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Materials that draw the same way, whatever their names. */
-function looksAlike(a: Material, b: Material): boolean {
+export function looksAlike(a: Material, b: Material): boolean {
   return a.type === b.type && a.side === b.side && a.vertexColors === b.vertexColors &&
     !a.transparent && !b.transparent &&
     (a as MeshLambertMaterial).color.equals((b as MeshLambertMaterial).color);

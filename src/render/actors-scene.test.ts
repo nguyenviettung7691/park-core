@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Sprite, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Sprite, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import type { ActorDefinition } from '../contracts';
@@ -38,8 +38,9 @@ function bodyBounds(root: Object3D): Box3 {
   const visit = (node: Object3D) => {
     if (node.name.endsWith('Lit')) return;
     if (node instanceof Mesh) {
-      node.geometry.computeBoundingBox();
-      bounds.union(node.geometry.boundingBox!.clone().applyMatrix4(node.matrixWorld));
+      const source = node instanceof InstancedMesh ? node : node.geometry;
+      source.computeBoundingBox();
+      bounds.union(source.boundingBox!.clone().applyMatrix4(node.matrixWorld));
     }
     for (const child of node.children) visit(child);
   };
@@ -165,6 +166,14 @@ describe('actors scene', () => {
     const scene = build();
     const panels = scene.group.getObjectByName('HeadlampsLit') as Mesh<BoxGeometry, MeshBasicMaterial>;
     const spies = [vi.spyOn(panels.geometry, 'dispose'), vi.spyOn(panels.material, 'dispose')];
+    scene.dispose();
+    for (const spy of spies) expect(spy).toHaveBeenCalledOnce();
+  });
+
+  it('disposes the instanced wheels of its cars', () => {
+    const scene = build();
+    const wheels = scene.group.getObjectByName('Wheels') as InstancedMesh;
+    const spies = [vi.spyOn(wheels, 'dispose'), vi.spyOn(wheels.geometry, 'dispose')];
     scene.dispose();
     for (const spy of spies) expect(spy).toHaveBeenCalledOnce();
   });
