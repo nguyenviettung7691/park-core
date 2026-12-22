@@ -31,6 +31,13 @@ const bikes: PropPlacement[] = [
 ];
 
 describe('props scene', () => {
+  it('lists its parked cars', () => {
+    const { parkedCars, group } = createPropsScene([...bikes, { id: 'p1', kind: 'parked-car', x: 0, z: 0, yawRad: 0 }],
+      environment(), vehicleTemplate());
+    expect(parkedCars).toHaveLength(1);
+    expect(parkedCars[0]).toBe(group.getObjectByName('p1'));
+  });
+
   it('draws every placement of one kind as a single instanced mesh at its pose', () => {
     const props = createPropsScene(bikes, environment(), vehicleTemplate());
     const instanced: InstancedMesh[] = [];

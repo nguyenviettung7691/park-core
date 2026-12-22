@@ -17,6 +17,11 @@ function runtime(stepIndex: number): LessonRuntime {
 }
 
 describe('lesson scene', () => {
+  it('lists its parked cars, without the wheel stops', () => {
+    const { parkedCars } = createLessonScene(scenarios[1]!, vehicleTemplate(), wheelStopTemplate());
+    expect(parkedCars.map(({ name }) => name)).toEqual(['stage1-parked-left', 'stage1-parked-right']);
+  });
+
   it('moves the current-step highlight when the active lesson step changes', () => {
     const lessonScene = createLessonScene(scenarios[1]!, vehicleTemplate(), wheelStopTemplate());
     const highlight = lessonScene.group.getObjectByName('lesson-current-step');
