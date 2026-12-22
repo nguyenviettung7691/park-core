@@ -12,6 +12,7 @@ import {
   PEDAL_PEAK_GAIN, STEERING_PEAK_GAIN, SEATBELT_PEAK_GAIN, GEAR_PEAK_GAIN,
   RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
   THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
+  TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
 } from './mix';
 import { MAX_CAR_VOICES } from './actor-model';
 
@@ -216,6 +217,7 @@ describe('driving mix', () => {
     for (const peak of [
       RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
       THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
+      TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
     ]) {
       expect(VOICE_PEAKS).toContain(peak);
     }
@@ -230,10 +232,17 @@ describe('driving mix', () => {
       .toBeLessThanOrEqual(TONE_GAIN * 0.5);
     expect((AIR_PEAK_GAIN + MARKET_PEAK_GAIN + BIRD_PEAK_GAIN + ROOSTER_PEAK_GAIN +
       BARK_PEAK_GAIN + ROOM_PEAK_GAIN) * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    // The busiest roadside set: every bed and one-shot the street can sound at once.
+    expect((AIR_PEAK_GAIN + MARKET_PEAK_GAIN + TRAFFIC_PEAK_GAIN + BIRD_PEAK_GAIN +
+      ROOSTER_PEAK_GAIN + HORN_PEAK_GAIN + MOTORBIKE_PEAK_GAIN + VENDOR_PEAK_GAIN) * DUCK_FACTOR)
+      .toBeLessThanOrEqual(TONE_GAIN * 0.5);
     // Ambience stays under the learner's engine at idle: each tonal one-shot peak is at most
     // the idle gain (thunder is rare and mostly sub-bass, so it may exceed it). Values are
     // provisional; a listening pass will retune them.
-    for (const peak of [BIRD_PEAK_GAIN, ROOSTER_PEAK_GAIN, BARK_PEAK_GAIN]) {
+    for (const peak of [
+      BIRD_PEAK_GAIN, ROOSTER_PEAK_GAIN, BARK_PEAK_GAIN,
+      HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
+    ]) {
       expect(peak).toBeLessThanOrEqual(ENGINE_IDLE_GAIN);
     }
     // The cross-set sum (weather set + map set + engine) is not asserted: storms and the map's

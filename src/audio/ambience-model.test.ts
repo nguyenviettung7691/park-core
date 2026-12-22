@@ -7,9 +7,12 @@ import {
 import { SHELTER_OUTDOOR_SCALE } from './mix';
 import { TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather } from '../world/weather/conditions';
 
-const levelsOut = (): AmbienceLevels => ({ rain: 9, wind: 9, air: 9, market: 9, room: 9 });
+const levelsOut = (): AmbienceLevels => ({
+  rain: 9, wind: 9, air: 9, market: 9, room: 9, traffic: 9,
+});
 const planOut = (): OneShotPlan => ({
   thunder: [1, 1], thunderLevel: 9, rooster: [1, 1], birds: [1, 1], barks: [1, 1],
+  horns: [1, 1], motorbikes: [1, 1], vendor: [1, 1],
 });
 const frame = (
   environmentId: EnvironmentId, weather: Weather = 'clear', timeOfDay: TimeOfDay = 'noon',
@@ -60,10 +63,10 @@ describe('ambience levels', () => {
     expect(air('night')).toBeGreaterThan(0);
   });
 
-  it('plays the market only in two-way and not at night', () => {
+  it('plays the market in two-way and on the roadside, not at night', () => {
     expect(levels(frame('two-way', 'clear', 'noon')).market).toBeGreaterThan(0);
     expect(levels(frame('two-way', 'clear', 'night')).market).toBe(0);
-    for (const env of ['park', 'roadside', 'alley', 'garage', 'carpark'] as const) {
+    for (const env of ['park', 'alley', 'garage', 'carpark'] as const) {
       expect(levels(frame(env)).market).toBe(0);
     }
   });
@@ -135,6 +138,62 @@ describe('one-shot plan', () => {
   });
 });
 
+describe('street ambience', () => {
+  const DUSK = ['daybreak', 'sunset'] as const;
+  const DAY = ['daytime', 'noon', 'afternoon'] as const;
+  const DRY = ['clear', 'cloudy', 'fog'] as const;
+  const HEAVY = ['heavy-rain', 'storm'] as const;
+
+  interface Row {
+    times: readonly TimeOfDay[];
+    weathers: readonly Weather[];
+    traffic: number;
+    market: number;
+    horns: readonly [number, number];
+    motorbikes: readonly [number, number];
+    vendor: readonly [number, number] | null;
+  }
+  const byDay = (times: readonly TimeOfDay[], traffic: number): Row[] => [
+    { times, weathers: DRY, traffic, market: 1, horns: [25, 70], motorbikes: [12, 35], vendor: [45, 110] },
+    { times, weathers: ['light-rain'], traffic, market: 1, horns: [25, 70], motorbikes: [12, 35], vendor: null },
+    { times, weathers: HEAVY, traffic, market: 0.3, horns: [25, 70], motorbikes: [40, 90], vendor: null },
+  ];
+  const ROWS: Row[] = [
+    ...byDay(DUSK, 0.7),
+    ...byDay(DAY, 1),
+    {
+      times: ['night'], weathers: WEATHERS, traffic: 0.35, market: 0,
+      horns: [90, 180], motorbikes: [40, 90], vendor: null,
+    },
+  ];
+
+  it.each(ROWS)('roadside at $times in $weathers', (row) => {
+    for (const t of row.times) for (const w of row.weathers) {
+      const l = levels(frame('roadside', w, t));
+      expect(l.traffic).toBeCloseTo(row.traffic);
+      expect(l.market).toBeCloseTo(row.market);
+      const covered = levels(frame('roadside', w, t, true));
+      expect(covered.traffic).toBeCloseTo(row.traffic * SHELTER_OUTDOOR_SCALE);
+      expect(covered.market).toBeCloseTo(row.market * SHELTER_OUTDOOR_SCALE);
+      const p = plan(frame('roadside', w, t));
+      expect(p.horns).toEqual(row.horns);
+      expect(p.motorbikes).toEqual(row.motorbikes);
+      expect(p.vendor).toEqual(row.vendor);
+    }
+  });
+
+  it('adds nothing to the other maps and leaves the two-way market as it was', () => {
+    for (const env of ['park', 'alley', 'garage', 'carpark', 'two-way'] as const) {
+      for (const w of WEATHERS) for (const t of TIMES_OF_DAY) {
+        const l = levels(frame(env, w, t));
+        expect(l.traffic).toBe(0);
+        expect(l.market).toBe(env === 'two-way' && t !== 'night' ? 1 : 0);
+        expect(plan(frame(env, w, t))).toMatchObject({ horns: null, motorbikes: null, vendor: null });
+      }
+    }
+  });
+});
+
 describe('gap and bark helpers', () => {
   it('maps random to the range ends and null to Infinity', () => {
     expect(nextGapS([10, 30], () => 0)).toBe(10);
@@ -163,9 +222,12 @@ describe('bad input', () => {
   ];
   it('returns zero levels and a null plan', () => {
     for (const f of bad) {
-      expect(levels(f)).toEqual({ rain: 0, wind: 0, air: 0, market: 0, room: 0 });
+      expect(levels(f)).toEqual({ rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0 });
       const p = plan(f);
-      expect(p).toMatchObject({ thunder: null, rooster: null, birds: null, barks: null });
+      expect(p).toMatchObject({
+        thunder: null, rooster: null, birds: null, barks: null,
+        horns: null, motorbikes: null, vendor: null,
+      });
       expect(p.thunderLevel).toBe(0);
     }
   });

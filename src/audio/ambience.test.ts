@@ -9,13 +9,14 @@ import { barkCount, nextGapS, type AmbienceFrame } from './ambience-model';
 import {
   AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, MARKET_PEAK_GAIN,
   RAIN_PEAK_GAIN, ROOM_PEAK_GAIN, ROOSTER_PEAK_GAIN, SHELTER_OUTDOOR_SCALE, THUNDER_PEAK_GAIN,
-  WIND_PEAK_GAIN,
+  HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, TRAFFIC_PEAK_GAIN, VENDOR_PEAK_GAIN, WIND_PEAK_GAIN,
 } from './mix';
 import { synthBird } from './voices/birds';
 import { BED_SPECS } from './voices/beds';
 import { createVoiceKit, type VoiceKit } from './voices/core';
 import { synthBark } from './voices/dog';
 import { synthRooster } from './voices/rooster';
+import { synthHorn, synthMotorbike, synthVendor } from './voices/street';
 import { synthThunder } from './voices/thunder';
 
 type Ctx = RecordingContext;
@@ -116,6 +117,15 @@ describe('createAmbienceSounds beds', () => {
     expect(hasTarget(targets, RAIN_PEAK_GAIN)).toBe(true);
     expect(hasTarget(targets, WIND_PEAK_GAIN)).toBe(true);
     expect(hasTarget(targets, AIR_PEAK_GAIN)).toBe(true);
+    expect(hasTarget(targets, MARKET_PEAK_GAIN)).toBe(true);
+  });
+
+  it('builds traffic and market beds on the roadside', () => {
+    const { ctx, bus, sounds } = setup();
+    sounds.update(frame('roadside', 'clear', 'noon'), 0.016);
+    const targets = bedTargets(ctx, bus);
+    expect(targets).toHaveLength(4);
+    expect(hasTarget(targets, TRAFFIC_PEAK_GAIN)).toBe(true);
     expect(hasTarget(targets, MARKET_PEAK_GAIN)).toBe(true);
   });
 
@@ -306,6 +316,7 @@ function recorder(random: () => number = () => 0) {
   });
   const oneShots: AmbienceOneShots = {
     thunder: stub('thunder'), rooster: stub('rooster'), bird: stub('bird'), bark: stub('bark'),
+    horn: stub('horn'), motorbike: stub('motorbike'), vendor: stub('vendor'),
   };
   const sounds = createAmbienceSounds(kit, random, oneShots);
   const of = (kind: Kind) => plays.filter((p) => p.kind === kind);
@@ -324,6 +335,7 @@ describe('createAmbienceSounds one-shots', () => {
   it('defaults to the synthesised voices', () => {
     expect(synthOneShots).toEqual({
       thunder: synthThunder, rooster: synthRooster, bird: synthBird, bark: synthBark,
+      horn: synthHorn, motorbike: synthMotorbike, vendor: synthVendor,
     });
   });
 
@@ -447,6 +459,33 @@ describe('createAmbienceSounds one-shots', () => {
       .toBeCloseTo(BARK_PEAK_GAIN * SHELTER_OUTDOOR_SCALE, 12);
   });
 
+  const STREET = frame('roadside', 'clear', 'noon');
+
+  it.each([
+    ['horn', 25, HORN_PEAK_GAIN],
+    ['motorbike', 12, MOTORBIKE_PEAK_GAIN],
+    ['vendor', 45, VENDOR_PEAK_GAIN],
+  ] as const)('%s plays each gap at its peak, and silence() restarts the gap', (kind, gapS, peak) => {
+    const { sounds, of, run } = recorder();
+    sounds.update(STREET, 0.05);
+    run(STREET, gapS - 0.5);
+    expect(of(kind)).toHaveLength(0);
+    run(STREET, 1);
+    expect(of(kind)).toHaveLength(1);
+    expect(of(kind)[0]!.peak).toBeCloseTo(peak, 12);
+    run(STREET, gapS - 1);
+    sounds.silence();
+    sounds.update(STREET, 0.05);
+    run(STREET, gapS - 0.5);
+    expect(of(kind)).toHaveLength(1);
+    run(STREET, 1);
+    expect(of(kind)).toHaveLength(2);
+
+    const covered = recorder();
+    covered.run(frame('roadside', 'clear', 'noon', true), gapS + 1);
+    expect(covered.of(kind)[0]!.peak).toBeCloseTo(peak * SHELTER_OUTDOOR_SCALE, 12);
+  });
+
   it('a bark event plays barkCount barks 0.25 to 0.4 s apart', () => {
     for (const r of [0, 0.5, 0.99]) {
       const { of, run } = recorder(() => r);
@@ -504,6 +543,7 @@ describe('createAmbienceSounds one-shots', () => {
     };
     const sounds = createAmbienceSounds(kit, () => 0, {
       thunder: careless, rooster: careless, bird: careless, bark: careless,
+      horn: careless, motorbike: careless, vendor: careless,
     });
     sounds.update(STORM, 0.05);
     for (let i = 0; i < 220; i += 1) sounds.update(STORM, 0.05);

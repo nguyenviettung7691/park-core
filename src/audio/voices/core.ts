@@ -12,6 +12,10 @@ export interface BurstOptions {
   filter: BiquadFilterType;
   cutoffHz: number;
   bodyHz?: number;
+  /** Waveform of the body; a sine by default. */
+  bodyType?: OscillatorType;
+  /** Body pitch at the end as a ratio of bodyHz; 0.6 by default, 1 holds it. */
+  bodyGlide?: number;
   /** Seconds from now until the burst starts. */
   delayS?: number;
   /** Linear rise from silence to peak over this long, before the exponential decay. */
@@ -24,7 +28,7 @@ export interface VoiceKit {
   readonly context: AudioContext;
   readonly bus: AudioNode;
   readonly noise: AudioBuffer;
-  /** A filtered noise burst, optionally with a decaying sine body; dropped at the one-shot cap. */
+  /** A filtered noise burst, optionally with a decaying tonal body; dropped at the one-shot cap. */
   burst(o: BurstOptions): void;
   /** Records the end time of a sequenced voice so tailS() covers it. */
   track(endS: number): void;
@@ -82,9 +86,10 @@ export function createVoiceKit(context: AudioContext, bus: AudioNode): VoiceKit 
     if (body && bodyBranch) {
       bodyBranch.gain.setValueAtTime(BURST_BRANCH_GAIN, start);
       bodyBranch.connect(gain);
-      body.type = 'sine';
+      body.type = options.bodyType ?? 'sine';
       body.frequency.setValueAtTime(options.bodyHz!, start);
-      body.frequency.exponentialRampToValueAtTime(options.bodyHz! * 0.6, end);
+      const glide = options.bodyGlide ?? 0.6;
+      body.frequency.exponentialRampToValueAtTime(options.bodyHz! * glide, end);
       body.connect(bodyBranch);
       body.start(start);
       body.stop(end);

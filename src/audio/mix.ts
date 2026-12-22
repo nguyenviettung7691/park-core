@@ -69,6 +69,11 @@ export const THUNDER_PEAK_GAIN = 0.07;
 export const ROOSTER_PEAK_GAIN = 0.02;
 export const BIRD_PEAK_GAIN = 0.02;
 export const BARK_PEAK_GAIN = 0.025;
+/** The one-way street: a traffic bed and three passing one-shots. */
+export const TRAFFIC_PEAK_GAIN = 0.03;
+export const HORN_PEAK_GAIN = 0.02;
+export const MOTORBIKE_PEAK_GAIN = 0.03;
+export const VENDOR_PEAK_GAIN = 0.02;
 export const AMBIENCE_CABIN_CUTOFF_HZ = 1200;
 /** Outdoor ambience scale when the map is covered; approached with a time constant. */
 export const SHELTER_OUTDOOR_SCALE = 0.1;
@@ -82,6 +87,7 @@ export const VOICE_PEAKS: readonly number[] = [
   NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN, FOOTSTEP_PEAK_GAIN,
   RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
   THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
+  TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
 ];
 
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */
