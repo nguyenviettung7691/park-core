@@ -21,8 +21,8 @@ const vehicles = ['sedan', 'cuv'] as const;
 const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
-const actorsAtS: Record<string, number> = { garage: 22, roadside: 19, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
-/** Per-floor captures at each of the map's `reviewPoses` (multi-storey maps). */
+const actorsAtS: Record<string, number> = { garage: 22, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
+/** Captures at each of the map's `reviewPoses` (floors of a car park, places along a street). */
 const poseShots: Shot[] = ['chase', 'driver', 'overhead-inset'];
 // Widest driver looks (positive yaw = left) at the default seat: the main pass is gated there too.
 const looks = [{ yawRad: 1.92, pitchRad: 0 }, { yawRad: -1.92, pitchRad: 0 }, { yawRad: -2.8, pitchRad: -0.09 }];
@@ -52,7 +52,7 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
   for (const vehicle of vehicles) {
     served = 0;
     expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
-      `&actorsAtS=${actorsAtS[id] ?? 0}`, { beforeRetry: () => { served = 0; } })).toBe('ready');
+      `&time=daytime&actorsAtS=${actorsAtS[id] ?? 0}`, { beforeRetry: () => { served = 0; } })).toBe('ready');
     expect(served, 'candidate environment bytes served once').toBe(1);
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect(report.actorsVisible, `${vehicle} ambient actors on screen`).toBeGreaterThanOrEqual(1);
@@ -78,7 +78,7 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
     for (const pose of reviewPoses) {
       // The car settles at the pose (parking brake, P) on its floor or mid-ramp.
       expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
-        `&actorsAtS=${actorsAtS[id] ?? 0}&pose=${pose.id}`)).toBe('ready');
+        `&time=daytime&actorsAtS=${actorsAtS[id] ?? 0}&pose=${pose.id}`)).toBe('ready');
       const at = await page.evaluate(() => window.phase8Capture.report());
       expect(at.positionM[0], `${vehicle} ${pose.id} x`).toBeCloseTo(pose.x, 3);
       expect(at.positionM[2], `${vehicle} ${pose.id} z`).toBeCloseTo(pose.z, 3);
@@ -116,7 +116,7 @@ map's props and its free-drive ambient actors stepped to ${metrics.actorsAtS} s.
 driver or chase view${reviewPoses.length ? ', every review pose included' : ''}): sedan ${drawCalls.sedan!.maxMain}, CUV ${drawCalls.cuv!.maxMain} (gate 100). Developer visual approval pending.</p>
 ${shots.map((shot) => `<h2>${shot}</h2><section>${vehicles.map((vehicle) =>
     `<figure><figcaption>${vehicle}</figcaption><img src="${vehicle}-${shot}.png" alt="${vehicle} ${shot}"></figure>`).join('')}</section>`).join('')}
-${reviewPoses.length ? `<h2>Per-floor captures</h2><p>The car settled (P, parking brake) at each review
+${reviewPoses.length ? `<h2>Captures at the review poses</h2><p>The car settled (P, parking brake) at each review
 pose; overhead-inset is the in-game overhead inset at full size.</p>` : ''}
 ${reviewPoses.map((pose) => poseShots.map((shot) => `<h2>${pose.id}: ${shot}</h2><section>${vehicles.map((vehicle) =>
     `<figure><figcaption>${vehicle}</figcaption><img src="${vehicle}-${pose.id}-${shot}.png" alt="${vehicle} ${pose.id} ${shot}"></figure>`).join('')}</section>`).join('')).join('')}

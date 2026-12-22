@@ -15,6 +15,7 @@ import { createLessonScene } from '../../../src/render/lesson-scene';
 import { createPropsScene } from '../../../src/render/props-scene';
 import { createRainScene } from '../../../src/render/rain-scene';
 import { createWeatherScene, rainCountFor } from '../../../src/render/weather-scene';
+import { isTimeOfDay } from '../../../src/world/weather/conditions';
 import { isCovered } from '../../../src/world/weather/covered';
 import { OVERHEAD_EXCLUDED_LAYER } from '../../../src/runtime-types';
 import { profiles } from '../../../src/vehicle/profiles';
@@ -124,8 +125,8 @@ const reviewViews: Readonly<Record<EnvironmentId, {
     props: { from: [-5.8, 2.4, -4.8], at: [-9, 1.4, -8] },
     overview: { from: [22, 26, 28], at: [0, 0, 0] }, wholeMapOverhead: false },
   roadside: { background: '#b7b3af', environment: { offset: [-12, 14, 17] },
-    props: { from: [3.8, 2.4, 4], at: [7, 0.6, 0] },
-    overview: { from: [-30, 30, 36], at: [0, 0, 0] }, wholeMapOverhead: false },
+    props: { from: [4.6, 2.2, 20], at: [7.6, 0.6, 25] },
+    overview: { from: [-58, 62, 74], at: [0, 0, 2] }, wholeMapOverhead: false },
   alley: { background: '#b7c4cf', environment: { from: [-8, 21, 5], at: [-12, 0, -2.5] },
     props: { from: [-11.6, 3, 3.5], at: [-10.8, 0.4, 12] },
     overview: { from: [10, 56, 30], at: [0, 0, -1] }, wholeMapOverhead: true },
@@ -181,6 +182,9 @@ async function setup() {
   if (rain !== null && rain !== 'light-rain' && rain !== 'heavy-rain' && rain !== 'storm') {
     throw new Error('Invalid capture rain');
   }
+  // Lights the scene for this time of day; without it only a rain capture is lit.
+  const timeOfDay = params.get('time');
+  if (timeOfDay !== null && !isTimeOfDay(timeOfDay)) throw new Error('Invalid capture time');
   const scenario = stage === null ? null : scenarios[stage as StageId];
   if (scenario && scenario.environmentId !== environment) throw new Error('Capture stage/environment mismatch');
   // Actor captures load the other car model when the NPC cars use it, as the app does.
@@ -269,7 +273,7 @@ async function setup() {
     return scene;
   })();
   // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
-  const conditions = { timeOfDay: 'noon', weather: rain ?? 'clear' } as const;
+  const conditions = { timeOfDay: timeOfDay ?? 'noon', weather: rain ?? 'clear' } as const;
   let randomState = 118;
   const random = () => (randomState = (randomState * 48271) % 2147483647) / 2147483647;
   const wiperArm = assets.vehicle.getObjectByName('WiperArmLeft');
@@ -279,7 +283,7 @@ async function setup() {
     parkedCars: [...props.parkedCars, ...lesson?.parkedCars ?? []],
     environmentId: environment, conditions, preset: 'high', random,
   });
-  const weather = rain === null ? null : createWeatherScene({
+  const weather = rain === null && timeOfDay === null ? null : createWeatherScene({
     scene: content.scene, vehicle: assets.vehicle, lit: content.lit, environmentId: environment,
     conditions, rainCount: rainCountFor('high'), profile: profiles[vehicle], random,
   });
@@ -470,7 +474,7 @@ async function setup() {
       if (lesson) lesson.group.visible = true;
       studioFloor.visible = false;
       alignment.visible = false;
-      content.scene.background = new Color(framing.background);
+      content.scene.background = weatherBackground ?? new Color(framing.background);
       passes = [];
       mirrorIndex = 0;
       recording = true;
