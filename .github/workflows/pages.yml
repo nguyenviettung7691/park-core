@@ -42,19 +42,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Check the user guide
-        shell: bash
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          # A PR fails on a stale or incomplete guide only when it changes something the guide
-          # depends on (tools/guide/scope.mjs); otherwise, and on main, the problems are warnings.
-          if [ "$EVENT" != pull_request ]; then
-            npm run guide:check -- --warn; exit
-          fi
-          # HEAD^1 is the target as merged here; the event's base.sha can be older, or another branch's.
-          # Without it the base is empty, and the check is strict.
-          npm run guide:check -- --base "$(git rev-parse --verify -q HEAD^1 || true)"
       - run: npm run assets:check
       - run: npm run typecheck
       - run: npm run build
@@ -128,6 +115,23 @@ jobs:
         timeout-minutes: 10
         run: xvfb-run --auto-servernum -- npm run test:browser -- phase-8-assets.spec.ts asset-review.spec.ts --headed --global-timeout=540000 --output=test-results/assets
       - run: xvfb-run --auto-servernum -- npm run test:production -- --headed --output=test-results/production
+      - name: Check the user guide
+        # Last, and also after a failed step, so that a stale guide and the other results show together.
+        if: ${{ !cancelled() }}
+        # Nothing about the guide may stop a deployment.
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # A PR fails on a stale or incomplete guide only when it changes something the guide
+          # depends on (tools/guide/scope.mjs); otherwise, and on main, the problems are warnings.
+          if [ "$EVENT" != pull_request ]; then
+            npm run guide:check -- --warn; exit
+          fi
+          # HEAD^1 is the target as merged here; the event's base.sha can be older, or another branch's.
+          # Without it the base is empty, and the check is strict.
+          npm run guide:check -- --base "$(git rev-parse --verify -q HEAD^1 || true)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
