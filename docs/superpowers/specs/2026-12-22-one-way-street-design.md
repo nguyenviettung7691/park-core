@@ -203,3 +203,23 @@ public GLBs match the generator fails for `roadside` until then.
 
 Shop widths, heights and colours; exact furniture positions; actor start times; sound synthesis;
 how instancing and the pass check are structured.
+
+## As built
+
+The text above is as approved. The build differs from it here:
+
+- **Parked cars** are not drawn as instances. Pull request #125 already draws each parked car as
+  one merged mesh, one draw call, with its own rain beads.
+- **Spawn:** z = 20, not about 30, so that a car held behind a learner there stands clear of the
+  return street's mouth and can pass.
+- **Loop car:** it passes, rather than only waits, on its first main-street stretch (z = 34 to
+  -20), waits everywhere else and rejoins into the left lane (x = -2.6), leaving by it. After
+  rejoining it does not pass.
+- **Bays:** the bay at z = -49.2 straddles the north end boundary and always holds a car.
+- **Passing range:** cars change lane only between z = 34 and -20, and the whole pass must fit
+  there, so a car gets past only a learner stopped between about z = 22 and -6. Elsewhere cars
+  wait until the learner moves.
+- **Parked cars in view:** three of the six stand at or past the drivable ends (z = -55.6, -49.2
+  and 54).
+- **Draw calls:** the highest count found in free drive is 96 of 100. It comes from a sweep of
+  places and times, so it is not a proven maximum.

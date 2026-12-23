@@ -88,6 +88,10 @@ Vietnamese.
   - They slow for corners and for rain, fog and storms.
   - On the two-way street, one car gives way to the other at the narrow stretch beside
     the parked row.
+  - On the one-way street, cars wait behind a stopped learner. The first car overtakes, when
+    the other lane is clear, only a learner stopped on the middle of the main street (from just
+    behind the free-drive start to about 26 m ahead of it); elsewhere cars wait until the
+    learner moves. A car that has rejoined from the loop does not overtake.
   - Walkers keep to the sidewalks, wall sides and footpaths of each map.
   - Walkers follow a yield-or-go rule. For a fast or close car they step aside to the
     wall or kerb, or wait at the edge of a crossing. Past a slow or distant car they

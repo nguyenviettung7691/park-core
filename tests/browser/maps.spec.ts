@@ -59,7 +59,7 @@ for (const id of ['alley', 'two-way', 'park', 'carpark']) {
   });
 }
 
-test('the one-way street loads under its name and stays within 100 main-pass draw calls at the spawn and looking down it from the south end', async ({ page }) => {
+test('the one-way street loads under its name and stays within 100 main-pass draw calls at the spawn and looking down it from the south end', { tag: '@smoke' }, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');

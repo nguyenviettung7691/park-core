@@ -397,8 +397,8 @@ describe('one-way street traffic', () => {
    */
   function simulate(schedule: ActorSchedule,
     learnerAt: (timeS: number, seen: readonly ActorBox[]) => LearnerState | null, seconds: number,
-    label: string, once = false) {
-    let state = createActorWorld(schedule, 'realistic');
+    label: string, once = false, speedScale = 1) {
+    let state = createActorWorld(schedule, 'realistic', { speedScaleAt: () => speedScale });
     const finishedAtS = new Map<string, number[]>(schedule.entries.map(({ actor }) => [actor.id, []]));
     let before: readonly ActorBox[] = [];
     let peak = 0;
@@ -502,17 +502,26 @@ describe('one-way street traffic', () => {
   ];
   /** When the learner across both lanes, whom no car can pass, drives off. */
   const LEAVES_S = 300;
-  it.each(places)('never overlaps, touches or drives against the traffic with the learner %s',
-    (place, learner) => {
-      const seconds = place.startsWith('in the') ? 240 : 600;
+  /** Half speed, as slow as rain, fog and storms make the traffic or slower: the first two places again. */
+  const runs = [
+    ...places.map(([place, learner]) => [place, 1, learner] as const),
+    ...places.slice(0, 2).map(([place, learner]) => [place, 0.5, learner] as const),
+  ];
+  it.each(runs)('never overlaps, touches or drives against the traffic with the learner %s, at %sx speed',
+    (place, speedScale, learner) => {
+      // 480 s is still two of the 240 s the learner at the spawn is checked over.
+      const seconds = place.startsWith('in the') ? 240 : speedScale < 1 ? 480 : 600;
       const leaves = place === 'across both lanes';
       const { finishedAtS, peak, latestStartS } = simulate(street,
-        (timeS) => (leaves && timeS >= LEAVES_S ? away : learner), seconds, place);
+        (timeS) => (leaves && timeS >= LEAVES_S ? away : learner), seconds, place, false, speedScale);
       expect(peak).toBeLessThanOrEqual(MAX_AMBIENT_ACTIVE);
       if (place === 'away') {
-        // No start waits for a place under the cap: no more than five actors are ever due together.
-        expect(latestStartS).toBeLessThan(2 * DT);
-        for (const [actorId, times] of finishedAtS) expect(times.length, actorId).toBeGreaterThanOrEqual(3);
+        // At full speed no start waits for a place under the cap: no more than five actors are ever due
+        // together, and each finishes three times. Slower cars stay longer, so there a start may wait.
+        if (speedScale === 1) {
+          expect(latestStartS).toBeLessThan(2 * DT);
+          for (const [actorId, times] of finishedAtS) expect(times.length, actorId).toBeGreaterThanOrEqual(3);
+        }
       }
       if (leaves) {
         for (const { id: carId } of cars) {
@@ -521,7 +530,7 @@ describe('one-way street traffic', () => {
           expect(times.length, `${carId} drives on once the learner leaves`).toBeGreaterThanOrEqual(2);
         }
       }
-      if (place === 'at the spawn') {
+      if (place === 'at the spawn' || speedScale < 1) {
         // Every car gets to its end within each 240 s, however long the learner stays.
         for (const { id: carId } of cars) {
           const times = [0, ...finishedAtS.get(carId)!, seconds];
