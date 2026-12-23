@@ -28,8 +28,8 @@ Bài chỉ kết thúc khi đủ các điều sau:
 
 1. Nếu đã tắt động cơ, nhấn {key:ignition}. Giữ {key:brake}, vào số rồi nhả phanh tay.
 2. Đầu hoặc đuôi xe còn ở ngoài? Tiến hoặc lùi thẳng thêm một chút. Trước khi lùi, luôn nhìn đủ bốn chỗ lại.
-3. Xe lệch sang một bên, hoặc còn xa lề? Cài số D và giữ phanh, đánh hết lái về phía cần tới. Cho xe lăn chừng một giây, rồi đánh hết lái ngược lại. Khi xe thẳng, dừng và trả lái thẳng.
-4. Cài số R, nhìn đủ bốn chỗ rồi lùi thẳng tới gần cuối ô tím. Mỗi lần như vậy xe chỉ nhích vài xăng-ti-mét, nên có khi phải làm vài lần.
+3. Xe lệch sang một bên, hoặc còn xa lề? Cài số D và giữ phanh, đánh hết lái về phía cần tới. Nhả {key:brake} cho xe lăn chừng một giây, rồi đánh hết lái ngược lại. Khi xe thẳng, dừng và trả lái thẳng.
+4. Cài số R, nhìn đủ bốn chỗ rồi lùi thẳng tới khi cả xe nằm trong ô tím. Mỗi lần như vậy xe chỉ nhích vài xăng-ti-mét, nên có khi phải làm vài lần.
 
 > Muốn biết xe chéo bao nhiêu độ, hãy xem hình 360°. Trong hình, xe luôn hướng thẳng lên, nên lề đường nghiêng bao nhiêu độ là xe đang chéo bấy nhiêu.
 
@@ -136,7 +136,7 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 2. Nhấn {key:hazard} để bật đèn khẩn cấp. Nhìn quanh rồi nhấn {key:acknowledge}.
 3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Một người bước ra ngay phía sau rồi đi xa dần, bạn chờ họ đi hẳn.
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake} trong vòng 15 giây.
-5. Đánh hết lái sang phải. Khi xe vừa hơi chéo, sau chừng hai giây rưỡi, trả lái trong một giây rồi lại đánh hết sang phải.
+5. Đánh hết lái sang phải và giữ chừng hai giây rưỡi, lúc đó xe mới hơi chéo. Thả lái một giây, rồi lại đánh hết lái sang phải.
 6. Nhìn hình 360°. Khi góc sau bên trái của xe sắp chạm mép ô tím, đánh hết lái sang trái. Đừng chờ góc đó vào hẳn.
 7. Khi xe song song với tường, dừng rồi trả lái thẳng. So với hình 360°, chỉnh lại nếu cần. Khi cố định xe, nhấn {key:hazard} để tắt đèn khẩn cấp trước khi tắt động cơ.
 
@@ -193,7 +193,7 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 2. Nhấn {key:hazard} để bật đèn khẩn cấp. Nhìn quanh rồi nhấn {key:acknowledge}.
 3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Chờ người đi bộ qua hẳn.
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake} trong vòng 8 giây.
-5. Đánh lái sang phải như bước 5 của bài 5, kể cả nhịp trả lái một giây.
+5. Đánh lái sang phải như bước 5 của bài 5, kể cả nhịp thả lái một giây.
 6. Khi góc sau bên trái của xe sắp chạm mép ô tím, đánh hết lái sang trái. Khi xe song song với lề, dừng rồi trả lái thẳng.
 7. Xe thường còn hơi xa lề. Làm theo mục “Chỉnh lại khi xe chưa nằm đúng”, và nhìn đủ bốn chỗ trước mỗi lần lùi. Khi cố định xe, tắt đèn khẩn cấp trước khi tắt động cơ.
 
@@ -211,7 +211,7 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 
 1. Nhấn {key:seatbelt} để thắt dây. Nhìn quanh rồi nhấn {key:acknowledge}.
 2. Nhấn {key:hazard} để bật đèn khẩn cấp. Bật thêm đèn pha bằng {key:headlights} và gạt mưa bằng {key:wipers}.
-3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Một ô tô chạy tới và dừng ngay sau xe bạn. Vẫn giữ {key:brake}, chờ xe đó quay lại và đi hẳn.
+3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Một ô tô chạy tới và dừng ngay sau xe bạn. Vẫn giữ {key:brake}, chờ xe đó quay đầu đi hẳn.
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake} trong vòng 8 giây.
 5. Đánh hết lái sang phải. Khi xe chéo khoảng 55 độ so với lề, trả lái thẳng.
 6. Để xe lùi tới khi góc sau bên phải vừa vào ô tím, rồi đánh hết lái sang trái. Khi xe song song với lề, dừng rồi trả lái thẳng.
