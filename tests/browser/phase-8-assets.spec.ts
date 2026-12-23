@@ -156,25 +156,28 @@ for (const [environment, actorsAtS, busiest] of [['garage', 22, 2], ['roadside',
 
 // The most main-pass calls found anywhere in free drive: the learner stopped across both lanes at the
 // street's north end, night storm, traffic queued behind (five actors from 86 to 94 s) and the chase
-// camera turned back at it. The lit learner lamps make it 99 calls and a picked mirror 100: no room is left.
+// camera turned back at it. The lit learner lamps make it 95 calls and a picked mirror 96.
 for (const vehicle of ['sedan', 'cuv']) {
   test(`${vehicle} with every lamp lit before queued traffic stays within the sandbox budget`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=roadside` +
       '&time=night&rain=storm&actorsAtS=88&pose=north-end')).toBe('ready');
-    const { lamps, plain, lit } = await page.evaluate(() => {
+    const { nodes, plain, lit } = await page.evaluate(() => {
       const capture = window.phase8Capture;
       capture.stepRain(1.5, true);
       capture.setDriverPose({ foreAftM: 0, heightM: 0, yawRad: -2.8, pitchRad: -0.09 });
       const plain = capture.measureMain('chase').calls;
-      const lamps = capture.setCluster('all-lit');
-      return { lamps, plain, lit: capture.measureMain('chase').calls };
+      capture.setCluster('all-lit');
+      const lit = capture.measureMain('chase').calls;
+      return { nodes: capture.litNodes(), plain, lit };
     });
     await info.attach('main-pass-calls', { body: JSON.stringify({ plain, lit }), contentType: 'application/json' });
     await page.screenshot({ path: info.outputPath(`${vehicle}-north-end-all-lit.png`) });
     expect((await page.evaluate(() => window.phase8Capture.report())).actorsVisible).toBe(5);
-    expect(lamps).toEqual({ SeatbeltLamp: true, HazardLamp: true });
+    expect(nodes).toEqual(['BrakeLampsLit', 'GearLampR', 'HazardLamp', 'HeadlightLamp', 'IndicatorLeftLamp',
+      'IndicatorRightLamp', 'ParkingBrakeLamp', 'ReverseLampsLit', 'SeatbeltLamp', 'TurnSignalLeftLit',
+      'TurnSignalRightLit', 'WiperLamp', 'mirror-highlight']);
     expect(lit, 'the lit lamps are drawn').toBeGreaterThan(plain);
     expect(lit).toBeLessThanOrEqual(100);
     expect(errors).toEqual([]);

@@ -22,7 +22,7 @@ import { profiles } from '../../../src/vehicle/profiles';
 import { deriveVehicleAssetContract, type MirrorId } from '../../../src/vehicle/asset-contract';
 import { deriveGeometry, vehicleFootprint } from '../../../src/vehicle/geometry';
 import { createVehicleRig } from '../../../src/vehicle/rig';
-import { engagedGear, type ShifterState } from '../../../src/vehicle/shifter';
+import { engagedGear, seatedAt, type ShifterState } from '../../../src/vehicle/shifter';
 import { TYRE_HALF_WIDTH_M } from '../../../src/vehicle/tyre-edges';
 import { createViews } from '../../../src/views/cameras';
 import { loadSceneAssets } from '../../../src/world/assets';
@@ -54,6 +54,9 @@ export const GEAR_LAMP_NODES = ['GearLampP', 'GearLampR', 'GearLampN', 'GearLamp
  */
 export type ClusterState = 'unbuckled' | 'buckled' | 'hazard' | 'ignition-off' | 'ignition-off-hazard' | 'all-lit';
 export const CLUSTER_NODES = ['SeatbeltLamp', 'HazardLamp'] as const;
+/** Everything that shows only when lit: the exterior and cockpit lamps and the picked mirror's outline. */
+const LIT_NODES = [...LAMP_NODES, ...GEAR_LAMP_NODES, ...CLUSTER_NODES, 'IndicatorLeftLamp', 'IndicatorRightLamp',
+  'ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'mirror-highlight'] as const;
 /** What `setShifter` applied: null fields mean the served GLB lacks that optional node. */
 export interface ShifterReport {
   /** `ShifterPivot` position in its parent (Cockpit) frame. */
@@ -100,6 +103,8 @@ declare global {
       setShifter(state: ShifterState, parkingBrake: boolean): ShifterReport;
       /** Applies overridden telemetry for a cluster state; returns each new lamp's visibility (null if absent). */
       setCluster(state: ClusterState): Record<(typeof CLUSTER_NODES)[number], boolean | null>;
+      /** Names of the learner's lamps now lit, and `mirror-highlight` while a mirror is picked, sorted. */
+      litNodes(): string[];
       report(): CaptureReport;
       /** Driver camera at a seat offset and look pose; returns the eye and that frame's main pass. */
       setDriverPose(pose: DriverPose): { eyeLocalM: number[]; main: Pass };
@@ -564,6 +569,7 @@ async function setup() {
         // t = 0 is inside the lit half-period, so the blinking hazard lamp reads lit.
         simulationTimeS: 0,
         gear: state === 'all-lit' ? 'R' as const : 'D' as const,
+        shifter: state === 'all-lit' ? seatedAt('R') : current.telemetry.shifter,
         brake: state === 'all-lit' ? 1 : current.telemetry.brake,
         parkingBrake: true,
         headlights: true,
@@ -580,6 +586,9 @@ async function setup() {
       return Object.fromEntries(CLUSTER_NODES.map((name) =>
         [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as
         Record<(typeof CLUSTER_NODES)[number], boolean | null>;
+    },
+    litNodes() {
+      return LIT_NODES.filter((name) => assets.vehicle.getObjectByName(name)?.visible).sort();
     },
     stepActors(toS) {
       if (!actors) throw new Error('stepActors needs the actorsAtS parameter');

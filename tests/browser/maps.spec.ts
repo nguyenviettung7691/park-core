@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CONTACT_STOP_KEYS } from '../../src/contact-stop';
 import { vi } from '../../src/messages';
 import { enterLessonMenu } from '../ui-journey';
 import type {} from './fixtures/phase-8';
@@ -58,7 +59,7 @@ for (const id of ['alley', 'two-way', 'park', 'carpark']) {
   });
 }
 
-test('the one-way street loads under its name and stays within 100 main-pass draw calls down its whole length', async ({ page }) => {
+test('the one-way street loads under its name and stays within 100 main-pass draw calls at the spawn and looking down it from the south end', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
@@ -102,9 +103,14 @@ test('driving over the north end of the one-way street stops the drive with its 
   await waitForSimulation(page, 2);
   const message = page.locator('#status-message');
   await expect(message).not.toContainText('Hết khu vực lái');
-  await untilSimulated(page, 30, async () => (await message.textContent() ?? '').includes(vi.contactStopMapEnd),
-    'the map-end message');
+  // Any contact ends the drive, and simulated time with it: stop at the first, then check which it was.
+  const contacts = [...CONTACT_STOP_KEYS].map((key) => vi[key]);
+  await untilSimulated(page, 30, async () => {
+    const text = await message.textContent() ?? '';
+    return contacts.some((contact) => text.includes(contact));
+  }, 'a contact message');
   await page.keyboard.up('w');
+  await expect(message).toContainText(vi.contactStopMapEnd);
   expect(vi.contactStopMapEnd).toMatch(/^Hết khu vực lái/);
   await expect(page.getByRole('button', { name: 'Đặt lại xe', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
