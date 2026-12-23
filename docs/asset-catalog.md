@@ -43,13 +43,13 @@ measured from a real car.
 
 | Front | Rear |
 |---|---|
-| ![Amethyst sedan from the front left](images/vehicles/sedan-front.png) | ![Amethyst sedan from the rear](images/vehicles/sedan-rear.png) |
+| ![Amethyst sedan from the front right](images/vehicles/sedan-front.png) | ![Amethyst sedan from the rear](images/vehicles/sedan-rear.png) |
 
 **CUV:** ivory and charcoal, with a taller body, roof rails and a rear hatch.
 
 | Front | Rear |
 |---|---|
-| ![Ivory CUV from the front left](images/vehicles/cuv-front.png) | ![Ivory CUV from the rear, with tall red corner lamps](images/vehicles/cuv-rear.png) |
+| ![Ivory CUV from the front right](images/vehicles/cuv-front.png) | ![Ivory CUV from the rear, with tall red corner lamps](images/vehicles/cuv-rear.png) |
 
 ### Cockpits
 
@@ -60,9 +60,9 @@ and a cargo cover.
 | Sedan | CUV |
 |---|---|
 | ![Sedan cockpit from the driver's seat](images/vehicles/sedan-cockpit.png) | ![CUV cockpit from the driver's seat](images/vehicles/cuv-cockpit.png) |
-| ![Sedan cabin, left side cut away for this picture](images/vehicles/sedan-cabin.png) | ![CUV cabin from behind the front seats](images/vehicles/cuv-cabin.png) |
+| ![Sedan cabin from behind the front seats: pedals, gear gate and parking-brake lever](images/vehicles/sedan-cabin.png) | ![CUV cabin from behind the front seats](images/vehicles/cuv-cabin.png) |
 
-![Sedan instruments while driving, with the left indicator lit](images/vehicles/sedan-instruments.png)
+![Sedan instruments, parked with the hazard lights on: both arrows and the hazard, headlight and wiper lamps lit](images/vehicles/sedan-instruments.png)
 
 ### Parts the app moves or lights
 
@@ -89,7 +89,8 @@ With the engine off, the instrument cluster is dark except for the hazard flash.
 
 ### Eye and mirror positions
 
-Metres from the centre of mass: X right, Y up, -Z forward. The source is `vehicleViews` in
+Metres from the centre of mass: X right, Y up, -Z forward. The eye comes from
+`src/vehicle/profiles.ts` and the mirrors from `vehicleViews` in
 `src/vehicle/asset-contract.ts`.
 
 | Car | Driver's eye | Inside mirror | Side mirrors |
@@ -120,7 +121,7 @@ move. Obstacles such as motorbikes and rocks are templates that the app copies i
 |---|---|
 | ![Garage pillar with its number, guard and hazard stripes](images/environments/garage-details.png) | ![Roadside fence, sidewalk joints and building fronts](images/environments/roadside-details.png) |
 
-![Garage from above with the ceiling hidden](images/environments/overhead.png)
+![CUV on the roadside map, seen from the overhead camera](images/environments/overhead.png)
 
 Parked lesson cars reuse the car model without its cockpit or live mirrors. Each is fitted to
 its simple box collider, so contact is with the box, not the curved body.

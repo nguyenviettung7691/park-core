@@ -14,7 +14,7 @@ Park-Core is a 3D parking simulator that runs in the browser. It teaches slow ma
 spatial awareness, with an interface in Vietnamese.
 
 **[Open Park-Core](https://park-core.nguyenviettung.id.vn/)** in a desktop browser such as
-Chrome or Edge.
+Chrome or Edge, in a window at least 1024 px wide.
 
 ![Main menu: the selected lesson with its diagram, and the path of nine lessons](docs/images/app/menu.png)
 
@@ -47,7 +47,8 @@ See [all features](docs/features.md).
 | Mouse | Look around |
 | `Escape` | Pause and help |
 
-From P to D, hold `S` and press right, down, down, down, left. See
+From P to D, hold `S` and press right, down, down, down, left. Then press `Space` to release the
+parking brake. See
 [all controls](docs/features.md#controls), including gamepad and wheel.
 
 ## Run it locally

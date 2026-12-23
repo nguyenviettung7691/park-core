@@ -27,12 +27,15 @@ moves until the learner presses *Bắt đầu lái*.
 ![Briefing for lesson 1: a diagram of the bay, the car and conditions, the first goal and the start button](images/app/briefing.png)
 
 While driving, the step card at the top left shows what is done, what is current and what
-comes next. Each requirement of the current step is ticked as it is met.
+comes next. Each requirement of the current step is ticked as it is met. Lesson 9 shows only the
+step titles.
 
 ![Step card: the first step done, the second current with two open requirements, the third still to come](images/app/lesson-checklist.png)
 
-Below it, a second card lists where to look before moving off, reversing or signalling. In
-medium and hard lessons, reversing without looking fails the lesson.
+In lessons 1 to 4, a second card lists where to look before moving off, reversing or
+signalling. Lessons 5 to 8 only remind the learner to look around, and lesson 9 says nothing.
+From lesson 5, check all three mirrors and the rear window before reversing, or the lesson
+fails. Looks count only in the inside view.
 
 ![Driving screen: step card and looking checklist at the top left, quick settings at the top right, sensors, speed and gear at the bottom left](images/app/hud.png)
 
@@ -83,7 +86,8 @@ stay dry. The driving screen reminds the learner about headlights and wipers whe
 turned off. The garage and roadside have no obstacles, so that switch is disabled there.
 
 **Other road users.** Cars use their lights and indicators, slow for corners and bad weather,
-and brake for the learner. Walkers keep to sidewalks and walls. For a fast or close car they
+and brake for the learner. Walkers keep to sidewalks and walls, and cross the
+road at fixed places. For a fast or close car they
 step aside or wait; they walk on when it is slow or far away, and walk round a stopped car.
 
 | Daytime | Night |
@@ -134,12 +138,14 @@ and the brake is at least 20% pressed.
 
 ### Gamepad
 
-Defaults for a standard Xbox-style gamepad:
+Choose *Tay lái / gamepad* as the input and check the controls once before driving. Defaults for
+a standard Xbox-style gamepad:
 
 | Control | Action |
 |---|---|
 | `RT` / `LT` | Throttle / brake |
 | Left stick | Steer |
+| Right stick | Look around |
 | D-pad, with the brake held | Move the gear stick |
 | `A` | Parking brake |
 | `LB` / `RB` | Left / right indicator |
@@ -169,8 +175,8 @@ wipers and the other switches.
 A saved calibration must be checked again after reconnecting. Profile names are suggestions;
 no wheel or controller has been certified.
 
-**Rumble.** A supported controller shakes for curbs, wheel stops, collisions, gear changes,
-the parking brake and the indicator stalk. It is rumble only: browsers cannot send steering
+**Rumble.** A supported controller shakes for curbs, wheel stops and collisions, for gear changes
+and switches, and lightly while steering, braking or accelerating. It is rumble only: browsers cannot send steering
 force feedback, and many wheels get no rumble at all. Turn it off or change its strength in
 *Cài đặt*, under *Âm thanh*.
 
@@ -203,12 +209,12 @@ a beep. They can miss objects and do not confirm that the way is clear.
 
 Graphics has three presets, for quality, balance and performance, and separate controls for
 resolution, frame rate, edge smoothing, mirrors and the overhead view. *Đo hiệu năng*
-measures the chosen settings on this computer.
+measures the chosen settings on this computer. Both can be used only from the menu, not from a
+paused drive.
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download is about
-6.8 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download is about 7 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
 
 When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
 ngay*. It never interrupts a drive, and saved progress is kept.

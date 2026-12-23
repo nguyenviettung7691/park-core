@@ -8,7 +8,8 @@ For setup, tests and releases, see [development](development.md).
 
 Park-Core teaches low-speed parking: observe the space, choose a set-up position, move
 slowly, check clearance, correct, and secure the car. It follows Vietnamese right-hand
-traffic with left-hand-drive cars. The interface is in Vietnamese.
+traffic with left-hand-drive cars. One exception remains: moving cars on the free-drive roadside
+map keep to the left. The interface is in Vietnamese.
 
 It prefers believable low-speed behaviour and useful spatial feedback over scores or
 photorealism. Repositioning is never penalised, and there are no stars, streaks or timers.
@@ -115,11 +116,12 @@ Rules in `src/vehicle/rig.ts` and `src/vehicle/steering.ts`:
 - There is no continuous collision detection. Keep obstacles thicker than the distance the car
   covers in one step, about 0.035 m at 15 km/h.
 
-**Corrected engine class.** `CorrectedRaycastVehicle` replaces one cannon-es 0.20.0 method.
-In the original, every braked wheel cancels the whole contact speed, so four braked wheels
+**Corrected engine class.** `CorrectedRaycastVehicle` overrides three cannon-es 0.20.0 methods:
+`updateFriction` (braking and holding on slopes), `castRay` (tyres meeting edges) and
+`updateVehicle` (the direction wheels spin). In the original friction code, every braked wheel cancels the whole contact speed, so four braked wheels
 over-correct and a parked car starts to shake and drift. Bullet, which cannon-es ports,
 divides by the number of wheels on the ground; the correction restores that. No tuning
-value could fix it. Check this class again whenever cannon-es is upgraded.
+value could fix it. Check all three methods whenever cannon-es is upgraded.
 `src/vehicle/vehicle.test.ts` pins settling, holding, creep, turning circle and braking.
 
 ### Curbs and wheel stops
@@ -152,7 +154,7 @@ by how directly the tyre meets the face.
 ## Input
 
 - One source at a time, keyboard or a calibrated controller. Their pedals and steering are
-  never mixed. Switching source pauses the drive.
+  never mixed. The source can be changed only from the menu or while paused.
 - One-shot actions run once per press. The same key held down does nothing more.
 - `S` is always the brake, never reverse.
 - Keys act only while the driving canvas has focus and no form field is being edited.
@@ -253,8 +255,8 @@ prove that the learner saw anything.
 
 **Failure** is any of: contact with an obstacle, car or person; climbing a curb; mounting a
 wheel stop; leaving the driving area; tipping past 30 degrees; more than 15 km/h for one
-second; or a missed look at the medium and hard levels. The first reason is kept for the
-recap. A retry starts again from the original position and carries nothing over. A physics error is shown as an app error, never as the learner's failure.
+second; or, at the medium and hard levels, a missed look before reversing. The first reason is
+kept for the recap. A retry starts again from the original position and carries nothing over. A physics error is shown as an app error, never as the learner's failure.
 
 Only a real lesson success unlocks the next lesson. Free drive never does; there, contact
 stops the car until the learner chooses Reset or Menu.
@@ -271,8 +273,9 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 | `park-core.onboarding.v1` | whether the introduction was finished or skipped |
 | IndexedDB `park-core.attempt-history` | finished attempts |
 
-- Unlocks are worked out from the unbroken run of finished lessons. A stored unlock number
-  is never trusted.
+- Unlocks are worked out from the finished lessons: each finished lesson, plus the first one not
+  finished. Saves upgraded from the old five lessons can have gaps. A stored unlock number is
+  never trusted.
 - Stored values are checked when read. An unreadable record is left untouched until the
   learner confirms a reset of that record only.
 - When storage is blocked or full, practice continues and the interface says the data will
@@ -285,8 +288,10 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 
 ## Interface rules
 
-- The accent is amethyst, `#9B59B6`: active states, target bays and path lines. Green,
-  yellow and red are for proximity. Do not use blue, orange or green as an interface accent.
+- The interface accent is violet, from the `--accent-*` values in `src/ui/theme.css`. In the 3D
+  scene, target bays and path lines are amethyst, `#9B59B6`.
+- Green, yellow and red carry a meaning: ready, warning, danger and sensor distance. Do not use
+  them, blue or orange as an accent.
 - Each screen has one main action and a clear way back.
 - While driving, guidance never opens a dialog, takes focus or pauses. Settings stay in
   popups.
@@ -294,12 +299,13 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - No instruction depends only on colour, sound or hovering.
 - Popups hold keyboard focus and give it back. Closing one never resumes the drive.
 - Screen readers hear lesson changes, not every telemetry update.
-- Reduced-motion settings are respected. Click targets are at least 44 px.
+- Reduced-motion settings are respected. Main controls are at least 44 px; a few
+  compact switches are smaller.
 - Loading shows no percentage unless the total size is known.
 - Recaps count a change of direction only when the car really moves the other way, above
   0.2 m/s; moving the gear stick alone does not count.
 - Recaps state what was recorded. They do not praise, compare or claim competence.
-- Narrow screens can be used for menus and set-up, not for driving.
+- The window must be at least 1024 px wide. Below that, the app shows a notice.
 
 ## Offline and installation
 

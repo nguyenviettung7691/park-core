@@ -45,5 +45,5 @@
 ## Design Language
 
 - **Aesthetic:** High-contrast minimalist HUD.
-- **Accent Color:** Amethyst Purple (`#9B59B6`). Use this for active states, target parking zones, and trajectory lines.
-- **Color Restrictions:** Exclude blue, orange, and green from the main UI (except for standard green/yellow/red proximity sensor indicators).
+- **Accent Color:** Violet, from the `--accent-*` values in `src/ui/theme.css`. Amethyst (`#9B59B6`) is only for target bays and path lines in the 3D scene.
+- **Color Restrictions:** Green, yellow and red carry a meaning (ready, warning, danger, sensor distance). Do not use them, blue or orange as an accent.

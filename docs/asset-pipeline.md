@@ -217,8 +217,8 @@ snapshot assertions; missing/mismatched snapshots fail and are never created or
 updated automatically. Keep browser/GPU configuration consistent. The report's
 visual approval stays pending until the developer records approval in the brief.
 
-The automated CI path runs both the established asset suite (including parked
-lesson cars) and the new review suite. Successful and failed artifacts are retained
+CI runs both the asset suite (including parked lesson cars) and the review suite on `main`, and
+on pull requests that change asset files, their renderer or `src\vehicle`. Successful and failed artifacts are retained
 for seven days. The local review command is intentionally focused; use the
 dependency map above to select additional vehicle/lesson tests when needed.
 

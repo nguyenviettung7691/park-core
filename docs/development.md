@@ -47,7 +47,7 @@ After changing `public/park-core-mark.svg`, run `npm run icons:generate` and com
 | When | What runs |
 |---|---|
 | Before a pull request | `npm run test:affected` |
-| Every pull request and `main` | Unit tests, model check, type check, build, `@smoke` browser tests, production checks; model review when 3D files change |
+| Every pull request and `main` | Unit tests, model check, type check, build, `@smoke` browser tests, production checks. Model review runs on `main`, and on pull requests that change 3D files or their code |
 | Every night, on request, or with the `full-tests` label | The whole browser suite |
 
 The rules for writing and labelling tests are in [AGENTS.md](../AGENTS.md). Browser tests
@@ -63,8 +63,8 @@ been set.
 five minutes:
 
 1. Use a 60 Hz display, 100% zoom and a 2560x1440 drawing area.
-2. Fill in the computer, browser and refresh rate.
-3. Click to load, then click again to lock the pointer.
+2. Fill in the computer, graphics driver, browser and refresh rate, and confirm the zoom.
+3. For each case, click to load it, then click again to lock the pointer.
 4. Leave the mouse, keyboard and window alone. Any input, resize or loss of focus makes the
    case invalid; it can be run again.
 5. Export the JSON report.
