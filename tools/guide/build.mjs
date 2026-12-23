@@ -1,0 +1,250 @@
+/*
+ * `npm run guide:build`: retakes the user guide's outdated pictures, prints its outdated PDFs and
+ * records their fingerprints (#3).
+ * `--all` retakes and reprints everything. `--channel chrome` uses installed Chrome instead of
+ * Playwright's Chromium.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { chromium } from '@playwright/test';
+import { loadAppFacts } from './app-facts.mjs';
+import { readGuide, renderBoth } from './check.mjs';
+import { IMAGES_DIR, MAX_PDF_BYTES, PDF_FILES, hashFiles, pdfInputs, shotInputs, writeLock } from './lock.mjs';
+import { decode, encode, sameLook } from './pictures.mjs';
+import { GuideError, footerTemplate, pdfFacts, renderGuide } from './render.mjs';
+import { checkText, checkTokens } from './rules.mjs';
+import { SHOTS } from './shots.mjs';
+
+/** @typedef {import('./shots.mjs').Shot} Shot */
+/**
+ * @typedef {object} Studio The work that needs a browser.
+ * @property {(shots: Shot[]) => Promise<[id: string, jpeg: Buffer][]>} takePictures
+ * @property {(a: Buffer, b: Buffer) => Promise<boolean>} sameLook
+ * @property {(job: { lang: 'vi' | 'en', footer: string, render: (pageStarts?: number[]) => string })
+ *   => Promise<Buffer>} print
+ */
+
+const GUIDE_FONT = /^(Inter|PlusJakartaSans|JetBrainsMono)(-|$)/;
+/** The one exception: Chromium prints the footer without the page's fonts. */
+const FOOTER_FONTS = ['ArialMT', 'LiberationSans'];
+
+/**
+ * What makes a finished PDF unfit to ship.
+ * @param {ReturnType<typeof pdfFacts>} facts
+ * @param {number} size In bytes.
+ * @returns {string[]}
+ */
+export function pdfProblems({ outline, unicode, fonts }, size) {
+  const others = fonts.filter((font) => !GUIDE_FONT.test(font) && !FOOTER_FONTS.includes(font));
+  return [
+    ...(size > MAX_PDF_BYTES ? [`it is ${size} bytes; the limit is ${MAX_PDF_BYTES}`] : []),
+    ...(outline ? [] : ['it has no bookmarks (/Outlines)']),
+    ...(unicode ? [] : ['its text cannot be searched (no /ToUnicode)']),
+    ...(others.length > 0 ? [`it uses fonts that are not the guide's: ${others.join(', ')}`] : []),
+  ];
+}
+
+/**
+ * Brings the pictures, the PDFs and the lock up to date. Writes the lock last, so that a build
+ * that stops is simply done again.
+ * @param {{ root: string, facts: import('./app-facts.mjs').AppFacts, shots?: Shot[], studio: Studio,
+ *   all?: boolean, log?: (line: string) => void }} options
+ */
+export async function build({ root, facts, shots = SHOTS, studio, all = false, log = console.log }) {
+  const guide = readGuide(root);
+  const mistakes = [...guide.unreadable, ...checkTokens({ facts, ...guide, shots })];
+  if (mistakes.length > 0) throw new GuideError(mistakes.join('\n'));
+  const html = renderBoth({ facts, ...guide });
+  for (const problem of [...guide.lockProblems, ...checkText({ facts, ...guide, shots })]) log(`warning: ${problem}`);
+
+  const { lock } = guide;
+  const hash = (path) => hashFiles(root, [path]);
+  /** Whether a file is the one the lock says was made from these inputs. */
+  const upToDate = (path, entry, fileKey, inputs) => !all && existsSync(join(root, path))
+    && entry?.inputs === inputs && entry[fileKey] === hash(path);
+
+  const pictures = shots.map((shot) => ({ shot, path: `${IMAGES_DIR}/${shot.id}.jpg`, inputs: shotInputs(root, shot) }));
+  const oldPictures = pictures.filter(({ shot, path, inputs }) => !upToDate(path, lock.shots[shot.id], 'image', inputs));
+  if (oldPictures.length > 0) {
+    const taken = new Map(await studio.takePictures(oldPictures.map(({ shot }) => shot)));
+    mkdirSync(join(root, IMAGES_DIR), { recursive: true });
+    for (const { shot, path } of oldPictures) {
+      const file = join(root, path);
+      const picture = taken.get(shot.id);
+      // Only a picture this command made is worth keeping: any other may not even be a JPEG.
+      const own = existsSync(file) && lock.shots[shot.id]?.image === hash(path);
+      const same = own && await studio.sameLook(readFileSync(file), picture);
+      if (!same) writeFileSync(file, picture);
+      log(`${path}: ${same ? 'looks the same, kept' : 'replaced'}`);
+    }
+  }
+
+  // Both are printed before either is written, so the two languages stay a pair.
+  const printed = [];
+  for (const [lang, path] of Object.entries(PDF_FILES)) {
+    if (upToDate(path, lock.pdfs[lang], 'file', pdfInputs(root, html[lang]))) continue;
+    const { labelsEn, changelog } = guide;
+    const render = (pageStarts) =>
+      renderGuide({ lang, chapters: guide.chapters[lang], facts, labelsEn, changelog, pageStarts });
+    printed.push([path, await studio.print({ lang, render, footer: footerTemplate({ lang, changelog }) })]);
+  }
+  for (const [path, pdf] of printed) {
+    writeFileSync(join(root, path), pdf);
+    log(`${path}: ${pdfFacts(pdf).pages} pages, ${pdf.length} bytes`);
+  }
+
+  const next = {
+    version: 1,
+    shots: Object.fromEntries(pictures.map(({ shot, path, inputs }) => [shot.id, { inputs, image: hash(path) }])),
+    pdfs: Object.fromEntries(Object.entries(PDF_FILES)
+      .map(([lang, path]) => [lang, { inputs: pdfInputs(root, html[lang]), file: hash(path) }])),
+  };
+  const changed = !isDeepStrictEqual(next, lock);
+  if (changed) writeLock(root, next);
+  log(changed ? 'guide:build: done' : 'guide:build: nothing has changed');
+}
+
+/**
+ * The browser, started when first needed.
+ * @param {{ root: string, channel?: string }} options
+ * @returns {Studio & { close: () => Promise<void> }}
+ */
+function openStudio({ root, channel }) {
+  let browser;
+  const newPage = async () => {
+    browser ??= await chromium.launch({ channel });
+    return browser.newPage();
+  };
+
+  /** Raw PNGs from the capture run, tests/guide/shots.spec.ts. */
+  const capture = (shots, folder) => {
+    const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+    const { status, error } = spawnSync(process.execPath, [cli, 'test', '-c', 'playwright.guide.config.ts'], {
+      cwd: root,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        GUIDE_OUT: folder,
+        GUIDE_SHOTS: shots.map(({ id }) => id).join(','),
+        GUIDE_CHANNEL: channel ?? '',
+      },
+    });
+    if (error) throw error;
+    if (status !== 0) throw new GuideError('the pictures could not be taken: see the capture run above');
+  };
+
+  return {
+    async takePictures(shots) {
+      const folder = mkdtempSync(join(tmpdir(), 'park-core-guide-'));
+      try {
+        capture(shots, folder);
+        const page = await newPage();
+        const taken = [];
+        for (const { id, width } of shots) {
+          taken.push([id, await encode(page, readFileSync(join(folder, `${id}.png`)), width)]);
+        }
+        await page.close();
+        return taken;
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    },
+
+    async sameLook(a, b) {
+      const page = await newPage();
+      const same = sameLook(await decode(page, a), await decode(page, b));
+      await page.close();
+      return same;
+    },
+
+    async print(job) {
+      const page = await newPage();
+      const pdf = await printGuide(page, root, job);
+      await page.close();
+      return pdf;
+    },
+
+    close: async () => browser?.close(),
+  };
+}
+
+const PAGE = 'docs/guide/index.html';
+
+/**
+ * Prints one language. Chromium cannot number a contents list, so each part is first printed alone
+ * to count its pages. Those prints have no footer, so they also show which part has a character
+ * that none of the guide's fonts can draw.
+ */
+async function printGuide(page, root, { lang, footer, render }) {
+  const fail = (problem) => { throw new GuideError(`${PDF_FILES[lang]}: ${problem}`); };
+  let html;
+  const missing = [];
+  // The page and its files come from disk, under an address that no server answers.
+  await page.route('**/*', async (route) => {
+    const path = decodeURIComponent(new URL(route.request().url()).pathname).slice(1);
+    if (path === PAGE) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: html });
+    if (existsSync(join(root, path))) return route.fulfill({ path: join(root, path) });
+    missing.push(path);
+    return route.abort();
+  });
+  const open = async (pageStarts) => {
+    html = render(pageStarts);
+    await page.goto(`http://guide.localhost/${PAGE}`);
+    await page.evaluate(() => document.fonts.ready);
+    if (missing.length > 0) fail(`missing files: ${missing.join(', ')}`);
+  };
+  const print = async (options) => {
+    const bytes = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true, ...options });
+    return { bytes, facts: pdfFacts(bytes) };
+  };
+
+  await open();
+  const parts = await page.locator('main > section').evaluateAll((sections) =>
+    sections.map((section) => section.querySelector('h1')?.textContent ?? section.className));
+  const counts = [];
+  for (const [index, part] of parts.entries()) {
+    await page.locator('main > section').evaluateAll((sections, shown) =>
+      sections.forEach((section, place) => { section.style.display = place === shown ? '' : 'none'; }), index);
+    const { facts } = await print();
+    const others = facts.fonts.filter((font) => !GUIDE_FONT.test(font));
+    if (others.length > 0) {
+      fail(`"${part}" has a character that the guide's fonts lack: it was drawn with ${others.join(', ')}`);
+    }
+    counts.push(facts.pages);
+  }
+
+  // The cover and the contents come before the first chapter.
+  const starts = counts.map((_, index) => 1 + counts.slice(0, index).reduce((sum, count) => sum + count, 0));
+  await open(starts.slice(2));
+  const { bytes, facts } = await print({
+    outline: true, tagged: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer,
+  });
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  if (facts.pages !== total) {
+    fail(`it has ${facts.pages} pages but its parts have ${total}, so the contents would be wrong`);
+  }
+  const problems = pdfProblems(facts, bytes.length);
+  if (problems.length > 0) fail(problems.join('; '));
+  return bytes;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const { values } = parseArgs({ options: { all: { type: 'boolean' }, channel: { type: 'string' } } });
+  const studio = openStudio({ root, channel: values.channel });
+  try {
+    await build({ root, facts: await loadAppFacts(root), studio, all: values.all });
+  } catch (error) {
+    // Anything else is a fault in the tools: its stack is worth seeing.
+    if (!(error instanceof GuideError)) throw error;
+    console.error(`guide:build stopped.\n${error.message}`);
+    process.exitCode = 1;
+  } finally {
+    await studio.close();
+  }
+}

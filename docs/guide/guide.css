@@ -1,0 +1,139 @@
+/*
+ * The page design of the PDF user guide (#3). Printed by tools/guide/build.mjs; the HTML comes
+ * from tools/guide/render.mjs. Fonts and unicode ranges are those of src/ui/theme.css.
+ */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; src: url(../../public/fonts/inter-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; src: url(../../public/fonts/inter-vietnamese-400-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; src: url(../../public/fonts/inter-latin-500-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; src: url(../../public/fonts/inter-vietnamese-500-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; src: url(../../public/fonts/inter-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; src: url(../../public/fonts/inter-vietnamese-600-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; src: url(../../public/fonts/inter-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; src: url(../../public/fonts/inter-vietnamese-700-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 700; src: url(../../public/fonts/plus-jakarta-sans-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 700; src: url(../../public/fonts/plus-jakarta-sans-vietnamese-700-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 800; src: url(../../public/fonts/plus-jakarta-sans-latin-800-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 800; src: url(../../public/fonts/plus-jakarta-sans-vietnamese-800-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; src: url(../../public/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; src: url(../../public/fonts/jetbrains-mono-vietnamese-500-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 600; src: url(../../public/fonts/jetbrains-mono-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 600; src: url(../../public/fonts/jetbrains-mono-vietnamese-600-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; src: url(../../public/fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; src: url(../../public/fonts/jetbrains-mono-vietnamese-700-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+
+:root {
+  --accent: #7c3aed; /* also the footer's colour, in render.mjs: the cover hides it */
+  --accent-dark: #5b21b6;
+  --accent-pale: #f3eefe;
+  --ink: #1c1628;
+  --ink-soft: #5d5670;
+  --rule: #ded8ea;
+}
+
+@page { size: A4; margin: 18mm 20mm 22mm; }
+@page cover { margin: 0; }
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; }
+body { margin: 0; color: var(--ink); font: 400 11pt/1.55 Inter; orphans: 3; widows: 3; }
+main > section + section { break-before: page; }
+
+/* ---------- Text ---------- */
+h1, h2, h3 { font-family: 'Plus Jakarta Sans'; break-after: avoid; break-inside: avoid; text-wrap: balance; }
+/* Letters that touch the top of a page are also drawn, unseen, on the page before, and Chromium then
+   writes the bookmark's text twice. The padding keeps them clear. */
+h1 { margin: 0 0 5mm; padding-top: 1.5mm; font-size: 27pt; font-weight: 800; line-height: 1.2; letter-spacing: -0.015em; }
+h1 .number { margin-right: 2mm; color: var(--accent); }
+h2 { margin: 9mm 0 2.5mm; font-size: 16pt; font-weight: 700; line-height: 1.3; }
+h3 { margin: 6mm 0 1.5mm; font-size: 12pt; font-weight: 700; line-height: 1.4; }
+p { margin: 0 0 3mm; }
+a { color: var(--accent-dark); text-decoration-thickness: 0.5pt; text-underline-offset: 2pt; }
+strong { font-weight: 600; }
+/* The opening sentences of a chapter. */
+h1 + p { margin-bottom: 6mm; color: var(--ink-soft); font-size: 13pt; line-height: 1.5; }
+
+/* A name as it stands on screen, and a key to press. */
+b.ui { color: var(--accent-dark); font-weight: 600; }
+:is(h1, h2, h3, .contents) b.ui { color: inherit; font-weight: inherit; }
+kbd {
+  display: inline-block; min-width: 6mm; padding: 0.3mm 1.6mm; border: 0.75pt solid #b9b0cc; border-bottom-width: 2pt;
+  border-radius: 1.2mm; background: #fff; font: 600 9pt/1.4 'JetBrains Mono'; text-align: center; white-space: nowrap;
+}
+
+/* ---------- Lists: steps, and the legend of a numbered picture ---------- */
+ul { margin: 0 0 4mm; padding-left: 5.5mm; }
+ul li { margin-bottom: 1.2mm; }
+ul li::marker { color: var(--accent); }
+li { break-inside: avoid; }
+.chapter ol { margin: 0 0 5mm; padding: 0; list-style: none; counter-reset: step; }
+.chapter ol > li { position: relative; margin-bottom: 2.8mm; padding: 0.4mm 0 0 10.5mm; counter-increment: step; }
+.chapter ol > li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 6.8mm; height: 6.8mm; border-radius: 50%;
+  background: var(--accent-pale); color: var(--accent-dark); font: 700 10.5pt/6.8mm 'Plus Jakarta Sans'; text-align: center;
+}
+/* A sentence that introduces something stays with it. */
+p:has(+ :is(ol, ul, table, figure)) { break-after: avoid; }
+li > :last-child { margin-bottom: 0; }
+/* No page starts or ends with a single step, and a tip stays with what it is about. */
+.chapter ol > li:first-child, .chapter ol > li:nth-last-child(2) { break-after: avoid; }
+
+/* The circles look like the ones drawn on the picture. */
+figure.numbered { margin-bottom: 3mm; break-after: avoid; }
+figure.numbered + ol { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm 8mm; break-inside: avoid; }
+figure.numbered + ol > li { margin: 0; padding: 0 0 0 8mm; font-size: 10pt; line-height: 1.5; }
+figure.numbered + ol > li::before {
+  width: 5.4mm; height: 5.4mm; background: var(--accent); color: #fff; font-size: 9pt; line-height: 5.4mm;
+}
+
+/* ---------- Pictures ---------- */
+figure { margin: 5mm 0 6mm; break-inside: avoid; }
+/* A full screen fills the column; a crop keeps the scale at which its text is readable. */
+figure img { display: block; zoom: 0.75; max-width: 100%; border-radius: 3mm; }
+figcaption { margin-top: 2mm; color: var(--ink-soft); font-size: 9.5pt; line-height: 1.45; }
+
+/* ---------- Tip ---------- */
+.tip { margin: 5mm 0 6mm; padding: 4mm 5mm; border-radius: 3mm; background: var(--accent-pale); break-before: avoid; break-inside: avoid; }
+.tip p:last-child { margin-bottom: 0; }
+.tip-label { margin-bottom: 0.5mm; color: var(--accent-dark); font: 700 11pt/1.5 'Plus Jakarta Sans'; }
+
+/* ---------- Tables ---------- */
+table { width: 100%; margin: 4mm 0 6mm; border-collapse: collapse; font-size: 10pt; line-height: 1.5; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { padding: 0 3mm 1.5mm; border-bottom: 1.2pt solid var(--accent); font-weight: 600; text-align: left; vertical-align: bottom; }
+td { padding: 2.2mm 3mm; border-bottom: 0.5pt solid var(--rule); vertical-align: baseline; }
+:is(th, td):first-child { padding-left: 0; }
+:is(th, td):last-child { padding-right: 0; }
+
+/* ---------- Cover ---------- */
+.cover { page: cover; position: relative; height: 297mm; overflow: hidden; }
+.cover-text { padding: 24mm 20mm 0; }
+.brand { display: flex; align-items: center; gap: 4mm; font: 800 17pt/1 'Plus Jakarta Sans'; }
+.brand svg { width: 13mm; height: 13mm; }
+.cover-title { max-width: 165mm; margin: 24mm 0 5mm; font: 800 50pt/1.12 'Plus Jakarta Sans'; letter-spacing: -0.03em; text-wrap: balance; }
+.cover-subtitle { margin: 0 0 2mm; font-size: 15pt; line-height: 1.45; }
+.cover-edition { margin: 0; color: var(--ink-soft); font-size: 11pt; }
+.cover > svg { position: absolute; left: 0; bottom: 0; width: 210mm; height: 150mm; background: var(--accent); }
+.cover .line { stroke: #fff; stroke-width: 1.6; }
+.cover .space { fill: #fff; fill-opacity: 0.16; }
+.cover .path { fill: none; stroke: #fff; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.cover .arrow { fill: #fff; }
+.cover .parked { fill: #a47bf4; --glass: #6d2fd6; --lamp: #c4a5fa; }
+.cover .moving { fill: #fff; --glass: #2e1065; --lamp: #ffc94d; }
+/* Drawn through <use>, where a rule cannot name the cover around it. */
+.glass { fill: var(--glass); }
+.lamp { fill: var(--lamp); }
+
+/* ---------- Contents ---------- */
+.contents ol { margin: 8mm 0 0; padding: 0; list-style: none; }
+.contents li { position: relative; padding: 3mm 14mm 3mm 0; border-bottom: 0.5pt solid var(--rule); }
+.contents a { color: inherit; text-decoration: none; }
+.contents .entry { display: flex; font: 700 12.5pt/1.45 'Plus Jakarta Sans'; }
+.contents .number { flex: 0 0 11mm; color: var(--accent); }
+.contents .page { position: absolute; right: 0; top: 3mm; font: 600 11pt/1.65 Inter; }
+.contents li p { margin: 0.5mm 0 0 11mm; color: var(--ink-soft); font-size: 9.5pt; line-height: 1.55; }
+
+/* ---------- Closing pages ---------- */
+.closing td:not(:nth-child(3)) { white-space: nowrap; }
+.licence { margin-top: 14mm; font-size: 10pt; break-inside: avoid; }
+.licence h2 { font-size: 13pt; }

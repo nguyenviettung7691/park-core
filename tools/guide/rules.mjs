@@ -37,6 +37,20 @@ function readChapter(markdown, { facts, lang, labelsEn, shotIds }) {
   return { tokens, problems: [...problems.values()], broken: false };
 }
 
+/**
+ * The mistakes that would make a page wrong: a bad token, an unknown name or picture, a missing
+ * translation. `checkText` lists them too.
+ * @param {{ facts: AppFacts, chapters: { vi: Chapters, en: Chapters }, labelsEn: LabelsEn,
+ *   shots: { id: string }[] }} guide
+ * @returns {string[]}
+ */
+export function checkTokens({ facts, chapters, labelsEn, shots }) {
+  const shotIds = new Set(shots.map((shot) => shot.id));
+  return LANGS.flatMap((lang) => Object.keys(chapters[lang]).sort().flatMap((name) =>
+    readChapter(chapters[lang][name], { facts, lang, labelsEn, shotIds }).problems
+      .map((problem) => `${lang}/${name}: ${problem}`)));
+}
+
 /** The `labels-en.json` entries a token needs: its label, and any keycap that needs English. */
 function labelKeys({ kind, id }, facts) {
   if (kind === 'key' || kind === 'pad') {

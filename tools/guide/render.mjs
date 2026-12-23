@@ -1,0 +1,239 @@
+/* Turns the user guide's Markdown into one HTML document per language, ready to print (#3). */
+import { readFileSync } from 'node:fs';
+import { Marked } from 'marked';
+import { SHOTS } from './shots.mjs';
+import { expandTokens, findTokens } from './tokens.mjs';
+
+/** @typedef {import('./app-facts.mjs').AppFacts} AppFacts */
+/** @typedef {import('./tokens.mjs').LabelsEn} LabelsEn */
+/** @typedef {'vi' | 'en'} Lang */
+/** @typedef {{ edition: number, date: string, ticket: number, vi: string, en: string }} Edition Newest first. */
+
+/** A mistake in the guide's own files, for its author to fix. */
+export class GuideError extends Error {}
+
+const REPOSITORY = 'https://github.com/nguyenviettung7691/park-core';
+const LICENCE = 'https://creativecommons.org/licenses/by-nc/4.0/';
+const MARK = readFileSync(new URL('../../public/park-core-mark.svg', import.meta.url), 'utf8');
+
+const TEXT = {
+  vi: {
+    title: 'Hướng dẫn sử dụng', subtitle: 'Mô phỏng đỗ xe 3D trên trình duyệt',
+    edition: 'Ấn bản', date: 'Ngày', change: 'Thay đổi', ticket: 'Phiếu',
+    contents: 'Mục lục', tip: 'Mẹo', news: 'Có gì mới', licence: 'Giấy phép và ghi công',
+    guide: 'Phần chữ của tài liệu này dùng giấy phép MIT.',
+    artwork: `Mô hình 3D trong các ảnh chụp màn hình dùng giấy phép <a href="${LICENCE}">Creative Commons Ghi công – Phi thương mại 4.0 Quốc tế (CC BY-NC 4.0)</a>. Bạn được chia sẻ và chỉnh sửa cho mục đích phi thương mại, với điều kiện ghi công, kèm liên kết tới giấy phép và nêu rõ những gì đã thay đổi.`,
+  },
+  en: {
+    title: 'User guide', subtitle: 'A 3D parking simulator in your browser',
+    edition: 'Edition', date: 'Date', change: 'Change', ticket: 'Ticket',
+    contents: 'Contents', tip: 'Tip', news: 'What’s new', licence: 'Licence and attribution',
+    guide: 'The text of this guide is under the MIT licence.',
+    artwork: `The 3D artwork in the screenshots is under the <a href="${LICENCE}">Creative Commons Attribution-NonCommercial 4.0 International licence (CC BY-NC 4.0)</a>. You may share and adapt it for noncommercial purposes if you credit it, link to the licence and say what you changed.`,
+  },
+};
+
+const escapeHtml = (text) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+function formatDate(date, lang) {
+  if (lang === 'vi') return date.split('-').reverse().join('/');
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date));
+}
+
+/** The edition and date the cover and footer show: those of the newest row. */
+function editionLine(lang, changelog) {
+  if (!changelog[0]) throw new GuideError('changelog.json has no edition');
+  const { edition, date } = changelog[0];
+  return `${TEXT[lang].edition} ${edition} · ${formatDate(date, lang)}`;
+}
+
+/** `05-driving-screen.md` is chapter 5; a name without a number, such as `control-card.md`, has none. */
+function chapterName(file) {
+  const [, number, id] = /^(?:(\d+)-)?(.+)\.md$/.exec(file);
+  return { id, number: number && Number(number) };
+}
+
+/**
+ * One chapter's HTML, and the titles the contents list needs.
+ * @returns {{ id: string, number?: number, title: string, sections: { id: string, title: string }[], html: string }}
+ */
+function renderChapter(file, chapters, { lang, facts, labelsEn }) {
+  const { id, number } = chapterName(file);
+  const markdown = chapters[file].replaceAll('\r\n', '\n');
+  const fail = (problem) => { throw new GuideError(`${lang}/${file}: ${problem}`); };
+
+  const figure = (shot, caption) => {
+    if (!caption) throw new Error('a picture needs a caption');
+    // The list after a picture with numbered markers is its legend: see guide.css.
+    const numbered = SHOTS.find((entry) => entry.id === shot)?.markers ? ' class="numbered"' : '';
+    return `<figure${numbered}><img src="images/${shot}.jpg" alt="${caption}"><figcaption>${caption}</figcaption></figure>`;
+  };
+  const expand = (text) => expandTokens(text, { facts, lang, labelsEn, figure });
+  try {
+    // Every mistake is reported here, with its line; the pieces are expanded again below.
+    expand(markdown);
+  } catch (error) {
+    fail(error.message);
+  }
+
+  /*
+   * Tokens are expanded where Markdown is read as text, not before it: a label's own "*" or "_"
+   * then never reaches the Markdown parser.
+   */
+  const printed = [];
+  const token = (name, level, pattern, start) => ({
+    name,
+    level,
+    start: (source) => source.match(start)?.index,
+    tokenizer(source) {
+      const match = pattern.exec(source);
+      return match ? { type: name, raw: match[0], text: match[1] } : undefined;
+    },
+    renderer({ text }) {
+      const [{ kind, id: name }] = findTokens(text);
+      printed.push(`{${kind}:${name}}`);
+      return expand(text);
+    },
+  });
+
+  const titles = [];
+  const sections = [];
+  const marked = new Marked({
+    extensions: [
+      token('picture', 'block', /^ {0,3}(\{[ \t]*shot:[^{}\n]*\})[ \t]*(?:\n+|$)/, /^ {0,3}\{[ \t]*shot:/m),
+      token('label', 'inline', /^(\{[ \t]*(?!shot:)[A-Za-z]+:[^{}\n]*\})/, /\{[ \t]*[A-Za-z]+:/),
+    ],
+    renderer: {
+      heading({ tokens, depth }) {
+        const title = this.parser.parseInline(tokens);
+        if (depth === 1) {
+          titles.push(title);
+          return `<h1 id="${id}">${number ? `<span class="number">${number}</span> ` : ''}${title}</h1>\n`;
+        }
+        if (depth > 2) return `<h${depth}>${title}</h${depth}>\n`;
+        sections.push({ id: `${id}-${sections.length + 1}`, title });
+        return `<h2 id="${sections.at(-1).id}">${title}</h2>\n`;
+      },
+      blockquote({ tokens }) {
+        return `<aside class="tip"><p class="tip-label">${TEXT[lang].tip}</p>${this.parser.parse(tokens)}</aside>\n`;
+      },
+      link({ href, tokens }) {
+        if (!Object.hasOwn(chapters, href) && !href.startsWith('https://')) {
+          fail(`the link to ${href} is neither a chapter nor an https address`);
+        }
+        const target = Object.hasOwn(chapters, href) ? `#${chapterName(href).id}` : escapeHtml(href);
+        return `<a href="${target}">${this.parser.parseInline(tokens)}</a>`;
+      },
+      image: () => fail('show pictures with {shot:id | caption}'),
+    },
+  });
+  const html = marked.parser(marked.lexer(markdown));
+
+  if (titles.length !== 1 || !html.startsWith('<h1')) fail('a chapter starts with its one "# " title');
+  const lost = findTokens(markdown).find(({ kind, id: name }, index) => printed[index] !== `{${kind}:${name}}`);
+  if (lost) {
+    fail(`line ${lost.line}: {${lost.kind}:${lost.id}} cannot be used here: a picture needs its own line, `
+      + 'and code or HTML blocks take no names');
+  }
+  return { id, number, title: titles[0], sections, html };
+}
+
+/* The cover's drawing: a car reversing into the free space between two others, seen from above. */
+const CAR = `<symbol id="car" viewBox="0 0 30 60" overflow="visible">
+<path d="M1 21l-3 2v3l3-1zM29 21l3 2v3l-3-1z"/><rect width="30" height="60" rx="8"/>
+<path class="glass" d="M4 19q11-6 22 0l-2 8H6zM6 45h18l1.5 6q-10.5 4-21 0z"/>
+<path class="lamp" d="M3 4q2-3 6-3v2q-3 0-6 3zM27 4q-2-3-6-3v2q3 0 6 3z"/></symbol>`;
+const DRAWING = `<svg viewBox="0 0 210 150" aria-hidden="true">${CAR}
+<rect class="space" x="82" y="0" width="46" height="72"/>
+<path class="line" d="M36 0v72M82 0v72M128 0v72M174 0v72"/>
+<use class="parked" href="#car" width="30" height="60" transform="translate(74 66) rotate(180)"/>
+<use class="parked" href="#car" width="30" height="60" transform="translate(166 66) rotate(180)"/>
+<path class="path" d="M148 101C120 97 105 88 105 48"/><path class="arrow" d="M105 36l-5 11h10z"/>
+<use class="moving" href="#car" width="30" height="60" transform="translate(196 84) rotate(76)"/></svg>`;
+
+const cover = (lang, changelog) => `<section class="cover">
+<div class="cover-text"><div class="brand">${MARK}<span>Park-Core</span></div>
+<p class="cover-title">${TEXT[lang].title}</p><p class="cover-subtitle">${TEXT[lang].subtitle}</p>
+<p class="cover-edition">${editionLine(lang, changelog)}</p></div>
+${DRAWING}
+</section>`;
+
+function contents(lang, chapters, pageStarts) {
+  const row = ({ id, number, title, sections }, index) => {
+    const start = pageStarts?.[index];
+    const links = sections.map((section) => `<a href="#${section.id}">${section.title}</a>`).join(' · ');
+    return `<li><a class="entry" href="#${id}">`
+      + `<span class="number">${number ?? ''}</span> <span class="title">${title}</span></a>`
+      + `${start === undefined ? '' : `<span class="page">${start}</span>`}`
+      + `${links && `<p>${links}</p>`}</li>`;
+  };
+  const rows = [...chapters, { id: 'news', title: TEXT[lang].news, sections: [] }].map(row);
+  return `<section class="contents"><h1>${TEXT[lang].contents}</h1>\n<ol>\n${rows.join('\n')}\n</ol></section>`;
+}
+
+function closing(lang, changelog) {
+  const text = TEXT[lang];
+  const rows = changelog.map((row) => `<tr><td>${row.edition}</td><td>${formatDate(row.date, lang)}</td>`
+    + `<td>${escapeHtml(row[lang])}</td><td><a href="${REPOSITORY}/issues/${row.ticket}">#${row.ticket}</a></td></tr>`);
+  return `<section class="closing"><h1 id="news">${text.news}</h1>
+<table><thead><tr><th>${text.edition}</th><th>${text.date}</th><th>${text.change}</th><th>${text.ticket}</th></tr></thead>
+<tbody>${rows.join('\n')}</tbody></table>
+<div class="licence"><h2>${text.licence}</h2><p>${text.guide}</p><p>${text.artwork}</p>
+<p lang="en">Attribution: Park-Core contributors, Park-Core Phase 8 original artwork.<br>
+Source: <a href="${REPOSITORY}">${REPOSITORY}</a></p></div></section>`;
+}
+
+/**
+ * The whole guide in one language. Each `main > section` starts on a new page: the cover, the
+ * contents, one per chapter, and the closing pages. Throws a `GuideError` on a mistake in the text.
+ * @param {{ lang: Lang, chapters: Record<string, string>, facts: AppFacts, labelsEn: LabelsEn,
+ *   changelog: Edition[], pageStarts?: number[] }} guide
+ *   `chapters` are file names and their Markdown. `pageStarts` are the first pages of the chapters
+ *   and then of "What's new"; without them the contents show no page numbers.
+ * @returns {string}
+ */
+export function renderGuide({ lang, chapters, facts, labelsEn, changelog, pageStarts }) {
+  const pages = Object.keys(chapters).sort().map((file) => renderChapter(file, chapters, { lang, facts, labelsEn }));
+  return `<!doctype html>
+<html lang="${lang}">
+<head><meta charset="utf-8"><title>Park-Core – ${TEXT[lang].title}</title><link rel="stylesheet" href="guide.css"></head>
+<body><main>
+${cover(lang, changelog)}
+${contents(lang, pages, pageStarts)}
+${pages.map(({ html }) => `<section class="chapter">${html}</section>`).join('\n')}
+${closing(lang, changelog)}
+</main></body>
+</html>
+`;
+}
+
+/**
+ * The footer Chromium prints on every page. It cannot use the guide's fonts. Its colour is the
+ * cover's own, which hides it there.
+ * @param {{ lang: Lang, changelog: Edition[] }} guide
+ */
+export function footerTemplate({ lang, changelog }) {
+  return `<div style="font:8.5pt Arial,'Liberation Sans';color:#7c3aed;-webkit-print-color-adjust:exact;width:100%;`
+    + `margin:0 20mm;display:flex;justify-content:space-between">`
+    + `<span>${editionLine(lang, changelog)}</span><span class="pageNumber"></span></div>`;
+}
+
+const matches = (text, pattern) => [...text.matchAll(pattern)].map(([, value]) => value);
+
+/**
+ * What a PDF made by Chromium holds. Its dictionaries are plain text; only the streams are packed.
+ * @param {Uint8Array} bytes
+ * @returns {{ pages: number, outline: boolean, unicode: boolean, fonts: string[] }}
+ *   `unicode`: its text can be searched and copied.
+ */
+export function pdfFacts(bytes) {
+  const text = Buffer.from(bytes).toString('latin1');
+  return {
+    pages: matches(text, /(\/Type\s*\/Page)\b/g).length,
+    outline: /\/Outlines\b/.test(text),
+    unicode: /\/ToUnicode\b/.test(text),
+    // Picture fonts, such as emoji, have only a /FontName.
+    fonts: [...new Set(matches(text, /\/(?:BaseFont|FontName)\s*\/(?:[A-Z]{6}\+)?([^\s/<>[\]()]+)/g))].sort(),
+  };
+}
