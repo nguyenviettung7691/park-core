@@ -15,7 +15,7 @@
 Phase 8 original artwork is implemented separately from the historical phases
 above; see the [approved design](superpowers/specs/2026-11-05-phase-8-3d-assets-design.md),
 [execution plan](superpowers/plans/2026-11-05-phase-8-3d-assets.md) and
-[illustrated catalog](phase-8-asset-catalog.md). It preserves vehicle physics,
+[illustrated catalog](asset-catalog.md). It preserves vehicle physics,
 lesson coordinates and progression. Reference-hardware, supported-Node and
 training-readiness validation remain separate from software acceptance.
 

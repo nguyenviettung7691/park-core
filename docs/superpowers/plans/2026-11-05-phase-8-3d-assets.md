@@ -12,7 +12,7 @@
 
 **Implementation:** Original artwork, runtime integration, software gates and
 illustrated documentation delivered 2026-11-05. See the
-[catalog](../../phase-8-asset-catalog.md) for final measurements and remaining
+[catalog](../../asset-catalog.md) for final measurements and remaining
 hardware/manual validation. The approved steps below are the execution plan;
 the pull request records review and delivery.
 
@@ -62,7 +62,7 @@ the pull request records review and delivery.
 | `tests\browser\fixtures\phase-8.html`, `tests\browser\fixtures\phase-8.ts` | Test-only asset views, pass metrics and capture controls |
 | `tests\browser\phase-8-assets.spec.ts` | Real WebGL checks and catalog screenshot artifacts |
 | `README.md`, `LICENSE`, `docs\asset-pipeline.md` | Accurate licensing, current assets, usage and screenshots |
-| `docs\phase-8-asset-catalog.md`, `docs\images\phase-8\*` | Rendered asset inventory, images, measurements and image license |
+| `docs\asset-catalog.md`, `docs\images\phase-8\*` | Rendered asset inventory, images, measurements and image license |
 | `docs\implementation-plan.md`, `docs\tech-design.md` | Narrow updates to obsolete current-art statements |
 
 Preserve `buildGlb(assetId): Uint8Array` and `writeAssets(outputRoot): void`.
@@ -200,7 +200,7 @@ invalid fixture parameters fail explicitly. Do not expose this API in the app.
 
 **Files:** Catalog, chosen PNG captures and their license notice, README, asset pipeline, narrow roadmap/current-art statements, approved spec status.
 
-**Interfaces:** `docs\phase-8-asset-catalog.md` is the authoritative asset inventory/evidence index; README links it. Preserve useful existing menu coverage and add actual updated driving images.
+**Interfaces:** `docs\asset-catalog.md` is the authoritative asset inventory/evidence index; README links it. Preserve useful existing menu coverage and add actual updated driving images.
 
 - [ ] **Step 1: Copy only inspected artifact images** into `docs\images\phase-8\` with descriptive names; include a CC BY-NC 4.0 artwork-image notice. No screenshots of brainstorming SVGs, broken views, personal paths or browser secrets.
 - [ ] **Step 2: Write the catalog** with each GLB and stationary/modular object category, real rendered pictures, metric dimensions, named anchors, measured triangles, per-pass/full-frame calls, file/pair bytes, regeneration command, original provenance, license boundary and hardware/manual-validation limits. Identify the unchanged simple box-collision approximation.

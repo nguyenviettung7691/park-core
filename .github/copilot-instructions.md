@@ -70,5 +70,5 @@ evidence remain in the implementation roadmap and phase-specific documents.
 The current assets are the original Phase 8 low-poly GLBs, not the earlier box
 prototypes. Current architecture, evidence and validation limits are documented
 in the [technical design](../docs/tech-design.md) and
-[asset catalog](../docs/phase-8-asset-catalog.md). Do not infer branch/deployment
+[asset catalog](../docs/asset-catalog.md). Do not infer branch/deployment
 status from this historical phase list.

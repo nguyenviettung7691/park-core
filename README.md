@@ -14,7 +14,7 @@ Vietnamese.
 
 ![Ivory CUV with original garage artwork in the actual chase view](docs/images/phase-8/app-driving.png)
 
-[Original asset pictures, measurements and licensing](docs/phase-8-asset-catalog.md).
+[Original asset pictures, measurements and licensing](docs/asset-catalog.md).
 
 ## Features & Modules
 
@@ -312,7 +312,7 @@ for qualified instruction or supervised real-world practice.
 - [Technical design](docs/tech-design.md)
 - [Detailed design](docs/detail-design.md)
 - [Asset pipeline and provenance](docs/asset-pipeline.md)
-- [Original asset catalog](docs/phase-8-asset-catalog.md)
+- [Original asset catalog](docs/asset-catalog.md)
 
 ## License
 

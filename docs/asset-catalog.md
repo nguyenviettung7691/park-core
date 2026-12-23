@@ -1,0 +1,159 @@
+# Asset catalog
+
+The 3D models Park-Core ships today. To change one, follow the
+[asset pipeline](asset-pipeline.md).
+
+All models are original, shaped low-poly geometry with vertex colours. There are no image
+textures or downloaded meshes. They are authored without lighting and lit by the app.
+
+## Models
+
+`npm run assets:check` prints the current numbers.
+
+| Model | Size, W x H x L (m) | Triangles | Bytes |
+|---|---|---:|---:|
+| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 6,896 | 516,828 |
+| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 7,486 | 555,176 |
+| [Garage](../public/assets/environments/garage.glb) | 30 x 6 x 30 | 2,692 | 231,672 |
+| [Roadside](../public/assets/environments/roadside.glb) | 50 x 3 x 32 | 2,432 | 205,676 |
+| [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 40 | 16,568 | 1,304,028 |
+| [Two-way street](../public/assets/environments/two-way.glb) | 60 x 6 x 30 | 15,116 | 1,191,732 |
+| [Park](../public/assets/environments/park.glb) | 60 x 8 x 40 | 8,042 | 743,060 |
+| [Car park](../public/assets/environments/carpark.glb) | 36 x 8 x 44 | 6,764 | 546,240 |
+
+Triangle counts include hidden parts, such as unlit lamps. Approved file hashes (SHA-256):
+
+| Model | SHA-256 |
+|---|---|
+| Sedan | `ee1dbcf1b7e6266f18a2a9e130dacf14d8aff13fab9eda811eb95053db632fd3` |
+| CUV | `13db6fc2a2676d9e0d177b3abe8281a1c9ba16bbb029f6b3b5e4179895e7757a` |
+| Garage | `dde9f7489ae433dd00cc1644d0fe011a0cafa2aaae638c50b063d5f630eb93cc` |
+| Roadside | `9811f1e7c5d9a36a543d2597b984e6e87bd2186033fb00d3b90815f8950a6eed` |
+| Alley | `65705eb60c584402fa420fc43265c065a8ea84d50f41dba96f00a0c92905ea51` |
+| Two-way street | `70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845` |
+| Park | `d1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b` |
+| Car park | `413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11` |
+
+## Cars
+
+The designs are generic and unbranded. Proportions were inferred from reference views, not
+measured from a real car.
+
+**Sedan:** amethyst, with a separate hood and trunk, four doors and a sloping rear window.
+
+| Front | Rear |
+|---|---|
+| ![Amethyst sedan from the front left](images/vehicles/sedan-front.png) | ![Amethyst sedan from the rear](images/vehicles/sedan-rear.png) |
+
+**CUV:** ivory and charcoal, with a taller body, roof rails and a rear hatch.
+
+| Front | Rear |
+|---|---|
+| ![Ivory CUV from the front left](images/vehicles/cuv-front.png) | ![Ivory CUV from the rear, with tall red corner lamps](images/vehicles/cuv-rear.png) |
+
+### Cockpits
+
+Both have a dashboard, instrument cluster, steering wheel, pedals, console with an open gear
+gate, seats and door trims. The sedan has one dial and a parcel shelf; the CUV has two dials
+and a cargo cover.
+
+| Sedan | CUV |
+|---|---|
+| ![Sedan cockpit from the driver's seat](images/vehicles/sedan-cockpit.png) | ![CUV cockpit from the driver's seat](images/vehicles/cuv-cockpit.png) |
+| ![Sedan cabin, left side cut away for this picture](images/vehicles/sedan-cabin.png) | ![CUV cabin from behind the front seats](images/vehicles/cuv-cabin.png) |
+
+![Sedan instruments while driving, with the left indicator lit](images/vehicles/sedan-instruments.png)
+
+### Parts the app moves or lights
+
+`src/render/asset-scene.ts` drives these from the car's state. `src/render/car-rain.ts` moves
+the wipers.
+
+| Parts | Behaviour |
+|---|---|
+| `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` | Roll and steer |
+| `SteeringWheelPivot` | Turns with the steering |
+| `SpeedometerNeedle` | 0 to 120 km/h over 240 degrees |
+| `BrakePedal`, `AcceleratorPedal` | Follow the pedals |
+| `ShifterPivot` | Moves along the gear gate |
+| `GearLampP`, `GearLampR`, `GearLampN`, `GearLampD` | Show the engaged gear in one place |
+| `ParkingBrakeLever`, `ParkingBrakeLamp` | Follow the parking brake |
+| `IndicatorLeftLamp`, `IndicatorRightLamp` | Flash at 1.5 Hz |
+| `HeadlightLamp`, `WiperLamp`, `SeatbeltLamp`, `HazardLamp` | Lit while they apply |
+| `BrakeLampsLit`, `ReverseLampsLit`, `TurnSignalLeftLit`, `TurnSignalRightLit` | Exterior lamps |
+| `DriverSeat` | Moves with the seat setting |
+| `WiperArmLeft`, `WiperArmRight` | Sweep while the wipers run |
+| `MirrorRear`, `MirrorLeft`, `MirrorRight` | Tilt; each carries its own live glass |
+
+With the engine off, the instrument cluster is dark except for the hazard flash.
+
+### Eye and mirror positions
+
+Metres from the centre of mass: X right, Y up, -Z forward. The source is `vehicleViews` in
+`src/vehicle/asset-contract.ts`.
+
+| Car | Driver's eye | Inside mirror | Side mirrors |
+|---|---|---|---|
+| Sedan | (-0.36, 0.60, -0.665) | (0, 0.74, -1.225) | (+/-0.96, 0.474, -1.45) |
+| CUV | (-0.36, 0.68, -0.5462) | (0, 0.82, -1.1062) | (+/-0.965, 0.524, -1.3312) |
+
+The inside glass is 0.24 x 0.06 m and the side glass 0.22 x 0.13 m.
+
+## Maps
+
+Pictures of all six maps are in [features](features.md#free-drive).
+
+- **Garage:** marked bays, numbered pillars with guards, ceiling lamps and pipes. The
+  `Ceiling` is hidden only from the overhead view. `WheelStopTemplate`, 1.8 x 0.11 x 0.15 m,
+  is copied for each wheel stop in a lesson.
+- **Roadside:** a straight road with curbs 0.11 m high and 0.3 m wide, sidewalks, a barrier
+  and a fence. The building fronts behind the fence cannot be reached.
+- **Alley:** narrow lanes between houses and walls, with parked cars and motorbikes.
+- **Two-way street:** shops, curbs, a crossing, parked cars and motorbikes.
+- **Park:** a country road with gravel lay-bys, trees, hedges, benches, rocks and branches.
+- **Car park:** three decks joined by ramps, with angled bays, pillars and parapets.
+
+Every map also carries a hidden `PedestrianTemplate`, a 1.7 m adult whose arms and legs
+move. Obstacles such as motorbikes and rocks are templates that the app copies into place.
+
+| Garage details | Roadside details |
+|---|---|
+| ![Garage pillar with its number, guard and hazard stripes](images/environments/garage-details.png) | ![Roadside fence, sidewalk joints and building fronts](images/environments/roadside-details.png) |
+
+![Garage from above with the ceiling hidden](images/environments/overhead.png)
+
+Parked lesson cars reuse the car model without its cockpit or live mirrors. Each is fitted to
+its simple box collider, so contact is with the box, not the curved body.
+
+![Parked cars beside the lesson 1 bay](images/environments/parked-lesson-cars.png)
+
+## Limits
+
+| Limit | Value |
+|---|---:|
+| Triangles, car | 10,000 |
+| Triangles, parked car | 4,000 |
+| Triangles, map | 30,000 |
+| Bytes, one car and one map | 5,000,000 |
+| Main-view draw calls, free drive | 100 |
+| Main-view draw calls, lesson | 140 |
+
+The highest main-view counts seen in the storm review are 71 (sedan) and 69 (CUV) in free
+drive, and 72 in lessons 4, 8 and 9. Mirrors and the overhead view cost extra and are not
+included. These counts are not a frame-rate measurement.
+
+## Provenance and licence
+
+Park-Core contributors authored the geometry, colours and compositions. No third-party
+artwork was imported and no manufacturer is represented. Licence and attribution are embedded
+in each file.
+
+The models, their creative sources and pictures of them are
+[CC BY-NC 4.0](../public/assets/LICENSE): share and adapt them for noncommercial purposes,
+with attribution, a licence link and a note of any changes. Credit "Park-Core contributors,
+Park-Core Phase 8 original artwork" and link the
+[source repository](https://github.com/nguyenviettung7691/park-core). See the notices for the
+[sources](../tools/asset-designs/LICENSE) and [pictures](images/LICENSE).
+
+Code, tools and documents are [MIT](../LICENSE). The artwork is source-available, not open
+source, because commercial use is restricted. Earlier MIT grants remain valid.

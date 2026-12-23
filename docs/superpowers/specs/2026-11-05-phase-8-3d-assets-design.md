@@ -4,7 +4,7 @@ Date: 2026-11-05
 
 Status: Owner approved 2026-11-05 after builder check. Implementation and software
 gates completed under the approved plan; see the [illustrated delivery and
-remaining validation limits](../../phase-8-asset-catalog.md).
+remaining validation limits](../../asset-catalog.md).
 
 Implementation plan: `docs\superpowers\plans\2026-11-05-phase-8-3d-assets.md`.
 
@@ -270,7 +270,7 @@ third-party textures, manufacturer designs or reference-photo tracing.
 6. Measure triangle counts, draw calls, payload sizes and available benchmark
    results, with limitations clearly labeled. Optimize art if budgets fail.
 7. Capture actual rendered assets after implementation, not concept SVGs.
-   Add `docs\phase-8-asset-catalog.md` with asset inventory, representative
+   Add `docs\asset-catalog.md` with asset inventory, representative
    pictures, dimensions, counts, provenance, licenses and verification limits.
    Include both exteriors and cockpits, both environments, lesson parked cars,
    and representative small-prop details; collages may cover modular pieces.

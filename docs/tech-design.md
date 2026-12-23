@@ -172,7 +172,7 @@ geometry with static vertex colors and unlit materials. Parked lesson cars
 reuse vehicle artwork; they do not add physics vehicles. The assets use no
 external image resources, dynamic shadows, custom shaders or image-based light
 bakes. See the [asset pipeline](asset-pipeline.md) and
-[illustrated asset catalog](phase-8-asset-catalog.md) for dimensions,
+[illustrated asset catalog](asset-catalog.md) for dimensions,
 provenance, payloads, render-call samples and software evidence.
 
 Reference-driven asset changes use a shared brief and impact map, selected
