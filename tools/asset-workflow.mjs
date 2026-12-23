@@ -227,7 +227,8 @@ export function reviewEnvironment({ environment, candidate, out }) {
       .map((file) => `tools/asset-designs/${file}`)] : [];
   const sourceFiles = ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
     'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
-    'src/world/colliders.ts', 'src/world/assets.ts', 'tools/asset-designs/environments.mjs',
+    'src/world/floor-profile.ts', 'src/world/colliders.ts', 'src/world/assets.ts',
+    'tools/asset-designs/environments.mjs',
     'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/shop-houses.mjs',
     'tools/asset-designs/wall-art.mjs', 'tools/asset-designs/props.mjs',
     'tools/asset-designs/pedestrian.mjs',
