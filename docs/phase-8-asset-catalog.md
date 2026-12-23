@@ -1,7 +1,8 @@
 # Phase 8 Original 3D Asset Catalog
 
 Captured and measured: 2026-11-05; vehicle pictures, payload and render-call
-measurements refreshed for issue #12 on 2026-11-26. These are actual GLTFLoader/WebGL renders,
+measurements refreshed for issue #12 on 2026-11-26; pictures that show the basement retaken
+for issue #117 on 2026-12-23, in installed Chrome. These are actual GLTFLoader/WebGL renders,
 not the earlier concept drawings. Artwork uses shaped low-poly geometry,
 vertex colors and unlit materials; there are no image textures, downloaded
 meshes, dynamic shadows or custom shaders.
@@ -254,7 +255,7 @@ foot, dimensions shared through `MIRROR_HOUSING`), so contact matches what the d
 sees; the ground footprint used for driving bounds and curb gaps keeps the mount width
 (`mirrorWidthM`), since mirrors ride above curbs and markings. Drivers can tilt each
 glass +/-12 degrees when stopped in P or with the parking brake on (M selects, arrows
-tilt). The cockpit captures above predate these changes.
+tilt). The two cabin pictures above predate these changes; the cockpit pictures show them.
 
 Both vehicles: the rearview glass hangs from the headliner on a stem and each housing
 sits behind its glass, so no reflection sees its own housing. Updates keep the existing
@@ -266,22 +267,32 @@ each fixed eye; this does not establish optical calibration.
 
 | Asset | Declared width x height x depth (m) | Stored triangles | Nodes / meshes | GLB bytes |
 |---|---|---:|---:|---:|
-| [Underground garage](../public/assets/environments/garage.glb) | 30 x 6 x 30 | 2,692 | 28 / 21 | 231,672 |
+| [Hầm gửi xe B1](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 24 / 16 | 1,004,652 |
 | [Đường 1 chiều](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 21 / 16 | 2,166,232 |
 
 Both are below the 30,000-triangle environment gate. Repeated static details
 are merged into compatible batches rather than separate objects/draw calls.
 
-### Underground garage
+### Hầm gửi xe B1
 
-Concrete floor/wall joints, amethyst wall bands, bay markings, B1 and pillar
-identifiers, protective pillar bases, hazard stripes, overhead pipes/supports
-and bright static fixture faces make the space recognizable. Fixture faces
-are geometry, not lights or an image-based lighting bake.
+The `garage` map (issue #117) is a Vietnamese basement car park. Its parking floor is about
+42 x 53 m under a 3 m ceiling, with 51 numbered bays and one-way aisles driven clockwise. On the
+west side a 1:8 ramp climbs 3 m to a covered lane at street level, and another comes back down on
+the east side. A gateway with a raised barrier arm at each end of that lane opens to a street with
+shop fronts. A motorbike area, a lift lobby and stairs line the south side; pipes, ducts, signs,
+hose cabinets and round mirrors dress the walls and ceiling. Parked cars and motorbikes are props
+that the obstacle switch can remove. One layout (`src/world/maps/basement.ts`) drives both the
+drawing and the collisions. Lamp faces are geometry, not lights or an image-based lighting bake.
+All artwork is original. The GLB has 8 drawn meshes and motorbike, pedestrian and wheel-stop
+templates.
 
-![Garage floor, bays, wall bands and labeled pillars](images/phase-8/garage-overview.png)
+The most main-pass calls found with every learner lamp lit is 91 in free drive (gate 100), by day
+with the sedan in chase view at x 2, z 17.2, 281 s, and 63 in lessons 1, 2 and 6 (gate 140). These
+are the highest found in a sweep, not a proven maximum.
 
-![Garage pillar guard, hazard stripes, identifier and concrete joints](images/phase-8/garage-details.png)
+![Basement from above with the ceiling hidden: bays, one-way aisles, the ramp up, the motorbike area and the street beyond](images/phase-8/garage-overview.png)
+
+![Basement pillar with its row letter and hazard stripes, parked cars, a hose cabinet, pipes and ducts](images/phase-8/garage-details.png)
 
 #### Wheel stops (issue #11)
 
@@ -290,7 +301,7 @@ triangles, a 1.8 x 0.11 x 0.15 m concrete prism with 0.025 m top chamfers and tw
 yellow bands. The lesson scene clones it per `wheel-stop` collider (half extents
 0.9 x 0.055 x 0.075 m) in stages 1, 2 and 4: `stage1-wheel-stop` at z = -6.70,
 `stage2-wheel-stop` at z = -8.60 and `stage4-wheel-stop` at (x 5.4, z = -8.60). The
-garage GLB grew by that template (+68 triangles, +6,172 bytes). The car's tyres
+garage GLB of that time grew by that template (+68 triangles, +6,172 bytes). The car's tyres
 meet the stop's top edge when the tyre centre is about 0.24 m from its near face;
 measured resting poses leave 0.29 to 0.83 m of margin inside the target (minimum
 0.288 m, stage 4 sedan). A 15 km/h approach fails with `wheel-stop-mounted`.
@@ -306,11 +317,11 @@ The stop is a simple box collider, not per-polygon contact. The environment
 GLBs (0.11 m curbs, this template) were **approved by the developer** (delegated
 approval on 2026-11-27, PR #22). Environment SHA-256: roadside
 `bfa62e02433f425ff100b75f3a38d1622cb90063d17d74e7ea7108a1fc755360`, garage
-`bf7adefc4a4844f160048a6a176fc983648657148323e6cff1148ac62860778d`. The garage
-capture images under `images/phase-8` were not refreshed. These are the hashes of that
-approval. The one-way street (issue #117) replaced the roadside GLB: **approved by the
-developer** by hash and captures on 2026-12-23, SHA-256
-`e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7`.
+`bf7adefc4a4844f160048a6a176fc983648657148323e6cff1148ac62860778d`. These are the
+hashes of that approval. Issue #117 replaced both GLBs, each **approved by the developer** by
+hash and captures on 2026-12-23. SHA-256: roadside (the one-way street)
+`e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7`, garage (the basement)
+`ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f`.
 
 The cockpit pictures above also show ceiling fixtures and pipe runs.
 All overhead details remain in `Ceiling`, excluded from the overhead camera
@@ -430,9 +441,9 @@ All GLBs are self-contained and use no external image/buffer resources.
 
 | Selected pair | Uncompressed bytes |
 |---|---:|
-| Sedan + garage | 748,500 |
+| Sedan + garage | 1,521,480 |
 | Sedan + roadside | 2,683,060 |
-| CUV + garage | 786,848 |
+| CUV + garage | 1,559,828 |
 | CUV + roadside | 2,721,408 |
 
 All pairs are below the 5,000,000-byte gate (measured 2026-12-23).
@@ -461,15 +472,20 @@ main-pass calls (Stage 1, 11,714 triangles). At the wheel-stop touching poses
 sampled frame stayed at or below the 100 sandbox / 140 lesson main-pass gates.
 Parked clones are 2,790 (sedan) and 2,996 (CUV) triangles, below the 4,000 gate.
 The hidden lit-lamp meshes add no draw calls; each is one batched mesh, so a lit node adds one call where it is in view.
-The roadside rows above describe the road before issue #117. The same fixture measured on
-Đường 1 chiều on 2026-12-23 (spawn, no actors):
+The rows above describe both maps before issue #117, with the stage numbers of that time (stage 4
+is now lesson 6). The same fixture measured on the rebuilt maps on 2026-12-23 (spawn, no actors):
 
 | Scene | Main calls / triangles | Three mirror calls | Overhead calls | Composite calls | Full-frame calls |
 |---|---:|---|---:|---:|---:|
 | Sedan + roadside | 41 / 45,930 | 24 + 22 + 24 | 44 | 1 | 156 |
 | CUV + roadside | 39 / 46,516 | 24 + 22 + 23 | 44 | 1 | 153 |
+| Sedan + garage | 40 / 35,417 | 21 + 21 + 21 | 40 | 1 | 144 |
+| CUV + garage | 38 / 36,003 | 21 + 21 + 20 | 40 | 1 | 141 |
+| Lesson 1, CUV | 44 / 37,843 | 23 + 23 + 21 | 42 | 1 | 154 |
+| Lesson 2, CUV | 35 / 22,511 | 28 + 27 + 26 | 42 | 1 | 159 |
+| Lesson 6, CUV | 35 / 22,511 | 27 + 25 + 26 | 41 | 1 | 155 |
 
-With traffic and walkers the counts are higher (see "Đường 1 chiều" above).
+With traffic and walkers the counts are higher (see each map's section above).
 
 The table predates the issue #23 `DriverSeat` split, which adds at most one
 main-pass call where the seat is in view (see "Driver seat (issue #23)" above). It also predates the issue #32 gated shifter, which adds

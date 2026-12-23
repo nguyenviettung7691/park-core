@@ -293,6 +293,17 @@ warning) and a mirror picked for adjustment, 95 without the mirror and 87 with o
 headlights on, at (-1.15, -47, 0), chase view, night storm, 86-94 s. This is the highest found
 in a sweep, not a proven maximum; `phase-8-assets.spec.ts` gates that state.
 
+The issue #117 basement ("Hầm gửi xe B1", environment id `garage`) went through the same gate
+and is promoted: the developer approved the candidate by hash and captures on 2026-12-23. The
+public GLB was generated with `node tools\generate-assets.mjs` and matches the approved hash
+exactly; the other five environment GLBs are unchanged. Promoted environment GLB SHA-256
+(supersedes every other garage hash in this document, above and below; those remain records of
+earlier approvals): garage
+`ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` (12,923 triangles,
+1,004,652 bytes, 8 drawn meshes). Highest main pass found with every learner lamp lit: 91 calls
+of 100 in free drive (sedan, day, chase view, x 2, z 17.2, 281 s) and 63 of 140 in lessons 1, 2
+and 6. These are the highest found in a sweep, not a proven maximum.
+
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with
 another run. The review output must be outside the repository or inside
