@@ -43,7 +43,7 @@ Xe là số tự động. Khi cài số D và nhả phanh, xe tự lăn chậm m
 1. Nhấn giữ {key:brake}. Đây là phanh, bạn giữ nguyên tới hết bước 3.
 2. Nhấn từng phím mũi tên một: phải, xuống, xuống, xuống, trái. Trên thẻ trạng thái xe, chữ D sáng lên.
 3. Nhấn {key:handbrake} để nhả phanh tay. Chữ P trong vòng tròn tắt đi.
-4. Nhìn phía trước không có ai, rồi nhả {key:brake}. Xe tự lăn tới, nhanh dần lên khoảng 3 km/h.
+4. Nhìn phía trước và bên trái, rồi nhả {key:brake}. Xe tự lăn tới, nhanh dần lên khoảng 3 km/h.
 
 > Chữ D không sáng? Có thể bạn đã nhả phanh giữa chừng. Giữ lại {key:brake}, rồi nhấn tiếp các phím còn thiếu.
 
@@ -51,7 +51,7 @@ Xe là số tự động. Khi cài số D và nhả phanh, xe tự lăn chậm m
 
 Ô đỗ nằm thẳng trước mặt, nên bạn không cần đánh lái. Cuối ô có một cục chặn bánh. Xe đang lăn chậm sẽ tự dừng khi chạm vào đó.
 
-1. Để xe tự lăn, đừng nhấn ga. Nếu có người đi ngang phía trước, giữ {key:brake} chờ họ đi qua.
+1. Để xe tự lăn, đừng nhấn ga. Có người đi cạnh bên trái, nên hãy giữ thẳng lái.
 2. Khi {ui:checkItemRegionTarget} có dấu tích, cứ để xe lăn tiếp. Lúc này đuôi xe vẫn còn ở ngoài vạch.
 3. Khi tốc độ về 0, bánh trước đã chạm cục chặn. Nhấn giữ {key:brake}.
 4. Vẫn giữ phanh, nhấn từng phím mũi tên: phải, lên, lên, lên, trái. Chữ P sáng lên.

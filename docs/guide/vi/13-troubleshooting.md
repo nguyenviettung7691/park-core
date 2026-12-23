@@ -36,14 +36,14 @@ Khi mất điều khiển lúc đang lái, Park-Core tự tạm dừng. Xử lý
 
 ## Lưu dữ liệu
 
-Các thông báo này hiện trên màn hình chính, phía trên mục {ui:setupLabel}, và ở cuối {ui:settingsTitle}. Riêng hai dòng về lịch sử nằm ở bảng kết quả và {ui:openHistory}.
+Khi đang lái, thông báo hiện giữa màn hình. Trên màn hình chính, thông báo nằm phía trên mục {ui:setupLabel}, và cũng có ở cuối {ui:settingsTitle}. Riêng hai dòng về lịch sử nằm ở bảng kết quả và {ui:openHistory}.
 
 | Thông báo | Nghĩa là | Bạn làm gì |
 |---|---|---|
 | {ui:sessionOnlyNotice} | Trình duyệt không cho lưu. Đóng trang là mất | Thoát cửa sổ ẩn danh, cho phép trang lưu dữ liệu trong cài đặt trình duyệt, hoặc giải phóng ổ đĩa. Sau đó tải lại trang |
 | {ui:sessionOnlyRecord} | Mục ghi ở đầu dòng chưa lưu được | Làm như dòng trên |
-| {ui:unreadableRecord} | Một mục đã lưu bị hỏng. Tên mục ghi ở đầu dòng | Nhấn {ui:requestResetRecord} cạnh mục đó, rồi {ui:confirmResetRecord}. Chỉ mục đó bị xóa |
-| {ui:resetRequiredNotice} | Bạn vừa đổi một mục đang bị hỏng, nên chưa lưu được | Làm như dòng trên |
+| {ui:unreadableRecord} | Một mục đã lưu bị hỏng. Tên mục ghi ở đầu dòng | Nhấn {ui:requestResetRecord} cạnh mục đó, rồi {ui:confirmResetRecord}. Chỉ mục đó bị xóa. Mục là {ui:tutorialRecord}? Mở {ui:help}, nhấn {ui:tutorialRecordReset}, rồi {ui:tutorialRecordConfirm} |
+| {ui:resetRequiredNotice} | Bạn vừa đổi một mục đang bị hỏng, nên chưa lưu được | Mở {ui:settingsTitle}, kéo xuống cuối, rồi làm như dòng trên |
 | {ui:historySessionOnly} | Lượt vừa rồi không lưu được vào lịch sử | Làm như dòng đầu của bảng này |
 | {ui:historyResetRequired} | Lịch sử bị hỏng | Mở {ui:openHistory}, nhấn {ui:historyReset}, rồi {ui:confirmHistoryReset} |
 

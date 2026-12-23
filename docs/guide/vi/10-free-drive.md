@@ -23,37 +23,25 @@ Ba công tắc ở phần {ui:worldElementsLabel} quyết định trên đườn
 
 Người và xe cố tránh bạn, nhưng không phải lúc nào cũng kịp:
 
-- Người đi bộ dừng chờ hoặc né khi xe bạn chạy tới, và đi vòng khi bạn đứng chắn lối.
-- Ô tô phanh khi bạn ở phía trước. Nếu bạn chắn đường lâu, xe đó vòng qua hoặc quay lại.
+- Người đi bộ dừng chờ hoặc né khi xe bạn chạy tới. Nếu bạn đứng chắn lối, họ đi vòng hoặc quay lại.
+- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại.
 - Trong mưa và sương mù, các ô tô đều chạy chậm lại.
 
 ## Sáu bản đồ
 
-Mới bắt đầu, hãy chọn {map:garage}. Các hình ở những trang sau đều nhìn từ trên cao.
+Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, chọn {map:roadside}, {map:two-way} hoặc {map:park}. Muốn quen chỗ hẹp, chọn {map:alley}. Các hình dưới đây đều nhìn từ trên cao.
 
-{map:garage}. Nền phẳng, rộng, có ô kẻ vạch và bốn cột. Hợp để tập lùi thẳng.
+{shot:map-garage | Nền phẳng, rộng, nằm trong nhà. Có ô kẻ vạch và bốn cột. Hợp để tập lùi thẳng.}
 
-{shot:map-garage | Nơi này nằm trong nhà, không có mưa hay sương mù.}
+{shot:map-roadside | Một đoạn đường có ô đỗ kẻ vạch trắng sát lề. Hợp để tập đỗ song song.}
 
-{map:roadside}. Một đoạn đường có ô đỗ dọc theo lề. Hợp để tập đỗ song song.
+{shot:map-alley | Các ngõ nhỏ giữa hai dãy nhà, chỉ rộng hơn xe một chút. Hợp để tập lái chậm và canh gương.}
 
-{shot:map-roadside | Các ô đỗ kẻ vạch trắng, nằm sát lề đường.}
+{shot:map-two-way | Phố có cửa hàng, vạch sang đường và xe đỗ sát lề. Hợp để tập đỗ khi có xe qua lại.}
 
-{map:alley}. Các ngõ nhỏ giữa hai dãy nhà. Hợp để tập lái chậm và canh gương ở khúc cua.
+{shot:map-park | Con đường vắng giữa bãi cỏ, mỗi bên có một chỗ đỗ rải sỏi. Hợp để tập tấp vào ven đường.}
 
-{shot:map-alley | Lối đi chỉ rộng hơn xe một chút.}
-
-{map:two-way}. Phố có cửa hàng, vạch sang đường và xe đỗ sát lề. Hợp để tập đỗ khi có xe qua lại.
-
-{shot:map-two-way | Xe đỗ và xe chạy cùng chia nhau mặt đường.}
-
-{map:park}. Con đường vắng giữa bãi cỏ. Hợp để tập tấp vào chỗ đỗ ven đường.
-
-{shot:map-park | Mỗi bên đường có một chỗ đỗ rải sỏi.}
-
-{map:carpark}. Ba tầng nối với nhau bằng dốc. Hợp để tập lên dốc và rẽ vào ô xiên.
-
-{shot:map-carpark | Tầng trên cùng của bãi đỗ. Hai tầng dưới có mái che.}
+{shot:map-carpark | Ba tầng nối với nhau bằng dốc, hai tầng dưới có mái che. Hợp để tập lên dốc và rẽ vào ô xiên.}
 
 ## Thời điểm
 
