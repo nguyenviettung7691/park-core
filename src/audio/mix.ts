@@ -74,9 +74,19 @@ export const TRAFFIC_PEAK_GAIN = 0.03;
 export const HORN_PEAK_GAIN = 0.02;
 export const MOTORBIKE_PEAK_GAIN = 0.03;
 export const VENDOR_PEAK_GAIN = 0.02;
+/** The basement: a fan bed and five one-shots heard indoors; provisional until a listening pass. */
+export const FANS_PEAK_GAIN = 0.025;
+export const ECHO_BIKE_PEAK_GAIN = 0.025;
+export const SQUEAK_PEAK_GAIN = 0.015;
+export const DOOR_PEAK_GAIN = 0.025;
+/** Clearly softer than the sensor's beep, as well as lower. */
+export const CHIME_PEAK_GAIN = 0.012;
+export const DRIP_PEAK_GAIN = 0.01;
 export const AMBIENCE_CABIN_CUTOFF_HZ = 1200;
 /** Outdoor ambience scale when the map is covered; approached with a time constant. */
 export const SHELTER_OUTDOOR_SCALE = 0.1;
+/** The same under cover at the basement's street gateways; the ramps lie between the two. */
+export const SHELTER_GATE_SCALE = 0.6;
 
 /** Every peak added for driver-control voices; models.test.ts checks them against the beep. */
 export const VOICE_PEAKS: readonly number[] = [
@@ -88,6 +98,8 @@ export const VOICE_PEAKS: readonly number[] = [
   RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
   THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
   TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
+  FANS_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN,
+  DRIP_PEAK_GAIN,
 ];
 
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */

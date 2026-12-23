@@ -1,17 +1,20 @@
 /**
  * Weather, time-of-day and map ambience: looping noise beds built lazily on the first frame that
  * needs each one, plus scheduled one-shots (thunder, rooster, birds, barks, street horns,
- * motorbikes and vendor calls), all heard through one shared cabin low-pass on the driving bus.
+ * motorbikes and vendor calls, and the basement's motorbikes, tyres, doors, lift and drips), all
+ * heard through one shared cabin low-pass on the driving bus.
  */
 import {
-  ambienceLevels, barkCount, nextGapS, oneShotPlan, type AmbienceFrame, type AmbienceLevels,
-  type GapRange, type OneShotPlan,
+  ambienceLevels, barkCount, indoorScale, nextGapS, oneShotPlan, shelterScale, type AmbienceFrame,
+  type AmbienceLevels, type GapRange, type OneShotPlan,
 } from './ambience-model';
 import {
-  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, HORN_PEAK_GAIN,
+  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, CHIME_PEAK_GAIN,
+  DOOR_PEAK_GAIN, DRIP_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, FANS_PEAK_GAIN, HORN_PEAK_GAIN,
   MARKET_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, RAIN_PEAK_GAIN, ROOM_PEAK_GAIN, ROOSTER_PEAK_GAIN,
-  SHELTER_OUTDOOR_SCALE, THUNDER_PEAK_GAIN, TRAFFIC_PEAK_GAIN, VENDOR_PEAK_GAIN, WIND_PEAK_GAIN,
+  SQUEAK_PEAK_GAIN, THUNDER_PEAK_GAIN, TRAFFIC_PEAK_GAIN, VENDOR_PEAK_GAIN, WIND_PEAK_GAIN,
 } from './mix';
+import { synthChime, synthDoor, synthDrip, synthEchoBike, synthSqueak } from './voices/basement';
 import { BED_SPECS, createBed, type Bed, type BedKind } from './voices/beds';
 import { synthBird } from './voices/birds';
 import type { VoiceKit } from './voices/core';
@@ -25,11 +28,14 @@ const TIME_CONSTANT_S = 0.4;
 /** silence() fades the one-shot path this fast. */
 const SILENCE_TIME_CONSTANT_S = 0.01;
 
-const BED_KINDS: readonly BedKind[] = ['rain', 'wind', 'air', 'market', 'room', 'traffic'];
+const BED_KINDS: readonly BedKind[] = [
+  'rain', 'wind', 'air', 'market', 'room', 'traffic', 'fans',
+];
 
 const PEAKS: Readonly<Record<BedKind, number>> = {
   rain: RAIN_PEAK_GAIN, wind: WIND_PEAK_GAIN, air: AIR_PEAK_GAIN,
   market: MARKET_PEAK_GAIN, room: ROOM_PEAK_GAIN, traffic: TRAFFIC_PEAK_GAIN,
+  fans: FANS_PEAK_GAIN,
 };
 
 export interface AmbienceSounds {
@@ -56,12 +62,19 @@ export interface AmbienceOneShots {
   horn: AmbienceOneShot;
   motorbike: AmbienceOneShot;
   vendor: AmbienceOneShot;
+  echoBike: AmbienceOneShot;
+  squeak: AmbienceOneShot;
+  door: AmbienceOneShot;
+  chime: AmbienceOneShot;
+  drip: AmbienceOneShot;
 }
 
 /** The default registry: every one-shot synthesised. A sample player would replace an entry. */
 export const synthOneShots: AmbienceOneShots = {
   thunder: synthThunder, rooster: synthRooster, bird: synthBird, bark: synthBark,
   horn: synthHorn, motorbike: synthMotorbike, vendor: synthVendor,
+  echoBike: synthEchoBike, squeak: synthSqueak, door: synthDoor, chime: synthChime,
+  drip: synthDrip,
 };
 
 /** One-shot timers advance at most this much per frame, so a long pause fires no backlog. */
@@ -70,7 +83,7 @@ const MAX_STEP_S = 0.1;
 const BARK_STEP_MIN_S = 0.25;
 const BARK_STEP_SPREAD_S = 0.15;
 
-type Scheduled = 'thunder' | 'rooster' | 'birds' | 'barks' | 'horns' | 'motorbikes' | 'vendor';
+type Scheduled = Exclude<keyof OneShotPlan, 'thunderLevel'>;
 
 const unit = (r: number) => (Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0);
 
@@ -78,17 +91,20 @@ export function createAmbienceSounds(
   kit: VoiceKit, random: () => number = Math.random, oneShots: AmbienceOneShots = synthOneShots,
 ): AmbienceSounds {
   const { context } = kit;
-  const levels: AmbienceLevels = { rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0 };
+  const levels: AmbienceLevels = { rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0, fans: 0 };
   const plan: OneShotPlan = {
     thunder: null, thunderLevel: 0, rooster: null, birds: null, barks: null,
     horns: null, motorbikes: null, vendor: null,
+    echoBikes: null, squeaks: null, doors: null, chimes: null, drips: null,
   };
   /** Seconds until each kind's next one-shot; NaN when not scheduled (next frame starts a gap). */
   const timers: Record<Scheduled, number> = {
     thunder: NaN, rooster: NaN, birds: NaN, barks: NaN, horns: NaN, motorbikes: NaN, vendor: NaN,
+    echoBikes: NaN, squeaks: NaN, doors: NaN, chimes: NaN, drips: NaN,
   };
   const beds: Record<BedKind, Bed | null> = {
     rain: null, wind: null, air: null, market: null, room: null, traffic: null,
+    fans: null,
   };
   /** Beds feed the master, the master the cabin low-pass, the cabin the bus; built on first use. */
   let master: GainNode | null = null;
@@ -106,6 +122,8 @@ export function createAmbienceSounds(
   function clearTimers() {
     timers.thunder = NaN; timers.rooster = NaN; timers.birds = NaN; timers.barks = NaN;
     timers.horns = NaN; timers.motorbikes = NaN; timers.vendor = NaN;
+    timers.echoBikes = NaN; timers.squeaks = NaN; timers.doors = NaN; timers.chimes = NaN;
+    timers.drips = NaN;
   }
 
   /** Counts one kind down by `stepS`; true (at most once per frame) when it is due. */
@@ -140,7 +158,7 @@ export function createAmbienceSounds(
     oneShotPlan(frame, plan);
     const stepS = dtS > 0 ? Math.min(dtS, MAX_STEP_S) : 0;
     // oneShotPlan ignores shelter; outdoor one-shots scale like the outdoor beds.
-    const shelter = frame.covered === true ? SHELTER_OUTDOOR_SCALE : 1;
+    const shelter = shelterScale(frame);
     if (due('thunder', plan.thunder, stepS)) {
       playOne(oneShots.thunder, THUNDER_PEAK_GAIN * plan.thunderLevel * shelter, 0);
     }
@@ -159,6 +177,15 @@ export function createAmbienceSounds(
         playOne(oneShots.bark, BARK_PEAK_GAIN * shelter, delayS);
       }
     }
+    // The basement's own, heard indoors: shelter does not touch them, nearing the street does.
+    const indoor = indoorScale(frame);
+    if (due('echoBikes', plan.echoBikes, stepS)) {
+      playOne(oneShots.echoBike, ECHO_BIKE_PEAK_GAIN * indoor, 0);
+    }
+    if (due('squeaks', plan.squeaks, stepS)) playOne(oneShots.squeak, SQUEAK_PEAK_GAIN * indoor, 0);
+    if (due('doors', plan.doors, stepS)) playOne(oneShots.door, DOOR_PEAK_GAIN * indoor, 0);
+    if (due('chimes', plan.chimes, stepS)) playOne(oneShots.chime, CHIME_PEAK_GAIN * indoor, 0);
+    if (due('drips', plan.drips, stepS)) playOne(oneShots.drip, DRIP_PEAK_GAIN * indoor, 0);
   }
 
   function ensureMaster(): GainNode {

@@ -8,6 +8,7 @@ import {
 } from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
+import { basement } from '../world/maps/basement';
 import { mapLayouts } from '../world/maps/index';
 import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
@@ -2605,6 +2606,46 @@ describe('weather conditions in the preview', () => {
     f.frame(20);
     expect(grips.length).toBeGreaterThan(0);
     expect(grips.at(-1)).toBe(1);
+    p.dispose();
+  });
+
+  it.each(['sedan', 'cuv'] as const)(
+    'tells the soundscape how near the street a %s is, and exactly 0 on the parking floor', (vehicleId) => {
+      const f = fixture();
+      const { pad, options: gamepad } = gamepadOptions();
+      const p = startPreview(f.canvas, f.container, f.events,
+        { ...gamepad, vehicleId, environmentId: 'garage', worldElements: { pedestrians: false, cars: false, obstacles: false } }, f.deps);
+      const rumble = vi.mocked(rumbleModule.createRumble).mock.results.at(-1)!.value as rumbleModule.Rumble;
+      const heard: (number | undefined)[] = [];
+      vi.spyOn(rumble, 'drive').mockImplementation(({ ambience }) => { heard.push(ambience?.nearOutside); });
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+      let time = 0;
+      const frames = (n: number) => { for (let i = 0; i < n; i++) f.frame(time += 20); };
+      // Rolling fast and braking hard on the floor pitches the car on its springs.
+      body.position.set(basement.westLineX, body.position.y, 10);
+      body.quaternion.set(0, 0, 0, 1);
+      body.velocity.set(0, 0, -4);
+      pad.buttons[6]!.value = 1; pad.buttons[6]!.pressed = true;
+      frames(50);
+      expect(heard.length).toBeGreaterThan(20);
+      expect(new Set(heard)).toEqual(new Set([0]));
+
+      body.position.set(0, profiles[vehicleId].centerOfMassHeightM + basement.topY, basement.topLineZ);
+      body.velocity.setZero();
+      frames(20);
+      expect(heard.at(-1)).toBe(1);
+      p.dispose();
+    });
+
+  it('tells the soundscape 0 on another map', () => {
+    const f = fixture();
+    const p = start(f, 'roadside', 'clear');
+    const rumble = vi.mocked(rumbleModule.createRumble).mock.results.at(-1)!.value as rumbleModule.Rumble;
+    const drive = vi.spyOn(rumble, 'drive');
+    f.frame(20);
+    expect(drive.mock.calls.at(-1)![0].ambience).toMatchObject({ covered: false, nearOutside: 0 });
     p.dispose();
   });
 

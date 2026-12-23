@@ -1,5 +1,6 @@
 import type { EnvironmentId, Vec3Data } from '../../contracts';
 import { environmentDimensions } from '../environments';
+import { basement } from '../maps/basement';
 import { CARPARK_FLOORS_Y, carparkRamps } from '../maps/carpark';
 
 /** True when a map-space point (maps are centred on the origin) is sheltered. */
@@ -55,6 +56,21 @@ const WHOLLY_COVERED: Readonly<Record<EnvironmentId, boolean>> = {
 export function isCovered(environmentId: EnvironmentId, point: Vec3Data): boolean {
   const [x, y, z] = point;
   return COVERED[environmentId](x, y, z);
+}
+
+/** Slack at each end of the climb, over the few millimetres a level car moves on its springs. */
+const LEVEL_SLACK_M = 0.1;
+
+/**
+ * How near the street a car under cover is: 0 on the basement's parking floor and 1 at street
+ * level, even along the ramps between; 0 on every other map. `point` is on the ground under the
+ * car: a car's centre of mass less its height above the ground.
+ */
+export function nearOutside(environmentId: EnvironmentId, point: Vec3Data): number {
+  const y = point[1];
+  if (environmentId !== 'garage' || !Number.isFinite(y)) return 0;
+  const climbed = (y - LEVEL_SLACK_M) / (basement.topY - 2 * LEVEL_SLACK_M);
+  return Math.min(1, Math.max(0, climbed));
 }
 
 /** True when the whole drivable map is under cover (the garage). */
