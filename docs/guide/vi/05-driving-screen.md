@@ -105,6 +105,9 @@ Park-Core nhắc khi bạn quên một việc hoặc thao tác chưa đúng.
 Bạn có thể tạm dừng bất cứ lúc nào để nghỉ, xem lại phím hoặc đổi cài đặt. Mọi thứ đứng yên cho tới khi bạn quay lại.
 
 1. Nhấn {key:pause}. Bảng tạm dừng mở ra ở bên trái.
+
+   {shot:pause | Phần trên của bảng tạm dừng.}
+
 2. Chọn việc bạn cần:
    - {ui:settingsTitle}: đổi góc nhìn, âm thanh hoặc điều khiển.
    - {ui:help}: xem lại các phím.

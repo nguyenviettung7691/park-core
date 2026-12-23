@@ -1,0 +1,55 @@
+# Đèn, phanh tay và động cơ
+
+Ngoài lái và phanh, bạn còn vài nút cần dùng ở mỗi lần đỗ xe. Phím nào cũng vậy: nhấn một lần để bật, nhấn lần nữa để tắt.
+
+## Đọc bảng đồng hồ
+
+Bảng đồng hồ sau vô lăng báo cùng thông tin với thẻ trạng thái ở góc dưới bên trái.
+
+{shot:dashboard | Bảng đồng hồ của xe Sedan khi nhiều đèn cùng sáng, nhìn từ ghế lái đã nâng cao.}
+
+1. **Đèn pha.** Xanh khi đèn đang bật.
+2. **Gạt mưa.** Trắng khi cần gạt đang chạy.
+3. **Dây an toàn.** Đỏ khi bạn chưa thắt dây.
+4. **Đèn khẩn cấp.** Tam giác đỏ nhấp nháy.
+
+Ngoài ra còn có hai mũi tên xi-nhan màu xanh ở hai bên, chữ P đỏ trong vòng tròn là phanh tay đang kéo, và số đang cài ở bên phải. Trên xe {ui:cuv}, các đèn nằm ở chỗ khác nhưng hình vẽ vẫn vậy.
+
+> Vô lăng che mất vài đèn? Hãy xem thẻ trạng thái xe, hoặc tăng {ui:seatHeight} trong {ui:settingsTitle}, ở thẻ {ui:viewTab}.
+
+## Dây an toàn và động cơ
+
+Khi bắt đầu lái, động cơ đã nổ sẵn nhưng bạn chưa thắt dây. Bài học nào cũng bắt đầu bằng thắt dây và kết thúc bằng tắt động cơ.
+
+1. Nhấn {key:seatbelt} để thắt dây. Đèn đỏ tắt.
+2. Đỗ xong, nhấn {key:ignition} để tắt động cơ. Bảng đồng hồ tối đi, tốc độ và số không hiện nữa.
+3. Muốn đi tiếp, nhấn {key:ignition} để nổ máy lại.
+
+## Phanh tay
+
+Phanh tay giữ xe đứng yên khi bạn rời chân phanh. Lúc bắt đầu lái, phanh tay đang kéo.
+
+1. Trước khi đi, giữ {key:brake}, vào số rồi nhấn {key:handbrake} để nhả.
+2. Khi đỗ xong, dừng hẳn rồi nhấn {key:handbrake} để kéo.
+
+> Nhấn ga mà xe không chạy? Hãy xem phanh tay có đang kéo không, rồi xem động cơ có đang tắt không.
+
+## Xi-nhan và đèn khẩn cấp
+
+Xi-nhan báo cho người khác biết bạn sắp rẽ hoặc tấp vào đâu. Đèn khẩn cấp cho cả hai bên cùng nhấp nháy. Các bài 5, 8 và 9 yêu cầu bạn bật đèn này vì thời tiết xấu.
+
+1. Nhấn {key:indicatorLeft} để báo rẽ trái, {key:indicatorRight} để báo rẽ phải.
+2. Rẽ xong, nhấn lại đúng phím đó để tắt. Xi-nhan ở đây không tự tắt khi bạn trả lái.
+3. Nhấn {key:hazard} để bật đèn khẩn cấp, nhấn lại để tắt.
+
+> Đèn khẩn cấp vẫn nháy khi động cơ tắt. Xi-nhan thì không, bạn cần nổ máy.
+
+## Đèn pha và gạt mưa
+
+Đèn pha giúp bạn nhìn khi trời tối hoặc có sương mù. Cần gạt lau nước mưa trên kính trước.
+
+1. Nhấn {key:headlights} để bật đèn pha.
+2. Nhấn {key:wipers} để bật gạt mưa.
+3. Nhấn lại phím tương ứng khi không cần nữa.
+
+> Quên bật cũng không sao: Park-Core nhắc bạn ngay trên thẻ cảm biến.
