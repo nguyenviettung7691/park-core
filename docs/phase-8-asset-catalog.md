@@ -266,7 +266,7 @@ each fixed eye; this does not establish optical calibration.
 
 | Asset | Declared width x height x depth (m) | Stored triangles | Nodes / meshes | GLB bytes |
 |---|---|---:|---:|---:|
-| [Underground garage](../public/assets/environments/garage.glb) | 30 x 6 x 30 | 2,228 | 21 / 15 | 188,796 |
+| [Underground garage](../public/assets/environments/garage.glb) | 30 x 6 x 30 | 2,692 | 28 / 21 | 231,672 |
 | [Đường 1 chiều](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 21 / 16 | 2,166,232 |
 
 Both are below the 30,000-triangle environment gate. Repeated static details
@@ -329,8 +329,9 @@ cars and motorbikes are props that the obstacle switch can remove. One layout
 original. The GLB has 9 drawn meshes, a motorbike template and the pedestrian template.
 
 Free drive draws at most 91 main-pass calls (gate 100) in a night storm with the learner's
-own lamps mostly dark, and 98 with every learner lamp lit (reverse, brake, handbrake,
-wipers, hazards and seatbelt warning), found at (-1.15, -47, 0) in chase view, 86-90 s.
+own lamps mostly dark, 99 with every learner lamp lit (reverse, brake, handbrake,
+headlights, wipers, hazards and seatbelt warning) and 100 with a mirror picked for adjustment
+too, found at (-1.15, -47, 0) in chase view, 86-94 s.
 These are the highest found in a sweep, not a proof of the worst case.
 
 ![One-way shopping street from above its south half, with parked cars, the zebra and the school behind the block](images/phase-8/roadside-overview.png)

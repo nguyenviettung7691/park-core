@@ -10,7 +10,7 @@ Park-Core is a browser-based 3D parking simulator prototype for practicing
 low-speed maneuvers and spatial awareness. Its learner-facing interface is in
 Vietnamese.
 
-![Park-Core lesson hub: a spotlighted lesson with its manoeuvre diagram, the five-lesson roadmap and progress](docs/images/ui-batch-02/menu.png)
+![Park-Core lesson hub: a spotlighted lesson with its manoeuvre diagram, the nine-lesson roadmap and progress](docs/images/ui-batch-02/menu.png)
 
 ![Ivory CUV with original garage artwork in the actual chase view](docs/images/phase-8/app-driving.png)
 
@@ -18,7 +18,7 @@ Vietnamese.
 
 ## Features & Modules
 
-- **Guided lessons:** Five authored parking lessons with checkpoint guidance,
+- **Guided lessons:** Nine authored parking lessons with checkpoint guidance,
   parking evaluation, attempt recaps, and success-only stage progression.
   A lesson checklist on the driving screen lists every step (done, current, upcoming) and ticks
   each requirement of the current step live, such as the gear and the parking brake.
@@ -114,7 +114,7 @@ Vietnamese.
   persist in the browser.
 - **Offline use:** After one complete online visit, the whole app works without
   internet: every lesson, map and vehicle, Settings, Help, History, calibration and
-  the benchmark. The download (about 6.7 MB) runs in the background after the app has
+  the benchmark. The download (about 8.9 MB) runs in the background after the app has
   loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
   new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.
@@ -158,9 +158,9 @@ view, audio and input tabs; the same view controls open over the paused drive.*
 
 *Wheel/gamepad calibration uses the same popup frame, with a step progress bar, a highlighted controller illustration and a saved-positions checklist.*
 
-![Game-style Vietnamese lesson briefing popup for stage 3, parallel parking: top-down diagram, vehicle chip, first objective and the start-driving button](docs/images/ui-batch-05/briefing.png)
+![Game-style Vietnamese lesson briefing popup for stage 4, parallel parking on the one-way street: top-down diagram, vehicle, time and weather chips, first objective and the start-driving button](docs/images/ui-batch-05/briefing.png)
 
-*Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the first objective and one clear start action.*
+*Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the lesson's time and weather, the first objective and one clear start action.*
 
 ![Vietnamese lesson HUD: step card with the observation checklist top left, the front and rear sensor cards stacked above the speed and gear card with separate gas and brake bars, and the C/O/T/N quick-settings strip top right](docs/images/ui-batch-06/hud.png)
 

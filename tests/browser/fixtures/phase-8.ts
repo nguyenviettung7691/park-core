@@ -47,8 +47,12 @@ export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
 export type LampState = 'unlit' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
 export const LAMP_NODES = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
 export const GEAR_LAMP_NODES = ['GearLampP', 'GearLampR', 'GearLampN', 'GearLampD'] as const;
-/** Cluster states for review (issue #96): seatbelt, hazard and ignition, with the other lamps switched on. */
-export type ClusterState = 'unbuckled' | 'buckled' | 'hazard' | 'ignition-off' | 'ignition-off-hazard';
+/**
+ * Cluster states for review (issue #96): seatbelt, hazard and ignition, with the other lamps switched on.
+ * `all-lit` shows everything a stopped learner can light at once, outside too: unbuckled, in R on the
+ * foot and parking brakes, hazards on and a mirror picked for adjustment.
+ */
+export type ClusterState = 'unbuckled' | 'buckled' | 'hazard' | 'ignition-off' | 'ignition-off-hazard' | 'all-lit';
 export const CLUSTER_NODES = ['SeatbeltLamp', 'HazardLamp'] as const;
 /** What `setShifter` applied: null fields mean the served GLB lacks that optional node. */
 export interface ShifterReport {
@@ -559,18 +563,20 @@ async function setup() {
         ...current.telemetry,
         // t = 0 is inside the lit half-period, so the blinking hazard lamp reads lit.
         simulationTimeS: 0,
-        gear: 'D' as const,
+        gear: state === 'all-lit' ? 'R' as const : 'D' as const,
+        brake: state === 'all-lit' ? 1 : current.telemetry.brake,
         parkingBrake: true,
         headlights: true,
         wipers: true,
         ignition: !state.startsWith('ignition-off'),
         seatbelt: state === 'buckled' || state === 'hazard',
-        hazard: state === 'hazard' || state === 'ignition-off-hazard',
+        hazard: state === 'hazard' || state === 'ignition-off-hazard' || state === 'all-lit',
       };
       const set = { ...current, telemetry };
       studioFrame = { previous: set, current: set, alpha: 1 };
       allLamps = false;
       applyStudio();
+      views.setMirrorHighlight(state === 'all-lit' ? 'rear' : null);
       return Object.fromEntries(CLUSTER_NODES.map((name) =>
         [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as
         Record<(typeof CLUSTER_NODES)[number], boolean | null>;
