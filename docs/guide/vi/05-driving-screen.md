@@ -17,18 +17,20 @@ Bạn không phải nhớ cả bài. Thẻ này chia bài thành từng bước 
 2. Làm các việc có ô vuông. Khi mọi ô có dấu tích, thẻ tự chuyển sang bước sau.
 3. Nếu thẻ nhắc nhấn {key:acknowledge}, hãy dừng hẳn xe rồi nhấn phím đó.
 
-> Dấu tích của bước đang làm thay đổi theo xe. Ví dụ, khi thẻ yêu cầu {ui:checkItemBrakeOn} mà bạn lại nhả phanh, dấu tích sẽ mất.
+> Dấu tích của bước đang làm thay đổi theo xe. Ví dụ, khi thẻ yêu cầu {ui:checkItemBrakeOn} mà bạn lại nhả phanh tay, dấu tích sẽ mất.
 
 ## Quan sát trước khi đi
 
-Trước khi xuất phát, lùi xe hoặc chuyển hướng, bạn cần nhìn quanh. Ô dưới thẻ bước liệt kê những chỗ phải nhìn: gương, phía sau vai hoặc kính sau.
+Trước khi xuất phát, lùi xe hoặc chuyển hướng, bạn cần nhìn quanh. Ô dưới thẻ bước liệt kê những chỗ phải nhìn: nhìn gương, ngoái qua vai hoặc nhìn qua kính sau.
 
 1. Giữ góc nhìn {ui:driverCamera}. Nếu đang nhìn từ ngoài xe, nhấn {key:cameraView}.
 2. Di chuột để nhìn tới từng chỗ trong danh sách. Thứ tự nào cũng được.
 3. Giữ nguyên hướng nhìn một nhịp, tới khi chỗ đó chuyển sang màu xanh và có dấu tích.
 4. Đủ dấu tích rồi mới cho xe chạy.
 
-Từ bài 5, danh sách rút gọn thành {ui:observationPromptShort}. Nếu bạn lùi xe khi chưa nhìn đủ, lượt lái sẽ kết thúc với lý do {fail:missed-observation}. Đến bài 9, ô này không hiện nữa và thẻ bước chỉ còn tên các bước.
+Từ bài 5, danh sách rút gọn thành {ui:observationPromptShort}. Đến bài 9, ô này không hiện nữa và thẻ bước chỉ còn tên các bước. Bạn vẫn phải tự quan sát.
+
+Ở những bài này, mỗi lần sắp lùi xe, hãy nhìn đủ ba gương và kính sau, rồi lùi trong vài giây. Nếu nhìn thiếu hoặc quá lâu, lượt lái sẽ kết thúc với lý do {fail:missed-observation}.
 
 > Muốn nhìn qua kính sau, hãy di chuột sang phải cho tới khi bạn quay hẳn ra phía sau.
 
@@ -36,8 +38,8 @@ Từ bài 5, danh sách rút gọn thành {ui:observationPromptShort}. Nếu b�
 
 Cảm biến ở đầu và đuôi xe giúp bạn biết còn cách vật cản bao xa, trong phạm vi 2,5 mét.
 
-1. Nhìn con số. Đó là khoảng cách tới vật gần nhất, tính bằng mét. Dòng “2.5m+” nghĩa là cảm biến chưa thấy gì.
-2. Nhìn các vạch cong quanh hình chiếc xe. Vạch sáng lên cho biết vật nằm phía nào.
+1. Đọc khoảng cách tới vật gần nhất, tính bằng mét. “2.5m+” nghĩa là chưa thấy gì.
+2. Nhìn hình chiếc xe. Phía nào có vật, vạch phía đó sáng lên: trước, sau hoặc cả hai.
 3. Nghe tiếng bíp. Càng gần, tiếng bíp càng dồn dập.
 
 | Màu | Khoảng cách | Tiếng bíp | Bạn nên |
@@ -47,7 +49,7 @@ Cảm biến ở đầu và đuôi xe giúp bạn biết còn cách vật cản 
 | Đỏ | 0,3 đến 0,6 m | Dồn dập | Nhích từng chút một |
 | Đỏ | Dưới 0,3 m | Kêu liên tục | Dừng lại |
 
-> Hai bên hông xe không có cảm biến, và cảm biến có thể bỏ sót vật cản. Hãy luôn nhìn gương.
+> Hai bên hông xe không có cảm biến, nên hãy luôn nhìn gương.
 
 ## Tốc độ, số và đèn
 
@@ -94,7 +96,7 @@ Park-Core nhắc khi bạn quên một việc hoặc thao tác chưa đúng.
 
 1. Khi lời nhắc hiện ngay trên thẻ cảm biến, nhấn phím ghi trong đó. Ví dụ: {ui:headlightsHint} hoặc {ui:wipersHint}. Làm xong, lời nhắc tự ẩn.
 2. Hãy dừng hẳn và giữ {key:brake} trước khi gạt cần số. Nếu không, giữa màn hình sẽ hiện {ui:gearRejected}
-3. Nếu giữa màn hình hiện {ui:curbTouchWarning}, hãy dừng lại rồi đánh lái ra xa lề.
+3. Nếu giữa màn hình hiện {ui:curbTouchWarning}, hãy dừng lại rồi đánh lái ra xa lề. Dòng chữ có thể còn đó dù xe đã rời lề, nên hãy nhìn gương, đừng đánh lái mãi.
 
 > Khi xe ở dưới mái che, bạn sẽ không thấy lời nhắc bật đèn hay gạt mưa.
 

@@ -4,7 +4,7 @@ Park-Core is a 3D parking simulator that runs in your browser. You sit in the dr
 
 ## Start from the main menu
 
-Park-Core has nine lessons, from easy to hard. Finish one and the next one opens. To just drive, choose {ui:freeDrive} and pick a map, a time of day and the weather.
+Park-Core has nine lessons, from easy to hard. Finish one and the next one opens. To just drive, first pick a map, a time of day and the weather under {ui:setupLabel}, then press {ui:freeDrive}.
 
 {shot:menu | The main menu. Bright border: selected lesson. Green tick: finished. Padlock: still locked.}
 
@@ -28,7 +28,7 @@ A laptop or desktop computer is enough, with nothing to install first.
 
 ## How to read this guide
 
-The screens of Park-Core are in Vietnamese. This guide prints each name in purple, exactly as it is on screen, with its meaning after it, for example {ui:startStage}. Keys are drawn as boxes, for example {key:pause}.
+The screens of Park-Core are in Vietnamese. This guide prints each name in purple, exactly as it is on screen, with its meaning after it, for example {ui:startStage}. Keys are drawn as boxes, for example {key:pause}. The lesson cards call a lesson {ui:historyStage} and use the same numbers.
 
 ## Limits of the prototype
 

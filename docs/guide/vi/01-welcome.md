@@ -4,7 +4,7 @@ Park-Core là phần mềm mô phỏng đỗ xe 3D, chạy ngay trong trình duy
 
 ## Bắt đầu từ màn hình chính
 
-Park-Core có chín bài học, từ dễ đến khó. Xong bài này thì bài tiếp theo mở ra. Khi muốn lái thoải mái, bạn chọn {ui:freeDrive}: tự chọn bản đồ, giờ trong ngày và thời tiết.
+Park-Core có chín bài học, từ dễ đến khó. Xong bài này thì bài tiếp theo mở ra. Khi muốn lái thoải mái, bạn chọn bản đồ, thời điểm và thời tiết ở mục {ui:setupLabel} trước, rồi nhấn {ui:freeDrive}.
 
 {shot:menu | Màn hình chính. Bài đang chọn có viền sáng, bài đã xong có dấu tích xanh, bài chưa mở có hình ổ khóa.}
 
@@ -28,11 +28,11 @@ Một chiếc laptop hoặc máy tính để bàn là đủ, không phải cài 
 
 ## Cách đọc tài liệu này
 
-Tên nút và tên mục được in màu tím, đúng như trên màn hình, ví dụ {ui:startStage}. Phím bấm được vẽ thành ô, ví dụ {key:pause}.
+Tên nút và tên mục được in màu tím, đúng như trên màn hình, ví dụ {ui:startStage}. Phím bấm được vẽ thành ô, ví dụ {key:pause}. Trên màn hình, mỗi bài học được gọi là {ui:historyStage}: bài 5 trong tài liệu này là giai đoạn 5.
 
 ## Giới hạn của bản thử nghiệm
 
-Park-Core còn là bản thử nghiệm và chưa được xác nhận để dùng trong đào tạo lái xe. Nó không thay thế giáo viên dạy lái. Khi tập, bạn hãy nhớ:
+Park-Core còn là bản thử nghiệm và chưa được xác nhận để dùng trong đào tạo lái xe. Phần mềm không thay thế giáo viên dạy lái. Khi tập, bạn hãy nhớ:
 
 - Xe trong Park-Core dùng thông số phổ thông, nên sẽ không giống hẳn xe của bạn.
 - Cảm biến chỉ hỗ trợ quan sát và có thể bỏ sót vật cản.

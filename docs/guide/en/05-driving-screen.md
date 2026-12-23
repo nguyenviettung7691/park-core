@@ -17,7 +17,7 @@ You do not have to remember the whole lesson. This card shows it step by step.
 2. Do each task with a square box. When all are ticked, the card moves on by itself.
 3. If the card asks you to press {key:acknowledge}, stop completely and then press it.
 
-> The ticks of the current step follow the car. For example, if the card asks for {ui:checkItemBrakeOn} and you release the brake again, the tick goes away.
+> The ticks of the current step follow the car. If the card asks for {ui:checkItemBrakeOn} and you release the parking brake again, the tick goes away.
 
 ## Look before you move
 
@@ -28,7 +28,9 @@ Look around before you move off, reverse or change direction. The box below the 
 3. Hold still for a moment, until that place turns green and gets a tick.
 4. Move the car only when every place is ticked.
 
-From lesson 5 the list shrinks to {ui:observationPromptShort}. If you then reverse before you have looked everywhere, the attempt ends with the reason {fail:missed-observation}. In lesson 9 this box is gone, and the step card shows only the names of the steps.
+From lesson 5 the list shrinks to {ui:observationPromptShort}. In lesson 9 the box is gone, and the step card shows only the names of the steps. You still have to look.
+
+Each time before you reverse in these lessons, check all three mirrors and the rear window, then go within a few seconds. If you miss one or wait too long, the attempt ends with {fail:missed-observation}.
 
 > To look through the rear window, move the mouse right until you face backwards.
 
@@ -36,8 +38,8 @@ From lesson 5 the list shrinks to {ui:observationPromptShort}. If you then rever
 
 Sensors at the front and rear of the car show how far away an obstacle is, up to 2.5 metres.
 
-1. Look at the number. It is the distance to the nearest object, in metres. The text “2.5m+” means that the sensors have found nothing.
-2. Look at the curved lines around the small car. The lit one shows where the object is.
+1. Read the distance to the nearest object, in metres. “2.5m+” means nothing was found.
+2. Look at the small car. A line lights up on each side with an object: front, rear or both.
 3. Listen to the beeps. The closer you get, the faster they are.
 
 | Colour | Distance | Beeps | What to do |
@@ -47,7 +49,7 @@ Sensors at the front and rear of the car show how far away an obstacle is, up to
 | Red | 0.3 to 0.6 m | Very fast | Move very slowly |
 | Red | Under 0.3 m | One long tone | Stop |
 
-> There are no sensors along the sides of the car, and the sensors can miss an obstacle. Always check your mirrors.
+> The sides of the car have no sensors, so always check your mirrors.
 
 ## Speed, gear and lamps
 
@@ -81,7 +83,7 @@ While you drive, the mouse is for looking around, so you turn the driving aids o
 |---|---|---|
 | {ui:viewTab} | {key:cameraView} | Switches between {ui:driverCamera} and {ui:chaseCamera} |
 | {ui:quickOverhead} | {key:camera360} | Shows the car from above in the bottom right corner |
-| {ui:aidTrajectory} | {key:trajectory} | Draws where the car is likely to go on the ground, in D or R |
+| {ui:aidTrajectory} | {key:trajectory} | Draws the car’s likely path on the ground, in D or R |
 | {ui:quickSensors} | {key:sensors} | Turns the sensor card and the beeps on or off |
 | {ui:audioTab} | {key:sound} | Turns all sound on or off |
 | {ui:quickFullscreen} | {key:fullscreen} | Fills the whole screen with Park-Core |
@@ -94,7 +96,7 @@ Park-Core reminds you when you forget something or when an action is not allowed
 
 1. When a reminder appears just above the sensor card, press the key it names. Examples are {ui:headlightsHint} and {ui:wipersHint}. The reminder then goes away by itself.
 2. Stop completely and hold {key:brake} before you move the gear stick. Otherwise the middle of the screen shows {ui:gearRejected}.
-3. If the middle of the screen shows {ui:curbTouchWarning}, stop, then steer away from the kerb.
+3. If the middle of the screen shows {ui:curbTouchWarning}, stop, then steer away from the kerb. The message can stay after the car is clear, so check your mirrors and do not keep steering.
 
 > When the car is under a roof, you do not see the reminders for headlights and wipers.
 
