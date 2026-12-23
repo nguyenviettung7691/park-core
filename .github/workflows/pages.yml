@@ -39,7 +39,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run guide:check -- --warn
+      - name: Check the user guide
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # A PR fails on a stale or incomplete guide only when it changes something the guide
+          # depends on (tools/guide/scope.mjs); otherwise, and on main, the problems are warnings.
+          if [ "$EVENT" != pull_request ]; then
+            npm run guide:check -- --warn; exit
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+          npm run guide:check -- --base "$BASE_SHA"
       - run: npm run assets:check
       - run: npm run typecheck
       - run: npm run build
