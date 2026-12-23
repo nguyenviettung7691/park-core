@@ -28,6 +28,8 @@ const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley:
  * 17 m of any review pose.
  */
 const picturesAtS: Record<string, number> = { garage: 10 };
+/** Where the whole-map pictures are taken, if not at the start: the basement's backs onto a wall, which fills the mirror. */
+const picturesPose: Record<string, string> = { garage: '&pose=lesson-area' };
 /**
  * Times (s, ascending) of the most main-pass calls at a review pose, found by sweeping the actors
  * in a storm at night, when every car also has its headlights, wipers and raindrops. The chase
@@ -87,7 +89,7 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
   const captures: { vehicle: string; pose?: string; shot: string; file: string; sha256: string }[] = [];
   for (const vehicle of vehicles) {
     served = 0;
-    expect(await openAt(vehicle, picturesAt, '', () => { served = 0; })).toBe('ready');
+    expect(await openAt(vehicle, picturesAt, picturesPose[id] ?? '', () => { served = 0; })).toBe('ready');
     expect(served, 'candidate environment bytes served once').toBe(1);
     for (const shot of shots) {
       await page.evaluate((value) => window.phase8Capture.setShot(value), shot);
