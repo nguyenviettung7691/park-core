@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-import { rearAxleCenter } from '../../src/vehicle/geometry';
 import { profiles } from '../../src/vehicle/profiles';
 import {
-  calibrateThroughUi, ensureGamepadReady, installObservationAndPad, releasePad, useLightGraphics,
+  calibrateThroughUi, ensureGamepadReady, installObservationAndPad, releasePad, steerAlong, useLightGraphics,
   type ObservationSnapshot, type PollInput,
 } from './lesson-driver';
 import { enterLessonMenu } from '../ui-journey';
@@ -15,7 +14,6 @@ const LOOKAHEAD_M = 3;
 const SPACING_M = 0.1;
 /** Both cars can turn in about 4.1 m. */
 const CORNER_RADIUS_M = 4.8;
-const STEERING_DEAD_ZONE = 0.02;
 const SHIFT_TO_DRIVE = ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft'];
 
 /** Opens the menu with a calibrated pad and light graphics: drives here test driving, not rendering. */
@@ -84,7 +82,7 @@ export async function driveFreely(
   until: (snapshot: ObservationSnapshot) => boolean = () => false,
 ): Promise<FreeDriveEnd> {
   const profile = profiles.sedan;
-  const line = driveLine(corners);
+  const route = driveLine(corners).map(([x, z]) => [x, 0, z] as const);
   const deadline = Date.now() + seconds * WALL_MS_PER_SIMULATED_S;
   const poll = async (input: PollInput) => {
     if (Date.now() > deadline) throw new Error('the free drive stalled');
@@ -115,25 +113,19 @@ export async function driveFreely(
     const { telemetry, paused } = snapshot;
     if (!telemetry) continue;
     const { positionM } = telemetry.pose;
-    const rear = rearAxleCenter(telemetry.pose, profile);
-    const distanceM = (point: GroundPoint) => Math.hypot(point[0] - rear[0], point[1] - rear[2]);
-    while (near < line.length - 1 && distanceM(line[near + 1]!) <= distanceM(line[near]!)) near++;
-    if (paused || until(snapshot) || near === line.length - 1) {
+    // Past the line's end it steers for the last point.
+    const steered = steerAlong(route, near, telemetry, profile, Math.round(LOOKAHEAD_M / SPACING_M));
+    near = steered.near;
+    if (paused || until(snapshot) || near === route.length - 1) {
       await releasePad(page);
       return { paused, positionM };
     }
     if (telemetry.simulationTimeS - startS > seconds) {
       throw new Error(`still driving after ${seconds} simulated seconds, at ${positionM.join(', ')}`);
     }
-    // Pure pursuit, as in `driveLesson`; past the line's end it steers for the last point.
-    const look = line[Math.min(line.length - 1, near + Math.round(LOOKAHEAD_M / SPACING_M))]!;
-    const dx = look[0] - rear[0], dz = look[1] - rear[2];
-    const lateralM = dx * Math.cos(telemetry.headingRad) - dz * Math.sin(telemetry.headingRad);
-    const wheelRad = Math.atan(profile.wheelbaseM * 2 * lateralM / Math.max(dx * dx + dz * dz, 0.25));
-    const wheel = Math.min(1, Math.max(-1, wheelRad * profile.steeringRatio / profile.steeringWheelLockRad));
     const speedMps = telemetry.signedSpeedMps;
     input = {
-      steering: Math.sign(wheel) * (STEERING_DEAD_ZONE + (1 - STEERING_DEAD_ZONE) * Math.abs(wheel)),
+      steering: steered.axis,
       // Half throttle does not climb a 1:8 ramp from a crawl.
       throttle: Math.min(1, Math.max(0, 2 * (SPEED_MPS - speedMps))), brake: speedMps > SPEED_MPS + 0.5 ? 0.3 : 0,
     };
