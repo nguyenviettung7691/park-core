@@ -22,13 +22,17 @@ export const PDF_FILES = {
 export const MAX_PDF_BYTES = 2_097_152;
 const LOCK_FILE = 'docs/guide/guide.lock.json';
 
+/*
+ * `src/storage` holds the default settings, which the driving screen shows. `src/main.ts` sets the
+ * order of the stylesheets, which can change every screen, the menu included.
+ */
 const UI_SOURCES = [
-  'src/ui/**', 'src/lessons/**', 'src/input/**', 'src/messages.ts', 'src/app.ts', 'src/style.css',
-  'public/fonts/**', 'public/park-core-mark.svg',
+  'src/ui/**', 'src/lessons/**', 'src/input/**', 'src/storage/**', 'src/messages.ts', 'src/app.ts', 'src/main.ts',
+  'src/style.css', 'public/fonts/**', 'public/park-core-mark.svg',
 ];
 const DRIVE_SOURCES = [
   ...UI_SOURCES, 'src/render/**', 'src/world/**', 'src/vehicle/**', 'src/views/**', 'src/sensors/**',
-  'public/assets/**',
+  'src/contact-stop.ts', 'public/assets/**',
 ];
 
 /** @type {Record<'ui' | 'drive' | 'fixture', string[]>} */

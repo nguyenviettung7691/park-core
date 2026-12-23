@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { build, pdfProblems } from '../../tools/guide/build.mjs';
-import { check } from '../../tools/guide/check.mjs';
+import { check, run } from '../../tools/guide/check.mjs';
 import { IMAGES_DIR, MAX_PDF_BYTES, PDF_FILES, readLock } from '../../tools/guide/lock.mjs';
 import { GuideError, footerTemplate, pdfFacts, renderGuide } from '../../tools/guide/render.mjs';
 
@@ -37,6 +37,7 @@ const BROKEN_CHANGELOGS = [
   [withRow({ date: undefined }), 'changelog.json: row 1 (edition 2) has no valid date (YYYY-MM-DD)'],
   [withRow({ date: '05/01/2027' }), 'changelog.json: row 1 (edition 2) has no valid date (YYYY-MM-DD)'],
   [withRow({ date: '2027-02-30' }), 'changelog.json: row 1 (edition 2) has no valid date (YYYY-MM-DD)'],
+  [withRow({ date: ['2027-01-05'] }), 'changelog.json: row 1 (edition 2) has no valid date (YYYY-MM-DD)'],
   [withRow({ ticket: '#117' }), 'changelog.json: row 1 (edition 2) has no ticket number'],
   [[changelog[0], { ...changelog[1], edition: undefined }], 'changelog.json: row 2 has no edition number'],
   [[changelog[0], null], 'changelog.json: row 2 has no edition number, no valid date (YYYY-MM-DD), no ticket number, '
@@ -338,7 +339,7 @@ describe('build', () => {
 });
 
 describe('check', () => {
-  const pdfProblemsOf = (root) => check(root, facts).problems.filter((problem) => problem.includes('.pdf'));
+  const pdfProblemsOf = (root) => check(root, facts).files.filter((problem) => problem.includes('.pdf'));
 
   it('finds a PDF older than a chapter, a label or the changelog', async () => {
     const { root, run, put } = project();
@@ -357,19 +358,40 @@ describe('check', () => {
   it('lists a page that cannot be rendered once, as an ordinary problem',  () => {
     const { root, put } = project();
     put('docs/guide/vi/01-a.md', '# Một\n\n{ui:startStge}');
-    const { problems } = check(root, facts);
-    expect(problems.filter((problem) => problem.includes('startStge'))).toEqual(['vi/01-a.md: line 3: {ui:startStge}: unknown id']);
+    const { text } = check(root, facts);
+    expect(text.filter((problem) => problem.includes('startStge'))).toEqual(['vi/01-a.md: line 3: {ui:startStge}: unknown id']);
     put('docs/guide/vi/01-a.md', '# Một\n\n`{ui:startStage}`');
-    expect(check(root, facts).problems).toContainEqual(expect.stringContaining('cannot be used here'));
+    expect(check(root, facts).text).toContainEqual(expect.stringContaining('cannot be used here'));
     put('docs/guide/changelog.json', '{');
-    expect(check(root, facts).problems).toContainEqual(expect.stringContaining('changelog.json is not valid JSON'));
+    expect(check(root, facts).text).toContainEqual(expect.stringContaining('changelog.json is not valid JSON'));
   });
 
   it.each(BROKEN_CHANGELOGS)('lists a mistake in the changelog once, beside the other problems: %j', (broken, message) => {
     const { root, put } = project();
     put('docs/guide/changelog.json', JSON.stringify(broken));
-    const { problems } = check(root, facts);
-    expect(problems.filter((problem) => problem.includes('changelog.json'))).toEqual([message]);
-    expect(problems).toContain('vi: nothing mentions {key:sensors}');
+    const { text } = check(root, facts);
+    expect(text.filter((problem) => problem.includes('changelog.json'))).toEqual([message]);
+    expect(text).toContain('vi: nothing mentions {key:sensors}, {key:lookLeft}');
+  });
+});
+
+describe('run', () => {
+  const loadFacts = async () => facts;
+
+  it.each(['docs/guide/labels-en.json', LOCK])('never fails with --warn, even when %s holds null', async (path) => {
+    const { root, put } = project();
+    put(path, 'null');
+    const warned = await run(root, { warn: true, loadFacts });
+    expect(warned).toEqual({ lines: [expect.stringMatching(/^::warning::guide:check could not finish: TypeError: /)], code: 0 });
+    const failed = await run(root, { warn: false, loadFacts });
+    expect(failed).toEqual({ lines: [expect.stringMatching(/^guide:check could not finish: TypeError: /)], code: 1 });
+  });
+
+  it('keeps an error of several lines in one warning', async () => {
+    const { root } = project();
+    const broken = async () => { throw new Error('50% of\r\nthe facts'); };
+    expect(await run(root, { warn: true, loadFacts: broken })).toEqual({
+      lines: ['::warning::guide:check could not finish: Error: 50%25 of%0D%0Athe facts'], code: 0,
+    });
   });
 });

@@ -101,9 +101,9 @@ export function checkText({ facts, chapters, labelsEn, shots, images, readme }) 
       ...COVERED.flatMap((kind) => Object.keys(facts[kind]).map((id) => `${kind}:${id}`)),
       ...Object.keys(facts.ui).filter((id) => id.startsWith('settingsGroup')).map((id) => `ui:${id}`),
     ];
-    for (const token of wanted) {
-      if (!mentioned.has(token)) problems.push(`${lang}: nothing mentions {${token}}`);
-    }
+    // One line per language: GitHub shows only the first few warnings of a step.
+    const gaps = wanted.filter((token) => !mentioned.has(token)).map((token) => `{${token}}`);
+    if (gaps.length > 0) problems.push(`${lang}: nothing mentions ${gaps.join(', ')}`);
   }
 
   for (const name of [...new Set(LANGS.flatMap((lang) => Object.keys(chapters[lang])))].sort()) {

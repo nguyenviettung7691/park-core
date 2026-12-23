@@ -149,6 +149,34 @@ describe('fingerprints', () => {
   });
 });
 
+describe('picture sources', () => {
+  // The HUD shows the default settings, a stylesheet's order changes every screen.
+  it.each([
+    ['ui', 'src/storage/persistence.ts'],
+    ['ui', 'src/main.ts'],
+    ['drive', 'src/contact-stop.ts'],
+  ])('marks a %s picture stale when %s changes', (group, path) => {
+    const root = project({ [path]: 'a', 'docs/guide/images/menu.jpg': 'menu' });
+    const shot = { ...shots[0], group };
+    const lock = {
+      version: 1,
+      shots: { menu: { inputs: shotInputs(root, shot), image: hashFiles(root, ['docs/guide/images/menu.jpg']) } },
+      pdfs: {},
+    };
+    const older = () => checkFiles({ root, lock, shots: [shot] }).problems.filter((problem) => /older/.test(problem));
+    expect(older()).toEqual([]);
+    put(root, path, 'changed');
+    expect(older()).toEqual(['docs/guide/images/menu.jpg is older than its sources']);
+  });
+
+  it('does not count a storage test', () => {
+    const root = project({ 'src/storage/a.test.ts': 'a' });
+    const before = shotInputs(root, shots[0]);
+    put(root, 'src/storage/a.test.ts', 'changed');
+    expect(shotInputs(root, shots[0])).toBe(before);
+  });
+});
+
 describe('checkFiles', () => {
   const html = { vi: '<img src="images/menu.jpg">', en: '<p>en</p>' };
 
@@ -247,8 +275,9 @@ describe('checkText', () => {
     const problems = text({ chapters: { vi: {}, en: {} }, labelsEn: {}, images: [] });
     const wanted = ['stage:1', 'map:alley', 'time:night', 'weather:fog',
       'fail:collision', 'key:seatbelt', 'key:lookLeft', 'ui:settingsGroupAudio'];
-    expect(problems).toEqual(['vi', 'en'].flatMap((lang) =>
-      wanted.map((token) => `${lang}: nothing mentions {${token}}`)));
+    // One line per language: GitHub shows only a step's first few warnings.
+    expect(problems).toEqual(['vi', 'en'].map((lang) =>
+      `${lang}: nothing mentions ${wanted.map((token) => `{${token}}`).join(', ')}`));
   });
 
   it('shows the old and the new text of a renamed label', () => {
@@ -309,21 +338,22 @@ describe('checkText', () => {
 });
 
 describe('report', () => {
+  const FIX = 'Run `npm run guide:build` and commit the result.';
+  const result = (change) => report({ files: [], text: [], stale: false, warn: false, pictures: 2, ...change });
+
   it('says the guide is up to date', () => {
-    expect(report({ problems: [], stale: false, warn: false, pictures: 2 }))
-      .toEqual({ lines: ['guide:check: up to date (2 pictures, 2 PDFs)'], code: 0 });
+    expect(result({})).toEqual({ lines: ['guide:check: up to date (2 pictures, 2 PDFs)'], code: 0 });
   });
 
-  it('lists every problem, fails, and names the fix when a fingerprint is stale', () => {
-    const { lines, code } = report({ problems: ['a', 'b'], stale: true, warn: false, pictures: 2 });
-    expect(code).toBe(1);
-    expect(lines).toEqual(['a', 'b', 'Run `npm run guide:build` and commit the result.']);
-    expect(report({ problems: ['a'], stale: false, warn: false, pictures: 2 }).lines).toEqual(['a']);
+  it('lists the files first, then the fix when a fingerprint is stale, then the text', () => {
+    expect(result({ files: ['a', 'b'], text: ['c'], stale: true })).toEqual({ lines: ['a', 'b', FIX, 'c'], code: 1 });
+    // A size problem alone: no build would fix it.
+    expect(result({ files: ['a'], text: ['c'] })).toEqual({ lines: ['a', 'c'], code: 1 });
   });
 
-  it('only warns with --warn, as GitHub annotations', () => {
-    expect(report({ problems: ['a%\nb'], stale: true, warn: true, pictures: 2 })).toEqual({
-      lines: ['::warning::a%25%0Ab', '::warning::Run `npm run guide:build` and commit the result.'],
+  it('only warns with --warn, as GitHub annotations in the same order', () => {
+    expect(result({ files: ['a%\nb'], text: ['c'], stale: true, warn: true })).toEqual({
+      lines: ['::warning::a%25%0Ab', `::warning::${FIX}`, '::warning::c'],
       code: 0,
     });
   });

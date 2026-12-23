@@ -45,7 +45,7 @@ const isNumber = (value) => Number.isInteger(value) && value > 0;
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 /** `2027-02-30` parses too, as 2 March: only a real date comes back unchanged. */
 function isDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
