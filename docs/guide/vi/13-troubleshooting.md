@@ -33,6 +33,7 @@ Khi mất điều khiển lúc đang lái, Park-Core tự tạm dừng. Xử lý
 | {ui:controllerControlsMissing} | Thiết bị có ít nút hơn lúc thiết lập | Nhấn {ui:calibrate} và thiết lập lại |
 | {ui:controllerInvalid} | Thiết bị gửi tín hiệu sai | Rút ra, cắm lại, rồi nhấn {ui:calibrate} và thiết lập lại |
 | {ui:invalidCalibration} | Các vị trí đã ghi không khớp nhau | Trong bảng thiết lập, nhấn {ui:restartCalibration} và ghi lại từng vị trí |
+| {ui:lookButtonsNotice} | Thiết bị chưa có nút nào để nhìn quanh. Thông báo này hiện trên màn hình chính và trong phần cài đặt | Dùng chuột để nhìn quanh, hoặc nhấn {ui:calibrate} và gán các nút đó. Từ bài 5, nhìn thiếu trước khi lùi là trượt |
 
 ## Lưu dữ liệu
 

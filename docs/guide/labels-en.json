@@ -174,6 +174,7 @@
   "ui:controllerUnavailable": { "vi": "Không thể đọc dữ liệu tay lái từ trình duyệt. Hãy chọn lại thiết bị hoặc dùng bàn phím.", "en": "The device could not be read from the browser. Choose it again or use the keyboard" },
   "ui:controllerNeedsSetup": { "vi": "Tay lái chưa được hiệu chỉnh. Hãy hiệu chỉnh hoặc chọn bàn phím.", "en": "The device is not calibrated. Calibrate it or choose the keyboard" },
   "ui:controllerControlsMissing": { "vi": "Thiết bị thiếu trục hoặc nút đã hiệu chỉnh. Hãy hiệu chỉnh lại.", "en": "The device lacks a calibrated axis or button. Calibrate again" },
+  "ui:lookButtonsNotice": { "vi": "Thiết bị này chưa có nút liếc trái, liếc phải, nhìn ra sau và đưa góc nhìn về giữa. Từ giai đoạn 5 cần nhìn gương và kính sau trước khi lùi — hãy hiệu chuẩn lại để thiết lập các nút này hoặc dùng chuột.", "en": "This device has no buttons yet for glancing left, glancing right, looking behind and centring the view. From stage 5 you need to look in the mirrors and through the rear window before you reverse: calibrate again to set these buttons up, or use the mouse." },
   "ui:controllerInvalid": { "vi": "Tay lái trả về giá trị không hợp lệ. Hãy kiểm tra thiết bị rồi hiệu chỉnh lại.", "en": "The device returns invalid values. Check it, then calibrate again" },
   "ui:invalidCalibration": { "vi": "Dữ liệu hiệu chỉnh không hợp lệ. Hãy hiệu chỉnh lại tay lái.", "en": "The calibration data is not valid. Calibrate the device again" },
   "ui:restartCalibration": { "vi": "Bắt đầu lại", "en": "Start again" },

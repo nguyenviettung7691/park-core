@@ -18,7 +18,7 @@ Park-Core has nine lessons, from easy to hard. Finish one and the next one opens
 
 A laptop or desktop computer is enough, with nothing to install first.
 
-1. **Screen.** It must be at least 1024 pixels wide, so a phone is not suitable.
+1. **Screen.** It must be at least 1024 pixels wide, so a phone is not suitable. If the window is narrower, a notice in Vietnamese appears at the top: widen the window or zoom out.
 2. **Browser.** It needs WebGL2, which draws 3D pictures on web pages. Use an up-to-date Chrome or Edge.
 3. **Keyboard and mouse.** You can drive with them straight away, with nothing to set up.
 4. **Gamepad or steering wheel, if you have one.** Choose it under {ui:inputSource} and set it up before you drive.

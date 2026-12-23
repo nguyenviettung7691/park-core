@@ -33,6 +33,7 @@ If the controls stop working while you drive, Park-Core pauses by itself. When y
 | {ui:controllerControlsMissing} | The device has fewer buttons than when you set it up | Press {ui:calibrate} and set it up again |
 | {ui:controllerInvalid} | The device sends wrong signals | Unplug it, plug it back in, then press {ui:calibrate} and set it up again |
 | {ui:invalidCalibration} | The recorded positions do not fit together | In the setup panel, press {ui:restartCalibration} and record each position again |
+| {ui:lookButtonsNotice} | No button on the device is set for looking around. This message is on the main menu and in the settings | Look around with the mouse, or press {ui:calibrate} and assign those buttons. From lesson 5, missing a place before you reverse is a fail |
 
 ## Saving data
 

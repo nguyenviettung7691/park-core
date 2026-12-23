@@ -191,7 +191,7 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 
 1. Thắt dây. Bật đèn pha bằng {key:headlights}, gạt mưa bằng {key:wipers} và xi-nhan phải bằng {key:indicatorRight}.
 2. Nhấn {key:hazard} để bật đèn khẩn cấp. Nhìn quanh rồi nhấn {key:acknowledge}.
-3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Chờ người đi bộ qua hẳn.
+3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Một người đi ngang phía sau, bạn chờ họ qua hẳn.
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake} trong vòng 8 giây.
 5. Đánh lái sang phải như bước 5 của bài 5, kể cả nhịp thả lái một giây.
 6. Khi góc sau bên trái của xe sắp chạm mép ô tím, đánh hết lái sang trái. Khi xe song song với lề, dừng rồi trả lái thẳng.

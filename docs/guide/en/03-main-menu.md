@@ -1,6 +1,6 @@
 # The main menu
 
-Everything starts here: choosing a lesson or a car, preparing for free drive and opening the settings. [Chapter 1](01-welcome.md) has a picture of the whole screen.
+Everything starts here: choosing a lesson or a car, preparing for free drive and opening the settings. [Chapter 1](01-welcome.md) shows its upper part, with the lessons.
 
 ## Choose a lesson
 

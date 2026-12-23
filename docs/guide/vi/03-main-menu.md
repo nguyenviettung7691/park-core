@@ -1,6 +1,6 @@
 # Màn hình chính
 
-Mọi thứ bắt đầu từ đây: chọn bài, chọn xe, chuẩn bị cho lái tự do và mở phần cài đặt. Hình cả màn hình có ở [chương 1](01-welcome.md).
+Mọi thứ bắt đầu từ đây: chọn bài, chọn xe, chuẩn bị cho lái tự do và mở phần cài đặt. Hình phần trên của màn hình, với các bài học, có ở [chương 1](01-welcome.md).
 
 ## Chọn bài học
 

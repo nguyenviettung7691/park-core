@@ -14,7 +14,7 @@ Every lesson follows the same order.
 
 ## When a lesson is complete
 
-{ui:checkItemRegionTarget} is ticked once the middle of the car is in, even with one end outside. If you secure the car there, all is ticked but the lesson does not end. Before that, press {key:camera360} and compare the car with the purple area in the picture. You cannot fail by using it. The lesson ends only when all of these are true:
+{ui:checkItemRegionTarget} is ticked once the middle of the car is in, even with one end outside. If you secure the car there, all is ticked but the lesson does not end. So before you secure it, press {key:camera360} and compare the car with the purple area in the picture. Using it does not make you fail. The lesson ends only when all of these are true:
 
 - The whole car, both mirrors included, is inside the bay and not right up against the lines.
 - The car is straight in the bay.
@@ -190,7 +190,7 @@ The lessons get stricter as you go. The screen does not show the level, so check
 1. Fasten your seat belt. Turn on the headlights {key:headlights}, wipers {key:wipers} and right indicator {key:indicatorRight}.
 2. Press {key:hazard} to turn on the hazard lights. Look around, then press {key:acknowledge}.
 3. Press {key:camera360} for the 360° picture. Hold {key:brake}, change to R and release the parking brake.
-4. When the pedestrian has passed, look in all four places. Release {key:brake} within 8 seconds.
+4. Someone walks across behind you. When they have passed, look in all four places. Release {key:brake} within 8 seconds.
 5. Steer right as in step 5 of lesson 5, including letting go for one second.
 6. When the rear left corner of the car is about to touch the edge of the purple bay, steer fully left. When the car is parallel to the kerb, stop, then straighten the steering.
 7. You usually need “Correct the car when it is not in place” to get a little nearer the kerb. Look in all four places before each reverse. Then secure the car, and turn off the hazard lights before you turn off the engine.

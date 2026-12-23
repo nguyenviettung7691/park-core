@@ -18,7 +18,7 @@ Park-Core có chín bài học, từ dễ đến khó. Xong bài này thì bài 
 
 Một chiếc laptop hoặc máy tính để bàn là đủ, không phải cài đặt gì trước.
 
-1. **Màn hình.** Cần rộng ít nhất 1024 điểm ảnh, nên điện thoại chưa phù hợp.
+1. **Màn hình.** Cần rộng ít nhất 1024 điểm ảnh, nên điện thoại chưa phù hợp. Nếu cửa sổ hẹp hơn, một dải thông báo hiện ở đầu trang: hãy mở rộng cửa sổ hoặc thu nhỏ trang.
 2. **Trình duyệt.** Cần có WebGL2, công nghệ vẽ hình 3D trên trang web. Hãy dùng Chrome hoặc Edge bản mới.
 3. **Bàn phím và chuột.** Bạn lái được ngay, không phải thiết lập gì.
 4. **Tay cầm hoặc vô lăng, nếu có.** Chọn ở {ui:inputSource} rồi thiết lập trước khi lái.
