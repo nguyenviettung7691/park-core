@@ -112,6 +112,8 @@ Rules in `src/vehicle/rig.ts` and `src/vehicle/steering.ts`:
 - P holds all wheels and the parking brake holds the rear wheels. The larger demand is used,
   not the sum. On ramps the held wheels also cancel the pull of the slope.
 - cannon-es takes brake values as an impulse per step, so force is multiplied by the step.
+- There is no continuous collision detection. Keep obstacles thicker than the distance the car
+  covers in one step, about 0.035 m at 15 km/h.
 
 **Corrected engine class.** `CorrectedRaycastVehicle` replaces one cannon-es 0.20.0 method.
 In the original, every braked wheel cancels the whole contact speed, so four braked wheels
@@ -156,6 +158,7 @@ by how directly the tyre meets the face.
 - Keys act only while the driving canvas has focus and no form field is being edited.
 - Profile names such as "Xbox" are suggestions. The learner still checks steering, throttle,
   brake and gears.
+- A calibration is saved only after every control was checked, including its return to rest.
 - Calibration is stored by the browser's device name, which is not unique, so it is checked
   again after reconnecting.
 - A disconnected or invalid controller pauses the drive. It never keeps the last throttle
@@ -227,7 +230,8 @@ workflow engine.
 
 Steps guide without demanding one exact path. A step may allow another region that shows the
 learner is already further along. Steps check only what can be measured, such as position,
-gear, brake or indicator.
+gear, brake or indicator. When the learner confirms a step, the app records the confirmation,
+not a claim that they looked.
 
 Difficulty is one of three levels in `src/lessons/strictness.ts`:
 
@@ -250,7 +254,7 @@ prove that the learner saw anything.
 **Failure** is any of: contact with an obstacle, car or person; climbing a curb; mounting a
 wheel stop; leaving the driving area; tipping past 30 degrees; more than 15 km/h for one
 second; or a missed look at the medium and hard levels. The first reason is kept for the
-recap. A physics error is shown as an app error, never as the learner's failure.
+recap. A retry starts again from the original position and carries nothing over. A physics error is shown as an app error, never as the learner's failure.
 
 Only a real lesson success unlocks the next lesson. Free drive never does; there, contact
 stops the car until the learner chooses Reset or Menu.
@@ -276,6 +280,8 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - Older formats are upgraded when read. The key names keep `v1`; the version is inside the
   record.
 - An attempt in progress is never saved.
+- The offline copy of the app is separate. Downloading, updating or withdrawing it never reads,
+  changes or clears these records.
 
 ## Interface rules
 
@@ -289,6 +295,9 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - Popups hold keyboard focus and give it back. Closing one never resumes the drive.
 - Screen readers hear lesson changes, not every telemetry update.
 - Reduced-motion settings are respected. Click targets are at least 44 px.
+- Loading shows no percentage unless the total size is known.
+- Recaps count a change of direction only when the car really moves the other way, above
+  0.2 m/s; moving the gear stick alone does not count.
 - Recaps state what was recorded. They do not praise, compare or claim competence.
 - Narrow screens can be used for menus and set-up, not for driving.
 
