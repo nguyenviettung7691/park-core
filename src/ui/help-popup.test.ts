@@ -121,3 +121,19 @@ it('keyboard source keeps the keyboard guide', () => {
   expect(element.querySelector('.popup-card-title')?.textContent).toBe(messages.helpControlsHeading);
   expect(element.querySelector('.gamepad-guide')).toBeNull();
 });
+
+it('links to both guides without changing the app', () => {
+  const { element, action } = mountHelp();
+  const links = [...element.querySelectorAll('a')];
+  expect(links.map((link) => [link.getAttribute('href'), link.target, link.getAttribute('lang')])).toEqual([
+    ['/guide/park-core-huong-dan-su-dung.pdf', '_blank', null],
+    ['/guide/park-core-user-guide-en.pdf', '_blank', 'en'],
+  ]);
+  for (const link of links) {
+    expect(link.classList.contains('quiet-action')).toBe(true);
+    // jsdom cannot open a tab.
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+  }
+  expect(action).not.toHaveBeenCalled();
+});

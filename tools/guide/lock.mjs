@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, globSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { GUIDE_FILES } from '../../src/guide-files.ts';
 
 /** @typedef {import('./shots.mjs').Shot} Shot */
 /**
@@ -16,8 +17,8 @@ import { dirname, join, relative } from 'node:path';
 
 export const IMAGES_DIR = 'docs/guide/images';
 export const PDF_FILES = {
-  vi: 'docs/guide/park-core-huong-dan-su-dung.pdf',
-  en: 'docs/guide/park-core-user-guide-en.pdf',
+  vi: `docs/guide/${GUIDE_FILES.vi}`,
+  en: `docs/guide/${GUIDE_FILES.en}`,
 };
 export const MAX_PDF_BYTES = 2_097_152;
 const LOCK_FILE = 'docs/guide/guide.lock.json';

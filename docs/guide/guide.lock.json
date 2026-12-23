@@ -12,11 +12,11 @@
   "shots": {
     "hud-lesson": {
       "image": "cf59c947f9c5ea913daa5f027cc3dfae3bc8ae44aeb6756ea0270fb3001a4d9c",
-      "inputs": "f7461d0b7285c030bd76615518492cf3219e54799433aafdc7bee7dbbcb668ed"
+      "inputs": "89e7eb659766350d7aff7113779f3f594a4061456f024d7beebfe0300d419303"
     },
     "menu": {
       "image": "e88de7a8bc8e4e554569b01f31763bfdc022d80f51e147f3b24575266dd0da3d",
-      "inputs": "006df1f681e67d9084cd0c256b89ddf2e4075c70ddd0ba706ec72d183ebaa64f"
+      "inputs": "6994761eace24a7370877dbc85d1add0832145f83369ca5fa30aaf149ac0f5df"
     }
   },
   "version": 1

@@ -291,3 +291,24 @@ it('the install button sits in the menu header', () => {
   expect(button).not.toBeNull();
   expect(button!.hidden).toBe(false);
 });
+
+it('the nav ends with the two guide links, after the four buttons', () => {
+  const { element, action } = mount({}, { ...keyboard, source: 'gamepad', ready: false });
+  const nav = element.querySelector('.menu-nav')!;
+  expect([...nav.children].map((child) => child.tagName))
+    .toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON', 'A', 'A']);
+  const links = [...nav.querySelectorAll('a')];
+  expect(links.map((link) => [link.getAttribute('href'), link.target, link.querySelector('.guide-link-label')?.textContent]))
+    .toEqual([
+      ['/guide/park-core-huong-dan-su-dung.pdf', '_blank', messages.guideVi],
+      ['/guide/park-core-user-guide-en.pdf', '_blank', messages.guideEn],
+    ]);
+  expect(links.map((link) => link.getAttribute('lang'))).toEqual([null, 'en']);
+  for (const link of links) {
+    expect(link.classList.contains('menu-nav-btn')).toBe(true);
+    expect(link.querySelector('svg.menu-nav-icon')).not.toBeNull();
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+  }
+  expect(action).not.toHaveBeenCalled();
+});
