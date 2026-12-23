@@ -126,7 +126,7 @@ describe('fingerprints', () => {
     });
     const html = '<img src="images/menu.jpg">\n';
     const before = pdfInputs(root, html);
-    expect(pdfInputs(root, html.replace('\n', '\r\n'))).toBe(before);
+    expect(pdfInputs(root, html.replaceAll('\n', '\r\n'))).toBe(before);
     put(root, 'docs/guide/images/hud.jpg', 'new');
     expect(pdfInputs(root, html)).toBe(before);
     expect(pdfInputs(root, `${html}<p>`)).not.toBe(before);
