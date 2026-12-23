@@ -39,28 +39,6 @@ export const prototypeYard: readonly ColliderBox[] = Object.freeze([
   { id: 'barrier', kind: 'obstacle', centerM: [0, 0.5, -10], halfExtentsM: [4, 0.5, 0.05], yawRad: 0 },
 ] satisfies ColliderBox[]);
 
-// Hand-authored colliders for the map without a layout (the garage).
-const environmentColliders: Readonly<Partial<Record<EnvironmentId, readonly ColliderBox[]>>> = {
-  garage: Object.freeze([
-    { id: 'garage-ground', kind: 'ground', centerM: [0, -0.125, 0],
-      halfExtentsM: [15, 0.125, 15], yawRad: 0 },
-    { id: 'garage-back-wall', kind: 'obstacle', centerM: [0, 2.8, -14.8],
-      halfExtentsM: [15, 2.8, 0.2], yawRad: 0 },
-    { id: 'garage-left-wall', kind: 'obstacle', centerM: [-14.8, 2.8, 0],
-      halfExtentsM: [0.2, 2.8, 15], yawRad: 0 },
-    { id: 'garage-right-wall', kind: 'obstacle', centerM: [14.8, 2.8, 0],
-      halfExtentsM: [0.2, 2.8, 15], yawRad: 0 },
-    { id: 'garage-pillar-lf', kind: 'obstacle', centerM: [-9, 2.45, -8],
-      halfExtentsM: [0.35, 2.45, 0.35], yawRad: 0 },
-    { id: 'garage-pillar-lb', kind: 'obstacle', centerM: [-9, 2.45, 8],
-      halfExtentsM: [0.35, 2.45, 0.35], yawRad: 0 },
-    { id: 'garage-pillar-rf', kind: 'obstacle', centerM: [9, 2.45, -8],
-      halfExtentsM: [0.35, 2.45, 0.35], yawRad: 0 },
-    { id: 'garage-pillar-rb', kind: 'obstacle', centerM: [9, 2.45, 8],
-      halfExtentsM: [0.35, 2.45, 0.35], yawRad: 0 },
-  ] satisfies ColliderBox[]),
-};
-
 /** Only ground and obstacle boxes may be tilted; the rig's tyre-edge contact assumes level edges. */
 function assertLevelEdge(box: ColliderBox): void {
   if ((box.kind === 'curb' || box.kind === 'wheel-stop') && box.pitchRad !== undefined &&
@@ -96,7 +74,7 @@ function layoutColliders(
   ] satisfies ColliderBox[]);
 }
 
-const layoutColliderCache = new Map<string, readonly ColliderBox[]>();
+const layoutColliderCache = new WeakMap<MapLayout, Map<string, readonly ColliderBox[]>>();
 
 export function collidersForEnvironment(
   id: EnvironmentId,
@@ -104,16 +82,13 @@ export function collidersForEnvironment(
   drive: DriveKind = 'free-drive',
 ): readonly ColliderBox[] {
   const layout = mapLayouts[id];
-  if (!layout) {
-    const boxes = environmentColliders[id];
-    if (!boxes) throw new Error(`No colliders for environment: ${id}`);
-    return boxes;
-  }
-  const key = `${id}:${elements.obstacles}:${drive}`;
-  let boxes = layoutColliderCache.get(key);
+  let cached = layoutColliderCache.get(layout);
+  if (!cached) layoutColliderCache.set(layout, cached = new Map());
+  const key = `${elements.obstacles}:${drive}`;
+  let boxes = cached.get(key);
   if (!boxes) {
     boxes = layoutColliders(layout, elements, drive);
-    layoutColliderCache.set(key, boxes);
+    cached.set(key, boxes);
   }
   return boxes;
 }
@@ -131,16 +106,14 @@ export function collidersForScenario(scenario: ScenarioDefinition): readonly Col
   return boxes;
 }
 
-/** The development-yard spawn, also free drive's in the garage (no layout). */
+/** The development-yard spawn. */
 export const prototypeSpawn = (profile: VehicleProfile): SpawnPose =>
   ({ positionM: [0, profile.centerOfMassHeightM, 4], yawRad: 0 });
 
-/** Free-drive spawn: the map layout's spawn when there is one, else the prototype spawn. */
+/** Free-drive spawn: the map layout's, on the ground. */
 export function sandboxSpawn(id: EnvironmentId, profile: VehicleProfile): SpawnPose {
-  const spawn = mapLayouts[id]?.spawn;
-  return spawn
-    ? { positionM: [spawn.x, profile.centerOfMassHeightM, spawn.z], yawRad: spawn.yawRad }
-    : prototypeSpawn(profile);
+  const { x, z, yawRad } = mapLayouts[id].spawn;
+  return { positionM: [x, profile.centerOfMassHeightM, z], yawRad };
 }
 
 export interface ColliderEdge { readonly box: ColliderBox; readonly body: CANNON.Body }

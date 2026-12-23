@@ -162,9 +162,10 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
   }
 }
 
-export const mapModules = { roadside: 'oneWay', alley: 'alley', 'two-way': 'twoWay', park: 'park', carpark: 'carpark' };
+export const mapModules = { garage: 'basement', roadside: 'oneWay', alley: 'alley', 'two-way': 'twoWay', park: 'park', carpark: 'carpark' };
 /** What the developer should check in each new map's review captures. */
 export const environmentReviewNotes = {
+  garage: 'The one-way loop and the two 1:8 ramps joined at street level; headroom under the 3 m ceiling and where it steps up over the ramps; the gateways and the street seen past them by day and at night; the motorbike area, lift lobby and stairs; and the open middle of the floor, where the lessons run.',
   roadside: 'Arrows, one-way and no-entry signs against the direction of travel (up the main street, then clockwise round the block); the shop signs (all invented); how full the middle of the street looks with the lesson-area bays; the plainer back street and schoolyard; the drooping cables.',
   alley: 'Corner set-back yards: the houses on the outside of both Z corners stand back 1.2-1.4 m so a car can turn in one go; check they read as small yards, plus the motorbike rows on lanes A and C and the parked car in the cross-lane bay.',
   'two-way': 'The passing car and the parked row: three cars bumper to bumper on the north kerb with two 7 m gaps, the ambient cars on the right-hand lanes, the zebra at x = 20 and the sidewalk motorbikes.',

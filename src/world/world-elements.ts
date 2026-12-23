@@ -1,5 +1,4 @@
-import type { ActorKind, AmbientActorEntry, EnvironmentId } from '../contracts';
-import { mapLayouts } from './maps/index';
+import type { ActorKind, AmbientActorEntry } from '../contracts';
 import type { PropPlacement } from './props';
 
 // Must not import actor-schedules: the schedule imports the filter below.
@@ -52,9 +51,4 @@ export function filterProps(
 /** The placements a lesson draws and collides. */
 export function lessonProps(placements: readonly PropPlacement[]): readonly PropPlacement[] {
   return placements.filter(({ freeDriveOnly }) => !freeDriveOnly);
-}
-
-/** The garage has no layout, so no props to hide. */
-export function hasObstacles(environmentId: EnvironmentId): boolean {
-  return (mapLayouts[environmentId]?.props.length ?? 0) > 0;
 }

@@ -77,8 +77,7 @@ Vietnamese.
   menu, *Người đi bộ* (pedestrians), *Xe đang chạy* (moving cars) and *Vật cản*
   (obstacles such as parked cars, bikes and rocks). They are remembered with your
   progress and applied when the drive starts; lessons are unaffected and always keep
-  their authored actors and obstacles. The obstacle switch is disabled on the garage,
-  which has none.
+  their authored actors and obstacles.
 
   ![Free-drive menu with the Thế giới switches, cars switched off on the alley map](docs/images/test-drive-world/menu-world-elements.png)
 - **Other road users:** In free drive the moving cars and walkers behave like real ones.

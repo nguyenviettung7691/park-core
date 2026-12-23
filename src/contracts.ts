@@ -209,7 +209,7 @@ export type PedestrianYield =
   }
   | { readonly kind: 'crossing'; readonly roomM?: readonly [left: number, right: number] };
 
-/** Flat or evenly sloping rectangle of floor: y[0] at z[0], y[1] at z[1]. */
+/** Flat or evenly sloping rectangle of floor, x and z ascending: y[0] at z[0], y[1] at z[1]. */
 export interface FloorPatch {
   readonly x: readonly [number, number];
   readonly z: readonly [number, number];

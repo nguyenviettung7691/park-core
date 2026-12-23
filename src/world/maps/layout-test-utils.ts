@@ -1,4 +1,4 @@
-import type { GroundPoint, VehicleProfile } from '../../contracts';
+import type { GroundPoint, Vec3Data, VehicleProfile } from '../../contracts';
 import type { ColliderBox } from '../../runtime-types';
 import { vehicleFootprint } from '../../vehicle/geometry';
 import { profiles } from '../../vehicle/profiles';
@@ -244,4 +244,47 @@ export function kinematicPathIsClear(layout: MapLayout, profile: VehicleProfile,
     }
   }
   return { clear: true, firstHit: null };
+}
+
+/** Plan distance between two convex polygons, 0 when they touch or overlap. */
+export function polygonGapM(first: readonly Vec3Data[], second: readonly Vec3Data[]): number {
+  if (polygonsOverlap(first, second)) return 0;
+  let least = Infinity;
+  for (const [points, edges] of [[first, second], [second, first]] as const) {
+    for (const [px, , pz] of points) {
+      edges.forEach(([ax, , az], i) => {
+        const [bx, , bz] = edges[(i + 1) % edges.length]!;
+        const [ex, ez] = [bx - ax, bz - az];
+        const t = Math.min(1, Math.max(0, ((px - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez)));
+        least = Math.min(least, Math.hypot(px - ax - t * ex, pz - az - t * ez));
+      });
+    }
+  }
+  return least;
+}
+
+/**
+ * The least plan distance between the car driving rear-axle `poses` (see `manoeuvre`) and any
+ * collider of the map except the ground and curbs in the body band over the floor under the car
+ * (`floorAt`), with the collider and rear-axle point where it happens. `counts` can leave out boxes
+ * the car passes, such as the map-end boundaries traffic drives through.
+ */
+export function leastClearance(layout: MapLayout, profile: VehicleProfile, poses: readonly AxlePose[],
+  floorAt: (x: number, z: number) => number, counts: (box: ColliderBox) => boolean = () => true):
+  { clearanceM: number; at: string } {
+  const colliders = bandedColliders(layout).filter(({ box }) => counts(box));
+  let best = { clearanceM: Infinity, at: '' };
+  for (const pose of poses) {
+    const [x, z] = pose.rear;
+    const footprint = footprintAtAxle(profile, pose);
+    const floorY = floorAt(x, z);
+    for (const { box, polygon, extent } of colliders) {
+      if (!inBand(extent, floorY, profile.bodySizeM[1])) continue;
+      const clearanceM = polygonGapM(footprint, polygon);
+      if (clearanceM < best.clearanceM) {
+        best = { clearanceM, at: `${box.id} with the rear axle at (${x.toFixed(2)}, ${z.toFixed(2)})` };
+      }
+    }
+  }
+  return best;
 }

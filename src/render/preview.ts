@@ -340,8 +340,8 @@ export function createPreview(
     sceneContent.scene.add(actorsScene.group);
     cleanups.push(() => actorsScene.dispose());
     const propsScene = createPropsScene(mode.kind === 'lesson'
-      ? lessonProps(mapLayouts[prototype.environmentId]?.props ?? [])
-      : filterProps(mapLayouts[prototype.environmentId]?.props ?? [], prototype.worldElements),
+      ? lessonProps(mapLayouts[prototype.environmentId].props)
+      : filterProps(mapLayouts[prototype.environmentId].props, prototype.worldElements),
       prototype.sceneAssets.environment, prototype.sceneAssets.vehicle);
     sceneContent.scene.add(propsScene.group);
     cleanups.push(() => propsScene.dispose());

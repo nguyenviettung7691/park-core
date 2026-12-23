@@ -501,7 +501,7 @@ async function loadAsset(
         propTemplates.visible = false;
         for (const template of propTemplates.children) template.visible = false;
       }
-      for (const name of templatesFor(mapLayouts[id]?.props ?? [])) {
+      for (const name of templatesFor(mapLayouts[id].props)) {
         const template = requiredObject(root, name, resource);
         if (!(template instanceof Mesh) || Array.isArray(template.material)) {
           throw failure(resource, 'invalid-contract', new Error(`${name} must be a single mesh`));

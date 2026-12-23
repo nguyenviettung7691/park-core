@@ -16,6 +16,7 @@ import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
 import { alleyLayout } from './maps/alley.ts';
+import { basementLayout } from './maps/basement.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { oneWayLayout, oneWayStreet } from './maps/oneWay.ts';
 import { parkLayout } from './maps/park.ts';
@@ -806,7 +807,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   /** The one-way street draws all its furniture as one mesh, to save draw calls. */
   const drawnAs = (id, art) => (id === 'roadside'
     && ['bin', 'cafe', 'pole', 'sign', 'stall', 'wall'].includes(art) ? 'furniture' : art);
-  const promotedLayouts = { roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
+  const promotedLayouts = { garage: basementLayout, roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
     carpark: carparkLayout };
   const layouts = promotedLayouts;
   const triangleCount = (json) => json.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
@@ -856,8 +857,10 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     const bytes = buildGlb(id);
     const json = readGlbBytes(bytes);
     const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art));
-    // One merged mesh per art class, all under WallsAndCurbs: few draw calls for the static art.
-    const solidMeshes = childNames(json, 'WallsAndCurbs').filter((name) => name.endsWith('Solids'));
+    // One merged mesh per art class: few draw calls for the static art. All hang under WallsAndCurbs,
+    // but for the basement's pillars and the ceiling the overhead inset leaves out.
+    const solidMeshes = ['WallsAndCurbs', 'Pillars', 'Ceiling'].flatMap((parent) => childNames(json, parent))
+      .filter((name) => name.endsWith('Solids'));
     expect(solidMeshes.sort()).toEqual([...byArt.keys()]
       .map((art) => `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`)
       .sort());
@@ -998,7 +1001,6 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       const approved = {
         'two-way': '70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845',
         park: 'd1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b',
-        garage: 'dde9f7489ae433dd00cc1644d0fe011a0cafa2aaae638c50b063d5f630eb93cc',
       };
       for (const [id, sha256] of Object.entries(approved)) {
         expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);

@@ -11,7 +11,7 @@ function inFootprint(id: EnvironmentId, x: number, z: number): boolean {
   return Math.abs(x) <= w / 2 && Math.abs(z) <= d / 2;
 }
 
-/** The whole footprint, from the ground up to the ceiling. */
+/** The whole footprint, from the floor up over the street level the ramps lead to. */
 const garage: Shelter = (x, y, z) =>
   inFootprint('garage', x, z) && y < environmentDimensions.garage[1];
 
