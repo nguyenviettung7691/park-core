@@ -16,12 +16,16 @@ import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
 import { alleyLayout } from './maps/alley.ts';
-import { basementLayout } from './maps/basement.ts';
+import { ambientSchedules } from './actor-schedules.ts';
+import { floorHeightAt } from './floor-profile.ts';
+import { polygonsOverlap } from './footprint.ts';
+import { basement, basementFloor, basementLayout } from './maps/basement.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { oneWayLayout, oneWayStreet } from './maps/oneWay.ts';
 import { parkLayout } from './maps/park.ts';
 import { carparkLayout } from './maps/carpark.ts';
 import { toBoxLocal } from './oriented-box.ts';
+import { basementArrows, basementSigns } from '../../tools/asset-designs/basement.mjs';
 import { doorCanopy, oneWayArrows } from '../../tools/asset-designs/oneWay.mjs';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 
@@ -804,9 +808,19 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
    */
   const OVERHEAD_M = { building: 1.2, sign: 0.4, pole: 0.25 };
   const CABLES = { fromY: 3.9, toY: 6.8, reachM: 11.2 };
-  /** The one-way street draws all its furniture as one mesh, to save draw calls. */
-  const drawnAs = (id, art) => (id === 'roadside'
-    && ['bin', 'cafe', 'pole', 'sign', 'stall', 'wall'].includes(art) ? 'furniture' : art);
+  /** Art classes drawn as one mesh, to save draw calls. */
+  const DRAWN_TOGETHER = {
+    roadside: ['furniture', ['bin', 'cafe', 'pole', 'sign', 'stall', 'wall']],
+    garage: ['structure', ['bollard', 'booth', 'building', 'cabinet', 'glass', 'rail', 'ramp', 'slab', 'wall']],
+  };
+  const drawnAs = (id, art) => {
+    const [name, arts] = DRAWN_TOGETHER[id] ?? [null, []];
+    return arts.includes(art) ? name : art;
+  };
+  /** The node each mesh of solids hangs under: the loader keeps the basement's ceiling out of the overhead inset. */
+  const parentOf = (id, art) => (id === 'garage' && { pillar: 'Pillars', ceiling: 'Ceiling' }[art]) || 'WallsAndCurbs';
+  const solidsName = (art) =>
+    `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
   const promotedLayouts = { garage: basementLayout, roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
     carpark: carparkLayout };
   const layouts = promotedLayouts;
@@ -857,15 +871,12 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     const bytes = buildGlb(id);
     const json = readGlbBytes(bytes);
     const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art));
-    // One merged mesh per art class: few draw calls for the static art. All hang under WallsAndCurbs,
-    // but for the basement's pillars and the ceiling the overhead inset leaves out.
-    const solidMeshes = ['WallsAndCurbs', 'Pillars', 'Ceiling'].flatMap((parent) => childNames(json, parent))
-      .filter((name) => name.endsWith('Solids'));
-    expect(solidMeshes.sort()).toEqual([...byArt.keys()]
-      .map((art) => `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`)
-      .sort());
+    // One merged mesh per art class: few draw calls for the static art.
+    const parents = json.nodes.flatMap((node) => (node.children ?? [])
+      .map((index) => [json.nodes[index].name, node.name])).filter(([name]) => name.endsWith('Solids'));
+    expect(parents.sort()).toEqual([...byArt.keys()].map((art) => [solidsName(art), parentOf(id, art)]).sort());
     for (const [art, solids] of byArt) {
-      const name = `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
+      const name = solidsName(art);
       const points = meshPositions(json, bytes, name);
       // The solid's own frame (yaw, and pitch for the carpark's ramps and ramp parapets).
       const local = (solid, point) => toBoxLocal(solid, point);
@@ -884,7 +895,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         return [0, 2].every((axis) =>
           Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
       };
-      for (const point of points) {
+      // What the basement draws off its solids has a test of its own below.
+      for (const point of id === 'garage' ? [] : points) {
         expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
           || overhead(solid, point)),
           `${name} vertex ${point}`).toBe(true);
@@ -997,15 +1009,155 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       expect((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])).toBeGreaterThan(0);
     });
 
-    it('leaves the maps that share its drawing code byte for byte as approved', () => {
-      const approved = {
-        'two-way': '70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845',
-        park: 'd1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b',
-      };
-      for (const [id, sha256] of Object.entries(approved)) {
-        expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);
+  });
+
+  describe('the basement (issue #117)', () => {
+    const bytes = buildGlb('garage');
+    const json = readGlbBytes(bytes);
+    const points = (name) => meshPositions(json, bytes, name);
+    /** The triangles of one mesh, as three points each. */
+    const triangles = (name) => {
+      const at = points(name);
+      const node = json.nodes.find((item) => item.name === name);
+      const accessor = json.accessors[json.meshes[node.mesh].primitives[0].indices];
+      const buffer = Buffer.from(bytes);
+      const start = 20 + buffer.readUInt32LE(12) + 8 + json.bufferViews[accessor.bufferView].byteOffset;
+      return Array.from({ length: accessor.count / 3 }, (_, i) =>
+        [0, 1, 2].map((corner) => at[buffer.readUInt16LE(start + (i * 3 + corner) * 2)]));
+    };
+    const floorAt = (x, z) => floorHeightAt(basementFloor, x, z);
+    const hidden = new Set();
+    const hide = (index) => {
+      hidden.add(index);
+      (json.nodes[index].children ?? []).forEach(hide);
+    };
+    json.nodes.forEach((node, index) => {
+      if (/Template/.test(node.name)) hide(index);
+    });
+    const drawn = json.nodes.filter((node, index) => node.mesh !== undefined && !hidden.has(index)).map(({ name }) => name);
+    const PAINT = ['BayLines', 'RoadMarkings'];
+    const { solids } = basementLayout;
+    const inPlan = ({ centerM, halfExtentsM }, x, z, slack) => Math.abs(x - centerM[0]) <= halfExtentsM[0] + slack
+      && Math.abs(z - centerM[2]) <= halfExtentsM[2] + slack;
+    const inSolid = (solid, point) => toBoxLocal(solid, point)
+      .every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + 0.0451);
+    /** Behind the lobby's glass, where nobody goes. */
+    const inLobby = ([x, y, z]) => x >= 3 && x <= 11 && z >= basement.southAisleZ[1] && z <= 26.8 && y >= 0 && y <= 3;
+    const barriers = solids.filter(({ art }) => art === 'bollard');
+
+    it('draws at most 9 meshes, so that the whole scene fits the 100 draw calls from anywhere', () => {
+      expect(drawn.length).toBeLessThanOrEqual(9);
+      expect(triangleCount(json)).toBeLessThanOrEqual(30_000);
+    });
+
+    it('keeps everything inside a solid, over every head, or flat on the floor', () => {
+      expect(drawn).toEqual(expect.arrayContaining(PAINT));
+      const [halfX, topY, halfZ] = environmentDimensions.garage.map((size, axis) => (axis === 1 ? size : size / 2));
+      for (const name of drawn.filter((item) => item !== 'Ground')) {
+        for (const point of points(name)) {
+          const [x, y, z] = point, over = y - floorAt(x, z);
+          // Earth beside the outer walls, for the overhead inset alone.
+          if (name === 'StructureSolids' && Math.abs(x) >= halfX && Math.abs(x) <= halfX + 7 && Math.abs(y - 2.9) < 1e-4) continue;
+          expect(Math.abs(x) <= halfX + 1e-4 && Math.abs(z) <= halfZ + 1e-4 && y <= topY + 1e-4, `${name} ${point}`).toBe(true);
+          if (PAINT.includes(name)) expect(over >= 0.001 && over <= 0.03, `${name} ${point}`).toBe(true);
+          else {
+            expect(over >= CANOPY_BASE_M - 1e-4 || solids.some((solid) => inSolid(solid, point)) || inLobby(point)
+              // A raised arm stands on its housing.
+              || barriers.some((solid) => inPlan(solid, x, z, 0)), `${name} ${point}`).toBe(true);
+          }
+        }
       }
     });
+
+    it('leaves 2.2 m under everything drawn, wherever a car or a walker can be', () => {
+      const lowest = new Map();
+      const step = 0.2;
+      for (const name of drawn.filter((item) => item !== 'Ground' && !PAINT.includes(item))) {
+        for (const [a, b, c] of triangles(name)) {
+          const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+          if (Math.abs(area) < 1e-9) continue;
+          const range = (axis) => [Math.ceil(Math.min(a[axis], b[axis], c[axis]) / step),
+            Math.floor(Math.max(a[axis], b[axis], c[axis]) / step)];
+          const [i0, i1] = range(0), [j0, j1] = range(2);
+          for (let i = i0; i <= i1; i++) {
+            for (let j = j0; j <= j1; j++) {
+              const [x, z] = [i * step, j * step];
+              const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area;
+              const v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area;
+              if (u < 0 || v < 0 || u + v > 1) continue;
+              const over = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) - floorAt(x, z);
+              const key = `${x.toFixed(1)}, ${z.toFixed(1)}`;
+              if (over > 0.06 && over < (lowest.get(key)?.over ?? Infinity)) lowest.set(key, { x, z, over, name });
+            }
+          }
+        }
+      }
+      const standing = solids.filter(({ kind }) => kind === 'obstacle');
+      const open = [...lowest.values()].filter(({ x, z }) => Math.abs(x) < 25.6 && z > -41.4 && z < 26.7
+        && !standing.some((solid) => inPlan(solid, x, z, 0.0451)) && !inLobby([x, 0, z]));
+      // It looked nearly everywhere: only the street has no roof.
+      expect(open.length).toBeGreaterThan(40_000);
+      expect(open.filter(({ over }) => over < CANOPY_BASE_M - 1e-4)).toEqual([]);
+    });
+
+    it('paints nothing of its own on the lesson area, but in ParkingMarkings, which lessons hide', () => {
+      expect(childNames(json, 'garage asset')).toContain('RoadMarkings');
+      expect(childNames(json, 'ParkingMarkings')).toEqual(['BayLines']);
+      const area = [[-8.5, 0, -13.5], [8.5, 0, -13.5], [8.5, 0, 13.5], [-8.5, 0, 13.5]];
+      const over = (name) => triangles(name).filter((triangle) => polygonsOverlap(triangle, area));
+      expect(over('RoadMarkings')).toEqual([]);
+      expect(over('BayLines').length).toBeGreaterThan(0);
+    });
+
+    it('points every arrow the way the traffic drives, and the learner round over the top lane', () => {
+      const cars = ambientSchedules.garage.map(({ actor }) => actor).filter(({ kind }) => kind === 'car');
+      const seen = new Set();
+      for (const { x, z, yawRad, turn } of basementArrows) {
+        const heading = [-Math.sin(yawRad), -Math.cos(yawRad)];
+        const legs = [...cars.map(({ path }) => path), [[-20, basement.topLineZ], [20, basement.topLineZ]]]
+          .flatMap((path) => path.slice(1).map((to, i) => [path[i], to])).map(([from, to]) => {
+            const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+            const ahead = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+            const t = Math.max(0, Math.min(length, (x - from[0]) * ahead[0] + (z - from[1]) * ahead[1]));
+            return { ahead, away: Math.hypot(from[0] + t * ahead[0] - x, from[1] + t * ahead[1] - z) };
+          }).filter(({ away }) => away < 0.5);
+        expect(legs.length, `traffic at ${x}, ${z}`).toBeGreaterThan(0);
+        for (const { ahead } of legs) {
+          expect(ahead[0] * heading[0] + ahead[1] * heading[1], `arrow at ${x}, ${z}`).toBeGreaterThan(0.95);
+        }
+        expect(['ahead', 'ahead-right', 'right']).toContain(turn);
+        seen.add(`${Math.round(heading[0])},${Math.round(heading[1])}`);
+      }
+      expect(seen.size).toBe(4);
+    });
+
+    it('turns each hanging sign to the drivers it is for: no entry to those against the traffic', () => {
+      const flow = { 'ramp-up': [0, -1], 'ramp-down': [0, 1], south: [-1, 0], top: [1, 0], in: [0, 1], out: [0, -1] };
+      const shown = new Set();
+      for (const { shows, lane, axis, sign } of basementSigns) {
+        const facing = axis === 0 ? [sign, 0] : [0, sign];
+        const withTraffic = facing[0] * flow[lane][0] + facing[1] * flow[lane][1];
+        expect(withTraffic, `${shows} in ${lane}`).toBe(shows === 'no-entry' ? 1 : -1);
+        shown.add(shows);
+      }
+      expect([...shown].sort()).toEqual(['2,2 m', 'HẦM GỬI XE', 'LỐI RA', 'LỐI VÀO', 'give-way', 'no-entry'].sort());
+      for (const lane of ['ramp-up', 'ramp-down']) {
+        expect(basementSigns.some((sign) => sign.shows === 'no-entry' && sign.lane === lane), lane).toBe(true);
+      }
+    });
+  });
+
+  it('leaves every other map byte for byte as approved', () => {
+    const approved = {
+      roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
+      alley: '65705eb60c584402fa420fc43265c065a8ea84d50f41dba96f00a0c92905ea51',
+      'two-way': '70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845',
+      park: 'd1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b',
+      carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
+    };
+    for (const [id, sha256] of Object.entries(approved)) {
+      expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);
+    }
   });
 
   it('hangs the carpark ceiling beams at least CUV height + 0.15 m over each covered deck', () => {

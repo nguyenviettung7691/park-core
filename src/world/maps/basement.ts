@@ -27,7 +27,7 @@ export const basement = {
 
 const {
   upLaneX, downLaneX, rampZ: [HEAD_Z, FOOT_Z], topY: TOP_Y, gateZ, endZ, frontX, frontZ, streetZ,
-  upLineX, downLineX, topLineZ, westLineX, eastLineX, northLineZ, southLineZ,
+  upLineX, downLineX, topLineZ, westLineX, eastLineX, northLineZ, crossLineZ, southLineZ,
 } = basement;
 
 /** The ground's edges, where the outer walls and the street's far side end. */
@@ -182,6 +182,9 @@ const solids: readonly LayoutSolid[] = [
   ...[-26, -21, -16.4, -11.2, -6.6, -1.8, 3.2, 7.8, 12.8, 17.2, 21.8].map((x, i, xs) =>
     box(`street-house-${i + 1}`, 'obstacle', 'building', [x, xs[i + 1] ?? EDGE_X],
       [TOP_Y, [6.6, 7, 6.2][i % 3]!], [NORTH_EDGE_Z, streetZ[0]])),
+  // The street bends away at both ends, seen at an angle through the gateways: a house closes the view.
+  ...([-1, 1] as const).map((side) => box(`street-house-${side === -1 ? 'west' : 'east'}`, 'obstacle', 'building',
+    onSide(side, [-EDGE_X, -EDGE_X + 0.25]), [TOP_Y, 6.8], streetZ)),
 ];
 
 const LOBBY_DOOR_X = 9.8;
@@ -195,13 +198,13 @@ export const basementDoors: readonly {
   { id: 'north', x: NORTH_DOOR_X, z: NORTH_WALL[1], facing: 1 },
 ];
 
+const INNER_CROSSING_X = 8.5, CROSSING_WIDTH_M = 1.2;
 /**
  * Where walkers cross the aisles, to be painted: strips along Z. The south one runs straight out from
  * the lobby door, clear of the front corner of cars that swing out of the east aisle. The other two
  * run between the middle bays and the lesson pillars, where cars still drive straight: nearer the
  * east aisle they turn towards whoever waits to cross.
  */
-const INNER_CROSSING_X = 8.5, CROSSING_WIDTH_M = 1.2;
 export const basementCrossings: Readonly<Record<'south' | 'cross' | 'north', {
   readonly x: number; readonly widthM: number; readonly z: Range;
 }>> = {
@@ -283,6 +286,21 @@ export const basementLayout: MapLayout = {
     ...[-1, 1].flatMap((side) => OUTER_BAYS.map((z) => bay(side * OUTER_BAY_X, z, BAY_PITCH_M, 'z'))),
     ...NORTH_BAYS.map((x) => bay(x, NORTH_BAY_Z, BAY_PITCH_M, 'x')),
     ...MIDDLE_ROWS_Z.flatMap((z) => MIDDLE_BAYS_X.map((x) => bay(x, z, 2.9, 'x'))),
+  ],
+  /** The start, round the floor clockwise, up one ramp, over the top lane and down the other. */
+  reviewPoses: [
+    { id: 'spawn', x: spawn.x, y: 0, z: spawn.z, yawRad: spawn.yawRad },
+    { id: 'west-aisle', x: westLineX, y: 0, z: 3, yawRad: 0 },
+    { id: 'lesson-area', x: -4, y: 0, z: crossLineZ, yawRad: -Math.PI / 2 },
+    { id: 'north-aisle', x: -4, y: 0, z: northLineZ, yawRad: -Math.PI / 2 },
+    // By the lift lobby.
+    { id: 'south-aisle', x: 15, y: 0, z: southLineZ, yawRad: Math.PI / 2 },
+    { id: 'ramp-up', x: upLineX, y: TOP_Y / 2, z: HEAD_Z / 2, yawRad: 0 },
+    { id: 'top-lane', x: 6, y: TOP_Y, z: topLineZ, yawRad: -Math.PI / 2 },
+    { id: 'gateway-out', x: upLineX, y: TOP_Y, z: -30.5, yawRad: 0 },
+    // Against the traffic, to look out at the street.
+    { id: 'gateway-in', x: downLineX, y: TOP_Y, z: -30.5, yawRad: 0 },
+    { id: 'ramp-down', x: downLineX, y: TOP_Y / 2, z: HEAD_Z / 2, yawRad: Math.PI },
   ],
   boundaries: [end('out', [upLaneX[0], frontX[0]]), end('in', [frontX[1], downLaneX[1]])],
   ownLessonBays: true,

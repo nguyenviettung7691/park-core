@@ -1,74 +1,71 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
 import { environmentDimensions } from '../../src/world/environments.ts';
 import { templatesFor } from '../../src/world/props.ts';
-import { basementDoors } from '../../src/world/maps/basement.ts';
-import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
+import { facesGeometry } from '../asset-geometry.mjs';
+import { basementHung } from './basement-hung.mjs';
+import { basementPaint } from './basement-paint.mjs';
+import { cabinet, doors, lobby, pillar, rail, wallDetails } from './basement-rooms.mjs';
+import { barrier, booth, earth, front, house } from './basement-street.mjs';
 import { wheelStopGeometry } from './environments.mjs';
-import {
-  exactBox, mergeChecked, pillarParts, rampParts, regionOutline, solidsMeshName,
-} from './layout-art.mjs';
+import { exactBox, mergeChecked } from './layout-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
+import { solidFaces } from './wall-art.mjs';
 
-// Original low-poly basement car park (issue #117), drawn from its layout: every solid as its plain
-// box in the colour of what it is, with grooved ramps, banded pillars and flat door panels.
+// Original low-poly basement car park under an apartment block (issue #117), drawn from its layout.
+// Eight meshes in all, so that whatever the learner looks at, with every lamp and all the traffic on,
+// stays within the draw calls a frame may take.
 
-const DOOR_M = { width: 1, height: 2.1, depth: 0.04 };
-
-/** Colour of each art class drawn as a bare box. */
-const BOX_COLORS = {
-  slab: palette.laneConcrete, ceiling: palette.edgeStone, wall: palette.yardConcrete,
-  building: palette.plasterCream, booth: palette.signBlue, bollard: palette.kerbPaint,
-  rail: palette.roadYellow, glass: palette.glass, cabinet: palette.signRed,
-};
-
-/** The node each art class hangs under; the rest go under WallsAndCurbs. */
-const PARENTS = { ceiling: 'Ceiling', pillar: 'Pillars' };
-
-function solidParts(solid) {
-  if (solid.art === 'ramp') {
-    return rampParts(solid, { color: palette.laneConcrete, groove: palette.gutter, edge: palette.roadYellow });
-  }
-  if (solid.art === 'pillar') {
-    return pillarParts(solid, { color: palette.edgeStone, bandA: palette.kerbPaint, bandB: palette.trim }, [0]);
-  }
-  const color = BOX_COLORS[solid.art];
-  if (!color) throw new RangeError(`basement: no drawing for art class ${solid.art}`);
-  return [exactBox(solid, color)];
-}
-
-/** A flat panel on the wall for every door walkers use. */
-const doorParts = () => basementDoors.map(({ x, z, facing }) =>
-  transformGeometry(boxGeometry([DOOR_M.width, DOOR_M.height, DOOR_M.depth], palette.gateMetal),
-    [x, DOOR_M.height / 2, z + facing * DOOR_M.depth / 2]));
+export { basementSigns } from './basement-hung.mjs';
+export { basementArrows } from './basement-paint.mjs';
 
 /**
- * Authors the basement under `root`: Ground, ParkingMarkings (every bay), WallsAndCurbs (one merged
- * mesh per art class, the doors, the hidden WheelStopTemplate and PropTemplates), Pillars, Ceiling
- * (which the loader keeps out of the overhead inset) and the hidden PedestrianTemplate.
+ * Authors the basement under `root`: Ground, ParkingMarkings (every bay and the paint of the cross
+ * aisle, which lessons hide), RoadMarkings (all other paint), WallsAndCurbs (every standing solid as
+ * one mesh, SignsLit, the hidden WheelStopTemplate and PropTemplates), Pillars, Ceiling (with all
+ * that hangs under it; the loader keeps it out of the overhead inset) and the hidden
+ * PedestrianTemplate.
  * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
  * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
  * @param {{ pedestrians?: boolean }} [options]
  */
 export function authorBasement({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
   const [width, , length] = environmentDimensions[layout.id];
+  const add = (name, parent, faces, color, parts = []) =>
+    addMesh(name, parent, mergeChecked(name, [facesGeometry(faces), ...parts]), color);
   box('Ground', root, [0, -0.12, 0], [width, 0.24, length], palette.laneConcrete);
-  const markings = addNode('ParkingMarkings', root);
-  addMesh('BayLines', markings, mergeChecked('BayLines',
-    layout.parkingSpots.flatMap((bay) => regionOutline(bay, palette.roadWhite))), palette.roadWhite);
-  const parents = {
-    WallsAndCurbs: addNode('WallsAndCurbs', root),
-    Pillars: addNode('Pillars', root),
-    Ceiling: addNode('Ceiling', root),
+  const paint = basementPaint(layout);
+  add('BayLines', addNode('ParkingMarkings', root), paint.bays, palette.roadWhite);
+  add('RoadMarkings', root, paint.road, palette.roadWhite);
+
+  const out = { lit: [] };
+  const draw = {
+    slab: (solid) => solidFaces(solid, palette.laneConcrete),
+    wall: (solid) => solidFaces(solid, palette.basementWall),
+    building: (solid) => (solid.id === 'garage-front' ? front(solid) : house(solid, out)),
+    booth: (solid) => booth(solid, out), bollard: (solid) => barrier(solid, out),
+    glass: (solid) => lobby(solid, out), rail, cabinet,
   };
-  for (const art of [...new Set(layout.solids.map((solid) => solid.art))].sort()) {
-    const name = solidsMeshName(art);
-    const parts = layout.solids.filter((solid) => solid.art === art).flatMap(solidParts);
-    addMesh(name, parents[PARENTS[art] ?? 'WallsAndCurbs'], mergeChecked(name, parts), palette.concrete);
-  }
-  const walls = parents.WallsAndCurbs;
-  addMesh('Doors', walls, mergeChecked('Doors', doorParts()), palette.gateMetal);
+  const of = (...arts) => layout.solids.filter(({ art }) => arts.includes(art));
+  const standing = layout.solids.filter(({ art }) => !['pillar', 'ceiling', 'ramp'].includes(art)).flatMap((solid) => {
+    if (!draw[solid.art]) throw new RangeError(`basement: no drawing for art class ${solid.art}`);
+    return draw[solid.art](solid);
+  });
+  const walls = addNode('WallsAndCurbs', root);
+  add('StructureSolids', walls, [...standing, ...earth(), ...wallDetails(), ...doors(out)], palette.concrete,
+    of('ramp').map((solid) => exactBox(solid, palette.laneConcrete)));
+  add('SignsLit', walls, out.lit, palette.light);
+  add('PillarSolids', addNode('Pillars', root), of('pillar').flatMap(pillar), palette.edgeStone);
+
+  const ceiling = addNode('Ceiling', root);
+  const { hung, lit } = basementHung();
+  const overhead = facesGeometry(hung);
+  // From inside a beam or a duct the chase camera looks out through it.
+  overhead.singleSided = true;
+  addMesh('CeilingSolids', ceiling, overhead, palette.basementCeiling);
+  add('CeilingLampsLit', ceiling, lit, palette.light);
+
   addMesh('WheelStop', addNode('WheelStopTemplate', walls), wheelStopGeometry(), [0.6, 0.58, 0.55]);
   authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));
   if (pedestrians) authorPedestrianTemplate({ addNode, addMesh }, root);

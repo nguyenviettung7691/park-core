@@ -21,7 +21,7 @@ const vehicles = ['sedan', 'cuv'] as const;
 const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
-const actorsAtS: Record<string, number> = { garage: 22, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
+const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
 /**
  * Times (s, ascending) of the most main-pass calls at a review pose, found by sweeping the actors
  * in a storm at night, when every car also has its headlights, wipers and raindrops. The chase
@@ -29,6 +29,12 @@ const actorsAtS: Record<string, number> = { garage: 22, roadside: 211.5, alley: 
  * (`stepActors`) after changing the map's art, props or traffic.
  */
 const busiestAtS: Record<string, Record<string, readonly number[]>> = {
+  // Every moving car waits near the south aisle.
+  garage: {
+    'lesson-area': [276, 279, 284],
+    'south-aisle': [276, 279, 284],
+    'west-aisle': [276, 279, 284],
+  },
   roadside: {
     spawn: [70.5, 77.5, 142],
     zebra: [125.5, 127, 138],

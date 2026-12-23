@@ -7,17 +7,18 @@ import { summaryRows } from '../../ui/attempt-summary';
 import { profiles } from '../../vehicle/profiles';
 import { createRampFixture, driveOverRamp } from '../../vehicle/ramp-test-world';
 import { chaseArmHitM, overheadNearM } from '../../views/cameras';
+import { ambientSchedules } from '../actor-schedules';
 import { collidersForEnvironment, collidersForScenario, sandboxSpawn } from '../colliders';
 import { environmentDimensions } from '../environments';
 import { floorHeightAt } from '../floor-profile';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
-import { bottomSurfaceY, ceilingAbove, topSurfaceY } from '../oriented-box';
+import { bottomSurfaceY, ceilingAbove, rayOrientedBoxDistance, topSurfaceY } from '../oriented-box';
 import { propCollider } from '../props';
 import { DEFAULT_WORLD_ELEMENTS } from '../world-elements';
 import { basement, basementDoors, basementFloor, basementLayout } from './basement';
 import { mapLayouts, showsBaysInLessons } from './index';
 import {
-  blockingColliders, colliderPolygon, footprintAtAxle, leastClearance, manoeuvre, routeIsClear,
+  blockingColliders, colliderPolygon, footprintAt, footprintAtAxle, leastClearance, manoeuvre, routeIsClear,
   routeSamples, spawnIsClear, turningRadius, verticalExtent, type AxlePose,
 } from './layout-test-utils';
 
@@ -287,20 +288,75 @@ describe('basement layout', () => {
     }
   });
 
-  it('leaves at least 2.2 m of headroom on every driving line', () => {
+  it('leaves at least 2.2 m of headroom on every driving line and walkers\' line', () => {
     const boxes = collidersForEnvironment('garage').filter(({ boundary }) => !boundary);
+    const headroomAt = (x: number, z: number) => {
+      const y = floorAt(x, z);
+      const above = boxes.map((box) => bottomSurfaceY(box, x, z))
+        .filter((bottom): bottom is number => bottom !== null && bottom > y + 0.15);
+      return Math.min(...above) - y;
+    };
+    // Paths overlap: each spot, to 5 cm, needs one look.
+    const checked = new Set<string>();
     for (const [, profile] of byVehicle) {
       for (const [name, poses] of Object.entries({ ...drives(profile), ...streetTurns(profile) })) {
         for (const pose of poses) {
-          for (const [x, , z] of footprintAtAxle(profile, pose)) {
-            const y = floorAt(x, z);
-            const above = boxes
-              .map((box) => bottomSurfaceY(box, x, z))
-              .filter((bottom): bottom is number => bottom !== null && bottom > y + 0.15);
-            expect(Math.min(...above) - y, `${name} at ${x.toFixed(2)}, ${z.toFixed(2)}`)
-              .toBeGreaterThanOrEqual(2.2);
+          const corners = footprintAtAxle(profile, pose).map(([x, , z]) => [x, z] as const);
+          // The corners, and points along the middle from the tail to the nose.
+          const [tail, nose] = [Math.min, Math.max].map((pick) => pick(...corners.map(([x, z]) =>
+            (x - pose.rear[0]) * pose.heading[0] + (z - pose.rear[1]) * pose.heading[1]))) as [number, number];
+          const middle = grid(tail, nose, (nose - tail) / 8).map((ahead) =>
+            [pose.rear[0] + ahead * pose.heading[0], pose.rear[1] + ahead * pose.heading[1]] as const);
+          for (const [x, z] of [...corners, ...middle]) {
+            const spot = `${Math.round(x * 20)},${Math.round(z * 20)}`;
+            if (checked.has(spot)) continue;
+            checked.add(spot);
+            expect(headroomAt(x, z), `${name} at ${x.toFixed(2)}, ${z.toFixed(2)}`).toBeGreaterThanOrEqual(2.2);
           }
         }
+      }
+    }
+    const walkers = ambientSchedules.garage.map(({ actor }) => actor).filter(({ kind }) => kind === 'pedestrian');
+    expect(walkers).toHaveLength(3);
+    for (const { id, path } of walkers) {
+      for (const { x, z } of routeSamples(path, 0.1)) {
+        expect(headroomAt(x, z), `${id} at ${x.toFixed(2)}, ${z.toFixed(2)}`).toBeGreaterThanOrEqual(2.2);
+      }
+    }
+  });
+
+  it('shows a wall or a house whichever way one looks level out of the gateways', () => {
+    const boxes = collidersForEnvironment('garage').filter(({ boundary }) => !boundary);
+    // The driver's eye and the chase camera, anywhere on the top lane and in the gateways. The chase
+    // camera of a car backing towards the street stands out in the street.
+    const from = [
+      ...[-24.5, -22.9, -21.2, 21.2, 22.9, 24.5].flatMap((x) => grid(-34, -24, 2).map((z) => [x, z] as const)),
+      ...grid(-20, 20, 5).map((x) => [x, topLineZ] as const),
+      ...[-24, -21, 21, 24].map((x) => [x, -39] as const),
+    ];
+    for (const [x, z] of from) {
+      for (const y of [4.1, 5.6]) {
+        for (let i = 0; i < 720; i++) {
+          const angle = i * Math.PI / 360;
+          const hit = boxes.some((box) => box.kind === 'obstacle' && rayOrientedBoxDistance(
+            [x, y, z], [Math.cos(angle), 0, Math.sin(angle)], 100, box) !== null);
+          expect(hit, `from ${x}, ${y}, ${z} towards ${i / 2} degrees`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('names a review pose for each part of the drive, clear and on its floor', () => {
+    expect(basementLayout.reviewPoses?.map(({ id }) => id)).toEqual(['spawn', 'west-aisle', 'lesson-area',
+      'north-aisle', 'south-aisle', 'ramp-up', 'top-lane', 'gateway-out', 'gateway-in', 'ramp-down']);
+    for (const { id, x, y, z, yawRad } of basementLayout.reviewPoses ?? []) {
+      expect(y, id).toBeCloseTo(floorAt(x, z), 9);
+      for (const [vehicle, profile] of byVehicle) {
+        const polygon = footprintAt(profile, x, z, yawRad);
+        const hits = collidersForEnvironment('garage').filter((box) => box.kind !== 'ground'
+          && verticalExtent(box)[0] < y + 1.6 && verticalExtent(box)[1] > y + 0.15
+          && polygonsOverlap(polygon, colliderPolygon(box)));
+        expect(hits.map((box) => box.id), `${vehicle} at ${id}`).toEqual([]);
       }
     }
   });

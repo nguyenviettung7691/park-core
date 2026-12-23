@@ -219,8 +219,12 @@ export function reviewEnvironment({ environment, candidate, out }) {
     throw new Error('Review output must be empty; choose a fresh directory to avoid stale evidence');
   }
   mkdirSync(output, { recursive: true });
-  const mapFiles = mapModules[environment]
-    ? [`src/world/maps/${mapModules[environment]}.ts`, `tools/asset-designs/${mapModules[environment]}.mjs`] : [];
+  const module = mapModules[environment];
+  // A large map's design is split into files named after it (`basement-hung.mjs`).
+  const mapFiles = module ? [`src/world/maps/${module}.ts`,
+    ...readdirSync(join(projectRoot, 'tools', 'asset-designs'))
+      .filter((file) => file === `${module}.mjs` || file.startsWith(`${module}-`))
+      .map((file) => `tools/asset-designs/${file}`)] : [];
   const sourceFiles = ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
     'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
     'src/world/colliders.ts', 'src/world/assets.ts', 'tools/asset-designs/environments.mjs',

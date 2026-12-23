@@ -33,6 +33,26 @@ export function block({ at }, [s0, s1], [y0, y1], [w0, w1], color) {
   ].map((points) => ({ color, points }));
 }
 
+/** A flat patch on the ground over x0..x1, z0..z1. */
+export const ground = ([x0, x1], [z0, z1], y, color) =>
+  ({ color, points: [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]] });
+
+/** The top and all four sides of a box over x0..x1, z0..z1. */
+export const boxFaces = ([x0, x1], [y0, y1], [z0, z1], color, topColor = color) => [
+  ...block(boardFrame((x0 + x1) / 2, z0, 2, 1), [(x0 - x1) / 2, (x1 - x0) / 2], [y0, y1], [0, z1 - z0], color)
+    .map((face, i) => (i === 1 ? { ...face, color: topColor } : face)),
+  rect(boardFrame((x0 + x1) / 2, z0, 2, -1), [(x0 - x1) / 2, (x1 - x0) / 2], [y0, y1], 0, color),
+];
+
+/** A solid's x, y and z ranges. */
+export const rangesOf = ({ centerM, halfExtentsM }) =>
+  centerM.map((center, axis) => [center - halfExtentsM[axis], center + halfExtentsM[axis]]);
+export const solidFaces = (solid, color, topColor) => boxFaces(...rangesOf(solid), color, topColor);
+
+/** A disc facing out of a board. */
+export const disc = ({ at }, y, r, w, color, points = 16) => ({ color, points: Array.from({ length: points }, (_, i) =>
+  at(Math.cos(i * 2 * Math.PI / points) * r, y + Math.sin(i * 2 * Math.PI / points) * r, w)) });
+
 /**
  * A wall `[s0, s1]` x `[y0, y1]` with rectangular openings, one above another (`openings` from the
  * bottom up, none overlapping in height).
@@ -61,7 +81,7 @@ export function recess({ at }, { s: [s0, s1], y: [y0, y1] }, depthM, wall, floor
   ];
 }
 
-// Capital letters as pen strokes on a 1 x 1 box (x right, y up), each a flat list of points.
+// Capital letters, digits and the metre sign as pen strokes on a 1 x 1 box (x right, y up), each a flat list of points.
 const GLYPHS = {
   A: [[0, 0, 0.5, 1, 1, 0], [0.2, 0.33, 0.8, 0.33]],
   B: [[0, 0, 0, 1, 0.85, 1, 0.85, 0.54, 0, 0.54], [0.85, 0.54, 1, 0.4, 1, 0, 0, 0]],
@@ -85,9 +105,21 @@ const GLYPHS = {
   V: [[0, 1, 0.5, 0, 1, 1]],
   X: [[0, 0, 1, 1], [0, 1, 1, 0]],
   Y: [[0, 1, 0.5, 0.5, 1, 1], [0.5, 0.5, 0.5, 0]],
+  0: [[0, 0, 0, 1, 1, 1, 1, 0, 0, 0]],
+  1: [[0, 0.75, 1, 1, 1, 0]],
+  2: [[0, 1, 1, 1, 1, 0.52, 0, 0.52, 0, 0, 1, 0]],
+  3: [[0, 1, 1, 1, 1, 0, 0, 0], [0.2, 0.52, 1, 0.52]],
+  4: [[0, 1, 0, 0.4, 1, 0.4], [1, 1, 1, 0]],
+  5: [[1, 1, 0, 1, 0, 0.52, 1, 0.52, 1, 0, 0, 0]],
+  6: [[1, 1, 0, 1, 0, 0, 1, 0, 1, 0.52, 0, 0.52]],
+  7: [[0, 1, 1, 1, 0.35, 0]],
+  8: [[0, 0, 0, 1, 1, 1, 1, 0, 0, 0], [0, 0.52, 1, 0.52]],
+  9: [[0, 0, 1, 0, 1, 1, 0, 1, 0, 0.48, 1, 0.48]],
+  ',': [[1, 0.06, 0, -0.2]],
+  m: [[0, 0, 0, 0.66, 1, 0.66, 1, 0], [0.5, 0.66, 0.5, 0]],
   Đ: [[0, 0, 0, 1, 0.7, 1, 1, 0.7, 1, 0.3, 0.7, 0, 0, 0], [-0.25, 0.5, 0.4, 0.5]],
 };
-const WIDTH = { I: 0, M: 0.8, default: 0.6 };
+const WIDTH = { I: 0, M: 0.8, 1: 0.25, ',': 0.1, m: 0.8, default: 0.6 };
 const GAP = 0.34, SPACE = 0.45;
 
 // Vietnamese marks by their combining character: hat, breve and horn, then the five tones.

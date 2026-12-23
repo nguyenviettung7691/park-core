@@ -405,7 +405,7 @@ describe('phase 5 scene asset loading', () => {
     const assets = await loadSceneAssets(id, 'sedan', new AbortController().signal);
     try {
       if (id === 'garage') {
-        expect(assets.environment.getObjectByName('WallSolids')).toBeTruthy();
+        expect(assets.environment.getObjectByName('StructureSolids')).toBeTruthy();
         expect(assets.environment.getObjectByName('CeilingSolids')).toBeTruthy();
         assets.environment.getObjectByName('Ceiling').traverse((node) => {
           expect(node.layers.isEnabled(2)).toBe(true);
