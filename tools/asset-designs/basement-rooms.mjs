@@ -57,7 +57,7 @@ const SEEN = [
 ];
 
 /** Words on the walls: [text, axis, sign, wall, world place along it, foot, letter height, width, colour]. */
-const WORDS = [
+export const basementWords = [
   ['B1', 2, 1, -25.6, -12.6, 1.12, 1.05, 3, palette.bandBlue],
   ['B1', 2, 1, -25.6, 14.95, 1.12, 1.05, 3, palette.bandBlue],
   // Over the way down, for whoever comes in.
@@ -65,7 +65,7 @@ const WORDS = [
   ['B1', 0, 1, -25.6, 6.4, 1.25, 0.95, 3, palette.bandBlue],
   ['CẦU THANG', 2, -1, 20.6, 19.4, 1.5, 0.34, 3, palette.bandBlue],
   ['XE MÁY', 2, -1, 26.8, -15.5, 1.7, 0.4, 3, palette.bandBlue],
-  ['ĐI CHẬM', 0, 1, -21, -12, 3.1, 0.5, 4, palette.signRed],
+  ['ĐI CHẬM', 0, -1, -21, -12, 3.1, 0.5, 4, palette.signRed],
   ['ĐI CHẬM', 0, -1, 25.6, -12, 3.1, 0.5, 4, palette.signRed],
 ];
 
@@ -73,7 +73,7 @@ export function wallDetails() {
   const [low, high] = [[-21, -20.75], [20.75, 21]];
   return [
     ...SEEN.flatMap((side) => dado(...side)),
-    ...WORDS.flatMap(([text, axis, sign, at, place, y, cap, room, color]) => {
+    ...basementWords.flatMap(([text, axis, sign, at, place, y, cap, room, color]) => {
       const { frame, turn } = wallAt(axis, sign, at);
       return lettering(frame, text, [turn * place, y], cap, room, 0.016, color);
     }),
@@ -99,31 +99,25 @@ export const doors = (out) => basementDoors.filter(({ id }) => id !== 'lobby')
   .flatMap(({ x, z, facing }) => steelDoor(2, facing, z, x, out));
 
 const PILLAR_ZONES = [
-  { has: /-pillar-w(\d)$/, letter: 'A', color: palette.bandBlue },
-  { has: /-pillar-e(\d)$/, letter: 'G', color: palette.bandOrange },
-  { has: /-pillar-n(\d)$/, letter: 'C', color: palette.bandGreen },
+  { has: /^w\d$/, letter: 'A', color: palette.bandBlue },
+  { has: /^e\d$/, letter: 'G', color: palette.bandOrange },
+  { has: /^n\d$/, letter: 'C', color: palette.bandGreen },
+  // The lesson pillars: front (north) and back.
+  { has: /^[lr]f$/, letter: 'D', color: palette.bandPurple },
+  { has: /^[lr]b$/, letter: 'E', color: palette.bandPurple },
 ];
-const LESSON_PILLARS = { lf: 'D1', rf: 'D2', lb: 'E1', rb: 'E2' };
 
-/** The name painted on a pillar, by the row it stands in. */
-function pillarZone(id) {
-  for (const { has, letter, color } of PILLAR_ZONES) {
-    const match = has.exec(id);
-    if (match) return { name: `${letter}${match[1]}`, color };
-  }
-  const name = LESSON_PILLARS[id.slice('garage-pillar-'.length)];
-  if (!name) throw new RangeError(`basement: no name for ${id}`);
-  return { name, color: palette.bandPurple };
-}
-
+/** Each side of a pillar bears the letter of its row alone: letters with numbers name bays. */
 export function pillar(solid) {
-  const { name, color } = pillarZone(solid.id);
+  const id = solid.id.slice('garage-pillar-'.length);
+  const zone = PILLAR_ZONES.find(({ has }) => has.test(id));
+  if (!zone) throw new RangeError(`basement: no row for ${solid.id}`);
   const [xs, , zs] = rangesOf(solid);
   const faces = [...solidFaces(solid, palette.edgeStone), ...hazard(xs, 0, zs, 5)];
   for (const [axis, sign] of [[0, 1], [0, -1], [2, 1], [2, -1]]) {
     const frame = frameOf(solid, axis, sign);
-    faces.push(rect(frame, [-frame.half, frame.half], [1.35, 2.05], 0.012, color),
-      ...lettering(frame, name, [0, 1.52], 0.36, frame.half * 1.5, 0.018, palette.trafficWhite));
+    faces.push(rect(frame, [-frame.half, frame.half], [1.35, 2.05], 0.012, zone.color),
+      ...lettering(frame, zone.letter, [0, 1.49], 0.42, frame.half * 1.5, 0.018, palette.trafficWhite));
   }
   return faces;
 }

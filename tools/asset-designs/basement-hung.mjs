@@ -170,11 +170,12 @@ const GREEN = [palette.signGreen, palette.trafficWhite], BLUE = [palette.traffic
 export const basementSigns = [
   { shows: 'LỐI RA', arrow: 'right', lane: 'south', x: -18.3, z: southLineZ + 1.9, y: 2.27, axis: 0, sign: 1, widthM: 2, colors: GREEN },
   { shows: 'LỐI VÀO', arrow: 'right', lane: 'top', x: 14.4, z: topLineZ - 1.3, y: 5.35, axis: 0, sign: -1, widthM: 2.3, colors: BLUE },
-  { shows: 'LỐI RA', arrow: 'ahead', lane: 'out', x: upLineX - 0.4, z: -35.86, y: 5.4, axis: 2, sign: 1, widthM: 2.2, colors: GREEN },
-  { shows: 'no-entry', lane: 'out', x: upLineX - 0.4, z: -35.94, y: 5.3, axis: 2, sign: -1 },
-  { shows: 'HẦM GỬI XE', lane: 'in', x: downLineX + 0.4, z: -35.94, y: 5.4, axis: 2, sign: -1, widthM: 3.9, colors: BLUE },
-  { shows: 'no-entry', lane: 'in', x: downLineX + 0.4, z: -35.86, y: 5.3, axis: 2, sign: 1 },
-  { shows: 'HẦM GỬI XE', lane: 'ramp-down', x: downLineX + 0.4, z: -24.9, y: 5.52, axis: 2, sign: -1, widthM: 3.4, colors: BLUE },
+  // The boards and discs in each gateway hang side by side, clear of the raised arm: neither shows behind the other.
+  { shows: 'LỐI RA', arrow: 'ahead', lane: 'out', x: -24.1, z: -35.86, y: 5.4, axis: 2, sign: 1, widthM: 2, colors: GREEN },
+  { shows: 'no-entry', lane: 'out', x: -21.6, z: -35.94, y: 5.3, axis: 2, sign: -1 },
+  { shows: 'HẦM GỬI XE', lane: 'in', x: 22.6, z: -35.94, y: 5.4, axis: 2, sign: -1, widthM: 3.4, colors: BLUE },
+  { shows: 'no-entry', lane: 'in', x: 25.1, z: -35.86, y: 5.3, axis: 2, sign: 1 },
+  { shows: 'HẦM GỬI XE', lane: 'ramp-down', x: downLineX + 0.4, z: -24.9, y: 5.52, axis: 2, sign: -1, widthM: 3.4, heightM: 0.44, colors: BLUE },
   { shows: '2,2 m', lane: 'ramp-down', x: downLineX + 0.4, z: -24.9, y: 5.22, axis: 2, sign: -1, widthM: 4.2 },
   { shows: 'no-entry', lane: 'ramp-down', x: downLineX + 1.2, z: 13.6, y: 2.24, axis: 2, sign: 1 },
   { shows: 'no-entry', lane: 'ramp-up', x: upLineX - 1.2, z: -24.6, y: 5.24, axis: 2, sign: -1 },
@@ -189,7 +190,7 @@ function signArrow(frame, turn, s, y, m, w, color) {
 }
 
 /** A lit box with one line of text for whoever faces it, on two rods. */
-function litBoard(out, { shows, arrow, x, z, y, axis, sign, widthM, colors: [board, ink] }, ceilingY, heightM = 0.42) {
+function litBoard(out, { shows, arrow, x, z, y, axis, sign, widthM, heightM = 0.42, colors: [board, ink] }, ceilingY) {
   const half = widthM / 2, depth = 0.03;
   const frame = boardFrame(x, z, axis, sign);
   const ranges = axis === 0 ? [[x - depth, x + depth], [y, y + heightM], [z - half, z + half]]
@@ -238,12 +239,14 @@ function trafficSign(out, { shows, x, z, y, axis, sign }, ceilingY) {
 }
 
 /** Round mirrors where a wall hides the next lane: [x, middle y, z] and the way each looks. */
-const MIRRORS = [
-  { at: [-25.35, 2.6, 20.3], look: [1, -1.4] }, { at: [25.35, 2.6, 20.3], look: [-1, -1.4] },
-  { at: [-20.2, 5.6, -31.75], look: [-1, 1.4] }, { at: [25.35, 5.6, -26.6], look: [-1, -0.6] },
+export const basementMirrors = [
+  { at: [-25.2, 2.6, 20.2], look: [1, -1.4] }, { at: [25.2, 2.6, 20.2], look: [-1, -1.4] },
+  { at: [-20.2, 5.6, -31.75], look: [-1, 1.4] },
+  // In front of the pipes along the wall.
+  { at: [24.85, 5.6, -26.6], look: [-1, -0.6] },
 ];
 function roundMirrors() {
-  return MIRRORS.flatMap(({ at: [x, y, z], look }) => {
+  return basementMirrors.flatMap(({ at: [x, y, z], look }) => {
     const length = Math.hypot(...look), [nx, nz] = look.map((value) => value / length);
     const frame = (side) => ({ at: (s, up, w) => [x + side * (s * nz + w * nx), up, z + side * (-s * nx + w * nz)] });
     const glass = [];
@@ -276,7 +279,7 @@ export function basementHung() {
   for (const sign of [...basementSigns, ...PLACES]) {
     const ceilingY = sign.y > topY ? HIGH_Y : LOW_Y;
     if (sign.shows === '2,2 m') heightBar(out, sign);
-    else if (sign.colors) litBoard(out, sign, ceilingY, sign.y === 5.52 ? 0.44 : undefined);
+    else if (sign.colors) litBoard(out, sign, ceilingY);
     else trafficSign(out, sign, ceilingY);
   }
   return out;

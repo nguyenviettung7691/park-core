@@ -49,7 +49,7 @@ export const basementArrows = [
   { x: downLineX, z: -10, yawRad: SOUTH, turn: 'ahead' },
   { x: downLineX, z: 9, yawRad: SOUTH, turn: 'right' },
   { x: -13, z: streetLineZ, yawRad: EAST, turn: 'ahead' },
-  { x: 13, z: streetLineZ, yawRad: EAST, turn: 'ahead' },
+  { x: 13, z: streetLineZ, yawRad: EAST, turn: 'ahead-right' },
 ];
 const inCrossAisle = ({ z }) => z === crossLineZ;
 
@@ -61,26 +61,40 @@ const floorFrame = (x, z, [dx, dz]) => ({ at: (s, y, w) => {
 
 /** Rows of bays: their letter, where they are and which way a driver faces to pull in. No row B: B1 is the floor. */
 const ROWS = [
+  // The north row reaches over the ends of the outer ones.
+  { letter: 'C', has: (_x, z) => z < northAisleZ[0], into: [0, -1] },
   { letter: 'A', has: (x) => x < -15, into: [-1, 0] },
   { letter: 'G', has: (x) => x > 15, into: [1, 0] },
-  { letter: 'C', has: (_x, z) => z < northAisleZ[0], into: [0, -1] },
   { letter: 'D', has: (_x, z) => z < -9, into: [0, 1] },
   { letter: 'D', has: (_x, z) => z < 0, into: [0, -1] },
   { letter: 'E', has: (_x, z) => z < 8, into: [0, 1] },
   { letter: 'E', has: () => true, into: [0, -1] },
 ];
 
+const rowOf = ({ centerM: [x, , z] }) => ROWS.find(({ has }) => has(x, z));
+
+/** The name painted at the mouth of each bay: its row's letter and its place in the row. */
+export function bayNames(spots) {
+  const counts = {};
+  return spots.map((spot) => {
+    const { letter } = rowOf(spot);
+    counts[letter] = (counts[letter] ?? 0) + 1;
+    return `${letter}${counts[letter]}`;
+  });
+}
+
 const LINE_M = 0.1;
 /** Lines between the bays of a row and across their mouths, and a number at each mouth. */
 function bayPaint(spots) {
-  const faces = [], drawn = new Set(), counts = {};
+  const faces = [], drawn = new Set(), names = bayNames(spots);
   const line = (xs, zs) => {
     const key = [...xs, ...zs].map((value) => value.toFixed(2)).join();
     if (!drawn.has(key)) faces.push(patch(xs, zs, LAYER.paint, palette.roadWhite));
     drawn.add(key);
   };
-  for (const { centerM: [x, , z], halfWidthM: hw, halfLengthM: hl } of spots) {
-    const { letter, into: [dx, dz] } = ROWS.find(({ has }) => has(x, z));
+  for (const [i, spot] of spots.entries()) {
+    const { centerM: [x, , z], halfWidthM: hw, halfLengthM: hl } = spot;
+    const { into: [dx, dz] } = rowOf(spot);
     const around = (value) => [value - LINE_M / 2, value + LINE_M / 2];
     if (dx) {
       for (const side of [-hw, hw]) line([x - hl, x + hl], around(z + side));
@@ -89,9 +103,8 @@ function bayPaint(spots) {
       for (const side of [-hw, hw]) line(around(x + side), [z - hl, z + hl]);
       line([x - hw + LINE_M / 2, x + hw - LINE_M / 2], around(z - dz * hl));
     }
-    counts[letter] = (counts[letter] ?? 0) + 1;
     faces.push(...lettering(floorFrame(x - dx * (hl - 0.3), z - dz * (hl - 0.3), [dx, dz]),
-      `${letter}${counts[letter]}`, [0, 0], 0.42, 1.4, LAYER.paint, palette.roadWhite));
+      names[i], [0, 0], 0.42, 1.4, LAYER.paint, palette.roadWhite));
   }
   return faces;
 }
@@ -143,21 +156,31 @@ const damp = (x, z, rx, rz, color) => ({ color, points: Array.from({ length: 18 
   return [px, floorAt(px, pz) + LAYER.damp, pz];
 }) });
 
+/** Where the walkers' way along the service rooms begins, past the gap in the motorbike rail, and ends. */
+const WALKWAY_X = [-10.8, 17.2];
+
 /** The coloured coats: green where cars drive, red where people walk. */
 function coats() {
   const green = [
     [westAisleX, [northAisleZ[1], southAisleZ[0]]], [eastAisleX, [northAisleZ[1], southAisleZ[0]]],
     [[-20.75, 20.75], northAisleZ], [[upLaneX[0], downLaneX[1]], [southAisleZ[0], 19]],
-    [[upLaneX[0], -9.4], [19, SERVICE_Z]], [[17.2, downLaneX[1]], [19, SERVICE_Z]],
+    [[upLaneX[0], WALKWAY_X[0]], [19, SERVICE_Z]], [[WALKWAY_X[1], downLaneX[1]], [19, SERVICE_Z]],
     [upLaneX, [rampZ[1], southAisleZ[0]]], [downLaneX, [rampZ[1], southAisleZ[0]]],
   ].map(([xs, zs]) => patch(xs, zs, LAYER.coat, palette.epoxyGreen));
   const north = basementDoors.find(({ id }) => id === 'north');
+  // From the north crossing the way to the door widens over the corner of the last bay before it.
+  const crossingX = basementCrossings.north.x - basementCrossings.north.widthM / 2;
+  const [pathX, mouthZ, linkZ] = [north.x - 0.9, northAisleZ[0], northAisleZ[0] - 1.8];
+  const flat = (points, layer, color) => ({ color, points: points.map(([x, z]) => [x, layer, z]) });
   return [...green,
-    patch([-9.4, 17.2], [19, SERVICE_Z], LAYER.coat, palette.epoxyRed),
-    patch([-9.4, 17.2], [18.95, 19.05], LAYER.paint, palette.roadYellow),
+    patch(WALKWAY_X, [19, SERVICE_Z], LAYER.coat, palette.epoxyRed),
+    patch(WALKWAY_X, [18.95, 19.05], LAYER.paint, palette.roadYellow),
     patch([north.x - 0.9, north.x + 0.9], [north.z, northAisleZ[0]], LAYER.coat, palette.epoxyRed),
-    ...[-0.95, 0.85].map((dx) => patch([north.x + dx, north.x + dx + 0.1], [north.z, northAisleZ[0]],
-      LAYER.paint, palette.roadYellow)),
+    flat([[crossingX, mouthZ], [pathX, mouthZ], [pathX, linkZ]], LAYER.coat, palette.epoxyRed),
+    patch([pathX - 0.05, pathX + 0.05], [north.z, linkZ], LAYER.paint, palette.roadYellow),
+    flat([[crossingX - 0.06, mouthZ], [crossingX + 0.06, mouthZ], [pathX + 0.05, linkZ], [pathX - 0.05, linkZ]],
+      LAYER.over, palette.roadYellow),
+    patch([north.x + 0.85, north.x + 0.95], [north.z, mouthZ], LAYER.paint, palette.roadYellow),
   ];
 }
 
