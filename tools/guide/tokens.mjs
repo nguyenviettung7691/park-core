@@ -12,7 +12,7 @@ const KINDS = [...LABEL_KINDS, ...CAP_KINDS, 'shot'];
  * A brace followed by a letter or ":" opens a token and must be a whole, valid one, so that a
  * typing mistake is never printed to a learner. Every other brace is ordinary text.
  */
-const OPENING = /\{(?=[ \t]*[A-Za-z:])([^{}\r\n]*)(\}?)/g;
+const OPENING = /\{(?=[ \t]*[\p{L}:])([^{}\r\n]*)(\}?)/gu;
 const BODY = /^([A-Za-z]+):([\w-]+)\s*(?:\|(.*))?$/;
 /** The end of a token whose "{" was left out. */
 const HEADLESS = new RegExp(`\\b(?:${KINDS.join('|')}):[\\w-]+(?:\\s*\\|[^{}\\r\\n]*)?\\}`);

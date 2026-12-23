@@ -55,6 +55,8 @@ describe('findTokens', () => {
 
   it.each([
     ['{uii:help}', /line 1.*unknown token kind.*uii:help/],
+    ['{ưeather:fog}', /line 1.*malformed token.*ưeather:fog/],
+    ['{ủi:help}', /line 1.*malformed token.*ủi:help/],
     ['{UI:help}', /line 1.*unknown token kind/],
     ['{startStage}', /line 1.*malformed token.*\{startStage\}/],
     ['{ui help}', /line 1.*malformed token/],
