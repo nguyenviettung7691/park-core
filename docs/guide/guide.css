@@ -37,6 +37,8 @@
 html { -webkit-print-color-adjust: exact; }
 body { margin: 0; color: var(--ink); font: 400 11pt/1.55 Inter; orphans: 3; widows: 3; }
 main > section + section { break-before: page; }
+/* A lesson, an h2 whose picture is a lesson-N drawing, is a page to keep open while driving. */
+h2:has(+ p + figure > img[src^="images/lesson-"]) { margin-top: 0; break-before: page; }
 
 /* ---------- Text ---------- */
 h1, h2, h3 { font-family: 'Plus Jakarta Sans'; break-after: avoid; break-inside: avoid; text-wrap: balance; }
