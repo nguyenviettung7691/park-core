@@ -1,6 +1,7 @@
 /*
  * `npm run guide:check`: does the user guide still match the app (#3)? It needs no browser.
- * With `--warn` it lists the same problems as GitHub warnings and never fails.
+ * With `--warn` it lists the same problems as GitHub warnings and never fails. With `--base <commit>` it
+ * warns or fails by what the branch changes since that commit: see scope.mjs.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

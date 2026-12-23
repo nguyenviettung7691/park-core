@@ -29,7 +29,8 @@ function put(root, path, content) {
 function repository(files) {
   const root = temporary();
   const git = (...args) => execFileSync('git', [
-    '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...args,
+    '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'core.autocrlf=false', ...args,
   ], { cwd: root, encoding: 'utf8' }).trim();
   const commit = (changes) => {
     for (const [path, content] of Object.entries(changes)) {
