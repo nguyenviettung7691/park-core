@@ -278,6 +278,7 @@ const matches = (text, pattern) => [...text.matchAll(pattern)].map(([, value]) =
 
 /**
  * What a PDF made by Chromium holds. Its dictionaries are plain text; only the streams are packed.
+ * A PDF that `packPdf` has packed cannot be read this way.
  * @param {Uint8Array} bytes
  * @returns {{ pages: number, outline: boolean, unicode: boolean, fonts: string[] }}
  *   `unicode`: its text can be searched and copied.

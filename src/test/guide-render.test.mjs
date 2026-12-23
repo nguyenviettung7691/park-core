@@ -242,7 +242,7 @@ function project() {
     sameLook: async (a, b) => `${a}`.split(' ')[0] === `${b}`.split(' ')[0],
     print: async ({ lang }) => {
       work.push(lang);
-      return Buffer.from(`pdf ${work.length}`);
+      return { pdf: Buffer.from(`pdf ${work.length}`), pages: 1 };
     },
   };
   const run = async (options = {}) => {

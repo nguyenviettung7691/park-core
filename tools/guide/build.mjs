@@ -15,6 +15,7 @@ import { chromium } from '@playwright/test';
 import { loadAppFacts } from './app-facts.mjs';
 import { readGuide, renderBoth } from './check.mjs';
 import { IMAGES_DIR, MAX_PDF_BYTES, PDF_FILES, hashFiles, pdfInputs, shotInputs, writeLock } from './lock.mjs';
+import { packPdf } from './pack-pdf.mjs';
 import { decode, encode, sameLook } from './pictures.mjs';
 import { GuideError, footerTemplate, pdfFacts, renderGuide } from './render.mjs';
 import { checkText, checkTokens } from './rules.mjs';
@@ -26,7 +27,7 @@ import { SHOTS } from './shots.mjs';
  * @property {(shots: Shot[]) => Promise<[id: string, jpeg: Buffer][]>} takePictures
  * @property {(a: Buffer, b: Buffer) => Promise<boolean>} sameLook
  * @property {(job: { lang: 'vi' | 'en', footer: string, render: (pageStarts?: number[]) => string })
- *   => Promise<Buffer>} print
+ *   => Promise<{ pdf: Buffer, pages: number }>} print
  */
 
 const GUIDE_FONT = /^(Inter|PlusJakartaSans|JetBrainsMono)(-|$)/;
@@ -93,9 +94,9 @@ export async function build({ root, facts, shots = SHOTS, studio, all = false, l
       renderGuide({ lang, chapters: guide.chapters[lang], facts, labelsEn, changelog, pageStarts });
     printed.push([path, await studio.print({ lang, render, footer: footerTemplate({ lang, changelog }) })]);
   }
-  for (const [path, pdf] of printed) {
+  for (const [path, { pdf, pages }] of printed) {
     writeFileSync(join(root, path), pdf);
-    log(`${path}: ${pdfFacts(pdf).pages} pages, ${pdf.length} bytes`);
+    log(`${path}: ${pages} pages, ${pdf.length} bytes`);
   }
 
   const next = {
@@ -164,9 +165,9 @@ function openStudio({ root, channel }) {
 
     async print(job) {
       const page = await newPage();
-      const pdf = await printGuide(page, root, job);
+      const printed = await printGuide(page, root, job);
       await page.close();
-      return pdf;
+      return printed;
     },
 
     close: async () => browser?.close(),
@@ -228,9 +229,11 @@ async function printGuide(page, root, { lang, footer, render }) {
   if (facts.pages !== total) {
     fail(`it has ${facts.pages} pages but its parts have ${total}, so the contents would be wrong`);
   }
-  const problems = pdfProblems(facts, bytes.length);
+  // The facts are read from the plain objects Chrome wrote; the size is of the file that ships.
+  const pdf = packPdf(bytes);
+  const problems = pdfProblems(facts, pdf.length);
   if (problems.length > 0) fail(problems.join('; '));
-  return bytes;
+  return { pdf, pages: facts.pages };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

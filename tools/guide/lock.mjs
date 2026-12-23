@@ -99,7 +99,8 @@ export function shotInputs(root, shot) {
  */
 export function pdfInputs(root, html) {
   const images = [...html.matchAll(/images\/([\w-]+\.jpg)/g)].map(([, name]) => `${IMAGES_DIR}/${name}`);
-  const files = hashFiles(root, ['docs/guide/guide.css', 'public/fonts/**', ...images]);
+  // The packer changes the file's bytes, not the page: nothing else in the fingerprint would show it.
+  const files = hashFiles(root, ['docs/guide/guide.css', 'tools/guide/pack-pdf.mjs', 'public/fonts/**', ...images]);
   return sha256(`${sha256(lf(html))}\n${files}`);
 }
 
