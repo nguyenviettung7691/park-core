@@ -27,7 +27,7 @@ The rest of Park-Core is behind four buttons and two links at the bottom of the 
 | {ui:help} | The control keys and the introduction |
 | {ui:settingsTitle} | View, graphics, sound and controls ([chapter 11](11-settings.md)) |
 | {ui:guideVi} | The Vietnamese version of this guide, in a new tab |
-| {ui:guideEn} | This guide, in a new tab |
+| {ui:guideEn} | The guide you are reading, in a new tab |
 
 ## Choose a car
 

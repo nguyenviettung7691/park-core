@@ -20,4 +20,4 @@ Print it and keep it by the screen. Buttons as in the ready-made profile.
 | | Hazard lights | {key:hazard} | {pad:hazard} | {wheel:hazard} |
 | **Other** | Pause | {key:pause} | {pad:pause} | {wheel:pause} |
 
-On a gamepad, the right stick looks around. Always on the keyboard: {key:cameraView} switch views, {key:camera360} 360° camera, {key:trajectory} path estimate, {key:sensors} sensors, {key:acknowledge} confirm a step, {key:sound} sound, {key:fullscreen} full screen.
+On a gamepad, the right stick looks around. Keyboard only: {key:cameraView} view, {key:camera360} 360° camera, {key:trajectory} path estimate, {key:sensors} sensors, {key:acknowledge} confirm a step, {key:sound} sound, {key:fullscreen} full screen.

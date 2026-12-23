@@ -42,7 +42,7 @@ This measurement shows how smoothly your computer runs the current graphics sett
 2. You can leave the boxes about your computer empty. Scroll down and press the wide button just below them, which loads the first test scene.
 3. When it has loaded, a second wide button appears. Press it to lock the pointer and start measuring. For more than a minute, do not touch the mouse, keys or steering wheel. To cancel, press {key:pause}.
 4. Repeat the two steps above until all four scenes are done.
-5. Read the results and suggestions. Park-Core does not change the settings by itself. You choose a suitable level above.
+5. Read the results, which are in Vietnamese. In the line of each scene, the number before the first “FPS” is the average number of pictures per second: the higher, the smoother. If a line contains “Gợi ý” (Suggestion), Park-Core suggests other settings. It does not change them by itself. You choose a suitable level above.
 
 ## {ui:settingsGroupAudio}
 

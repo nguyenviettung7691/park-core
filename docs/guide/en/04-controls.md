@@ -48,7 +48,7 @@ For a gamepad, “steering wheel” means {pad:steer}, and the accelerator and b
 1. Do what the line below the picture says. In this picture, you push the stick fully left.
 2. When the screen shows {ui:profileRelease}, let go. The next step appears by itself.
 3. Do the same for the rest. A gamepad has 4 steps: left, right, accelerator, brake. A steering wheel has 6, because the R and D gear buttons follow.
-4. Press {ui:saveCalibration}. To change other buttons before you save, carry on with {ui:lookStepsProgress}.
+4. Press {ui:saveCalibration}. To change other buttons before you save, carry on with {ui:lookStepsProgress}. Step 4 of “Calibrate it yourself” gives their order. The right stick is not asked for here.
 
 ## Calibrate it yourself
 
@@ -61,7 +61,7 @@ Record each position once, in the order the screen gives:
 1. Press {ui:calibrate}. In the box {ui:calibrationIllustrationType}, choose {ui:gamepadIllustration} or {ui:wheelIllustration}.
 2. Move the part to the position the screen asks for and keep it there. While you hold it, press {ui:captureCalibrationStep}.
 3. Repeat for all the positions. A gamepad has 7: steering left, centre and right, accelerator released and pressed, brake released and pressed. A steering wheel has 9, with the R and D gear buttons last. Hold each of these buttons down while you click.
-4. Assign the other buttons if you like: indicators, lights, mirrors and so on. For anything you do not need, press {ui:skipLookStep}.
+4. Assign the other buttons if you like: press the one you want each time. For anything you do not need, press {ui:skipLookStep}. The screen asks in this order: left indicator, right indicator, look left, look right, look behind, look ahead, pause, mirrors, headlights, wipers, seat belt, hazard lights, engine. Last comes the right stick: push it sideways, then up or down.
 5. Press {ui:saveCalibration}.
 
 > It keeps recording wrongly? Open {ui:rawValues}, move that part and see which axis or button number changes. Correct the boxes below the picture to match, then record again from the beginning.

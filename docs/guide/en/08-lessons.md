@@ -1,6 +1,6 @@
 # The nine lessons
 
-The first part of this chapter is true for every lesson. After it, each lesson has its own page to read before you drive.
+The first part of this chapter applies to every lesson. After it, each lesson has its own page to read before you drive.
 
 ## How a lesson goes
 
@@ -10,13 +10,11 @@ Every lesson follows the same order.
 2. Follow the step card and move the gear stick as in [chapter 4](04-controls.md). When every square box of a step is ticked, the next one opens by itself.
 3. Lessons 2, 4, 5, 8 and 9 have a step you need to confirm. When the card asks, stop completely, look around, then press {key:acknowledge}.
 4. When the whole car is in the bay, **secure the car**: hold {key:brake}, change to P, set the parking brake, then turn off the engine.
-5. Wait about 2 seconds for {ui:successTitle}. The next one opens.
+5. In about 2 seconds, {ui:successTitle} appears and the next lesson is unlocked.
 
 ## When a lesson is complete
 
-{ui:checkItemRegionTarget} is ticked once the middle of the car is in, with the front or rear still outside. If you secure the car there, all is ticked but the lesson does not end. So first press {key:camera360} and compare the car with the purple area in the picture. Doing this is not a fail.
-
-The lesson ends only when all of these are true:
+{ui:checkItemRegionTarget} is ticked once the middle of the car is in, even with one end outside. If you secure the car there, all is ticked but the lesson does not end. Before that, press {key:camera360} and compare the car with the purple area in the picture. You cannot fail by using it. The lesson ends only when all of these are true:
 
 - The whole car, both mirrors included, is inside the bay and not right up against the lines.
 - The car is straight in the bay.
@@ -51,8 +49,8 @@ The lessons get stricter as you go. The screen does not show the level, so check
 | Lesson | Look before you reverse | If you miss a place | Car out of line, at most |
 |---|---|---|---|
 | 1 to 4 | No time limit | The lesson goes on | 8 degrees |
-| 5 to 7 | In the last 15 seconds | The attempt ends | 6 degrees |
-| 8 and 9 | In the last 8 seconds | The attempt ends | 5 degrees |
+| 5 to 7 | Within 15 seconds before | The attempt ends | 6 degrees |
+| 8 and 9 | Within 8 seconds before | The attempt ends | 5 degrees |
 
 ## Lesson 1: Drive straight into the bay
 
@@ -143,7 +141,7 @@ The lessons get stricter as you go. The screen does not show the level, so check
 ### Common mistakes
 
 - **Holding the steering fully right all the way.** The front of the car swings left, up to the wall, and the attempt ends with {fail:out-of-bounds}.
-- **Stopping halfway and reversing on.** That is a new reverse: look in all four places again.
+- **Stopping halfway, then carrying on.** That is a new reverse: look in all four places again.
 
 ## Lesson 6: Reverse into a narrow bay
 
@@ -161,7 +159,7 @@ The lessons get stricter as you go. The screen does not show the level, so check
 ### Common mistakes
 
 - **Looking first, then waiting for the other car to pass.** If you wait more than 15 seconds, those looks no longer count. Look after the car has gone.
-- **Reversing on when the car is out of line.** The bay is only a few tens of centimetres wider than the car. Stop, go forward until straight, look in all four places, then reverse again.
+- **Carrying on when the car is out of line.** The bay is only a few tens of centimetres wider than the car. Stop, go forward until straight, look in all four places, then reverse again.
 - **Only listening to the sensors.** They do not warn you about the sides of the car. Look in the mirrors.
 
 ## Lesson 7: Drive into an angled bay
@@ -174,18 +172,18 @@ The lessons get stricter as you go. The screen does not show the level, so check
 2. Look at the rear-view mirror, the right mirror, then over your right shoulder.
 3. Press {key:camera360} to open the 360° picture. Hold {key:brake}, change to D and release the parking brake. Look ahead, then release {key:brake}.
 4. Keep the steering straight and roll along the aisle, past the first empty bays.
-5. When the purple bay is clear in the top right of the 360° picture, steer fully right.
+5. When you can clearly see the purple bay in the top right corner of the 360° picture, steer fully right.
 6. When the car is in line with the two lines of the bay, straighten the steering. Keep rolling until the whole car is in the bay.
 7. Hold {key:brake} and secure the car.
 
 ### Common mistakes
 
-- **Steering too early.** The car goes in before the bay and over the line. Reverse straight out and drive in again. Remember to look in all four places before you reverse.
-- **Reversing right from the start.** The driving area ends just behind your car, so you fail with {fail:out-of-bounds}.
+- **Steering too early.** The car turns in before it reaches the bay and crosses the line. Reverse straight out and drive in again. Look in all four places before you reverse.
+- **Reversing from the starting position.** The driving area ends just behind your car, so you fail with {fail:out-of-bounds}.
 
 ## Lesson 8: Parallel parking on a two-way street
 
-{stage:8}. You reverse into the gap between two cars, close to the right-hand kerb. Time and weather: {time:night}, {weather:heavy-rain}. Nothing is harder to see in.
+{stage:8}. You reverse into the gap between two cars, close to the right-hand kerb. Time and weather: {time:night}, {weather:heavy-rain}. This is when it is hardest to see.
 
 {shot:lesson-8 | The car starts right beside a parked car.}
 
@@ -195,7 +193,7 @@ The lessons get stricter as you go. The screen does not show the level, so check
 4. When the pedestrian has passed, look in all four places. Release {key:brake} within 8 seconds.
 5. Steer right as in step 5 of lesson 5, including letting go for one second.
 6. When the rear left corner of the car is about to touch the edge of the purple bay, steer fully left. When the car is parallel to the kerb, stop, then straighten the steering.
-7. You usually need “Correct the car when it is not in place” to get a little nearer the kerb. Look in all four places before each reverse. Hazard lights off before the engine.
+7. You usually need “Correct the car when it is not in place” to get a little nearer the kerb. Look in all four places before each reverse. Then secure the car, and turn off the hazard lights before you turn off the engine.
 
 ### Common mistakes
 
@@ -215,10 +213,10 @@ The lessons get stricter as you go. The screen does not show the level, so check
 4. Look in all four places, then release {key:brake} within 8 seconds.
 5. Steer fully right. At about 55 degrees to the kerb, straighten the steering.
 6. Let the car reverse until the rear right corner has just entered the purple bay, then steer fully left. When the car is parallel to the kerb, stop, then straighten the steering.
-7. Compare with the 360° picture and correct the car if needed. Turn off the hazard lights before you turn off the engine.
+7. Compare with the 360° picture and correct the car if needed. Secure the car, and turn off the hazard lights before you turn off the engine.
 
 ### Common mistakes
 
 - **You reverse correctly, but the first step is still not done.** You did not press {key:acknowledge} while the car was standing still.
 - **You park correctly, but the lesson does not end.** Usually the hazard lights are still on, or the car is not a hand span from the kerb.
-- **Steering as in lesson 4.** This bay is about 1.5 m further away, so the car has to turn more.
+- **Steering as in lesson 4.** This bay is about 1.5 m further away, so use a sharper angle.

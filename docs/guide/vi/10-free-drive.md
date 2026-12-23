@@ -77,6 +77,6 @@ Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật c�
 
 {shot:contact | Xe vừa chạm đuôi một xe đang đỗ.}
 
-1. Đọc thông báo để biết xe đã chạm vào gì: người, xe hay vật cản.
+1. Đọc thông báo để biết xe đã chạm vào gì: người, xe đang chạy, hay vật cản như xe đỗ.
 2. Nhấn {ui:resetPreview} để về chỗ xuất phát và lái lại.
 3. Muốn đổi bản đồ hoặc nghỉ, nhấn {ui:closePreview}.

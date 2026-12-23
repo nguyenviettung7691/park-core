@@ -59,7 +59,7 @@ On a gamepad, press {pad:mirror} and use the D-pad instead of the arrow keys. Wh
 You turn each one on separately, and press the same key again to turn it off:
 
 1. Press {key:camera360}. The picture from above appears in the bottom right corner, always with the front of the car pointing up.
-2. Press {key:trajectory}, then change to D or R. The path is up to three metres long and is drawn on the side the car is about to go.
+2. Press {key:trajectory}, then change to D or R. The path is up to three metres long and is drawn in the direction the car is about to go.
 3. Steer slowly and watch the path change direction.
 4. The pale band is the ground the car will sweep over, mirrors included. When an obstacle is in the way, the band gets shorter or disappears: stop and steer another way. When you reverse, you also see two dark lines, the tracks of the rear wheels.
 

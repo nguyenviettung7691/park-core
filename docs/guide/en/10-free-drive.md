@@ -23,7 +23,7 @@ Three switches under {ui:worldElementsLabel} decide what is on the road. For qui
 
 People and cars try to avoid you, but not always in time:
 
-- Pedestrians stop and wait, or step aside, when your car comes. If you stand in their way, they walk round you or turn back.
+- Pedestrians stop and wait, or step aside, when your car comes. If your car blocks their way, they walk round you or turn back.
 - Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back.
 - In rain and fog, all the cars drive more slowly.
 
@@ -35,7 +35,7 @@ Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roads
 
 {shot:map-roadside | A stretch of road with white-lined bays beside the kerb. Good for parallel parking.}
 
-{shot:map-alley | Small alleys between houses, only a little wider than the car. Good for driving slowly by the mirrors.}
+{shot:map-alley | Small alleys between houses, only a little wider than the car. Good for driving slowly and watching the mirrors.}
 
 {shot:map-two-way | A street with shops, a crossing and cars parked at the kerb. Good for parking while cars go by.}
 
@@ -77,6 +77,6 @@ The drive stops as soon as the body of the car touches a person, another car or 
 
 {shot:contact | The car has just hit the back of a parked car. The message says that it touched an obstacle or the ground.}
 
-1. Read the message to see what the car hit: a person, a car or an obstacle.
+1. Read the message. It says what the car hit: a person, a moving car, or an obstacle such as a parked car.
 2. Press {ui:resetPreview} to go back to where you started and drive again.
 3. To change the map or take a break, press {ui:closePreview}.

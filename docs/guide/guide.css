@@ -95,6 +95,8 @@ figure { margin: 5mm 0 6mm; break-inside: avoid; }
 /* A full screen fills the column; a crop keeps the scale at which its text is readable. */
 /* A tall one is held to 108 mm (zoom also shrinks this limit), so that its steps fit below it. */
 figure img { display: block; zoom: 0.75; max-width: 100%; max-height: calc(108mm / 0.75); border-radius: 3mm; }
+/* The drawing of a lesson is a little smaller, so that all its steps fit on its page. */
+figure img[src^="images/lesson-"] { max-height: calc(78mm / 0.75); }
 figcaption { margin-top: 2mm; color: var(--ink-soft); font-size: 9.5pt; line-height: 1.45; }
 /* Pictures that follow each other: two in a row, each with its own caption. */
 .pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 6mm; margin: 5mm 0 6mm; }

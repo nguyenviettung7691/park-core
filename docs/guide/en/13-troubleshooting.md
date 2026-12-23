@@ -18,7 +18,7 @@ Except for the last one, these messages appear in a panel in place of the drivin
 
 ## Keyboard, gamepad and steering wheel
 
-If you lose control while driving, Park-Core pauses by itself. When you have solved the problem, press {ui:resumeLesson} or {ui:resumePreview}. The box for choosing a device and the button {ui:calibrate} are right there in the pause panel.
+If the controls stop working while you drive, Park-Core pauses by itself. When you have solved the problem, press {ui:resumeLesson} or {ui:resumePreview}. The box for choosing a device and the button {ui:calibrate} are right there in the pause panel.
 
 | Message | Cause | What to do |
 |---|---|---|

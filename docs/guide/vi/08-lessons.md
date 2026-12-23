@@ -215,7 +215,7 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake} trong vòng 8 giây.
 5. Đánh hết lái sang phải. Khi xe chéo khoảng 55 độ so với lề, trả lái thẳng.
 6. Để xe lùi tới khi góc sau bên phải vừa vào ô tím, rồi đánh hết lái sang trái. Khi xe song song với lề, dừng rồi trả lái thẳng.
-7. So với hình 360°, chỉnh lại nếu cần. Tắt đèn khẩn cấp trước khi tắt động cơ.
+7. So với hình 360°, chỉnh lại nếu cần. Cố định xe, nhớ tắt đèn khẩn cấp trước khi tắt động cơ.
 
 ### Lỗi hay gặp
 
