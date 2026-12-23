@@ -300,9 +300,9 @@ exactly; the other five environment GLBs are unchanged. Promoted environment GLB
 (supersedes every other garage hash in this document, above and below; those remain records of
 earlier approvals): garage
 `ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` (12,923 triangles,
-1,004,652 bytes, 8 drawn meshes). Highest main pass found with every learner lamp lit: 91 calls
-of 100 in free drive (sedan, day, chase view, x 2, z 17.2, 281 s) and 63 of 140 in lessons 1, 2
-and 6. These are the highest found in a sweep, not a proven maximum.
+1,004,652 bytes, 8 drawn meshes). Highest main pass found with every learner lamp lit: 92 calls
+of 100 in free drive (sedan, day, chase view, in the south aisle at x 15, z 17.2, 161 s) and 63 of
+140 in lessons 1, 2 and 6. These are the highest found in a sweep, not a proven maximum.
 
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with

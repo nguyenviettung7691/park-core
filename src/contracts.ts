@@ -237,7 +237,8 @@ export interface ActorDefinition {
   /**
    * Cars only: a narrow stretch of this actor's own path, as distances [fromM, toM] along it.
    * Before it has reached fromM the actor stops short of the stretch while another car is in it
-   * or will be by the time this actor crosses; once inside it never stops for this rule.
+   * or will be by the time this actor crosses; once inside it never stops for this rule. A car that
+   * would first come up to this one where it waits does not count: it queues behind.
    * Of two cars sharing a pinch, one gives way in full; the other carries `giveWayCurrentOnly`.
    */
   readonly giveWayM?: readonly [fromM: number, toM: number];

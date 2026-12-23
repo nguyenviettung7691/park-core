@@ -750,7 +750,8 @@ function learnerRouteM(path: PathGeometry, travelYaw: number): number | null {
 /**
  * The loaded learner, moved on by up to reachM, meets a stretch box before the giving car's own box.
  * Along `path` from fromM it keeps its place beside the line and turns with it; with no path it goes
- * straight on.
+ * straight on. That straight line ignores walls and the floor's height, which is accepted because a
+ * wait it causes lasts only while the learner moves.
  */
 function learnerMeetsStretch(path: PathGeometry | null, fromM: number, reachM: number,
   travelYaw: number, count: number): boolean {

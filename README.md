@@ -30,9 +30,9 @@ Vietnamese.
   six original environments (*Hầm gửi xe B1*, *Đường 1 chiều*, narrow alley, two-way street, park
   country road and a multi-storey car park with 1:8 ramps), and visible parked lesson vehicles.
   *Hầm gửi xe B1* is a Vietnamese basement car park of about 42 x 53 m, driven one way
-  (clockwise). Two 1:8 ramps climb 3 m to a covered lane at street level; driving out through a
-  gateway ends the drive with *Hết khu vực lái*. Fans, echoes and dripping water sound below, and
-  the street grows louder up the ramps.
+  (clockwise). A 1:8 ramp climbs 3 m to street level and another comes back down, joined at the
+  top by a covered lane; driving out through a gateway ends the drive with *Hết khu vực lái*.
+  Fans, echoes and dripping water sound below, and the street grows louder up the ramps.
   *Đường 1 chiều* is a Vietnamese shopping street about 100 m long, with two lanes one way
   and a drivable one-way loop round a block.
   Free drive offers all six maps chosen from a picker on the main menu and remembered
@@ -94,9 +94,11 @@ Vietnamese.
   - On the one-way street, cars wait behind a stopped learner. The car at the front of the
     queue overtakes, when the other lane is clear, only a learner stopped on the middle of
     the main street (from just behind the free-drive start to about 26 m ahead of it);
-    elsewhere cars wait until the learner moves. A car that has rejoined from the loop does not overtake.
+    elsewhere cars wait until the learner moves. A car that has rejoined from the loop does
+    not overtake.
   - In the basement, cars come in from the street down one ramp and leave up the other. They
-    wait behind a stopped learner for as long as it takes.
+    wait behind a stopped learner for as long as it takes. Where the cross aisle meets the east
+    aisle, and the east aisle the south aisle, cars about to join also give way to the learner.
   - Walkers keep to the sidewalks, wall sides, footpaths and marked crossings of each map.
   - Walkers follow a yield-or-go rule. For a fast or close car they step aside to the
     wall or kerb, or wait at the edge of a crossing. Past a slow or distant car they

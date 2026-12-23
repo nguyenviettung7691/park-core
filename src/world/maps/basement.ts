@@ -200,10 +200,10 @@ export const basementDoors: readonly {
 
 const INNER_CROSSING_X = 8.5, CROSSING_WIDTH_M = 1.2;
 /**
- * Where walkers cross the aisles, to be painted: strips along Z. The south one runs straight out from
- * the lobby door, clear of the front corner of cars that swing out of the east aisle. The other two
- * run between the middle bays and the lesson pillars, where cars still drive straight: nearer the
- * east aisle they turn towards whoever waits to cross.
+ * Where walkers cross the aisles, painted on the floor: strips along Z. The south one runs straight
+ * out from the lobby door, clear of the front corner of cars that swing out of the east aisle. The
+ * other two run between the middle bays and the lesson pillars, where cars still drive straight:
+ * nearer the east aisle they turn towards whoever waits to cross.
  */
 export const basementCrossings: Readonly<Record<'south' | 'cross' | 'north', {
   readonly x: number; readonly widthM: number; readonly z: Range;

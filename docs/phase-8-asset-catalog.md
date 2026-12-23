@@ -286,9 +286,9 @@ drawing and the collisions. Lamp faces are geometry, not lights or an image-base
 All artwork is original. The GLB has 8 drawn meshes and motorbike, pedestrian and wheel-stop
 templates.
 
-The most main-pass calls found with every learner lamp lit is 91 in free drive (gate 100), by day
-with the sedan in chase view at x 2, z 17.2, 281 s, and 63 in lessons 1, 2 and 6 (gate 140). These
-are the highest found in a sweep, not a proven maximum.
+The most main-pass calls found with every learner lamp lit is 92 in free drive (gate 100), by day
+with the sedan in chase view in the south aisle at x 15, z 17.2, 161 s, and 63 in lessons 1, 2 and 6
+(gate 140). These are the highest found in a sweep, not a proven maximum.
 
 ![Basement from above with the ceiling hidden: bays, one-way aisles, the ramp up, the motorbike area and the street beyond](images/phase-8/garage-overview.png)
 

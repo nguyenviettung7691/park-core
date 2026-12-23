@@ -161,9 +161,11 @@ attempts saved against the old walls must still show a label.
   out of the other gateway and ends at about x = -5.5. The learner must not see a car appear or vanish
   from anywhere they can drive: the furthest view in through the way out reaches x = -8.5, and the
   way in is the mirror image. A test covers it.
-- **Slopes:** a car's height and tilt follow the floor. Contact, blocking, sensors, lamps, shadows
-  and sound use its true height, so a car on a ramp and a car on the floor beside it do not affect
-  each other. This is new shared code; actors on flat floors must behave exactly as before.
+- **Slopes:** a car's height and tilt follow the floor. Contact, blocking, sensors, lamps and
+  shadows use its true height, so a car on a ramp and a car on the floor beside it do not touch,
+  block or sense each other. Sound does not: the volume and pan of its engine follow the distance
+  in plan, whatever the height. This is new shared code; actors on flat floors must behave exactly
+  as before.
 - **Blocked cars wait** for as long as the learner stays; they do not pass or turn back. A learner
   who stops on a driving lane therefore holds up the queue until moving on. Cars do not
   roll while waiting on a slope.
