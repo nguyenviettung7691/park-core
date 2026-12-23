@@ -4,7 +4,8 @@ import { dirname, join, matchesGlob } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { report } from '../../tools/guide/check.mjs';
 import {
-  MAX_PDF_BYTES, PDF_FILES, SOURCE_GROUPS, checkFiles, hashFiles, pdfInputs, readLock, shotInputs, writeLock,
+  CAPTURE_SOURCES, MAX_PDF_BYTES, PDF_FILES, SOURCE_GROUPS, checkFiles, hashFiles, pdfInputs, readLock, shotInputs,
+  writeLock,
 } from '../../tools/guide/lock.mjs';
 import { checkText } from '../../tools/guide/rules.mjs';
 
@@ -172,14 +173,44 @@ describe('picture sources', () => {
     expect(older()).toEqual(['docs/guide/images/menu.jpg is older than its sources']);
   });
 
+  /** The project files whose code `path` runs, types left out. */
+  const importsOf = (path) => {
+    const imports = readFileSync(path, 'utf8')
+      .matchAll(/^(?:import (?!type )(?:[^;]*? from )?|export (?:\*|\{[^}]*\}) from )'(\.[^']+)';/gm);
+    return [...imports].map(([, from]) => join(dirname(path), from).replaceAll('\\', '/'))
+      .map((source) => /\.\w+$/.test(source) ? source : `${source}.ts`);
+  };
+  const counted = (source, globs) => globs.some((glob) => matchesGlob(source, glob));
+
   it('counts every module that a screen or the saved settings take a value from', () => {
-    const missing = globSync('src/{ui,storage}/**/*.ts').filter((path) => !path.endsWith('.test.ts')).flatMap((path) => {
-      const imports = readFileSync(path, 'utf8').matchAll(/^import (?!type )[^;]*? from '(\.[^']+)';/gm);
-      return [...imports].map(([, from]) => `${join(dirname(path), from)}.ts`.replaceAll('\\', '/'))
-        .filter((source) => !SOURCE_GROUPS.ui.some((glob) => matchesGlob(source, glob)))
-        .map((source) => `${path} imports ${source}`);
-    });
+    const missing = globSync('src/{ui,storage}/**/*.ts').filter((path) => !path.endsWith('.test.ts'))
+      .flatMap((path) => importsOf(path).filter((source) => !counted(source, SOURCE_GROUPS.ui))
+        .map((source) => `${path} imports ${source}`));
     expect(missing).toEqual([]);
+  });
+
+  it('counts every module that the capture code runs, however far down', () => {
+    // A shot's own entry is in its fingerprint, so another shot's entry does not have to be.
+    const seen = new Set(['tools/guide/shots.mjs']);
+    const missing = [];
+    const follow = (path) => {
+      for (const source of importsOf(path)) {
+        if (seen.has(source)) continue;
+        seen.add(source);
+        if (!counted(source, [...CAPTURE_SOURCES, ...SOURCE_GROUPS.drive])) missing.push(`${path} imports ${source}`);
+        follow(source);
+      }
+    };
+    globSync('tests/guide/*.ts').forEach(follow);
+    expect(seen).toContain('tests/browser/lesson-driver.ts');
+    expect(missing).toEqual([]);
+  });
+
+  it.each(['ui', 'drive', 'fixture'])('marks a %s picture stale when a helper of the capture code changes', (group) => {
+    const root = project({ 'tests/ui-journey.ts': 'a' });
+    const before = shotInputs(root, { ...shots[0], group });
+    put(root, 'tests/ui-journey.ts', 'changed');
+    expect(shotInputs(root, { ...shots[0], group })).not.toBe(before);
   });
 
   it('does not count a storage test', () => {

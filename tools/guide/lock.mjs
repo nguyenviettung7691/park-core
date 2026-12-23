@@ -48,6 +48,12 @@ export const SOURCE_GROUPS = {
   fixture: [...DRIVE_SOURCES, 'tests/browser/fixtures/**'],
 };
 
+/** The capture code and the helpers it runs, which every picture depends on. */
+export const CAPTURE_SOURCES = [
+  'tests/guide/**', 'tests/browser/capture-page.ts', 'tests/browser/lesson-driver.ts', 'tests/ui-journey.ts',
+  'src/test/wheel-stop-pose.ts',
+];
+
 /* Git may check these out with CRLF. Everything else is hashed byte for byte. */
 const TEXT_FILE = /(\.(ts|js|mjs|json|css|html|svg|md|txt|yml|gltf)|\/(LICENSE|CNAME))$/;
 const TEST_FILE = /\.test\.[^/]*$/;
@@ -74,7 +80,7 @@ export function hashFiles(root, globs) {
   }).join(''));
 }
 
-const sourceHash = (root, group) => hashFiles(root, [...SOURCE_GROUPS[group], 'tests/guide/**']);
+const sourceHash = (root, group) => hashFiles(root, [...SOURCE_GROUPS[group], ...CAPTURE_SOURCES]);
 const shotHash = (shot, sources) => sha256(`${JSON.stringify(shot)}\n${sources}`);
 
 /**
