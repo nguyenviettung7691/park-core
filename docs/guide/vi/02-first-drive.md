@@ -28,7 +28,7 @@ Bài 1 và xe {ui:sedan} đã được chọn sẵn, nên bạn có thể bắt 
 
 ## Thắt dây và quan sát
 
-Bạn đang ngồi ở ghế lái. Động cơ đã nổ, cần số ở P và phanh tay đang kéo, nên xe chưa thể chạy. Ô đỗ là khoảng sàn màu tím ở phía trước, giữa hai xe. Chưa rõ phần nào trên màn hình, bạn xem hình ở [chương 5](05-driving-screen.md).
+Bạn đang ngồi ở ghế lái. Động cơ đang chạy, cần số ở P và phanh tay đang kéo, nên xe chưa thể chạy. Ô đỗ là khoảng sàn màu tím ở phía trước, giữa hai xe. Chưa rõ phần nào trên màn hình, bạn xem hình ở [chương 5](05-driving-screen.md).
 
 1. Nhấn {key:seatbelt} để thắt dây an toàn. Đèn dây an toàn màu đỏ tắt đi.
 2. Di chuột sang phải và lên một chút để nhìn {ui:observationMirrorRear}. Giữ yên tới khi tên gương có dấu tích.
@@ -61,4 +61,4 @@ Xe là số tự động. Khi cài số D và nhả phanh, xe tự lăn chậm m
 
 Nếu xe va chạm hoặc leo qua cục chặn, bảng {ui:failTitle} hiện ra cùng lý do. Nhấn {ui:retryLesson} để làm lại.
 
-> Đủ dấu tích mà bài chưa kết thúc? Xe chưa nằm hẳn trong ô. Nhấn {key:ignition} để nổ máy, làm lại mục “Cho xe lăn bánh”, rồi để xe lăn tới khi tự dừng.
+> Đủ dấu tích mà bài chưa kết thúc? Xe chưa nằm hẳn trong ô. Nhấn {key:ignition} để khởi động, làm lại mục “Cho xe lăn bánh”, để xe lăn tới khi tự dừng, rồi làm lại từ bước 3 đến bước 6 ở trên.

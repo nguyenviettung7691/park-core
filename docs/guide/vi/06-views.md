@@ -31,7 +31,7 @@ Gương cho bạn thấy phía sau và hai bên xe mà không phải ngoái lạ
 
 {shot:mirrors | Hai gương thấy được khi nhìn thẳng.}
 
-1. **Gương trong xe.** Nhìn thẳng ra phía sau, qua kính sau.
+1. **Gương chiếu hậu trong.** Nhìn thẳng ra phía sau, qua kính sau.
 2. **Gương trái.** Nhìn dọc hông trái của xe.
 
 Gương thứ ba nằm bên phải, ngoài cửa ghế phụ. Di chuột sang phải để thấy nó.
@@ -43,11 +43,12 @@ Nếu gương cho thấy quá nhiều bầu trời hoặc quá nhiều hông xe,
 1. Dừng xe, rồi về số P hoặc kéo phanh tay.
 2. Nhấn {key:mirror} để chọn gương trái. Gương đang chỉnh có viền vàng.
 3. Giữ một phím mũi tên. Hình trong gương dịch theo hướng đó.
-4. Nhấn {key:mirror} để sang gương phải, rồi gương trong xe. Nhấn thêm lần nữa để kết thúc. Màn hình báo {ui:mirrorAdjustDone}
+4. Nhấn {key:mirror} để sang gương phải. Di chuột sang phải để thấy gương này.
+5. Nhấn {key:mirror} để sang gương chiếu hậu trong. Nhấn thêm lần nữa để kết thúc. Màn hình báo {ui:mirrorAdjustDone}
 
-Mỗi xe nhớ vị trí gương riêng. Trong lúc chỉnh, các phím mũi tên không gạt cần số, nên bạn cần kết thúc rồi mới vào số.
+Trên tay cầm, bạn nhấn {pad:mirror} và dùng D-pad thay cho phím mũi tên. Mỗi xe nhớ vị trí gương riêng. Trong lúc chỉnh, các phím này không gạt cần số, nên bạn cần kết thúc rồi mới vào số.
 
-> Chỉnh hỏng? Nhấn {ui:resetMirrors} trong {ui:settingsTitle}, ở thẻ {ui:viewTab}.
+> Chỉnh hỏng? Nhấn {ui:resetMirrors} trong {ui:settingsTitle}, ở mục {ui:viewTab}.
 
 ## Camera 360° và quỹ đạo
 
@@ -59,7 +60,7 @@ Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt
 
 1. Nhấn {key:camera360}. Hình từ trên xuống hiện ở góc dưới bên phải, đầu xe luôn hướng lên.
 2. Nhấn {key:trajectory}, rồi cài số D hoặc R. Quỹ đạo dài tối đa ba mét, vẽ ra phía xe sắp đi.
-3. Đánh lái từ từ và xem đường vẽ đổi hướng.
-4. Hai đường màu đậm là vệt bánh sau. Hai đường nhạt hơn ở ngoài là bề rộng cả xe, tính cả gương. Hãy giữ đường nhạt không chạm vật nào.
+3. Đánh lái từ từ và xem quỹ đạo đổi hướng.
+4. Dải nhạt là phần mặt đất xe sẽ quét qua, tính cả gương. Khi có vật cản, dải ngắn lại hoặc mất hẳn: hãy dừng và đổi hướng lái. Khi lùi, bạn còn thấy hai đường đậm là vệt bánh sau.
 
-> Quỹ đạo chỉ là ước tính, và không tính tới người đi bộ hay xe đang chạy. Bạn vẫn phải tự quan sát.
+> Quỹ đạo không tính tới người đi bộ hay xe đang chạy. Bạn vẫn phải tự quan sát.

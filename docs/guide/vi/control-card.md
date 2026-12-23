@@ -1,6 +1,6 @@
 # Bảng phím điều khiển
 
-In trang này và để cạnh màn hình. Tên nút của vô lăng theo hồ sơ có sẵn.
+In ra để cạnh màn hình. Tên nút tay cầm, vô lăng theo hồ sơ có sẵn.
 
 | | Việc cần làm | Bàn phím | Tay cầm | Vô lăng |
 |---|---|---|---|---|
@@ -17,13 +17,13 @@ In trang này và để cạnh màn hình. Tên nút của vô lăng theo hồ s
 | | Nhìn thẳng lại | {key:recenter} | {pad:recenter} | {key:recenter} |
 | | Chỉnh gương | {key:mirror} | {pad:mirror} | {wheel:mirror} |
 | **Trong xe** | Dây an toàn | {key:seatbelt} | {pad:seatbelt} | {wheel:seatbelt} |
-| | Nổ, tắt động cơ | {key:ignition} | {pad:ignition} | {wheel:ignition} |
+| | Động cơ | {key:ignition} | {pad:ignition} | {wheel:ignition} |
 | | Đèn pha | {key:headlights} | {pad:headlights} | {wheel:headlights} |
 | | Gạt mưa | {key:wipers} | {pad:wipers} | {wheel:wipers} |
 | | Đèn khẩn cấp | {key:hazard} | {pad:hazard} | {wheel:hazard} |
 | **Khác** | Tạm dừng | {key:pause} | {pad:pause} | {wheel:pause} |
 
-Những phím sau luôn nằm trên bàn phím, dù bạn lái bằng thiết bị nào:
+Tay cầm nhìn quanh bằng cần analog phải. Những phím sau luôn nằm trên bàn phím:
 
 - **Hỗ trợ lái:** {key:cameraView} đổi góc nhìn, {key:camera360} camera 360°, {key:trajectory} quỹ đạo, {key:sensors} cảm biến.
 - **Việc khác:** {key:acknowledge} xác nhận bước, {key:sound} âm thanh, {key:fullscreen} toàn màn hình.

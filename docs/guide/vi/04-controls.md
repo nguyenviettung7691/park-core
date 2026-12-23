@@ -18,7 +18,7 @@ Cần số chạy trong một rãnh. Bạn đẩy nó sang phải để vào rã
 1. Dừng hẳn xe.
 2. Giữ phanh, ít nhất 20%. Với bàn phím, chỉ cần giữ {key:brake}.
 3. Nhấn từng phím mũi tên theo bảng. Trên tay cầm, bạn dùng D-pad theo đúng các hướng đó.
-4. Khi chữ số bạn cần đã sáng, xe đã vào số.
+4. Khi chữ P, R hoặc D bạn cần đã sáng, xe đã vào số.
 
 | | Sang P | Sang R | Sang D |
 |---|---|---|---|
@@ -26,16 +26,16 @@ Cần số chạy trong một rãnh. Bạn đẩy nó sang phải để vào rã
 | Đang ở R | phải, lên, trái | | phải, xuống, xuống, trái |
 | Đang ở D | phải, lên, lên, lên, trái | phải, lên, lên, trái | |
 
-> Chữ số có dấu ba chấm nghĩa là cần số còn ở trong rãnh. Hãy đẩy sang trái để vào số.
+> Trên thẻ trạng thái xe, chữ có dấu ba chấm (ví dụ N…) nghĩa là cần số còn ở trong rãnh. Hãy đẩy sang trái để vào số.
 
 ## Kết nối tay cầm hoặc vô lăng
 
 Park-Core cần biết nút nào làm việc gì, nên bạn thiết lập một lần trước khi lái.
 
 1. Cắm thiết bị vào máy, rồi nhấn một nút bất kỳ trên thiết bị để trình duyệt nhận ra.
-2. Trên màn hình chính, kéo xuống {ui:setupLabel} và đổi {ui:inputSource} thành {ui:gamepad}. Ô này cũng có trong {ui:settingsTitle}, ở thẻ {ui:inputTab}.
+2. Trên màn hình chính, kéo xuống {ui:setupLabel} và đổi {ui:inputSource} thành {ui:gamepad}. Ô này cũng có trong {ui:settingsTitle}, ở mục {ui:inputTab}.
 3. Chọn thiết bị ở ô {ui:device}. Chưa thấy tên? Nhấn {ui:discoverDevices}.
-4. Xem danh sách hồ sơ có sẵn ngay bên dưới. Nếu một hồ sơ có nhãn {ui:profileSuggestedTag}, nhấn vào đó. Nếu không, xem mục “Tự hiệu chuẩn”.
+4. Xem danh sách hồ sơ có sẵn ngay bên dưới. Nếu một hồ sơ có nhãn {ui:profileSuggestedTag}, nhấn vào đó. Không có nhãn này? Cứ thử một hồ sơ cùng loại với thiết bị của bạn. Nếu kiểm tra không khớp, xem mục “Tự hiệu chuẩn”.
 
 ## Dùng hồ sơ có sẵn
 
@@ -64,18 +64,18 @@ Mỗi vị trí ghi một lần, theo thứ tự màn hình đưa ra:
 4. Gán các nút còn lại nếu muốn: xi-nhan, đèn, gương và các việc khác. Việc nào không cần, nhấn {ui:skipLookStep}.
 5. Nhấn {ui:saveCalibration}.
 
-> Ghi mãi không đúng? Mở {ui:rawValues}, thử cử động từng bộ phận và xem trục số mấy thay đổi. Sau đó nhập số ấy vào ô {ui:steeringAxis} hoặc ô của bàn đạp.
+> Ghi mãi không đúng? Mở {ui:rawValues}, cử động bộ phận đó và xem trục hoặc nút số mấy thay đổi. Sửa các ô dưới hình cho khớp, rồi ghi lại từ đầu.
 
 ## Lái bằng tay cầm
 
-{pad:throttle} là ga, {pad:brake} là phanh và {pad:steer} là vô lăng. Các nút còn lại như trong hình.
+{pad:throttle} là ga, {pad:brake} là phanh và {pad:steer} là vô lăng. Tên nút trong mục này theo hồ sơ có sẵn. Nếu bạn tự hiệu chuẩn, hãy dùng nút bạn đã gán. Việc nào chưa gán, hoặc D-pad không gạt được số, bạn dùng bàn phím và chuột.
 
 {shot:gamepad-guide | Vị trí các nút trên tay cầm.}
 
 Vài nút làm được nhiều việc hơn tên ghi trong hình:
 
 1. Giữ {pad:lookLeft} để nhìn gương trái. Giữ lâu hơn, bạn ngoái qua vai trái. Nhả ra để nhìn thẳng lại.
-2. Giữ {pad:lookRight} để lần lượt nhìn gương trong xe, gương phải rồi ngoái qua vai phải.
+2. Giữ {pad:lookRight} để lần lượt nhìn gương chiếu hậu trong, gương phải rồi ngoái qua vai phải.
 3. Giữ {pad:lookBack} để nhìn ra phía sau xe.
 4. {pad:headlights} là nút ẩn dưới cần analog trái: nhấn cần xuống. Nhấn nhanh để bật đèn pha, giữ khoảng nửa giây để bật gạt mưa.
 5. {pad:recenter} nằm dưới cần analog phải. Giữ nút này rồi nhấn D-pad: trái là dây an toàn, lên là đèn khẩn cấp, phải là động cơ.
@@ -87,7 +87,7 @@ Vài nút làm được nhiều việc hơn tên ghi trong hình:
 Bạn đánh lái, đạp ga và đạp phanh như trên xe thật. Tên nút số dưới đây theo hồ sơ có sẵn. Nếu bạn tự hiệu chuẩn, hãy dùng nút bạn đã gán.
 
 1. Dừng hẳn và giữ {wheel:brake}.
-2. Nhấn {wheel:gearShift} để lùi hoặc tiến. Cần số tự chạy theo rãnh, bạn giữ phanh tới khi chữ số sáng lên.
+2. Nhấn {wheel:gearShift} để lùi hoặc tiến. Cần số tự chạy theo rãnh, bạn giữ phanh tới khi chữ R hoặc D sáng lên.
 3. Muốn về P, nhấn các phím mũi tên trên bàn phím theo bảng ở mục “Gạt cần số”. Vô lăng không có nút cho số P.
 4. Dùng chuột để nhìn quanh. Phanh tay, xi-nhan, đèn và các việc khác dùng bàn phím, theo [bảng phím](control-card.md).
 
