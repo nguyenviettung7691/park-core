@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GUIDE_FILES, guideUrl } from '../guide-files';
 import { vi } from '../messages';
@@ -25,6 +26,13 @@ describe('guideLink', () => {
     expect(spoken.getAttribute('lang')).toBe('vi');
     expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(link.getAttribute('lang')).toBe(lang === 'en' ? 'en' : null);
+  });
+
+  it('gets the border of the buttons beside it in Help when pointed at', () => {
+    const css = readFileSync('src/style.css', 'utf8');
+    const border = (selector: RegExp) => new RegExp(`${selector.source}[^{}]*\\{\\s*border-color: ([^;]+);`).exec(css)?.[1];
+    expect(border(/\bbutton:hover,/)).toBe('var(--color-accent)');
+    expect(border(/\.popup-actions a\.guide-link:hover/)).toBe('var(--color-accent)');
   });
 
   it('uses the agreed texts', () => {

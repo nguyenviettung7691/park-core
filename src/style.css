@@ -2449,6 +2449,10 @@ a.guide-link {
   border-radius: var(--radius);
 }
 
+.popup-actions a.guide-link:hover {
+  border-color: var(--color-accent);
+}
+
 .guide-link-arrow {
   width: 1rem;
   height: 1rem;
