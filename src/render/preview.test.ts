@@ -4,6 +4,7 @@ import * as CANNON from 'cannon-es';
 import {
   Box3, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3,
   Vector4,
+  Matrix4,
 } from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
@@ -2673,23 +2674,30 @@ describe('rain on the cars in the preview', () => {
     f.canvas.focus();
     void p.requestPointerLock();
     p.resume();
-    const beads = (name: string) => exterior.getObjectByName(name) as InstancedMesh | undefined;
+    const beads = () => exterior.getObjectByName('rain-beads') as InstancedMesh | undefined;
+    /** Beads that show: a wiped windshield slot has no size. */
+    const drawn = () => {
+      const mesh = beads()!, matrix = new Matrix4();
+      return Array.from({ length: mesh.count }, (_, i) => {
+        mesh.getMatrixAt(i, matrix);
+        return matrix.determinant() !== 0;
+      }).filter(Boolean).length;
+    };
     const armRad = () => 2 * Math.asin(Math.min(1, Math.abs(arm.quaternion.z)));
     let time = 0;
     const seconds = (s: number) => { for (let i = 0; i < Math.round(s * 50); i++) f.frame(time += 20); };
-    return { p, exterior, beads, armRad, seconds };
+    return { p, exterior, beads, drawn, armRad, seconds };
   }
 
   it('puts growing drops on the car instead of a screen overlay', () => {
     const f = fixture();
-    const { p, beads, seconds } = drive(f);
+    const { p, drawn, seconds } = drive(f);
     expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
     seconds(1);
-    const early = beads('rain-windshield')!.count, earlyBody = beads('rain-body')!.count;
+    const early = drawn();
     seconds(2);
     expect(early).toBeGreaterThan(5);
-    expect(beads('rain-windshield')!.count).toBeGreaterThan(early);
-    expect(beads('rain-body')!.count).toBeGreaterThan(earlyBody);
+    expect(drawn()).toBeGreaterThan(early);
     p.dispose();
   });
 
@@ -2711,21 +2719,22 @@ describe('rain on the cars in the preview', () => {
     p.enqueue({ type: 'toggle-wipers' });
     seconds(0.5);
     expect(armRad()).toBeGreaterThan(0.5);
-    expect(beads('rain-windshield')).toBeUndefined();
+    expect(beads()).toBeUndefined();
     p.dispose();
   });
 
   it('holds the rain while paused', () => {
     const f = fixture();
-    const { p, beads, seconds } = drive(f);
+    const { p, drawn, seconds } = drive(f);
     seconds(2);
-    const before = beads('rain-windshield')!.count;
+    const before = drawn();
     p.pause();
     f.setTime(60_000);
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
     f.frame(60_020);
-    expect(beads('rain-windshield')!.count - before).toBeLessThanOrEqual(2);
+    // One 20 ms frame of rain at most: a drop or two on the glass and three on the body.
+    expect(drawn() - before).toBeLessThanOrEqual(5);
     p.dispose();
   });
 
@@ -2736,7 +2745,7 @@ describe('rain on the cars in the preview', () => {
       if (!meshes) scene.traverse((node) => { if (node instanceof InstancedMesh && node.name.startsWith('rain-')) meshes++; });
     });
     const { p } = drive(f);
-    expect(meshes).toBeGreaterThanOrEqual(2);
+    expect(meshes).toBeGreaterThanOrEqual(1);
     p.dispose();
   });
 
@@ -2745,8 +2754,7 @@ describe('rain on the cars in the preview', () => {
     const { p, beads, seconds } = drive(f);
     seconds(0.5);
     p.dispose();
-    expect(beads('rain-windshield')).toBeUndefined();
-    expect(beads('rain-body')).toBeUndefined();
+    expect(beads()).toBeUndefined();
   });
 });
 

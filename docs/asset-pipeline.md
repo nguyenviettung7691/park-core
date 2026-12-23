@@ -287,11 +287,11 @@ the approved hash exactly; the other five environment GLBs are unchanged. Promot
 environment GLB SHA-256 (supersedes every other roadside hash in this document, above and
 below; those remain records of earlier approvals): roadside
 `e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` (27,016 triangles,
-2,166,232 bytes, 9 drawn meshes). Highest free-drive main pass found: 91 calls with the
-learner's own lamps mostly dark, 99 with every learner lamp lit (reverse, brake, handbrake,
-headlights, wipers, hazards, seatbelt warning) and 100, the limit, with a mirror picked for
-adjustment too, at (-1.15, -47, 0), chase view, night storm, 86-94 s. Nothing more may be drawn
-there; `phase-8-assets.spec.ts` gates that state.
+2,166,232 bytes, 9 drawn meshes). Highest free-drive main pass found: 96 calls of 100
+with every learner lamp lit (reverse, brake, handbrake, headlights, wipers, hazards, seatbelt
+warning) and a mirror picked for adjustment, 95 without the mirror and 87 with only the
+headlights on, at (-1.15, -47, 0), chase view, night storm, 86-94 s. This is the highest found
+in a sweep, not a proven maximum; `phase-8-assets.spec.ts` gates that state.
 
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with

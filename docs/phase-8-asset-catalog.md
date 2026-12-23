@@ -127,11 +127,11 @@ blade covers is the glass it clears: about 75% (sedan) and 73% (CUV).
 arms, wheels, glass and trim join its body mesh, so it is one draw call. An NPC
 car's fixed shell joins its body mesh too; its four wheels are one instanced
 mesh, its two arms another, and its lamps stay separate. Raindrops are runtime
-geometry, not part of the GLBs.
+geometry, not part of the GLBs, and one instanced mesh on every wet car.
 Stored triangles: 6,896 (sedan) and 7,486 (CUV), within the 10,000 gate.
 Highest main-pass calls measured by the `rain` review view in a storm at High:
-59 (sedan) and 57 (CUV) of 100 in free drive, on the two-way street 84 s in, and
-60, 61 and 65 of 140 in lessons 4, 8 and 9.
+57 (sedan) and 55 (CUV) of 100 in free drive, on the two-way street 84 s in, and
+59, 60 and 64 of 140 in lessons 4, 8 and 9.
 
 The arms were **approved by the developer** by hash and appearance (2026-12-22)
 and are promoted: default generation authors them and the public GLBs carry
@@ -328,11 +328,11 @@ cars and motorbikes are props that the obstacle switch can remove. One layout
 (`src/world/maps/oneWay.ts`) drives both the drawing and the collisions. All artwork is
 original. The GLB has 9 drawn meshes, a motorbike template and the pedestrian template.
 
-Free drive draws at most 91 main-pass calls (gate 100) in a night storm with the learner's
-own lamps mostly dark, 99 with every learner lamp lit (reverse, brake, handbrake,
-headlights, wipers, hazards and seatbelt warning) and 100 with a mirror picked for adjustment
-too, found at (-1.15, -47, 0) in chase view, 86-94 s.
-These are the highest found in a sweep, not a proof of the worst case.
+The most main-pass calls found in free drive (gate 100) is 96, in a night storm with every
+learner lamp lit (reverse, brake, handbrake, headlights, wipers, hazards and seatbelt warning)
+and a mirror picked for adjustment. It is 95 without the mirror and 87 with only the headlights
+on, all at (-1.15, -47, 0) in chase view, 86-94 s. This is the highest found in a sweep, not a
+proven maximum.
 
 ![One-way shopping street from above its south half, with parked cars, the zebra and the school behind the block](images/phase-8/roadside-overview.png)
 

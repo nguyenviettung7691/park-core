@@ -9,6 +9,7 @@ import { sampleBeads } from './bead-layout';
 import { createNpcCar } from './npc-car';
 import { createParkedVehicle } from './parked-vehicle';
 import { beadLimits, createRainScene, type RainSceneOptions } from './rain-scene';
+import { MAX_DROPS } from './windshield-drops';
 
 const models = {} as Record<VehicleId, Object3D>;
 beforeAll(async () => {
@@ -76,20 +77,19 @@ describe('rain on every car', () => {
     expect(count(vehicle)).toBe(450);
   });
 
-  it('uses at most two bead draw calls per car, one when parked', () => {
+  it('draws the beads of every car in one call', () => {
     const { vehicle, npcCars, parked } = setup('roadside', 'storm');
-    expect(beads(vehicle)).toHaveLength(2);
-    expect(beads(npcCars[0]!.root)).toHaveLength(2);
-    expect(beads(parked)).toHaveLength(1);
+    for (const root of [vehicle, parked, ...npcCars.map((car) => car.root)]) expect(beads(root)).toHaveLength(1);
   });
 
   it('wets the paint and glass of an NPC car of the other model, whatever its meshes', () => {
     const { npcCars } = setup('roadside', 'storm');
-    const body = beads(npcCars[1]!.root).find(({ name }) => name === 'rain-body')!;
-    const spots = sampleBeads(models.cuv, windshields.cuv, 300, 118).slice(0, body.count);
+    const [mesh] = beads(npcCars[1]!.root);
+    const spots = sampleBeads(models.cuv, windshields.cuv, 300, 118).slice(0, beadLimits('performance').other);
+    expect(mesh!.count).toBe(MAX_DROPS + spots.length);
     const matrix = new Matrix4(), at = new Vector3();
     spots.forEach(({ position }, i) => {
-      body.getMatrixAt(i, matrix);
+      mesh!.getMatrixAt(MAX_DROPS + i, matrix);
       expect(at.setFromMatrixPosition(matrix).distanceTo(new Vector3(...position))).toBeLessThan(0.01);
     });
   });
