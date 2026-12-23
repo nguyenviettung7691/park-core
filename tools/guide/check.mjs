@@ -3,13 +3,16 @@
  * With `--warn` it lists the same problems as GitHub warnings and never fails.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { loadAppFacts } from './app-facts.mjs';
 import { fontCoverage } from './glyphs.mjs';
-import { IMAGES_DIR, PDF_FILES, checkFiles, readLock } from './lock.mjs';
-import { GuideError, renderGuide } from './render.mjs';
+import { isMain } from './is-main.mjs';
+import { IMAGES_DIR, PDF_FILES, checkFiles, missingInputs, readLock, requireObject } from './lock.mjs';
+import { GuideError, printSettings, renderGuide } from './render.mjs';
 import { checkText } from './rules.mjs';
+import { prMode, untrackedInputs, untrackedNote } from './scope.mjs';
 import { SHOTS } from './shots.mjs';
 
 const FIX = 'Run `npm run guide:build` and commit the result.';
@@ -65,7 +68,11 @@ export function readGuide(root) {
   const lockProblems = [];
   return {
     chapters,
-    labelsEn: readList('docs/guide/labels-en.json', '{}'),
+    labelsEn: readJson('docs/guide/labels-en.json', () => {
+      const labels = JSON.parse(readText(join(root, 'docs/guide/labels-en.json'), '{}'));
+      requireObject(labels);
+      return labels;
+    }, {}),
     changelog: readList('docs/guide/changelog.json', '[]'),
     lock: readJson('docs/guide/guide.lock.json', () => readLock(root), { version: 1, shots: {}, pdfs: {} }, lockProblems),
     images: filesIn(join(root, IMAGES_DIR)),
@@ -89,11 +96,12 @@ export function renderBoth({ facts, chapters, labelsEn, changelog }) {
  * The problems with the built files, and those in the guide's text.
  * @param {string} root
  * @param {import('./app-facts.mjs').AppFacts} facts
+ * @param {{ shots?: import('./shots.mjs').Shot[] }} [options]
  */
-export function check(root, facts) {
+export function check(root, facts, { shots = SHOTS } = {}) {
   const guide = readGuide(root);
   const problems = [
-    ...guide.unreadable, ...guide.lockProblems, ...checkText({ facts, ...guide, shots: SHOTS }),
+    ...guide.unreadable, ...guide.lockProblems, ...checkText({ facts, ...guide, shots }),
   ];
   let html;
   try {
@@ -103,28 +111,49 @@ export function check(root, facts) {
     // The text rules list most mistakes already.
     if (!problems.includes(error.message)) problems.push(error.message);
   }
-  const files = checkFiles({ root, lock: guide.lock, shots: SHOTS, html });
-  return { files: files.problems, text: problems, stale: files.stale, pictures: SHOTS.length };
+  // The footer is made from the changelog, which has been checked once the pages render.
+  const print = html && {
+    vi: printSettings({ lang: 'vi', changelog: guide.changelog }),
+    en: printSettings({ lang: 'en', changelog: guide.changelog }),
+  };
+  const files = checkFiles({ root, lock: guide.lock, shots, html, print });
+  // A file that only this PC has is the likely reason a fingerprint differs.
+  const untracked = files.stale ? untrackedInputs(root) : [];
+  return {
+    files: [...missingInputs(root), ...files.problems, ...(untracked.length > 0 ? [untrackedNote(untracked)] : [])],
+    text: problems,
+    stale: files.stale,
+    pictures: shots.length,
+  };
 }
 
 /**
  * The whole command. A crash is reported too: with `--warn` it must not fail the job either, or it
  * could block a deployment.
+ * With `base`, the commit a pull request is merged into, its changes decide whether it can fail, and
+ * the first line says which way.
  * @param {string} root
- * @param {{ warn: boolean, loadFacts?: typeof loadAppFacts }} options
+ * @param {{ warn?: boolean, base?: string, loadFacts?: typeof loadAppFacts }} options
  */
-export async function run(root, { warn, loadFacts = loadAppFacts }) {
+export async function run(root, { warn = false, base, loadFacts = loadAppFacts }) {
+  const mode = base === undefined || warn ? undefined : prMode(root, base);
+  const warnOnly = mode ? mode.warn : warn;
+  const said = mode ? [`guide:check: ${mode.why}`] : [];
   try {
-    return report({ ...check(root, await loadFacts(root)), warn });
+    const { lines, code } = report({ ...check(root, await loadFacts(root)), warn: warnOnly });
+    return { lines: [...said, ...lines], code };
   } catch (error) {
     const message = `guide:check could not finish: ${error}`;
-    return warn ? { lines: [annotation(message)], code: 0 } : { lines: [message], code: 1 };
+    return warnOnly
+      ? { lines: [...said, annotation(message)], code: 0 }
+      : { lines: [...said, message], code: 1 };
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const root = fileURLToPath(new URL('../..', import.meta.url));
-  const { lines, code } = await run(root, { warn: process.argv.includes('--warn') });
+  const { values } = parseArgs({ options: { warn: { type: 'boolean' }, base: { type: 'string' } } });
+  const { lines, code } = await run(root, values);
   console.log(lines.join('\n'));
   process.exitCode = code;
 }

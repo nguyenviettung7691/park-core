@@ -123,6 +123,13 @@ describe('fingerprints', () => {
     expect(shotInputs(root, shots[0])).not.toBe(before);
   });
 
+  it('covers the capture run\'s own settings', () => {
+    const root = project({ 'playwright.guide.config.ts': 'a' });
+    const before = shotInputs(root, shots[0]);
+    put(root, 'playwright.guide.config.ts', 'b');
+    expect(shotInputs(root, shots[0])).not.toBe(before);
+  });
+
   it('covers the page, its style, the fonts and only the pictures it shows', () => {
     const root = project({
       'docs/guide/guide.css': 'css', 'public/fonts/a.woff2': 'font',

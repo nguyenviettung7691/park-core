@@ -182,6 +182,14 @@ describe('loadAppFacts', () => {
     expect(app.pad.seatbelt).toEqual(['R3', 'D-pad Trái']);
   });
 
+  it('reads the values themselves: a lesson, a map, a key and a fail reason', () => {
+    expect(app.stage[5]).toBe('Giai đoạn 5 — Ngõ: đỗ song song trong ngõ hẹp');
+    expect(app.map.carpark).toBe('Bãi đỗ xe nhiều tầng');
+    expect(app.key.indicatorLeft).toEqual(['Q']);
+    expect(app.key.wipers).toEqual(['K']);
+    expect(app.fail['wheel-stop-mounted']).toBe('Bánh xe vượt qua cục chặn');
+  });
+
   it('fills control placeholders inside labels with the keyboard keys', () => {
     expect(app.ui.tutorialReadyCaption).toBe('Nhấn Escape khi đang lái để tạm dừng');
   });

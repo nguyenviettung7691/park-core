@@ -8,17 +8,21 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { loadAppFacts } from './app-facts.mjs';
 import { readGuide, renderBoth } from './check.mjs';
-import { IMAGES_DIR, MAX_PDF_BYTES, PDF_FILES, hashFiles, pdfInputs, shotInputs, writeLock } from './lock.mjs';
+import { isMain } from './is-main.mjs';
+import {
+  IMAGES_DIR, MAX_PDF_BYTES, PDF_FILES, hashFiles, missingInputs, pdfInputs, shotInputs, writeLock,
+} from './lock.mjs';
 import { packPdf } from './pack-pdf.mjs';
 import { decode, encode, sameLook } from './pictures.mjs';
-import { GuideError, footerTemplate, pdfFacts, renderGuide } from './render.mjs';
+import { GuideError, PAGE_SETTINGS, pdfFacts, printSettings, renderGuide } from './render.mjs';
 import { checkText, checkTokens } from './rules.mjs';
+import { untrackedInputs, untrackedNote } from './scope.mjs';
 import { SHOTS } from './shots.mjs';
 
 /** @typedef {import('./shots.mjs').Shot} Shot */
@@ -26,8 +30,8 @@ import { SHOTS } from './shots.mjs';
  * @typedef {object} Studio The work that needs a browser.
  * @property {(shots: Shot[]) => Promise<[id: string, jpeg: Buffer][]>} takePictures
  * @property {(a: Buffer, b: Buffer) => Promise<boolean>} sameLook
- * @property {(job: { lang: 'vi' | 'en', footer: string, render: (pageStarts?: number[]) => string })
- *   => Promise<{ pdf: Buffer, pages: number }>} print
+ * @property {(job: { lang: 'vi' | 'en', settings: ReturnType<typeof printSettings>,
+ *   render: (pageStarts?: number[]) => string }) => Promise<{ pdf: Buffer, pages: number }>} print
  */
 
 const GUIDE_FONT = /^(Inter|PlusJakartaSans|JetBrainsMono)(-|$)/;
@@ -61,7 +65,11 @@ export async function build({ root, facts, shots = SHOTS, studio, all = false, l
   const mistakes = [...guide.unreadable, ...checkTokens({ facts, ...guide, shots })];
   if (mistakes.length > 0) throw new GuideError(mistakes.join('\n'));
   const html = renderBoth({ facts, ...guide });
-  for (const problem of [...guide.lockProblems, ...checkText({ facts, ...guide, shots })]) log(`warning: ${problem}`);
+  const untracked = untrackedInputs(root);
+  for (const problem of [
+    ...guide.lockProblems, ...missingInputs(root), ...(untracked.length > 0 ? [untrackedNote(untracked)] : []),
+    ...checkText({ facts, ...guide, shots }),
+  ]) log(`warning: ${problem}`);
 
   const { lock } = guide;
   const hash = (path) => hashFiles(root, [path]);
@@ -87,12 +95,15 @@ export async function build({ root, facts, shots = SHOTS, studio, all = false, l
 
   // Both are printed before either is written, so the two languages stay a pair.
   const printed = [];
+  const settings = Object.fromEntries(Object.keys(PDF_FILES)
+    .map((lang) => [lang, printSettings({ lang, changelog: guide.changelog })]));
+  const inputsOf = (lang) => pdfInputs(root, html[lang], settings[lang]);
   for (const [lang, path] of Object.entries(PDF_FILES)) {
-    if (upToDate(path, lock.pdfs[lang], 'file', pdfInputs(root, html[lang]))) continue;
+    if (upToDate(path, lock.pdfs[lang], 'file', inputsOf(lang))) continue;
     const { labelsEn, changelog } = guide;
     const render = (pageStarts) =>
       renderGuide({ lang, chapters: guide.chapters[lang], facts, labelsEn, changelog, pageStarts });
-    printed.push([path, await studio.print({ lang, render, footer: footerTemplate({ lang, changelog }) })]);
+    printed.push([path, await studio.print({ lang, render, settings: settings[lang] })]);
   }
   for (const [path, { pdf, pages }] of printed) {
     writeFileSync(join(root, path), pdf);
@@ -103,7 +114,7 @@ export async function build({ root, facts, shots = SHOTS, studio, all = false, l
     version: 1,
     shots: Object.fromEntries(pictures.map(({ shot, path, inputs }) => [shot.id, { inputs, image: hash(path) }])),
     pdfs: Object.fromEntries(Object.entries(PDF_FILES)
-      .map(([lang, path]) => [lang, { inputs: pdfInputs(root, html[lang]), file: hash(path) }])),
+      .map(([lang, path]) => [lang, { inputs: inputsOf(lang), file: hash(path) }])),
   };
   const changed = !isDeepStrictEqual(next, lock);
   if (changed) writeLock(root, next);
@@ -181,7 +192,7 @@ const PAGE = 'docs/guide/index.html';
  * to count its pages. Those prints have no footer, so they also show which part has a character
  * that none of the guide's fonts can draw.
  */
-async function printGuide(page, root, { lang, footer, render }) {
+async function printGuide(page, root, { lang, settings, render }) {
   const fail = (problem) => { throw new GuideError(`${PDF_FILES[lang]}: ${problem}`); };
   let html;
   const missing = [];
@@ -199,10 +210,6 @@ async function printGuide(page, root, { lang, footer, render }) {
     await page.evaluate(() => document.fonts.ready);
     if (missing.length > 0) fail(`missing files: ${missing.join(', ')}`);
   };
-  const print = async (options) => {
-    const bytes = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true, ...options });
-    return { bytes, facts: pdfFacts(bytes) };
-  };
 
   await open();
   const parts = await page.locator('main > section').evaluateAll((sections) =>
@@ -211,7 +218,7 @@ async function printGuide(page, root, { lang, footer, render }) {
   for (const [index, part] of parts.entries()) {
     await page.locator('main > section').evaluateAll((sections, shown) =>
       sections.forEach((section, place) => { section.style.display = place === shown ? '' : 'none'; }), index);
-    const { facts } = await print();
+    const facts = pdfFacts(await page.pdf(PAGE_SETTINGS));
     const others = facts.fonts.filter((font) => !GUIDE_FONT.test(font));
     if (others.length > 0) {
       fail(`"${part}" has a character that the guide's fonts lack: it was drawn with ${others.join(', ')}`);
@@ -222,21 +229,33 @@ async function printGuide(page, root, { lang, footer, render }) {
   // The cover and the contents come before the first chapter.
   const starts = counts.map((_, index) => 1 + counts.slice(0, index).reduce((sum, count) => sum + count, 0));
   await open(starts.slice(2));
-  const { bytes, facts } = await print({
-    outline: true, tagged: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer,
-  });
+  const bytes = await page.pdf(settings);
   const total = counts.reduce((sum, count) => sum + count, 0);
-  if (facts.pages !== total) {
-    fail(`it has ${facts.pages} pages but its parts have ${total}, so the contents would be wrong`);
+  const { pages } = pdfFacts(bytes);
+  if (pages !== total) fail(`it has ${pages} pages but its parts have ${total}, so the contents would be wrong`);
+  try {
+    return finishPdf(bytes);
+  } catch (error) {
+    if (!(error instanceof GuideError)) throw error;
+    return fail(error.message);
   }
-  // The facts are read from the plain objects Chrome wrote; the size is of the file that ships.
+}
+
+/**
+ * Packs a PDF as Chromium printed it, and refuses one that is unfit to ship. The facts are read from
+ * the plain objects Chromium wrote; the size is that of the file that ships.
+ * @param {Buffer} bytes
+ * @returns {{ pdf: Buffer, pages: number }}
+ */
+export function finishPdf(bytes) {
+  const facts = pdfFacts(bytes);
   const pdf = packPdf(bytes);
   const problems = pdfProblems(facts, pdf.length);
-  if (problems.length > 0) fail(problems.join('; '));
+  if (problems.length > 0) throw new GuideError(problems.join('; '));
   return { pdf, pages: facts.pages };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const root = fileURLToPath(new URL('../..', import.meta.url));
   const { values } = parseArgs({ options: { all: { type: 'boolean' }, channel: { type: 'string' } } });
   const studio = openStudio({ root, channel: values.channel });

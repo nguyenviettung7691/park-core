@@ -285,6 +285,20 @@ ${closing(lang, changelog)}
 `;
 }
 
+/** How every page is printed, the parts that are only counted too. */
+export const PAGE_SETTINGS = Object.freeze({ format: 'A4', printBackground: true, preferCSSPageSize: true });
+
+/**
+ * How a finished PDF is printed. A PDF's fingerprint covers all of it.
+ * @param {{ lang: Lang, changelog: Edition[] }} guide
+ */
+export function printSettings({ lang, changelog }) {
+  return {
+    ...PAGE_SETTINGS, outline: true, tagged: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+    footerTemplate: footerTemplate({ lang, changelog }),
+  };
+}
+
 /**
  * The footer Chromium prints on every page. It cannot use the guide's fonts. Its colour is the
  * cover's own, which hides it there.

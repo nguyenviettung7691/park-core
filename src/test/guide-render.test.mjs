@@ -421,10 +421,13 @@ describe('run', () => {
   it.each(['docs/guide/labels-en.json', LOCK])('never fails with --warn, even when %s holds null', async (path) => {
     const { root, put } = project();
     put(path, 'null');
+    const listed = `${path} is not valid JSON: it does not hold a JSON object`;
     const warned = await run(root, { warn: true, loadFacts });
-    expect(warned).toEqual({ lines: [expect.stringMatching(/^::warning::guide:check could not finish: TypeError: /)], code: 0 });
+    expect(warned.lines).toContain(`::warning::${listed}`);
+    expect(warned.code).toBe(0);
     const failed = await run(root, { warn: false, loadFacts });
-    expect(failed).toEqual({ lines: [expect.stringMatching(/^guide:check could not finish: TypeError: /)], code: 1 });
+    expect(failed.lines).toContain(listed);
+    expect(failed.code).toBe(1);
   });
 
   it('keeps an error of several lines in one warning', async () => {

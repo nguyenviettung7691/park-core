@@ -106,7 +106,8 @@ export function packPdf(bytes) {
   // A reader needs a stream's length to find its end, perhaps before it can open an object stream.
   const lengths = new Set(objects.filter(({ stream }) => stream)
     .flatMap(({ body }) => [...body.matchAll(/\/Length\s+(\d+)\s+0\s+R\b/g)].map(([, number]) => Number(number))));
-  const isPacked = ({ number, stream }) => !stream && !lengths.has(number);
+  // Nor may an object stream hold an object that is only a reference (PDF 1.7, 7.5.7).
+  const isPacked = ({ number, stream, body }) => !stream && !lengths.has(number) && !/^\d+\s+\d+\s+R$/.test(body);
 
   const size = xref.entries.length;
   // [type, offset or object stream, generation or index]. A free entry keeps what the table had.

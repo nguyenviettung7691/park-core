@@ -1,5 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { finishPdf } from '../../tools/guide/build.mjs';
+import { MAX_PDF_BYTES } from '../../tools/guide/lock.mjs';
 import { packPdf } from '../../tools/guide/pack-pdf.mjs';
 
 /** Bytes that would mislead a reader that looks for the words instead of using the offsets. */
@@ -102,6 +104,13 @@ describe('packPdf', () => {
     }
   });
 
+  it('leaves an object that is only a reference plain, as the standard asks', () => {
+    const objects = { ...OBJECTS, 8: '2 0 R' };
+    const bytes = packPdf(chromePdf({ objects }));
+    expect(bytes.toString('latin1')).toContain('\n8 0 obj\n2 0 R\nendobj\n');
+    expect(readPacked(bytes).entries[8][0]).toBe(1);
+  });
+
   it('writes a cross-reference stream with the three kinds of entry', () => {
     const { text, xref, entries, size } = readPacked(packPdf(chromePdf()));
     expect(entries[0]).toEqual([0, 0, 65535]);
@@ -163,5 +172,34 @@ describe('packPdf', () => {
     ['an object without its end', () => broken((text) => text.replace('42\nendobj', '42\nendobi')), /endobj/],
   ])('refuses %s', (_, input, message) => {
     expect(() => packPdf(input())).toThrow(message);
+  });
+});
+
+describe('finishPdf, the last step of printing in guide:build', () => {
+  /** A PDF with what the build asks of one, and `count` objects of `bytes` each. */
+  const guidePdf = (count, padding) => chromePdf({
+    objects: {
+      1: '<</Type /Catalog /Outlines 3 0 R /ToUnicode 3 0 R>>',
+      2: '<</Type /Page>>',
+      ...Object.fromEntries(Array.from({ length: count }, (_, index) => [index + 3, `<</T (${padding(index)})>>`])),
+    },
+    trailer: '/Root 1 0 R',
+  });
+
+  it('holds the size limit against the packed file, not the printed one', () => {
+    const printed = guidePdf(50, () => 'x'.repeat(50_000));
+    expect(printed.length).toBeGreaterThan(MAX_PDF_BYTES);
+    const { pdf, pages } = finishPdf(printed);
+    expect(pdf.length).toBeLessThan(MAX_PDF_BYTES);
+    expect(pages).toBe(1);
+  });
+
+  it('refuses a file that is still over the limit when packed', () => {
+    let seed = 1;
+    const noise = () => Array.from({ length: 60_000 }, () => {
+      seed = (seed * 48271) % 2147483647;
+      return String.fromCharCode(97 + (seed % 26));
+    }).join('');
+    expect(() => finishPdf(guidePdf(70, noise))).toThrow(/the limit is 2097152/);
   });
 });

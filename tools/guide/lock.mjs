@@ -48,31 +48,60 @@ export const SOURCE_GROUPS = {
   fixture: [...DRIVE_SOURCES, 'tests/browser/fixtures/**'],
 };
 
-/** The capture code and the helpers it runs, which every picture depends on. */
+/** The capture code, its settings and the helpers it runs, which every picture depends on. */
 export const CAPTURE_SOURCES = [
-  'tests/guide/**', 'tests/browser/capture-page.ts', 'tests/browser/lesson-driver.ts', 'tests/ui-journey.ts',
+  'playwright.guide.config.ts', 'tests/guide/**', 'tests/browser/capture-page.ts', 'tests/browser/lesson-driver.ts', 'tests/ui-journey.ts',
   'src/test/wheel-stop-pose.ts',
 ];
 
+/* What every PDF depends on, beside its page, its print settings and its pictures. */
+const PDF_SOURCES = ['docs/guide/guide.css', 'tools/guide/pack-pdf.mjs', 'public/fonts/**'];
+
+/** Everything that a fingerprint is taken of, the pictures and PDFs themselves left out. */
+export const INPUT_GLOBS = [...new Set([...SOURCE_GROUPS.fixture, ...CAPTURE_SOURCES, ...PDF_SOURCES])];
+
+/** Those, and the text a PDF is printed from. */
+export const SOURCE_GLOBS = [...INPUT_GLOBS, 'docs/guide/{vi,en}/*.md', 'docs/guide/{changelog,labels-en}.json'];
+
 /* Git may check these out with CRLF. Everything else is hashed byte for byte. */
 const TEXT_FILE = /(\.(ts|js|mjs|json|css|html|svg|md|txt|yml|gltf)|\/(LICENSE|CNAME))$/;
-const TEST_FILE = /\.test\.[^/]*$/;
+export const TEST_FILE = /\.test\.[^/]*$/;
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const lf = (text) => text.replaceAll('\r\n', '\n');
 
 /**
- * One hash over the matching files: their paths and contents. Test files never count.
+ * The matching files, sorted. Test files never count.
  * @param {string} root The repository root.
  * @param {string[]} globs Relative to the root, with forward slashes.
- * @returns {string}
+ * @returns {string[]}
  */
-export function hashFiles(root, globs) {
+export function listFiles(root, globs) {
   const paths = new Set(globSync(globs, { cwd: root, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
     .filter((path) => !TEST_FILE.test(path)));
-  return sha256([...paths].sort().map((path) => {
+  return [...paths].sort();
+}
+
+/**
+ * The sources that are named one by one and are not there. A fingerprint would leave them out
+ * without a word, so that a moved file would no longer be watched.
+ * @param {string} root
+ */
+export function missingInputs(root) {
+  return INPUT_GLOBS.filter((path) => !path.includes('*') && !existsSync(join(root, path)))
+    .map((path) => `${path} is listed as a source of the guide but is not there: correct tools/guide/lock.mjs`);
+}
+
+/**
+ * One hash over the matching files: their paths and contents.
+ * @param {string} root
+ * @param {string[]} globs See `listFiles`.
+ * @returns {string}
+ */
+export function hashFiles(root, globs) {
+  return sha256(listFiles(root, globs).map((path) => {
     let content = readFileSync(join(root, path));
     // latin1 maps every byte to one character, so only the line endings change.
     if (TEXT_FILE.test(path)) content = Buffer.from(lf(content.toString('latin1')), 'latin1');
@@ -96,12 +125,20 @@ export function shotInputs(root, shot) {
  * The fingerprint a PDF was printed at.
  * @param {string} root
  * @param {string} html The page without page numbers, showing pictures as `images/<id>.jpg`.
+ * @param {object} [print] The settings it is printed with, the footer among them: see `printSettings`.
  */
-export function pdfInputs(root, html) {
+export function pdfInputs(root, html, print = {}) {
   const images = [...html.matchAll(/images\/([\w-]+\.jpg)/g)].map(([, name]) => `${IMAGES_DIR}/${name}`);
   // The packer changes the file's bytes, not the page: nothing else in the fingerprint would show it.
-  const files = hashFiles(root, ['docs/guide/guide.css', 'tools/guide/pack-pdf.mjs', 'public/fonts/**', ...images]);
-  return sha256(`${sha256(lf(html))}\n${files}`);
+  const files = hashFiles(root, [...PDF_SOURCES, ...images]);
+  return sha256(`${sha256(lf(html))}\n${JSON.stringify(print)}\n${files}`);
+}
+
+/** Throws what `JSON.parse` would for a file that reads but holds something else, such as `null`. */
+export function requireObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new SyntaxError('it does not hold a JSON object');
+  }
 }
 
 /**
@@ -112,6 +149,7 @@ export function pdfInputs(root, html) {
 export function readLock(root) {
   const path = join(root, LOCK_FILE);
   const lock = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+  requireObject(lock);
   return { version: 1, shots: lock.shots ?? {}, pdfs: lock.pdfs ?? {} };
 }
 
@@ -130,11 +168,12 @@ export function writeLock(root, lock) {
 
 /**
  * Whether the committed pictures and PDFs are the ones the current sources give.
- * @param {{ root: string, lock: Lock, shots: Shot[], html?: { vi: string, en: string } }} options
- *   Without `html` the PDFs' sources are not compared.
+ * @param {{ root: string, lock: Lock, shots: Shot[], html?: { vi: string, en: string },
+ *   print?: { vi: object, en: object } }} options
+ *   Without `html` the PDFs' sources are not compared. `print` are their print settings.
  * @returns {{ problems: string[], stale: boolean }} `stale`: a build would fix at least one.
  */
-export function checkFiles({ root, lock, shots, html }) {
+export function checkFiles({ root, lock, shots, html, print }) {
   const problems = [];
   let stale = false;
   const outdated = (problem) => {
@@ -162,7 +201,7 @@ export function checkFiles({ root, lock, shots, html }) {
     compare(`${IMAGES_DIR}/${shot.id}.jpg`, lock.shots[shot.id], 'image', shotHash(shot, sources[shot.group]));
   }
   for (const [lang, path] of Object.entries(PDF_FILES)) {
-    const inputs = html === undefined ? undefined : pdfInputs(root, html[lang]);
+    const inputs = html === undefined ? undefined : pdfInputs(root, html[lang], print?.[lang]);
     if (!compare(path, lock.pdfs[lang], 'file', inputs)) continue;
     const { size } = statSync(join(root, path));
     if (size > MAX_PDF_BYTES) problems.push(`${path} is ${size} bytes; the limit is ${MAX_PDF_BYTES}`);

@@ -17,6 +17,20 @@ const lacking = (characters) => `the guide's fonts lack ${characters}`;
 
 const same = (a, b) => a.length === b.length && a.every((item, index) => item === b[index]);
 
+/**
+ * The cover and the footer show the first row, so it has to be the newest. An incomplete row is the
+ * renderer's to report.
+ */
+function changelogOrder(changelog) {
+  if (!Array.isArray(changelog)) return [];
+  const complete = (row) => Number.isInteger(row?.edition) && /^\d{4}-\d{2}-\d{2}$/.test(row.date);
+  return changelog.slice(1).flatMap((row, index) => {
+    const above = changelog[index];
+    const wrong = complete(row) && complete(above) && (row.edition >= above.edition || row.date > above.date);
+    return wrong ? [`changelog.json: row ${index + 2} is newer than the row above it: newest first`] : [];
+  });
+}
+
 /** The tokens of one chapter, and what is wrong with them. `broken`: it could not be read. */
 function readChapter(markdown, { facts, lang, labelsEn, shotIds, printable }) {
   // What is typed in the chapter itself, captions included.
@@ -81,13 +95,15 @@ function appText(key, facts) {
 
 /**
  * @param {{ facts: AppFacts, chapters: { vi: Chapters, en: Chapters }, labelsEn: LabelsEn,
- *   shots: { id: string }[], images: string[], readme: string,
+ *   shots: { id: string }[], images: string[], readme: string, changelog?: unknown,
  *   printable?: (char: string) => boolean }} guide
  *   `images` are the file names in docs/guide/images.
  * @returns {string[]} One message per problem.
  */
-export function checkText({ facts, chapters, labelsEn, shots, images, readme, printable = () => true }) {
-  const problems = [];
+export function checkText(
+  { facts, chapters, labelsEn, shots, images, readme, changelog, printable = () => true },
+) {
+  const problems = changelogOrder(changelog);
   const shotIds = new Set(shots.map((shot) => shot.id));
   const usedLabels = new Set();
   const usedImages = new Set();
