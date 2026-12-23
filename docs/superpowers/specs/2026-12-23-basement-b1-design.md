@@ -72,15 +72,15 @@ drive) and *two levels* (thinner detail, and close to the multi-storey car park)
 Yaw 0 faces -Z and right is +X. Positions are in metres. North (-Z) is the street.
 
 ```text
-  z=-42  ======================= street =======================
-  z=-33     [barrier out]        booth          [barrier in]
-  z=-28     >  >  >  >  >  top lane (y = 3)  >  >  >  >  >  v
-  z=-24     ^ |------------------ wall ------------------| v
+  z=-39     .   ->->- cars leave | cars arrive ->->-    .   street, one way
+  z=-34     [gate out] booth + solid street front [gate in]
+  z=-29     >  >  >  >  >  top lane (y = 3)  >  >  >  >  >  v
+  z=-26     ^ |------------------ wall ------------------| v
             ^ |  bays         north aisle >         bays  | v
    ramp up  ^ |  bays  ^  +--------------------+  v  bays  | v  ramp down
   z=0       ^ |  bays  ^  | lesson bays, z = -5|  v  bays  | v
             ^ |  bays  ^  |  cross aisle >     |  v  bays  | v
-            ^ |  bays  ^  +--------------------+  v  bays  | v
+            ^ |  START ^  +--------------------+  v  bays  | v
   z=17      ^ <  <  <  <  <   south aisle   <  <  <  <  <  <
   z=20      |   motorbikes   |  lift lobby  |   stairs     |
 ```
@@ -88,7 +88,7 @@ Yaw 0 faces -Z and right is +X. Positions are in metres. North (-Z) is the stree
 | Part | Position |
 |---|---|
 | Ground (`environmentDimensions`) | 52 x 7 x 84, centred on the origin |
-| Parking floor | x = -20.75 to 20.75, z = -25 to 28 at most, floor at y = 0 |
+| Parking floor | x = -20.75 to 20.75, z = -25.6 to 28 at most, floor at y = 0 |
 | Ceiling over the floor | underside at y = 3 |
 | West and east aisles | x = -15.4 to -9.4 and 9.4 to 15.4 |
 | Cross aisle | z = -4 to 2 |
@@ -97,15 +97,18 @@ Yaw 0 faces -Z and right is +X. Positions are in metres. North (-Z) is the stree
 | Outer bays | against the north wall and the walls beside the ramps |
 | Ramp lanes | x = -25.6 to -21 (up) and 21 to 25.6 (down) |
 | Slopes | foot at z = 0, head at z = -24: 3 m in 24 m, 1:8 as in the car park |
-| Top lane | y = 3, z = -31 to -25, under a roof |
-| Ticket booth and barriers | about z = -33, between and across the two gateways |
-| Street strip | z = -36 to -42, with a pavement and a shop front or two **(my call)** |
+| Top lane | y = 3, z = -32 to -26, under a roof |
+| Gateways | x = -25.6 to -20.5 (out) and 20.5 to 25.6 (in), raised barrier arms at about z = -33.5 |
+| Street front | solid, x = -20.5 to 20.5, z = -36 to -32, with the ticket booth at a gateway |
+| Street strip | z = -41.5 to -36, one way towards +X, with shop fronts on its far side **(my call)** |
 
 South of the service rooms the ground runs on unseen behind a wall, only because it must be centred.
 
-I checked the full circuit, the floor loop and the cross aisle with both cars at full steering lock
-against these walls: the least clearance was 0.55 m, before pillars and furniture. Furniture and
-pillars must keep at least 0.4 m on those lines **(my call)**. The plan may move anything outside the
+I checked the full circuit, the floor loop, the cross aisle, both street turns and the way out of the
+starting bay, with both cars at near full steering lock (radius 3% over the least) against the walls
+and rows in this table. The least clearance while driving was 0.55 m, and 0.45 m behind the car in
+the starting bay, before pillars and furniture. Those must keep at least 0.4 m on the same lines
+**(my call)**. The plan may move anything outside the
 lesson area by up to 1 m, and may shrink the service rooms.
 
 - **Direction:** everything runs clockwise, all right turns. South aisle west; west aisle north;
@@ -113,10 +116,12 @@ lesson area by up to 1 m, and may shrink the service rooms.
   east. The learner may drive the wrong way; signs and arrows say no, and nothing scores it.
 - **One floor per place:** no two drivable surfaces lie above each other. The floor height is a
   single function of x and z, used by the ramps, the traffic and the tests.
-- **Spawn:** the west aisle at about (-12.6, 8), facing -Z. This replaces the shared development
-  yard spawn for this map only.
+- **Spawn:** in a free outer bay beside the west aisle, at about (-18.1, 7.5), facing the aisle (+X)
+  **(my call)**. The bays either side stay free. A learner who has not set off is then in nobody's
+  way; starting in an aisle would stop all the traffic. This replaces the shared development yard
+  spawn for this map only.
 - **Leaving:** both barrier arms stand raised, since traffic passes under them **(my call)**. An
-  unseen boundary just beyond them, about z = -35, ends the drive with "Hết khu vực lái". The parking
+  unseen boundary just beyond them, about z = -34.3, ends the drive with "Hết khu vực lái". The parking
   sensors ignore it, as on the street.
 - **Closed edges:** walls close every other side, including both ramp lanes.
 - **Ceiling:** solid overhead, as in the car park, so the chase camera stays under it. It stays out
@@ -151,18 +156,23 @@ attempts saved against the old walls must still show a label.
   - Two come in by the ramp down, go along the south aisle, round the floor once and out by the ramp
     up. One uses the north aisle and the other the cross aisle.
   - One takes the short way: down, along the south aisle and straight up.
-- **Coming and going:** cars start and end in the street strip, never inside the basement. A learner
-  in the basement or on a ramp must not see one appear or vanish. From the gateway itself it may be
-  glimpsed at the edge of the map.
+- **Coming and going:** cars start and end behind the solid street front, between the two gateways.
+  An arriving car starts at about x = 5.5 and turns right into the way in. A leaving car turns right
+  out of the other gateway and ends at about x = -5.5. The learner must not see a car appear or vanish
+  from anywhere they can drive: the furthest view in through the way out reaches x = -8.5, and the
+  way in is the mirror image. A test covers it.
 - **Slopes:** a car's height and tilt follow the floor. Contact, blocking, sensors, lamps, shadows
   and sound use its true height, so a car on a ramp and a car on the floor beside it do not affect
   each other. This is new shared code; actors on flat floors must behave exactly as before.
 - **Blocked cars wait** for as long as the learner stays; they do not pass or turn back. A learner
-  who stops in the south aisle or on a ramp therefore holds up the queue until moving on. Cars do not
+  who stops on a driving lane therefore holds up the queue until moving on. Cars do not
   roll while waiting on a slope.
-- **Giving way:** cars give way where flows meet: the foot of the ramp down with the east aisle, the
-  cross aisle with the east aisle, and the top lane with the gateway in. Two cars must never wait for
-  each other for good.
+- **Giving way:** cars give way to each other where their routes meet: the lane from the ramp down with
+  the east aisle, and the cross aisle with the east aisle. Two cars must never wait for each other for
+  good.
+- **Top lane:** only the learner drives it, between the ramps. At its east end a stop line and a sign
+  tell the learner to give way to cars coming in **(my call)**. Cars brake for a learner in their
+  path, as on every map; they do not predict one who is about to pull out.
 - **No car appears** while the learner stands where it would come in.
 - **Walkers:** three routes, starting and ending at doors so nobody vanishes in the open
   **(my call)**: lift lobby to the motorbike area's door, lift lobby to a stair door in the north
@@ -173,8 +183,8 @@ attempts saved against the old walls must still show a label.
 ## Details
 
 - **Bays:** numbered, 90 degrees, about 2.5 to 2.9 m wide and 5.2 m deep. Eight to twelve hold
-  parked cars in free drive, spread so that rows look used. At least six stay free, two of them side
-  by side.
+  parked cars in free drive, spread so that rows look used. At least six stay free, counting the
+  starting bay and the two beside it.
 - **Service side (south):** the motorbike area with tight rows (at least 20 bikes, drawn from one
   shared template) behind a low rail; the lift lobby with glass doors and a lit sign; the stairs.
 - **Gate:** the booth with a ticket window, raised arms, a height-limit bar and a "HẦM GỬI XE" sign.
@@ -216,7 +226,8 @@ starting values and need a listening pass by the user. The car park's sounds do 
   browser. Their definitions are unchanged, and no map prop is near them.
 - **Traffic:** in a long simulated run, no car moves against the one-way direction, leaves its floor
   height, jams for good or overlaps another. With a learner stopped anywhere on the circuit, cars
-  wait, then carry on once the learner moves.
+  wait, then carry on once the learner moves. With the learner still parked at the spawn,
+  traffic flows freely.
 - **Other maps:** existing traffic, prop, sound and draw-call tests pass unchanged.
 - **Edges:** crossing either gateway ends the drive with its message, and the sensors stay quiet.
 - **Sound:** schedules by time and weather, smooth change along the ramps, silence on pause, peaks.
