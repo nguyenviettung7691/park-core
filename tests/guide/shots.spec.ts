@@ -1,8 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
 import { SHOTS, type Shot } from '../../tools/guide/shots.mjs';
+import { around, requireInside, withMargin, type Box } from './frame';
 import { STATES } from './states';
 
 /*
@@ -17,25 +19,64 @@ const wanted = process.env.GUIDE_SHOTS?.split(',');
 const unknown = wanted?.filter((id) => !SHOTS.some((shot) => shot.id === id)) ?? [];
 if (unknown.length > 0) throw new Error(`GUIDE_SHOTS names unknown pictures: ${unknown.join(', ')}`);
 
+test.use({
+  // The history shows local times.
+  timezoneId: 'Asia/Ho_Chi_Minh',
+  // A picture taken while a panel slides or fades in differs a little every time.
+  contextOptions: { reducedMotion: 'reduce' },
+});
+
+/** CSS pixels kept around a crop, so that its text and borders do not touch the edge. */
+const CROP_MARGIN = 8;
+
 /** Marker diameter in pixels of the saved picture. */
 const MARKER_PX = 32;
 
-interface Box { x: number; y: number; width: number; height: number }
+/** The boxes of the visible elements `selector` matches. A picture without any is never saved. */
+async function boxesOf(page: Page, shot: Shot, selector: string): Promise<Box[]> {
+  const boxes: Box[] = [];
+  for (const element of await page.locator(selector).all()) {
+    const box = await element.isVisible() ? await element.boundingBox() : null;
+    if (box) boxes.push(box);
+  }
+  if (boxes.length === 0) throw new Error(`Picture "${shot.id}": no visible element matches "${selector}"`);
+  return boxes;
+}
 
-/** The box of the first element `selector` matches. A picture without it is never saved. */
-async function boxOf(page: Page, shot: Shot, selector: string): Promise<Box> {
-  const element = page.locator(selector).first();
-  const box = await element.isVisible() ? await element.boundingBox() : null;
-  if (!box) throw new Error(`Picture "${shot.id}": no visible element matches "${selector}"`);
-  return box;
+/** The part of the window to keep: around everything `crop` matches, or all of it. */
+async function frameOf(page: Page, shot: Shot): Promise<Box> {
+  const window = { x: 0, y: 0, ...page.viewportSize()! };
+  if (!shot.crop) return window;
+  await boxesOf(page, shot, shot.crop);
+  await page.locator(shot.crop).first().evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  const kept = around(await boxesOf(page, shot, shot.crop));
+  requireInside(`Picture "${shot.id}": "${shot.crop}"`, kept, window);
+  return withMargin(kept, CROP_MARGIN, window);
+}
+
+/** The frame once the page stands still: a late layout would shift the picture inside it. */
+async function settledFrame(page: Page, shot: Shot): Promise<Box> {
+  let frame = await frameOf(page, shot);
+  await expect.poll(async () => {
+    const before = frame;
+    // Draws the page, even while its clock is stopped.
+    await page.screenshot();
+    frame = await frameOf(page, shot);
+    return isDeepStrictEqual(before, frame);
+  }).toBe(true);
+  return frame;
 }
 
 /** Draws circle n at the top-left corner of marker n's element, wholly inside `frame`. */
 async function drawMarkers(page: Page, shot: Shot, frame: Box): Promise<void> {
   const boxes: Box[] = [];
-  for (const selector of shot.markers ?? []) boxes.push(await boxOf(page, shot, selector));
-  // A crop wider than the saved picture is shrunk, so its markers are drawn larger.
-  const scale = Math.max(1, frame.width / shot.width);
+  for (const selector of shot.markers ?? []) {
+    const [box] = await boxesOf(page, shot, selector);
+    requireInside(`Picture "${shot.id}": marker "${selector}"`, box!, frame);
+    boxes.push(box!);
+  }
+  // CSS pixels per pixel of the saved picture.
+  const scale = frame.width / Math.min(shot.width, frame.width * (shot.zoom ?? 1));
   await page.evaluate(({ boxes, frame, size, scale }) => {
     const clamp = (value: number, low: number, length: number) =>
       Math.min(Math.max(value, low + 2 * scale), low + length - size - 2 * scale);
@@ -59,30 +100,36 @@ async function drawMarkers(page: Page, shot: Shot, frame: Box): Promise<void> {
 }
 
 for (const shot of SHOTS.filter((candidate) => wanted?.includes(candidate.id) ?? true)) {
-  test(shot.id, async ({ page }) => {
-    // Rain and traffic repeat: the same seeded numbers on every run (mulberry32).
-    await page.addInitScript(() => {
-      let seed = 3;
-      Math.random = () => {
-        seed = (seed + 0x6D2B79F5) | 0;
-        let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-      };
+  test.describe(() => {
+    const [width, height] = shot.window;
+    test.use({ viewport: { width, height }, deviceScaleFactor: shot.zoom ?? 1 });
+    test(shot.id, async ({ page }) => {
+      // Rain and traffic repeat: the same seeded numbers on every run (mulberry32).
+      await page.addInitScript(() => {
+        let seed = 3;
+        Math.random = () => {
+          seed = (seed + 0x6D2B79F5) | 0;
+          let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+          return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+        };
+      });
+      const state = STATES[shot.state];
+      if (!state) throw new Error(`Picture "${shot.id}": unknown state "${shot.state}"`);
+      await state(page, shot.args ?? {});
+      // Off the controls, so that none is pictured with its hover style.
+      await page.mouse.move(0, 0);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all([...document.images].map((image) => image.decode()));
+      });
+      const frame = await settledFrame(page, shot);
+      await drawMarkers(page, shot, frame);
+      mkdirSync(out, { recursive: true });
+      const png = await page.screenshot({
+        path: join(out, `${shot.id}.png`), clip: frame, animations: 'disabled', caret: 'hide',
+      });
+      expect(png.byteLength).toBeGreaterThan(0);
     });
-    const state = STATES[shot.state];
-    if (!state) throw new Error(`Picture "${shot.id}": unknown state "${shot.state}"`);
-    await state(page, shot.args ?? {});
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      await Promise.all([...document.images].map((image) => image.decode()));
-    });
-    const frame = shot.crop ? await boxOf(page, shot, shot.crop) : { x: 0, y: 0, ...page.viewportSize()! };
-    await drawMarkers(page, shot, frame);
-    mkdirSync(out, { recursive: true });
-    const png = await page.screenshot({
-      path: join(out, `${shot.id}.png`), clip: frame, animations: 'disabled', caret: 'hide',
-    });
-    expect(png.byteLength).toBeGreaterThan(0);
   });
 }

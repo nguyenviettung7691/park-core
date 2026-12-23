@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { sameLook } from '../../tools/guide/pictures.mjs';
 import { SHOTS } from '../../tools/guide/shots.mjs';
+import { around, requireInside, withMargin } from '../../tests/guide/frame';
+import { STAGE_IDS } from '../lessons/stage-ids';
+import { ENVIRONMENT_IDS } from '../world/environments';
 import { STATES } from '../../tests/guide/states';
 
 function picture(width = 1280, height = 720, value = 100) {
@@ -58,6 +61,41 @@ describe('sameLook', () => {
   });
 });
 
+describe('around', () => {
+  it('is the one box itself', () => {
+    expect(around([{ x: 10, y: 20, width: 30, height: 40 }])).toEqual({ x: 10, y: 20, width: 30, height: 40 });
+  });
+
+  it('holds every box', () => {
+    expect(around([{ x: 10, y: 50, width: 30, height: 40 }, { x: 20, y: 5, width: 100, height: 10 }]))
+      .toEqual({ x: 10, y: 5, width: 110, height: 85 });
+  });
+});
+
+describe('requireInside', () => {
+  const frame = { x: 100, y: 100, width: 400, height: 300 };
+  const at = (x, y, width = 10, height = 10) => () => requireInside('Picture "a": marker 1', { x, y, width, height }, frame);
+
+  it('accepts a box inside the frame, edges included', () => {
+    expect(at(100, 100, 400, 300)).not.toThrow();
+    // Layout gives fractions of a pixel.
+    expect(at(99.6, 100, 400.8, 300)).not.toThrow();
+  });
+
+  it.each([['left', 80, 200], ['right', 495, 200], ['above', 200, 80], ['below', 200, 395]])(
+    'rejects a box that crosses the %s edge, naming it', (_, x, y) => {
+      expect(at(x, y)).toThrow('Picture "a": marker 1 is outside the frame');
+    });
+});
+
+describe('withMargin', () => {
+  it('grows on every side, but never past the limit', () => {
+    const limit = { x: 0, y: 0, width: 200, height: 100 };
+    expect(withMargin({ x: 50, y: 30, width: 20, height: 10 }, 8, limit)).toEqual({ x: 42, y: 22, width: 36, height: 26 });
+    expect(withMargin({ x: 3, y: 0, width: 197, height: 97 }, 8, limit)).toEqual(limit);
+  });
+});
+
 describe('SHOTS', () => {
   const selector = expect.stringMatching(/\S/);
 
@@ -71,6 +109,8 @@ describe('SHOTS', () => {
     expect(['ui', 'drive', 'fixture']).toContain(shot.group);
     expect(Object.keys(STATES)).toContain(shot.state);
     expect([1280, 800]).toContain(shot.width);
+    expect(shot.window).toEqual([expect.any(Number), expect.any(Number)]);
+    if (shot.zoom !== undefined) expect(shot.zoom).toBe(2);
     if (shot.crop !== undefined) expect(shot.crop).toEqual(selector);
     if (shot.markers !== undefined) {
       expect(shot.markers.length).toBeGreaterThan(0);
@@ -78,7 +118,9 @@ describe('SHOTS', () => {
     }
   });
 
-  it('has the sample pictures', () => {
-    expect(SHOTS.map((shot) => shot.id)).toEqual(expect.arrayContaining(['menu', 'hud-lesson']));
+  it('has a picture of every lesson and every map', () => {
+    const ids = SHOTS.map((shot) => shot.id);
+    expect(ids).toEqual(expect.arrayContaining(STAGE_IDS.map((stage) => `lesson-${stage}`)));
+    expect(ids).toEqual(expect.arrayContaining(ENVIRONMENT_IDS.map((map) => `map-${map}`)));
   });
 });

@@ -1,24 +1,44 @@
-import { expect, type Page } from '@playwright/test';
-import type { StageId } from '../../src/contracts';
+import { expect, test, type Page } from '@playwright/test';
+import type { AttemptSummary, EnvironmentId, StageId, Vec3Data } from '../../src/contracts';
 import { STAGE_IDS } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
-import { waitForSimulation } from '../browser/frames';
+import type { SettingsSaveV1, SettingsTab } from '../../src/runtime-types';
+import type { TimeOfDay, Weather } from '../../src/world/weather/conditions';
+import { openCapture } from '../browser/capture-page';
+import { calibrateThroughUi, driveLesson, installObservationAndPad } from '../browser/lesson-driver';
+import { openSettings } from '../ui-journey';
+import type { Box } from './frame';
 
 /* Brings a fresh page to each state the user guide pictures (#3). */
 
 export type State = (page: Page, args: Record<string, unknown>) => Promise<void>;
 
+interface Saved {
+  completed?: readonly StageId[];
+  progress?: Record<string, unknown>;
+  settings?: Partial<SettingsSaveV1>;
+}
+
 /** Opens the lesson menu with the app's own saved records: tutorial dismissed, lessons completed. */
-async function openMenu(page: Page, completedStages: readonly StageId[]): Promise<void> {
-  await page.addInitScript((completed) => {
-    localStorage.setItem('park-core.onboarding.v1', JSON.stringify({ version: 1, dismissed: true }));
-    localStorage.setItem('park-core.progress.v1', JSON.stringify({
-      version: 2, completedStages: completed, lastVehicle: 'sedan',
-    }));
-  }, completedStages);
+async function openMenu(page: Page, { completed = [], progress = {}, settings }: Saved = {}): Promise<void> {
+  const records: Record<string, unknown> = {
+    'park-core.onboarding.v1': { version: 1, dismissed: true },
+    'park-core.progress.v1': { version: 2, completedStages: completed, lastVehicle: 'sedan', ...progress },
+  };
+  if (settings) {
+    records['park-core.settings.v1'] = {
+      version: 1, volume: 0.5, muted: false, driverFovDeg: 60, cameraMode: 'driver',
+      overhead: false, trajectory: false, inputSource: 'keyboard', ...settings,
+    };
+  }
+  await page.addInitScript((saved) => {
+    for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, JSON.stringify(value));
+  }, records);
   await page.goto('/');
   await expect(page.locator('#start-stage')).toBeVisible();
 }
+
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 async function selectStage(page: Page, stage: StageId): Promise<void> {
   const card = page.locator(`[data-stage-id="${stage}"]`);
@@ -26,34 +46,274 @@ async function selectStage(page: Page, stage: StageId): Promise<void> {
   await expect(card).toHaveAttribute('aria-pressed', 'true');
 }
 
-const menu: State = async (page, args) => {
-  const { completed, select } = args as { completed: StageId[]; select: StageId };
-  await openMenu(page, completed);
-  await selectStage(page, select);
-  // Clicking the card scrolled it into view; the picture starts at the header.
-  await page.locator('.menu-header').evaluate((header) => {
-    for (let element = header.parentElement; element; element = element.parentElement) element.scrollTop = 0;
-  });
-  // The roadmap ends below the 720 px fold, which would cut its cards in half: grow the window to
-  // hold it, stopping short of the setup panel.
-  const roadmap = await page.locator('.menu-roadmap').boundingBox();
-  await page.setViewportSize({ width: 1280, height: Math.ceil(roadmap!.y + roadmap!.height) + 16 });
-  // Off the cards, so none is pictured with its hover style.
-  await page.mouse.move(0, 0);
+const onboarding: State = async (page) => {
+  await page.goto('/');
+  await expect(page.locator('.onboarding')).toBeVisible();
 };
 
-/** The driving screen of a lesson, after its briefing, one simulated second in. */
-const lesson: State = async (page, args) => {
+/** Lesson `select` chosen, with every lesson before it completed. */
+const menu: State = async (page, args) => {
+  const { select, map } = args as { select: StageId; map?: EnvironmentId };
+  await openMenu(page, {
+    completed: STAGE_IDS.slice(0, STAGE_IDS.indexOf(select)),
+    progress: map ? { lastFreeDriveMap: map } : {},
+  });
+  await selectStage(page, select);
+};
+
+const briefing: State = async (page, args) => {
   const { stage } = args as { stage: StageId };
-  await openMenu(page, STAGE_IDS.slice(0, STAGE_IDS.indexOf(stage)));
+  await openMenu(page, { completed: STAGE_IDS.slice(0, STAGE_IDS.indexOf(stage)) });
   await selectStage(page, stage);
-  await page.getByRole('button', { name: vi.startStage, exact: true }).click();
-  await page.getByRole('button', { name: vi.startDriving, exact: true }).click();
+  await press(page, vi.startStage);
+  await expect(page.locator('.briefing')).toBeVisible();
+};
+
+const history: State = async (page) => {
+  await openMenu(page);
+  await writeAttempts(page);
+  await press(page, vi.openHistory);
+  await expect(page.locator('.history-list')).toBeVisible();
+};
+
+/** A learner's evening: two tries at lesson 1, one at lesson 2, and lesson 2 done the next day. */
+async function writeAttempts(page: Page): Promise<void> {
+  const attempt = (change: Partial<AttemptSummary>): AttemptSummary => ({
+    stageId: 1, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
+    elapsedSimulationS: 62.4, closestSampledClearanceM: 0.62, peakSpeedMps: 1.4, directionChanges: 0,
+    curbTouches: 0, acknowledgedStepIds: [], usedAids: [], nearMisses: [], observations: [], ...change,
+  });
+  const attempts: [string, AttemptSummary][] = [
+    ['2026-03-14T19:05:00+07:00', attempt({ outcome: 'fail', failureReason: 'wheel-stop-mounted' })],
+    ['2026-03-14T19:12:00+07:00', attempt({})],
+    ['2026-03-14T19:26:00+07:00', attempt({ stageId: 2, outcome: 'fail', failureReason: 'missed-observation' })],
+    ['2026-03-15T20:03:00+07:00', attempt({ stageId: 2, directionChanges: 1 })],
+  ];
+  // The app's own store writes them, so they are always in the format it reads.
+  await page.evaluate(async (attempts) => {
+    const path = '/src/storage/attempt-history.ts';
+    const { createAttemptHistoryStore } =
+      await import(path) as typeof import('../../src/storage/attempt-history');
+    for (const [index, [date, summary]] of attempts.entries()) {
+      const store = createAttemptHistoryStore(indexedDB, () => new Date(date), () => `attempt-${index}`);
+      await store.append(summary);
+    }
+  }, attempts);
+}
+
+const help: State = async (page) => {
+  await openMenu(page, { settings: { inputSource: 'gamepad' } });
+  await press(page, vi.help);
+  await expect(page.locator('.gamepad-guide')).toBeVisible();
+};
+
+const settings: State = async (page, args) => {
+  const { tab } = args as { tab: SettingsTab };
+  await openMenu(page);
+  await openSettings(page, tab);
+};
+
+const calibration: State = async (page, args) => {
+  const { mode } = args as { mode: 'profile' | 'manual' };
+  await installObservationAndPad(page);
+  await page.addInitScript((manual) => {
+    // Any id shows on the page; a wheel has no standard layout and is set up by hand.
+    window.lessonPad.id = 'Tay lái';
+    if (manual) window.lessonPad.mapping = '';
+  }, mode === 'manual');
+  await openMenu(page);
+  await openSettings(page, 'input');
+  await page.locator('#input-source').selectOption('gamepad');
+  await page.locator('#input-device').selectOption('0');
+  if (mode === 'profile') await page.locator('[data-controller-profile="xbox-series-x"]').click();
+  else await page.locator('#calibrate-device').click();
+  await expect(page.locator('.calibration')).toBeVisible();
+};
+
+/* ---------- Driving ---------- */
+
+/*
+ * A drive runs on a stopped clock that only `runFor` moves, so that every run draws the same
+ * frames: people, traffic, rain and wipers are where they were the last time.
+ */
+const installClock = (page: Page) => page.clock.install({ time: new Date('2026-01-01T08:00:00Z') });
+
+/** Starts a drive with `start` and lets one second of it pass. */
+async function beginDrive(page: Page, start: () => Promise<void>): Promise<void> {
+  await page.clock.pauseAt(new Date('2026-01-01T09:00:00Z'));
+  await start();
   await expect.poll(() => page.evaluate(() =>
     document.pointerLockElement === document.querySelector('#simulation'))).toBe(true);
+  await expect(page.locator('#session-controls')).toBeVisible();
+  await page.clock.runFor(1000);
   await expect(page.locator('#telemetry')).toBeVisible();
+}
+
+/** Holds `key` down for `seconds` of the drive. */
+async function hold(page: Page, key: string, seconds: number): Promise<void> {
+  await page.keyboard.down(key);
+  await page.clock.runFor(seconds * 1000);
+  await page.keyboard.up(key);
+}
+
+/** Moves the lever from P with the brake held, then releases the parking brake. */
+async function engage(page: Page, gear: 'R' | 'D'): Promise<void> {
+  await page.keyboard.down('s');
+  const lever = ['ArrowRight', ...Array<string>(gear === 'R' ? 1 : 3).fill('ArrowDown'), 'ArrowLeft'];
+  for (const key of [...lever, 'Space']) await hold(page, key, 0.2);
+  await expect(page.locator('[data-telemetry="gear"]')).toHaveText(gear);
+  await page.keyboard.up('s');
+}
+
+/** Drives with `key` held until `selector` shows. */
+async function driveUntil(page: Page, key: string, selector: string): Promise<void> {
+  await page.keyboard.down(key);
+  await expect(async () => {
+    await page.clock.runFor(250);
+    expect(await page.locator(selector).count()).toBeGreaterThan(0);
+  }).toPass({ intervals: [0], timeout: 40_000 });
+}
+
+/** The driving screen of a lesson, after its briefing. */
+const lesson: State = async (page, args) => {
+  await installClock(page);
+  await briefing(page, args);
+  await beginDrive(page, () => press(page, vi.startDriving));
   await expect(page.locator('.proximity-warning')).toBeVisible();
-  await waitForSimulation(page, 1);
 };
 
-export const STATES: Record<string, State> = { menu, lesson };
+const pause: State = async (page) => {
+  await lesson(page, { stage: 1 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pause-dock')).toBeVisible();
+  await page.locator('.pause-dock__controls-toggle').click();
+};
+
+interface DriveArgs {
+  map: EnvironmentId;
+  time?: TimeOfDay;
+  weather?: Weather;
+  settings?: Partial<SettingsSaveV1>;
+  /** Shifted to after the first second. */
+  gear?: 'R' | 'D';
+  /** Then pressed in turn, each for this many seconds. */
+  keys?: [string, number][];
+  /** Then a mouse movement, in pixels. */
+  look?: [number, number];
+  /** Seconds that pass before the picture. */
+  settleS?: number;
+  /** Named parts of the 3D view, for `crop` and `markers`: `[data-spot="name"]`. */
+  spots?: Record<string, [x: number, y: number, width: number, height: number]>;
+}
+
+const drive: State = async (page, args) => {
+  const {
+    map, time = 'noon', weather = 'clear', settings: changes = {}, gear, keys = [], look,
+    settleS = 1, spots = {},
+  } = args as unknown as DriveArgs;
+  await installClock(page);
+  await openMenu(page, {
+    progress: { lastFreeDriveMap: map, lastTimeOfDay: time, lastWeather: weather },
+    settings: changes,
+  });
+  await beginDrive(page, () => press(page, vi.freeDrive));
+  if (gear) await engage(page, gear);
+  for (const [key, seconds] of keys) await hold(page, key, seconds);
+  if (look) {
+    await page.evaluate(([movementX, movementY]) => {
+      document.dispatchEvent(new MouseEvent('mousemove', { movementX, movementY }));
+    }, look);
+  }
+  await page.clock.runFor(settleS * 1000);
+  await page.evaluate((boxes) => {
+    for (const { name, x, y, width, height } of boxes) {
+      const spot = document.createElement('div');
+      spot.dataset.spot = name;
+      spot.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+      document.body.append(spot);
+    }
+  }, Object.entries(spots).map(([name, [x, y, width, height]]): Box & { name: string } =>
+    ({ name, x, y, width, height })));
+};
+
+/** Free drive forwards until the car hits something. */
+const contact: State = async (page, args) => {
+  await drive(page, { ...args, gear: 'D' });
+  await driveUntil(page, 'w', '.pause-dock');
+};
+
+const recap: State = async (page, args) => {
+  const { result } = args as { result: 'success' | 'fail' };
+  if (result === 'success') {
+    // The test driver steers by the real clock, for most of a minute.
+    test.setTimeout(180_000);
+    await installObservationAndPad(page);
+    await openMenu(page);
+    await calibrateThroughUi(page);
+    await press(page, vi.startStage);
+    await press(page, vi.startDriving);
+    await driveLesson(page, 1, 'sedan');
+  } else {
+    await lesson(page, { stage: 1 });
+    await engage(page, 'D');
+    await driveUntil(page, 'w', '.recap-popup');
+  }
+  await expect(page.locator('.recap-popup')).toContainText(vi.historyPersistent);
+};
+
+/* ---------- Maps ---------- */
+
+/** What three.js announced on the asset review page. */
+interface Overhead { scene: import('three').Scene; renderer: import('three').WebGLRenderer }
+
+/**
+ * A whole map from above, on the asset review page. That page has no light without rain, so it
+ * gets the app's own noon light here, and the camera moves to `from`, looking `at`.
+ */
+const mapOverview: State = async (page, args) => {
+  const { map, actorsAtS, from, at } =
+    args as { map: EnvironmentId; actorsAtS: number; from: Vec3Data; at: Vec3Data };
+  // three.js announces its scenes and renderers to this object.
+  await page.addInitScript(() => {
+    const overhead: Record<string, unknown> = {};
+    const devtools = new EventTarget();
+    devtools.addEventListener('observe', (event) => {
+      const { detail } = event as CustomEvent<{ isScene?: boolean; isWebGLRenderer?: boolean }>;
+      if (detail.isScene) overhead.scene ??= detail;
+      if (detail.isWebGLRenderer) overhead.renderer ??= detail;
+    });
+    Object.assign(window, { __THREE_DEVTOOLS__: devtools, guideOverhead: overhead });
+  });
+  const opened = await openCapture(page,
+    `/tests/browser/fixtures/phase-8.html?environment=${map}&actorsAtS=${actorsAtS}`);
+  expect(opened).toBe('ready');
+  await page.evaluate(async ({ map, from, at }) => {
+    const paths = ['/src/render/weather-scene.ts', '/src/vehicle/profiles.ts'] as const;
+    const { createWeatherScene } = await import(paths[0]) as typeof import('../../src/render/weather-scene');
+    const { profiles } = await import(paths[1]) as typeof import('../../src/vehicle/profiles');
+    const { scene, renderer } = (window as unknown as { guideOverhead: Overhead }).guideOverhead;
+    createWeatherScene({
+      scene, vehicle: scene.getObjectByName('Cockpit')!.parent!,
+      lit: { setEmissiveFloor() {} }, environmentId: map,
+      conditions: { timeOfDay: 'noon', weather: 'clear' }, rainCount: 0, profile: profiles.sedan,
+    });
+    // The driving aid's outline around the car.
+    scene.getObjectByName('trajectory-estimate')!.visible = false;
+    const render = renderer.render.bind(renderer);
+    renderer.render = (target, camera) => {
+      camera.position.set(...from);
+      camera.lookAt(...at);
+      // Nothing is near the camera; a far near plane tells flat road and paint apart.
+      const view = camera as import('three').PerspectiveCamera;
+      view.near = 10;
+      view.updateProjectionMatrix();
+      render(target, camera);
+    };
+    window.phase8Capture.setShot('overview');
+  }, { map, from, at });
+};
+
+export const STATES: Record<string, State> = {
+  onboarding, menu, briefing, history, help, settings, calibration,
+  lesson, pause, drive, contact, recap, mapOverview,
+};

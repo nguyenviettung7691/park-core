@@ -4,7 +4,9 @@ export interface Shot {
   readonly group: 'ui' | 'drive' | 'fixture';
   readonly state: string;
   readonly args?: Record<string, unknown>;
+  readonly window: readonly [width: number, height: number];
   readonly crop?: string;
+  readonly zoom?: 2;
   readonly markers?: readonly string[];
   readonly width: 1280 | 800;
 }
