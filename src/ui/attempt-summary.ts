@@ -10,7 +10,7 @@ import { scenarios } from '../lessons/scenarios';
 
 /* Attempt summary text shared by the recap and history screens (UI batch 03, #39). */
 
-const FAILURE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
+export const FAILURE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
   collision: 'failureCollision',
   'curb-contact': 'failureCurbContact',
   'out-of-bounds': 'failureOutOfBounds',

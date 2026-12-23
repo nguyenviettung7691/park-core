@@ -7,7 +7,7 @@ import {
 } from '../world/weather/conditions';
 import { hasObstacles, type WorldElements } from '../world/world-elements';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
-import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
+import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { renderControlsFor } from './controls-guide';
 import { createLessonIllustration } from './lesson-illustrations';
 import type { InputSetup } from './screens';
@@ -211,12 +211,8 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   mapLabel.htmlFor = 'free-drive-map';
   const mapSelect = el('select', '', setup);
   mapSelect.id = 'free-drive-map';
-  const mapNames = {
-    garage: vi.mapGarage, roadside: vi.mapRoadside, alley: vi.mapAlley,
-    'two-way': vi.mapTwoWay, park: vi.mapPark, carpark: vi.mapCarpark,
-  } as const;
   for (const id of ENVIRONMENT_IDS) {
-    const option = el('option', '', mapSelect, mapNames[id]);
+    const option = el('option', '', mapSelect, MAP_NAMES[id]);
     option.value = id;
   }
   mapSelect.value = context.selectedFreeDriveMap;
