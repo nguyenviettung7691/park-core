@@ -8,6 +8,8 @@ import { IMAGES_DIR, INPUT_GLOBS, SOURCE_GLOBS, TEST_FILE, listFiles } from './l
 
 /** The guide's own files and tools, beside the sources of its pictures and PDFs. */
 const GUIDE_OWN = ['docs/guide/**', 'tools/guide/**'];
+/** For whoever changes the guide. No page or check reads it. */
+const MAINTAINER_NOTES = 'docs/guide/README.md';
 
 /** Files of which only some lines matter: those that hold one of these texts. */
 const LINES = {
@@ -22,7 +24,8 @@ const LINES = {
  * @param {string} path Relative to the root, with forward slashes.
  */
 export function affectsGuide(path) {
-  return !TEST_FILE.test(path) && [...INPUT_GLOBS, ...GUIDE_OWN].some((glob) => matchesGlob(path, glob));
+  return path !== MAINTAINER_NOTES && !TEST_FILE.test(path)
+    && [...INPUT_GLOBS, ...GUIDE_OWN].some((glob) => matchesGlob(path, glob));
 }
 
 /** What a git command printed. Throws when there is no git, no repository or no such commit. */

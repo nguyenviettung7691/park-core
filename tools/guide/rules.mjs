@@ -46,7 +46,7 @@ function readChapter(markdown, { facts, lang, labelsEn, shotIds, printable }) {
   for (const { kind, id, line } of tokens) {
     let problem;
     if (kind === 'shot') {
-      if (!shotIds.has(id)) problem = 'unknown picture';
+      if (!shotIds.has(id)) problem = 'unknown picture: correct the id, or add it to tools/guide/shots.mjs';
     } else {
       try {
         // The HTML around a name is plain ASCII: any other letter in it comes from the app or labels-en.json.
@@ -133,7 +133,10 @@ export function checkText(
     ];
     // One line per language: GitHub shows only the first few warnings of a step.
     const gaps = wanted.filter((token) => !mentioned.has(token)).map((token) => `{${token}}`);
-    if (gaps.length > 0) problems.push(`${lang}: nothing mentions ${gaps.join(', ')}`);
+    if (gaps.length > 0) {
+      const add = gaps.length === 1 ? 'add the token' : 'add each token';
+      problems.push(`${lang}: no chapter mentions ${gaps.join(', ')}; ${add} to a chapter in docs/guide/${lang}`);
+    }
   }
 
   for (const name of [...new Set(LANGS.flatMap((lang) => Object.keys(chapters[lang])))].sort()) {

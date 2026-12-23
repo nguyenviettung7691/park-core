@@ -374,7 +374,7 @@ describe('build', () => {
 
   it('only warns about gaps in the text', async () => {
     const { log } = await project().run();
-    expect(log.join('\n')).toMatch(/warning: vi: nothing mentions \{key:sensors\}/);
+    expect(log.join('\n')).toMatch(/warning: vi: no chapter mentions \{key:sensors\}/);
   });
 });
 
@@ -411,7 +411,7 @@ describe('check', () => {
     put('docs/guide/changelog.json', JSON.stringify(broken));
     const { text } = check(root, facts);
     expect(text.filter((problem) => problem.includes('changelog.json'))).toEqual([message]);
-    expect(text).toContain('vi: nothing mentions {key:sensors}, {key:lookLeft}');
+    expect(text).toContain('vi: no chapter mentions {key:sensors}, {key:lookLeft}; add each token to a chapter in docs/guide/vi');
   });
 });
 

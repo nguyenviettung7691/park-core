@@ -57,7 +57,7 @@ describe('affectsGuide', () => {
 
   it.each([
     'docs/tech-design.md', 'README.md', 'package-lock.json', 'src/ui/main-menu.test.ts', 'src/test/guide-scope.test.mjs',
-    '.github/workflows/pages.yml', 'tests/browser/phase-7.spec.ts',
+    '.github/workflows/pages.yml', 'tests/browser/phase-7.spec.ts', 'docs/guide/README.md',
   ])('does not count %s', (path) => expect(affectsGuide(path)).toBe(false));
 
   it('counts every module the app facts are read from', () => {

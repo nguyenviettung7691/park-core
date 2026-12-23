@@ -21,6 +21,8 @@ export const PDF_FILES = {
   en: `docs/guide/${GUIDE_FILES.en}`,
 };
 export const MAX_PDF_BYTES = 2_097_152;
+/** From this size on the build warns, while there is still room for the next change. */
+export const NEAR_MAX_PDF_BYTES = MAX_PDF_BYTES * 0.95;
 const LOCK_FILE = 'docs/guide/guide.lock.json';
 
 /*
@@ -176,45 +178,57 @@ export function writeLock(root, lock) {
   writeFileSync(join(root, LOCK_FILE), `${JSON.stringify(sortKeys(lock), null, 2)}\n`);
 }
 
+/** What can be wrong with a built file, for one and for more. */
+const IS_MISSING = ['is missing', 'are missing'];
+const NOT_IN_LOCK = [`is not in ${LOCK_FILE}`, `are not in ${LOCK_FILE}`];
+const DIFFERS = ['differs from the one in the lock', 'differ from the ones in the lock'];
+const IS_OLDER = ['is older than its sources', 'are older than their sources'];
+
 /**
- * Whether the committed pictures and PDFs are the ones the current sources give.
+ * What is wrong with one built file, compared with its lock entry.
+ * @param {string} root
+ * @param {string} path
+ * @param {{ inputs: string } | undefined} entry
+ * @param {'image' | 'file'} fileKey
+ * @param {string} [inputs] Its current fingerprint. Not compared when left out.
+ */
+function faultsOf(root, path, entry, fileKey, inputs) {
+  if (!existsSync(join(root, path))) return [IS_MISSING];
+  if (!entry) return [NOT_IN_LOCK];
+  return [
+    ...(entry[fileKey] === hashFiles(root, [path]) ? [] : [DIFFERS]),
+    ...(inputs === undefined || entry.inputs === inputs ? [] : [IS_OLDER]),
+  ];
+}
+
+/**
+ * Whether the committed pictures and PDFs are the ones the current sources give. One line names all the
+ * pictures with the same fault: a change to a shared source makes every one of them outdated.
  * @param {{ root: string, lock: Lock, shots: Shot[], html?: { vi: string, en: string },
  *   print?: { vi: object, en: object } }} options
  *   Without `html` the PDFs' sources are not compared. `print` are their print settings.
  * @returns {{ problems: string[], stale: boolean }} `stale`: a build would fix at least one.
  */
 export function checkFiles({ root, lock, shots, html, print }) {
-  const problems = [];
-  let stale = false;
-  const outdated = (problem) => {
-    problems.push(problem);
-    stale = true;
-  };
-
-  /** Compares one built file with its lock entry. False when the file is not there. */
-  const compare = (path, entry, fileKey, inputs) => {
-    if (!existsSync(join(root, path))) {
-      outdated(`${path} is missing`);
-      return false;
-    }
-    if (!entry) outdated(`${path} is not in ${LOCK_FILE}`);
-    else {
-      if (entry[fileKey] !== hashFiles(root, [path])) outdated(`${path} differs from the one in the lock`);
-      if (inputs !== undefined && entry.inputs !== inputs) outdated(`${path} is older than its sources`);
-    }
-    return true;
-  };
-
   const sources = {};
-  for (const shot of shots) {
-    sources[shot.group] ??= sourceHash(root, shot.group);
-    compare(`${IMAGES_DIR}/${shot.id}.jpg`, lock.shots[shot.id], 'image', shotHash(shot, sources[shot.group]));
-  }
+  const pictures = shots.map((shot) => {
+    const { id, group } = shot;
+    sources[group] ??= sourceHash(root, group);
+    const inputs = shotHash(shot, sources[group]);
+    return { id, faults: faultsOf(root, `${IMAGES_DIR}/${id}.jpg`, lock.shots[id], 'image', inputs) };
+  });
+  const outdated = [IS_MISSING, NOT_IN_LOCK, DIFFERS, IS_OLDER].flatMap((fault) => {
+    const ids = pictures.filter(({ faults }) => faults.includes(fault)).map(({ id }) => id);
+    if (ids.length === 0) return [];
+    return [`${ids.length === 1 ? `1 picture ${fault[0]}` : `${ids.length} pictures ${fault[1]}`}: ${ids.join(', ')}`];
+  });
+
+  const tooLarge = [];
   for (const [lang, path] of Object.entries(PDF_FILES)) {
     const inputs = html === undefined ? undefined : pdfInputs(root, html[lang], print?.[lang]);
-    if (!compare(path, lock.pdfs[lang], 'file', inputs)) continue;
-    const { size } = statSync(join(root, path));
-    if (size > MAX_PDF_BYTES) problems.push(`${path} is ${size} bytes; the limit is ${MAX_PDF_BYTES}`);
+    outdated.push(...faultsOf(root, path, lock.pdfs[lang], 'file', inputs).map(([is]) => `${path} ${is}`));
+    const size = statSync(join(root, path), { throwIfNoEntry: false })?.size ?? 0;
+    if (size > MAX_PDF_BYTES) tooLarge.push(`${path} is ${size} bytes; the limit is ${MAX_PDF_BYTES}`);
   }
-  return { problems, stale };
+  return { problems: [...outdated, ...tooLarge], stale: outdated.length > 0 };
 }

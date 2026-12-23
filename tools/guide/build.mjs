@@ -5,7 +5,7 @@
  * Playwright's Chromium.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +16,8 @@ import { loadAppFacts } from './app-facts.mjs';
 import { readGuide, renderBoth } from './check.mjs';
 import { isMain } from './is-main.mjs';
 import {
-  IMAGES_DIR, MAX_PDF_BYTES, PDF_FILES, hashFiles, missingInputs, pdfInputs, shotInputs, writeLock,
+  IMAGES_DIR, MAX_PDF_BYTES, NEAR_MAX_PDF_BYTES, PDF_FILES, hashFiles, missingInputs, pdfInputs, shotInputs,
+  writeLock,
 } from './lock.mjs';
 import { packPdf } from './pack-pdf.mjs';
 import { decode, encode, sameLook } from './pictures.mjs';
@@ -108,6 +109,12 @@ export async function build({ root, facts, shots = SHOTS, studio, all = false, l
   for (const [path, { pdf, pages }] of printed) {
     writeFileSync(join(root, path), pdf);
     log(`${path}: ${pages} pages, ${pdf.length} bytes`);
+  }
+  for (const path of Object.values(PDF_FILES)) {
+    const { size } = statSync(join(root, path));
+    if (size < NEAR_MAX_PDF_BYTES) continue;
+    log(`warning: ${path} is ${size} bytes, ${Math.floor(100 * size / MAX_PDF_BYTES)}% of the limit of `
+      + `${MAX_PDF_BYTES}: crop or drop a picture before you add one (docs/guide/README.md)`);
   }
 
   const next = {

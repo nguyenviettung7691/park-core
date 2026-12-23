@@ -185,7 +185,7 @@ describe('picture sources', () => {
     const older = () => checkFiles({ root, lock, shots: [shot] }).problems.filter((problem) => /older/.test(problem));
     expect(older()).toEqual([]);
     put(root, path, 'changed');
-    expect(older()).toEqual(['docs/guide/images/menu.jpg is older than its sources']);
+    expect(older()).toEqual(['1 picture is older than its sources: menu']);
   });
 
   const counted = (source, globs) => globs.some((glob) => matchesGlob(source, glob));
@@ -260,9 +260,20 @@ describe('checkFiles', () => {
   it('reports a picture older than its sources', () => {
     const { root, check } = built();
     put(root, 'src/ui/a.ts', 'changed');
-    const { problems, stale } = check();
-    expect(problems).toEqual([expect.stringMatching(/menu\.jpg.*older/)]);
-    expect(stale).toBe(true);
+    expect(check()).toEqual({ problems: ['1 picture is older than its sources: menu'], stale: true });
+  });
+
+  it('puts all the pictures with the same problem on one line', () => {
+    const { root, lock, check } = built();
+    const more = ['a', 'b', 'c'].map((id) => ({ ...shots[0], id }));
+    for (const { id } of more.slice(0, 2)) {
+      const path = `docs/guide/images/${id}.jpg`;
+      put(root, path, id);
+      lock.shots[id] = { inputs: 'old', image: hashFiles(root, [path]) };
+    }
+    expect(check({ shots: [...more, shots[0]] }).problems).toEqual([
+      '1 picture is missing: c', '2 pictures are older than their sources: a, b',
+    ]);
   });
 
   it('reports a picture and a PDF edited outside the build', () => {
@@ -271,7 +282,7 @@ describe('checkFiles', () => {
     put(root, PDF_FILES.en, 'edited');
     const { problems, stale } = check({ html: undefined });
     expect(problems).toEqual([
-      expect.stringMatching(/menu\.jpg.*lock/),
+      '1 picture differs from the one in the lock: menu',
       expect.stringMatching(/user-guide-en\.pdf.*lock/),
     ]);
     expect(stale).toBe(true);
@@ -302,7 +313,7 @@ describe('checkFiles', () => {
     const root = project();
     const { problems, stale } = checkFiles({ root, lock: readLock(root), shots: [shots[0]] });
     expect(problems).toEqual([
-      expect.stringMatching(/menu\.jpg is missing/),
+      '1 picture is missing: menu',
       expect.stringMatching(/huong-dan-su-dung\.pdf is missing/),
       expect.stringMatching(/user-guide-en\.pdf is missing/),
     ]);
@@ -322,8 +333,7 @@ describe('checkText', () => {
 
   it('names the language and the token that a guide never mentions', () => {
     const problems = text(english(chapter.replace('{map:alley}', '')));
-    expect(problems).toEqual([expect.stringContaining('{map:alley}')]);
-    expect(problems[0]).toMatch(/^en:/);
+    expect(problems).toEqual(['en: no chapter mentions {map:alley}; add the token to a chapter in docs/guide/en']);
   });
 
   it('asks for every settings group and key, but no other label or pad control', () => {
@@ -332,7 +342,8 @@ describe('checkText', () => {
       'fail:collision', 'key:seatbelt', 'key:lookLeft', 'ui:settingsGroupAudio'];
     // One line per language: GitHub shows only a step's first few warnings.
     expect(problems).toEqual(['vi', 'en'].map((lang) =>
-      `${lang}: nothing mentions ${wanted.map((token) => `{${token}}`).join(', ')}`));
+      `${lang}: no chapter mentions ${wanted.map((token) => `{${token}}`).join(', ')}; `
+      + `add each token to a chapter in docs/guide/${lang}`));
   });
 
   it('shows the old and the new text of a renamed label', () => {
@@ -353,10 +364,10 @@ describe('checkText', () => {
     });
     expect(problems).toEqual(expect.arrayContaining([
       'vi/01-a.md: line 8: {ui:startStge}: unknown id',
-      'vi/01-a.md: line 8: {shot:mneu}: unknown picture',
+      'vi/01-a.md: line 8: {shot:mneu}: unknown picture: correct the id, or add it to tools/guide/shots.mjs',
       'en/01-a.md: line 3: {map:alley}: labels-en.json has no English text for map:alley',
       'en/01-a.md: line 8: {ui:startStge}: unknown id',
-      'en/01-a.md: line 8: {shot:mneu}: unknown picture',
+      'en/01-a.md: line 8: {shot:mneu}: unknown picture: correct the id, or add it to tools/guide/shots.mjs',
     ]));
     expect(problems).toHaveLength(6);
   });
@@ -465,15 +476,15 @@ describe('report', () => {
     expect(result({})).toEqual({ lines: ['guide:check: up to date (2 pictures, 2 PDFs)'], code: 0 });
   });
 
-  it('lists the files first, then the fix when a fingerprint is stale, then the text', () => {
-    expect(result({ files: ['a', 'b'], text: ['c'], stale: true })).toEqual({ lines: ['a', 'b', FIX, 'c'], code: 1 });
+  it('says what to run first when a fingerprint is stale, then lists the files, then the text', () => {
+    expect(result({ files: ['a', 'b'], text: ['c'], stale: true })).toEqual({ lines: [FIX, 'a', 'b', 'c'], code: 1 });
     // A size problem alone: no build would fix it.
     expect(result({ files: ['a'], text: ['c'] })).toEqual({ lines: ['a', 'c'], code: 1 });
   });
 
   it('only warns with --warn, as GitHub annotations in the same order', () => {
     expect(result({ files: ['a%\nb'], text: ['c'], stale: true, warn: true })).toEqual({
-      lines: ['::warning::a%25%0Ab', `::warning::${FIX}`, '::warning::c'],
+      lines: [`::warning::${FIX}`, '::warning::a%25%0Ab', '::warning::c'],
       code: 0,
     });
   });

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { build, openStudio } from '../../tools/guide/build.mjs';
 import { check } from '../../tools/guide/check.mjs';
-import { INPUT_GLOBS, PDF_FILES, pdfInputs, readLock } from '../../tools/guide/lock.mjs';
+import { INPUT_GLOBS, MAX_PDF_BYTES, PDF_FILES, pdfInputs, readLock } from '../../tools/guide/lock.mjs';
 import { GuideError, printSettings, renderGuide } from '../../tools/guide/render.mjs';
 
 const folders = [];
@@ -51,7 +51,9 @@ async function built(change = {}) {
   put(root, 'docs/guide/changelog.json', JSON.stringify(change.changelog ?? changelog));
   put(root, 'README.md', '# Readme\n');
   const log = [];
-  const rebuild = () => build({ root, facts, shots, studio, log: (line) => log.push(line) });
+  const rebuild = () => build({
+    root, facts, shots, studio: { ...studio, ...change.studio }, log: (line) => log.push(line),
+  });
   await rebuild();
   const problems = (found = facts) => {
     const { files, text } = check(root, found, { shots });
@@ -70,7 +72,8 @@ describe('check', () => {
     const { problems } = await built();
     const more = { ...facts, map: { ...facts.map, 'fake-map': 'Bản đồ giả' } };
     expect(problems(more)).toEqual([
-      'vi: nothing mentions {map:fake-map}', 'en: nothing mentions {map:fake-map}',
+      'vi: no chapter mentions {map:fake-map}; add the token to a chapter in docs/guide/vi',
+      'en: no chapter mentions {map:fake-map}; add the token to a chapter in docs/guide/en',
     ]);
   });
 
@@ -147,6 +150,29 @@ describe('guide:build', () => {
     expect(hash({})).toBe(hash({}));
     expect(hash({ footerTemplate: '<span></span>' })).not.toBe(hash({}));
     expect(hash({ tagged: false })).not.toBe(hash({}));
+  });
+});
+
+describe('guide:build near the size limit', () => {
+  const sized = (bytes) => ({
+    print: async ({ lang }) => ({ pdf: Buffer.alloc(lang === 'vi' ? bytes : 10), pages: 1 }),
+  });
+
+  it('warns from 95% of the limit, naming the file, its size and what to do', async () => {
+    const bytes = Math.ceil(MAX_PDF_BYTES * 0.95);
+    const { log, rebuild } = await built({ studio: sized(bytes) });
+    const warning = `warning: ${PDF_FILES.vi} is ${bytes} bytes, 95% of the limit of ${MAX_PDF_BYTES}: `
+      + 'crop or drop a picture before you add one (docs/guide/README.md)';
+    expect(log.filter((line) => /limit/.test(line))).toEqual([warning]);
+    // A build that prints nothing says it again.
+    log.length = 0;
+    await rebuild();
+    expect(log).toEqual([warning, 'guide:build: nothing has changed']);
+  });
+
+  it('says nothing below that', async () => {
+    const { log } = await built({ studio: sized(Math.ceil(MAX_PDF_BYTES * 0.95) - 1) });
+    expect(log.filter((line) => /limit/.test(line))).toEqual([]);
   });
 });
 

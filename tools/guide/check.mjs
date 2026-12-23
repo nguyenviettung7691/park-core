@@ -23,12 +23,12 @@ const annotation = (message) =>
   `::warning::${message.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')}`;
 
 /**
- * What to print and the exit code. The files come first, with their fix: GitHub shows only the first
- * few warnings, and gaps in the text must not hide an outdated picture.
+ * What to print and the exit code. The command to run comes first, then the files, then the text:
+ * GitHub shows only the first few warnings of a step.
  * @param {{ files: string[], text: string[], stale: boolean, warn: boolean, pictures: number }} result
  */
 export function report({ files, text, stale, warn, pictures }) {
-  const lines = [...files, ...(stale ? [FIX] : []), ...text];
+  const lines = [...(stale ? [FIX] : []), ...files, ...text];
   if (lines.length === 0) {
     const pdfs = Object.keys(PDF_FILES).length;
     return { lines: [`guide:check: up to date (${pictures} pictures, ${pdfs} PDFs)`], code: 0 };
