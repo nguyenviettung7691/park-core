@@ -1,0 +1,23 @@
+{
+  "pdfs": {
+    "en": {
+      "file": "83bc3113101f5c9cb83b02f9ed5c6c3ce358956009ee43bf7356da94849d4166",
+      "inputs": "59092ec3a811130ad970f8106b4c40b66551fcc7cf290eb23fcb93ca6b6acea3"
+    },
+    "vi": {
+      "file": "4191d4d29cfdcdf1fb5c10785479671b497d7ec970de6aadfb64652780993faa",
+      "inputs": "8fc5c2285f12c6908b140f9e153994eb0fe0a7bce2da6bc3cefdc04436977845"
+    }
+  },
+  "shots": {
+    "hud-lesson": {
+      "image": "cf59c947f9c5ea913daa5f027cc3dfae3bc8ae44aeb6756ea0270fb3001a4d9c",
+      "inputs": "d2e933a55670c04f8c08f9cad28f075dda105cad67d5c3aa05c5e7ac41b12b89"
+    },
+    "menu": {
+      "image": "e88de7a8bc8e4e554569b01f31763bfdc022d80f51e147f3b24575266dd0da3d",
+      "inputs": "157745b8345f5fa2cbc0f242067ba6feb7c46eb209920b51d13874e4be9e9ba5"
+    }
+  },
+  "version": 1
+}

@@ -79,6 +79,8 @@ li > :last-child { margin-bottom: 0; }
 
 /* The circles look like the ones drawn on the picture. */
 figure.numbered { margin-bottom: 3mm; break-after: avoid; }
+/* Its last row would otherwise hold on to whatever follows, as the last steps of a list do. */
+.chapter figure.numbered + ol > li:nth-child(n) { break-after: auto; }
 figure.numbered + ol { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm 8mm; break-inside: avoid; }
 figure.numbered + ol > li { margin: 0; padding: 0 0 0 8mm; font-size: 10pt; line-height: 1.5; }
 figure.numbered + ol > li::before {
@@ -88,7 +90,8 @@ figure.numbered + ol > li::before {
 /* ---------- Pictures ---------- */
 figure { margin: 5mm 0 6mm; break-inside: avoid; }
 /* A full screen fills the column; a crop keeps the scale at which its text is readable. */
-figure img { display: block; zoom: 0.75; max-width: 100%; border-radius: 3mm; }
+/* A tall one is held to 112 mm (zoom also shrinks this limit), so that its steps fit below it. */
+figure img { display: block; zoom: 0.75; max-width: 100%; max-height: calc(112mm / 0.75); border-radius: 3mm; }
 figcaption { margin-top: 2mm; color: var(--ink-soft); font-size: 9.5pt; line-height: 1.45; }
 
 /* ---------- Tip ---------- */
@@ -100,6 +103,8 @@ figcaption { margin-top: 2mm; color: var(--ink-soft); font-size: 9.5pt; line-hei
 table { width: 100%; margin: 4mm 0 6mm; border-collapse: collapse; font-size: 10pt; line-height: 1.5; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
+/* A table of ten rows or fewer stays whole. */
+table:not(:has(tbody tr:nth-child(11))) { break-inside: avoid; }
 th { padding: 0 3mm 1.5mm; border-bottom: 1.2pt solid var(--accent); font-weight: 600; text-align: left; vertical-align: bottom; }
 td { padding: 2.2mm 3mm; border-bottom: 0.5pt solid var(--rule); vertical-align: baseline; }
 :is(th, td):first-child { padding-left: 0; }
