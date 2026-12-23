@@ -35,6 +35,17 @@ describe('sameLook', () => {
     expect(sameLook(picture(), raise(picture(), 5, [0, 0, 16, 16]))).toBe(false);
   });
 
+  // The dot under one letter of grey text: its block's mean moves by only 2 to 3.
+  it('rejects a pixel that changed strongly, however small the block mean', () => {
+    expect(sameLook(picture(), raise(picture(), 28, [643, 355, 1, 1]))).toBe(false);
+    expect(sameLook(raise(picture(), 60, [643, 355, 2, 2]), picture())).toBe(false);
+  });
+
+  // Two captures of one state: the edges of a drawing, 9 pixels in a block by up to 23.
+  it('accepts the noise measured at the edges of a drawing', () => {
+    expect(sameLook(picture(), raise(raise(picture(), 1), 22, [640, 352, 3, 3]))).toBe(true);
+  });
+
   it('judges the partial blocks at the right and bottom edges on their own pixels', () => {
     for (const corner of [[32, 0, 4, 16], [0, 32, 16, 4], [32, 32, 4, 4]]) {
       expect(sameLook(picture(36, 36), raise(picture(36, 36), 40, corner)), String(corner)).toBe(false);

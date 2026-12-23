@@ -6,6 +6,11 @@
 const BLOCK = 16;
 /** The largest mean difference per channel a block may have and still count as noise. */
 const NOISE = 4;
+/**
+ * From this difference in one channel a single pixel counts as a change, such as the dot under one
+ * grey letter. Repeated captures of one state differ by at most 23, at the edges of a drawing.
+ */
+const STRONG = 28;
 const QUALITY = 0.8;
 
 /**
@@ -23,8 +28,11 @@ export function sameLook(a, b) {
       let difference = 0;
       for (let y = top; y < bottom; y++) {
         for (let i = (y * a.width + left) * 4; i < (y * a.width + right) * 4; i += 4) {
-          difference += Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1])
-            + Math.abs(a.data[i + 2] - b.data[i + 2]);
+          const red = Math.abs(a.data[i] - b.data[i]);
+          const green = Math.abs(a.data[i + 1] - b.data[i + 1]);
+          const blue = Math.abs(a.data[i + 2] - b.data[i + 2]);
+          if (Math.max(red, green, blue) >= STRONG) return false;
+          difference += red + green + blue;
         }
       }
       if (difference > NOISE * 3 * (right - left) * (bottom - top)) return false;

@@ -25,15 +25,20 @@ const LOCK_FILE = 'docs/guide/guide.lock.json';
 
 /*
  * `src/storage` holds the default settings, which the driving screen shows. `src/main.ts` sets the
- * order of the stylesheets, which can change every screen, the menu included.
+ * order of the stylesheets, which can change every screen, the menu included. The single files below
+ * them hold the choices, ranges and words that a screen or the default settings take from elsewhere.
  */
 const UI_SOURCES = [
   'src/ui/**', 'src/lessons/**', 'src/input/**', 'src/storage/**', 'src/messages.ts', 'src/app.ts', 'src/main.ts',
-  'src/style.css', 'public/fonts/**', 'public/park-core-mark.svg',
+  'src/style.css', 'src/benchmark/style.css', 'public/fonts/**', 'public/park-core-mark.svg',
+  'src/audio/mix.ts', 'src/contact-stop.ts', 'src/guide-files.ts', 'src/haptics/rumble-model.ts',
+  'src/sensors/warnings.ts', 'src/vehicle/asset-contract.ts', 'src/vehicle/profiles.ts', 'src/vehicle/shifter.ts',
+  'src/views/graphics-settings.ts', 'src/views/mirror-adjust.ts', 'src/views/seat-position.ts',
+  'src/world/environments.ts', 'src/world/weather/conditions.ts', 'src/world/world-elements.ts',
 ];
 const DRIVE_SOURCES = [
   ...UI_SOURCES, 'src/render/**', 'src/world/**', 'src/vehicle/**', 'src/views/**', 'src/sensors/**',
-  'src/contact-stop.ts', 'public/assets/**',
+  'public/assets/**',
 ];
 
 /** @type {Record<'ui' | 'drive' | 'fixture', string[]>} */

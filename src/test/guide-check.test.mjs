@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, matchesGlob } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { report } from '../../tools/guide/check.mjs';
 import {
@@ -154,6 +154,9 @@ describe('picture sources', () => {
   it.each([
     ['ui', 'src/storage/persistence.ts'],
     ['ui', 'src/main.ts'],
+    ['ui', 'src/benchmark/style.css'],
+    ['ui', 'src/views/graphics-settings.ts'],
+    ['ui', 'src/world/weather/conditions.ts'],
     ['drive', 'src/contact-stop.ts'],
   ])('marks a %s picture stale when %s changes', (group, path) => {
     const root = project({ [path]: 'a', 'docs/guide/images/menu.jpg': 'menu' });
@@ -167,6 +170,16 @@ describe('picture sources', () => {
     expect(older()).toEqual([]);
     put(root, path, 'changed');
     expect(older()).toEqual(['docs/guide/images/menu.jpg is older than its sources']);
+  });
+
+  it('counts every module that a screen or the saved settings take a value from', () => {
+    const missing = globSync('src/{ui,storage}/**/*.ts').filter((path) => !path.endsWith('.test.ts')).flatMap((path) => {
+      const imports = readFileSync(path, 'utf8').matchAll(/^import (?!type )[^;]*? from '(\.[^']+)';/gm);
+      return [...imports].map(([, from]) => `${join(dirname(path), from)}.ts`.replaceAll('\\', '/'))
+        .filter((source) => !SOURCE_GROUPS.ui.some((glob) => matchesGlob(source, glob)))
+        .map((source) => `${path} imports ${source}`);
+    });
+    expect(missing).toEqual([]);
   });
 
   it('does not count a storage test', () => {
