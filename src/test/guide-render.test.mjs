@@ -28,6 +28,24 @@ const changelog = [
   { edition: 1, date: '2026-12-23', ticket: 3, vi: 'Ấn bản đầu tiên.', en: 'First edition.' },
 ];
 
+/** Changelogs with a mistake, and what both commands say about it. */
+const withRow = (change) => [{ ...changelog[0], ...change }, changelog[1]];
+const BROKEN_CHANGELOGS = [
+  [withRow({ en: undefined }), 'changelog.json: row 1 (edition 2) has no English text'],
+  [withRow({ en: ' ' }), 'changelog.json: row 1 (edition 2) has no English text'],
+  [withRow({ vi: '' }), 'changelog.json: row 1 (edition 2) has no Vietnamese text'],
+  [withRow({ date: undefined }), 'changelog.json: row 1 (edition 2) has no valid date (YYYY-MM-DD)'],
+  [withRow({ date: '05/01/2027' }), 'changelog.json: row 1 (edition 2) has no valid date (YYYY-MM-DD)'],
+  [withRow({ date: '2027-02-30' }), 'changelog.json: row 1 (edition 2) has no valid date (YYYY-MM-DD)'],
+  [withRow({ ticket: '#117' }), 'changelog.json: row 1 (edition 2) has no ticket number'],
+  [[changelog[0], { ...changelog[1], edition: undefined }], 'changelog.json: row 2 has no edition number'],
+  [[changelog[0], null], 'changelog.json: row 2 has no edition number, no valid date (YYYY-MM-DD), no ticket number, '
+    + 'no Vietnamese text, no English text'],
+  [[], 'changelog.json has no edition'],
+  [{ edition: 1 }, 'changelog.json is not a list'],
+  [null, 'changelog.json is not a list'],
+];
+
 const chapters = {
   '05-driving-screen.md': '# Màn hình khi lái\n\nMở đầu.\n\n## Cảm biến\n\nNhấn {key:sensors}.',
   '01-welcome.md': '# Chào mừng\n\n## Bạn cần gì\n\n## Bắt đầu\n\nChọn {ui:startStage}.',
@@ -64,7 +82,13 @@ describe('renderGuide', () => {
     expect(page({ lang: 'en' }).querySelector('.cover').textContent).toContain('Edition 2 · 5 January 2027');
     expect(footerTemplate({ lang: 'vi', changelog })).toContain('Ấn bản 2 · 05/01/2027');
     expect(footerTemplate({ lang: 'en', changelog })).toContain('Edition 2 · 5 January 2027');
-    expect(() => render({ changelog: [] })).toThrow(/changelog\.json/);
+  });
+
+  it.each(BROKEN_CHANGELOGS)('refuses a changelog with a mistake: %j', (broken, message) => {
+    for (const lang of ['vi', 'en']) {
+      expect(() => render({ lang, changelog: broken })).toThrow(GuideError);
+      expect(() => render({ lang, changelog: broken })).toThrow(message);
+    }
   });
 
   it('lists every edition with its ticket', () => {
@@ -299,6 +323,14 @@ describe('build', () => {
     expect(work).toEqual([]);
   });
 
+  it.each(BROKEN_CHANGELOGS)('stops before any work on a mistake in the changelog: %j', async (broken, message) => {
+    const { run, put, work } = project();
+    put('docs/guide/changelog.json', JSON.stringify(broken));
+    await expect(run()).rejects.toThrow(GuideError);
+    await expect(run()).rejects.toThrow(message);
+    expect(work).toEqual([]);
+  });
+
   it('only warns about gaps in the text', async () => {
     const { log } = await project().run();
     expect(log.join('\n')).toMatch(/warning: vi: nothing mentions \{key:sensors\}/);
@@ -331,5 +363,13 @@ describe('check', () => {
     expect(check(root, facts).problems).toContainEqual(expect.stringContaining('cannot be used here'));
     put('docs/guide/changelog.json', '{');
     expect(check(root, facts).problems).toContainEqual(expect.stringContaining('changelog.json is not valid JSON'));
+  });
+
+  it.each(BROKEN_CHANGELOGS)('lists a mistake in the changelog once, beside the other problems: %j', (broken, message) => {
+    const { root, put } = project();
+    put('docs/guide/changelog.json', JSON.stringify(broken));
+    const { problems } = check(root, facts);
+    expect(problems.filter((problem) => problem.includes('changelog.json'))).toEqual([message]);
+    expect(problems).toContain('vi: nothing mentions {key:sensors}');
   });
 });

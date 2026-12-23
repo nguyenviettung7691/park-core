@@ -41,9 +41,36 @@ function formatDate(date, lang) {
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date));
 }
 
+const isNumber = (value) => Number.isInteger(value) && value > 0;
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+/** `2027-02-30` parses too, as 2 March: only a real date comes back unchanged. */
+function isDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/** Throws unless every row is complete: a new one is typed by hand with each guide update. */
+function checkChangelog(changelog) {
+  if (!Array.isArray(changelog)) throw new GuideError('changelog.json is not a list');
+  if (changelog.length === 0) throw new GuideError('changelog.json has no edition');
+  const problems = changelog.flatMap((row, index) => {
+    const { edition, date, ticket, vi, en } = row ?? {};
+    const missing = [
+      ...(isNumber(edition) ? [] : ['no edition number']),
+      ...(isDate(date) ? [] : ['no valid date (YYYY-MM-DD)']),
+      ...(isNumber(ticket) ? [] : ['no ticket number']),
+      ...(isText(vi) ? [] : ['no Vietnamese text']),
+      ...(isText(en) ? [] : ['no English text']),
+    ];
+    const name = `row ${index + 1}${isNumber(edition) ? ` (edition ${edition})` : ''}`;
+    return missing.length > 0 ? [`changelog.json: ${name} has ${missing.join(', ')}`] : [];
+  });
+  if (problems.length > 0) throw new GuideError(problems.join('\n'));
+}
+
 /** The edition and date the cover and footer show: those of the newest row. */
 function editionLine(lang, changelog) {
-  if (!changelog[0]) throw new GuideError('changelog.json has no edition');
   const { edition, date } = changelog[0];
   return `${TEXT[lang].edition} ${edition} · ${formatDate(date, lang)}`;
 }
@@ -186,7 +213,8 @@ Source: <a href="${REPOSITORY}">${REPOSITORY}</a></p></div></section>`;
 
 /**
  * The whole guide in one language. Each `main > section` starts on a new page: the cover, the
- * contents, one per chapter, and the closing pages. Throws a `GuideError` on a mistake in the text.
+ * contents, one per chapter, and the closing pages. Throws a `GuideError` on a mistake in the text or
+ * the changelog.
  * @param {{ lang: Lang, chapters: Record<string, string>, facts: AppFacts, labelsEn: LabelsEn,
  *   changelog: Edition[], pageStarts?: number[] }} guide
  *   `chapters` are file names and their Markdown. `pageStarts` are the first pages of the chapters
@@ -194,6 +222,7 @@ Source: <a href="${REPOSITORY}">${REPOSITORY}</a></p></div></section>`;
  * @returns {string}
  */
 export function renderGuide({ lang, chapters, facts, labelsEn, changelog, pageStarts }) {
+  checkChangelog(changelog);
   const pages = Object.keys(chapters).sort().map((file) => renderChapter(file, chapters, { lang, facts, labelsEn }));
   return `<!doctype html>
 <html lang="${lang}">
