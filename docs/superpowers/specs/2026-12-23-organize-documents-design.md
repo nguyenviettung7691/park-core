@@ -178,6 +178,8 @@ recent ones may predate the wipers or HUD changes.
 
 - App pictures: 1440x900 through the real interface, Vietnamese text, nine lessons visible in the
   menu. Model pictures: 1280x720 from the existing capture page (`tests/browser/fixtures/phase-8.html`).
+  That page has drawn models black since they became lit, unless it rains, so it gets the app's noon
+  light in a temporary edit that is not committed.
 - The recap comes from a lesson really completed by the existing test driver, not a mock-up.
 - No personal controller name appears; the calibration picture uses the tests' simulated gamepad.
 - The capture script is throwaway and is not committed *(my call)*.
@@ -191,8 +193,9 @@ that branch, as they do today.
 
 ## Delivery
 
-The detailed plan is written into issue #6 first. Then one branch and one pull request close it, in commits that can be reviewed separately:
-new documents, asset documents, pictures, README, then deletions and links. Deletions come last so
+The detailed plan is written into issue #6 first. Then one branch and one
+pull request close it, in commits that can be reviewed separately: pictures, new documents, asset
+documents, README, then deletions and links. Deletions come last so
 every fact can be checked against its source. The owner reviews the pictures on the pull request.
 
 Issue #117 (map improvements) is open. If it merges first, the map pictures are retaken after it.
