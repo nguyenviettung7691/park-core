@@ -93,7 +93,7 @@ expect(() => expandTokens('{ui:help}', enWithoutHelp)).toThrow(/labels-en\.json.
 - Produces `checkText({ facts, chapters, labelsEn, shots, images, readme }): string[]`, one message per problem.
 
 **Rules**
-- `ui` sources: `src/ui/**`, `src/lessons/**`, `src/input/**`, `src/messages.ts`, `src/app.ts`, `src/style.css`, `public/fonts/**`, `public/park-core-mark.svg`. `drive` adds `src/render/**`, `src/world/**`, `src/vehicle/**`, `src/views/**`, `src/sensors/**`, `public/assets/**`. `fixture` is `drive` plus `tests/browser/fixtures/**`. `*.test.*` files never count.
+- `ui` sources: `src/ui/**`, `src/lessons/**`, `src/input/**`, `src/storage/**`, `src/messages.ts`, `src/app.ts`, `src/style.css`, `public/fonts/**`, `public/park-core-mark.svg`. `drive` adds `src/render/**`, `src/world/**`, `src/vehicle/**`, `src/views/**`, `src/sensors/**`, `public/assets/**`. `fixture` is `drive` plus `tests/browser/fixtures/**`. `*.test.*` files never count.
 - A shot's fingerprint also covers its own entry in `shots.mjs` and `tests/guide/**`.
 - Text files are hashed with CRLF turned into LF. `.gitattributes` marks `docs/guide/*.pdf` and `docs/guide/images/*.jpg` as `binary`.
 - Coverage, required in **each** language: `{stage:…}`, `{map:…}`, `{time:…}`, `{weather:…}`, `{fail:…}` and `{key:…}` for every id in the facts, and `{ui:…}` for every message key that starts with `settingsGroup`.
@@ -103,7 +103,7 @@ expect(() => expandTokens('{ui:help}', enWithoutHelp)).toThrow(/labels-en\.json.
 
 - [ ] **Step 1: Write failing tests** in temporary folders: the same file with LF and CRLF hashes the same; changing `src/ui/a.ts` changes the hash and changing `src/ui/a.test.ts` does not; a guide without `{map:alley}` in English gives exactly one message naming `en` and `map:alley`; a renamed label gives a message with the old and new text; an extra English heading and an unused picture each give one message; a PDF of 2,097,153 bytes fails and one of 2,097,152 passes; an edited PDF whose hash differs from the lock fails.
 - [ ] **Step 2:** `npx vitest run src/test/guide-check.test.mjs`. Expected: FAIL.
-- [ ] **Step 3: Implement** the modules and `"guide:check": "node tools/guide/check.mjs"`. Exit code 1 with every problem listed, ending with ``Run `npm run guide:build` and commit the result.`` when a fingerprint is stale. `--warn` prints the same list as GitHub `::warning::` lines and exits 0. When all is well: `guide:check: up to date (N pictures, 2 PDFs)`.
+- [ ] **Step 3: Implement** the modules and `"guide:check": "node tools/guide/check.mjs"`. Exit code 1 with every problem listed. Stale files come first, followed by ``Run `npm run guide:build` and commit the result.`` `--warn` prints the same list as GitHub `::warning::` lines and exits 0. When all is well: `guide:check: up to date (N pictures, 2 PDFs)`.
 - [ ] **Step 4:** Run the tests. Expected: PASS.
 - [ ] **Step 5:** Commit `feat(guide): freshness and coverage check (#3)`.
 
@@ -170,6 +170,30 @@ expect(() => expandTokens('{ui:help}', enWithoutHelp)).toThrow(/labels-en\.json.
 
 # PR 2: Full guide and menu item
 
+## Notes from PR 1
+
+Found while building and reviewing PR 1. They bind the tasks named.
+
+**Before Task 7 (pictures)**
+- Budget about **1.2 MB** of pictures per guide, not 1.6 MB: text and page structure cost about 25 KB a page. That leaves about 28 KB for each new picture, so settle crops and JPEG quality first.
+- `crop` has never been used in a capture. Scroll the cropped element into view, and fail when a marker lies outside the frame.
+- `sameLook` misses small accent changes (a removed dot or tilde). Tighten it before the 800 px pictures.
+- `settings-*` and `menu-setup` also depend on `src/views/graphics-settings.ts` and `src/world/weather/conditions.ts`. Use the `drive` group or extend `ui`. `src/benchmark/style.css` is in no group.
+- The menu picture's small text is hard to read in print. Try a tighter crop.
+
+**Before Task 8 (text)**
+- The facts have `key` and `pad` but no `wheel`, which the control card needs. Add it, and use the `keyboardOnly` value of `controlLabel`.
+- Labels with → ← ✓ (`tutorialStepDone`, `keyboardGear`, `controlsHelp`) cannot be quoted. Compare text with the fonts' unicode ranges instead of relying on the system font used for a missing letter.
+- Normalise chapter text to NFC, reject duplicate link ids, and throw when a label still contains a placeholder such as `{button}`.
+- Chapter 8 explains that lessons 5–9 give no green tick, and that stopping for 1.5 s while reversing starts a new, judged reverse. Reword the sentence that ends with two full stops after `gearRejected`.
+
+**Before Task 10 (required check)**
+- Untracked files change a fingerprint. Ignore them or name them.
+- Put the footer and print options in the PDF fingerprint, check that the changelog is newest first, and list a `null` file as a problem in `guide:build` too.
+- The check must not pass silently when it is started through a linked folder. Test `check()` and the app facts' values.
+- CI checks a PR merged with `main`, so a stale `main` would fail unrelated PRs. Decide how to handle that.
+- Until now everything was built with installed Chrome. Try the default Chromium once.
+
 ### Task 6: Open the guide from the game
 
 **Files:** Create `src/guide-files.ts`, `tools/guide/vite-plugin.ts`, `src/ui/guide-links.ts`, `src/ui/guide-links.test.ts`. Modify `vite.config.ts`, `src/messages.ts`, `src/ui/main-menu.ts`, `src/ui/help-popup.ts`, `src/ui/popup-frame.ts:9`, `src/style.css`. Tests: `src/ui/main-menu.test.ts`, `src/ui/help-popup.test.ts`, `src/ui/popup-frame.test.ts`, `tests/browser/phase-7.spec.ts`, `tests/production/precache.spec.ts`, `tests/production/offline.spec.ts`, `tests/production/release-server.ts`.
@@ -207,7 +231,7 @@ expect(() => expandTokens('{ui:help}', enWithoutHelp)).toThrow(/labels-en\.json.
 
 - [ ] **Step 1:** Add the entries and the states they need. Chapters 1, 12 and 13 need no pictures.
 - [ ] **Step 2:** `npm run guide:build -- --all`, twice. Expected: the second run changes no picture.
-- [ ] **Step 3:** Open every picture. Each must show the state it is named after, with no loading screen, cut-off text or empty mirror. The set should total at most 1.6 MB; crop further if not.
+- [ ] **Step 3:** Open every picture. Each must show the state it is named after, with no loading screen, cut-off text or empty mirror. The set should total at most 1.2 MB; crop further if not.
 - [ ] **Step 4:** Commit `feat(guide): pictures for every chapter (#3)`.
 
 ### Task 8: Vietnamese text
