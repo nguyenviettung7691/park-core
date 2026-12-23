@@ -2,8 +2,9 @@ import * as CANNON from 'cannon-es';
 import { describe, expect, it } from 'vitest';
 import type { InputFrame, SensorSnapshot, VehicleProfile } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
-import type { ActorBox } from '../world/actors';
 import { addColliderBoxes, createWorld } from '../world/colliders';
+import { car as npcCar, waitDetour } from '../world/actor-schedules';
+import { actorBoxes, createActorWorld } from '../world/actors';
 import { boxQuaternion } from '../world/oriented-box';
 import { profiles } from '../vehicle/profiles';
 import {
@@ -141,24 +142,20 @@ describe('sensors and a car on the same slope', () => {
       profile.centerOfMassHeightM * Math.sin(pitchRad));
     learner.quaternion.set(...boxQuaternion(0, pitchRad));
     world.addBody(learner);
-    const [halfHeightM, halfLengthM] = [0.725, 2.3];
-    const centreZ = -(frontOffsetM(profile) + 2 + halfLengthM) * Math.cos(pitchRad);
-    const ahead: ActorBox = {
-      id: 'car-ahead', centerM: [0, -centreZ / 8 + halfHeightM, centreZ],
-      halfExtentsM: [1.02, halfHeightM, halfLengthM], yawRad: 0, pitchRad,
-    };
-    // The horizontal ray from the bumper meets the plane of the tilted rear face.
+    const gapM = 2;
+    const centreZ = -(frontOffsetM(profile) + gapM + profile.bodySizeM[2] / 2) * Math.cos(pitchRad);
+    const actor = npcCar('car-ahead', [[0, centreZ], [0, centreZ - 20]], 2.78, waitDetour,
+      { floor: [{ x: [-5, 5], z: [-40, 40], y: [5, -5] }] });
+    const [ahead] = actorBoxes(createActorWorld(
+      { kind: 'ambient', entries: [{ actor, startS: 0, periodS: 1000 }] }, 'realistic'));
     const nose = learner.pointToWorldFrame(
       new CANNON.Vec3(0, 0.45 - profile.centerOfMassHeightM, -frontOffsetM(profile)));
-    const normal = new CANNON.Vec3(0, -Math.sin(pitchRad), Math.cos(pitchRad));
-    const rearFace = new CANNON.Vec3(...ahead.centerM).vadd(normal.scale(halfLengthM));
-    const expectedM = nose.vsub(rearFace).dot(normal) / normal.z;
-    expect(nose.y).toBeLessThan(ahead.centerM[1] - halfHeightM); // a flat height test would miss it
+    expect(nose.y).toBeLessThan(ahead.centerM[1] - ahead.halfExtentsM[1]); // a flat height test would miss it
 
     const { readings } = createSensors(world, learner, profile, new Set(), () => [ahead]).sample(0);
     const reading = readings.find(({ id }) => id === 'front-center')!;
     expect(reading.obstacleId).toBe('car-ahead');
-    expect(reading.distanceM).toBeCloseTo(expectedM, 6);
-    expect(Math.abs(expectedM - 2)).toBeLessThan(0.15);
+    // The faces are gapM apart along the slope; the ray between them is level.
+    expect(reading.distanceM).toBeCloseTo(gapM / Math.cos(pitchRad), 6);
   });
 });

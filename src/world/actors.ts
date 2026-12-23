@@ -17,7 +17,7 @@ import { profiles } from '../vehicle/profiles';
 import { floorHeightAt, floorPoseAt } from './floor-profile';
 import { orientedRectangle, polygonsOverlap } from './footprint';
 import { COMFORT_DECEL_MPS2, cornerSpeedLimit, pathBends } from './npc-speed';
-import { sameFloor } from './oriented-box';
+import { sameFloor, toBoxWorld } from './oriented-box';
 import {
   convexHull, gapDecision, GAP_LOOKAHEAD_M, type GapDecision, type Point,
 } from './pedestrian-gap';
@@ -114,6 +114,7 @@ export interface ActorPose {
 
 export interface ActorBox {
   readonly id: string;
+  /** Centre of the box as drawn: a tilted car leans about the floor point under it. */
   readonly centerM: Vec3Data;
   readonly halfExtentsM: Vec3Data;
   readonly yawRad: number;
@@ -1859,7 +1860,15 @@ export function actorBoxes(state: ActorWorldState): readonly ActorBox[] {
       halfExtentsM: definition.halfExtentsM,
       yawRad: at.yawRad,
     };
-    boxes.push(standPitch === 0 ? box : { ...box, pitchRad: standPitch });
+    if (standPitch === 0) {
+      boxes.push(box);
+      return;
+    }
+    const halfHeightM = definition.halfExtentsM[1];
+    const onFloor = {
+      ...box, centerM: [at.x, standY - halfHeightM, at.z] as const, pitchRad: standPitch,
+    };
+    boxes.push({ ...onFloor, centerM: toBoxWorld(onFloor, [0, halfHeightM, 0]) });
   });
   return boxes;
 }

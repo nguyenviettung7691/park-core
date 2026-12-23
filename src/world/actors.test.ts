@@ -32,6 +32,7 @@ import { scenarios } from '../lessons/scenarios';
 import { ambientSchedules, car as npcCar, passDetour, waitDetour } from './actor-schedules';
 import { poseLearner } from './actor-schedules-test-utils';
 import { orientedRectangle, polygonsOverlap } from './footprint';
+import { toBoxWorld } from './oriented-box';
 import { profiles } from '../vehicle/profiles';
 
 const DT = 1 / 120;
@@ -1702,7 +1703,6 @@ describe('actors on a sloping floor', () => {
       expect(pose.positionM[1]).toBeCloseTo((frontY + rearY) / 2 + halfHeightM, 9);
       expect(pose.pitchRad).toBeCloseTo(Math.atan((frontY - rearY) / sedan.wheelbaseM), 9);
       const [box] = actorBoxes(world);
-      expect(box.centerM).toEqual(pose.positionM);
       expect(box.pitchRad ?? 0).toBe(pose.pitchRad);
       steepest = Math.min(steepest, pose.pitchRad);
       world = stepActors(world, learner(), DT).state;
@@ -1712,6 +1712,22 @@ describe('actors on a sloping floor', () => {
     expect(scaleAt.length).toBeGreaterThan(0);
     for (const [z, y] of scaleAt) expect(y).toBeCloseTo(rampY(z), 9);
   });
+
+  it.each([['up', UP], ['down', DOWN]] as const)(
+    'stands the box of a car facing %s the slope on the floor point under it', (_name, path) => {
+      let world = createActorWorld(ambientOf(npcCar('car-ramp', path, 5.56, waitDetour, { floor: RAMP })),
+        'realistic');
+      let onSlope = 0;
+      for (; actorPoses(world)[0].visible; world = stepActors(world, learner(), DT).state) {
+        const { positionM: [x, y, z] } = actorPoses(world)[0];
+        const [box] = actorBoxes(world);
+        const halfHeightM = box.halfExtentsM[1];
+        const bottom = toBoxWorld(box, [0, -halfHeightM, 0]);
+        [x, y - halfHeightM, z].forEach((value, axis) => expect(bottom[axis]).toBeCloseTo(value, 6));
+        if (Math.abs(box.pitchRad ?? 0) > 0.12) onSlope += 1;
+      }
+      expect(onSlope).toBeGreaterThan(100);
+    });
 
   it('stops for a learner standing 10 m down the slope, and never touches it', () => {
     // At 8 m/s the car must brake from 11 m away, where its own floor is 1.4 m above the learner's.
