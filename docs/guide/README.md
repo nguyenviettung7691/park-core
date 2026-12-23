@@ -62,8 +62,9 @@ The rest is yours to find:
 Counts are typed by hand in titles and sentences, in both languages: search for "nine", "chín" and so on.
 
 So are other facts: 15 km/h, 8, 6 and 5 degrees, 15 and 8 seconds, how slippery the road is, distances, car sizes.
-When you change a number in the app, search the guide for the old one. Only the table of difficulty and the time and weather of
-each lesson are compared with the app, in `src/test/guide-facts.test.mjs`.
+When you change a number in the app, search the guide for the old one. `src/test/guide-facts.test.mjs` compares only three
+things with the app: the table of difficulty, the time and weather of each lesson, and the keys typed into the steering wheel
+column of the control card.
 
 ## Near the size limit
 
