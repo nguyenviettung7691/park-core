@@ -150,7 +150,12 @@ Defaults for a standard Xbox-style gamepad:
 | `Menu` | Choose a mirror, then tilt it with the D-pad |
 | `View` | Pause; press again to resume |
 
-Keys for the quick settings and confirming a step also work while a gamepad is selected.
+The D-pad moves the stick only on controllers the browser reports as standard. On any other
+device without R and D buttons, hold the brake and use the arrow keys.
+
+While a gamepad is selected, the keyboard still works for everything except throttle, brake
+and steering. After pausing, release the pedals before resuming. If the browser does not
+recapture the mouse, click the resume button.
 
 ### Wheels and calibration
 
@@ -166,7 +171,8 @@ no wheel or controller has been certified.
 
 **Rumble.** A supported controller shakes for curbs, wheel stops, collisions, gear changes,
 the parking brake and the indicator stalk. It is rumble only: browsers cannot send steering
-force feedback, and many wheels get no rumble at all.
+force feedback, and many wheels get no rumble at all. Turn it off or change its strength in
+*Cài đặt*, under *Âm thanh*.
 
 ## Cars and views
 
