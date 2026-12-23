@@ -280,6 +280,17 @@ environment GLBs are unchanged. Promoted environment GLB SHA-256: carpark
 `413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11` (6,764 triangles,
 546,240 bytes, worst sandbox main pass 80 sedan / 78 CUV).
 
+The issue #117 one-way street ("Đường 1 chiều", environment id `roadside`) went through the
+same gate and is promoted: the developer approved the candidate by hash and captures on
+2026-12-23. The public GLB was generated with `node tools\generate-assets.mjs` and matches
+the approved hash exactly; the other five environment GLBs are unchanged. Promoted
+environment GLB SHA-256 (supersedes the roadside hashes above, which remain records of
+earlier approvals): roadside
+`e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` (27,016 triangles,
+2,166,232 bytes, 9 drawn meshes). Highest free-drive main pass found: 91 calls with the
+learner's own lamps mostly dark, 98 with every learner lamp lit (reverse, brake, handbrake,
+wipers, hazards, seatbelt warning), at (-1.15, -47, 0), chase view, night storm, 86-90 s.
+
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with
 another run. The review output must be outside the repository or inside
@@ -394,9 +405,9 @@ The garage GLB carries a hidden `WallsAndCurbs/WheelStopTemplate` (one mesh,
 1.8 x 0.11 x 0.15 m, centred on its origin). The loader requires it, and
 `createLessonScene` clones it for every `wheel-stop` collider in the scenario,
 taking the collider's id, position and yaw; it throws if a stage has stops but no
-template, and never builds a parked car for a stop. Roadside curbs are 0.11 m tall
-(`CurbLeft`/`CurbRight` 0.3 x 0.11 x 32 m at x = +/-4.2); art and colliders must
-move together.
+template, and never builds a parked car for a stop. Roadside curbs are 0.3 m wide and
+0.11 m tall (`CurbSolids`, main-street faces at x = +/-4.05 m); art and colliders both come
+from `src\world\maps\oneWay.ts` and must move together.
 
 `src\world\colliders.ts` and `src\lessons\scenarios.ts` remain authoritative.
 Parked lesson cars clone exterior/wheel resources, fit their visible bounds

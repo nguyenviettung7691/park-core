@@ -27,10 +27,16 @@ Vietnamese.
 - **Tutorial-first interface:** Illustrated lesson goals, a stable driving
   coach, paused settings, and constructive recaps with expandable metrics.
 - **Vehicles and scenery:** Distinct original Sedan/CUV artwork, cockpits,
-  six original environments (garage, roadside, narrow alley, two-way street, park
+  six original environments (garage, *Đường 1 chiều*, narrow alley, two-way street, park
   country road and a multi-storey car park with 1:8 ramps), and visible parked lesson vehicles.
+  *Đường 1 chiều* is a Vietnamese shopping street about 100 m long, with two lanes one way
+  and a drivable one-way loop round a block.
   Free drive offers all six maps chosen from a picker on the main menu and remembered
   with your progress; lessons keep their own environments.
+
+  ![One-way shopping street free-drive map seen from above, with the loop round its block](docs/images/maps/roadside.png)
+
+  ![Đường 1 chiều from the driver's seat at the spawn: shop signs, parked cars and two lanes running one way](docs/images/maps/roadside-driver.png)
 
   ![Alley free-drive map seen from above](docs/images/maps/alley.png)
 
@@ -50,17 +56,17 @@ Vietnamese.
   they are needed. The garage and the car park's covered decks stay dry under steady
   ceiling light.
 
-  ![Roadside at clear noon, chase view](docs/images/weather/roadside-noon-clear.png)
+  ![Đường 1 chiều at clear noon, chase view between the open shop fronts](docs/images/weather/roadside-noon-clear.png)
 
-  ![Roadside at a cloudy sunset, chase view](docs/images/weather/roadside-sunset-cloudy.png)
+  ![Đường 1 chiều at a cloudy sunset, chase view](docs/images/weather/roadside-sunset-cloudy.png)
 
-  ![Roadside at night with the headlights lighting the road ahead](docs/images/weather/roadside-night-headlights.png)
+  ![Đường 1 chiều at night: lit shop fronts and the headlights lighting the road ahead](docs/images/weather/roadside-night-headlights.png)
 
-  ![Roadside in fog at noon, the far end of the street fading out](docs/images/weather/roadside-noon-fog.png)
+  ![Đường 1 chiều in fog at noon, the far end of the street fading out](docs/images/weather/roadside-noon-fog.png)
 
-  ![Roadside in an afternoon storm with rain streaks and drops on the windscreen](docs/images/weather/roadside-afternoon-storm.png)
+  ![Đường 1 chiều in an afternoon storm from the driver's seat, with rain streaks and the wipers running](docs/images/weather/roadside-afternoon-storm.png)
 
-  ![Roadside in fog at noon with the 360-degree inset on: the car stays clear from above while the street ahead fades](docs/images/weather/roadside-fog-overhead.png)
+  ![Đường 1 chiều in fog at noon with the 360-degree inset on: the car stays clear from above while the street ahead fades](docs/images/weather/roadside-fog-overhead.png)
 
   ![Car park level 1 at night under indoor light, outside dark beyond the parapets](docs/images/weather/carpark-l1-night.png)
 
@@ -71,8 +77,8 @@ Vietnamese.
   menu, *Người đi bộ* (pedestrians), *Xe đang chạy* (moving cars) and *Vật cản*
   (obstacles such as parked cars, bikes and rocks). They are remembered with your
   progress and applied when the drive starts; lessons are unaffected and always keep
-  their authored actors and obstacles. The obstacle switch is disabled on the garage
-  and roadside, which have none.
+  their authored actors and obstacles. The obstacle switch is disabled on the garage,
+  which has none.
 
   ![Free-drive menu with the Thế giới switches, cars switched off on the alley map](docs/images/test-drive-world/menu-world-elements.png)
 - **Other road users:** In free drive the moving cars and walkers behave like real ones.
