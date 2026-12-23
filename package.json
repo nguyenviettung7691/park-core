@@ -16,6 +16,7 @@
     "test:affected": "node tools/affected-tests.mjs",
     "test:browser": "playwright test",
     "test:production": "playwright test -c playwright.production.config.ts",
+    "guide:check": "node tools/guide/check.mjs",
     "assets:generate": "node tools/generate-assets.mjs",
     "assets:check": "node tools/asset-workflow.mjs check",
     "assets:review": "node tools/asset-workflow.mjs review",

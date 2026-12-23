@@ -1,0 +1,330 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { report } from '../../tools/guide/check.mjs';
+import {
+  MAX_PDF_BYTES, PDF_FILES, SOURCE_GROUPS, checkFiles, hashFiles, pdfInputs, readLock, shotInputs, writeLock,
+} from '../../tools/guide/lock.mjs';
+import { checkText } from '../../tools/guide/rules.mjs';
+
+const folders = [];
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+function put(root, path, content) {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), content);
+}
+
+function project(files = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'guide-check-'));
+  folders.push(root);
+  for (const [path, content] of Object.entries(files)) put(root, path, content);
+  return root;
+}
+
+const facts = {
+  ui: { startStage: 'Bắt đầu bài học', settingsGroupAudio: 'Âm thanh' },
+  stage: { 1: 'Giai đoạn 1' },
+  map: { alley: 'Ngõ hẹp' },
+  time: { night: 'Ban đêm' },
+  weather: { fog: 'Sương mù' },
+  fail: { collision: 'Va chạm' },
+  key: { seatbelt: ['B'], lookLeft: ['chuột'] },
+  pad: { seatbelt: ['D-pad Trái'], lookLeft: ['X'] },
+};
+
+const labelsEn = {
+  'ui:settingsGroupAudio': { vi: 'Âm thanh', en: 'Sound' },
+  'stage:1': { vi: 'Giai đoạn 1', en: 'Stage 1' },
+  'map:alley': { vi: 'Ngõ hẹp', en: 'Narrow alley' },
+  'time:night': { vi: 'Ban đêm', en: 'Night' },
+  'weather:fog': { vi: 'Sương mù', en: 'Fog' },
+  'fail:collision': { vi: 'Va chạm', en: 'Collision' },
+  'cap:chuột': { vi: 'chuột', en: 'mouse' },
+};
+
+const chapter = [
+  '# Title',
+  '## One',
+  '{ui:settingsGroupAudio} {stage:1} {map:alley} {time:night} {weather:fog} {fail:collision}',
+  '{shot:menu | Menu}',
+  '## Two',
+  '{key:seatbelt} {key:lookLeft}',
+  '{shot:hud | HUD}',
+].join('\n');
+
+const shots = [
+  { id: 'menu', group: 'ui', state: 'menu', width: 1280 },
+  { id: 'hud', group: 'drive', state: 'lesson', width: 800 },
+];
+
+const text = (change = {}) => checkText({
+  facts,
+  chapters: { vi: { '01-a.md': chapter }, en: { '01-a.md': chapter } },
+  labelsEn,
+  shots,
+  images: ['menu.jpg', 'hud.jpg'],
+  readme: '',
+  ...change,
+});
+
+const english = (markdown) => ({ chapters: { vi: { '01-a.md': chapter }, en: { '01-a.md': markdown } } });
+
+describe('hashFiles', () => {
+  it('hashes a text file the same with LF and CRLF line endings', () => {
+    for (const path of ['src/a.ts', 'docs/a.md', 'public/assets/LICENSE']) {
+      const lf = project({ [path]: 'one\ntwo\n' });
+      const crlf = project({ [path]: 'one\r\ntwo\r\n' });
+      expect(hashFiles(crlf, [path])).toBe(hashFiles(lf, [path]));
+    }
+  });
+
+  it('hashes a binary file byte for byte', () => {
+    const lf = project({ 'public/a.png': 'one\ntwo' });
+    const crlf = project({ 'public/a.png': 'one\r\ntwo' });
+    expect(hashFiles(crlf, ['public/a.png'])).not.toBe(hashFiles(lf, ['public/a.png']));
+  });
+
+  it('counts sources and renames, not tests, and ignores the order of the globs', () => {
+    const root = project({ 'src/ui/a.ts': 'a', 'src/ui/a.test.ts': 'test', 'src/app.ts': 'app' });
+    const hash = () => hashFiles(root, SOURCE_GROUPS.ui);
+    const before = hash();
+    expect(hashFiles(root, [...SOURCE_GROUPS.ui].reverse())).toBe(before);
+    put(root, 'src/ui/a.test.ts', 'changed');
+    expect(hash()).toBe(before);
+    put(root, 'src/ui/a.ts', 'changed');
+    expect(hash()).not.toBe(before);
+    put(root, 'src/ui/a.ts', 'a');
+    expect(hash()).toBe(before);
+    rmSync(join(root, 'src/ui/a.ts'));
+    put(root, 'src/ui/b.ts', 'a');
+    expect(hash()).not.toBe(before);
+  });
+});
+
+describe('fingerprints', () => {
+  it('nests the source groups', () => {
+    expect(SOURCE_GROUPS.drive).toEqual(expect.arrayContaining(SOURCE_GROUPS.ui));
+    expect(SOURCE_GROUPS.fixture).toEqual([...SOURCE_GROUPS.drive, 'tests/browser/fixtures/**']);
+  });
+
+  it('covers the picture entry and the capture code', () => {
+    const root = project({ 'tests/guide/states.ts': 'a' });
+    const before = shotInputs(root, shots[0]);
+    expect(shotInputs(root, { ...shots[0], width: 800 })).not.toBe(before);
+    put(root, 'tests/guide/states.ts', 'b');
+    expect(shotInputs(root, shots[0])).not.toBe(before);
+  });
+
+  it('covers the page, its style, the fonts and only the pictures it shows', () => {
+    const root = project({
+      'docs/guide/guide.css': 'css', 'public/fonts/a.woff2': 'font',
+      'docs/guide/images/menu.jpg': 'menu', 'docs/guide/images/hud.jpg': 'hud',
+    });
+    const html = '<img src="images/menu.jpg">\n';
+    const before = pdfInputs(root, html);
+    expect(pdfInputs(root, html.replace('\n', '\r\n'))).toBe(before);
+    put(root, 'docs/guide/images/hud.jpg', 'new');
+    expect(pdfInputs(root, html)).toBe(before);
+    expect(pdfInputs(root, `${html}<p>`)).not.toBe(before);
+    for (const path of ['docs/guide/guide.css', 'public/fonts/a.woff2', 'docs/guide/images/menu.jpg']) {
+      const previous = pdfInputs(root, html);
+      put(root, path, `${path} changed`);
+      expect(pdfInputs(root, html)).not.toBe(previous);
+    }
+  });
+
+  it('writes the lock with sorted keys and reads it back', () => {
+    const root = project();
+    expect(readLock(root)).toEqual({ version: 1, shots: {}, pdfs: {} });
+    const lock = { version: 1, shots: { b: { inputs: '1', image: '2' }, a: { inputs: '3', image: '4' } }, pdfs: {} };
+    writeLock(root, lock);
+    expect(readLock(root)).toEqual(lock);
+    const written = readFileSync(join(root, 'docs/guide/guide.lock.json'), 'utf8');
+    expect(JSON.stringify(JSON.parse(written))).toBe(
+      '{"pdfs":{},"shots":{"a":{"image":"4","inputs":"3"},"b":{"image":"2","inputs":"1"}},"version":1}');
+  });
+});
+
+describe('checkFiles', () => {
+  const html = { vi: '<img src="images/menu.jpg">', en: '<p>en</p>' };
+
+  /** A guide that is up to date, with its lock. */
+  function built() {
+    const root = project({
+      'src/ui/a.ts': 'a',
+      'docs/guide/images/menu.jpg': 'menu',
+      [PDF_FILES.vi]: 'vi',
+      [PDF_FILES.en]: 'en',
+    });
+    const lock = {
+      version: 1,
+      shots: { menu: { inputs: shotInputs(root, shots[0]), image: hashFiles(root, ['docs/guide/images/menu.jpg']) } },
+      pdfs: Object.fromEntries(['vi', 'en'].map((lang) => [lang,
+        { inputs: pdfInputs(root, html[lang]), file: hashFiles(root, [PDF_FILES[lang]]) }])),
+    };
+    const check = (change = {}) => checkFiles({ root, lock, shots: [shots[0]], html, ...change });
+    return { root, lock, check };
+  }
+
+  it('finds nothing in a guide that is up to date', () => {
+    expect(built().check()).toEqual({ problems: [], stale: false });
+  });
+
+  it('reports a picture older than its sources', () => {
+    const { root, check } = built();
+    put(root, 'src/ui/a.ts', 'changed');
+    const { problems, stale } = check();
+    expect(problems).toEqual([expect.stringMatching(/menu\.jpg.*older/)]);
+    expect(stale).toBe(true);
+  });
+
+  it('reports a picture and a PDF edited outside the build', () => {
+    const { root, check } = built();
+    put(root, 'docs/guide/images/menu.jpg', 'edited');
+    put(root, PDF_FILES.en, 'edited');
+    const { problems, stale } = check({ html: undefined });
+    expect(problems).toEqual([
+      expect.stringMatching(/menu\.jpg.*lock/),
+      expect.stringMatching(/user-guide-en\.pdf.*lock/),
+    ]);
+    expect(stale).toBe(true);
+  });
+
+  it('compares the PDF sources only when given the pages', () => {
+    const { check } = built();
+    const changed = { ...html, en: '<p>new</p>' };
+    expect(check({ html: changed }).problems).toEqual([expect.stringMatching(/user-guide-en\.pdf.*older/)]);
+    expect(check({ html: undefined }).problems).toEqual([]);
+  });
+
+  it('accepts a PDF of exactly the size limit and rejects one byte more', () => {
+    const { root, lock, check } = built();
+    const size = (bytes) => {
+      put(root, PDF_FILES.vi, Buffer.alloc(bytes));
+      lock.pdfs.vi.file = hashFiles(root, [PDF_FILES.vi]);
+      return check();
+    };
+    expect(MAX_PDF_BYTES).toBe(2_097_152);
+    expect(size(2_097_152).problems).toEqual([]);
+    expect(size(2_097_153)).toEqual({
+      problems: [expect.stringMatching(/huong-dan-su-dung\.pdf.*2097153.*2097152/)], stale: false,
+    });
+  });
+
+  it('lists missing files and entries without crashing on an empty folder', () => {
+    const root = project();
+    const { problems, stale } = checkFiles({ root, lock: readLock(root), shots: [shots[0]] });
+    expect(problems).toEqual([
+      expect.stringMatching(/menu\.jpg is missing/),
+      expect.stringMatching(/huong-dan-su-dung\.pdf is missing/),
+      expect.stringMatching(/user-guide-en\.pdf is missing/),
+    ]);
+    expect(stale).toBe(true);
+  });
+
+  it('reports files the lock does not know', () => {
+    const { check } = built();
+    expect(check({ lock: { version: 1, shots: {}, pdfs: {} } }).problems).toHaveLength(3);
+  });
+});
+
+describe('checkText', () => {
+  it('finds nothing in a complete guide', () => {
+    expect(text()).toEqual([]);
+  });
+
+  it('names the language and the token that a guide never mentions', () => {
+    const problems = text(english(chapter.replace('{map:alley}', '')));
+    expect(problems).toEqual([expect.stringContaining('{map:alley}')]);
+    expect(problems[0]).toMatch(/^en:/);
+  });
+
+  it('asks for every settings group and key, but no other label or pad control', () => {
+    const problems = text({ chapters: { vi: {}, en: {} }, labelsEn: {}, images: [] });
+    const wanted = ['stage:1', 'map:alley', 'time:night', 'weather:fog',
+      'fail:collision', 'key:seatbelt', 'key:lookLeft', 'ui:settingsGroupAudio'];
+    expect(problems).toEqual(['vi', 'en'].flatMap((lang) =>
+      wanted.map((token) => `${lang}: nothing mentions {${token}}`)));
+  });
+
+  it('shows the old and the new text of a renamed label', () => {
+    const renamed = { ...facts, map: { alley: 'Hẻm nhỏ' } };
+    expect(text({ facts: renamed })).toEqual([expect.stringMatching(/map:alley.*"Ngõ hẹp".*"Hẻm nhỏ"/)]);
+  });
+
+  it('reports a label no token uses', () => {
+    const extra = { ...labelsEn, 'ui:startStage': { vi: 'Bắt đầu bài học', en: 'Start' } };
+    expect(text({ labelsEn: extra })).toEqual([expect.stringMatching(/ui:startStage.*not used/)]);
+  });
+
+  it('lists unknown ids and missing English text once, with the language, file and line', () => {
+    const typo = `${chapter}\n{ui:startStge} {shot:mneu}`;
+    const problems = text({
+      chapters: { vi: { '01-a.md': typo }, en: { '01-a.md': typo } },
+      labelsEn: { ...labelsEn, 'map:alley': undefined },
+    });
+    expect(problems).toEqual(expect.arrayContaining([
+      'vi/01-a.md: line 8: {ui:startStge}: unknown id',
+      'vi/01-a.md: line 8: {shot:mneu}: unknown picture',
+      'en/01-a.md: line 3: {map:alley}: labels-en.json has no English text for map:alley',
+      'en/01-a.md: line 8: {ui:startStge}: unknown id',
+      'en/01-a.md: line 8: {shot:mneu}: unknown picture',
+    ]));
+    expect(problems).toHaveLength(6);
+  });
+
+  it('reports an id that only exists on every object as unknown', () => {
+    expect(text(english(`${chapter}\n{key:constructor}`))).toEqual(['en/01-a.md: line 8: {key:constructor}: unknown id']);
+  });
+
+  it('turns a malformed token into one problem, not a crash or a flood', () => {
+    expect(text(english(chapter.replace('{map:alley}', '{map:alley')))).toEqual([
+      expect.stringMatching(/^en\/01-a\.md: line 3: unclosed token/),
+    ]);
+  });
+
+  it('reports an extra English heading once', () => {
+    expect(text(english(`${chapter}\n## Three\n### not counted`))).toEqual([
+      expect.stringMatching(/01-a\.md.*vi has 2.*en has 3/),
+    ]);
+  });
+
+  it('reports chapters and pictures that differ between the languages', () => {
+    const extra = text({ chapters: { vi: { '01-a.md': chapter }, en: { '01-a.md': chapter, '02-b.md': '' } } });
+    expect(extra).toEqual([expect.stringMatching(/02-b\.md.*missing in vi/)]);
+    const swapped = chapter.replace('{shot:menu | Menu}', '{shot:x}').replace('{shot:hud | HUD}', '{shot:menu}')
+      .replace('{shot:x}', '{shot:hud}');
+    expect(text(english(swapped))).toEqual([expect.stringMatching(/01-a\.md.*pictures.*menu, hud.*hud, menu/)]);
+  });
+
+  it('reports a picture that neither a chapter nor the README shows', () => {
+    const images = ['menu.jpg', 'hud.jpg', 'old.jpg'];
+    expect(text({ images })).toEqual([expect.stringMatching(/old\.jpg.*not used/)]);
+    expect(text({ images, readme: '![](docs/guide/images/old.jpg)' })).toEqual([]);
+  });
+});
+
+describe('report', () => {
+  it('says the guide is up to date', () => {
+    expect(report({ problems: [], stale: false, warn: false, pictures: 2 }))
+      .toEqual({ lines: ['guide:check: up to date (2 pictures, 2 PDFs)'], code: 0 });
+  });
+
+  it('lists every problem, fails, and names the fix when a fingerprint is stale', () => {
+    const { lines, code } = report({ problems: ['a', 'b'], stale: true, warn: false, pictures: 2 });
+    expect(code).toBe(1);
+    expect(lines).toEqual(['a', 'b', 'Run `npm run guide:build` and commit the result.']);
+    expect(report({ problems: ['a'], stale: false, warn: false, pictures: 2 }).lines).toEqual(['a']);
+  });
+
+  it('only warns with --warn, as GitHub annotations', () => {
+    expect(report({ problems: ['a%\nb'], stale: true, warn: true, pictures: 2 })).toEqual({
+      lines: ['::warning::a%25%0Ab', '::warning::Run `npm run guide:build` and commit the result.'],
+      code: 0,
+    });
+  });
+});

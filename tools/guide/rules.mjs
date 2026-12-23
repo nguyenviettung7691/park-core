@@ -1,0 +1,125 @@
+/* The user guide's text rules: coverage, language parity, stale translations, unused pictures (#3). */
+import { IMAGES_DIR } from './lock.mjs';
+import { expandTokens, findTokens } from './tokens.mjs';
+
+/** @typedef {import('./app-facts.mjs').AppFacts} AppFacts */
+/** @typedef {import('./tokens.mjs').LabelsEn} LabelsEn */
+/** @typedef {Record<string, string>} Chapters File name to Markdown. */
+
+const LANGS = ['vi', 'en'];
+const COVERED = ['stage', 'map', 'time', 'weather', 'fail', 'key'];
+
+const same = (a, b) => a.length === b.length && a.every((item, index) => item === b[index]);
+
+/** The tokens of one chapter, and what is wrong with them. `broken`: it could not be read. */
+function readChapter(markdown, { facts, lang, labelsEn, shotIds }) {
+  let tokens;
+  try {
+    tokens = findTokens(markdown);
+  } catch (error) {
+    return { tokens: [], problems: [error.message], broken: true };
+  }
+  const problems = new Map();
+  for (const { kind, id, line } of tokens) {
+    let problem;
+    if (kind === 'shot') {
+      if (!shotIds.has(id)) problem = 'unknown picture';
+    } else {
+      try {
+        expandTokens(`{${kind}:${id}}`, { facts, lang, labelsEn, figure: () => '' });
+      } catch (error) {
+        problem = error.cause.message;
+      }
+    }
+    const key = `${kind}:${id}`;
+    if (problem && !problems.has(key)) problems.set(key, `line ${line}: {${key}}: ${problem}`);
+  }
+  return { tokens, problems: [...problems.values()], broken: false };
+}
+
+/** The `labels-en.json` entries a token needs: its label, and any keycap that needs English. */
+function labelKeys({ kind, id }, facts) {
+  if (kind === 'key' || kind === 'pad') {
+    return Object.hasOwn(facts[kind], id) ? facts[kind][id].map((cap) => `cap:${cap}`) : [];
+  }
+  return [`${kind}:${id}`];
+}
+
+function appText(key, facts) {
+  const colon = key.indexOf(':');
+  const kind = key.slice(0, colon);
+  const id = key.slice(colon + 1);
+  return kind === 'cap' ? id : facts[kind]?.[id];
+}
+
+/**
+ * @param {{ facts: AppFacts, chapters: { vi: Chapters, en: Chapters }, labelsEn: LabelsEn,
+ *   shots: { id: string }[], images: string[], readme: string }} guide
+ *   `images` are the file names in docs/guide/images.
+ * @returns {string[]} One message per problem.
+ */
+export function checkText({ facts, chapters, labelsEn, shots, images, readme }) {
+  const problems = [];
+  const shotIds = new Set(shots.map((shot) => shot.id));
+  const usedLabels = new Set();
+  const usedImages = new Set();
+  const read = { vi: {}, en: {} };
+  let anyBroken = false;
+
+  for (const lang of LANGS) {
+    const mentioned = new Set();
+    let broken = false;
+    for (const name of Object.keys(chapters[lang]).sort()) {
+      const chapter = readChapter(chapters[lang][name], { facts, lang, labelsEn, shotIds });
+      read[lang][name] = chapter;
+      broken ||= chapter.broken;
+      problems.push(...chapter.problems.map((problem) => `${lang}/${name}: ${problem}`));
+      for (const token of chapter.tokens) {
+        mentioned.add(`${token.kind}:${token.id}`);
+        if (token.kind === 'shot') usedImages.add(`${token.id}.jpg`);
+        else for (const key of labelKeys(token, facts)) usedLabels.add(key);
+      }
+    }
+    anyBroken ||= broken;
+    // With an unreadable chapter, what is mentioned or used is not known.
+    if (broken) continue;
+    const wanted = [
+      ...COVERED.flatMap((kind) => Object.keys(facts[kind]).map((id) => `${kind}:${id}`)),
+      ...Object.keys(facts.ui).filter((id) => id.startsWith('settingsGroup')).map((id) => `ui:${id}`),
+    ];
+    for (const token of wanted) {
+      if (!mentioned.has(token)) problems.push(`${lang}: nothing mentions {${token}}`);
+    }
+  }
+
+  for (const name of [...new Set(LANGS.flatMap((lang) => Object.keys(chapters[lang])))].sort()) {
+    const missing = LANGS.find((lang) => !Object.hasOwn(chapters[lang], name));
+    if (missing) {
+      problems.push(`${name}: the chapter is missing in ${missing}`);
+      continue;
+    }
+    const [vi, en] = LANGS.map((lang) => (chapters[lang][name].match(/^##(?!#)/gm) ?? []).length);
+    if (vi !== en) problems.push(`${name}: different "##" headings: vi has ${vi}, en has ${en}`);
+    if (read.vi[name].broken || read.en[name].broken) continue;
+    const [viShots, enShots] = LANGS.map((lang) =>
+      read[lang][name].tokens.filter((token) => token.kind === 'shot').map((token) => token.id));
+    if (!same(viShots, enShots)) {
+      problems.push(`${name}: different pictures: vi has [${viShots.join(', ')}], en has [${enShots.join(', ')}]`);
+    }
+  }
+
+  if (anyBroken) return problems;
+  for (const [key, entry] of Object.entries(labelsEn)) {
+    const text = appText(key, facts);
+    if (!usedLabels.has(key)) problems.push(`labels-en.json: ${key} is not used by any chapter`);
+    else if (text !== undefined && entry?.vi !== text) {
+      problems.push(`labels-en.json: ${key} is stale: it says "${entry?.vi}", the app says "${text}"`);
+    }
+  }
+  for (const image of images) {
+    if (!usedImages.has(image) && !readme.includes(`${IMAGES_DIR}/${image}`)) {
+      problems.push(`${IMAGES_DIR}/${image} is not used by any chapter or the README`);
+    }
+  }
+  return problems;
+}
