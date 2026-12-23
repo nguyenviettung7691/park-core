@@ -59,6 +59,6 @@ Xe là số tự động. Khi cài số D và nhả phanh, xe tự lăn chậm m
 6. Nhấn {key:ignition} để tắt động cơ, rồi chờ khoảng hai giây. Bảng {ui:successTitle} hiện ra.
 7. Nhấn {ui:continue} để về màn hình chính. Bài 2 đã mở và được chọn sẵn.
 
-Nếu xe va chạm hoặc leo qua cục chặn, bảng {ui:failTitle} hiện ra cùng lý do. Nhấn {ui:retryLesson} để làm lại.
+Nếu xe va chạm hoặc leo qua cục chặn, bảng {ui:failTitle} hiện ra cùng lý do. Nhấn {ui:retryLesson} để làm lại. [Chương 9](09-results.md) giải thích từng lý do.
 
 > Đủ dấu tích mà bài chưa kết thúc? Xe chưa nằm hẳn trong ô. Nhấn {key:ignition} để khởi động, làm lại mục “Cho xe lăn bánh”, để xe lăn tới khi tự dừng, rồi làm lại từ bước 3 đến bước 6 ở trên.

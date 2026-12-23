@@ -36,7 +36,7 @@ Phanh tay giữ xe đứng yên khi bạn rời chân phanh. Lúc bắt đầu l
 
 ## Xi-nhan và đèn khẩn cấp
 
-Xi-nhan báo cho người khác biết bạn sắp rẽ hoặc tấp vào đâu. Khi bật đèn khẩn cấp, xi-nhan hai bên cùng nhấp nháy. Các bài 5, 8 và 9 yêu cầu bạn bật đèn này vì thời tiết xấu.
+Xi-nhan báo cho người khác biết bạn sắp rẽ hoặc tấp vào đâu. Khi bật đèn khẩn cấp, xi-nhan hai bên cùng nhấp nháy. Các bài 5, 8 và 9 yêu cầu bạn bật đèn khẩn cấp vì thời tiết xấu.
 
 1. Nhấn {key:indicatorLeft} để báo rẽ trái, {key:indicatorRight} để báo rẽ phải.
 2. Rẽ xong, nhấn lại đúng phím đó để tắt. Xi-nhan ở đây không tự tắt khi bạn trả lái.

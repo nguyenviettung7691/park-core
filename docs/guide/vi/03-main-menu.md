@@ -6,7 +6,7 @@ Mọi thứ bắt đầu từ đây: chọn bài, chọn xe, chuẩn bị cho l�
 
 Mục {ui:curriculum} xếp chín bài theo thứ tự, kèm số bài bạn đã hoàn thành.
 
-1. Nhấn vào thẻ của một bài. Hình vẽ, tên và mục tiêu của bài hiện ở phía trên.
+1. Nhấn vào thẻ của một bài. Hình vẽ, tên và mục tiêu của bài hiện ở phía trên. Từng bài được hướng dẫn ở [chương 8](08-lessons.md).
 2. Nhấn {ui:startStage} để mở trang chuẩn bị.
 3. Đọc mục tiêu, thời điểm và thời tiết của bài, rồi nhấn {ui:startDriving}. Muốn đổi bài khác, nhấn {ui:closePreview}.
 
@@ -22,10 +22,10 @@ Phần còn lại của Park-Core nằm ở bốn nút và hai liên kết cuố
 
 | Nút | Mở ra |
 |---|---|
-| {ui:freeDrive} | Bản đồ bạn đã chọn, lái thoải mái và không tính vào tiến độ bài học |
-| {ui:openHistory} | Kết quả các lượt lái bài học trước đây |
+| {ui:freeDrive} | Bản đồ bạn đã chọn, lái thoải mái và không tính vào tiến độ bài học ([chương 10](10-free-drive.md)) |
+| {ui:openHistory} | Kết quả các lượt lái bài học trước đây ([chương 9](09-results.md)) |
 | {ui:help} | Các phím điều khiển và phần làm quen |
-| {ui:settingsTitle} | Góc nhìn, đồ họa, âm thanh và điều khiển |
+| {ui:settingsTitle} | Góc nhìn, đồ họa, âm thanh và điều khiển ([chương 11](11-settings.md)) |
 | {ui:guideVi} | Tài liệu này, trong một thẻ mới |
 | {ui:guideEn} | Bản tiếng Anh của tài liệu này, trong một thẻ mới |
 

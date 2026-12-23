@@ -46,13 +46,13 @@ Nếu gương cho thấy quá nhiều bầu trời hoặc quá nhiều hông xe,
 4. Nhấn {key:mirror} để sang gương phải. Di chuột sang phải để thấy gương này.
 5. Nhấn {key:mirror} để sang gương chiếu hậu trong. Nhấn thêm lần nữa để kết thúc. Màn hình báo {ui:mirrorAdjustDone}
 
-Trên tay cầm, bạn nhấn {pad:mirror} và dùng D-pad thay cho phím mũi tên. Mỗi xe nhớ vị trí gương riêng. Trong lúc chỉnh, các phím này không gạt cần số, nên bạn cần kết thúc rồi mới vào số.
+Trên tay cầm, nhấn {pad:mirror} và dùng D-pad thay phím mũi tên. Khi chỉnh, các phím mũi tên và D-pad không gạt cần số, nên hãy kết thúc rồi mới vào số. Mỗi xe nhớ vị trí gương riêng.
 
 > Chỉnh hỏng? Nhấn {ui:resetMirrors} trong {ui:settingsTitle}, ở mục {ui:viewTab}.
 
 ## Camera 360° và quỹ đạo
 
-{ui:aid360} cho bạn nhìn xe từ trên xuống, thấy khoảng năm mét về mỗi phía. {ui:aidTrajectory} vẽ trên mặt đất đường xe sẽ đi nếu bạn giữ nguyên vô lăng.
+{ui:aid360} cho bạn nhìn xe từ trên xuống, thấy khoảng năm mét về mỗi phía. {ui:aidTrajectory} vẽ trên mặt đất đường đi ước tính nếu bạn giữ nguyên vô lăng.
 
 {shot:view-360 | Xe đang tiến và đánh lái sang trái, nên quỹ đạo trong hình nhỏ cong về bên trái.}
 
@@ -61,6 +61,6 @@ Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt
 1. Nhấn {key:camera360}. Hình từ trên xuống hiện ở góc dưới bên phải, đầu xe luôn hướng lên.
 2. Nhấn {key:trajectory}, rồi cài số D hoặc R. Quỹ đạo dài tối đa ba mét, vẽ ra phía xe sắp đi.
 3. Đánh lái từ từ và xem quỹ đạo đổi hướng.
-4. Dải nhạt là phần mặt đất xe sẽ quét qua, tính cả gương. Khi có vật cản, dải ngắn lại hoặc mất hẳn: hãy dừng và đổi hướng lái. Khi lùi, bạn còn thấy hai đường đậm là vệt bánh sau.
+4. Dải nhạt là phần mặt đất xe sẽ quét qua, tính cả gương. Khi vật cản chắn đường, dải ngắn lại hoặc mất hẳn: hãy dừng và đổi hướng lái. Khi lùi, bạn còn thấy hai đường đậm là vệt bánh sau.
 
 > Quỹ đạo không tính tới người đi bộ hay xe đang chạy. Bạn vẫn phải tự quan sát.
