@@ -169,7 +169,11 @@ attempts saved against the old walls must still show a label.
   roll while waiting on a slope.
 - **Giving way:** cars give way to each other where their routes meet: the lane from the ramp down with
   the east aisle, and the cross aisle with the east aisle. Two cars must never wait for each other for
-  good.
+  good. Cars coming out of the cross aisle or the east aisle also give way there to a learner on
+  the lane they join **(my call)**: short of its line, a car waits while the learner stands in its way
+  out, or at their present speed would be in it before the car is clear. A learner standing short of
+  it, in a bay or at the start, or driving away, holds nobody. Past its line a car only brakes for a
+  learner in its path. Cars from the ramp down do not do this: theirs is the main lane.
 - **Top lane:** only the learner drives it, between the ramps. At its east end a stop line and a sign
   tell the learner to give way to cars coming in **(my call)**. Cars brake for a learner in their
   path, as on every map; they do not predict one who is about to pull out.

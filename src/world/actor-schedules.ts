@@ -68,9 +68,11 @@ export function car(
     readonly giveWayM?: readonly [fromM: number, toM: number];
     readonly giveWayCurrentOnly?: boolean;
     readonly furtherGiveWays?: ActorDefinition['furtherGiveWays'];
+    readonly giveWayToLearner?: boolean;
   } = {},
 ): ActorDefinition {
-  const { floorY, floor, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays } = options;
+  const { floorY, floor, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays,
+    giveWayToLearner } = options;
   return {
     id, kind: 'car', halfExtentsM: NPC_CAR_HALF_EXTENTS_M[model], path, cruiseMps, detour, model,
     ...(floorY === undefined ? {} : { floorY }),
@@ -78,6 +80,7 @@ export function car(
     ...(giveWayM === undefined ? {} : { giveWayM }),
     ...(giveWayCurrentOnly === undefined ? {} : { giveWayCurrentOnly }),
     ...(furtherGiveWays === undefined ? {} : { furtherGiveWays }),
+    ...(giveWayToLearner === undefined ? {} : { giveWayToLearner }),
   };
 }
 
@@ -211,13 +214,13 @@ const rightCorners = (fromYawRad: number, corners: readonly GroundPoint[]): read
       GARAGE_CORNER_M);
   });
 
-type GarageRoute = Pick<ActorDefinition, 'path' | 'giveWayM' | 'furtherGiveWays'>;
+type GarageRoute = Pick<ActorDefinition, 'path' | 'giveWayM' | 'furtherGiveWays' | 'giveWayToLearner'>;
 
 /**
  * The basement's three routes, clockwise from the street and back to it: once round the floor by the
  * north aisle, straight through by the south aisle, and once round by the cross aisle. The two that go
  * round join the south aisle from the east aisle, where cars from the ramp down come across: they give
- * way there until they have turned in.
+ * way there until they have turned in, and to a learner on the lane they join as well.
  */
 const [GARAGE_LONG, GARAGE_SHORT, GARAGE_CROSS] = ((): readonly [GarageRoute, GarageRoute, GarageRoute] => {
   const { upLineX, downLineX, westLineX, eastLineX, northLineZ, crossLineZ, southLineZ, streetLineZ } = basement;
@@ -252,12 +255,12 @@ const [GARAGE_LONG, GARAGE_SHORT, GARAGE_CROSS] = ((): readonly [GarageRoute, Ga
   const keepClear = { currentOnly: true, stretchM: [pathLengthM([...arrive, [15.9, southLineZ]]),
     pathLengthM([...arrive, [eastLineX - GARAGE_CORNER_M, southLineZ]])] } as const;
   return [
-    { path: [...longToSouth, ...leave], furtherGiveWays: [keepClear],
+    { path: [...longToSouth, ...leave], furtherGiveWays: [keepClear], giveWayToLearner: true,
       giveWayM: [pathLengthM(longToCorner) + JOIN_LINE_M, pathLengthM(longToSouth)] },
     { path: [...arrive, ...leave], furtherGiveWays: [keepClear] },
     // One stretch for both of its junctions: the east aisle's traffic, then the south aisle's. Held
     // on the way to the second, it looks again there.
-    { path: [...crossToSouth, ...leave],
+    { path: [...crossToSouth, ...leave], giveWayToLearner: true,
       giveWayM: [pathLengthM(crossToLine), pathLengthM(crossToSouth)],
       furtherGiveWays: [keepClear, { currentOnly: false, stretchM: [
         pathLengthM([...crossToCorner, joinSouth[0]!]) + JOIN_LINE_M, pathLengthM(crossToSouth)] }] },

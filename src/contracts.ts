@@ -254,6 +254,16 @@ export interface ActorDefinition {
   readonly furtherGiveWays?: readonly {
     readonly stretchM: readonly [fromM: number, toM: number]; readonly currentOnly: boolean;
   }[];
+  /**
+   * Cars that give way in full (`giveWayM`, `furtherGiveWays` that are not `currentOnly`): at those
+   * stretches the car, still short of its line, also waits for the learner: one standing in the
+   * stretch, or one that at its present speed would be in it before the car has cleared it. The
+   * learner is taken to drive on along the route of a scheduled car when it is on one and going the
+   * same way, else straight on. One coming up behind the car does not count, nor does one standing
+   * short of the stretch. Once past its line the car only brakes for a learner in its path.
+   * Absent: cars wait for each other alone.
+   */
+  readonly giveWayToLearner?: boolean;
   /** Ambient pedestrians: how each path segment yields, one entry per segment. */
   readonly yields?: readonly PedestrianYield[];
 }

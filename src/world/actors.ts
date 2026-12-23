@@ -614,7 +614,8 @@ function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, acce
  * would reach it before this car has crossed (the other at its cruise or current speed). A car that
  * comes up to this one's present box first does not count beyond it: it queues behind, and the two
  * would wait for each other for good. With currentOnly (see giveWayCurrentOnly), only another
- * car's current box in the stretch holds it.
+ * car's current box in the stretch holds it. Without it, a car that opts in (giveWayToLearner) is
+ * held by the loaded learner too (learnerInWay).
  */
 function giveWayHeld(
   state: ActorWorldState,
@@ -624,6 +625,7 @@ function giveWayHeld(
   path: PathGeometry,
   stretch: ActorDefinition['giveWayM'],
   currentOnly: boolean,
+  learner: LearnerState,
 ): boolean {
   const offsetM = routeOffsetOf(cursor, path);
   if (stretch === undefined || offsetM === null) return false;
@@ -647,6 +649,8 @@ function giveWayHeld(
   addOwn(stretch[1]);
   writeBox(giveWayOwn, 0, definition, path, cursor.distanceM, 0);
   writeBounds(giveWayOwnBounds, giveWayOwn, 0, 4);
+  if (definition.giveWayToLearner === true && !currentOnly
+    && learnerInWay(state, index, stretch, count, learner, crossS)) return true;
   for (let j = 0; j < state.cursors.length; j += 1) {
     const other = state.cursors[j];
     const otherDefinition = definitionOf(state.schedule, j);
@@ -692,6 +696,94 @@ function giveWayHeld(
   }
   return false;
 }
+
+/** The learner is on a scheduled car's route within this far of its line and this much of its heading. */
+const LEARNER_ROUTE_LATERAL_M = 2;
+const LEARNER_ROUTE_COS = Math.cos(Math.PI / 4);
+
+/**
+ * The loaded learner stands in the stretch, or driving on at its present speed would be in it within
+ * withinS: along every scheduled car's route it is on and going the way of, or straight on if there
+ * is none. Coming to the giving car's present box first it does not count beyond it: it queues
+ * behind. The stretch's `count` boxes are in giveWayStretch, the car's own box in giveWayOwn.
+ */
+function learnerInWay(state: ActorWorldState, index: number, stretch: readonly [number, number],
+  count: number, learner: LearnerState, withinS: number): boolean {
+  const definition = definitionOf(state.schedule, index);
+  if (!learnerOnFloorOf(definition)) return false;
+  // As finely as the car looks ahead: were it let go, it must not have to stop for the learner.
+  if (corridorBlocked(definition, state.paths[index], stretch[0], stretch[1], learnerScratch.points, 0,
+    learnerScratch.count, learnerScratch.bounds)) return true;
+  const reachM = Math.abs(learner.signedSpeedMps) * withinS;
+  if (reachM === 0) return false;
+  const travelYaw = learner.signedSpeedMps > 0 ? learner.headingRad : learner.headingRad + Math.PI;
+  let onRoute = false;
+  for (let j = 0; j < state.paths.length; j += 1) {
+    if (definitionOf(state.schedule, j).kind !== 'car') continue;
+    const fromM = learnerRouteM(state.paths[j], travelYaw);
+    if (fromM === null) continue;
+    onRoute = true;
+    if (learnerMeetsStretch(state.paths[j], fromM, reachM, travelYaw, count)) return true;
+  }
+  return !onRoute && learnerMeetsStretch(null, 0, reachM, travelYaw, count);
+}
+
+/** How far along the path the loaded learner is, travelling at travelYaw; null when not on it. */
+function learnerRouteM(path: PathGeometry, travelYaw: number): number | null {
+  const dirX = -Math.sin(travelYaw), dirZ = -Math.cos(travelYaw);
+  let nearestM = LEARNER_ROUTE_LATERAL_M;
+  let foundM: number | null = null;
+  for (let i = 1; i < path.points.length; i += 1) {
+    const [x0, z0] = path.points[i - 1];
+    const lengthM = path.cumulativeM[i] - path.cumulativeM[i - 1];
+    if (lengthM === 0) continue;
+    const ux = (path.points[i][0] - x0) / lengthM, uz = (path.points[i][1] - z0) / lengthM;
+    if (ux * dirX + uz * dirZ < LEARNER_ROUTE_COS) continue;
+    const alongM = Math.min(lengthM,
+      Math.max(0, (learnerScratch.x - x0) * ux + (learnerScratch.z - z0) * uz));
+    const awayM = Math.hypot(learnerScratch.x - x0 - ux * alongM, learnerScratch.z - z0 - uz * alongM);
+    if (awayM < nearestM) { nearestM = awayM; foundM = path.cumulativeM[i - 1] + alongM; }
+  }
+  return foundM;
+}
+
+/**
+ * The loaded learner, moved on by up to reachM, meets a stretch box before the giving car's own box.
+ * Along `path` from fromM it keeps its place beside the line and turns with it; with no path it goes
+ * straight on.
+ */
+function learnerMeetsStretch(path: PathGeometry | null, fromM: number, reachM: number,
+  travelYaw: number, count: number): boolean {
+  const { points, count: corners, x, z } = learnerScratch;
+  if (learnerOn.length < points.length) learnerOn = new Float64Array(points.length);
+  let startX = x, startZ = z, startYaw = travelYaw;
+  if (path !== null) {
+    locate(path, fromM);
+    startX = atX; startZ = atZ; startYaw = atYaw;
+  }
+  for (let movedM = 0; ; movedM += GIVE_WAY_SAMPLE_M) {
+    const alongM = Math.min(movedM, reachM);
+    if (path === null) {
+      atX = startX - Math.sin(startYaw) * alongM;
+      atZ = startZ - Math.cos(startYaw) * alongM;
+      atYaw = startYaw;
+    } else locate(path, fromM + alongM);
+    const cos = Math.cos(atYaw - startYaw), sin = Math.sin(atYaw - startYaw);
+    for (let i = 0; i < corners; i += 1) {
+      const dx = points[2 * i] - startX, dz = points[2 * i + 1] - startZ;
+      learnerOn[2 * i] = atX + cos * dx + sin * dz;
+      learnerOn[2 * i + 1] = atZ - sin * dx + cos * dz;
+    }
+    writeBounds(learnerOnBounds, learnerOn, 0, corners);
+    if (!boundsApart(giveWayOwnBounds, 0, learnerOnBounds, 0)
+      && flatOverlap(giveWayOwn, 0, 4, learnerOn, 0, corners)) return false;
+    for (let k = 0; k < count; k += 1) {
+      if (flatOverlap(giveWayStretch, 8 * k, 4, learnerOn, 0, corners)) return true;
+    }
+    if (movedM >= reachM) return false;
+  }
+}
+
 const learnerScratch = {
   points: new Float64Array(8), count: 0, bounds: new Float64Array(4), x: 0, y: 0, z: 0,
 };
@@ -1517,9 +1609,9 @@ function advanceActor(
   const actorAhead = (decision !== null || !learnerAhead) && frames.some(yieldsTo);
   const giveWay = !learnerAhead && !actorAhead
     && (giveWayHeld(state, index, cursor, definition, path, definition.giveWayM,
-      definition.giveWayCurrentOnly === true)
+      definition.giveWayCurrentOnly === true, learner)
       || definition.furtherGiveWays?.some(({ stretchM, currentOnly }) =>
-        giveWayHeld(state, index, cursor, definition, path, stretchM, currentOnly)) === true);
+        giveWayHeld(state, index, cursor, definition, path, stretchM, currentOnly, learner)) === true);
   const braking = learnerAhead;
   const slowing = (learnerAhead && !approachingEdge && !walkingOn) || actorAhead || giveWay;
   // Rule 3: near miss on entering the corridor while the learner is moving.

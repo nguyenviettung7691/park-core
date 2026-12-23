@@ -709,6 +709,63 @@ describe('scripted actors', () => {
       expect(gwOf(world).braking).toBe(false);
       expect(gwOf(world).speedMps).toBe(CRUISE);
     });
+
+    describe('for the learner (giveWayToLearner)', () => {
+      const giving = (extra: Partial<ActorDefinition> = {}) => driver([[0, 0], [0, -80]], CRUISE,
+        { giveWayM: STRETCH, detour: waitDetour, giveWayToLearner: true, ...extra });
+      /** A learner whose middle is at (x, z), driving at a signed speed. */
+      const at = (x: number, z: number, yawRad: number, speedMps = 0): LearnerState =>
+        ({ ...poseLearner(profiles.sedan, x, z, yawRad), signedSpeedMps: speedMps });
+      /** Whether the car waits short of the stretch for 12 s for a learner who never gets any nearer. */
+      const waitsFor = (input: LearnerState, actor = giving(), others: readonly ActorDefinition[] = []) => {
+        const schedule: ActorSchedule = { kind: 'ambient', entries: [{ actor, startS: 0, periodS: 1000 },
+          ...others.map((other) => ({ actor: other, startS: 500, periodS: 1000 }))] };
+        const world = run(createActorWorld(schedule, 'realistic'), input, 12 * 120);
+        if (gwOf(world).distanceM < STRETCH[0]) expect(gwOf(world).speedMps).toBe(0);
+        return gwOf(world).distanceM < STRETCH[0];
+      };
+      const EAST = -Math.PI / 2, WEST = Math.PI / 2;
+
+      it('waits for one driving towards the stretch, forwards or in reverse, not one driving away or standing short of it', () => {
+        expect(waitsFor(at(-12, -35, EAST, 3))).toBe(true);
+        expect(waitsFor(at(-12, -35, WEST, -3))).toBe(true);
+        expect(waitsFor(at(-12, -35, EAST))).toBe(false);
+        expect(waitsFor(at(-4, -35, EAST))).toBe(false);
+        expect(waitsFor(at(-12, -35, WEST, 3))).toBe(false);
+        // Too slow to be there before the car has cleared it.
+        expect(waitsFor(at(-12, -35, EAST, 0.5))).toBe(false);
+      });
+
+      it('waits at its line for one standing in the stretch', () => {
+        expect(waitsFor(at(0, -45, EAST))).toBe(true);
+      });
+
+      it('does not wait without the opt-in, nor at a stretch it only keeps clear of cars in', () => {
+        const coming = at(-12, -35, EAST, 3);
+        expect(waitsFor(coming, giving({ giveWayToLearner: undefined }))).toBe(false);
+        expect(waitsFor(coming, giving({ giveWayCurrentOnly: true }))).toBe(false);
+        expect(waitsFor(coming, giving({ giveWayM: undefined,
+          furtherGiveWays: [{ stretchM: STRETCH, currentOnly: true }] }))).toBe(false);
+        expect(waitsFor(coming, giving({ giveWayM: undefined,
+          furtherGiveWays: [{ stretchM: STRETCH, currentOnly: false }] }))).toBe(true);
+      });
+
+      it('takes a learner on a car\'s route to follow it round, and one off every route to go straight on', () => {
+        // The other car's route comes south at x = -12 and turns east across the stretch.
+        const lane = driver([[-12, -70], [-12, -35], [20, -35]], CRUISE, { detour: waitDetour }, 'car-lane');
+        const southward = at(-12, -44, Math.PI, 3);
+        expect(waitsFor(southward)).toBe(false);
+        expect(waitsFor(southward, giving(), [lane])).toBe(true);
+        // Straight on it would cross the stretch; the route turns off short of it.
+        const turnsOff = driver([[-30, -35], [-8, -35], [-8, 40]], CRUISE, { detour: waitDetour }, 'car-off');
+        expect(waitsFor(at(-14, -35, EAST, 3), giving(), [turnsOff])).toBe(false);
+      });
+
+      it('does not count a learner coming up behind it', () => {
+        expect(waitsFor(at(0, 8, 0, 2))).toBe(false);
+        expect(waitsFor(at(0.8, 8, 0, 2))).toBe(false);
+      });
+    });
   });
 
   describe('floors', () => {

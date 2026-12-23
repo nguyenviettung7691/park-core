@@ -119,12 +119,13 @@ describe('basement cars and each other', () => {
 
   it('does not count a car that queues behind it among those it gives way to', () => {
     // The learner holds the cross car in the east aisle, the long one draws up behind it, and once
-    // the learner has gone the short car comes by.
+    // the learner has gone the short car comes by. The learner comes once the cross car has passed its
+    // line in the cross aisle (49 s): any earlier and it would wait there.
     const learner = learnerOnFloor(profiles.sedan, eastLineX, 9, Math.PI);
     for (const leavesS of [90, 100, 110, 120]) {
       const label = `learner leaves at ${leavesS} s`;
       const run = simulate(onceEach([[crossCar, 1], [longCar, 6], [shortCar, leavesS - 25]]),
-        (atS) => (atS > 25 && atS < leavesS ? learner : AWAY), 400, label, { once: true });
+        (atS) => (atS > 52 && atS < leavesS ? learner : AWAY), 400, label, { once: true });
       expect(run.longestStopS.get(longCar.id), label).toBeGreaterThan(5);
       expect(run.longestStopS.get(crossCar.id), label).toBeGreaterThan(5);
       expectAllOut(run, label);
