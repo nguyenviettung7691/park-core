@@ -104,12 +104,13 @@ learner sees adds a row. **[Call]**
 ## In the game **[Call]**
 
 ```
-[ Lái tự do › ] [ Lịch sử lượt lái › ] [ Trợ giúp › ] [ Cài đặt › ]
-[ Hướng dẫn sử dụng (PDF) ↗ ]  [ English ↗ ]
+[ Lái tự do               › ] [ Lịch sử lượt lái    › ]
+[ Trợ giúp                › ] [ Cài đặt             › ]
+[ Hướng dẫn sử dụng (PDF) ↗ ] [ English guide (PDF) ↗ ]
 ```
 
-- The main menu gets a **Hướng dẫn sử dụng (PDF)** item that opens the Vietnamese guide in a new tab, with a
-  smaller **English** link beside it.
+- The main menu gets a **Hướng dẫn sử dụng (PDF)** item that opens the Vietnamese guide in a new tab, with
+  **English guide (PDF)** beside it.
 - The Help popup gets the same two links. Help also opens from the pause panel, so the guide is
   reachable mid-drive while the car stays paused.
 - They are normal links, so no app state changes. The popup's keyboard focus loop (`trapFocus` in
@@ -119,7 +120,7 @@ learner sees adds a row. **[Call]**
 
 **Size limit:** 2 MB (2,097,152 bytes) per PDF. This is also the largest file the offline tool saves by
 default. The offline download grows from about 6.7 MB to at most about 10.7 MB. A trial PDF with 44
-screenshots was 2.8 MB, so the guide uses about 30 pictures, cropped where possible.
+screenshots was 2.8 MB, so the guide uses about 40 pictures, most of them cropped or at reduced size.
 
 ## How it is made
 
