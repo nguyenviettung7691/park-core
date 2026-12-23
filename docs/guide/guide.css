@@ -41,11 +41,12 @@ main > section + section { break-before: page; }
 /* ---------- Text ---------- */
 h1, h2, h3 { font-family: 'Plus Jakarta Sans'; break-after: avoid; break-inside: avoid; text-wrap: balance; }
 /* Letters that touch the top of a page are also drawn, unseen, on the page before, and Chromium then
-   writes the bookmark's text twice. The padding keeps them clear. */
+   writes the bookmark's text twice. The padding keeps them clear; the margins of h2 and h3 are that
+   much smaller. */
 h1 { margin: 0 0 5mm; padding-top: 1.5mm; font-size: 27pt; font-weight: 800; line-height: 1.2; letter-spacing: -0.015em; }
 h1 .number { margin-right: 2mm; color: var(--accent); }
-h2 { margin: 9mm 0 2.5mm; font-size: 16pt; font-weight: 700; line-height: 1.3; }
-h3 { margin: 6mm 0 1.5mm; font-size: 12pt; font-weight: 700; line-height: 1.4; }
+h2 { margin: 8.5mm 0 2.5mm; padding-top: 0.5mm; font-size: 16pt; font-weight: 700; line-height: 1.3; }
+h3 { margin: 5.5mm 0 1.5mm; padding-top: 0.5mm; font-size: 12pt; font-weight: 700; line-height: 1.4; }
 p { margin: 0 0 3mm; }
 a { color: var(--accent-dark); text-decoration-thickness: 0.5pt; text-underline-offset: 2pt; }
 strong { font-weight: 600; }
@@ -72,7 +73,7 @@ li { break-inside: avoid; }
   background: var(--accent-pale); color: var(--accent-dark); font: 700 10.5pt/6.8mm 'Plus Jakarta Sans'; text-align: center;
 }
 /* A sentence that introduces something stays with it. */
-p:has(+ :is(ol, ul, table, figure)) { break-after: avoid; }
+p:has(+ :is(ol, ul, table, figure, .pictures)) { break-after: avoid; }
 li > :last-child { margin-bottom: 0; }
 /* No page starts or ends with a single step, and a tip stays with what it is about. */
 .chapter ol > li:first-child, .chapter ol > li:nth-last-child(2) { break-after: avoid; }
@@ -93,6 +94,9 @@ figure { margin: 5mm 0 6mm; break-inside: avoid; }
 /* A tall one is held to 108 mm (zoom also shrinks this limit), so that its steps fit below it. */
 figure img { display: block; zoom: 0.75; max-width: 100%; max-height: calc(108mm / 0.75); border-radius: 3mm; }
 figcaption { margin-top: 2mm; color: var(--ink-soft); font-size: 9.5pt; line-height: 1.45; }
+/* Pictures that follow each other: two in a row, each with its own caption. */
+.pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 6mm; margin: 5mm 0 6mm; }
+.pictures figure { margin: 0; }
 
 /* ---------- Tip ---------- */
 .tip { margin: 5mm 0 6mm; padding: 4mm 5mm; border-radius: 3mm; background: var(--accent-pale); break-before: avoid; break-inside: avoid; }
@@ -109,6 +113,9 @@ th { padding: 0 3mm 1.5mm; border-bottom: 1.2pt solid var(--accent); font-weight
 td { padding: 2.2mm 3mm; border-bottom: 0.5pt solid var(--rule); vertical-align: baseline; }
 :is(th, td):first-child { padding-left: 0; }
 :is(th, td):last-child { padding-right: 0; }
+
+/* What stands above an h3 leaves room for the h3's padding: the gap stays 6 mm. */
+:is(h1 + p, figure, .pictures, .tip, table):has(+ h3) { margin-bottom: 5.5mm; }
 
 /* ---------- Cover ---------- */
 .cover { page: cover; position: relative; height: 297mm; overflow: hidden; }
@@ -140,5 +147,5 @@ td { padding: 2.2mm 3mm; border-bottom: 0.5pt solid var(--rule); vertical-align:
 
 /* ---------- Closing pages ---------- */
 .closing td:not(:nth-child(3)) { white-space: nowrap; }
-.licence { margin-top: 14mm; font-size: 10pt; break-inside: avoid; }
+.licence { margin-top: 13.5mm; font-size: 10pt; break-inside: avoid; }
 .licence h2 { font-size: 13pt; }

@@ -128,6 +128,31 @@ describe('renderGuide', () => {
     expect(chapter('# T\n\n{shot:menu | A}\n\n1. Bước').querySelector('figure.numbered')).toBeNull();
   });
 
+  it('puts pictures that follow each other side by side, each with its own caption', () => {
+    const document = chapter('# T\n\nA\n\n{shot:fog | Một}\n\n{shot:storm | Hai}\n{shot:night | Ba}\n\nB\n\n{shot:menu | Bốn}');
+    const rows = document.querySelectorAll('.pictures');
+    expect(rows).toHaveLength(1);
+    expect([...rows[0].children].map((child) => child.tagName)).toEqual(['FIGURE', 'FIGURE', 'FIGURE']);
+    expect(texts(rows[0].querySelectorAll('figcaption'))).toEqual(['Một', 'Hai', 'Ba']);
+    expect(document.querySelector('.chapter > figure figcaption').textContent).toBe('Bốn');
+  });
+
+  it.each([
+    ['in a step', '1. Bước\n\n   {shot:fog | A}\n\n   {shot:storm | B}', 'li > figure'],
+    ['with a legend', '{shot:fog | A}\n\n{shot:hud-lesson | B}\n\n1. Bước', '.chapter > figure'],
+  ])('leaves pictures %s one below the other', (_, markdown, figures) => {
+    const document = chapter(`# T\n\n${markdown}`);
+    expect(document.querySelector('.pictures')).toBeNull();
+    expect(document.querySelectorAll(figures)).toHaveLength(2);
+  });
+
+  it('starts the caption of a map picture with the name of the map', () => {
+    const change = { facts: { ...facts, map: { garage: 'Hầm <xe>' } } };
+    const figure = chapter('# T\n\n{shot:map-garage | Nền phẳng.}', change).querySelector('figure');
+    expect(figure.querySelector('figcaption').innerHTML).toBe('<b class="ui">Hầm &lt;xe&gt;</b>. Nền phẳng.');
+    expect(figure.querySelector('img').alt).toBe('Hầm <xe>. Nền phẳng.');
+  });
+
   it('labels a quote as a tip', () => {
     expect(texts(chapter('# T\n\n> Nhấn {key:sensors}.').querySelectorAll('.tip p'))).toEqual(['Mẹo', 'Nhấn R.']);
     expect(chapter('# T\n\n> Press it.', { lang: 'en' }).querySelector('.tip p').textContent).toBe('Tip');

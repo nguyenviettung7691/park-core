@@ -42,6 +42,7 @@ function formatDate(date, lang) {
 }
 
 const isNumber = (value) => Number.isInteger(value) && value > 0;
+const isNumbered = (shot) => Boolean(SHOTS.find(({ id }) => id === shot)?.markers);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 /** `2027-02-30` parses too, as 2 March: only a real date comes back unchanged. */
 function isDate(value) {
@@ -94,8 +95,13 @@ function renderChapter(file, chapters, { lang, facts, labelsEn }) {
   const figure = (shot, caption) => {
     if (!caption) throw new Error('a picture needs a caption');
     // The list after a picture with numbered markers is its legend: see guide.css.
-    const numbered = SHOTS.find((entry) => entry.id === shot)?.markers ? ' class="numbered"' : '';
-    return `<figure${numbered}><img src="images/${shot}.jpg" alt="${caption}"><figcaption>${caption}</figcaption></figure>`;
+    const numbered = isNumbered(shot) ? ' class="numbered"' : '';
+    // A caption cannot hold a token, so the picture of a map puts the map's name before it.
+    const map = /^map-(.+)$/.exec(shot)?.[1];
+    const named = map && Object.hasOwn(facts.map, map);
+    const alt = named ? `${escapeHtml(facts.map[map])}. ${caption}` : caption;
+    const text = named ? `${expand(`{map:${map}}`)}. ${caption}` : caption;
+    return `<figure${numbered}><img src="images/${shot}.jpg" alt="${alt}"><figcaption>${text}</figcaption></figure>`;
   };
   const expand = (text) => expandTokens(text, { facts, lang, labelsEn, figure });
   try {
@@ -135,9 +141,25 @@ function renderChapter(file, chapters, { lang, facts, labelsEn }) {
     cursor = at + 1;
     anchors.push({ id: link, line: markdown.slice(0, at).split('\n').length });
   };
+  const PICTURE = / {0,3}(\{[ \t]*shot:[^{}\n]*\})[ \t]*(?:\n+|$)/;
+  /** Pictures that follow each other outside a step are printed side by side, unless one has a legend. */
+  const pictures = {
+    name: 'pictures',
+    level: 'block',
+    tokenizer(source) {
+      const raw = this.lexer.state.top && new RegExp(`^(?:${PICTURE.source}){2,}`).exec(source)?.[0];
+      if (!raw || findTokens(raw).some(({ id: shot }) => isNumbered(shot))) return undefined;
+      const tokens = [...raw.matchAll(new RegExp(PICTURE, 'g'))].map(([own, text]) => ({ type: 'picture', raw: own, text }));
+      return { type: 'pictures', raw, tokens };
+    },
+    renderer({ tokens }) {
+      return `<div class="pictures">${this.parser.parse(tokens)}</div>\n`;
+    },
+  };
   const marked = new Marked({
     extensions: [
-      token('picture', 'block', /^ {0,3}(\{[ \t]*shot:[^{}\n]*\})[ \t]*(?:\n+|$)/, /^ {0,3}\{[ \t]*shot:/m),
+      token('picture', 'block', new RegExp(`^${PICTURE.source}`), /^ {0,3}\{[ \t]*shot:/m),
+      pictures, // marked tries the last extension first
       token('label', 'inline', /^(\{[ \t]*(?!shot:)[A-Za-z]+:[^{}\n]*\})/, /\{[ \t]*[A-Za-z]+:/),
     ],
     renderer: {
