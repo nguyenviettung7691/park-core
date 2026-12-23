@@ -131,8 +131,8 @@ export function check(root, facts, { shots = SHOTS } = {}) {
 /**
  * The whole command. A crash is reported too: with `--warn` it must not fail the job either, or it
  * could block a deployment.
- * With `base`, the commit a pull request is merged into, its changes decide whether it can fail, and
- * the first line says which way.
+ * With `base`, the commit to compare HEAD with (see `prMode`), the changes since it decide whether the
+ * check can fail, and the first line says which way.
  * @param {string} root
  * @param {{ warn?: boolean, base?: string, loadFacts?: typeof loadAppFacts }} options
  */

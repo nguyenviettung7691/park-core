@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { finishPdf } from '../../tools/guide/build.mjs';
 import { MAX_PDF_BYTES } from '../../tools/guide/lock.mjs';
 import { packPdf } from '../../tools/guide/pack-pdf.mjs';
+import { pdfFacts } from '../../tools/guide/render.mjs';
 
 /** Bytes that would mislead a reader that looks for the words instead of using the offsets. */
 const BINARY = Buffer.from('\0\xff\nendstream\nendobj\n7 0 obj\n<<>>\nstream\r\nxref\ntrailer\n%%EOF\x80', 'latin1');
@@ -189,7 +190,7 @@ describe('finishPdf, the last step of printing in guide:build', () => {
   it('holds the size limit against the packed file, not the printed one', () => {
     const printed = guidePdf(50, () => 'x'.repeat(50_000));
     expect(printed.length).toBeGreaterThan(MAX_PDF_BYTES);
-    const { pdf, pages } = finishPdf(printed);
+    const { pdf, pages } = finishPdf(printed, pdfFacts(printed), 'a.pdf');
     expect(pdf.length).toBeLessThan(MAX_PDF_BYTES);
     expect(pages).toBe(1);
   });
@@ -200,6 +201,7 @@ describe('finishPdf, the last step of printing in guide:build', () => {
       seed = (seed * 48271) % 2147483647;
       return String.fromCharCode(97 + (seed % 26));
     }).join('');
-    expect(() => finishPdf(guidePdf(70, noise))).toThrow(/the limit is 2097152/);
+    const printed = guidePdf(70, noise);
+    expect(() => finishPdf(printed, pdfFacts(printed), 'a.pdf')).toThrow(/^a\.pdf: it is \d+ bytes; the limit is 2097152/);
   });
 });

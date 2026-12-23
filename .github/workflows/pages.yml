@@ -33,6 +33,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request is checked out merged into its target; the user guide check compares that
+          # merge commit with its first parent.
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.15.0
@@ -43,15 +46,15 @@ jobs:
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           # A PR fails on a stale or incomplete guide only when it changes something the guide
           # depends on (tools/guide/scope.mjs); otherwise, and on main, the problems are warnings.
           if [ "$EVENT" != pull_request ]; then
             npm run guide:check -- --warn; exit
           fi
-          git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
-          npm run guide:check -- --base "$BASE_SHA"
+          # HEAD^1 is the target as merged here; the event's base.sha can be older, or another branch's.
+          # Without it the base is empty, and the check is strict.
+          npm run guide:check -- --base "$(git rev-parse --verify -q HEAD^1 || true)"
       - run: npm run assets:check
       - run: npm run typecheck
       - run: npm run build

@@ -30,7 +30,7 @@ const LOCK_FILE = 'docs/guide/guide.lock.json';
  */
 const UI_SOURCES = [
   'src/ui/**', 'src/lessons/**', 'src/input/**', 'src/storage/**', 'src/messages.ts', 'src/app.ts', 'src/main.ts',
-  'src/style.css', 'src/benchmark/style.css', 'public/fonts/**', 'public/park-core-mark.svg',
+  'index.html', 'src/runtime-types.ts', 'src/style.css', 'src/benchmark/style.css', 'public/fonts/**', 'public/park-core-mark.svg',
   'src/audio/mix.ts', 'src/contact-stop.ts', 'src/guide-files.ts', 'src/haptics/rumble-model.ts',
   'src/sensors/warnings.ts', 'src/vehicle/asset-contract.ts', 'src/vehicle/profiles.ts', 'src/vehicle/shifter.ts',
   'src/views/graphics-settings.ts', 'src/views/mirror-adjust.ts', 'src/views/seat-position.ts',
@@ -85,13 +85,13 @@ export function listFiles(root, globs) {
 }
 
 /**
- * The sources that are named one by one and are not there. A fingerprint would leave them out
- * without a word, so that a moved file would no longer be watched.
+ * The listed sources that match no file. A fingerprint would leave them out without a word, so that a
+ * moved file or folder would no longer be watched.
  * @param {string} root
  */
 export function missingInputs(root) {
-  return INPUT_GLOBS.filter((path) => !path.includes('*') && !existsSync(join(root, path)))
-    .map((path) => `${path} is listed as a source of the guide but is not there: correct tools/guide/lock.mjs`);
+  return INPUT_GLOBS.filter((glob) => listFiles(root, [glob]).length === 0)
+    .map((glob) => `${glob} is listed as a source of the guide but is not there: correct tools/guide/lock.mjs`);
 }
 
 /**
@@ -109,7 +109,17 @@ export function hashFiles(root, globs) {
   }).join(''));
 }
 
-const sourceHash = (root, group) => hashFiles(root, [...SOURCE_GROUPS[group], ...CAPTURE_SOURCES]);
+/** The version of three.js that package.json asks for, which draws what the driving pictures show. */
+function threeVersion(root) {
+  const path = join(root, 'package.json');
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')).dependencies?.three ?? '' : '';
+}
+
+function sourceHash(root, group) {
+  const files = hashFiles(root, [...SOURCE_GROUPS[group], ...CAPTURE_SOURCES]);
+  // The other pictures show the interface alone. The rest of package.json changes for other reasons.
+  return group === 'ui' ? files : sha256(`${files}\nthree ${threeVersion(root)}`);
+}
 const shotHash = (shot, sources) => sha256(`${JSON.stringify(shot)}\n${sources}`);
 
 /**

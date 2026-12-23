@@ -9,12 +9,12 @@ import { IMAGES_DIR, INPUT_GLOBS, SOURCE_GLOBS, TEST_FILE, listFiles } from './l
 /** The guide's own files and tools, beside the sources of its pictures and PDFs. */
 const GUIDE_OWN = ['docs/guide/**', 'tools/guide/**'];
 
-/** Files of which only some lines matter: those that hold this text. */
+/** Files of which only some lines matter: those that hold one of these texts. */
 const LINES = {
   // A picture that only the README shows is still in use.
-  'README.md': IMAGES_DIR,
-  // Turns the Markdown into the printed pages.
-  'package.json': '"marked"',
+  'README.md': [IMAGES_DIR],
+  // `marked` turns the Markdown into the printed pages, and `three` draws the driving pictures.
+  'package.json': ['"marked"', '"three"'],
 };
 
 /**
@@ -36,9 +36,12 @@ function changedFiles(root, base) {
   return names(git(root, ['diff', '--name-only', '--no-renames', '-z', '--end-of-options', base, 'HEAD', '--']));
 }
 
-function changesLine(root, base, path, needle) {
-  const diff = git(root, ['diff', '-U0', '--no-renames', '--end-of-options', base, 'HEAD', '--', path]);
-  return diff.split('\n').some((line) => /^[+-](?![+-])/.test(line) && line.includes(needle));
+function changesLine(root, base, path, needles) {
+  const lines = git(root, ['diff', '-U0', '--no-renames', '--end-of-options', base, 'HEAD', '--', path]).split('\n');
+  // What comes before the first hunk names the file. After it, a line may itself begin with "-" or "+".
+  const first = lines.findIndex((line) => line.startsWith('@@'));
+  return first >= 0 && lines.slice(first)
+    .some((line) => /^[+-]/.test(line) && needles.some((needle) => line.includes(needle)));
 }
 
 /**
@@ -46,7 +49,8 @@ function changesLine(root, base, path, needle) {
  * an unrelated one is not stopped by a guide that two others left stale. Strict too when git cannot
  * tell.
  * @param {string} root
- * @param {string} base The commit the pull request is merged into.
+ * @param {string} base The commit to compare HEAD with. In CI HEAD is the pull request merged into its
+ *   target, so this is the merge commit's first parent: the changes are then the pull request's own.
  * @returns {{ warn: boolean, why: string }}
  */
 export function prMode(root, base) {

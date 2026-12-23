@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { build } from '../../tools/guide/build.mjs';
+import { build, openStudio } from '../../tools/guide/build.mjs';
 import { check } from '../../tools/guide/check.mjs';
 import { INPUT_GLOBS, PDF_FILES, pdfInputs, readLock } from '../../tools/guide/lock.mjs';
-import { printSettings, renderGuide } from '../../tools/guide/render.mjs';
+import { GuideError, printSettings, renderGuide } from '../../tools/guide/render.mjs';
 
 const folders = [];
 afterEach(() => {
@@ -30,7 +30,8 @@ const labelsEn = {
 const changelog = [{ edition: 1, date: '2026-12-23', ticket: 3, vi: 'Một.', en: 'One.' }];
 const shots = [{ id: 'menu', group: 'ui', state: 'menu', width: 800 }];
 const chapter = '# Title\n\n{ui:startStage} {map:alley}\n\n{shot:menu | Menu}\n';
-const LITERAL_SOURCES = INPUT_GLOBS.filter((glob) => !glob.includes('*'));
+/** A file for every source the fingerprints list. */
+const SOURCES = INPUT_GLOBS.map((glob) => glob.replace('**', 'x.ts'));
 
 const studio = {
   takePictures: async (taken) => taken.map(({ id }) => [id, Buffer.from(`jpeg ${id}`)]),
@@ -42,7 +43,7 @@ const studio = {
 async function built(change = {}) {
   const root = mkdtempSync(join(tmpdir(), 'guide-run-'));
   folders.push(root);
-  for (const path of LITERAL_SOURCES) put(root, path, path);
+  for (const path of SOURCES) put(root, path, path);
   put(root, 'docs/guide/guide.css', readFileSync('docs/guide/guide.css'));
   put(root, 'docs/guide/vi/01-a.md', chapter);
   put(root, 'docs/guide/en/01-a.md', chapter);
@@ -110,6 +111,15 @@ describe('check', () => {
     expect(log).toContainEqual(expect.stringMatching(/^warning: src\/contact-stop\.ts is listed/));
   });
 
+  it('lists a source folder that no longer holds a file, in the build too', async () => {
+    const { root, problems, rebuild, log } = await built();
+    rmSync(join(root, 'src/render'), { recursive: true });
+    const missing = expect.stringMatching(/^src\/render\/\*\* is listed as a source.*not there/);
+    expect(problems()).toContainEqual(missing);
+    await rebuild();
+    expect(log).toContainEqual(expect.stringMatching(/^warning: src\/render\/\*\* is listed/));
+  });
+
   it('lists a changelog that is not newest first', async () => {
     const rows = [changelog[0], { ...changelog[0], edition: 2 }];
     const { problems, log } = await built({ changelog: rows });
@@ -137,5 +147,28 @@ describe('guide:build', () => {
     expect(hash({})).toBe(hash({}));
     expect(hash({ footerTemplate: '<span></span>' })).not.toBe(hash({}));
     expect(hash({ tagged: false })).not.toBe(hash({}));
+  });
+});
+
+describe('guide:build without its browser', () => {
+  const launch = async () => {
+    throw new Error('browserType.launch: Executable doesn\'t exist at /nowhere\n╔═══ a box ═══╗');
+  };
+  const message = 'the browser could not be started: browserType.launch: Executable doesn\'t exist at /nowhere. '
+    + 'Run `npx playwright install chromium`, or use installed Chrome: `npm run guide:build -- --channel chrome`';
+
+  // An empty root: a capture run started there would fail with its own message.
+  it.each([
+    ['taking pictures', (studio) => studio.takePictures(shots)],
+    ['comparing pictures', (studio) => studio.sameLook(Buffer.from('a'), Buffer.from('b'))],
+    ['printing', (studio) => studio.print({ lang: 'vi' })],
+  ])('says what to do when %s', async (_, work) => {
+    const root = mkdtempSync(join(tmpdir(), 'guide-studio-'));
+    folders.push(root);
+    const studio = openStudio({ root, launch });
+    const error = await work(studio).then(() => undefined, (thrown) => thrown);
+    expect(error).toBeInstanceOf(GuideError);
+    expect(error.message).toBe(message);
+    await studio.close();
   });
 });

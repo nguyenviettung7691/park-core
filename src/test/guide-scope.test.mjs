@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { run } from '../../tools/guide/check.mjs';
 import { isMain } from '../../tools/guide/is-main.mjs';
 import { affectsGuide, prMode, untrackedInputs } from '../../tools/guide/scope.mjs';
+import { loadedBy } from './guide-imports.mjs';
 
 const folders = [];
 afterEach(() => {
@@ -51,7 +52,7 @@ describe('affectsGuide', () => {
     'public/assets/a.glb', 'public/fonts/a.woff2', 'tests/guide/states.ts', 'tests/ui-journey.ts',
     'tests/browser/fixtures/a.ts', 'playwright.guide.config.ts', 'tools/guide/render.mjs',
     'docs/guide/vi/01-welcome.md', 'docs/guide/images/menu.jpg', 'docs/guide/guide.lock.json',
-    'docs/guide/park-core-user-guide-en.pdf',
+    'docs/guide/park-core-user-guide-en.pdf', 'index.html', 'src/runtime-types.ts',
   ])('counts %s', (path) => expect(affectsGuide(path)).toBe(true));
 
   it.each([
@@ -59,25 +60,11 @@ describe('affectsGuide', () => {
     '.github/workflows/pages.yml', 'tests/browser/phase-7.spec.ts',
   ])('does not count %s', (path) => expect(affectsGuide(path)).toBe(false));
 
-  /** Every project module that `path` loads, however far down. */
-  const follow = (path, seen) => {
-    if (seen.has(path)) return seen;
-    seen.add(path);
-    const imports = readFileSync(path, 'utf8')
-      .matchAll(/^(?:import (?!type )(?:[^;]*? from )?|export (?:\*|\{[^}]*\}) from )'(\.[^']+)';/gm);
-    for (const [, from] of imports) {
-      const source = join(dirname(path), from).replaceAll('\\', '/');
-      follow(/\.\w+$/.test(source) ? source : `${source}.ts`, seen);
-    }
-    return seen;
-  };
-
   it('counts every module the app facts are read from', () => {
     const loaded = [...readFileSync('tools/guide/app-facts.mjs', 'utf8').matchAll(/load\('\/([^']+)'\)/g)]
       .map(([, path]) => path);
     expect(loaded).toContain('src/messages.ts');
-    const seen = loaded.reduce((all, path) => follow(path, all), new Set());
-    expect([...seen].filter((path) => !affectsGuide(path))).toEqual([]);
+    expect([...loadedBy(loaded).keys()].filter((path) => !affectsGuide(path))).toEqual([]);
   });
 
   it('counts every tool of the guide', () => {
@@ -113,7 +100,10 @@ describe('prMode', () => {
 
   it.each([
     ['README.md', 'a\n![](docs/guide/images/menu.jpg)\n'],
+    ['README.md', 'a\n- ![](docs/guide/images/menu.jpg)\n'],
+    ['README.md', 'a\n+ see docs/guide/images/menu.jpg\n'],
     ['package.json', '{ "marked": "19.0.0" }\n'],
+    ['package.json', '{ "three": "0.200.0" }\n'],
   ])('is strict when %s changes a line the guide reads', (path, content) => {
     const { root, commit, base } = repository(files);
     commit({ [path]: content });

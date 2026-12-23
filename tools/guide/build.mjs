@@ -123,15 +123,23 @@ export async function build({ root, facts, shots = SHOTS, studio, all = false, l
 
 /**
  * The browser, started when first needed.
- * @param {{ root: string, channel?: string }} options
+ * @param {{ root: string, channel?: string, launch?: (options: { channel?: string }) => Promise<any> }} options
  * @returns {Studio & { close: () => Promise<void> }}
  */
-function openStudio({ root, channel }) {
+export function openStudio({ root, channel, launch = (options) => chromium.launch(options) }) {
   let browser;
-  const newPage = async () => {
-    browser ??= await chromium.launch({ channel });
-    return browser.newPage();
+  const start = async () => {
+    try {
+      browser ??= await launch({ channel });
+    } catch (error) {
+      // Playwright's message goes on with a drawing and advice that leaves out --channel.
+      throw new GuideError(`the browser could not be started: ${error.message.split('\n')[0]}. `
+        + 'Run `npx playwright install chromium`, or use installed Chrome: '
+        + '`npm run guide:build -- --channel chrome`');
+    }
+    return browser;
   };
+  const newPage = async () => (await start()).newPage();
 
   /** Raw PNGs from the capture run, tests/guide/shots.spec.ts. */
   const capture = (shots, folder) => {
@@ -154,6 +162,8 @@ function openStudio({ root, channel }) {
     async takePictures(shots) {
       const folder = mkdtempSync(join(tmpdir(), 'park-core-guide-'));
       try {
+        // Without a browser the capture run would fail once for every picture.
+        await start();
         capture(shots, folder);
         const page = await newPage();
         const taken = [];
@@ -230,28 +240,26 @@ async function printGuide(page, root, { lang, settings, render }) {
   const starts = counts.map((_, index) => 1 + counts.slice(0, index).reduce((sum, count) => sum + count, 0));
   await open(starts.slice(2));
   const bytes = await page.pdf(settings);
+  const facts = pdfFacts(bytes);
   const total = counts.reduce((sum, count) => sum + count, 0);
-  const { pages } = pdfFacts(bytes);
-  if (pages !== total) fail(`it has ${pages} pages but its parts have ${total}, so the contents would be wrong`);
-  try {
-    return finishPdf(bytes);
-  } catch (error) {
-    if (!(error instanceof GuideError)) throw error;
-    return fail(error.message);
+  if (facts.pages !== total) {
+    fail(`it has ${facts.pages} pages but its parts have ${total}, so the contents would be wrong`);
   }
+  return finishPdf(bytes, facts, PDF_FILES[lang]);
 }
 
 /**
- * Packs a PDF as Chromium printed it, and refuses one that is unfit to ship. The facts are read from
- * the plain objects Chromium wrote; the size is that of the file that ships.
+ * Packs a PDF as Chromium printed it, and refuses one that is unfit to ship.
  * @param {Buffer} bytes
+ * @param {ReturnType<typeof pdfFacts>} facts Of `bytes`: they are read from the plain objects Chromium
+ *   wrote. The size is that of the packed file, which ships.
+ * @param {string} name Names the file in a message.
  * @returns {{ pdf: Buffer, pages: number }}
  */
-export function finishPdf(bytes) {
-  const facts = pdfFacts(bytes);
+export function finishPdf(bytes, facts, name) {
   const pdf = packPdf(bytes);
   const problems = pdfProblems(facts, pdf.length);
-  if (problems.length > 0) throw new GuideError(problems.join('; '));
+  if (problems.length > 0) throw new GuideError(`${name}: ${problems.join('; ')}`);
   return { pdf, pages: facts.pages };
 }
 
