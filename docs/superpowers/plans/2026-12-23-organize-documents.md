@@ -65,7 +65,7 @@ App pictures, live app, 1440x900, new visitor (no saved data) unless noted:
 
 | File | How |
 |---|---|
-| `app/menu.png` | menu, scrolled until `[data-stage-id="9"]` is in view, so all nine lessons show |
+| `app/menu.png` | menu at 1440x1000, so the header and all nine lessons show |
 | `app/onboarding.png` | first visit, before skipping |
 | `app/free-drive-setup.png` | map `two-way` selected in `#free-drive-map`, scrolled to show map, time, weather and the three world switches |
 | `app/settings.png` | `openSettings(page, 'view')` |
@@ -85,7 +85,7 @@ World pictures, live app, 1280x720, free drive:
 | `weather/fog.png` | roadside, `noon`, `fog`, chase |
 | `weather/storm.png` | roadside, `afternoon`, `storm`, driver, `K` pressed, about 1.2 simulated seconds later so the wipers are mid-sweep |
 | `traffic/night-traffic.png` | two-way, `night`, `L` pressed; wait until `renderStats(page).npcBeams > 0`, then about 6 simulated seconds until the oncoming car is close |
-| `traffic/step-aside.png` | alley, `noon`, chase, creeping in D; one picture every 2 simulated seconds for up to 60, keep the best. Walkers did not appear in the first 16 seconds of a trial. If none works, use the garage or roadside walkers |
+| `traffic/day-traffic.png` | roadside, `noon`, chase, parked at the start, about 40 simulated seconds in: an oncoming car and a walker. (A walker stepping aside in the alley could not be taken: the car always touches the walker and the drive stops.) |
 
 Model pictures, `openCapture` on `/tests/browser/fixtures/phase-8.html?vehicle=…&environment=…`, 1280x720:
 
