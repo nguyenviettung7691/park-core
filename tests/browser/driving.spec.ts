@@ -158,7 +158,7 @@ async function creepOutOfBay(page: Page) {
     'the wall behind the starting bay out of sensor range');
 }
 
-/** Creeps on until the front sensors read the pillar across the aisle, about 6 m ahead of the bay. */
+/** Creeps on until the front sensors read the pillar across the aisle, which stands between two rays until 0.7 m. */
 async function creepToPillar(page: Page) {
   const proximity = page.locator('#proximity');
   await untilSimulated(page, 30, async () => /\d\.\dm$/.test(await proximity.textContent() ?? ''),
