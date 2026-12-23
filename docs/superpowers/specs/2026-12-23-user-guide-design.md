@@ -202,7 +202,7 @@ Three PRs, in order:
    made required on PRs.
 3. **Screenshot clean-up.** README, asset catalogue and unused files.
 
-#117 will rename a map and rework two of them. Whichever lands second updates the guide pictures;
+#117 will rename one map and rework all six, in three parts. Whichever lands second updates the guide pictures;
 neither blocks the other.
 
 ## Acceptance criteria
