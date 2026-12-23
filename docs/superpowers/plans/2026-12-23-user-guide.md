@@ -286,12 +286,14 @@ The PR that changes what a learner sees or does also updates the user guide in `
 
 - [ ] **Step 3:** Link both PDFs near the top of the README, and list the guide files and licence in `docs/tech-design.md` section 8.
 - [ ] **Step 4: Prove the check works**, on a scratch branch: rename `startStage` in `src/messages.ts`, expect a failure naming it, run the build, expect a pass. Then add a fake map id to the facts in a unit test and expect a coverage failure. Discard the branch.
-- [ ] **Step 5:** Run the full pre-PR checks, open PR 2 with the `full-tests` label (`vite.config.ts` selects the full suite).
+- [ ] **Step 5:** Run the full pre-PR checks, open PR 2 with "Closes #3" and the `full-tests` label (`vite.config.ts` selects the full suite).
 - [ ] **Step 6: The owner reads both PDFs** and approves the text before merging.
 
 ---
 
-# PR 3: Screenshot clean-up
+# PR 3: Screenshot clean-up (moved to #6)
+
+> On 2026-12-23 the owner moved Tasks 11 and 12 to #6, which does them in its own way. **Do not carry them out here.** PR 2 closes #3. The tasks stay below as a record.
 
 ### Task 11: README pictures
 

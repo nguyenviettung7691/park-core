@@ -172,7 +172,9 @@ must not block a deployment. The next PR that touches the app then has to rebuil
 The check cannot judge wording. A behaviour change with no new label still needs its author to
 update the text, so `AGENTS.md` gets a short rule about it.
 
-## Screenshot clean-up
+## Screenshot clean-up (moved to #6)
+
+**[Owner]** On 2026-12-23 this part moved to #6. The table records what was agreed here.
 
 | Pictures | Action |
 |---|---|
@@ -200,7 +202,7 @@ Three PRs, in order:
    languages. **The owner approves the look before the rest is written.**
 2. **Full guide and menu item.** All chapters, the links in the game, offline support, and the check
    made required on PRs.
-3. **Screenshot clean-up.** README, asset catalogue and unused files.
+3. **Screenshot clean-up.** README, asset catalogue and unused files. Moved to #6, so the second PR closes #3.
 
 #117 will rename one map and rework all six, in three parts. Whichever lands second updates the guide pictures;
 neither blocks the other.
@@ -215,7 +217,7 @@ neither blocks the other.
 - [ ] Opening the guide from a paused drive leaves the drive paused and intact.
 - [ ] Renaming a label without rebuilding fails the check, and rebuilding fixes it.
 - [ ] Adding a map or lesson without documenting it fails the check.
-- [ ] No picture in the README shows an old interface, and no unused picture remains in `docs/images`.
+- [ ] No unused picture remains in `docs/guide/images`. (The README and `docs/images` are now part of #6.)
 - [ ] The owner has read and approved both languages.
 
 ## Known limits
