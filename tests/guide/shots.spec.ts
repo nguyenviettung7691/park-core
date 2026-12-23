@@ -4,7 +4,7 @@ import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
 import { SHOTS, type Shot } from '../../tools/guide/shots.mjs';
-import { around, requireInside, withMargin, type Box } from './frame';
+import { around, markerBox, requireInside, withMargin, type Box } from './frame';
 import { STATES } from './states';
 
 /*
@@ -48,10 +48,15 @@ async function frameOf(page: Page, shot: Shot): Promise<Box> {
   const window = { x: 0, y: 0, ...page.viewportSize()! };
   if (!shot.crop) return window;
   await boxesOf(page, shot, shot.crop);
-  await page.locator(shot.crop).first().evaluate((element) => element.scrollIntoView({ block: 'start' }));
-  const kept = around(await boxesOf(page, shot, shot.crop));
-  requireInside(`Picture "${shot.id}": "${shot.crop}"`, kept, window);
-  return withMargin(kept, CROP_MARGIN, window);
+  const margin = shot.margin ?? CROP_MARGIN;
+  await page.locator(shot.crop).first().evaluate((element, top) => {
+    // Without it the scrolling stops with the element at the very top, and no margin above it.
+    (element as HTMLElement).style.scrollMarginTop = `${top}px`;
+    element.scrollIntoView({ block: 'start' });
+  }, margin);
+  const kept = withMargin(around(await boxesOf(page, shot, shot.crop)), margin);
+  requireInside(`Picture "${shot.id}": "${shot.crop}" with its margin`, kept, window);
+  return kept;
 }
 
 /** The frame once the page stands still: a late layout would shift the picture inside it. */
@@ -67,27 +72,28 @@ async function settledFrame(page: Page, shot: Shot): Promise<Box> {
   return frame;
 }
 
-/** Draws circle n at the top-left corner of marker n's element, wholly inside `frame`. */
+/** Draws circle n at marker n's element, wholly inside `frame`. */
 async function drawMarkers(page: Page, shot: Shot, frame: Box): Promise<void> {
-  const boxes: Box[] = [];
-  for (const selector of shot.markers ?? []) {
-    const [box] = await boxesOf(page, shot, selector);
-    requireInside(`Picture "${shot.id}": marker "${selector}"`, box!, frame);
-    boxes.push(box!);
-  }
   // CSS pixels per pixel of the saved picture.
   const scale = frame.width / Math.min(shot.width, frame.width * (shot.zoom ?? 1));
+  const size = MARKER_PX * scale;
+  const boxes: Box[] = [];
+  for (const marker of shot.markers ?? []) {
+    const { selector, place } = typeof marker === 'string' ? { selector: marker, place: 'corner' as const } : marker;
+    const [box] = await boxesOf(page, shot, selector);
+    requireInside(`Picture "${shot.id}": marker "${selector}"`, box!, frame);
+    boxes.push(markerBox(box!, place, size));
+  }
   await page.evaluate(({ boxes, frame, size, scale }) => {
     const clamp = (value: number, low: number, length: number) =>
       Math.min(Math.max(value, low + 2 * scale), low + length - size - 2 * scale);
     boxes.forEach((box, index) => {
       const marker = document.createElement('div');
       marker.textContent = String(index + 1);
-      // Mostly outside the corner, so the circle stays clear of the element's own text.
       Object.assign(marker.style, {
         position: 'fixed', zIndex: '2147483647', boxSizing: 'border-box',
-        left: `${clamp(box.x - size * 0.7, frame.x, frame.width)}px`,
-        top: `${clamp(box.y - size * 0.7, frame.y, frame.height)}px`,
+        left: `${clamp(box.x, frame.x, frame.width)}px`,
+        top: `${clamp(box.y, frame.y, frame.height)}px`,
         width: `${size}px`, height: `${size}px`, borderRadius: '50%',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: '#7c3aed', color: '#fff', border: `${2 * scale}px solid #fff`,
@@ -96,7 +102,7 @@ async function drawMarkers(page: Page, shot: Shot, frame: Box): Promise<void> {
       });
       document.body.append(marker);
     });
-  }, { boxes, frame, size: MARKER_PX * scale, scale });
+  }, { boxes, frame, size, scale });
 }
 
 for (const shot of SHOTS.filter((candidate) => wanted?.includes(candidate.id) ?? true)) {
@@ -116,7 +122,9 @@ for (const shot of SHOTS.filter((candidate) => wanted?.includes(candidate.id) ??
       });
       const state = STATES[shot.state];
       if (!state) throw new Error(`Picture "${shot.id}": unknown state "${shot.state}"`);
-      await state(page, shot.args ?? {});
+      await state(page, shot.args ?? {}).catch((error: unknown) => {
+        throw new Error(`Picture "${shot.id}": ${error instanceof Error ? error.message : error}`, { cause: error });
+      });
       // Off the controls, so that none is pictured with its hover style.
       await page.mouse.move(0, 0);
       await page.evaluate(async () => {

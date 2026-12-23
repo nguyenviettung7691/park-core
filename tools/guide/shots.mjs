@@ -9,7 +9,9 @@
  * @property {[width: number, height: number]} window The browser window. A crop must fit in it.
  * @property {string} [crop] CSS selector of the part to keep: the box around everything it matches.
  * @property {2} [zoom] Captures at two pixels per CSS pixel, for small things.
- * @property {string[]} [markers] CSS selectors to number.
+ * @property {number} [margin] CSS pixels kept around the crop, 8 by default.
+ * @property {(string | { selector: string, place: 'above' | 'below' })[]} [markers] CSS selectors to
+ *   number, on the element's top-left corner or clear of it.
  * @property {1280 | 800} width Width of the saved picture, which is never enlarged.
  */
 
@@ -55,16 +57,22 @@ export const SHOTS = [
     id: 'calibration-manual', group: 'ui', state: 'calibration', args: { mode: 'manual' }, window: PAGE,
     crop: '.calibration-figure, [data-calibration-capture]', width: 800,
   },
-  { id: 'pause', group: 'drive', state: 'pause', window: SCREEN, width: 800 },
+  {
+    id: 'pause', group: 'drive', state: 'pause', window: [1280, 1200],
+    // Its top part: with the list of controls below it, the panel is too tall to read in print.
+    crop: '.pause-dock > .eyebrow, .pause-dock__title, .pause-dock__actions:has(+ .pause-dock__controls)',
+    margin: 14, width: 800,
+  },
   {
     id: 'view-chase', group: 'drive', state: 'drive',
-    args: { map: 'two-way', settings: { cameraMode: 'chase' } }, window: SCREEN, width: 800,
+    args: { map: 'two-way', settings: { cameraMode: 'chase' }, keys: [['b', 0.1]] }, window: SCREEN, width: 800,
   },
   {
     id: 'view-360', group: 'drive', state: 'drive',
-    // Reversing with the wheel turned, so that the path bends.
+    // Far enough up the deck for its pillars to be in the mirror, then the wheel turned to a bay.
     args: {
-      map: 'garage', settings: { overhead: true, trajectory: true }, gear: 'R', keys: [['a', 0.6]], settleS: 0.1,
+      map: 'carpark', settings: { overhead: true, trajectory: true }, gear: 'D',
+      keys: [['b', 0.1], ['w', 7], ['s', 3], ['a', 0.6]], settleS: 0.1,
     },
     window: SCREEN, width: 800,
   },
@@ -72,12 +80,12 @@ export const SHOTS = [
     id: 'mirrors', group: 'drive', state: 'drive',
     // A little way into the alley, so that the mirrors have houses to show.
     args: {
-      map: 'alley', settings: { sensors: false, driverFovDeg: 80 }, gear: 'D', keys: [['w', 3], ['s', 2]],
-      spots: { mirrors: [215, 180, 850, 350], left: [235, 385, 160, 125], rear: [808, 222, 228, 68] },
+      map: 'alley', settings: { sensors: false, driverFovDeg: 80 }, gear: 'D',
+      keys: [['b', 0.1], ['w', 3], ['s', 2]], spots: ['MirrorSurfaceRear', 'MirrorSurfaceLeft'],
     },
-    window: [1280, 720], crop: '[data-spot="mirrors"]', width: 800,
+    window: [1280, 720], crop: '[data-spot]', margin: 55, width: 800,
     // 1 rear-view mirror, 2 left mirror.
-    markers: ['[data-spot="rear"]', '[data-spot="left"]'],
+    markers: ['[data-spot="MirrorSurfaceRear"]', '[data-spot="MirrorSurfaceLeft"]'],
   },
   {
     id: 'dashboard', group: 'drive', state: 'drive',
@@ -85,15 +93,18 @@ export const SHOTS = [
     args: {
       map: 'two-way', settings: { driverFovDeg: 50, seatPositions: { sedan: { foreAftCm: -10, heightCm: 5 } } },
       keys: [['h', 0.1], ['l', 0.1], ['k', 0.1]], look: [0, 150],
-      spots: {
-        cluster: [416, 406, 444, 112],
-        headlights: [544, 423, 26, 22], wipers: [706, 423, 30, 22],
-        seatbelt: [542, 459, 32, 22], hazard: [707, 456, 26, 23],
-      },
+      lamps: ['headlights', 'wipers', 'seatbelt', 'hazard', 'left', 'right'],
+      spots: ['HeadlightLamp', 'WiperLamp', 'SeatbeltLamp', 'HazardLamp', 'SpeedometerNeedle',
+        'IndicatorLeftLamp', 'IndicatorRightLamp', 'ParkingBrakeLamp', 'GearLampP'],
     },
-    window: [1280, 720], crop: '[data-spot="cluster"]', zoom: 2, width: 800,
+    window: [1280, 720], crop: '[data-spot]', margin: 20, zoom: 2, width: 800,
     // 1 headlights, 2 wipers, 3 seat belt (lit while it is not fastened), 4 hazard lights.
-    markers: ['headlights', 'wipers', 'seatbelt', 'hazard'].map((name) => `[data-spot="${name}"]`),
+    markers: [
+      { selector: '[data-spot="HeadlightLamp"]', place: 'above' },
+      { selector: '[data-spot="WiperLamp"]', place: 'above' },
+      { selector: '[data-spot="SeatbeltLamp"]', place: 'below' },
+      { selector: '[data-spot="HazardLamp"]', place: 'below' },
+    ],
   },
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((stage) => /** @type {const} */ ({
     id: `lesson-${stage}`, group: 'ui', state: 'menu', args: { select: stage }, window: PAGE,
@@ -111,29 +122,30 @@ export const SHOTS = [
   ...[
     // At each of these times the map's people and cars are in view.
     { map: 'garage', actorsAtS: 22, from: [25, 31, 33], at: [0.8, 0, 2] },
-    { map: 'roadside', actorsAtS: 19, from: [-35, 39, 39], at: [-2, 0, 3.5] },
+    { map: 'roadside', actorsAtS: 19, from: [-19, 26, 17], at: [1, 0, 1] },
     { map: 'alley', actorsAtS: 26, from: [0, 68, 16], at: [0, 0, 1.5] },
-    { map: 'two-way', actorsAtS: 22, from: [37, 45, -43], at: [1, 0, -2.5] },
+    { map: 'two-way', actorsAtS: 22, from: [39.5, 48, -46], at: [1, 0, -2.5] },
     { map: 'park', actorsAtS: 12, from: [41, 49, -51], at: [2, 0, -4.5] },
     { map: 'carpark', actorsAtS: 14, from: [36, 41, 44], at: [0.5, 0, 2] },
   ].map((view) => /** @type {const} */ ({
     id: `map-${view.map}`, group: 'fixture', state: 'mapOverview', args: view, window: [800, 500], width: 800,
   })),
-  {
-    id: 'night', group: 'drive', state: 'drive',
-    args: { map: 'two-way', time: 'night', keys: [['l', 0.1]] }, window: SCREEN, width: 800,
-  },
-  {
-    id: 'fog', group: 'drive', state: 'drive',
-    args: { map: 'two-way', weather: 'fog', keys: [['l', 0.1]] }, window: SCREEN, width: 800,
-  },
-  {
-    id: 'storm', group: 'drive', state: 'drive',
-    args: { map: 'two-way', weather: 'storm', keys: [['l', 0.1], ['k', 0.1]] }, window: SCREEN, width: 800,
-  },
+  // The same place each time, with houses ahead for the light, and a gate behind for the mirror.
+  ...[
+    { id: 'night', args: { time: 'night' } },
+    { id: 'fog', args: { weather: 'fog' } },
+    { id: 'storm', args: { weather: 'storm' }, wipers: true },
+  ].map(({ id, args, wipers }) => /** @type {const} */ ({
+    id, group: 'drive', state: 'drive', window: SCREEN, width: 800,
+    args: {
+      map: 'alley', ...args, gear: 'D',
+      keys: [['b', 0.1], ['l', 0.1], ...wipers ? [['k', 0.1]] : [], ['w', 1.5], ['s', 1.5]],
+      lamps: ['headlights', ...wipers ? ['wipers'] : []],
+    },
+  })),
   {
     id: 'contact', group: 'drive', state: 'contact',
-    args: { map: 'two-way', settings: { cameraMode: 'chase' } }, window: SCREEN, width: 800,
+    args: { map: 'two-way', settings: { cameraMode: 'chase' }, keys: [['b', 0.1]] }, window: SCREEN, width: 800,
   },
   {
     id: 'settings-view', group: 'ui', state: 'settings', args: { tab: 'view' }, window: PAGE,

@@ -1,7 +1,9 @@
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import { sameLook } from '../../tools/guide/pictures.mjs';
 import { SHOTS } from '../../tools/guide/shots.mjs';
-import { around, requireInside, withMargin } from '../../tests/guide/frame';
+import { around, markerBox, requireInside, withMargin } from '../../tests/guide/frame';
+import { partBoxes } from '../../tests/guide/scene-boxes';
 import { STAGE_IDS } from '../lessons/stage-ids';
 import { ENVIRONMENT_IDS } from '../world/environments';
 import { STATES } from '../../tests/guide/states';
@@ -89,10 +91,83 @@ describe('requireInside', () => {
 });
 
 describe('withMargin', () => {
-  it('grows on every side, but never past the limit', () => {
-    const limit = { x: 0, y: 0, width: 200, height: 100 };
-    expect(withMargin({ x: 50, y: 30, width: 20, height: 10 }, 8, limit)).toEqual({ x: 42, y: 22, width: 36, height: 26 });
-    expect(withMargin({ x: 3, y: 0, width: 197, height: 97 }, 8, limit)).toEqual(limit);
+  it('grows by the same on every side', () => {
+    expect(withMargin({ x: 50, y: 30, width: 20, height: 10 }, 8)).toEqual({ x: 42, y: 22, width: 36, height: 26 });
+  });
+});
+
+describe('markerBox', () => {
+  const box = { x: 100, y: 50, width: 40, height: 20 };
+
+  it('sits mostly outside the top-left corner by default', () => {
+    const { x, y, width, height } = markerBox(box, 'corner', 10);
+    expect([x, y, width, height]).toEqual([93, 43, 10, 10]);
+  });
+
+  it('sits clear of the element above or below its middle', () => {
+    expect(markerBox(box, 'above', 10)).toEqual({ x: 115, y: 38, width: 10, height: 10 });
+    expect(markerBox(box, 'below', 10)).toEqual({ x: 115, y: 72, width: 10, height: 10 });
+  });
+});
+
+describe('partBoxes', () => {
+  const screen = { width: 200, height: 100 };
+
+  /** The learner's car with a lamp 10 m ahead of the camera, and another car with the same lamp. */
+  function street() {
+    const block = (name, size, position, material = {}) => {
+      const mesh = new Mesh(new BoxGeometry(...size), new MeshBasicMaterial(material));
+      mesh.name = name;
+      mesh.position.set(...position);
+      return mesh;
+    };
+    const scene = new Scene();
+    const cockpit = new Group();
+    cockpit.name = 'Cockpit';
+    const lamp = block('SeatbeltLamp', [2, 1, 0.001], [0, 0, -10]);
+    cockpit.add(lamp);
+    const car = new Group().add(cockpit);
+    scene.add(new Group().add(block('SeatbeltLamp', [1, 1, 1], [5, 0, -20])), car);
+    const camera = new PerspectiveCamera(90, 2, 0.1, 100);
+    camera.updateMatrixWorld();
+    const boxes = (names = ['SeatbeltLamp']) => {
+      // As drawing the scene does.
+      scene.updateMatrixWorld();
+      return partBoxes(scene, camera, names, screen);
+    };
+    return { scene, car, lamp, block, boxes };
+  }
+
+  it('finds the part on the screen, wherever the car is', () => {
+    const { car, boxes } = street();
+    const [box] = boxes();
+    expect(box.x).toBeCloseTo(95, 1);
+    expect(box.y).toBeCloseTo(47.5, 1);
+    expect(box.width).toBeCloseTo(10, 1);
+    expect(box.height).toBeCloseTo(5, 1);
+    car.position.x = 2;
+    expect(boxes()[0].x).toBeCloseTo(105, 1);
+  });
+
+  it('names a part that is missing, off or behind the camera', () => {
+    const { car, lamp, boxes } = street();
+    expect(() => boxes(['WiperLamp'])).toThrow('the car has no part "WiperLamp"');
+    lamp.parent.visible = false;
+    expect(() => boxes()).toThrow('"SeatbeltLamp" is not lit or not shown');
+    lamp.parent.visible = true;
+    car.position.z = 20;
+    expect(() => boxes()).toThrow('"SeatbeltLamp" is behind the camera');
+  });
+
+  it('names a part with something in front of it, but looks through glass and hidden things', () => {
+    const { scene, block, boxes } = street();
+    const wheel = block('SteeringWheel', [1, 1, 1], [0, 0, -5], { transparent: true });
+    scene.add(wheel);
+    expect(boxes).not.toThrow();
+    wheel.material.transparent = false;
+    expect(() => boxes()).toThrow('"SeatbeltLamp" is hidden');
+    wheel.visible = false;
+    expect(boxes).not.toThrow();
   });
 });
 
@@ -114,7 +189,7 @@ describe('SHOTS', () => {
     if (shot.crop !== undefined) expect(shot.crop).toEqual(selector);
     if (shot.markers !== undefined) {
       expect(shot.markers.length).toBeGreaterThan(0);
-      expect(shot.markers).toEqual(shot.markers.map(() => selector));
+      expect(shot.markers.map((marker) => marker.selector ?? marker)).toEqual(shot.markers.map(() => selector));
     }
   });
 

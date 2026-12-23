@@ -7,7 +7,6 @@ import type { TimeOfDay, Weather } from '../../src/world/weather/conditions';
 import { openCapture } from '../browser/capture-page';
 import { calibrateThroughUi, driveLesson, installObservationAndPad } from '../browser/lesson-driver';
 import { openSettings } from '../ui-journey';
-import type { Box } from './frame';
 
 /* Brings a fresh page to each state the user guide pictures (#3). */
 
@@ -186,8 +185,9 @@ const pause: State = async (page) => {
   await lesson(page, { stage: 1 });
   await page.keyboard.press('Escape');
   await expect(page.locator('.pause-dock')).toBeVisible();
-  await page.locator('.pause-dock__controls-toggle').click();
 };
+
+type Lamp = 'left' | 'right' | 'headlights' | 'wipers' | 'seatbelt' | 'hazard';
 
 interface DriveArgs {
   map: EnvironmentId;
@@ -202,15 +202,18 @@ interface DriveArgs {
   look?: [number, number];
   /** Seconds that pass before the picture. */
   settleS?: number;
-  /** Named parts of the 3D view, for `crop` and `markers`: `[data-spot="name"]`. */
-  spots?: Record<string, [x: number, y: number, width: number, height: number]>;
+  /** The lamps that must be lit on the driving screen in the end, and no others. */
+  lamps?: Lamp[];
+  /** Parts of the car, by their names in its model, for `crop` and `markers`: `[data-spot="name"]`. */
+  spots?: string[];
 }
 
 const drive: State = async (page, args) => {
   const {
     map, time = 'noon', weather = 'clear', settings: changes = {}, gear, keys = [], look,
-    settleS = 1, spots = {},
+    settleS = 1, lamps = [], spots = [],
   } = args as unknown as DriveArgs;
+  await watchDriverView(page);
   await installClock(page);
   await openMenu(page, {
     progress: { lastFreeDriveMap: map, lastTimeOfDay: time, lastWeather: weather },
@@ -225,16 +228,44 @@ const drive: State = async (page, args) => {
     }, look);
   }
   await page.clock.runFor(settleS * 1000);
-  await page.evaluate((boxes) => {
-    for (const { name, x, y, width, height } of boxes) {
-      const spot = document.createElement('div');
-      spot.dataset.spot = name;
-      spot.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
-      document.body.append(spot);
-    }
-  }, Object.entries(spots).map(([name, [x, y, width, height]]): Box & { name: string } =>
-    ({ name, x, y, width, height })));
+  const lit = await page.locator('[data-lamp][data-on="true"]').evaluateAll((elements) =>
+    elements.map((element) => (element as HTMLElement).dataset.lamp));
+  expect(lit.sort(), 'lamps lit on the driving screen').toEqual([...lamps].sort());
+  if (spots.length > 0) await markSpots(page, spots);
 };
+
+/** What the driver last saw: three.js is told to keep it. */
+interface DriverView { scene: import('three').Scene; camera: import('three').Camera }
+
+/** Keeps the scene and the driver's camera of every frame, for `markSpots`. */
+const watchDriverView = (page: Page) => page.addInitScript(() => {
+  const devtools = new EventTarget();
+  // three.js announces its renderers to this object.
+  devtools.addEventListener('observe', (event) => {
+    const { detail } = event as CustomEvent<import('three').WebGLRenderer & { isWebGLRenderer?: boolean }>;
+    if (!detail.isWebGLRenderer) return;
+    const render = detail.render.bind(detail);
+    detail.render = (scene, camera) => {
+      if (camera.name === 'driver-camera') Object.assign(window, { guideDriverView: { scene, camera } });
+      render(scene, camera);
+    };
+  });
+  Object.assign(window, { __THREE_DEVTOOLS__: devtools });
+});
+
+/** Lays an empty element over each named part of the car, where the driver sees it. */
+const markSpots = (page: Page, names: string[]) => page.evaluate(async (names) => {
+  const path = '/tests/guide/scene-boxes.ts';
+  const { partBoxes } = await import(path) as typeof import('./scene-boxes');
+  const { scene, camera } = (window as unknown as { guideDriverView: DriverView }).guideDriverView;
+  partBoxes(scene, camera, names, { width: innerWidth, height: innerHeight }).forEach((box, index) => {
+    const spot = document.createElement('div');
+    spot.dataset.spot = names[index];
+    spot.style.cssText =
+      `position:fixed;left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`;
+    document.body.append(spot);
+  });
+}, names);
 
 /** Free drive forwards until the car hits something. */
 const contact: State = async (page, args) => {
