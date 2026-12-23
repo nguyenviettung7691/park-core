@@ -96,6 +96,7 @@ export function createActorsScene(
     const wrapper = new Group();
     wrapper.name = definition.id;
     wrapper.visible = false;
+    wrapper.rotation.order = 'YXZ'; // pitch, then yaw, as in oriented-box.ts
     const [, halfHeight] = definition.halfExtentsM;
     let body: Object3D;
     let car: NpcCar | undefined;
@@ -149,6 +150,7 @@ export function createActorsScene(
           from.positionM[1] + (pose.positionM[1] - from.positionM[1]) * alpha - visual.halfHeightM,
           from.positionM[2] + (pose.positionM[2] - from.positionM[2]) * alpha);
         wrapper.rotation.y = shortestYaw(from.yawRad, pose.yawRad, alpha);
+        wrapper.rotation.x = from.pitchRad + (pose.pitchRad - from.pitchRad) * alpha;
         if (visual.car) {
           const headlights = lighting
             ? npcHeadlightsOn(lighting.conditions, lighting.isCovered(pose.positionM)) : false;

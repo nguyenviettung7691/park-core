@@ -2,7 +2,9 @@ import * as CANNON from 'cannon-es';
 import { describe, expect, it } from 'vitest';
 import type { InputFrame, SensorSnapshot, VehicleProfile } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
+import type { ActorBox } from '../world/actors';
 import { addColliderBoxes, createWorld } from '../world/colliders';
+import { boxQuaternion } from '../world/oriented-box';
 import { profiles } from '../vehicle/profiles';
 import {
   RAMP_GRADE, createRampFixture, rampTestBoxes, type RampFixture,
@@ -127,4 +129,36 @@ describe('sensors at a map-end boundary', () => {
       expect(front).toHaveLength(5);
       expect(front.some(({ band }) => band !== 'clear')).toBe(reported);
     });
+});
+
+describe('sensors and a car on the same slope', () => {
+  it('sees a car ahead on the same slope, at the distance to its near face', () => {
+    const pitchRad = Math.atan(1 / 8);
+    const world = createWorld();
+    // Both cars face uphill (-Z) on the plane y = -z / 8; the learner's nose is 2 m behind the other.
+    const learner = new CANNON.Body({ mass: 1200 });
+    learner.position.set(0, profile.centerOfMassHeightM * Math.cos(pitchRad),
+      profile.centerOfMassHeightM * Math.sin(pitchRad));
+    learner.quaternion.set(...boxQuaternion(0, pitchRad));
+    world.addBody(learner);
+    const [halfHeightM, halfLengthM] = [0.725, 2.3];
+    const centreZ = -(frontOffsetM(profile) + 2 + halfLengthM) * Math.cos(pitchRad);
+    const ahead: ActorBox = {
+      id: 'car-ahead', centerM: [0, -centreZ / 8 + halfHeightM, centreZ],
+      halfExtentsM: [1.02, halfHeightM, halfLengthM], yawRad: 0, pitchRad,
+    };
+    // The horizontal ray from the bumper meets the plane of the tilted rear face.
+    const nose = learner.pointToWorldFrame(
+      new CANNON.Vec3(0, 0.45 - profile.centerOfMassHeightM, -frontOffsetM(profile)));
+    const normal = new CANNON.Vec3(0, -Math.sin(pitchRad), Math.cos(pitchRad));
+    const rearFace = new CANNON.Vec3(...ahead.centerM).vadd(normal.scale(halfLengthM));
+    const expectedM = nose.vsub(rearFace).dot(normal) / normal.z;
+    expect(nose.y).toBeLessThan(ahead.centerM[1] - halfHeightM); // a flat height test would miss it
+
+    const { readings } = createSensors(world, learner, profile, new Set(), () => [ahead]).sample(0);
+    const reading = readings.find(({ id }) => id === 'front-center')!;
+    expect(reading.obstacleId).toBe('car-ahead');
+    expect(reading.distanceM).toBeCloseTo(expectedM, 6);
+    expect(Math.abs(expectedM - 2)).toBeLessThan(0.15);
+  });
 });

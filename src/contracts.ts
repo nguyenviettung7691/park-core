@@ -209,6 +209,16 @@ export type PedestrianYield =
   }
   | { readonly kind: 'crossing'; readonly roomM?: readonly [left: number, right: number] };
 
+/** Flat or evenly sloping rectangle of floor: y[0] at z[0], y[1] at z[1]. */
+export interface FloorPatch {
+  readonly x: readonly [number, number];
+  readonly z: readonly [number, number];
+  readonly y: readonly [number, number];
+}
+
+/** First patch containing the point wins; outside every patch the floor is 0. One floor per place. */
+export type FloorProfile = readonly FloorPatch[];
+
 export interface ActorDefinition {
   readonly id: string;
   readonly kind: ActorKind;
@@ -220,6 +230,8 @@ export interface ActorDefinition {
   readonly detour: ActorDetour;
   /** Floor height the actor walks or drives on; absent = ground level (0). */
   readonly floorY?: number;
+  /** The sloping floor the actor follows, instead of `floorY` (never both). */
+  readonly floor?: FloorProfile;
   /** Cars only: the vehicle model this NPC is drawn and boxed as. */
   readonly model?: VehicleId;
   /**

@@ -5,6 +5,7 @@ import type {
   ActorSchedule,
   AmbientActorEntry,
   EnvironmentId,
+  FloorProfile,
   GroundPoint,
   OrientedRegion,
   PedestrianYield,
@@ -61,15 +62,17 @@ export function car(
   detour: ActorDetour,
   options: {
     readonly floorY?: number;
+    readonly floor?: FloorProfile;
     readonly model?: VehicleId;
     readonly giveWayM?: readonly [fromM: number, toM: number];
     readonly giveWayCurrentOnly?: boolean;
   } = {},
 ): ActorDefinition {
-  const { floorY, model = 'sedan', giveWayM, giveWayCurrentOnly } = options;
+  const { floorY, floor, model = 'sedan', giveWayM, giveWayCurrentOnly } = options;
   return {
     id, kind: 'car', halfExtentsM: NPC_CAR_HALF_EXTENTS_M[model], path, cruiseMps, detour, model,
     ...(floorY === undefined ? {} : { floorY }),
+    ...(floor === undefined ? {} : { floor }),
     ...(giveWayM === undefined ? {} : { giveWayM }),
     ...(giveWayCurrentOnly === undefined ? {} : { giveWayCurrentOnly }),
   };

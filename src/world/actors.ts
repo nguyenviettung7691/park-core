@@ -14,6 +14,7 @@ import type {
 } from '../contracts';
 import { STRICTNESS } from '../lessons/strictness';
 import { profiles } from '../vehicle/profiles';
+import { floorHeightAt, floorPoseAt } from './floor-profile';
 import { orientedRectangle, polygonsOverlap } from './footprint';
 import { COMFORT_DECEL_MPS2, cornerSpeedLimit, pathBends } from './npc-speed';
 import { sameFloor } from './oriented-box';
@@ -101,6 +102,8 @@ export interface ActorPose {
   readonly visible: boolean;
   readonly positionM: Vec3Data;
   readonly yawRad: number;
+  /** Positive raises the front; 0 on a flat floor and for pedestrians. */
+  readonly pitchRad: number;
   readonly braking: boolean;
   readonly strideM: number;
   /** Front-wheel steer, + = left; 0 for pedestrians. */
@@ -114,6 +117,8 @@ export interface ActorBox {
   readonly centerM: Vec3Data;
   readonly halfExtentsM: Vec3Data;
   readonly yawRad: number;
+  /** Left out while the actor stands level. */
+  readonly pitchRad?: number;
 }
 
 interface ActorCursor {
@@ -276,7 +281,8 @@ function targetSpeed(state: ActorWorldState, definition: ActorDefinition, path: 
   distanceM: number): number {
   if (state.schedule.kind !== 'ambient' || definition.kind !== 'car') return definition.cruiseMps;
   locate(path, distanceM);
-  const scaled = definition.cruiseMps * state.speedScaleAt(atX, atZ, definition.floorY ?? 0);
+  const scaled = definition.cruiseMps * state.speedScaleAt(atX, atZ,
+    actorFloorY(definition, atX, atZ));
   return Math.min(scaled,
     cornerSpeedLimit(path.points, path.cumulativeM, distanceM, definition.cruiseMps));
 }
@@ -314,9 +320,18 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
 const spawnBox = new Float64Array(8);
 const spawnBounds = new Float64Array(4);
 
-/** Actors meet only on one floor: their paths may overlap in plan on different floors. */
+/** Height at (x, z) of the floor the actor stands on. */
+function actorFloorY(definition: ActorDefinition, x: number, z: number): number {
+  return definition.floor === undefined ? definition.floorY ?? 0
+    : floorHeightAt(definition.floor, x, z);
+}
+
+/**
+ * Actors meet only on one floor: their paths may overlap in plan on different floors. A sloping
+ * floor is the only floor at each place, so an actor on one shares it with every other actor.
+ */
 function sameActorFloor(a: ActorDefinition, b: ActorDefinition): boolean {
-  return (a.floorY ?? 0) === (b.floorY ?? 0);
+  return a.floor !== undefined || b.floor !== undefined || (a.floorY ?? 0) === (b.floorY ?? 0);
 }
 
 /** The learner is in the area this entry's starts keep clear of (AmbientActorEntry.startClearOf). */
@@ -670,12 +685,17 @@ function giveWayHeld(
   return false;
 }
 const learnerScratch = {
-  points: new Float64Array(8), count: 0, bounds: new Float64Array(4), y: 0,
+  points: new Float64Array(8), count: 0, bounds: new Float64Array(4), x: 0, y: 0, z: 0,
 };
+
+/** Height of the actor's floor at the loaded learner's own place (it may be far down a slope). */
+function floorYAtLearner(definition: ActorDefinition): number {
+  return actorFloorY(definition, learnerScratch.x, learnerScratch.z);
+}
 
 /** The loaded learner is on the actor's floor; an actor on another floor ignores it entirely. */
 function learnerOnFloorOf(definition: ActorDefinition): boolean {
-  return sameFloor(learnerScratch.y, definition.floorY ?? 0);
+  return sameFloor(learnerScratch.y, floorYAtLearner(definition));
 }
 const corridorBoundsScratch = new Float64Array(4);
 
@@ -687,9 +707,15 @@ function loadLearner(learner: LearnerState): void {
     learnerScratch.points[2 * i + 1] = point[2];
   });
   learnerScratch.count = count;
-  let sumY = 0;
-  for (const point of learner.footprint) sumY += point[1];
+  let sumX = 0, sumY = 0, sumZ = 0;
+  for (const point of learner.footprint) {
+    sumX += point[0];
+    sumY += point[1];
+    sumZ += point[2];
+  }
+  learnerScratch.x = count === 0 ? 0 : sumX / count;
   learnerScratch.y = count === 0 ? 0 : sumY / count;
+  learnerScratch.z = count === 0 ? 0 : sumZ / count;
   writeBounds(learnerScratch.bounds, learnerScratch.points, 0, count);
 }
 
@@ -1297,7 +1323,7 @@ function walkerGap(definition: ActorDefinition, path: PathGeometry, distanceM: n
   learner: LearnerState): GapDecision {
   const own = planBox(definition, path, distanceM);
   const ownBox = own.map(toVec3);
-  const floorY = definition.floorY ?? 0;
+  const floorY = floorYAtLearner(definition);
   const endM = Math.min(distanceM + GAP_LOOKAHEAD_M, path.lengthM);
   let decision: GapDecision = 'go';
   let from = own;
@@ -1780,6 +1806,23 @@ function poseYaw(cursor: ActorCursor, path: PathGeometry, pathYawRad: number): n
   return Math.atan2(Math.sin(yaw), Math.cos(yaw));
 }
 
+/** standOn results (avoids an object per actor on a flat floor). */
+let standY = 0;
+let standPitch = 0;
+
+/** Centre height and pitch of the actor standing at (x, z): a car on its two axles, a walker upright. */
+function standOn(definition: ActorDefinition, x: number, z: number, yawRad: number): void {
+  standPitch = 0;
+  if (definition.floor === undefined || definition.kind !== 'car') {
+    standY = actorFloorY(definition, x, z) + definition.halfExtentsM[1];
+    return;
+  }
+  const { wheelbaseM } = profiles[definition.model ?? 'sedan'];
+  const { y, pitchRad } = floorPoseAt(definition.floor, x, z, yawRad, wheelbaseM / 2);
+  standY = y + definition.halfExtentsM[1];
+  standPitch = pitchRad;
+}
+
 export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
   return state.cursors.map((cursor, index) => {
     const definition = definitionOf(state.schedule, index);
@@ -1787,12 +1830,14 @@ export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
     const steerRad = steerOf(definition, path, cursor.distanceM);
     const indicator = indicatorOf(definition, cursor, path);
     const at = pointAlong(path, cursor.distanceM);
+    standOn(definition, at.x, at.z, at.yawRad);
     return {
       id: definition.id,
       kind: definition.kind,
       visible: isVisible(cursor),
-      positionM: [at.x, (definition.floorY ?? 0) + definition.halfExtentsM[1], at.z] as const,
+      positionM: [at.x, standY, at.z] as const,
       yawRad: poseYaw(cursor, path, at.yawRad),
+      pitchRad: standPitch,
       braking: cursor.braking,
       strideM: cursor.strideBaseM + cursor.distanceM,
       steerRad,
@@ -1807,12 +1852,14 @@ export function actorBoxes(state: ActorWorldState): readonly ActorBox[] {
     if (!isVisible(cursor)) return;
     const definition = definitionOf(state.schedule, index);
     const at = pointAlong(pathOf(state, index, cursor), cursor.distanceM);
-    boxes.push({
+    standOn(definition, at.x, at.z, at.yawRad);
+    const box: ActorBox = {
       id: definition.id,
-      centerM: [at.x, (definition.floorY ?? 0) + definition.halfExtentsM[1], at.z],
+      centerM: [at.x, standY, at.z],
       halfExtentsM: definition.halfExtentsM,
       yawRad: at.yawRad,
-    });
+    };
+    boxes.push(standPitch === 0 ? box : { ...box, pitchRad: standPitch });
   });
   return boxes;
 }

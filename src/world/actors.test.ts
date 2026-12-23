@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   ActorDefinition,
   ActorSchedule,
+  FloorProfile,
   Gear,
   Indicator,
   LessonActorEntry,
@@ -1662,5 +1663,116 @@ describe('starts that wait for the learner to leave an area', () => {
     state = run(state, behind, 30 / DT);
     expect(state.cursors[1].finished).toBe(true);
     expect(actorPoses(state)[0].visible).toBe(false);
+  });
+});
+
+describe('actors on a sloping floor', () => {
+  const { sedan } = profiles;
+  /** 1 in 8 ramp from street level (y = 3) at z = -24 down to y = 0 at z = 0. */
+  const RAMP: FloorProfile = [
+    { x: [21, 25.6], z: [-24, 0], y: [3, 0] },
+    { x: [21, 25.6], z: [-42, -24], y: [3, 3] },
+  ];
+  const rampY = (z: number) => 3 - Math.min(1, Math.max(0, (z + 24) / 24)) * 3;
+  const HALF_BASE_M = sedan.wheelbaseM / 2;
+  const DOWN: ActorDefinition['path'] = [[23, -38], [23, 12]];
+  const UP: ActorDefinition['path'] = [[23, 10], [23, -42]];
+  const ambientOf = (...actors: ActorDefinition[]): ActorSchedule => ({
+    kind: 'ambient', entries: actors.map((a) => ({ actor: a, startS: 0, periodS: 1000 })),
+  });
+  /** A learner on the ramp at z, its body centre 0.52 m above the floor under it. */
+  const learnerOnRamp = (z: number, yawRad = Math.PI): LearnerState => {
+    const flat = poseLearner(sedan, 23, z, yawRad);
+    return { ...flat, footprint: flat.footprint.map(([x, , pz]) => [x, rampY(z) + 0.52, pz] as const) };
+  };
+  const overlapsLearner = (world: ActorWorldState, input: LearnerState) =>
+    actorBoxes(world).some((box) => polygonsOverlap(input.footprint,
+      orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad)));
+
+  it('drives down a slope with its height and pitch on the floor at every step', () => {
+    const scaleAt: [number, number][] = [];
+    let world = createActorWorld(ambientOf(npcCar('car-down', DOWN, 5.56, waitDetour, { floor: RAMP })),
+      'realistic', { speedScaleAt: (_x, z, y) => { scaleAt.push([z, y]); return 1; } });
+    const halfHeightM = sedan.bodySizeM[1] / 2;
+    let steepest = 0, steps = 0;
+    for (; actorPoses(world)[0].visible; steps += 1) {
+      const [pose] = actorPoses(world);
+      const z = pose.positionM[2];
+      const frontY = rampY(z + HALF_BASE_M), rearY = rampY(z - HALF_BASE_M); // it faces +z
+      expect(pose.positionM[1]).toBeCloseTo((frontY + rearY) / 2 + halfHeightM, 9);
+      expect(pose.pitchRad).toBeCloseTo(Math.atan((frontY - rearY) / sedan.wheelbaseM), 9);
+      const [box] = actorBoxes(world);
+      expect(box.centerM).toEqual(pose.positionM);
+      expect(box.pitchRad ?? 0).toBe(pose.pitchRad);
+      steepest = Math.min(steepest, pose.pitchRad);
+      world = stepActors(world, learner(), DT).state;
+    }
+    expect(steps).toBeGreaterThan(500);
+    expect(steepest).toBeCloseTo(-Math.atan(1 / 8), 9);
+    expect(scaleAt.length).toBeGreaterThan(0);
+    for (const [z, y] of scaleAt) expect(y).toBeCloseTo(rampY(z), 9);
+  });
+
+  it('stops for a learner standing 10 m down the slope, and never touches it', () => {
+    // At 8 m/s the car must brake from 11 m away, where its own floor is 1.4 m above the learner's.
+    const input = learnerOnRamp(-14);
+    let world = createActorWorld(
+      ambientOf(npcCar('car-down', DOWN, 8, waitDetour, { floor: RAMP })), 'realistic');
+    for (let i = 0; i < 20 / DT; i += 1) {
+      const result = stepActors(world, input, DT);
+      world = result.state;
+      expect(result.contactId).toBeNull();
+      expect(overlapsLearner(world, input)).toBe(false);
+    }
+    const [held] = actorPoses(world);
+    expect(held.visible).toBe(true);
+    expect(world.cursors[0].speedMps).toBe(0);
+    expect(held.positionM[2]).toBeGreaterThan(-24); // waiting on the slope, tilted
+    expect(held.pitchRad).toBeCloseTo(-Math.atan(1 / 8), 9);
+    // Once the learner has gone it carries on to the end.
+    world = run(world, learner(), 20 / DT);
+    expect(world.cursors[0].finished).toBe(true);
+  });
+
+  it('keeps a walker upright, and yielding to a learner on the slope', () => {
+    const walker: ActorDefinition = {
+      ...actor('walker', [[23, -20], [23, -2]]), floor: RAMP, yields: [{ kind: 'crossing' }],
+    };
+    const input = learnerOnRamp(-10);
+    let world = createActorWorld(ambientOf(walker), 'realistic');
+    for (let i = 0; i < 8 / DT; i += 1) {
+      world = stepActors(world, input, DT).state;
+      const [pose] = actorPoses(world);
+      expect(pose.pitchRad).toBe(0);
+      expect(pose.positionM[1]).toBeCloseTo(rampY(pose.positionM[2]) + 0.9, 9);
+      expect(overlapsLearner(world, input)).toBe(false);
+    }
+    expect(world.cursors[0].speedMps).toBe(0);
+    expect(actorPoses(world)[0].braking).toBe(true);
+  });
+
+  it('ignores nothing on a flat floor: poses and boxes without `floor` are unchanged', () => {
+    const cars = [undefined, 2.5].map((floorY, i) => npcCar(`car-${i}`, [[10 * i, 0], [10 * i, -40]],
+      5.56, waitDetour, floorY === undefined ? {} : { floorY }));
+    const world = run(createActorWorld(ambientOf(...cars), 'realistic'), learner(), 120);
+    const halfHeightM = sedan.bodySizeM[1] / 2;
+    expect(actorPoses(world).map(({ pitchRad, positionM }) => [pitchRad, positionM[1]]))
+      .toEqual([[0, halfHeightM], [0, 2.5 + halfHeightM]]);
+    const boxes = actorBoxes(world);
+    expect(boxes.map(({ centerM }) => centerM[1])).toEqual([halfHeightM, 2.5 + halfHeightM]);
+    for (const box of boxes) expect(Object.keys(box)).not.toContain('pitchRad');
+  });
+
+  it.each([
+    ['the one giving way', { floor: RAMP }, { floorY: 3 }],
+    ['the one in the stretch', { floorY: 3 }, { floor: RAMP }],
+  ] as const)('gives way between a car with a floor and one without: %s has it', (_name, own, other) => {
+    const giveWayM = [34, 50] as const; // z = -24 to -40, the level top
+    const gives = npcCar('car-gw', UP, 5.56, waitDetour, { ...own, giveWayM });
+    const inStretch = npcCar('car-other', [[24.5, -30], [24.5, -39]], 0.2, waitDetour, other);
+    const world = run(createActorWorld(ambientOf(gives, inStretch), 'realistic'), learner(), 15 / DT);
+    expect(world.cursors[0].speedMps).toBe(0);
+    expect(world.cursors[0].distanceM).toBeLessThan(giveWayM[0]);
+    expect(world.cursors[0].distanceM).toBeGreaterThan(giveWayM[0] - 3);
   });
 });
