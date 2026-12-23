@@ -8,12 +8,18 @@ import {
 describe('actor schedules', () => {
   describe('ambient traffic', () => {
     it('a stationary learner anywhere on a pose grid causes no contact, overlap or fourth actor', () => {
+      const grids = {
+        roadside: { xs: [-6, -2.2, 0, 2.2, 6], zs: [-8, -1, 0, 8], seconds: 120 },
+        // In and beside every aisle; long enough for each car to come by (the last sets off at 95 s).
+        garage: { xs: [-18.5, -12.6, -3, 5, 12.6], zs: [-17.6, -1, 8, 17.2], seconds: 200 },
+      };
       for (const profile of vehicles) {
         for (const environmentId of ['roadside', 'garage'] as const) {
-          for (const x of [-6, -2.2, 0, 2.2, 6]) {
-            for (const z of [-8, -1, 0, 8]) {
+          const { xs, zs, seconds } = grids[environmentId];
+          for (const x of xs) {
+            for (const z of zs) {
               let state = sandboxWorld(environmentId);
-              for (let i = 0; i < 120 / DT; i += 1) {
+              for (let i = 0; i < seconds / DT; i += 1) {
                 const result = stepActors(state, poseLearner(profile, x, z), DT);
                 state = result.state;
                 const label = `${profile.id}/${environmentId}@(${x},${z}) at ${(i * DT).toFixed(2)} s`;

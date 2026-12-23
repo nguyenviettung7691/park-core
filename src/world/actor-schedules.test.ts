@@ -528,7 +528,6 @@ describe('ambient walker routes', () => {
 
   it('a stopped learner on a wall-side walker\'s line is walked round on the lane side', () => {
     const cases = [
-      { environmentId: 'garage', walkerId: 'ped-garage-ambient', x: -13.4, z: 8, yawRad: 0 },
       { environmentId: 'roadside', walkerId: 'ped-roadside-block', x: 23.5, z: 20, yawRad: 0 },
       { environmentId: 'alley', walkerId: 'ped-alley-ambient', x: -2, z: -1.45, yawRad: Math.PI / 2 },
       { environmentId: 'two-way', walkerId: 'ped-two-way-walk-north', x: 10, z: 5.4,
@@ -566,6 +565,26 @@ describe('ambient walker routes', () => {
       expect(state.cursors[0].finished, label).toBe(true);
       const start = walker.path[0];
       expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its start`)
+        .toBeLessThan(0.1);
+    }
+  }, 60_000);
+
+  it('a learner stopped in a basement walker\'s way is turned back from, not walked round into the cars', () => {
+    const cases = [
+      { walkerId: 'ped-garage-north', x: 9.8, z: 17.2, yawRad: Math.PI / 2 },
+      { walkerId: 'ped-garage-north', x: 8.5, z: -1, yawRad: Math.PI / 2 },
+      { walkerId: 'ped-garage-north', x: 8.5, z: -17.6, yawRad: Math.PI / 2 },
+      { walkerId: 'ped-garage-bikes', x: 0, z: 19.2, yawRad: Math.PI / 2 },
+      { walkerId: 'ped-garage-stairs', x: 12, z: 19.2, yawRad: Math.PI / 2 },
+    ] as const;
+    for (const { walkerId, x, z, yawRad } of cases) {
+      const { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last } =
+        holdWalker('garage', walkerId, x, z, yawRad);
+      expect(walkedRound, label).toBe(false);
+      expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);
+      expect(state.cursors[0].finished, label).toBe(true);
+      const start = walker.path[0];
+      expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its door`)
         .toBeLessThan(0.1);
     }
   }, 60_000);
@@ -834,7 +853,7 @@ describe('npcCarModels', () => {
   it('lists each car model a free-drive map uses, once, in schedule order', () => {
     expect(sandbox('two-way')).toEqual(['sedan', 'cuv']);
     expect(sandbox('roadside')).toEqual(['sedan', 'cuv']);
-    expect(sandbox('garage')).toEqual(['sedan']);
+    expect(sandbox('garage')).toEqual(['sedan', 'cuv']);
     expect(sandbox('carpark')).toEqual([]);
   });
 

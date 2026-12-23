@@ -595,6 +595,31 @@ describe('scripted actors', () => {
       expect(gwOf(world).distanceM).toBeGreaterThan(STRETCH[0] - 3);
     });
 
+    it('stops short of a further stretch too: for a car standing in it, or for one on its way as well', () => {
+      const stretchM: readonly [number, number] = [50, 60];
+      const other = driver([[1.5, -56], [1.5, -79]], 0.2, {}, 'car-other');
+      const oncoming = driver([[1.5, -79], [1.5, -30]], 3, {}, 'car-oncoming');
+      /** Where the car has got to while the other is still about, and whether it ever stopped. */
+      const run = (car: ActorDefinition, currentOnly: boolean) => {
+        const first = driver([[0, 0], [0, -80]], CRUISE, {
+          giveWayM: [10, 20], furtherGiveWays: [{ stretchM, currentOnly }] });
+        let world = createActorWorld({ kind: 'ambient', entries: [
+          { actor: first, startS: 0, periodS: 1000 }, { actor: car, startS: 0, periodS: 1000 }] }, 'realistic');
+        let stoppedAtM: number | null = null;
+        for (let i = 0; i < 12 * 120; i += 1) {
+          world = stepActors(world, learner(), DT).state;
+          if (gwOf(world).speedMps === 0) stoppedAtM ??= gwOf(world).distanceM;
+        }
+        return stoppedAtM;
+      };
+      for (const currentOnly of [true, false]) {
+        const stoppedAtM = run(other, currentOnly);
+        expect(stoppedAtM).toBeGreaterThan(stretchM[0] - 1);
+        expect(stoppedAtM).toBeLessThan(stretchM[0]);
+      }
+      expect(run(oncoming, false)).toBeLessThan(stretchM[0]);
+    });
+
     it('stops short of the stretch, then proceeds through it once the other car has cleared', () => {
       // The other car runs through the stretch at 2 m/s and leaves it (front past z = -54.4) at
       // about 12 s, long after the give-way car has stopped at the line (about 4 s).

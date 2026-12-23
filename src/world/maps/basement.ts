@@ -184,15 +184,31 @@ const solids: readonly LayoutSolid[] = [
       [TOP_Y, [6.6, 7, 6.2][i % 3]!], [NORTH_EDGE_Z, streetZ[0]])),
 ];
 
+const LOBBY_DOOR_X = 9.8;
 /** Doors walkers come and go by, at the middle of each door's face; `facing` 1 looks to +Z. */
 export const basementDoors: readonly {
   readonly id: string; readonly x: number; readonly z: number; readonly facing: 1 | -1;
 }[] = [
   { id: 'bikes', x: BIKE_DOOR_X, z: SOUTH_WALL[0], facing: -1 },
-  { id: 'lobby', x: 7, z: SERVICE_Z, facing: -1 },
+  { id: 'lobby', x: LOBBY_DOOR_X, z: SERVICE_Z, facing: -1 },
   { id: 'stairs', x: 16.5, z: SERVICE_Z, facing: -1 },
   { id: 'north', x: NORTH_DOOR_X, z: NORTH_WALL[1], facing: 1 },
 ];
+
+/**
+ * Where walkers cross the aisles, to be painted: strips along Z. The south one runs straight out from
+ * the lobby door, clear of the front corner of cars that swing out of the east aisle. The other two
+ * run between the middle bays and the lesson pillars, where cars still drive straight: nearer the
+ * east aisle they turn towards whoever waits to cross.
+ */
+const INNER_CROSSING_X = 8.5, CROSSING_WIDTH_M = 1.2;
+export const basementCrossings: Readonly<Record<'south' | 'cross' | 'north', {
+  readonly x: number; readonly widthM: number; readonly z: Range;
+}>> = {
+  south: { x: LOBBY_DOOR_X, widthM: CROSSING_WIDTH_M, z: basement.southAisleZ },
+  cross: { x: INNER_CROSSING_X, widthM: CROSSING_WIDTH_M, z: basement.crossAisleZ },
+  north: { x: INNER_CROSSING_X, widthM: CROSSING_WIDTH_M, z: basement.northAisleZ },
+};
 
 /** A bay centred at (x, z), its row running along `along`. */
 const bay = (x: number, z: number, widthM: number, along: 'x' | 'z'): OrientedRegion => ({

@@ -247,6 +247,13 @@ export interface ActorDefinition {
    * never waits once inside, so the two cannot wait for each other.
    */
   readonly giveWayCurrentOnly?: boolean;
+  /**
+   * Cars only: further stretches, each as `giveWayM` and `giveWayCurrentOnly`. For a car that passes
+   * a junction more than once, letting others out on one lap and giving way there on the next.
+   */
+  readonly furtherGiveWays?: readonly {
+    readonly stretchM: readonly [fromM: number, toM: number]; readonly currentOnly: boolean;
+  }[];
   /** Ambient pedestrians: how each path segment yields, one entry per segment. */
   readonly yields?: readonly PedestrianYield[];
 }

@@ -595,6 +595,8 @@ export const GIVE_WAY_MAX_S = 20;
 const GIVE_WAY_SAMPLE_M = 1;
 let giveWayStretch = new Float64Array(8 * 64);
 const giveWayOther = new Float64Array(8);
+const giveWayOwn = new Float64Array(8);
+const giveWayOwnBounds = new Float64Array(4);
 
 /** Time to drive `distanceM` from `speedMps`, accelerating at `accelMps2` up to `cruiseMps`. */
 function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, accelMps2: number): number {
@@ -609,8 +611,10 @@ function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, acce
 /**
  * Narrow-stretch give-way (ActorDefinition.giveWayM). True while this car, not yet at the start of
  * its stretch, is within braking range of it and another car on its floor is in the stretch or
- * would reach it before this car has crossed (the other at its cruise or current speed). With
- * giveWayCurrentOnly, only another car's current box in the stretch holds it.
+ * would reach it before this car has crossed (the other at its cruise or current speed). A car that
+ * comes up to this one's present box first does not count beyond it: it queues behind, and the two
+ * would wait for each other for good. With currentOnly (see giveWayCurrentOnly), only another
+ * car's current box in the stretch holds it.
  */
 function giveWayHeld(
   state: ActorWorldState,
@@ -618,8 +622,9 @@ function giveWayHeld(
   cursor: ActorCursor,
   definition: ActorDefinition,
   path: PathGeometry,
+  stretch: ActorDefinition['giveWayM'],
+  currentOnly: boolean,
 ): boolean {
-  const stretch = definition.giveWayM;
   const offsetM = routeOffsetOf(cursor, path);
   if (stretch === undefined || offsetM === null) return false;
   const routeM = cursor.distanceM + offsetM;
@@ -640,7 +645,8 @@ function giveWayHeld(
   };
   for (let at = stretch[0]; at < stretch[1]; at += GIVE_WAY_SAMPLE_M) addOwn(at);
   addOwn(stretch[1]);
-  const currentOnly = definition.giveWayCurrentOnly === true;
+  writeBox(giveWayOwn, 0, definition, path, cursor.distanceM, 0);
+  writeBounds(giveWayOwnBounds, giveWayOwn, 0, 4);
   for (let j = 0; j < state.cursors.length; j += 1) {
     const other = state.cursors[j];
     const otherDefinition = definitionOf(state.schedule, j);
@@ -680,7 +686,8 @@ function giveWayHeld(
       for (let k = 0; k < count; k += 1) {
         if (flatOverlap(giveWayStretch, 8 * k, 4, giveWayOther, 0, 4)) return true;
       }
-      if (at >= reachM) break;
+      if (at >= reachM || corridorBlocked(otherDefinition, otherPath, at,
+        at + LOOKAHEAD_MARGIN_M.car, giveWayOwn, 0, 4, giveWayOwnBounds)) break;
     }
   }
   return false;
@@ -1509,7 +1516,10 @@ function advanceActor(
   // A yield-or-go walker still yields to other actors while it waits for the learner.
   const actorAhead = (decision !== null || !learnerAhead) && frames.some(yieldsTo);
   const giveWay = !learnerAhead && !actorAhead
-    && giveWayHeld(state, index, cursor, definition, path);
+    && (giveWayHeld(state, index, cursor, definition, path, definition.giveWayM,
+      definition.giveWayCurrentOnly === true)
+      || definition.furtherGiveWays?.some(({ stretchM, currentOnly }) =>
+        giveWayHeld(state, index, cursor, definition, path, stretchM, currentOnly)) === true);
   const braking = learnerAhead;
   const slowing = (learnerAhead && !approachingEdge && !walkingOn) || actorAhead || giveWay;
   // Rule 3: near miss on entering the corridor while the learner is moving.
