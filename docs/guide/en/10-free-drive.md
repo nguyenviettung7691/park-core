@@ -1,0 +1,82 @@
+# Free drive
+
+No lessons and no results, just you and the car. Free drive does not unlock lessons and is not recorded in the history.
+
+## Start a drive
+
+You choose the map, the time of day, the weather and what is on the road under {ui:setupLabel}, as shown in [chapter 3](03-main-menu.md).
+
+1. When you have chosen, press {ui:freeDrive}.
+2. Fasten your seat belt, change gear and drive as in the lessons.
+3. To go back to where you started, press {key:pause} and choose {ui:resetPreview}.
+4. To change the map, press {key:pause}, choose {ui:closePreview}, then choose again.
+
+## People, cars and obstacles
+
+Three switches under {ui:worldElementsLabel} decide what is on the road. For quiet practice, turn all three off.
+
+| Switch | When it is on |
+|---|---|
+| {ui:worldPedestrians} | People walk about on every map |
+| {ui:worldCars} | Cars drive around, except in {map:carpark} |
+| {ui:worldObstacles} | There are extra motorbikes and parked cars, or rocks and branches in the park. You cannot use this switch in {map:garage} and {map:roadside} |
+
+People and cars try to avoid you, but not always in time:
+
+- Pedestrians stop and wait, or step aside, when your car comes. If you stand in their way, they walk round you or turn back.
+- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back.
+- In rain and fog, all the cars drive more slowly.
+
+## Six maps
+
+Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roadside}, {map:two-way} or {map:park}. For tight spaces, choose {map:alley}. All the pictures are seen from above.
+
+{shot:map-garage | Wide, flat and indoors, with marked bays and four pillars. Good for reversing straight.}
+
+{shot:map-roadside | A stretch of road with white-lined bays beside the kerb. Good for parallel parking.}
+
+{shot:map-alley | Small alleys between houses, only a little wider than the car. Good for driving slowly by the mirrors.}
+
+{shot:map-two-way | A street with shops, a crossing and cars parked at the kerb. Good for parking while cars go by.}
+
+{shot:map-park | A quiet road through grass, with a gravel parking place on each side. Good for pulling over.}
+
+{shot:map-carpark | Three levels joined by ramps, the lower two covered. Good for climbing ramps and entering angled bays.}
+
+## Time of day
+
+The time of day changes only the light, not how the car drives.
+
+- {time:daytime}, {time:noon} and {time:afternoon}: bright, and the easiest to see in.
+- {time:daybreak} and {time:sunset}: the light is weaker, and the other cars have their lights on.
+- {time:night}: very dark. Press {key:headlights} before you move off.
+
+{shot:night | Night in the alley. You see clearly only the part of the road in your headlights.}
+
+## Weather
+
+Rain makes the road more slippery, so the car takes longer to stop. Rain and fog also hide what is far away. In {map:garage} and on the covered levels of {map:carpark}, the road is always dry.
+
+| Weather | Tyre grip | Everything is hidden beyond |
+|---|---|---|
+| {weather:clear}, {weather:cloudy} | Normal | Nothing is hidden |
+| {weather:fog} | Normal | 25 m |
+| {weather:light-rain} | Down to 75% | 120 m |
+| {weather:heavy-rain} | Down to 60% | 60 m |
+| {weather:storm} | Down to 55% | 40 m |
+
+{shot:fog | Fog in the alley. The far end has faded away completely.}
+
+{shot:storm | A storm in the alley. Turn on both the headlights and the wipers.}
+
+> When it rains, brake earlier and do not steer sharply.
+
+## After a collision
+
+The drive stops as soon as the body of the car touches a person, another car or an obstacle. You cannot drive on from there.
+
+{shot:contact | The car has just hit the back of a parked car. The message says that it touched an obstacle or the ground.}
+
+1. Read the message to see what the car hit: a person, a car or an obstacle.
+2. Press {ui:resetPreview} to go back to where you started and drive again.
+3. To change the map or take a break, press {ui:closePreview}.

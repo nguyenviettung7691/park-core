@@ -105,6 +105,9 @@ Park-Core reminds you when you forget something or when an action is not allowed
 You can pause at any time to take a break, look up a key or change a setting. Everything stands still until you come back.
 
 1. Press {key:pause}. The pause panel opens on the left.
+
+   {shot:pause | The top of the pause panel: resume lesson, settings, help.}
+
 2. Choose what you need:
    - {ui:settingsTitle}: change the view, the sound or the controls.
    - {ui:help}: look up the keys.

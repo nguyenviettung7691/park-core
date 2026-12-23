@@ -1,0 +1,56 @@
+# Settings
+
+The settings help you sit at the right height, keep the picture smooth and make the sound comfortable. Every change works at once and is remembered for next time.
+
+## Open the settings
+
+{ui:settingsTitle} has three tabs: {ui:viewTab}, {ui:audioTab} and {ui:inputTab}.
+
+1. On the main menu, press {ui:settingsTitle}. While you are driving, press {key:pause}, then choose {ui:settingsTitle}.
+2. Choose the tab you need, then scroll down to see all of it.
+
+You can change the section {ui:settingsGroupGraphics} only when you open the settings from the main menu. The section {ui:settingsGroupInput}, in the tab {ui:inputTab}, is explained in [chapter 4](04-controls.md).
+
+## {ui:settingsGroupView}
+
+This section is in the tab {ui:viewTab}. With the seat at the right height, you see both the road and the mirrors clearly.
+
+{shot:settings-view | The view and the driver’s seat before any changes.}
+
+1. Drag {ui:driverFov} to the right to see a wider area. Everything will look smaller and further away.
+2. Drag {ui:seatForeAft} to move the seat back or forward by up to 10 cm. Drag {ui:seatHeight} to raise or lower it by a few centimetres.
+3. Not happy with it? Press {ui:resetSeat}. Each car remembers its own seat position.
+
+While you are driving, you can adjust the seat only if the car is stopped and in P or has the parking brake set. {ui:overheadView}, {ui:trajectoryView} and the mirrors are in [chapter 6](06-views.md).
+
+## {ui:settingsGroupGraphics}
+
+Scroll further down in the tab {ui:viewTab} to reach this section. The better the picture, the harder the computer has to work.
+
+{shot:settings-graphics | The graphics at the highest level, which is also the level you start with.}
+
+1. The picture is jerky? Change {ui:graphicsPreset} to {ui:graphicsPresetBalanced}.
+2. Still jerky? Choose {ui:graphicsPresetPerformance}. The picture gets less sharp but is the easiest for the computer.
+
+Each of these three levels sets all five boxes below it at once. When you change one box yourself, the level shows {ui:graphicsPresetCustom}.
+
+## {ui:graphicsBenchmarkTitle}
+
+This measurement shows how smoothly your computer runs the current graphics settings. It takes more than five minutes in all.
+
+1. On the main menu, open {ui:settingsTitle}. At the end of the section {ui:settingsGroupGraphics}, press {ui:graphicsBenchmarkTitle}.
+2. You can leave the boxes about your computer empty. Scroll down and press the wide button just below them, which loads the first test scene.
+3. When it has loaded, a second wide button appears. Press it to lock the pointer and start measuring. For more than a minute, do not touch the mouse, keys or steering wheel. To cancel, press {key:pause}.
+4. Repeat the two steps above until all four scenes are done.
+5. Read the results and suggestions. Park-Core does not change the settings by itself. You choose a suitable level above.
+
+## {ui:settingsGroupAudio}
+
+This section is in the tab {ui:audioTab}. The beeps of the sensors and the sounds of the car have separate sliders.
+
+{shot:settings-audio | Sound and vibration before any changes.}
+
+1. Drag {ui:masterVolume} to adjust all sound at once.
+2. Drag {ui:drivingSoundsVolume} if the engine drowns out the beeps. This slider does not make the beeps quieter.
+3. Turn on {ui:muteAll} when you need silence. While you are driving, the key {key:sound} does the same.
+4. Using a gamepad? Turn {ui:controllerRumble} on or off, then drag {ui:rumbleIntensity} until it feels right. Some steering wheels cannot vibrate.
