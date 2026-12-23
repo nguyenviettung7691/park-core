@@ -12,4 +12,11 @@
  */
 
 /** @type {Shot[]} */
-export const SHOTS = [];
+export const SHOTS = [
+  { id: 'menu', group: 'ui', state: 'menu', args: { completed: [1, 2, 3], select: 4 }, width: 1280 },
+  {
+    id: 'hud-lesson', group: 'drive', state: 'lesson', args: { stage: 1 }, width: 1280,
+    // 1 step card, 2 quick settings, 3 sensors, 4 speed card.
+    markers: ['#lesson-strip', '#session-controls .quick-settings', '#proximity', '#telemetry'],
+  },
+];
