@@ -1,6 +1,6 @@
 /* The user guide's text rules: coverage, language parity, stale translations, unused pictures (#3). */
 import { IMAGES_DIR } from './lock.mjs';
-import { expandTokens, findTokens } from './tokens.mjs';
+import { CAP_KINDS, expandTokens, findTokens } from './tokens.mjs';
 
 /** @typedef {import('./app-facts.mjs').AppFacts} AppFacts */
 /** @typedef {import('./tokens.mjs').LabelsEn} LabelsEn */
@@ -9,15 +9,24 @@ import { expandTokens, findTokens } from './tokens.mjs';
 const LANGS = ['vi', 'en'];
 const COVERED = ['stage', 'map', 'time', 'weather', 'fail', 'key'];
 
+/** The characters of `text` outside the guide's fonts, named for a message. */
+const unprintable = (text, printable) => [...new Set(text)].filter((char) => !printable(char))
+  .map((char) => `"${char}" (U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')})`);
+
+const lacking = (characters) => `the guide's fonts lack ${characters}`;
+
 const same = (a, b) => a.length === b.length && a.every((item, index) => item === b[index]);
 
 /** The tokens of one chapter, and what is wrong with them. `broken`: it could not be read. */
-function readChapter(markdown, { facts, lang, labelsEn, shotIds }) {
+function readChapter(markdown, { facts, lang, labelsEn, shotIds, printable }) {
+  // What is typed in the chapter itself, captions included.
+  const typed = markdown.split(/\r?\n/).flatMap((text, index) =>
+    unprintable(text, printable).map((character) => `line ${index + 1}: ${lacking(character)}`));
   let tokens;
   try {
     tokens = findTokens(markdown);
   } catch (error) {
-    return { tokens: [], problems: [error.message], broken: true };
+    return { tokens: [], problems: [...typed, error.message], broken: true };
   }
   const problems = new Map();
   for (const { kind, id, line } of tokens) {
@@ -26,7 +35,10 @@ function readChapter(markdown, { facts, lang, labelsEn, shotIds }) {
       if (!shotIds.has(id)) problem = 'unknown picture';
     } else {
       try {
-        expandTokens(`{${kind}:${id}}`, { facts, lang, labelsEn, figure: () => '' });
+        // The HTML around a name is plain ASCII: any other letter in it comes from the app or labels-en.json.
+        const html = expandTokens(`{${kind}:${id}}`, { facts, lang, labelsEn, figure: () => '' });
+        const characters = unprintable(html, printable);
+        if (characters.length > 0) problem = lacking(characters.join(', '));
       } catch (error) {
         problem = error.cause.message;
       }
@@ -34,26 +46,27 @@ function readChapter(markdown, { facts, lang, labelsEn, shotIds }) {
     const key = `${kind}:${id}`;
     if (problem && !problems.has(key)) problems.set(key, `line ${line}: {${key}}: ${problem}`);
   }
-  return { tokens, problems: [...problems.values()], broken: false };
+  return { tokens, problems: [...typed, ...problems.values()], broken: false };
 }
 
 /**
  * The mistakes that would make a page wrong: a bad token, an unknown name or picture, a missing
- * translation. `checkText` lists them too.
+ * translation, a letter the fonts lack. `checkText` lists them too.
  * @param {{ facts: AppFacts, chapters: { vi: Chapters, en: Chapters }, labelsEn: LabelsEn,
- *   shots: { id: string }[] }} guide
+ *   shots: { id: string }[], printable?: (char: string) => boolean }} guide
+ *   `printable` says whether the guide's fonts have a character: see glyphs.mjs.
  * @returns {string[]}
  */
-export function checkTokens({ facts, chapters, labelsEn, shots }) {
+export function checkTokens({ facts, chapters, labelsEn, shots, printable = () => true }) {
   const shotIds = new Set(shots.map((shot) => shot.id));
   return LANGS.flatMap((lang) => Object.keys(chapters[lang]).sort().flatMap((name) =>
-    readChapter(chapters[lang][name], { facts, lang, labelsEn, shotIds }).problems
+    readChapter(chapters[lang][name], { facts, lang, labelsEn, shotIds, printable }).problems
       .map((problem) => `${lang}/${name}: ${problem}`)));
 }
 
 /** The `labels-en.json` entries a token needs: its label, and any keycap that needs English. */
 function labelKeys({ kind, id }, facts) {
-  if (kind === 'key' || kind === 'pad') {
+  if (CAP_KINDS.includes(kind)) {
     return Object.hasOwn(facts[kind], id) ? facts[kind][id].map((cap) => `cap:${cap}`) : [];
   }
   return [`${kind}:${id}`];
@@ -68,11 +81,12 @@ function appText(key, facts) {
 
 /**
  * @param {{ facts: AppFacts, chapters: { vi: Chapters, en: Chapters }, labelsEn: LabelsEn,
- *   shots: { id: string }[], images: string[], readme: string }} guide
+ *   shots: { id: string }[], images: string[], readme: string,
+ *   printable?: (char: string) => boolean }} guide
  *   `images` are the file names in docs/guide/images.
  * @returns {string[]} One message per problem.
  */
-export function checkText({ facts, chapters, labelsEn, shots, images, readme }) {
+export function checkText({ facts, chapters, labelsEn, shots, images, readme, printable = () => true }) {
   const problems = [];
   const shotIds = new Set(shots.map((shot) => shot.id));
   const usedLabels = new Set();
@@ -84,7 +98,7 @@ export function checkText({ facts, chapters, labelsEn, shots, images, readme }) 
     const mentioned = new Set();
     let broken = false;
     for (const name of Object.keys(chapters[lang]).sort()) {
-      const chapter = readChapter(chapters[lang][name], { facts, lang, labelsEn, shotIds });
+      const chapter = readChapter(chapters[lang][name], { facts, lang, labelsEn, shotIds, printable });
       read[lang][name] = chapter;
       broken ||= chapter.broken;
       problems.push(...chapter.problems.map((problem) => `${lang}/${name}: ${problem}`));

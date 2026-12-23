@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadAppFacts } from '../../tools/guide/app-facts.mjs';
 import { expandTokens, findTokens } from '../../tools/guide/tokens.mjs';
 import { controlLabel } from '../input/bindings';
+import { calibrationForProfile } from '../input/profiles';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -16,6 +17,11 @@ const facts = {
   fail: { collision: 'Va chạm' },
   key: { seatbelt: ['B'], sound: ['N'], lookLeft: ['chuột'] },
   pad: { seatbelt: ['R3', 'D-pad Trái'], sound: ['N'], lookLeft: ['X'] },
+  wheel: { seatbelt: ['B'], sound: ['N'], lookLeft: ['nút 3'] },
+  keyboardOnly: {
+    pad: { seatbelt: false, sound: true, lookLeft: false },
+    wheel: { seatbelt: true, sound: true, lookLeft: false },
+  },
 };
 
 const labelsEn = {
@@ -29,6 +35,7 @@ const labelsEn = {
   'fail:collision': { vi: 'Va chạm', en: 'Collision' },
   'cap:chuột': { vi: 'chuột', en: 'mouse' },
   'cap:D-pad Trái': { vi: 'D-pad Trái', en: 'D-pad Left' },
+  'cap:nút 3': { vi: 'nút 3', en: 'button 3' },
 };
 
 const figure = (id, caption) => `<figure data-id="${id}">${caption}</figure>`;
@@ -95,6 +102,22 @@ describe('expandTokens in Vietnamese', () => {
     expect(inVietnamese('{pad:sound}')).toBe('<kbd>N</kbd> (bàn phím)');
   });
 
+  it('draws wheel keycaps and marks those that are keyboard keys', () => {
+    expect(inVietnamese('{wheel:lookLeft}')).toBe('<kbd>nút 3</kbd>');
+    expect(inVietnamese('{wheel:seatbelt}')).toBe('<kbd>B</kbd> (bàn phím)');
+  });
+
+  it('takes the keyboard note from the app, not from caps that look alike', () => {
+    const real = { ...viOptions, facts: { ...facts, pad: { ...facts.pad, seatbelt: ['B'] } } };
+    expect(expandTokens('{pad:seatbelt}', real)).toBe('<kbd>B</kbd>');
+  });
+
+  it('rejects a quoted label that still holds a placeholder, naming it', () => {
+    const options = { ...viOptions, facts: { ...facts, ui: { ...facts.ui, step: 'Giữ {button}.' } } };
+    expect(() => expandTokens('a\n{ui:step}', options)).toThrow(/line 2.*\{ui:step\}.*\{button\}/);
+    expect(expandTokens('{ui:help}', options)).toContain('Trợ giúp');
+  });
+
   it('escapes app text and captions', () => {
     expect(inVietnamese('{ui:odd}')).toBe('<b class="ui">A &lt;b&gt; &amp; &quot;c&quot;</b>');
     expect(inVietnamese('{shot:menu | <x> & y}'))
@@ -110,6 +133,7 @@ describe('expandTokens in Vietnamese', () => {
     ['a\n{ui:startStge}', /line 2.*ui:startStge/],
     ['{ui:constructor}', /line 1.*ui:constructor.*unknown id/],
     ['\n\n{key:horn}', /line 3.*key:horn.*unknown id/],
+    ['{wheel:horn}', /line 1.*wheel:horn.*unknown id/],
     ['{stage:10}', /line 1.*stage:10.*unknown id/],
   ])('rejects the unknown id in %j', (markdown, message) => {
     expect(() => inVietnamese(markdown)).toThrow(message);
@@ -134,6 +158,8 @@ describe('expandTokens in English', () => {
     expect(inEnglish('{pad:seatbelt}'))
       .toBe('<kbd>R3</kbd> + <kbd lang="vi">D-pad Trái</kbd> (D-pad Left)');
     expect(inEnglish('{pad:sound}')).toBe('<kbd>N</kbd> (keyboard)');
+    expect(inEnglish('{wheel:lookLeft}')).toBe('<kbd lang="vi">nút 3</kbd> (button 3)');
+    expect(inEnglish('{wheel:seatbelt}')).toBe('<kbd>B</kbd> (keyboard)');
   });
 
   it('rejects a label or keycap with no English entry', () => {
@@ -148,7 +174,7 @@ describe('loadAppFacts', () => {
 
   it('reads the names and controls from the app', () => {
     const counts = Object.fromEntries(Object.entries(app).map(([name, map]) => [name, Object.keys(map).length]));
-    expect(counts).toMatchObject({ stage: 9, map: 6, time: 6, weather: 6, fail: 7, key: 25, pad: 25 });
+    expect(counts).toMatchObject({ stage: 9, map: 6, time: 6, weather: 6, fail: 7, key: 25, pad: 25, wheel: 25 });
     expect(app.ui.startStage).toBe('Bắt đầu bài học');
     expect(app.map.alley).toBe(app.ui.mapAlley);
     expect(app.fail.collision).toBe(app.ui.failureCollision);
@@ -160,11 +186,40 @@ describe('loadAppFacts', () => {
     expect(app.ui.tutorialReadyCaption).toBe('Nhấn Escape khi đang lái để tạm dừng');
   });
 
-  it('adds the keyboard note to exactly the pad actions that have no button', () => {
-    const uncalibrated = { source: 'gamepad', kind: 'gamepad', calibration: null, lamps: null, switches: null };
-    for (const action of Object.keys(app.pad)) {
-      const shown = expandTokens(`{pad:${action}}`, { ...viOptions, facts: app });
-      expect(shown.endsWith(' (bàn phím)'), action).toBe(controlLabel(action, uncalibrated).keyboardOnly);
+  it('labels the wheel controls as the app does for a preset wheel', () => {
+    const calibrated = {
+      source: 'gamepad', kind: 'wheel', calibration: calibrationForProfile('logitech-g29', 'guide'),
+      lamps: null, switches: null,
+    };
+    for (const action of Object.keys(app.wheel)) {
+      const label = controlLabel(action, calibrated);
+      expect(app.wheel[action], action).toEqual(label.caps);
+      expect(app.keyboardOnly.wheel[action], action).toBe(label.keyboardOnly);
     }
+    expect(app.wheel.steer).toEqual(['vô lăng']);
+    expect(app.wheel.gearShift).toEqual(['nút R / D']);
+  });
+
+  it('adds the keyboard note to exactly the pad and wheel actions that have no control of their own', () => {
+    const contexts = {
+      pad: { source: 'gamepad', kind: 'gamepad', calibration: null, lamps: null, switches: null },
+      wheel: {
+        source: 'gamepad', kind: 'wheel', calibration: calibrationForProfile('logitech-g29', 'guide'),
+        lamps: null, switches: null,
+      },
+    };
+    for (const [kind, context] of Object.entries(contexts)) {
+      for (const action of Object.keys(app[kind])) {
+        const shown = expandTokens(`{${kind}:${action}}`, { ...viOptions, facts: app });
+        expect(shown.endsWith(' (bàn phím)'), `${kind}:${action}`)
+          .toBe(controlLabel(action, context).keyboardOnly);
+      }
+    }
+  });
+
+  it('gives every name and keycap as composed letters', () => {
+    const strings = (value) => typeof value === 'string' ? [value]
+      : typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
+    expect(strings(app).filter((value) => value !== value.normalize('NFC'))).toEqual([]);
   });
 });

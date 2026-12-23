@@ -5,7 +5,7 @@
 /** @typedef {Record<string, { vi: string, en: string } | undefined>} LabelsEn */
 
 const LABEL_KINDS = ['ui', 'stage', 'map', 'time', 'weather', 'fail'];
-const CAP_KINDS = ['key', 'pad'];
+export const CAP_KINDS = ['key', 'pad', 'wheel'];
 const KINDS = [...LABEL_KINDS, ...CAP_KINDS, 'shot'];
 
 /*
@@ -14,6 +14,8 @@ const KINDS = [...LABEL_KINDS, ...CAP_KINDS, 'shot'];
  */
 const OPENING = /\{(?=[ \t]*[\p{L}:])([^{}\r\n]*)(\}?)/gu;
 const BODY = /^([A-Za-z]+):([\w-]+)\s*(?:\|(.*))?$/;
+/** A `{button}` the app fills in itself while it runs. */
+const PLACEHOLDER = /\{(?:kb:)?[A-Za-z]\w*\}/;
 /** The end of a token whose "{" was left out. */
 const HEADLESS = new RegExp(`\\b(?:${KINDS.join('|')}):[\\w-]+(?:\\s*\\|[^{}\\r\\n]*)?\\}`);
 
@@ -73,9 +75,13 @@ export function expandTokens(markdown, { facts, lang, labelsEn, figure }) {
     return escapeHtml(entry.en);
   };
 
-  const label = (key, text) => lang === 'vi'
-    ? `<b class="ui">${escapeHtml(text)}</b>`
-    : `<b class="ui" lang="vi">${escapeHtml(text)}</b> (${english(key)})`;
+  const label = (key, text) => {
+    const placeholder = PLACEHOLDER.exec(text);
+    if (placeholder) throw new Error(`the app fills in ${placeholder[0]} only while it runs, so it cannot be quoted`);
+    return lang === 'vi'
+      ? `<b class="ui">${escapeHtml(text)}</b>`
+      : `<b class="ui" lang="vi">${escapeHtml(text)}</b> (${english(key)})`;
+  };
 
   const cap = (text) => lang === 'vi' || !NOT_ASCII.test(text)
     ? `<kbd>${escapeHtml(text)}</kbd>`
@@ -84,8 +90,8 @@ export function expandTokens(markdown, { facts, lang, labelsEn, figure }) {
   const keys = (kind, id) => {
     const caps = facts[kind][id];
     const html = caps.map(cap).join(' + ');
-    // A pad action with no button carries the keyboard's own caps: say that it is a key.
-    const keyboardOnly = kind === 'pad' && caps.join('+') === facts.key[id].join('+');
+    // A pad or wheel action with no control of its own has the keyboard's caps: say that it is a key.
+    const keyboardOnly = kind !== 'key' && facts.keyboardOnly[kind][id];
     return keyboardOnly ? `${html} ${lang === 'vi' ? '(bàn phím)' : '(keyboard)'}` : html;
   };
 

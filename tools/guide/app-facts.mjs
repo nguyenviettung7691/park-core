@@ -11,6 +11,9 @@ import { createServer } from 'vite';
  * @property {Record<string, string>} fail Failure reason to its message.
  * @property {Record<string, string[]>} key Control action to keyboard keycaps.
  * @property {Record<string, string[]>} pad Control action to the keycaps of an uncalibrated gamepad.
+ * @property {Record<string, string[]>} wheel Control action to the keycaps of a preset steering wheel.
+ * @property {Record<'pad' | 'wheel', Record<string, boolean>>} keyboardOnly Whether the gamepad or
+ *   wheel player is shown a keyboard key for the action.
  */
 
 const mapValues = (object, value) =>
@@ -35,12 +38,21 @@ export async function loadAppFacts(root) {
     const { controlLabel, KEYBOARD_BINDINGS } = await load('/src/input/bindings.ts');
     const { DEFAULT_DEVICE_CONTEXT, formatControls } = await load('/src/ui/control-text.ts');
     const { STAGE_IDS } = await load('/src/lessons/stage-ids.ts');
+    const { calibrationForProfile, controllerProfiles } = await load('/src/input/profiles.ts');
     const { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } = await load('/src/ui/condition-labels.ts');
     const { FAILURE_MESSAGES } = await load('/src/ui/attempt-summary.ts');
 
-    const text = (value) => formatControls(value, DEFAULT_DEVICE_CONTEXT);
-    const caps = (context) =>
-      mapValues(KEYBOARD_BINDINGS, (_, action) => [...controlLabel(action, context).caps]);
+    const text = (value) => formatControls(value, DEFAULT_DEVICE_CONTEXT).normalize('NFC');
+    const labels = (context) => mapValues(KEYBOARD_BINDINGS, (_, action) => controlLabel(action, context));
+    const caps = (controls) => mapValues(controls, (label) => label.caps.map((cap) => cap.normalize('NFC')));
+    const keyboard = labels(DEFAULT_DEVICE_CONTEXT);
+    const pad = labels({ ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad' });
+    // A wheel drives only once set up, so it is named as its preset sets it up; all presets are alike.
+    const preset = controllerProfiles.find((profile) => profile.kind === 'wheel');
+    const wheel = labels({
+      ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad', kind: 'wheel',
+      calibration: calibrationForProfile(preset.id, 'guide'),
+    });
     const ui = mapValues(vi, text);
 
     return {
@@ -50,8 +62,13 @@ export async function loadAppFacts(root) {
       time: mapValues(TIME_NAMES, text),
       weather: mapValues(WEATHER_NAMES, text),
       fail: mapValues(FAILURE_MESSAGES, (key) => ui[key]),
-      key: caps(DEFAULT_DEVICE_CONTEXT),
-      pad: caps({ ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad' }),
+      key: caps(keyboard),
+      pad: caps(pad),
+      wheel: caps(wheel),
+      keyboardOnly: {
+        pad: mapValues(pad, (label) => label.keyboardOnly),
+        wheel: mapValues(wheel, (label) => label.keyboardOnly),
+      },
     };
   } finally {
     await server.close();

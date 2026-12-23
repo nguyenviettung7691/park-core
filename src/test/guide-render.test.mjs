@@ -13,6 +13,7 @@ const HOSTILE = '*Bắt* _đầu_ `x` [a](b) ~~c~~ <i> & \\* www.a.vn';
 const facts = {
   ui: { startStage: 'Bắt đầu bài học', hostile: HOSTILE },
   stage: {}, map: {}, time: {}, weather: {}, fail: {},
+  wheel: {}, keyboardOnly: { pad: {}, wheel: {} },
   key: { sensors: ['R'], lookLeft: ['chuột'] },
   pad: { sensors: ['R'], lookLeft: ['X'] },
 };
@@ -153,6 +154,20 @@ describe('renderGuide', () => {
   ])('refuses to print a chapter with a mistake: %j', (markdown, message) => {
     expect(() => chapter(markdown)).toThrow(GuideError);
     expect(() => chapter(markdown)).toThrow(message);
+  });
+
+  it('refuses two chapters with one link id, naming both places', () => {
+    const change = { chapters: { '01-a.md': '# Một', '02-a.md': '\n# Hai' } };
+    expect(() => render(change)).toThrow(GuideError);
+    expect(() => render(change))
+      .toThrow('vi/02-a.md: line 2: the link id "a" is already used by vi/01-a.md: line 1');
+  });
+
+  it('refuses a chapter named like a section, and like the closing pages', () => {
+    expect(() => render({ chapters: { '01-a.md': '# Một\n\n## Mục', '02-a-1.md': '# Hai' } }))
+      .toThrow('vi/02-a-1.md: line 1: the link id "a-1" is already used by vi/01-a.md: line 3');
+    expect(() => render({ chapters: { '01-news.md': '# Một' } }))
+      .toThrow('vi/01-news.md: line 1: the link id "news" is already used by the "Có gì mới" pages');
   });
 
   it('gives the same page for Windows line endings', () => {

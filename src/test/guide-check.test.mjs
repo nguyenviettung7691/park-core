@@ -2,12 +2,13 @@ import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { dirname, join, matchesGlob } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { report } from '../../tools/guide/check.mjs';
+import { readGuide, report } from '../../tools/guide/check.mjs';
+import { fontCoverage } from '../../tools/guide/glyphs.mjs';
 import {
   CAPTURE_SOURCES, MAX_PDF_BYTES, PDF_FILES, SOURCE_GROUPS, checkFiles, hashFiles, pdfInputs, readLock, shotInputs,
   writeLock,
 } from '../../tools/guide/lock.mjs';
-import { checkText } from '../../tools/guide/rules.mjs';
+import { checkText, checkTokens } from '../../tools/guide/rules.mjs';
 
 const folders = [];
 afterEach(() => {
@@ -35,6 +36,8 @@ const facts = {
   fail: { collision: 'Va chạm' },
   key: { seatbelt: ['B'], lookLeft: ['chuột'] },
   pad: { seatbelt: ['D-pad Trái'], lookLeft: ['X'] },
+  wheel: { seatbelt: ['B'], lookLeft: ['X'] },
+  keyboardOnly: { pad: { seatbelt: false, lookLeft: false }, wheel: { seatbelt: true, lookLeft: false } },
 };
 
 const labelsEn = {
@@ -360,6 +363,14 @@ describe('checkText', () => {
     ]);
   });
 
+  it('knows wheel tokens, asks for none and wants the English of their caps', () => {
+    expect(text(english(`${chapter}\n{wheel:seatbelt} {wheel:lookLeft}`))).toEqual([]);
+    const vi = { '01-a.md': `${chapter}\n{wheel:lookLeft}` };
+    const wheel = { ...facts, wheel: { ...facts.wheel, lookLeft: ['vô lăng'] } };
+    const withEnglish = { ...labelsEn, 'cap:vô lăng': { vi: 'vô lăng', en: 'wheel' } };
+    expect(text({ facts: wheel, chapters: { vi, en: vi }, labelsEn: withEnglish })).toEqual([]);
+  });
+
   it('reports an extra English heading once', () => {
     expect(text(english(`${chapter}\n## Three\n### not counted`))).toEqual([
       expect.stringMatching(/01-a\.md.*vi has 2.*en has 3/),
@@ -378,6 +389,63 @@ describe('checkText', () => {
     const images = ['menu.jpg', 'hud.jpg', 'old.jpg'];
     expect(text({ images })).toEqual([expect.stringMatching(/old\.jpg.*not used/)]);
     expect(text({ images, readme: '![](docs/guide/images/old.jpg)' })).toEqual([]);
+  });
+});
+
+describe('letters the guide fonts lack', () => {
+  const css = readFileSync('docs/guide/guide.css', 'utf8');
+  const printable = fontCoverage(css);
+
+  it('reads the ranges of the guide\'s own @font-face rules', () => {
+    for (const char of 'aĐệữ–’…↑↓\u00a0\n') expect(printable(char), char).toBe(true);
+    for (const char of '→←✓≥★') expect(printable(char), char).toBe(false);
+  });
+
+  it('wants a letter in every family, and joins the subsets of one family', () => {
+    const face = (family, range) => `@font-face { font-family: '${family}'; src: url(a); unicode-range: ${range}; }`;
+    const has = fontCoverage(`${face('A', 'U+41')}\n${face('A', 'U+42-43')}\n${face('B', 'U+4?')}\nbody { color: red }`);
+    expect([...'ABCD'].map(has)).toEqual([true, true, true, false]);
+  });
+
+  it('lists a character typed in a chapter, a heading or a caption with its line', () => {
+    const typed = `${chapter.replace('## One', '## One →').replace('| HUD', '| HUD ✓')}\nA → B ← C`;
+    expect(text({ ...english(typed), printable })).toEqual([
+      'en/01-a.md: line 2: the guide\'s fonts lack "→" (U+2192)',
+      'en/01-a.md: line 7: the guide\'s fonts lack "✓" (U+2713)',
+      'en/01-a.md: line 8: the guide\'s fonts lack "→" (U+2192)',
+      'en/01-a.md: line 8: the guide\'s fonts lack "←" (U+2190)',
+    ]);
+  });
+
+  it('lists a character in a quoted label, its English or a keycap, naming the token', () => {
+    const guide = {
+      facts: { ...facts, ui: { ...facts.ui, done: '✓ XONG' }, wheel: { ...facts.wheel, lookLeft: ['←'] } },
+      chapters: { vi: { '01-a.md': '{ui:done}\n{wheel:lookLeft}' }, en: { '01-a.md': '{ui:done}' } },
+      labelsEn: { ...labelsEn, 'ui:done': { vi: '✓ XONG', en: 'DONE ★' } },
+      shots, printable,
+    };
+    expect(checkTokens(guide)).toEqual([
+      'vi/01-a.md: line 1: {ui:done}: the guide\'s fonts lack "✓" (U+2713)',
+      'vi/01-a.md: line 2: {wheel:lookLeft}: the guide\'s fonts lack "←" (U+2190)',
+      'en/01-a.md: line 1: {ui:done}: the guide\'s fonts lack "✓" (U+2713), "★" (U+2605)',
+    ]);
+  });
+});
+
+describe('composed letters', () => {
+  it('reads chapters, labels and the changelog in one form', () => {
+    const composed = 'Đường đỗ xe';
+    const split = composed.normalize('NFD');
+    expect(split).not.toBe(composed);
+    const root = project({
+      'docs/guide/vi/01-a.md': `# ${split}\n{shot:menu | ${split}}`,
+      'docs/guide/labels-en.json': JSON.stringify({ [`cap:${split}`]: { vi: split, en: 'x' } }),
+      'docs/guide/changelog.json': JSON.stringify([{ vi: split }]),
+    });
+    const guide = readGuide(root);
+    expect(guide.chapters.vi['01-a.md']).toBe(`# ${composed}\n{shot:menu | ${composed}}`);
+    expect(guide.labelsEn).toEqual({ [`cap:${composed}`]: { vi: composed, en: 'x' } });
+    expect(guide.changelog).toEqual([{ vi: composed }]);
   });
 });
 

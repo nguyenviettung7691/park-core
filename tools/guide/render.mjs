@@ -82,8 +82,9 @@ function chapterName(file) {
 }
 
 /**
- * One chapter's HTML, and the titles the contents list needs.
- * @returns {{ id: string, number?: number, title: string, sections: { id: string, title: string }[], html: string }}
+ * One chapter's HTML, the titles the contents list needs, and where its link ids are.
+ * @returns {{ file: string, id: string, number?: number, title: string,
+ *   sections: { id: string, title: string }[], anchors: { id: string, line: number }[], html: string }}
  */
 function renderChapter(file, chapters, { lang, facts, labelsEn }) {
   const { id, number } = chapterName(file);
@@ -126,20 +127,30 @@ function renderChapter(file, chapters, { lang, facts, labelsEn }) {
 
   const titles = [];
   const sections = [];
+  const anchors = [];
+  let cursor = 0;
+  /** Records a heading's link id and line; headings are rendered in the order they are written. */
+  const anchor = (link, raw) => {
+    const at = markdown.indexOf(raw.split('\n')[0], cursor);
+    cursor = at + 1;
+    anchors.push({ id: link, line: markdown.slice(0, at).split('\n').length });
+  };
   const marked = new Marked({
     extensions: [
       token('picture', 'block', /^ {0,3}(\{[ \t]*shot:[^{}\n]*\})[ \t]*(?:\n+|$)/, /^ {0,3}\{[ \t]*shot:/m),
       token('label', 'inline', /^(\{[ \t]*(?!shot:)[A-Za-z]+:[^{}\n]*\})/, /\{[ \t]*[A-Za-z]+:/),
     ],
     renderer: {
-      heading({ tokens, depth }) {
+      heading({ tokens, depth, raw }) {
         const title = this.parser.parseInline(tokens);
         if (depth === 1) {
           titles.push(title);
+          anchor(id, raw);
           return `<h1 id="${id}">${number ? `<span class="number">${number}</span> ` : ''}${title}</h1>\n`;
         }
         if (depth > 2) return `<h${depth}>${title}</h${depth}>\n`;
         sections.push({ id: `${id}-${sections.length + 1}`, title });
+        anchor(sections.at(-1).id, raw);
         return `<h2 id="${sections.at(-1).id}">${title}</h2>\n`;
       },
       blockquote({ tokens }) {
@@ -163,7 +174,21 @@ function renderChapter(file, chapters, { lang, facts, labelsEn }) {
     fail(`line ${lost.line}: {${lost.kind}:${lost.id}} cannot be used here: a picture needs its own line, `
       + 'and code or HTML blocks take no names');
   }
-  return { id, number, title: titles[0], sections, html };
+  return { file, id, number, title: titles[0], sections, anchors, html };
+}
+
+/** Throws unless every link id leads to one place only. */
+function checkLinkIds(lang, pages) {
+  const places = new Map([['news', `the "${TEXT[lang].news}" pages`]]);
+  const problems = [];
+  for (const { file, anchors } of pages) {
+    for (const { id, line } of anchors) {
+      const here = `${lang}/${file}: line ${line}`;
+      if (places.has(id)) problems.push(`${here}: the link id "${id}" is already used by ${places.get(id)}`);
+      else places.set(id, here);
+    }
+  }
+  if (problems.length > 0) throw new GuideError(problems.join('\n'));
 }
 
 /* The cover's drawing: a car reversing into the free space between two others, seen from above. */
@@ -224,6 +249,7 @@ Source: <a href="${REPOSITORY}">${REPOSITORY}</a></p></div></section>`;
 export function renderGuide({ lang, chapters, facts, labelsEn, changelog, pageStarts }) {
   checkChangelog(changelog);
   const pages = Object.keys(chapters).sort().map((file) => renderChapter(file, chapters, { lang, facts, labelsEn }));
+  checkLinkIds(lang, pages);
   return `<!doctype html>
 <html lang="${lang}">
 <head><meta charset="utf-8"><title>Park-Core – ${TEXT[lang].title}</title><link rel="stylesheet" href="guide.css"></head>

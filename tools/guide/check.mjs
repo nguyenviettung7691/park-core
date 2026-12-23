@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAppFacts } from './app-facts.mjs';
+import { fontCoverage } from './glyphs.mjs';
 import { IMAGES_DIR, PDF_FILES, checkFiles, readLock } from './lock.mjs';
 import { GuideError, renderGuide } from './render.mjs';
 import { checkText } from './rules.mjs';
@@ -35,11 +36,12 @@ const filesIn = (folder) => existsSync(folder)
   ? readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name)
   : [];
 
-const readText = (path, missing) => existsSync(path) ? readFileSync(path, 'utf8') : missing;
+/** Composed letters only, so that a Vietnamese letter typed in two parts prints and compares the same. */
+const readText = (path, missing) => existsSync(path) ? readFileSync(path, 'utf8').normalize('NFC') : missing;
 
 /**
  * The guide's own files. `unreadable` and `lockProblems` say which were not valid JSON; those read
- * as empty.
+ * as empty. `printable` says whether the guide's fonts have a character.
  * @param {string} root
  */
 export function readGuide(root) {
@@ -58,7 +60,7 @@ export function readGuide(root) {
   const chapters = Object.fromEntries(['vi', 'en'].map((lang) => {
     const folder = join(root, 'docs/guide', lang);
     const names = filesIn(folder).filter((name) => name.endsWith('.md'));
-    return [lang, Object.fromEntries(names.map((name) => [name, readFileSync(join(folder, name), 'utf8')]))];
+    return [lang, Object.fromEntries(names.map((name) => [name, readText(join(folder, name))]))];
   }));
   const lockProblems = [];
   return {
@@ -68,6 +70,7 @@ export function readGuide(root) {
     lock: readJson('docs/guide/guide.lock.json', () => readLock(root), { version: 1, shots: {}, pdfs: {} }, lockProblems),
     images: filesIn(join(root, IMAGES_DIR)),
     readme: readText(join(root, 'README.md'), ''),
+    printable: fontCoverage(readText(join(root, 'docs/guide/guide.css'), '')),
     unreadable,
     lockProblems,
   };
