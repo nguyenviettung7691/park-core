@@ -45,18 +45,20 @@ describe('actor schedules', () => {
       }
     }, 60_000);
 
-    it('a learner that parks across the basement\'s south aisle and then drives away never makes actors overlap', () => {
+    it('a learner that parks across the alley\'s cross lane and then drives away never makes actors overlap', () => {
       const away = (profile: VehicleProfile) => poseLearner(profile, 60, 60);
       for (const profile of vehicles) {
-        // Two cars draw up behind it before it leaves.
-        const here = poseLearner(profile, 0, 17.2);
-        for (let leaveS = 100; leaveS <= 106 + 1e-9; leaveS += 0.25) {
+        // The car turns back from it at 68 s, and it leaves while the car is on its way back with two
+        // walkers out: basement cars wait instead, so this runs where cars do turn back.
+        const here = poseLearner(profile, 10, -1);
+        for (let leaveS = 70.1; leaveS <= 73.7 + 1e-9; leaveS += 0.15) {
           const outAtLeave = new Map<number, number>();
-          let state = sandboxWorld('garage');
+          let carTurnedBack = false;
+          let state = sandboxWorld('alley');
           const label = `${profile.id} leave ${leaveS.toFixed(2)} s`;
           for (let i = 0; i < 190 / DT; i += 1) {
             const timeS = (i + 1) * DT;
-            const learner = timeS >= 60 && timeS < leaveS ? here : away(profile);
+            const learner = timeS >= 50 && timeS < leaveS ? here : away(profile);
             const result = stepActors(state, { ...learner }, DT);
             state = result.state;
             if (timeS < leaveS) {
@@ -64,6 +66,8 @@ describe('actor schedules', () => {
               state.cursors.forEach(({ activeSinceS, finished, cycle }, index) => {
                 if (activeSinceS !== null && !finished) outAtLeave.set(index, cycle);
               });
+              const carIndex = ambientSchedules.alley.findIndex(({ actor }) => actor.kind === 'car');
+              carTurnedBack = outAtLeave.has(carIndex) && state.cursors[carIndex].detour !== null;
             }
             expect(result.contactId, `${label} at ${timeS.toFixed(2)} s`).toBeNull();
             const boxes = actorBoxes(state);
@@ -75,11 +79,12 @@ describe('actor schedules', () => {
               }
             }
           }
+          expect(carTurnedBack, `${label}: the car is on its way back`).toBe(true);
           expect(outAtLeave.size, label).toBeGreaterThanOrEqual(3);
           for (const [index, cycle] of outAtLeave) {
             const cursor = state.cursors[index];
             expect(cursor.finished || cursor.cycle > cycle,
-              `${label}: ${ambientSchedules.garage[index].actor.id} is out`).toBe(true);
+              `${label}: ${ambientSchedules.alley[index].actor.id} is out`).toBe(true);
           }
         }
       }

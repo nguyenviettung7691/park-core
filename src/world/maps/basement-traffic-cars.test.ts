@@ -119,13 +119,28 @@ describe('basement cars and each other', () => {
 
   it('does not count a car that queues behind it among those it gives way to', () => {
     // The learner holds the cross car in the east aisle, the long one draws up behind it, and once
-    // the learner has gone the short car comes by. The learner comes once the cross car has passed its
-    // line in the cross aisle (49 s): any earlier and it would wait there.
+    // the learner has gone the short car comes by. The learner comes 3 s after the cross car has passed
+    // its line in the cross aisle: any earlier and it would wait there, with nothing proved.
     const learner = learnerOnFloor(profiles.sedan, eastLineX, 9, Math.PI);
+    const lineM = crossCar.giveWayM![0];
+    const comesS = 1 + driveTimeS(crossCar, lineM) + 3;
     for (const leavesS of [90, 100, 110, 120]) {
       const label = `learner leaves at ${leavesS} s`;
+      let drivenM = 0, atArrivalM: number | null = null;
+      let last: readonly number[] = [crossCar.path[0]![0], 0, crossCar.path[0]![1]];
       const run = simulate(onceEach([[crossCar, 1], [longCar, 6], [shortCar, leavesS - 25]]),
-        (atS) => (atS > 52 && atS < leavesS ? learner : AWAY), 400, label, { once: true });
+        (atS) => (atS > comesS && atS < leavesS ? learner : AWAY), 400, label, {
+          once: true,
+          visit: (atS, boxes) => {
+            const cross = boxes.find(({ id }) => id === crossCar.id);
+            if (cross === undefined || atArrivalM !== null) return;
+            drivenM += Math.hypot(cross.centerM[0] - last[0]!, cross.centerM[2] - last[2]!);
+            last = cross.centerM;
+            if (atS > comesS) atArrivalM = drivenM;
+          },
+        });
+      expect(atArrivalM, `${label}: the cross car is past its line when the learner comes`)
+        .toBeGreaterThan(lineM);
       expect(run.longestStopS.get(longCar.id), label).toBeGreaterThan(5);
       expect(run.longestStopS.get(crossCar.id), label).toBeGreaterThan(5);
       expectAllOut(run, label);
