@@ -29,10 +29,10 @@ full suite.
 # User guide
 
 The PR that changes what a learner sees or does also updates the user guide in `docs/guide`.
+[docs/guide/README.md](docs/guide/README.md) says how: tokens, pictures, and what the check does not notice.
 - Update the text in `docs/guide/vi` and `docs/guide/en`, and add a row at the top of `docs/guide/changelog.json`.
 - Run `npm run guide:build` (add `-- --channel chrome` to use installed Chrome) and commit the result.
 - `npm run guide:check` fails a PR whose guide is stale or misses a lesson, map or control. A PR that changes
   nothing the guide depends on only gets warnings. The check cannot judge wording, so read the affected topic
   yourself.
-- Pictures and PDFs are rebuilt after merging main when both sides changed them.
-- If two PRs conflict in the PDFs, merge main and run the build again.
+- If pictures or PDFs conflict, merge main and run the build again; never merge them by hand.
