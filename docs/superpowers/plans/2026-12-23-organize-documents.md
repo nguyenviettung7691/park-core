@@ -214,16 +214,19 @@ Model pictures, `openCapture` on `/tests/browser/fixtures/phase-8.html?vehicle=â
 - Modify: `LICENSE`, `.github/copilot-instructions.md`
 
 - [ ] **Step 1: Check for lost facts.** Read each document on the list against the new ones. Move over any rule, limit or reason that is still true and missing.
-- [ ] **Step 2: Delete** the files with `git rm`.
-- [ ] **Step 3: Update `LICENSE`:** replace `docs/images/phase-8` with "docs/images, as listed in docs/images/LICENSE". Change nothing else.
-- [ ] **Step 4: Update `copilot-instructions.md`:** link `architecture.md` and `asset-catalog.md`; remove "Development Phases Tracker"; correct the lighting rule to allow the shipped weather and time of day; replace the outdated key and button list with a link to `docs/features.md#controls`.
-- [ ] **Step 5: Run the final document check:** `node <path>/check-docs.mjs --final`. Expected: `0 problems`.
-- [ ] **Step 6: Search for old statements:** `git grep -niE "five (authored|parking|lessons)|five-lesson|five-stage|run at clear noon|separate garage sandbox|do not add dynamic shadows, weather" -- '*.md' .github ':!docs/superpowers'`. Expected: no result.
-- [ ] **Step 7: Run the project checks** `npm run typecheck`, `npm run assets:check` and `npm run test:affected` (`-- --dry-run` first). The comment change in `src/vehicle` selects several browser specs. If they cannot run on this machine, say so and add the `full-tests` label to the pull request. The mirror test in `driving.spec.ts` is known to fail in local Chrome on `main` too.
-- [ ] **Step 8: Commit** `docs: remove the phase documents and old pictures (#6)`, push, and open one pull request with "Closes #6".
-- [ ] **Step 9: Look at the branch on GitHub:** README badges, every picture, every table. The owner reviews the pictures there.
+- [ ] **Step 2: Owner approves the deletion list.** Show the owner every document and picture to be deleted, marking which pictures were retaken and which are dropped. Delete nothing before a clear yes.
+- [ ] **Step 3: Delete** the approved files with `git rm`.
+- [ ] **Step 4: Update `LICENSE`:** replace `docs/images/phase-8` with "docs/images, as listed in docs/images/LICENSE". Change nothing else.
+- [ ] **Step 5: Update `copilot-instructions.md`:** link `architecture.md` and `asset-catalog.md`; remove "Development Phases Tracker"; correct the lighting rule to allow the shipped weather and time of day; replace the outdated key and button list with a link to `docs/features.md#controls`.
+- [ ] **Step 6: Run the final document check:** `node <path>/check-docs.mjs --final`. Expected: `0 problems`.
+- [ ] **Step 7: Search for old statements:** `git grep -niE "five (authored|parking|lessons)|five-lesson|five-stage|run at clear noon|separate garage sandbox|do not add dynamic shadows, weather" -- '*.md' .github ':!docs/superpowers'`. Expected: no result.
+- [ ] **Step 8: Run the project checks** `npm run typecheck`, `npm run assets:check` and `npm run test:affected` (`-- --dry-run` first). The comment change in `src/vehicle` selects several browser specs. If they cannot run on this machine, say so and add the `full-tests` label to the pull request. The mirror test in `driving.spec.ts` is known to fail in local Chrome on `main` too.
+- [ ] **Step 9: Commit** `docs: remove the phase documents and old pictures (#6)`, push, and open one pull request with "Closes #6".
+- [ ] **Step 10: Look at the branch on GitHub:** README badges, every picture, every table. The owner reviews the pictures there.
 
 If issue #117 (map improvements) merges first, retake the garage and roadside pictures, and any other map it changes, before merging.
+
+This issue owns the whole screenshot clean-up. Issue #3 (user guide) no longer includes it; its guide pictures live in `docs/guide/images` and are not touched here.
 
 ## Link checker
 
