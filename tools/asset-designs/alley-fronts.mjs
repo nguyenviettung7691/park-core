@@ -47,7 +47,7 @@ export const alleyFronts = {
     ['up', 5.7, { width: 1.5, cage: true }], ['lamp', 4.7], ['ac', 6.9]],
   'house-w4 n': [['pipe', -14.85], ['ac', -14.3]],
   // The yard at corner 1.
-  'house-w3 e': [['vents', 3.05], ['shop', 0.95, { width: 2.2, kind: 'window', text: 'CẮT TÓC', colors: 'blue', depth: 0.9 }],
+  'house-w3 e': [['vents', 3.05], ['shop', 0.95, { width: 2.2, kind: 'salon', text: 'CẮT TÓC', colors: 'blue', depth: 0.9 }],
     ['loggia', 1.3, { width: 2.7 }], ['up', 1.3, { level: 2, color: BROWN }], ['number', 2.35, { text: '34' }], ['pipe', 3.4]],
   'house-w2 e': [['flag', -2.65], ['door', alleyDoors.w2.at[1]], ['bars', -1.35, { width: 0.9 }],
     ['sign', -4.08, { text: 'TRÀ ĐÁ', colors: 'green', width: 1.25 }],

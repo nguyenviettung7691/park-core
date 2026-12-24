@@ -14,8 +14,8 @@ import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
 import {
-  awning, bunting, cable, doorCanopy, hangingBalcony, leafTuft, plasticStool, posters, ribbon, shopInside,
-  shutteredWindow, sideRect,
+  awning, behindGlass, bunting, cable, doorCanopy, hangingBalcony, leafTuft, plasticStool, posters, ribbon, shopInside,
+  shutteredWindow, sideRect, standing,
 } from './street-details.mjs';
 import { crossFronts, twoWayFronts, twoWayPlaster } from './twoWay-fronts.mjs';
 import {
@@ -56,13 +56,13 @@ const STREET_KINDS = {
   /** A shop open to the pavement under its board; what is inside shines at night. */
   shop: (frame, s, { width, kind, awning: color, ...sign }, out, variant) => {
     const [s0, s1] = [s - width / 2, s + width / 2], y = STREET_OPENINGS.shop({ width }).y;
-    const depthM = kind === 'window' ? 0.9 : 1.6;
+    const depthM = behindGlass(kind) ? 0.9 : 1.6;
     noteOpening(out, frame, 'shop', s, y, width);
     out.lit.push(...recess(frame, { s: [s0, s1], y }, depthM, SHOP_WALLS[variant % SHOP_WALLS.length], palette.shopFloor),
       ...shopInside(frame, kind, [s0, s1], depthM, variant));
     const faces = [...block(frame, [s0 - 0.06, s1 + 0.06], [0, 0.12], [0, W], palette.tile),
       ...STREET_KINDS.board(frame, s, { width: width + 0.1, ...sign }, out)];
-    if (kind === 'window') {
+    if (behindGlass(kind)) {
       for (let i = 0; i <= 3; i++) {
         const at = s0 + 0.04 + i * (width - 0.08) / 3;
         faces.push(rect(frame, [at - 0.035, at + 0.035], y, 0.012, palette.windowFrame));
@@ -373,10 +373,7 @@ const STALLS = {
   shoes: [[palette.trafficWhite, palette.signRed, palette.trim, palette.trafficBlue, palette.flowerPink], palette.awningOrange],
 };
 
-/** A block that stands on another, whose underside nobody sees. */
-const standing = (...args) => block(...args).filter((_, i) => i !== 2);
-
-/** A stall against the shops, its goods sloping up to the back. */
+/** A stall against the shops, its goods sloping up to the back. They shine at night, as if under its lamp. */
 function stall(solid, out) {
   const kind = solid.id.split('-').at(-1), [colors, roof] = STALLS[kind];
   const frame = roadFrame(solid), { half } = frame, depth = 2 * solid.halfExtentsM[2];
@@ -388,23 +385,23 @@ function stall(solid, out) {
     for (let i = 0; i < count; i++) {
       const s = -half + 0.1 + (i + 0.5) * step, color = colors[(i + row * 2) % colors.length];
       if (kind === 'shoes') {
-        for (const ds of [-0.05, 0.05]) faces.push(...standing(frame, [s + ds - 0.035, s + ds + 0.035], [y, y + 0.07], [w - 0.24, w - 0.04], color));
+        for (const ds of [-0.05, 0.05]) out.lit.push(...standing(frame, [s + ds - 0.035, s + ds + 0.035], [y, y + 0.07], [w - 0.24, w - 0.04], color));
       } else if (kind === 'toys') {
-        faces.push(...standing(frame, [s - 0.12, s + 0.12], [y, y + 0.14 + ((i + row) % 3) * 0.05], [w - 0.22, w - 0.06], color));
+        out.lit.push(...standing(frame, [s - 0.12, s + 0.12], [y, y + 0.14 + ((i + row) % 3) * 0.05], [w - 0.22, w - 0.06], color));
       } else {
         // A basket heaped to a point.
         const [a, b, top] = [s - step * 0.44, s + step * 0.44, frame.at(s, y + 0.24, w - 0.13)];
         const ring = [[a, w - 0.01], [b, w - 0.01], [b, w - 0.25], [a, w - 0.25]].map(([u, v]) => frame.at(u, y + 0.07, v));
-        faces.push(rect(frame, [a, b], [y, y + 0.07], w - 0.01, palette.goods),
-          ...ring.map((point, k) => ({ color: k % 2 ? dim(color, 0.86) : color, points: [point, ring[(k + 1) % 4], top] })));
+        faces.push(rect(frame, [a, b], [y, y + 0.07], w - 0.01, palette.goods));
+        out.lit.push(...ring.map((point, k) => ({ color: k % 2 ? dim(color, 0.86) : color, points: [point, ring[(k + 1) % 4], top] })));
       }
     }
   }
   // Goods hung along the back, and paper prices.
   for (let i = 0; i < 5; i++) {
     const s = -half + 0.25 + i * (2 * half - 0.5) / 4, color = colors[(i * 2 + 1) % colors.length];
-    faces.push(rect(frame, [s - 0.13, s + 0.13], [1.4, 1.85], -depth + 0.1, color),
-      rect(frame, [s - 0.012, s + 0.012], [1.85, 2.13], -depth + 0.1, palette.cable));
+    out.lit.push(rect(frame, [s - 0.13, s + 0.13], [1.4, 1.85], -depth + 0.1, color));
+    faces.push(rect(frame, [s - 0.012, s + 0.012], [1.85, 2.13], -depth + 0.1, palette.cable));
     if (i % 2 === 0 && i < 4) faces.push(rect(frame, [s + 0.2, s + 0.36], [0.2, 0.32], -0.052, palette.paper));
   }
   return faces;
@@ -417,20 +414,21 @@ const CARTS = {
   kem: ['KEM MÁT LẠNH', 'blue', palette.awningBlue, [palette.flowerPink, palette.trafficWhite, palette.canopyBright]],
 };
 
-/** A glass-cased food cart on bicycle wheels, with a stool or two beside it. */
+/** A glass-cased food cart on bicycle wheels, with a stool or two beside it. Its sign and its food shine at night. */
 function cart(solid, out) {
   const [text, colors, roof, food] = CARTS[solid.id.split('-').at(-1)], [paint, ink] = SIGNS[colors];
   const frame = roadFrame(solid), { half, topM } = frame, depth = 2 * solid.halfExtentsM[2];
   const faces = stripedRoof(solid, roof, 0.14, out), body = [-half + 0.05, half - 0.42];
-  faces.push(...block(frame, body, [0.34, 0.92], [-depth + 0.06, 0], paint),
-    ...write(out, frame, text, [(body[0] + body[1]) / 2, 0.58], 0.2, body[1] - body[0] - 0.15, 0.008, ink),
+  faces.push(...block(frame, body, [0.34, 0.92], [-depth + 0.06, 0], paint).slice(1),
     ...block(frame, body, [0.92, 0.96], [-depth + 0.05, 0.02], palette.metal));
+  out.lit.push(rect(frame, body, [0.34, 0.92], 0, paint),
+    ...write(out, frame, text, [(body[0] + body[1]) / 2, 0.58], 0.2, body[1] - body[0] - 0.15, 0.008, ink));
   // The case: a back, a top and a frame round open glass, food on its shelf.
   const [a, b] = [body[0] + 0.05, body[1] - 0.3], step = (b - a) / food.length;
-  faces.push(rect(frame, [a, b], [0.96, 1.46], -depth + 0.12, palette.mirrorGlass),
-    ...block(frame, [a, b], [1.46, 1.5], [-depth + 0.12, -0.1], palette.metal));
+  out.lit.push(rect(frame, [a, b], [0.96, 1.46], -depth + 0.12, palette.mirrorGlass));
+  faces.push(...block(frame, [a, b], [1.46, 1.5], [-depth + 0.12, -0.1], palette.metal));
   for (const s of [a, b]) faces.push(rect(frame, [s - 0.015, s + 0.015], [0.96, 1.46], -0.1, palette.metal));
-  food.forEach((color, i) => faces.push(...block(frame, [a + i * step + 0.04, a + (i + 1) * step - 0.04], [0.96, 1.1 + (i % 2) * 0.08],
+  food.forEach((color, i) => out.lit.push(...standing(frame, [a + i * step + 0.04, a + (i + 1) * step - 0.04], [0.96, 1.1 + (i % 2) * 0.08],
     [-depth + 0.2, -0.16], color)));
   // The pot beside it.
   faces.push(...block(frame, [b + 0.05, body[1] - 0.03], [0.96, 1.2], [-0.46, -0.18], palette.shutter));
@@ -644,12 +642,12 @@ function hangings(layout, out) {
   faces.push(...bunting([poleAt('ne')[0], 5.4, poleAt('ne')[1]], [poleAt('se')[0], 5.4, poleAt('se')[1]], 0.45, 14, flags));
   const colours = [palette.signRed, palette.flagYellow, palette.trafficBlue, palette.canopyBright, palette.flowerPink];
   faces.push(...bunting([13.6, 4.2, -6.7], [8.4, 5.45, -11], 0.5, 14, colours), ...bunting([18.4, 4.2, -6.7], [23.6, 5.45, -11], 0.5, 14, colours));
-  // The banner between two houses, read by drivers coming from either end.
+  // The banner between two houses: SLOW for drivers coming to the school, SAFETY for those who have passed it.
   const x = -16.3, cloth = [4.2, 4.98];
   for (const sign of [-1, 1]) {
     const frame = planeFrame(0, sign, x);
     if (sign < 0) faces.push(rect(frame, [-3.7, 3.7], cloth, 0, palette.flagRed));
-    faces.push(...write(out, frame, sign < 0 ? 'AN TOÀN GIAO THÔNG' : 'TRƯỜNG HỌC ĐI CHẬM', [0, 4.38], 0.38, 6.9, 0.01, palette.flagYellow, true));
+    faces.push(...write(out, frame, sign < 0 ? 'TRƯỜNG HỌC ĐI CHẬM' : 'AN TOÀN GIAO THÔNG', [0, 4.38], 0.38, 6.9, 0.01, palette.flagYellow, true));
     for (const y of cloth) faces.push(...ribbon([x, y, sign * 3.7], [x, y + (y > 4.5 ? 0.02 : -0.05), sign * houseZ], 0.022, palette.cable));
   }
   return faces;
@@ -737,6 +735,9 @@ function streetSurface(layout) {
   return faces;
 }
 
+/** SLOW, in each lane, for drivers still coming to the school and its zebra. */
+const ROAD_WORDS = [{ text: 'CHẬM', x: -20.6, z: 1.5, heading: 1 }, { text: 'CHẬM', x: 27.6, z: -1.5, heading: -1 }];
+
 /** Yellow dashes, the zebra with its stop lines, words on the road, the cross streets and both parking gaps. */
 function roadMarkings(layout) {
   const faces = [], line = (xs, zs, color = palette.roadWhite) => faces.push(ground(xs, zs, Y.line, color));
@@ -749,10 +750,10 @@ function roadMarkings(layout) {
   const stop = zebraHalfWidthM + 1;
   line([zebraX - stop - 0.3, zebraX - stop], [0.2, 2.8]);
   line([zebraX + stop, zebraX + stop + 0.3], [-2.8, -0.2]);
-  // SLOW, stretched along the road as drivers see it.
-  for (const [x, z, sign] of [[-20.6, 1.5, 1], [27.6, -1.5, -1]]) {
-    const at = (s, y, w) => [x + sign * y * 1.9, w, z + sign * s];
-    faces.push(...lettering({ at }, 'CHẬM', [0, 0], 0.8, 2.2, Y.line, palette.roadWhite));
+  // Stretched along the road, as drivers see it.
+  for (const { text, x, z, heading } of ROAD_WORDS) {
+    const at = (s, y, w) => [x + heading * y * 1.9, w, z + heading * s];
+    faces.push(...lettering({ at }, text, [0, 0], 0.8, 2.2, Y.line, palette.roadWhite));
   }
   // The cross streets: dashes down the middle, and a flush pavement along the far houses.
   const [near, far] = crossX;
@@ -787,7 +788,7 @@ export function twoWayArt(layout) {
   // What lies on the ground face down is never seen.
   const seen = (faces) => faces.filter(({ points }) => points.some(([, y]) => y > 0.001));
   return { buildings: seen([...buildings, ...out.over]), furniture: seen([...furniture, ...hung]), hung, leaves: out.leaves, lit: out.lit,
-    words: out.words, openings: out.openings };
+    words: out.words, roadWords: ROAD_WORDS, openings: out.openings };
 }
 
 /**

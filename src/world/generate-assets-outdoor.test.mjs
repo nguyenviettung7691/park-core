@@ -3,12 +3,15 @@ import { buildGlb } from '../../tools/generate-assets.mjs';
 import { environmentDimensions } from './environments.ts';
 import { alleyDoors, alleyLayout } from './maps/alley.ts';
 import { scenarios } from '../lessons/scenarios.ts';
-import { twoWayDoors, twoWayKerbs, twoWayLayout } from './maps/twoWay.ts';
+import { twoWayCrossings, twoWayDoors, twoWayKerbs, twoWayLayout } from './maps/twoWay.ts';
 import { parkBend, parkFootpath, parkLayout, parkPond, parkRoad, parkThicketPath } from './maps/park.ts';
 import { toBoxLocal } from './oriented-box.ts';
 import { alleyArt } from '../../tools/asset-designs/alley.mjs';
 import { parkArt } from '../../tools/asset-designs/park.mjs';
 import { twoWayArt } from '../../tools/asset-designs/twoWay.mjs';
+import { alleyFronts } from '../../tools/asset-designs/alley-fronts.mjs';
+import { palette } from '../../tools/asset-designs/palette.mjs';
+import { twoWayFronts } from '../../tools/asset-designs/twoWay-fronts.mjs';
 import {
   readGlbBytes, CANOPY_BASE_M, meshPositions, meshTriangles, drawnMeshes, lowestOver,
 } from './generate-assets-test-utils.mjs';
@@ -280,6 +283,69 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       }
     }
   });
+
+  it('warns two-way drivers of the school and its zebra while they are still coming to them', () => {
+    const { words, roadWords, furniture } = twoWayArt(twoWayLayout);
+    const { zebraX, zebraHalfWidthM } = twoWayCrossings;
+    /** Which way along x a sign's plate faces: the normal of its paint. */
+    const plateFacing = (id, paint) => {
+      const { centerM: [x, , z] } = twoWayLayout.solids.find((solid) => solid.id === `two-way-sign-${id}`);
+      const plates = furniture.filter(({ color, points }) => color === paint
+        && points.every((point) => Math.hypot(point[0] - x, point[2] - z) < 0.6));
+      expect(plates.length, id).toBeGreaterThan(0);
+      return plates.map(({ points: [a, b, c] }) => ({ name: id, x,
+        heading: -Math.sign((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) }));
+    };
+    const banners = words.filter(({ text }) => /TRƯỜNG HỌC ĐI CHẬM/.test(text));
+    expect(banners).toHaveLength(1);
+    expect(roadWords.map(({ text }) => text)).toEqual(['CHẬM', 'CHẬM']);
+    // Whoever reads a board drives against the way it faces.
+    const warnings = [...banners.map(({ text, at, sign }) => ({ name: text, x: at[0], heading: -sign })), ...roadWords.map(
+      ({ text, x, heading }) => ({ name: text, x, heading })),
+    ...plateFacing('children', palette.flagYellow), ...plateFacing('zebra', palette.trafficBlue)];
+    for (const { name, x, heading } of warnings) {
+      expect(heading * (zebraX - x), `${name} at ${x}`).toBeGreaterThan(zebraHalfWidthM + 2);
+    }
+    // Cars keep to the right, and the word lies in their own lane.
+    for (const { z, heading } of roadWords) expect(Math.sign(z)).toBe(heading);
+  });
+
+  it('shows in each shop what its sign says, and dresses only where clothes are sold', () => {
+    const TRADES = {
+      window: /^ÁO DÀI$/, food: /^(BÁNH CUỐN|TRÀ SỮA|BÚN .+|PHỞ .+|CƠM .+|BIA HƠI)$/, clinic: /^NHA KHOA$/, phones: /^ĐIỆN THOẠI$/,
+      salon: /^(GỘI ĐẦU|CẮT TÓC)$/, glasses: /^KÍNH MẮT$/, cakes: /^BÁNH NGỌT$/,
+      goods: /^(HOA QUẢ|TRÁI CÂY|RAU SẠCH|GẠO SẠCH|TẠP HÓA|SÁCH VỞ|VĂN PHÒNG PHẨM|GIÀY DÉP|ĐỒ .+|SỬA XE .+|RỬA XE)$/,
+    };
+    for (const fronts of [alleyFronts, twoWayFronts]) {
+      const shops = Object.values(fronts).flat().filter(([kind]) => kind === 'shop');
+      expect(shops.length).toBeGreaterThan(5);
+      for (const [, , { kind, text }] of shops) expect(text, `the ${kind} display`).toMatch(TRADES[kind]);
+    }
+    // The heads of the dressed stands, as drawn, and the board over each.
+    const dressed = [alleyArt(alleyLayout), twoWayArt(twoWayLayout)].flatMap(({ lit, words }) => lit
+      .filter(({ points }) => points.every(([, y]) => Math.abs(y - 1.89) > 0.099 && Math.abs(y - 1.89) < 0.101))
+      .map(({ points: [[x, , z]] }) => words.filter(({ at }) => at[1] > 2.9).reduce((best, word) =>
+        (Math.hypot(word.at[0] - x, word.at[2] - z) < Math.hypot(best.at[0] - x, best.at[2] - z) ? word : best)).text));
+    expect(dressed.length).toBeGreaterThan(0);
+    for (const text of dressed) expect(text).toMatch(/^(ÁO DÀI|MAY ĐO|MAY)$/);
+  });
+
+  it.each([['alley', alleyLayout, alleyArt, 1], ['two-way', twoWayLayout, twoWayArt, 7]])(
+    'lights what every stall and cart of the %s sells, so that none is a black shape at night', (_id, layout, artOf, least) => {
+      const { lit } = artOf(layout);
+      const sellers = layout.solids.filter(({ art }) => art === 'stall' || art === 'cart');
+      expect(sellers.length).toBeGreaterThanOrEqual(least);
+      for (const solid of sellers) {
+        // Under the roof, where the lamp itself hides: how much shines, seen from the road.
+        const areaM2 = lit.filter(({ points }) => points.every((point) => point[1] < 2.05
+          && toBoxLocal(solid, point).every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + 0.05)))
+          .reduce((sum, { points }) => sum + Math.abs(points.reduce((twice, [x, y, z], i) => {
+            const [nx, ny, nz] = points[(i + 1) % points.length], along = solid.id.startsWith('alley') ? [z, nz] : [x, nx];
+            return twice + along[0] * ny - along[1] * y;
+          }, 0)) / 2, 0);
+        expect(areaM2, solid.id).toBeGreaterThan(0.15);
+      }
+    });
 
   it('opens every two-way shop that walkers use, or draws its door, with nothing in front', () => {
     const { openings } = twoWayArt(twoWayLayout);

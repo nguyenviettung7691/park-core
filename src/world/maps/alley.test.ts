@@ -13,7 +13,7 @@ import { alleyLayout } from './alley';
 import { mapLayouts } from './index';
 import {
   blockingColliders, colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre, narrowestGap,
-  routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf, type AxlePose,
+  polygonGapM, routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf, type AxlePose,
 } from './layout-test-utils';
 import { sweep as sweepActor } from './traffic-test-utils';
 
@@ -176,12 +176,12 @@ describe('alley corners at full lock', () => {
     }
   });
 
-  it('stands furniture clear of every step a walker may take aside, and of lesson 5', () => {
+  it('stands furniture clear of every step a walker may take aside, and out of reach of lesson 5\'s sensors', () => {
     const { centerM, halfWidthM, halfLengthM, headingRad } = scenarios[5].drivingBounds;
     const lesson = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
     const lessonWalkers = scenarios[5].actors.map(({ actor }) => actor);
     for (const solid of furniture) {
-      expect(polygonsOverlap(grown(solid, 0), lesson), `${solid.id} in lesson 5`).toBe(false);
+      expect(polygonGapM(grown(solid, 0), lesson), `${solid.id} from lesson 5`).toBeGreaterThan(2.55);
       for (const walker of [...ambientSchedules.alley.map(({ actor }) => actor), ...lessonWalkers]) {
         if (walker.kind !== 'pedestrian') continue;
         for (const { at: [x, z], segment } of sweepActor(walker)) {

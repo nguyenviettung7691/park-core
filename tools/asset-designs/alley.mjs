@@ -135,7 +135,8 @@ function teaStall(solid, out) {
   for (const dx of [-0.2, 0.2]) for (const dz of [-0.31, 0.31]) {
     faces.push(...boxFaces([tx + dx - 0.02, tx + dx + 0.02], [0, 0.4], [tz + dz - 0.02, tz + dz + 0.02], palette.woodPost));
   }
-  const item = (dx, dz, half, h, color, y = 0.45) => faces.push(...boxFaces([tx + dx - half, tx + dx + half], [y, y + h],
+  // What stands on the table shines at night, as if under a lamp.
+  const item = (dx, dz, half, h, color, y = 0.45) => out.lit.push(...boxFaces([tx + dx - half, tx + dx + half], [y, y + h],
     [tz + dz - half, tz + dz + half], color));
   // The padded basket of the teapot, sweet jars, a stack of glasses, a bunch of bananas and a thermos.
   item(-0.1, -0.22, 0.1, 0.2, palette.goods);

@@ -26,7 +26,79 @@ export function windowAt(frame, s, [y0, y1], widthM, solidParts, lit) {
   solidParts.push(...block(frame, [s - h - 0.06, s + h + 0.06], [y0 - 0.08, y0], [0, W], palette.coping));
 }
 
-/** What stands in an open shop: shelves of goods, a food counter and tables, or a dressed window. */
+/** A block that stands on another, whose underside nobody sees. */
+export const standing = (...args) => block(...args).filter((_, i) => i !== 2);
+
+/** `count` places spread evenly over s0..s1. */
+const spread = ([s0, s1], count) => Array.from({ length: count }, (_, i) => s0 + (i + 0.5) * (s1 - s0) / count);
+
+/** Shallow displays behind glass, each for one trade: (frame, [s0, s1], back, variant) => faces. */
+const DISPLAYS = {
+  /** A dentist's: a tooth on the wall, the chair under its lamp, and the desk. */
+  clinic: (frame, [s0, s1], back) => {
+    const wall = back + 0.02, tooth = s0 + 0.85, chair = (s0 + s1) / 2 + 0.25, part = (points) => ({ color: palette.trafficWhite,
+      points: points.map(([s, y]) => frame.at(tooth + s, y, wall + 0.01)) });
+    return [rect(frame, [tooth - 0.55, tooth + 0.55], [1.15, 2.35], wall, palette.trafficBlue),
+      part([[-0.32, 1.72], [0.32, 1.72], [0.36, 2.02], [0.22, 2.18], [-0.22, 2.18], [-0.36, 2.02]]),
+      part([[-0.2, 1.32], [-0.06, 1.72], [-0.32, 1.72]]), part([[0.2, 1.32], [0.32, 1.72], [0.06, 1.72]]),
+      ...standing(frame, [s0 + 0.15, s0 + 1.35], [0.13, 0.95], [-0.5, -0.2], palette.signWhite),
+      ...standing(frame, [chair - 0.3, chair + 0.45], [0.5, 0.64], [-0.62, -0.22], palette.canopyBright),
+      { color: palette.canopyBright, points: [frame.at(chair + 0.33, 0.64, -0.42), frame.at(chair + 0.47, 0.64, -0.42),
+        frame.at(chair + 0.8, 1.38, -0.42), frame.at(chair + 0.66, 1.38, -0.42)] },
+      rect(frame, [chair, chair + 0.14], [0.13, 0.5], -0.42, palette.metal),
+      rect(frame, [chair - 0.32, chair - 0.28], [0.64, 1.7], -0.45, palette.metal),
+      ...standing(frame, [chair - 0.36, chair + 0.02], [1.7, 1.78], [-0.55, -0.35], palette.flagYellow)];
+  },
+  /** Telephones in rows on the wall and on the counter. */
+  phones: (frame, [s0, s1], back, variant) => {
+    const screens = [palette.canopyBright, palette.flagYellow, palette.trafficWhite, palette.flowerPink, palette.awningOrange];
+    const phone = (s, y, w, i) => [rect(frame, [s - 0.1, s + 0.1], [y, y + 0.36], w, palette.trim),
+      rect(frame, [s - 0.08, s + 0.08], [y + 0.04, y + 0.32], w + 0.006, screens[(variant + i) % screens.length])];
+    return [rect(frame, [s0 + 0.12, s1 - 0.12], [1.12, 2.3], back + 0.02, palette.trafficBlue),
+      ...[1.2, 1.76].flatMap((y, row) => spread([s0 + 0.2, s1 - 0.2], 8).flatMap((s, i) => phone(s, y, back + 0.03, i + row * 2))),
+      ...standing(frame, [s0 + 0.12, s1 - 0.12], [0.13, 0.62], [-0.55, -0.15], palette.signWhite),
+      ...spread([s0 + 0.3, s1 - 0.3], 5).flatMap((s, i) => phone(s, 0.62, -0.3, i + 3))];
+  },
+  /** Chairs in front of the mirrors of a hairdresser's. */
+  salon: (frame, [s0, s1], back) => spread([s0, s1], Math.round((s1 - s0) / 1.07)).flatMap((s) => [
+    rect(frame, [s - 0.36, s + 0.36], [0.98, 2.2], back + 0.02, palette.signText),
+    rect(frame, [s - 0.3, s + 0.3], [1.04, 2.14], back + 0.03, palette.mirrorGlass),
+    ...standing(frame, [s - 0.4, s + 0.4], [0.84, 0.9], [back, back + 0.2], palette.woodRail),
+    rect(frame, [s + 0.14, s + 0.22], [0.9, 1.12], back + 0.12, palette.flowerPink),
+    rect(frame, [s + 0.24, s + 0.31], [0.9, 1.07], back + 0.12, palette.trafficBlue),
+    ...standing(frame, [s - 0.25, s + 0.25], [0.48, 0.6], [-0.5, -0.14], palette.signRed),
+    rect(frame, [s - 0.22, s + 0.22], [0.68, 1.2], -0.16, palette.signRed),
+    rect(frame, [s - 0.05, s + 0.05], [0.13, 0.48], -0.32, palette.metal)]),
+  /** Pairs of glasses in rows on a white wall, over a drawer cabinet. */
+  glasses: (frame, [s0, s1], back, variant) => {
+    const rims = [palette.trim, palette.signRed, palette.trafficBlue, palette.woodPost];
+    return [rect(frame, [s0 + 0.12, s1 - 0.12], [1, 2.35], back + 0.02, palette.trafficWhite),
+      ...[1.12, 1.54, 1.96].flatMap((y, row) => spread([s0 + 0.15, s1 - 0.15], 5).flatMap((s, i) => {
+        const rim = rims[(variant + i + row) % rims.length];
+        return [...[-0.125, 0.125].map((ds) => rect(frame, [s + ds - 0.095, s + ds + 0.095], [y, y + 0.16], back + 0.03, rim)),
+          rect(frame, [s - 0.03, s + 0.03], [y + 0.09, y + 0.12], back + 0.03, rim)];
+      })),
+      ...standing(frame, [s0 + 0.12, s1 - 0.12], [0.13, 0.8], [-0.6, -0.2], palette.woodRail)];
+  },
+  /** Cakes in tiers on a counter, buns on the shelves behind. */
+  cakes: (frame, [s0, s1], back, variant) => {
+    const icing = [palette.lotusPale, palette.flowerPink, palette.trafficWhite, palette.woodPost];
+    return [...[1.62, 2.06].flatMap((y) => [rect(frame, [s0 + 0.1, s1 - 0.1], [y - 0.05, y], back + 0.12, palette.woodRail),
+      ...spread([s0 + 0.2, s1 - 0.2], 8).map((s, i) => rect(frame, [s - 0.15, s + 0.15], [y, y + 0.17], back + 0.1,
+        i % 3 === 2 ? palette.flagYellow : palette.awningOrange))]),
+    ...standing(frame, [s0 + 0.1, s1 - 0.1], [0.13, 0.72], [-0.65, -0.12], palette.signWhite),
+    ...spread([s0 + 0.15, s1 - 0.15], 4).flatMap((s, i) => {
+      const [low, high] = [icing[(variant + i) % 4], icing[(variant + i + 1) % 4]];
+      return [...standing(frame, [s - 0.29, s + 0.29], [0.72, 0.96], [-0.6, -0.2], low),
+        ...standing(frame, [s - 0.18, s + 0.18], [0.96, 1.18], [-0.52, -0.28], high),
+        rect(frame, [s - 0.04, s + 0.04], [1.18, 1.27], -0.4, palette.signRed)];
+    })];
+  },
+};
+/** Whether a shop shows this behind glass, and not on open shelves. */
+export const behindGlass = (kind) => kind === 'window' || kind in DISPLAYS;
+
+/** What stands in an open shop: shelves of goods, a food counter and tables, a trade's display or a dressed window. */
 export function shopInside(frame, kind, [s0, s1], depthM, variant) {
   const faces = [];
   const width = s1 - s0, mid = (s0 + s1) / 2, back = -depthM;
@@ -66,6 +138,8 @@ export function shopInside(frame, kind, [s0, s1], depthM, variant) {
       faces.push(...block(frame, [table + side * 0.5 - 0.13, table + side * 0.5 + 0.13], [0.13, 0.45],
         [-0.85, -0.6], palette.stoolBlue));
     }
+  } else if (kind in DISPLAYS) {
+    faces.push(...DISPLAYS[kind](frame, [s0, s1], back, variant));
   } else {
     // Clothes on stands behind the glazing bars, on a plinth.
     faces.push(...block(frame, [s0, s1], [0.13, 0.5], [back, -0.12], palette.shelf));

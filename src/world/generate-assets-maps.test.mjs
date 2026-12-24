@@ -185,16 +185,18 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     }
   });
 
-  it('builds every map byte for byte as approved', () => {
-    const approved = {
+  it('builds every map byte for byte as approved, or as the candidate awaiting approval', () => {
+    // The user has not approved the alley, the two-way street or the park yet: until those three are
+    // promoted, their hashes only pin the candidates under review.
+    const pinned = {
       garage: 'ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f',
       roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
-      alley: '338b019435db77fb48de14836bceabc068f1cade6d34496ca30cdae4c4519f9c',
-      'two-way': '7657aad53dba3c2bb5f9f40055da424797d3b4e948bdc425dbd974d238dc035d',
+      alley: '24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8',
+      'two-way': '60bf28802a35566cff1cb88fa2d64e731f1b53e38096a84d3c4e757efeaed58d',
       park: 'd10761fbae033e0da3709d7d786367a2bef298aecf3485f3269b515a17d29f2a',
       carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
     };
-    for (const [id, sha256] of Object.entries(approved)) {
+    for (const [id, sha256] of Object.entries(pinned)) {
       expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);
     }
   });

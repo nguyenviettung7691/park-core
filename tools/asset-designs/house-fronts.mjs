@@ -2,9 +2,9 @@
 import { DECOR_MAX_M, openStretches } from './layout-art.mjs';
 import { palette } from './palette.mjs';
 import {
-  airConditioner, awning, barredWindow, doorCanopy, doubleDoor, downPipe, flag, flowerPot, foldingGate, hangingBalcony,
-  leafTuft, letterBox, meterBoxes, numberPlate, posters, ribbon, rollerShutter, roofTank, shopInside, shutteredWindow,
-  wallLamp, windowCage,
+  airConditioner, awning, barredWindow, behindGlass, doorCanopy, doubleDoor, downPipe, flag, flowerPot, foldingGate,
+  hangingBalcony, leafTuft, letterBox, meterBoxes, numberPlate, posters, ribbon, rollerShutter, roofTank, shopInside,
+  shutteredWindow, wallLamp, windowCage,
 } from './street-details.mjs';
 import {
   block, boardFrame, boxFaces, frameOf, ground, lettering, letteringWidth, rangesOf, recess, rect, wallAround,
@@ -115,7 +115,7 @@ export const KINDS = {
       ...shopInside(frame, kind, [s0, s1], depth, variant));
     const faces = [...block(frame, [s0 - 0.1, s1 + 0.1], [0, 0.12], [0, W], palette.tile),
       ...KINDS.sign(frame, s, { text, colors, width }, out)];
-    if (kind === 'window') {
+    if (behindGlass(kind)) {
       for (let i = 0; i <= 3; i++) {
         const at = s0 + 0.04 + i * (width - 0.08) / 3;
         faces.push(rect(frame, [at - 0.035, at + 0.035], [0.12, 2.6], 0.012, palette.windowFrame));
