@@ -6,6 +6,7 @@ import { scenarios } from '../lessons/scenarios.ts';
 import { profiles } from '../vehicle/profiles.ts';
 import { twoWayCrossings, twoWayDoors, twoWayKerbs, twoWayLayout } from './maps/twoWay.ts';
 import { parkBend, parkFootpath, parkLayout, parkPond, parkRoad, parkTemplePath, parkThicketPath } from './maps/park.ts';
+import { chaseEyes, reachablePlaces } from './maps/sight-lines.ts';
 import { toBoxLocal } from './oriented-box.ts';
 import { alleyArt } from '../../tools/asset-designs/alley.mjs';
 import { parkArt } from '../../tools/asset-designs/park.mjs';
@@ -369,6 +370,77 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     // Stems show all along: it is not a clipped hedge.
     const { stems } = parkArt(parkLayout);
     expect(stems).toBeGreaterThan(400);
+  });
+
+  it("dresses the park's bamboo in stems and leaves wherever a driver or the chase view can see it", () => {
+    const bytes = buildGlb('park');
+    const triangles = meshTriangles(readGlbBytes(bytes), bytes, 'GreenerySolids');
+    const boxes = parkLayout.solids.filter(({ art }) => art === 'bamboo' || art === 'grove').map((solid) => ({ solid,
+      low: solid.centerM.map((value, k) => value - solid.halfExtentsM[k]), high: solid.centerM.map((value, k) => value + solid.halfExtentsM[k]) }));
+    const eyes = new Map();
+    const chase = chaseEyes(parkLayout);
+    for (const place of reachablePlaces(parkLayout, 1)) {
+      for (const eye of [[place.x, 1.1, place.z], [place.x, 1.7, place.z], ...chase(place)]) eyes.set(eye.map(Math.round).join(), [...eye]);
+    }
+    const hides = ({ low, high }, from, to) => {
+      let [enter, leave] = [0, 1];
+      for (let k = 0; k < 3; k++) {
+        const step = to[k] - from[k];
+        if (Math.abs(step) < 1e-9) {
+          if (from[k] < low[k] || from[k] > high[k]) return false;
+          continue;
+        }
+        const [a, b] = [(low[k] - from[k]) / step, (high[k] - from[k]) / step];
+        enter = Math.max(enter, Math.min(a, b));
+        leave = Math.min(leave, Math.max(a, b));
+        if (enter > leave) return false;
+      }
+      return true;
+    };
+    let last = boxes[0];
+    const seen = (point) => {
+      for (const eye of eyes.values()) {
+        if (hides(last, eye, point)) continue;
+        const hider = boxes.find((one) => hides(one, eye, point));
+        if (!hider) return true;
+        last = hider;
+      }
+      return false;
+    };
+    const bare = [];
+    // Every hider is as high as the bamboo: what is seen of a side is seen from the ground to the top.
+    let looked = 0;
+    for (const { solid: { id, art, centerM, halfExtentsM } } of boxes) {
+      if (art !== 'bamboo') continue;
+      for (const axis of [0, 2]) for (const sign of [-1, 1]) {
+        const across = 2 - axis, plane = centerM[axis] + sign * halfExtentsM[axis], topM = 2 * halfExtentsM[1];
+        const outOf = (point) => sign * (point[axis] - plane);
+        const near = triangles.filter((points) => points.every((point) => outOf(point) > -1 && outOf(point) < 1.2
+          && Math.abs(point[across] - centerM[across]) < halfExtentsM[across] + 0.6));
+        const stems = near.filter((points) => points.every((point) => outOf(point) > 0.005 && outOf(point) < 0.06 && point[1] < 4.1)
+          && Math.max(...points.map(([, y]) => y)) - Math.min(...points.map(([, y]) => y)) > 1);
+        const leaves = near.filter((points) => points.some((point) => outOf(point) > 0.02 && point[1] > 4.1));
+        const steps = Math.max(1, Math.round(2 * halfExtentsM[across] / 0.5));
+        for (let i = 0; i < steps; i++) {
+          const u = centerM[across] + halfExtentsM[across] * ((2 * i + 1) / steps - 1);
+          if (!seen([0, 1, 2].map((k) => (k === 1 ? 5 : k === axis ? plane + sign * 0.1 : u)))) continue;
+          looked++;
+          const covers = ([a, b, c]) => {
+            const side = (p, q) => (q[across] - p[across]) * (5 - p[1]) - (q[1] - p[1]) * (u - p[across]);
+            const turns = [side(a, b), side(b, c), side(c, a)];
+            return turns.every((turn) => turn >= 0) || turns.every((turn) => turn <= 0);
+          };
+          const missing = [
+            [stems.some((points) => points.some((point) => Math.abs(point[across] - u) < 0.9)), 'stems'],
+            [leaves.some(covers), 'leaves'],
+            [leaves.some((points) => points.some((point) => point[1] > topM + 0.05 && Math.abs(point[across] - u) < 0.9)), 'a ragged top'],
+          ].filter(([there]) => !there).map(([, what]) => what);
+          if (missing.length) bare.push(`${id} ${axis ? 'z' : 'x'} ${plane.toFixed(1)} at ${u.toFixed(1)}: no ${missing.join(', ')}`);
+        }
+      }
+    }
+    expect(looked).toBeGreaterThan(150);
+    expect(bare).toEqual([]);
   });
 
   it("fills the park's pond to its stone edge, and grows lotus only in the water", () => {

@@ -6,6 +6,7 @@ import {
   parkBend, parkFootpath, parkPond, parkRoad, parkSize, parkTemplePath, parkThicketPath,
 } from '../../src/world/maps/park.ts';
 import { mergeChecked, solidsMeshName } from './layout-art.mjs';
+import { withoutHidden } from './hidden-faces.mjs';
 import { palette } from './palette.mjs';
 import {
   bench, binPair, board, exercise, fence, juiceCart, juiceTables, lamp, pavilion, platform, pondEdge, temple,
@@ -246,7 +247,8 @@ function layBys(layout) {
 }
 
 /** What draws the solids of each art class, by the mesh that holds them. */
-const GREENERY = { bamboo, banyan, grove, hedge, lotus, plants: flowerBed, shrub, 'tree-trunk': parkTree };
+const GREENERY = { bamboo, banyan, grove, hedge, lotus, shrub, 'tree-trunk': parkTree,
+  plants: (solid) => withoutHidden(solid, flowerBed(solid)) };
 const FURNITURE = { bench, bin: binPair, cafe: juiceTables, cart: juiceCart, exercise, fence, lamp, pavilion, platform,
   pond: pondEdge,
   sign: board, temple };
@@ -262,7 +264,7 @@ export function parkArt(layout) {
   for (const solid of layout.solids) {
     if (solid.art === 'bamboo') greenery.push(...bamboo(solid, layout.solids.filter(({ art }) => art === 'bamboo'), dims, out));
     else if (GREENERY[solid.art]) greenery.push(...GREENERY[solid.art](solid, out));
-    else if (FURNITURE[solid.art]) furniture.push(...FURNITURE[solid.art](solid, out));
+    else if (FURNITURE[solid.art]) furniture.push(...withoutHidden(solid, FURNITURE[solid.art](solid, out)));
     else throw new RangeError(`park: no drawing for art class ${solid.art}`);
   }
   // What lies on the ground face down is never seen.

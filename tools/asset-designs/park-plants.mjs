@@ -353,24 +353,41 @@ function leafHem({ at }, [s0, s1], ys, { lowest, stepM, out: [footOut, rimOut, m
   return { faces, heights };
 }
 
+/** The narrow end of a side that the next box along the bend leaves open, which `openStretches` passes over. */
+function narrowStep({ centerM, halfExtentsM: [, , half] }, { axis, sign, depthHalf }, solids) {
+  if (axis !== 0) return [];
+  const x = centerM[0] + sign * (depthHalf + 0.3), z = centerM[2] - half;
+  const next = solids.filter(({ centerM: [cx, , cz], halfExtentsM: [hx, , hz] }) => Math.abs(x - cx) < hx && cz + hz > z)
+    .map(({ centerM: [, , cz], halfExtentsM: [, , hz] }) => cz - hz - z);
+  const open = Math.min(...next);
+  return open > 0.3 && open <= 0.5 ? [[-half, open - half]] : [];
+}
+
 /** The open stretches of a side as its viewer sees them, left to right. */
 function stretchesOf(solid, face, solids, dims, farZ) {
   const flip = face.axis === 0 ? -face.sign : face.sign,
     farU = face.axis === 0 && Math.abs(solid.centerM[0]) > parkSize.halfX ? farZ - solid.centerM[2] : Infinity;
-  return openStretches(solid, face, solids, dims).filter(([from]) => from < farU)
+  return [...openStretches(solid, face, solids, dims), ...narrowStep(solid, face, solids)].filter(([from]) => from < farU)
     .map(([from, to]) => [from, Math.min(to, farU)].map((u) => u * flip).sort((a, b) => a - b));
 }
 
-/** Round the bends of the road, as far along it as anyone in the park sees. */
-const BEND_SEEN_Z = 17;
+/**
+ * How far along z anyone in the park sees the bamboo beyond its ends: round the bends of the road, and behind the
+ * fences, up to the belt of trees past the hedge.
+ */
+const SEEN_Z = { bend: 15, fence: 23.9 };
 
 /**
  * Whether anyone in the park sees a side of a bamboo box: beyond the ends of the road only what faces back to
- * the park or lies along the road before the bend, and of the thickets all but their backs.
+ * the park or lies along the road before the bend, and of the thickets hardly their backs.
  */
 function inSight({ centerM: [x, , z], halfExtentsM: [, , hz] }, { axis, sign }) {
-  if (Math.abs(x) > parkSize.halfX - 0.5) return axis === 0 ? sign * x < 0 : Math.abs(z + sign * hz) < 6;
-  return axis === 0 || sign * z < 0 || Math.abs(z) + hz < 23;
+  // The one box with a side to the road where the bend begins.
+  if (axis === 0 && z > 0 && Math.abs(x) > parkSize.halfX && Math.abs(x) < parkSize.halfX + 1) return true;
+  if (Math.abs(x) > parkSize.halfX - 0.5) return axis === 0 ? sign * x < 0 : Math.abs(z + sign * hz) < 5;
+  // Of their backs only that beside the hedge gap, before the nook.
+  const endZ = Math.abs(z) + hz;
+  return axis === 0 || sign * z < 0 || (endZ > 20 && endZ < 23);
 }
 
 /**
@@ -386,7 +403,8 @@ export function bamboo(solid, solids, dims, counted) {
     if (edge) continue;
     faces.push(rect(frame, [-half, half], [0, topM], 0, palette.bambooDeep));
     if (!inSight(solid, face)) continue;
-    for (const [s0, s1] of stretchesOf(solid, face, solids, dims, BEND_SEEN_Z)) {
+    const byFence = Math.abs(solid.centerM[0]) - solid.halfExtentsM[0] < parkSize.halfX;
+    for (const [s0, s1] of stretchesOf(solid, face, solids, dims, byFence ? SEEN_Z.fence : SEEN_Z.bend)) {
       // The dark at the foot of the stems, uneven along the ground.
       const lengthM = s1 - s0, dips = Math.max(1, Math.round(lengthM / 1.3)),
         foot = Array.from({ length: dips + 1 }, () => between(random, 0.45, 1.5));
