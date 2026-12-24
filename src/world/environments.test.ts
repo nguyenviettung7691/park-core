@@ -20,7 +20,7 @@ describe('environment catalogue', () => {
     expect(environmentDimensions.roadside).toEqual([76, 8, 120]);
     expect(environmentDimensions.alley).toEqual([40, 8, 56]);
     expect(environmentDimensions['two-way']).toEqual([88, 6, 52]);
-    expect(environmentDimensions.park).toEqual([60, 8, 40]);
+    expect(environmentDimensions.park).toEqual([92, 8, 52]);
   });
 
   it('lists promoted and menu-ordered ids', () => {

@@ -18,6 +18,7 @@ import { rulesForScenario } from './actors';
 import { alleyDoors } from './maps/alley';
 import { basement, basementCrossings, basementDoors, basementFloor } from './maps/basement';
 import { oneWayStreet } from './maps/oneWay';
+import { parkBend, parkFootpath, parkRoad, parkThicketPath } from './maps/park';
 import { twoWayDoors } from './maps/twoWay';
 import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './world-elements';
 
@@ -134,10 +135,10 @@ const laneRoute = (x: number): readonly GroundPoint[] => [[x, STREET_END_Z], [x,
 /** Turning radius of the loop car's four corners. */
 const LOOP_CORNER_M = 5.5;
 
-/** A quarter turn to the right about (cx, cz), from facing fromYawRad, in 15 degree steps. */
-function rightTurn(cx: number, cz: number, fromYawRad: number, radiusM = LOOP_CORNER_M): readonly GroundPoint[] {
-  return Array.from({ length: 7 }, (_, i): GroundPoint => {
-    const yawRad = fromYawRad - i * Math.PI / 12;
+/** A quarter turn to the right about (cx, cz), from facing fromYawRad, in 15 degree steps by default. */
+function rightTurn(cx: number, cz: number, fromYawRad: number, radiusM = LOOP_CORNER_M, steps = 6): readonly GroundPoint[] {
+  return Array.from({ length: steps + 1 }, (_, i): GroundPoint => {
+    const yawRad = fromYawRad - i * Math.PI / 2 / steps;
     // The car is to the left of the centre it turns about.
     return [cx - radiusM * Math.cos(yawRad), cz + radiusM * Math.sin(yawRad)];
   });
@@ -378,6 +379,58 @@ const TWO_WAY_START_AREA: OrientedRegion = {
   centerM: [-23.5, 0, 1.5], halfWidthM: 5.5, halfLengthM: 1.5, headingRad: 0,
 };
 
+/**
+ * The park's cars, along the road from one hidden end to the other: the +X car on the inside of both
+ * bends, the -X car on the outside. That one turns a little later and tighter than the road, to keep its
+ * middle clear of the other car's swinging corners.
+ */
+const [PARK_EAST_PATH, PARK_WEST_PATH] = (() => {
+  const { x, z, radiusM } = parkBend;
+  const { laneZ } = parkRoad;
+  /** The box ends 0.2 m inside the ground. */
+  const endZ = 23.5;
+  const insideM = radiusM - laneZ, outsideM = radiusM + laneZ - 0.5;
+  const east: readonly GroundPoint[] = [
+    [-x - insideM, endZ], ...rightTurn(-x, z, 0, insideM, 36), ...rightTurn(x, z, -Math.PI / 2, insideM, 36), [x + insideM, endZ],
+  ];
+  const outX = x + 0.5, outZ = z - 0.5;
+  const west: readonly GroundPoint[] = [
+    [outX + outsideM, endZ], ...leftTurn(outX, outZ, 0, outsideM), ...leftTurn(-outX, outZ, Math.PI / 2, outsideM),
+    [-outX - outsideM, endZ],
+  ];
+  return [east, west];
+})();
+/** The start of the park's +X lane: no car sets off behind a learner still there. */
+const PARK_START_AREA: OrientedRegion = {
+  centerM: [-23.5, 0, 1.25], halfWidthM: 5.5, halfLengthM: 1.25, headingRad: 0,
+};
+/**
+ * The walkers' lines on the footpath, going -Z and +Z: keeping right, and far enough apart that two
+ * passing each other do not touch, even while both turn to step aside.
+ */
+const PARK_DOWN_X = 6.34, PARK_UP_X = 5.66;
+/**
+ * Over the park by the footpath, from a nook behind one hedge to one behind the other. Those going -Z
+ * use the nooks on the +X side and those going +Z the others, so that they never cross.
+ */
+const parkWalk = (lineX: number, fromZ: 1 | -1): readonly GroundPoint[] => {
+  const nookX = parkFootpath.x + Math.sign(lineX - parkFootpath.x) * parkThicketPath.nookX;
+  /** From the nook to the road, in line with the footpath from |z| = `lineZ` on. */
+  const side = (sign: number, lineZ: number): readonly GroundPoint[] => [[nookX, sign * parkThicketPath.nookZ],
+    [nookX, sign * parkThicketPath.z], [lineX, sign * parkThicketPath.z], [lineX, sign * lineZ], [lineX, sign * 2.8]];
+  return [...side(fromZ, 18), ...[...side(-fromZ, 10.5)].reverse()];
+};
+/**
+ * Both ways they step aside to the right, away from those coming the other way, and only where
+ * they are back in line (8 m on) before the next hedge gap, which has no room to.
+ */
+const parkWalkYields = (crossingRoom: Room): readonly PedestrianYield[] => {
+  const onGrass = along('right', 0.4, [1.62, 0.94]);
+  return [IN_LANE, IN_LANE, IN_LANE, onGrass, crossing(crossingRoom), onGrass, IN_LANE, IN_LANE, IN_LANE];
+};
+const PARK_DOWN_YIELDS = parkWalkYields([OPEN_M, OPEN_M]);
+const PARK_UP_YIELDS = parkWalkYields([OPEN_M, 4.44]);
+
 /** An ambient walker: the yield rule for each path segment, its first start and its period. */
 function walker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
   startS: number, periodS: number, floorY?: number): AmbientActorEntry {
@@ -508,21 +561,18 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       [IN_LANE, along('left', 0.4, [0.44, OPEN_M]), along('left', 0.4, [0.44, 0.02]),
         along('left', 0.4, [0.44, OPEN_M]), IN_LANE], 50, 60),
     ]),
-    // Traffic on the right: one slow car heading -X on the far half of the road (z = -1.25),
-    // entering at the east edge so it never waits behind the learner at the spawn. Walkers keep
-    // right on the footpath (x = 6 +/- 0.8) from hedge gap to hedge gap, crossing the road there.
+    // Traffic on the right (z = +/-1.25), one slow car each way, from one hidden bend to the other
+    // (`PARK_EAST_PATH`, `PARK_WEST_PATH`). They wait for a learner in the way, and nose to nose with one
+    // they back out the way they came. The +X car does not set off while the learner is still at the
+    // start. Walkers keep right on the footpath (x = 6 +/- 0.8), crossing the road there, and start and
+    // end in the nooks behind the hedges.
     park: Object.freeze([
-      ambient(car('car-park-ambient', [[29.5, -1.25], [-29.5, -1.25]], GARAGE_CAR_MPS, turnBack),
-        6, 40),
-      walker('ped-park-footpath', [[6.24, 19.2], [6.24, 2.8], [6.24, -2.8], [6.24, -19.2]],
-        [along('right', 0.4, [0.92, 0.44]), crossing([OPEN_M, OPEN_M]),
-          along('right', 0.4, [0.92, 0.44])], 3, 45),
-      walker('ped-park-northbound', [[5.7, -19.2], [5.7, -2.8], [5.7, 2.8], [5.7, 19.2]],
-        [along('left', 0.4, [0.98, 0.38]), crossing([OPEN_M, 4.48]),
-          along('left', 0.4, [0.98, 0.38])], 20, 60),
-      walker('ped-park-stroller', [[6.24, 19.2], [6.24, 2.8], [6.24, -2.8], [6.24, -19.2]],
-        [along('right', 0.4, [0.92, 0.44]), crossing([OPEN_M, OPEN_M]),
-          along('right', 0.4, [0.92, 0.44])], 33, 90),
+      ambient(car('car-park-ambient', PARK_WEST_PATH, GARAGE_CAR_MPS, waitOrReverseDetour), 6, 50),
+      ambient(car('car-park-east', PARK_EAST_PATH, GARAGE_CAR_MPS, waitOrReverseDetour, { model: 'cuv' }), 26, 50,
+        PARK_START_AREA),
+      walker('ped-park-footpath', parkWalk(PARK_DOWN_X, 1), PARK_DOWN_YIELDS, 10, 50),
+      walker('ped-park-northbound', parkWalk(PARK_UP_X, -1), PARK_UP_YIELDS, 40, 50),
+      walker('ped-park-stroller', parkWalk(PARK_DOWN_X, 1), PARK_DOWN_YIELDS, 34, 100),
     ]),
     // Multi-storey car park, one walker per deck (none uses a ramp): on L0 from the stair core's
     // door, past the motorbikes, down the west bays towards the parked car; on L1 south along

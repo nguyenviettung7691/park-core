@@ -376,11 +376,17 @@ function spawnClear(state: ActorWorldState, cursors: readonly ActorCursor[], ind
     if (other === index || !isVisible(cursor)
       || !sameActorFloor(definition, definitionOf(state.schedule, other))) return true;
     const otherPath = pathOf(state, other, cursor);
+    const otherDefinition = definitionOf(state.schedule, other);
     // A car does not start on a reversing car's way back either.
     const reachM = otherPath.reversed === true && definition.kind === 'car'
       ? otherPath.lengthM : cursor.distanceM;
-    return !boxesMeetPath(definitionOf(state.schedule, other), otherPath, cursor.distanceM, reachM,
-      definition, path, START_CLEAR_M);
+    if (boxesMeetPath(otherDefinition, otherPath, cursor.distanceM, reachM, definition, path,
+      START_CLEAR_M)) return false;
+    // Nor does a walker start so close in front of another that neither could stop for the other.
+    return definition.kind === 'car' || otherDefinition.kind === 'car'
+      || !boxesMeetPath(otherDefinition, otherPath, cursor.distanceM,
+        Math.min(otherPath.lengthM, aheadOf(otherDefinition, cursor)), definition, path,
+        aheadOf(definition, { distanceM: 0, speedMps: definition.cruiseMps }));
   });
 }
 
@@ -764,6 +770,8 @@ const LEARNER_ROUTE_LATERAL_M = 2;
 const LEARNER_ROUTE_COS = Math.cos(Math.PI / 4);
 /** The learner faces a car when its heading is within this of opposite to the car's route there. */
 const NOSE_TO_NOSE_COS = Math.cos(Math.PI / 4);
+/** Two walkers go the same way, not across each other's, within this of one heading. */
+const SAME_WAY_COS = Math.cos(Math.PI / 4);
 
 /**
  * The loaded learner stands in the stretch, or driving on at its present speed would be in it within
@@ -977,7 +985,7 @@ function frameAt(slot: number): ActorFrame {
   return framePool[slot];
 }
 
-function aheadOf(definition: ActorDefinition, cursor: ActorCursor): number {
+function aheadOf(definition: ActorDefinition, cursor: Pick<ActorCursor, 'distanceM' | 'speedMps'>): number {
   const stopM = (cursor.speedMps * cursor.speedMps) / (2 * decelOf(definition));
   return cursor.distanceM + stopM + LOOKAHEAD_MARGIN_M[definition.kind];
 }
@@ -1093,6 +1101,25 @@ function corridorMeets(frame: ActorFrame, other: ActorFrame, k: number): boolean
     if (flatOverlap(frame.corridor, 8 * c, 4, other.boxes, 8 * k, 4)) return true;
   }
   return false;
+}
+
+/** The stretches the two frames look ahead over meet. */
+function corridorsMeet(a: ActorFrame, b: ActorFrame): boolean {
+  ensureCorridor(a);
+  ensureCorridor(b);
+  if (boundsApart(a.corridorBounds, 0, b.corridorBounds, 0)) return false;
+  for (let i = 0; i < a.corridorCount; i += 1) {
+    for (let j = 0; j < b.corridorCount; j += 1) {
+      if (flatOverlap(a.corridor, 8 * i, 4, b.corridor, 8 * j, 4)) return true;
+    }
+  }
+  return false;
+}
+
+/** The two frames head the same way: one beside or behind the other, not across it. */
+function goSameWay(a: ActorFrame, b: ActorFrame): boolean {
+  return Math.cos(pointAlong(a.path, a.distanceM).yawRad - pointAlong(b.path, b.distanceM).yawRad)
+    > SAME_WAY_COS;
 }
 
 /** The frame's present box is on the other's path ahead: it keeps going to clear it, not stopping there. */
@@ -1667,7 +1694,11 @@ function advanceActor(
   // - except that a passing car also yields to the projection of an actor clearing its path, which
   //   will not stop for it;
   // - a car keeps off the whole way back of a reversing car (a detourer), not only its projection:
-  //   stopped on it, nose to its tail, the two would wait for each other for good.
+  //   stopped on it, nose to its tail, the two would wait for each other for good;
+  // - two walkers face to face, each on the other's path ahead, both stop while there is room for both
+  //   to: neither can clear, and each alone allows only for its own way to a stop;
+  // - where the ways of two walkers on a detour cross, the later entry yields to the earlier one's
+  //   projection too: each looking out for the other's box alone, both would step into the crossing.
   // A mutual hold (both boxes in each other's corridors) ends via the Rule 5 detour timer, which
   // 'wait' and 'pass' cars do not have: their routes must not let one arise.
   const own = frames[index];
@@ -1680,18 +1711,21 @@ function advanceActor(
     ensureCorridor(own);
     if (boundsApart(own.corridorBounds, 0, other.sweepBounds, 0)) return false;
     if (corridorMeets(own, other, 0)) return true;
-    if (own.onDetour && (!passing || !isClearing(other, own))) return false;
+    const walkers = own.definition.kind === 'pedestrian' && other.definition.kind === 'pedestrian';
+    if (walkers && isClearing(own, other) && isClearing(other, own) && corridorsMeet(own, other)) return true;
+    const laterAcross = walkers && other.onDetour && other.index < index && !goSameWay(own, other);
+    if (own.onDetour && !laterAcross && (!passing || !isClearing(other, own))) return false;
     if (!own.onDetour && !(other.index < index || other.committed)) return false;
     // A yield-or-go walker also yields to the other's path just ahead of its projection: an
     // actor pulling away from a stop projects almost nothing at first, and a walker brakes late.
-    const projectionEnd = yields !== undefined ? other.pathEnd
+    const projectionEnd = yields !== undefined && !own.onDetour ? other.pathEnd
       : definition.kind === 'car' && other.path.reversed === true ? other.wayEnd
         : other.projectionEnd;
     let projected = false;
     for (let k = 1; k < projectionEnd && !projected; k += 1) {
       projected = corridorMeets(own, other, k);
     }
-    return projected && (own.onDetour || !isClearing(own, other));
+    return projected && ((own.onDetour && passing) || !isClearing(own, other));
   };
   // A yield-or-go walker still yields to other actors while it waits for the learner.
   const actorAhead = (decision !== null || !learnerAhead) && frames.some(yieldsTo);

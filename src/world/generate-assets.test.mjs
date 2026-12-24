@@ -22,7 +22,7 @@ import { polygonsOverlap } from './footprint.ts';
 import { basement, basementFloor, basementLayout } from './maps/basement.ts';
 import { twoWayDoors, twoWayLayout } from './maps/twoWay.ts';
 import { oneWayLayout, oneWayStreet } from './maps/oneWay.ts';
-import { parkLayout } from './maps/park.ts';
+import { parkBend, parkFootpath, parkLayout, parkRoad, parkThicketPath } from './maps/park.ts';
 import { carparkLayout } from './maps/carpark.ts';
 import { toBoxLocal } from './oriented-box.ts';
 import {
@@ -1304,6 +1304,27 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     for (const [px, , pz] of paving) {
       const [outX, outZ] = [Math.abs(px) - 30, 7 - Math.abs(pz)];
       if (outX > 1e-6) expect(Math.hypot(outX, outZ), `${px}, ${pz}`).toBeLessThan(3.75);
+    }
+  });
+
+  it("draws the park's road on round both bends, and its footpath to the nooks behind the hedges", () => {
+    const bytes = buildGlb('park');
+    const ground = meshPositions(readGlbBytes(bytes), bytes, 'ParkSurface');
+    const { x: bendX, z: bendZ, radiusM, endZ } = parkBend;
+    const beyond = ground.filter(([x]) => Math.abs(x) > 30 + 1e-6);
+    for (const side of [-1, 1]) {
+      const end = beyond.filter(([x]) => Math.sign(x) === side);
+      // Both edges of the road, half its width off its middle: before the bend, round it, and after it.
+      for (const [x, , z] of end) {
+        const outX = Math.abs(x) - bendX;
+        const offM = z >= bendZ ? outX - radiusM : outX <= 0 ? -z : Math.hypot(outX, bendZ - z) - radiusM;
+        expect(Math.abs(offM), `${x}, ${z}`).toBeCloseTo(parkRoad.halfWidthM, 4);
+      }
+      expect(Math.max(...end.map(([, , z]) => z)), `end ${side}`).toBeCloseTo(endZ, 4);
+      for (const nook of [-1, 1]) {
+        expect(ground.some(([x, , z]) => Math.abs(x - parkFootpath.x - nook * parkThicketPath.nookX) < 0.6
+          && z * side > 19.5 && z * side < parkThicketPath.nookZ), `nook ${nook}, side ${side}`).toBe(true);
+      }
     }
   });
 

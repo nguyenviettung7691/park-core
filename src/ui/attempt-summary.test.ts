@@ -64,6 +64,9 @@ describe('attempt summary', () => {
     expect(obstacleLabel('two-way-parked-car-1')).toBe(vi.obstacleParkedCar);
     expect(obstacleLabel('two-way-end-west')).toBe('Hết khu vực lái');
     expect(obstacleLabel('two-way-end-east')).toBe('Hết khu vực lái');
+    expect(obstacleLabel('park-end-west')).toBe('Hết khu vực lái');
+    expect(obstacleLabel('park-end-east')).toBe('Hết khu vực lái');
+    expect(obstacleLabel('park-bamboo-w1')).toBe(vi.obstacleHedge);
     expect(obstacleLabel('roadside-curb-right')).toBe(vi.obstacleRoadsideCurb);
     expect(obstacleLabel('roadside-curb-loop-east')).toBe(vi.obstacleRoadsideCurb);
     expect(obstacleLabel('roadside-block-w1')).toBe(vi.obstacleBuilding);

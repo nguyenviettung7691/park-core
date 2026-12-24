@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import type { ActorDefinition, EnvironmentId, GroundPoint, VehicleProfile } from '../../contracts';
+import { profiles } from '../../vehicle/profiles';
 import { boxPolygon, DT, poseLearner } from '../actor-schedules-test-utils';
 import {
   actorBoxes, actorPoses, createActorWorld, stepActors, type ActorBox, type ActorPose, type ActorWorldState,
@@ -8,6 +9,8 @@ import {
 import { ambientSchedules, scheduleForMode } from '../actor-schedules';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
 import type { MapLayout } from './layout';
+import { mapLayouts } from './index';
+import { reachablePlaces } from './sight-lines';
 import { blockingColliders, colliderPolygon, footprintAtAxle, yawOf, type AxlePose } from './layout-test-utils';
 
 // Shared by the traffic tests of the maps on level ground.
@@ -58,6 +61,19 @@ export function expectClearPaths(layout: MapLayout): void {
       }
     }
   }
+}
+
+/** The ids of two actors that overlap, or null. */
+function overlappingPair(boxes: readonly ActorBox[]): readonly [string, string] | null {
+  for (let a = 0; a < boxes.length; a += 1) {
+    for (let b = a + 1; b < boxes.length; b += 1) {
+      const [first, second] = [boxes[a]!, boxes[b]!];
+      // Two cars' corners are at most 5.2 m apart from their middles together.
+      if (Math.hypot(first.centerM[0] - second.centerM[0], first.centerM[2] - second.centerM[2]) < 6
+        && polygonsOverlap(boxPolygon(first), boxPolygon(second))) return [first.id, second.id];
+    }
+  }
+  return null;
 }
 
 type Doors = Readonly<Record<string, { readonly at: GroundPoint; readonly facing: GroundPoint }>>;
@@ -129,16 +145,8 @@ export function runTraffic(environmentId: EnvironmentId,
     }
     boxes = actorBoxes(state);
     peak = Math.max(peak, boxes.length);
-    for (let a = 0; a < boxes.length; a += 1) {
-      for (let b = a + 1; b < boxes.length; b += 1) {
-        const [first, second] = [boxes[a]!, boxes[b]!];
-        // Two cars' corners are at most 5.2 m apart from their middles together.
-        if (Math.hypot(first.centerM[0] - second.centerM[0], first.centerM[2] - second.centerM[2]) < 6
-          && polygonsOverlap(boxPolygon(first), boxPolygon(second))) {
-          expect.fail(`${label}: ${first.id} and ${second.id} overlap at ${atS.toFixed(2)} s`);
-        }
-      }
-    }
+    const pair = overlappingPair(boxes);
+    if (pair !== null) expect.fail(`${label}: ${pair.join(' and ')} overlap at ${atS.toFixed(2)} s`);
     state.cursors.forEach((cursor, k) => {
       const id = ids[k]!;
       if (cursor.cycle !== before[k]!.cycle) startedAtS.get(id)!.push(atS);
@@ -183,4 +191,66 @@ export function runStand(environmentId: EnvironmentId, profile: VehicleProfile,
       .toBeGreaterThanOrEqual(Math.floor(300 / periodS) - 1);
   }
   return run;
+}
+
+/** Where a wandering learner may start: the places within 3 m of some actor's path. */
+function placesByPaths(environmentId: EnvironmentId, places: ReturnType<typeof reachablePlaces>) {
+  const paths = ambientSchedules[environmentId].flatMap(({ actor: { path } }) => path.slice(1).map((to, i) => [path[i]!, to] as const));
+  return places.filter(({ x, z }) => paths.some(([[x0, z0], [x1, z1]]) => {
+    const [dx, dz] = [x1 - x0, z1 - z0];
+    const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) <= 3;
+  }));
+}
+
+/**
+ * One run of a map's traffic with a learner wandering over `places` on a 0.5 m grid, whatever is in its way:
+ * every 3 s it either holds still or picks a new velocity, and it stops where the places end. Returns the
+ * first overlap of two actors, looked for at every 5th step, or null.
+ */
+function wander(environmentId: EnvironmentId, places: ReturnType<typeof reachablePlaces>,
+  starts: ReturnType<typeof reachablePlaces>, profile: VehicleProfile, runSeed: number, seconds: number): string | null {
+  // Deterministic LCG, stirred so that neighbouring seeds do not begin alike.
+  let seed = Math.imul(runSeed + 1, 2654435761) >>> 0;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const key = (x: number, z: number) => Math.round(x * 2) * 65_536 + Math.round(z * 2);
+  const open = new Set(places.map(({ x, z }) => key(x, z)));
+  let { x, z } = starts[Math.floor(random() * starts.length)]!;
+  const yawRad = Math.floor(random() * 4) * Math.PI / 2;
+  let vx = 0, vz = 0;
+  const { schedule, rules } = scheduleForMode({ kind: 'sandbox', environmentId });
+  let state = createActorWorld(schedule, rules);
+  for (let i = 0; i < seconds / DT; i += 1) {
+    if (i % (120 * 3) === 0) {
+      const hold = random() < 0.5;
+      vx = hold ? 0 : (random() - 0.5) * 3;
+      vz = hold ? 0 : (random() - 0.5) * 3;
+    }
+    if (open.has(key(x + vx * DT, z + vz * DT))) {
+      x += vx * DT;
+      z += vz * DT;
+    } else {
+      vx = 0;
+      vz = 0;
+    }
+    state = stepActors(state, { ...poseLearner(profile, x, z, yawRad), signedSpeedMps: Math.hypot(vx, vz), gear: 'D',
+      parkingBrake: false }, DT).state;
+    if (i % 5 !== 0) continue;
+    const pair = overlappingPair(actorBoxes(state));
+    if (pair !== null) return `${environmentId} run ${runSeed}: ${pair.join(' and ')} overlap at ${((i + 1) * DT).toFixed(2)} s`;
+  }
+  return null;
+}
+
+/** Fails where a learner wandering the map, 50 runs of 150 s, makes one actor go through another. */
+export function expectNoOverlapWandering(environmentId: EnvironmentId): void {
+  const places = reachablePlaces(mapLayouts[environmentId]!, 0.5);
+  const starts = placesByPaths(environmentId, places);
+  const vehicles = Object.values(profiles);
+  const overlaps = Array.from({ length: 50 }, (_, run) =>
+    wander(environmentId, places, starts, vehicles[run % vehicles.length]!, run, 150)).filter((found) => found !== null);
+  expect(overlaps).toEqual([]);
 }

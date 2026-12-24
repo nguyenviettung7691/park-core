@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
-import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
+import { boxGeometry, facesGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { environmentDimensions } from '../../src/world/environments.ts';
 import { templatesFor } from '../../src/world/props.ts';
-import { parkFootpath, parkRoad } from '../../src/world/maps/park.ts';
+import { parkBend, parkFootpath, parkRoad, parkThicketPath } from '../../src/world/maps/park.ts';
 import {
   DECOR_MAX_M, blob, faceBox, hashOf, localBox, massParts, mergeChecked, sideFaces, solidsMeshName,
 } from './layout-art.mjs';
@@ -18,6 +18,8 @@ import { authorPropTemplates } from './props.mjs';
 // within 2.4 m of their trunk (the canopy allowance tested in generate-assets.test.mjs).
 
 const W = DECOR_MAX_M;
+/** The park inside its hedges and fences; the road and the footpath go on beyond, out of sight. */
+const PARK_X = 60;
 
 /** A flat patch on the ground, `lift` metres up (paint, gravel and earth are not collided). */
 const flat = (x, z, sx, sz, color, lift = 0.002) =>
@@ -78,13 +80,14 @@ function treeTrunk(solid) {
   return [...massParts(solid, palette.bark), ...canopy];
 }
 
-/** Clipped hedge: the box, a lighter clipped top and a few flowers on its long faces. */
+/** Clipped hedge: the box, a lighter clipped top and a few flowers on its long faces. Bamboo has none. */
 function hedge(solid) {
   const [hx, hy, hz] = solid.halfExtentsM;
   const parts = [
     ...massParts(solid, palette.hedgeGreen),
     localBox(solid, [0, 2 * hy - 0.035, 0], [2 * hx + 0.06, 0.13, 2 * hz + 0.06], palette.hedgeTop),
   ];
+  if (solid.id.startsWith('park-bamboo-')) return parts;
   for (const face of sideFaces(solid).filter(({ halfU }) => halfU > 1)) {
     for (let u = -face.halfU + 0.8, i = 0; u < face.halfU - 0.5; u += 1.7, i++) {
       const color = (i + hashOf(solid.id)) % 3 === 0 ? palette.flowerYellow : palette.flowerPink;
@@ -128,41 +131,64 @@ function bench(solid) {
 }
 
 /** x-ranges of the road edge not taken by a lay-by. */
-function openEdges(spots, side, [dimX]) {
+function openEdges(spots, side) {
   const taken = spots.filter(({ centerM }) => Math.sign(centerM[2]) === side)
     .map(({ centerM, halfLengthM }) => [centerM[0] - halfLengthM, centerM[0] + halfLengthM])
     .sort((a, b) => a[0] - b[0]);
   const ranges = [];
-  let x = -dimX / 2;
+  let x = -PARK_X / 2;
   for (const [x0, x1] of taken) {
     if (x0 > x) ranges.push([x, x0]);
     x = Math.max(x, x1);
   }
-  if (x < dimX / 2) ranges.push([x, dimX / 2]);
+  if (x < PARK_X / 2) ranges.push([x, PARK_X / 2]);
   return ranges;
 }
 
+/** The road past the fence at one end: on, round the bend and away towards +Z. */
+function roadEnd(side) {
+  const { x, z, radiusM, endZ } = parkBend;
+  const { halfWidthM } = parkRoad;
+  /** Across the road, from the outside of the bend to the inside. */
+  const across = [[[PARK_X / 2, -halfWidthM], [PARK_X / 2, halfWidthM]]];
+  for (let i = 0; i <= 6; i++) {
+    const angle = i * Math.PI / 12;
+    across.push([radiusM + halfWidthM, radiusM - halfWidthM]
+      .map((r) => [x + r * Math.sin(angle), z - r * Math.cos(angle)]));
+  }
+  across.push([[x + radiusM + halfWidthM, endZ], [x + radiusM - halfWidthM, endZ]]);
+  const at = ([px, pz]) => [side * px, 0.004, pz];
+  return facesGeometry(across.slice(1).map((to, i) => {
+    const points = [...across[i], to[1], to[0]].map(at);
+    return { color: palette.roadWorn, points: side > 0 ? points : points.reverse() };
+  }));
+}
+
 /** Road, earth shoulders, faded centre dashes, the footpath, grass patches and flower beds. */
-function parkSurface(layout, dims) {
-  const [dimX, , dimZ] = dims;
+function parkSurface(layout) {
   const { halfWidthM, centreZ } = parkRoad;
-  const parts = [flat(0, centreZ, dimX, 2 * halfWidthM, palette.roadWorn)];
+  const parts = [flat(0, centreZ, PARK_X, 2 * halfWidthM, palette.roadWorn), roadEnd(-1), roadEnd(1)];
   // Patched asphalt and the faded centre line of a country road.
   for (const [x, z, sx, sz] of [[-19, 0.9, 2.2, 1.2], [-2, -1.4, 1.6, 0.9], [17, 1.3, 2.6, 1], [25, -0.7, 1.4, 1.1]]) {
     parts.push(flat(x, z, sx, sz, palette.asphaltPatch, 0.003));
   }
-  for (let x = -dimX / 2 + 2; x + 1.5 <= dimX / 2; x += 6) {
+  for (let x = -PARK_X / 2 + 2; x + 1.5 <= PARK_X / 2; x += 6) {
     parts.push(flat(x + 0.75, centreZ, 1.5, 0.12, palette.edgeStone, 0.004));
   }
   // Worn earth shoulders where there is no lay-by.
   for (const side of [-1, 1]) {
-    for (const [x0, x1] of openEdges(layout.parkingSpots, side, dims)) {
+    for (const [x0, x1] of openEdges(layout.parkingSpots, side)) {
       parts.push(flat((x0 + x1) / 2, centreZ + side * (halfWidthM + 0.3), x1 - x0, 0.6, palette.shoulder));
     }
-    // The footpath, from the road edge to the hedge gap.
-    const from = halfWidthM + 0.6, to = dimZ / 2;
-    parts.push(flat(parkFootpath.x, side * (from + to) / 2, 2 * parkFootpath.halfWidthM, to - from,
-      palette.earthPath));
+    // The footpath, from the road edge through the hedge gap, then along the thicket to both nooks.
+    const { x: pathX, halfWidthM: halfPathM } = parkFootpath;
+    const { z: thicketZ, nookX, nookZ } = parkThicketPath;
+    const from = halfWidthM + 0.6, to = thicketZ - halfPathM;
+    parts.push(flat(pathX, side * (from + to) / 2, 2 * halfPathM, to - from, palette.earthPath));
+    parts.push(flat(pathX, side * thicketZ, 2 * nookX + 1, 2 * halfPathM, palette.earthPath));
+    for (const end of [-1, 1]) {
+      parts.push(flat(pathX + end * nookX, side * (nookZ - 0.4 + to) / 2, 1, to - nookZ + 0.4, palette.earthPath));
+    }
   }
   // Patches of longer and paler grass across the park.
   const patches = [[-22, 9.5, 5, 2.5, 0], [-6, 11.5, 6, 3, 1], [17, 9.8, 4, 2.6, 0], [-14, -10, 6, 3, 1],
@@ -219,7 +245,7 @@ function layBys(layout) {
 export function authorPark({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
   const dims = environmentDimensions[layout.id];
   box('Ground', root, [0, -0.12, 0], [dims[0], 0.24, dims[2]], palette.grass);
-  addMesh('ParkSurface', root, mergeChecked('ParkSurface', parkSurface(layout, dims)), palette.roadWorn);
+  addMesh('ParkSurface', root, mergeChecked('ParkSurface', parkSurface(layout)), palette.roadWorn);
   const markings = addNode('ParkingMarkings', root);
   addMesh('LayBys', markings, mergeChecked('LayBys', layBys(layout)), palette.gravel);
   const walls = addNode('WallsAndCurbs', root);

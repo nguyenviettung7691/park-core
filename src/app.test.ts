@@ -1002,7 +1002,7 @@ it('free drive loads the chosen map, saves it, and lessons keep their own map', 
   f.click('Lái tự do');
   await f.flush();
   expect(loadSceneAssets).toHaveBeenLastCalledWith('park', 'sedan', expect.any(AbortSignal), expect.any(Function),
-    { npcModels: ['sedan'] });
+    { npcModels: ['sedan', 'cuv'] });
   f.leaveRunning();
   f.root.querySelector<HTMLButtonElement>('[data-stage-id="4"]')?.click();
   f.root.querySelector<HTMLButtonElement>('#start-stage')?.click();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActorSchedule, GroundPoint, OrientedRegion, VehicleProfile } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
-import { ambientSchedules, GARAGE_CAR_MPS, scheduleForMode } from '../actor-schedules';
+import { ambientSchedules, GARAGE_CAR_MPS } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type ActorBox, type LearnerState } from '../actors';
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { environmentDimensions } from '../environments';
@@ -10,7 +10,7 @@ import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { PROP_SPECS, type PropPlacement } from '../props';
 import { mapLayouts } from './index';
 import {
-  blockingColliders, colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre,
+  colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre,
   routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf,
 } from './layout-test-utils';
 import { parkFootpath, parkLayout, parkRoad } from './park';
@@ -20,6 +20,9 @@ const byVehicle = vehicles.map((profile) => [profile.id, profile] as const);
 const [dimX, , dimZ] = environmentDimensions.park;
 const inside = (x: number, z: number, marginM = 0.5) =>
   Math.abs(x) <= dimX / 2 - marginM && Math.abs(z) <= dimZ / 2 - marginM;
+/** The park inside its hedges and fences: beyond, the road and the footpath go on out of sight. */
+const PARK_X = 60, PARK_Z = 40;
+const isBamboo = (id: string) => id.startsWith('park-bamboo-');
 const solidColliders = () => collidersForEnvironment('park').filter(({ kind }) => kind !== 'ground');
 const propPolygon = (placement: PropPlacement) => colliderPolygon({ ...placement,
   centerM: [placement.x, 0, placement.z], halfExtentsM: PROP_SPECS[placement.kind].halfExtentsM, kind: 'obstacle' });
@@ -33,15 +36,17 @@ const spawnFootprint = (profile: VehicleProfile) =>
   footprintAt(profile, parkLayout.spawn.x, parkLayout.spawn.z, parkLayout.spawn.yawRad);
 
 describe('park map layout', () => {
-  it('is registered as the park layout map, 60 x 8 x 40 m', () => {
-    expect(environmentDimensions.park).toEqual([60, 8, 40]);
+  it('is registered as the park layout map, 92 x 8 x 52 m', () => {
+    expect(environmentDimensions.park).toEqual([92, 8, 52]);
     expect(mapLayouts.park).toBe(parkLayout);
     expect(parkLayout.id).toBe('park');
   });
 
   it('keeps every solid box and prop placement inside the ground', () => {
     for (const solid of parkLayout.solids) {
-      for (const [x, , z] of colliderPolygon(solid)) expect(inside(x, z), solid.id).toBe(true);
+      // Bamboo closes the hidden ends right up to the edge of the ground.
+      const marginM = isBamboo(solid.id) ? 0 : 0.5;
+      for (const [x, , z] of colliderPolygon(solid)) expect(inside(x, z, marginM), solid.id).toBe(true);
     }
     for (const placement of parkLayout.props) {
       for (const [x, , z] of propPolygon(placement)) expect(inside(x, z), placement.id).toBe(true);
@@ -57,8 +62,10 @@ describe('park map layout', () => {
     expect(parkRoad).toEqual({ centreZ: 0, halfWidthM: 2.5, laneZ: 1.25 });
     expect(parkLayout.solids.every(({ kind }) => kind === 'obstacle')).toBe(true);
     for (const box of solidColliders()) {
-      for (const [, , z] of colliderPolygon(box)) {
-        expect(Math.abs(z - parkRoad.centreZ), box.id).toBeGreaterThanOrEqual(parkRoad.halfWidthM);
+      // Past the fences the road bends; `park-traffic.test.ts` drives both cars round there.
+      for (const [x, , z] of colliderPolygon(box)) {
+        expect(Math.abs(z - parkRoad.centreZ) >= parkRoad.halfWidthM || Math.abs(x) >= 29.5,
+          `${box.id} at (${x}, ${z})`).toBe(true);
       }
     }
   });
@@ -82,27 +89,27 @@ describe('park map layout', () => {
     }
   });
 
-  it('closes the map edges with hedges and fences, open where the road and the footpath leave', () => {
-    const edges = parkLayout.solids.filter(({ art }) => art === 'hedge' || art === 'fence');
+  it('closes the park with hedges and fences, open where the road and the footpath leave', () => {
+    const edges = parkLayout.solids.filter(({ id, art }) => (art === 'hedge' || art === 'fence') && !isBamboo(id));
     expect(new Set(edges.map(({ art }) => art))).toEqual(new Set(['hedge', 'fence']));
     const touching = { n: false, s: false, e: false, w: false };
     for (const solid of edges) {
       const polygon = colliderPolygon(solid);
       const xs = polygon.map(([x]) => x), zs = polygon.map(([, , z]) => z);
-      const atEdge = { n: Math.max(...zs) >= dimZ / 2 - 1.5, s: Math.min(...zs) <= -dimZ / 2 + 1.5,
-        e: Math.max(...xs) >= dimX / 2 - 1.5, w: Math.min(...xs) <= -dimX / 2 + 1.5 };
+      const atEdge = { n: Math.max(...zs) >= PARK_Z / 2 - 1.5, s: Math.min(...zs) <= -PARK_Z / 2 + 1.5,
+        e: Math.max(...xs) >= PARK_X / 2 - 1.5, w: Math.min(...xs) <= -PARK_X / 2 + 1.5 };
       expect(Object.values(atEdge).some(Boolean), solid.id).toBe(true);
       for (const key of Object.keys(touching) as (keyof typeof touching)[]) touching[key] ||= atEdge[key];
       expect(solid.halfExtentsM[1] * 2, solid.id).toBeLessThanOrEqual(1.5);
     }
     expect(touching).toEqual({ n: true, s: true, e: true, w: true });
-    // The road and the footpath leave the map through gaps in them.
+    // The road and the footpath leave the park through gaps in them.
     for (const box of edges) {
       const polygon = colliderPolygon(box);
-      expect(polygonsOverlap(polygon, orientedRectangle([0, 0, 0], 3.5, dimX / 2, Math.PI / 2)), box.id)
+      expect(polygonsOverlap(polygon, orientedRectangle([0, 0, 0], 3.5, PARK_X / 2, Math.PI / 2)), box.id)
         .toBe(false);
       expect(polygonsOverlap(polygon,
-        orientedRectangle([parkFootpath.x, 0, 0], parkFootpath.halfWidthM, dimZ / 2, 0)), box.id).toBe(false);
+        orientedRectangle([parkFootpath.x, 0, 0], parkFootpath.halfWidthM, PARK_Z / 2, 0)), box.id).toBe(false);
     }
   });
 
@@ -243,26 +250,31 @@ describe('park ambient actors', () => {
   const actorPolygon = (centre: GroundPoint, half: readonly [number, number, number], yawRad: number) =>
     orientedRectangle([centre[0], 0, centre[1]], half[0], half[2], yawRad);
 
-  it('drives one slow car -X on its right (z = -1.25), entering at the far map edge', () => {
-    expect(cars).toHaveLength(1);
-    const { actor } = cars[0]!;
-    expect(actor.cruiseMps).toBe(GARAGE_CAR_MPS);
-    expect(actor.path[0]).toEqual([dimX / 2 - 0.5, -parkRoad.laneZ]);
-    expect(actor.path.at(-1)).toEqual([-dimX / 2 + 0.5, -parkRoad.laneZ]);
-    for (const { z } of routeSamples(actor.path, 0.25)) expect(z).toBe(-parkRoad.laneZ);
+  it('drives one slow car each way on its right (z = +/-1.25), from one hidden bend to the other', () => {
+    expect(cars.map(({ actor }) => actor.id)).toEqual(['car-park-ambient', 'car-park-east']);
+    const [west, east] = cars.map(({ actor }) => actor);
+    expect([west!.path[0], west!.path.at(-1)]).toEqual([[41.25, 23.5], [-41.25, 23.5]]);
+    expect([east!.path[0], east!.path.at(-1)]).toEqual([[-38.75, 23.5], [38.75, 23.5]]);
+    for (const [actor, laneZ] of [[west!, -parkRoad.laneZ], [east!, parkRoad.laneZ]] as const) {
+      expect(actor.cruiseMps, actor.id).toBe(GARAGE_CAR_MPS);
+      const inPark = [...routeSamples(actor.path, 0.25)].filter(({ x }) => Math.abs(x) <= 29.5);
+      expect(inPark.length, actor.id).toBeGreaterThan(200);
+      for (const { z } of inPark) expect(z, actor.id).toBeCloseTo(laneZ, 9);
+    }
   });
 
-  it('walks 3-5 pedestrians along the footpath across the road, entering at a map edge', () => {
+  it('walks 3-5 pedestrians along the footpath across the road, from behind one hedge to behind the other', () => {
     expect(pedestrians.length).toBeGreaterThanOrEqual(3);
     expect(pedestrians.length).toBeLessThanOrEqual(5);
     for (const { actor } of pedestrians) {
-      // One straight line, the whole box on the footpath.
-      expect(new Set(actor.path.map(([x]) => x)).size, actor.id).toBe(1);
-      expect(Math.abs(actor.path[0]![0] - parkFootpath.x) + actor.halfExtentsM[0], actor.id)
+      // One straight line through the park, the whole box on the footpath.
+      const inPark = [...routeSamples(actor.path, 0.25)].filter(({ z }) => Math.abs(z) < 19.5);
+      expect(new Set(inPark.map(({ x }) => x.toFixed(6))).size, actor.id).toBe(1);
+      expect(Math.abs(inPark[0]!.x - parkFootpath.x) + actor.halfExtentsM[0], actor.id)
         .toBeLessThanOrEqual(parkFootpath.halfWidthM);
-      expect(Math.abs(actor.path[0]![1]), actor.id).toBeGreaterThanOrEqual(dimZ / 2 - 1);
+      expect(Math.abs(actor.path[0]![1]), actor.id).toBeGreaterThanOrEqual(PARK_Z / 2);
       expect(Math.sign(actor.path[0]![1]), actor.id).toBe(-Math.sign(actor.path.at(-1)![1]));
-      expect(Math.abs(actor.path.at(-1)![1]), actor.id).toBeGreaterThanOrEqual(dimZ / 2 - 1);
+      expect(Math.abs(actor.path.at(-1)![1]), actor.id).toBeGreaterThanOrEqual(PARK_Z / 2);
     }
     // Some walk each way.
     expect(new Set(pedestrians.map(({ actor }) => Math.sign(actor.path[0]![1]))))
@@ -277,22 +289,6 @@ describe('park ambient actors', () => {
         for (const box of solidColliders()) {
           expect(polygonsOverlap([[point[0], 0, point[1]]], colliderPolygon(box)), `${actor.id} ${box.id}`)
             .toBe(false);
-        }
-      }
-    }
-  });
-
-  it('sweeps each actor box along its whole path without touching a solid or a rock', () => {
-    for (const { actor } of entries) {
-      for (let i = 1; i < actor.path.length; i += 1) {
-        const [from, to] = [actor.path[i - 1]!, actor.path[i]!];
-        for (let t = 0; t <= 1; t += 0.005) {
-          const centre: GroundPoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-          const polygon = actorPolygon(centre, actor.halfExtentsM, yawOf(from, to));
-          for (const box of blockingColliders(parkLayout)) {
-            expect(polygonsOverlap(polygon, colliderPolygon(box)), `${actor.id} ${box.id} at ${centre}`)
-              .toBe(false);
-          }
         }
       }
     }
@@ -344,35 +340,20 @@ describe('park ambient actors', () => {
     return frames;
   }
 
-  it.each(byVehicle)('never overlaps over 240 s with the %s parked at the spawn; both actors come and go',
-    (_id, profile: VehicleProfile) => {
-      const spawn = sandboxSpawn('park', profile);
-      const { schedule } = scheduleForMode({ kind: 'sandbox', environmentId: 'park' });
-      const frames = simulate(schedule, parkedAt(profile, spawn.positionM[0], spawn.positionM[2], spawn.yawRad), 240);
-      expect(new Set(frames.flatMap((boxes) => boxes.map(({ id }) => id))))
-        .toEqual(new Set(entries.map(({ actor }) => actor.id)));
-    }, 30_000);
-
-  it('never overlaps over 240 s with the learner away', () => {
-    const { schedule } = scheduleForMode({ kind: 'sandbox', environmentId: 'park' });
-    const frames = simulate(schedule, away, 240);
-    expect(new Set(frames.flatMap((boxes) => boxes.map(({ id }) => id))))
-      .toEqual(new Set(entries.map(({ actor }) => actor.id)));
-  }, 30_000);
-
-  it('lets the car and the crossing pedestrian meet at the footpath, at any timing, without touching or stalling', () => {
-    const car = cars[0]!.actor, walker = pedestrians[0]!.actor;
+  it.each(cars.map(({ actor }) => [actor.id, actor] as const))(
+    'lets %s and the crossing pedestrian meet at the footpath, at any timing, without touching or stalling', (_id, car) => {
+    const walker = pedestrians[0]!.actor;
     let closest = Infinity;
     // From the walker reaching the road well before the car to well after it.
-    for (let delayS = -16; delayS <= 4; delayS += 0.5) {
+    for (let delayS = -14; delayS <= 10; delayS += 0.5) {
       const schedule: ActorSchedule = { kind: 'ambient', entries: [
         { actor: car, startS: Math.max(0, -delayS), periodS: 1000 },
         { actor: walker, startS: Math.max(0, delayS), periodS: 1000 },
       ] };
-      const frames = simulate(schedule, away, 60);
+      const frames = simulate(schedule, away, 75);
       const track = (id: string) => frames.map((boxes) => boxes.find((box) => box.id === id) ?? null);
       const [carTrack, walkerTrack] = [track(car.id), track(walker.id)];
-      // Both appear and are gone well before 60 s: no permanent hold.
+      // Both appear and are gone well before 75 s: no permanent hold.
       for (const [actor, boxes] of [[car, carTrack], [walker, walkerTrack]] as const) {
         expect(boxes.some(Boolean), `${actor.id} delay ${delayS}`).toBe(true);
         expect(boxes.at(-1), `${actor.id} still on the map, delay ${delayS}`).toBeNull();
