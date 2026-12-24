@@ -74,7 +74,7 @@ function bandedColliders(layout: MapLayout) {
 }
 
 /** The collider's vertical extent overlaps a body standing on floor `y`, `heightM` tall. */
-const inBand = ([low, high]: readonly [number, number], y: number, heightM: number) =>
+export const inBand = ([low, high]: readonly [number, number], y: number, heightM: number) =>
   high > y + BODY_CLEARANCE_M && low < y + heightM;
 
 /**
