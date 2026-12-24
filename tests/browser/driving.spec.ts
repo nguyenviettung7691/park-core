@@ -158,11 +158,37 @@ async function creepOutOfBay(page: Page) {
     'the wall behind the starting bay out of sensor range');
 }
 
-/** Creeps on until the front sensors read the pillar across the aisle, which stands between two rays until 0.7 m. */
+/**
+ * Creeps on until the front sensors read the pillar across the aisle, which stands between two rays until
+ * 0.7 m, and stops there with S held. The page itself presses S in the frame that shows the reading: at the
+ * few frames a second of CI's software GL, one look from here takes about half a simulated second, and the
+ * car reaches the pillar in less than two of them.
+ */
 async function creepToPillar(page: Page) {
+  const outcome = await page.evaluate((limitS) => new Promise<string>((resolve) => {
+    const stats = () => (window as unknown as {
+      __parkCoreRenderStats?: () => { simulationS: number };
+    }).__parkCoreRenderStats?.().simulationS;
+    const startS = stats() ?? 0;
+    const seen: string[] = [];
+    const look = () => {
+      const reading = document.querySelector('#proximity')?.textContent ?? '';
+      const nowS = stats();
+      if (seen.at(-1) !== reading) seen.push(reading);
+      if (/\d\.\dm$/.test(reading)) {
+        document.querySelector('#simulation')!.dispatchEvent(
+          new KeyboardEvent('keydown', { code: 'KeyS', key: 's', bubbles: true, cancelable: true }));
+        resolve('braked');
+      } else if (nowS === undefined || nowS - startS > limitS) {
+        resolve(`${nowS === undefined ? 'the drive ended' : 'no reading in time'} after ${seen.join(', ')}`);
+      } else requestAnimationFrame(look);
+    };
+    look();
+  }), 30);
+  expect(outcome).toBe('braked');
+  await page.keyboard.down('s');
+  await untilText(page, '[data-telemetry="speed"]', /^0 km\/h$/, 10, 'the car stopped at the pillar');
   const proximity = page.locator('#proximity');
-  await untilSimulated(page, 30, async () => /\d\.\dm$/.test(await proximity.textContent() ?? ''),
-    'the sensors card reading a distance');
   await expect(proximity).toContainText(/\d\.\dm/);
   await expect(proximity.locator('g[data-end="front"] path:not([data-band="clear"])')).toHaveCount(1);
 }
@@ -455,7 +481,6 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await creepOutOfBay(page);
   await forgetBeeps(page);
   await creepToPillar(page);
-  await page.keyboard.down('s');
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
   await page.keyboard.press('Space');
   await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
@@ -500,7 +525,6 @@ test('keeps the sensors silhouette and distance visible while warnings are muted
   await keyboardDrive(page);
   await creepOutOfBay(page);
   await creepToPillar(page);
-  await page.keyboard.down('s');
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   await page.keyboard.press('Space');
