@@ -24,7 +24,7 @@ Three switches under {ui:worldElementsLabel} decide what is on the road. For qui
 People and cars try to avoid you, but not always in time:
 
 - Pedestrians stop and wait, or step aside, when your car comes. If your car blocks their way, they walk round you or turn back.
-- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back. In {map:roadside}, it waits behind you instead, and overtakes only in some places.
+- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back. In {map:roadside}, it waits behind you instead, and overtakes only in the middle part of the street.
 - In rain and fog, all the cars drive more slowly.
 
 ## Six maps
@@ -33,7 +33,7 @@ Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roads
 
 {shot:map-garage | Wide, flat and indoors, with marked bays and four pillars. Good for reversing straight.}
 
-{shot:map-roadside | A shopping street about 100 m long, with two lanes and a loop round a block. Good for parallel parking.}
+{shot:map-roadside | A shopping street about 100 m long, with two one-way lanes and a loop round a block. Good for parallel parking.}
 
 {shot:map-alley | Small alleys between houses, only a little wider than the car. Good for driving slowly and watching the mirrors.}
 
@@ -73,10 +73,10 @@ Rain makes the road more slippery, so the car takes longer to stop. Rain and fog
 
 ## After a collision
 
-The drive stops as soon as the body of the car touches a person, another car or an obstacle. You cannot drive on from there.
+The drive stops when the body of the car touches a person, another car or an obstacle, or you pass either end of {map:roadside}. You cannot drive on from there.
 
 {shot:contact | The car has just hit the back of a parked car. The message says that it touched an obstacle or the ground.}
 
-1. Read the message. It says what the car hit: a person, a moving car, or an obstacle such as a parked car, or that you drove past the end of {map:roadside}.
+1. Read the message. It says what stopped you: a person, a moving car, an obstacle such as a parked car, or the end of the driving area.
 2. Press {ui:resetPreview} to go back to where you started and drive again.
 3. To change the map or take a break, press {ui:closePreview}.

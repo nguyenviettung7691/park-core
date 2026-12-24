@@ -213,8 +213,8 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 2. Nhấn {key:hazard} để bật đèn khẩn cấp. Bật thêm đèn pha bằng {key:headlights} và gạt mưa bằng {key:wipers}.
 3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Một ô tô chạy tới từ phía sau rồi vượt qua bên trái xe bạn. Vẫn giữ {key:brake}, chờ xe đó đi hẳn.
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake} trong vòng 8 giây.
-5. Đánh hết lái sang phải, giữ nguyên tới khi xe chéo khoảng 45 độ so với lề.
-6. Lúc này ô tím vừa chạm đuôi xe trong hình 360°. Đánh hết lái sang trái ngay. Khi xe song song với lề, dừng rồi trả lái thẳng.
+5. Đánh hết lái sang phải và giữ nguyên. Nhìn hình 360°.
+6. Khi ô tím vừa chạm đuôi xe, lúc xe chéo khoảng 45 độ so với lề, đánh hết lái sang trái ngay. Khi xe song song với lề, dừng rồi trả lái thẳng.
 7. So với hình 360°, chỉnh lại nếu cần. Cố định xe, nhớ tắt đèn khẩn cấp trước khi tắt động cơ.
 
 ### Lỗi hay gặp

@@ -211,8 +211,8 @@ The lessons get stricter as you go. The screen does not show the level, so check
 2. Turn on the hazard lights with {key:hazard}, the headlights with {key:headlights} and the wipers with {key:wipers}.
 3. Press {key:camera360} for the 360° picture. Hold {key:brake}, change to R and release the parking brake. A car comes up from behind and passes you on the left. Hold {key:brake} until it has gone.
 4. Look in all four places, then release {key:brake} within 8 seconds.
-5. Steer fully right and hold it until the car is at about 45 degrees to the kerb.
-6. The purple bay now just touches the rear of the car in the 360° picture. Steer fully left. When the car is parallel to the kerb, stop, then straighten the steering.
+5. Steer fully right and hold it. Watch the 360° picture.
+6. When the purple bay just touches the rear of the car, at about 45 degrees to the kerb, steer fully left at once. When parallel to the kerb, stop, then straighten the steering.
 7. Compare with the 360° picture and correct the car if needed. Secure the car, and turn off the hazard lights before you turn off the engine.
 
 ### Common mistakes
