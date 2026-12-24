@@ -94,6 +94,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   const DRAWN_TOGETHER = {
     roadside: ['furniture', ['bin', 'cafe', 'pole', 'sign', 'stall', 'wall']],
     alley: ['furniture', ['bin', 'plants', 'pole', 'shrine', 'stall', 'wall']],
+    'two-way': ['furniture', ['bench', 'bin', 'cafe', 'cart', 'curb', 'fence', 'flagpole', 'gate', 'plants', 'pole',
+      'shelter', 'sign', 'stall', 'tree-trunk']],
     garage: ['structure', ['bollard', 'booth', 'building', 'cabinet', 'glass', 'rail', 'ramp', 'slab', 'wall']],
   };
   const drawnAs = (id, art) => {
@@ -160,8 +162,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         return [0, 2].every((axis) =>
           Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
       };
-      // What the basement and the alley draw off their solids has tests of its own below.
-      for (const point of id === 'garage' || id === 'alley' ? [] : points) {
+      // What the basement, the alley and the two-way street draw off their solids has tests of its own.
+      for (const point of ['garage', 'alley', 'two-way'].includes(id) ? [] : points) {
         expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
           || overhead(solid, point)),
           `${name} vertex ${point}`).toBe(true);
@@ -183,7 +185,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       garage: 'ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f',
       roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
       alley: '338b019435db77fb48de14836bceabc068f1cade6d34496ca30cdae4c4519f9c',
-      'two-way': '70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845',
+      'two-way': '7657aad53dba3c2bb5f9f40055da424797d3b4e948bdc425dbd974d238dc035d',
       park: 'd1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b',
       carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
     };

@@ -66,6 +66,14 @@ describe('attempt summary', () => {
     expect(obstacleLabel('two-way-house-n3')).toBe(vi.obstacleBuilding);
     expect(obstacleLabel('two-way-bike-n2')).toBe(vi.obstacleMotorbike);
     expect(obstacleLabel('two-way-parked-car-1')).toBe(vi.obstacleParkedCar);
+    expect(obstacleLabel('two-way-tree-yard-west')).toBe(vi.obstacleTree);
+    expect(obstacleLabel('two-way-plants-nw')).toBe('Chậu cây');
+    expect(obstacleLabel('two-way-stall-fruit')).toBe('Sạp hàng');
+    expect(obstacleLabel('two-way-cart-kem')).toBe('Xe hàng rong');
+    expect(obstacleLabel('two-way-shelter')).toBe('Trạm xe buýt');
+    expect(obstacleLabel('two-way-gate-west')).toBe('Cổng trường');
+    expect(obstacleLabel('two-way-flagpole')).toBe('Cột cờ');
+    expect(obstacleLabel('two-way-bench-east')).toBe(vi.obstacleBench);
     expect(obstacleLabel('two-way-end-west')).toBe('Hết khu vực lái');
     expect(obstacleLabel('two-way-end-east')).toBe('Hết khu vực lái');
     expect(obstacleLabel('park-end-west')).toBe('Hết khu vực lái');

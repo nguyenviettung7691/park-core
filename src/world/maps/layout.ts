@@ -15,6 +15,7 @@ export interface LayoutSolid {
   readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard'
     | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet' | 'boom'
     | 'pole' | 'stall' | 'cafe' | 'bin' | 'sign' | 'plants' | 'shrine'
+    | 'cart' | 'shelter' | 'gate' | 'flagpole'
     | 'ceiling' | 'booth' | 'rail' | 'glass' | 'cabinet';
 }
 

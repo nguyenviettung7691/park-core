@@ -8,11 +8,13 @@ import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { environmentDimensions } from '../environments';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { PROP_SPECS } from '../props';
+import { scenarios } from '../../lessons/scenarios';
 import { mapLayouts } from './index';
 import {
-  colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre,
+  colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre, polygonGapM,
   routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf,
 } from './layout-test-utils';
+import { sweep as sweepActor } from './traffic-test-utils';
 import { twoWayCrossings, twoWayLayout } from './twoWay';
 
 const vehicles = Object.values(profiles);
@@ -32,8 +34,8 @@ const spawnFootprint = (profile: VehicleProfile) =>
   footprintAt(profile, twoWayLayout.spawn.x, twoWayLayout.spawn.z, twoWayLayout.spawn.yawRad);
 
 describe('two-way map layout', () => {
-  it('is registered as the two-way layout map, 88 x 6 x 52 m', () => {
-    expect(environmentDimensions['two-way']).toEqual([88, 6, 52]);
+  it('is registered as the two-way layout map, 88 x 8 x 52 m', () => {
+    expect(environmentDimensions['two-way']).toEqual([88, 8, 52]);
     expect(mapLayouts['two-way']).toBe(twoWayLayout);
     expect(twoWayLayout.id).toBe('two-way');
   });
@@ -198,6 +200,69 @@ describe('two-way parallel parking at full lock', () => {
         expect(polygonsOverlap([[x, 0, z]], gap), `${x}, ${z}`).toBe(true);
       }
     });
+});
+
+describe('two-way street furniture (issue #117)', () => {
+  const furniture = twoWayLayout.solids.filter(({ art }) => art !== 'building' && art !== 'fence' && art !== 'curb');
+  /** Its box, `marginM` larger all round. */
+  const grown = (solid: (typeof furniture)[number], marginM: number) => orientedRectangle(solid.centerM,
+    solid.halfExtentsM[0] + marginM, solid.halfExtentsM[2] + marginM, solid.yawRad);
+
+  it('puts up stalls, carts, a bus stop, trees, poles, bins and signs', () => {
+    const arts = new Set(furniture.map(({ art }) => art));
+    for (const art of ['stall', 'cart', 'cafe', 'shelter', 'tree-trunk', 'plants', 'pole', 'bin', 'sign', 'gate'] as const) {
+      expect(arts.has(art), art).toBe(true);
+    }
+  });
+
+  it('stands 0.4 m or more off whatever a car sweeps: the route, the ways into the gaps and the traffic', () => {
+    const swept = [
+      ...vehicles.flatMap((profile) => routeSamples(twoWayLayout.route, 0.1)
+        .map(({ x, z, yawRad }) => footprintAt(profile, x, z, yawRad))),
+      ...ambientSchedules['two-way'].filter(({ actor }) => actor.kind === 'car')
+        .flatMap(({ actor }) => [...sweepActor(actor)].map(({ polygon }) => polygon)),
+    ];
+    for (const solid of furniture) {
+      expect(swept.some((body) => polygonsOverlap(body, grown(solid, 0.4))), solid.id).toBe(false);
+      // No parking manoeuvre goes over a kerb.
+      for (const [, , z] of colliderPolygon(solid)) expect(Math.abs(z), solid.id).toBeGreaterThan(3.4);
+    }
+  });
+
+  it("stands clear of every step a walker may take aside, and out of reach of lesson 8's sensors", () => {
+    const { centerM, halfWidthM, halfLengthM, headingRad } = scenarios[8].drivingBounds;
+    const lesson = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
+    const walkers = [...ambientSchedules['two-way'], ...scenarios[8].actors].map(({ actor }) => actor)
+      .filter(({ kind }) => kind === 'pedestrian');
+    for (const solid of furniture) {
+      // The sensors look 2.55 m ahead of a car inside the bounds: what is further changes no reading.
+      expect(polygonGapM(colliderPolygon(solid), lesson), `${solid.id} from lesson 8`).toBeGreaterThan(2.55);
+      for (const walker of walkers) {
+        for (const { at: [x, z], segment } of sweepActor(walker)) {
+          const yawRad = yawOf(walker.path[segment]!, walker.path[segment + 1]!);
+          const [left, right] = walker.yields?.[segment]?.roomM ?? [0, 0];
+          // The body and the room either side of its line, as one box.
+          const half = walker.halfExtentsM[0] + (left + right) / 2, aside = (right - left) / 2;
+          const reach = orientedRectangle([x + Math.cos(yawRad) * aside, 0, z - Math.sin(yawRad) * aside],
+            half, walker.halfExtentsM[2], yawRad);
+          if (polygonsOverlap(reach, grown(solid, 0))) expect.fail(`${walker.id} meets ${solid.id} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+        }
+      }
+    }
+  });
+
+  it('names a review pose for each part of the drive, clear of everything', () => {
+    expect(twoWayLayout.reviewPoses?.map(({ id }) => id)).toEqual(['west-shops', 'mid-block', 'parked-row', 'school-gate',
+      'zebra', 'bus-stop', 'east-end', 'east-back', 'row-back', 'west-end', 'school-yard']);
+    for (const { id, x, y, z, yawRad } of twoWayLayout.reviewPoses ?? []) {
+      expect(y, id).toBe(0);
+      for (const profile of vehicles) {
+        const polygon = footprintAt(profile, x, z, yawRad);
+        const hits = solidColliders().filter((box) => polygonsOverlap(polygon, colliderPolygon(box)));
+        expect(hits.map((box) => box.id), id).toEqual([]);
+      }
+    }
+  });
 });
 
 describe('two-way ambient actors', () => {

@@ -21,7 +21,7 @@ export const environmentDimensions: Readonly<Record<EnvironmentId, Vec3Data>> = 
   garage: [52, 7, 84],
   roadside: [76, 8, 120],
   alley: [40, 8, 56],
-  'two-way': [88, 6, 52],
+  'two-way': [88, 8, 52],
   park: [92, 8, 52],
   carpark: [36, 8, 44],
 };
