@@ -21,13 +21,13 @@ const vehicles = ['sedan', 'cuv'] as const;
 const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
-const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 72, 'two-way': 52, park: 12, carpark: 14 };
+const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 72, 'two-way': 52, park: 72, carpark: 14 };
 /**
  * When the pictures are taken, where the measured moment does not suit them: the basement's cars queue
  * behind a learner who stands still, and their headlights wash the picture out. At 10 s none is within
- * 17 m of any review pose.
+ * 17 m of any review pose. In the park, the car is just coming in round the eastern bend at 16 s.
  */
-const picturesAtS: Record<string, number> = { garage: 10 };
+const picturesAtS: Record<string, number> = { garage: 10, park: 16 };
 /** Where the whole-map pictures are taken, if not at the start: the basement's backs onto a wall, which fills the mirror. */
 const picturesPose: Record<string, string> = { garage: '&pose=lesson-area' };
 /**
@@ -80,6 +80,21 @@ const busiestAtS: Record<string, Record<string, readonly number[]>> = {
     'row-back': [22, 61, 92],
     'west-end': [52, 99, 172],
     'school-yard': [64, 65, 124],
+  },
+  // The car goes by, or waits behind the learner, while up to three walkers are out.
+  park: {
+    'west-lane': [62, 65, 162],
+    'lay-by-north': [44, 58, 158],
+    footpath: [79, 129, 179],
+    'east-end': [71, 121, 171],
+    'east-lane': [56, 106, 156],
+    'lay-by-south': [61, 111, 161],
+    'west-end': [45, 48, 145],
+    pond: [37, 87, 137],
+    pavilion: [79, 129, 179],
+    banyan: [60, 62, 160],
+    temple: [42, 92, 142],
+    'hedge-gap': [41, 91, 141],
   },
 };
 /** Captures at each of the map's `reviewPoses` (floors of a car park, places along a street). */

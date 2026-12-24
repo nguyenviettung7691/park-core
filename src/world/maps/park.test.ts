@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActorSchedule, GroundPoint, OrientedRegion, VehicleProfile } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
+import { scenarios } from '../../lessons/scenarios';
 import { ambientSchedules, GARAGE_CAR_MPS } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type ActorBox, type LearnerState } from '../actors';
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
@@ -10,10 +11,11 @@ import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { PROP_SPECS, type PropPlacement } from '../props';
 import { mapLayouts } from './index';
 import {
-  colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre,
+  colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre, polygonGapM,
   routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf,
 } from './layout-test-utils';
-import { parkFootpath, parkLayout, parkRoad } from './park';
+import { parkFootpath, parkLayout, parkPond, parkRoad, parkSize } from './park';
+import { sweep as sweepActor } from './traffic-test-utils';
 
 const vehicles = Object.values(profiles);
 const byVehicle = vehicles.map((profile) => [profile.id, profile] as const);
@@ -21,7 +23,7 @@ const [dimX, , dimZ] = environmentDimensions.park;
 const inside = (x: number, z: number, marginM = 0.5) =>
   Math.abs(x) <= dimX / 2 - marginM && Math.abs(z) <= dimZ / 2 - marginM;
 /** The park inside its hedges and fences: beyond, the road and the footpath go on out of sight. */
-const PARK_X = 60, PARK_Z = 40;
+const PARK_X = 2 * parkSize.halfX, PARK_Z = 2 * parkSize.halfZ;
 const isBamboo = (id: string) => id.startsWith('park-bamboo-');
 const solidColliders = () => collidersForEnvironment('park').filter(({ kind }) => kind !== 'ground');
 const propPolygon = (placement: PropPlacement) => colliderPolygon({ ...placement,
@@ -205,28 +207,35 @@ describe('park map layout', () => {
   });
 });
 
-describe('park lay-bys at full lock', () => {
-  // Pull in forwards from the lane beside the lay-by (traffic on the right, so each lay-by is
-  // entered from the lane on its side): full lock towards the verge through 45 degrees, straight,
-  // full lock back, ending straight with the car centred in the lay-by, mirrors included.
+/**
+ * Pulling in forwards from the lane beside the lay-by (traffic on the right, so each lay-by is
+ * entered from the lane on its side): full lock towards the verge through 45 degrees, straight,
+ * full lock back, ending straight with the car centred in the lay-by, mirrors included.
+ */
+function pullIn(profile: VehicleProfile, spot: OrientedRegion) {
   const TURN_RAD = Math.PI / 4;
+  const side = Math.sign(spot.centerM[2]);
+  // Heading +X on the +Z side, -X on the -Z side; both turn right off the road.
+  const heading: GroundPoint = [side, 0];
+  const radius = turningRadius(profile);
+  const lateral = Math.abs(spot.centerM[2]) - parkRoad.laneZ;
+  const straightM = (lateral - 2 * radius * (1 - Math.cos(TURN_RAD))) / Math.sin(TURN_RAD);
+  expect(straightM).toBeGreaterThan(0);
+  const along = 2 * radius * Math.sin(TURN_RAD) + straightM * Math.cos(TURN_RAD);
+  const bodyMid = (profile.wheelbaseM + profile.frontOverhangM - profile.rearOverhangM) / 2;
+  const endRearX = spot.centerM[0] - side * bodyMid;
+  const start = { rear: [endRearX - side * along, side * parkRoad.laneZ] as GroundPoint, heading };
+  const poses = manoeuvre(profile, start,
+    [['right', radius * TURN_RAD], ['straight', straightM], ['left', radius * TURN_RAD]]);
+  return { side, start, poses, endRearX };
+}
+
+describe('park lay-bys at full lock', () => {
   it.each(byVehicle.flatMap(([id, profile]) => parkLayout.parkingSpots.map((spot, index) =>
     [id, index + 1, profile, spot] as const)))(
     'lets the %s pull forwards into lay-by %i from its own lane',
     (_id, _bay, profile, spot) => {
-      const side = Math.sign(spot.centerM[2]);
-      // Heading +X on the +Z side, -X on the -Z side; both turn right off the road.
-      const heading: GroundPoint = [side, 0];
-      const radius = turningRadius(profile);
-      const lateral = Math.abs(spot.centerM[2]) - parkRoad.laneZ;
-      const straightM = (lateral - 2 * radius * (1 - Math.cos(TURN_RAD))) / Math.sin(TURN_RAD);
-      expect(straightM).toBeGreaterThan(0);
-      const along = 2 * radius * Math.sin(TURN_RAD) + straightM * Math.cos(TURN_RAD);
-      const bodyMid = (profile.wheelbaseM + profile.frontOverhangM - profile.rearOverhangM) / 2;
-      const endRearX = spot.centerM[0] - side * bodyMid;
-      const start = { rear: [endRearX - side * along, side * parkRoad.laneZ] as GroundPoint, heading };
-      const poses = manoeuvre(profile, start,
-        [['right', radius * TURN_RAD], ['straight', straightM], ['left', radius * TURN_RAD]]);
+      const { side, start, poses, endRearX } = pullIn(profile, spot);
       expect(kinematicPathIsClear(parkLayout, profile, poses)).toEqual({ clear: true, firstHit: null });
       // It starts in its lane, on the road and clear of the lay-by's neighbours.
       for (const [, , z] of footprintAtAxle(profile, start)) {
@@ -241,6 +250,83 @@ describe('park lay-bys at full lock', () => {
         expect(polygonsOverlap([[x, 0, z]], spotPolygon(spot, 1e-6)), `${x}, ${z}`).toBe(true);
       }
     });
+});
+
+describe('park furniture (issue #117)', () => {
+  const ARTS = new Set(['pond', 'lotus', 'platform', 'pavilion', 'banyan', 'cart', 'cafe', 'exercise', 'sign', 'lamp',
+    'bin', 'plants', 'shrub']);
+  const furniture = parkLayout.solids.filter(({ art, id }) => ARTS.has(art) || /-bench-(pond|banyan)$/.test(id));
+  const grown = (solid: (typeof furniture)[number], marginM: number) => orientedRectangle(solid.centerM,
+    solid.halfExtentsM[0] + marginM, solid.halfExtentsM[2] + marginM, solid.yawRad);
+
+  it('puts up a pond, a pavilion, a banyan, a cart, exercise frames, lamps, bins, signs and shrubs', () => {
+    expect([...ARTS].filter((art) => !furniture.some((solid) => solid.art === art))).toEqual([]);
+  });
+
+  it('stands 0.4 m or more off whatever a car sweeps: the route, the ways into the lay-bys and the traffic', () => {
+    const swept = [
+      ...vehicles.flatMap((profile) => [
+        ...routeSamples(parkLayout.route, 0.1).map(({ x, z, yawRad }) => footprintAt(profile, x, z, yawRad)),
+        ...parkLayout.parkingSpots.flatMap((spot) => pullIn(profile, spot).poses.map((pose) => footprintAtAxle(profile, pose))),
+      ]),
+      ...ambientSchedules.park.filter(({ actor }) => actor.kind === 'car')
+        .flatMap(({ actor }) => [...sweepActor(actor)].map(({ polygon }) => polygon)),
+      ...parkLayout.parkingSpots.map((spot) => spotPolygon(spot)),
+    ];
+    for (const solid of furniture) {
+      expect(swept.some((body) => polygonsOverlap(body, grown(solid, 0.4))), solid.id).toBe(false);
+    }
+  });
+
+  it("stands clear of every step a walker may take aside, and out of reach of lesson 3's sensors", () => {
+    const { centerM, halfWidthM, halfLengthM, headingRad } = scenarios[3].drivingBounds;
+    const lesson = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
+    const walkers = [...ambientSchedules.park, ...scenarios[3].actors].map(({ actor }) => actor)
+      .filter(({ kind }) => kind === 'pedestrian');
+    for (const solid of furniture) {
+      // The sensors look 2.55 m ahead of a car inside the bounds: what is further changes no reading.
+      expect(polygonGapM(colliderPolygon(solid), lesson), `${solid.id} from lesson 3`).toBeGreaterThan(2.55);
+      for (const walker of walkers) {
+        for (const { at: [x, z], segment } of sweepActor(walker)) {
+          const yawRad = yawOf(walker.path[segment]!, walker.path[segment + 1]!);
+          const [left, right] = walker.yields?.[segment]?.roomM ?? [0, 0];
+          const half = walker.halfExtentsM[0] + (left + right) / 2, aside = (right - left) / 2;
+          const reach = orientedRectangle([x + Math.cos(yawRad) * aside, 0, z - Math.sin(yawRad) * aside],
+            half, walker.halfExtentsM[2], yawRad);
+          if (polygonsOverlap(reach, grown(solid, 0))) expect.fail(`${walker.id} meets ${solid.id} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+        }
+      }
+    }
+  });
+
+  it('closes the pond all round with a stone edge no car drives over', () => {
+    const { x, z, halfX, halfZ, cutM } = parkPond;
+    const edge = parkLayout.solids.filter(({ art }) => art === 'pond');
+    for (const { halfExtentsM: [, hy], id } of edge) expect(2 * hy, id).toBeGreaterThanOrEqual(0.45);
+    // Just outside the water, all the way round, there is always stone.
+    const corners = [[-halfX, halfZ - cutM], [-halfX + cutM, halfZ], [halfX - cutM, halfZ], [halfX, halfZ - cutM],
+      [halfX, cutM - halfZ], [halfX - cutM, -halfZ], [cutM - halfX, -halfZ], [-halfX, cutM - halfZ]] as const;
+    corners.forEach(([x0, z0], i) => {
+      const [x1, z1] = corners[(i + 1) % corners.length]!;
+      for (let t = 0; t < 1; t += 0.02) {
+        const [px, pz] = [(x0 + (x1 - x0) * t) * 1.02 + x, (z0 + (z1 - z0) * t) * 1.02 + z];
+        expect(edge.some((solid) => polygonsOverlap([[px, 0, pz]], colliderPolygon(solid))), `(${px}, ${pz})`).toBe(true);
+      }
+    });
+  });
+
+  it('names a review pose for each part of the park, clear of everything', () => {
+    expect(parkLayout.reviewPoses?.map(({ id }) => id)).toEqual(['west-lane', 'lay-by-north', 'footpath', 'east-end',
+      'east-lane', 'lay-by-south', 'west-end', 'pond', 'pavilion', 'banyan', 'temple', 'hedge-gap']);
+    for (const { id, x, y, z, yawRad } of parkLayout.reviewPoses ?? []) {
+      expect(y, id).toBe(0);
+      for (const profile of vehicles) {
+        const polygon = footprintAt(profile, x, z, yawRad);
+        const hits = solidColliders().filter((box) => polygonsOverlap(polygon, colliderPolygon(box)));
+        expect(hits.map((box) => box.id), id).toEqual([]);
+      }
+    }
+  });
 });
 
 describe('park ambient actors', () => {

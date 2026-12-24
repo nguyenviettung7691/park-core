@@ -82,7 +82,7 @@ describe('prop template designs', () => {
 describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   afterEach(removeTemporaryRoots);
 
-  /** The explicit canopy allowance for `tree-trunk` art (issue #52 park). */
+  /** The explicit canopy allowance for `tree-trunk` art of the one-way street. */
   const CANOPY_RADIUS_M = 2.6;
   /**
    * How far parts of the one-way street may reach out of their solid above CANOPY_BASE_M: awnings
@@ -97,8 +97,13 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     'two-way': ['furniture', ['bench', 'bin', 'cafe', 'cart', 'curb', 'fence', 'flagpole', 'gate', 'plants', 'pole',
       'shelter', 'sign', 'stall', 'tree-trunk']],
     garage: ['structure', ['bollard', 'booth', 'building', 'cabinet', 'glass', 'rail', 'ramp', 'slab', 'wall']],
+    park: ['furniture', ['bench', 'bin', 'cafe', 'cart', 'exercise', 'fence', 'lamp', 'pavilion', 'platform', 'pond', 'sign',
+      'temple']],
   };
+  /** All that grows in the park is a mesh of its own: together they would have too many corners for one. */
+  const GREENERY = ['bamboo', 'banyan', 'grove', 'hedge', 'lotus', 'plants', 'shrub', 'tree-trunk'];
   const drawnAs = (id, art) => {
+    if (id === 'park' && GREENERY.includes(art)) return 'greenery';
     const [name, arts] = DRAWN_TOGETHER[id] ?? [null, []];
     return arts.includes(art) ? name : art;
   };
@@ -162,8 +167,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         return [0, 2].every((axis) =>
           Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
       };
-      // What the basement, the alley and the two-way street draw off their solids has tests of its own.
-      for (const point of ['garage', 'alley', 'two-way'].includes(id) ? [] : points) {
+      // What the basement, the alley, the two-way street and the park draw off their solids has tests of its own.
+      for (const point of ['garage', 'alley', 'two-way', 'park'].includes(id) ? [] : points) {
         expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
           || overhead(solid, point)),
           `${name} vertex ${point}`).toBe(true);
@@ -186,7 +191,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
       alley: '338b019435db77fb48de14836bceabc068f1cade6d34496ca30cdae4c4519f9c',
       'two-way': '7657aad53dba3c2bb5f9f40055da424797d3b4e948bdc425dbd974d238dc035d',
-      park: 'd1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b',
+      park: 'd10761fbae033e0da3709d7d786367a2bef298aecf3485f3269b515a17d29f2a',
       carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
     };
     for (const [id, sha256] of Object.entries(approved)) {

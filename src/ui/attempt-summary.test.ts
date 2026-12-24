@@ -48,6 +48,14 @@ describe('attempt summary', () => {
     expect(obstacleLabel('alley-shrine')).toBe('Cây hương thờ');
     expect(obstacleLabel('alley-pole-a')).toBe(vi.obstaclePole);
     expect(obstacleLabel('park-tree-n3')).toBe(vi.obstacleTree);
+    for (const [id, label] of [['park-banyan', 'Thân cây'], ['park-pond-ne', 'Bờ hồ sen'], ['park-lotus-e', 'Bờ hồ sen'],
+      ['park-platform', 'Sàn câu cá'], ['park-pavilion-floor', 'Chòi nghỉ'], ['park-pavilion-column-sw', 'Chòi nghỉ'],
+      ['park-cart-juice', 'Xe hàng rong'], ['park-cafe-juice', 'Bàn ghế quán nước'], ['park-exercise-bars', 'Dụng cụ tập thể dục'],
+      ['park-lamp-nw', 'Cột đèn'], ['park-sign-name', 'Biển công viên'], ['park-sign-map', 'Biển công viên'],
+      ['park-bin-n', 'Thùng rác'], ['park-bench-pond', 'Ghế công viên'], ['park-plants-lawn', 'Bồn hoa'],
+      ['park-shrub-sw', 'Hàng rào cây'], ['park-temple-gate', 'Cổng đền'], ['park-grove-nw', 'Hàng rào cây']] as const) {
+      expect(obstacleLabel(id), id).toBe(label);
+    }
     expect(obstacleLabel('park-prop-rock-2')).toBe(vi.obstacleRock);
     expect(obstacleLabel('carpark-pillar-e-sw')).toBe(vi.obstaclePillar);
     expect(obstacleLabel('carpark-parapet-l0-east')).toBe(vi.obstacleParapet);

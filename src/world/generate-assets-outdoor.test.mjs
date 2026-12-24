@@ -4,20 +4,23 @@ import { environmentDimensions } from './environments.ts';
 import { alleyDoors, alleyLayout } from './maps/alley.ts';
 import { scenarios } from '../lessons/scenarios.ts';
 import { twoWayDoors, twoWayKerbs, twoWayLayout } from './maps/twoWay.ts';
-import { parkBend, parkFootpath, parkRoad, parkThicketPath } from './maps/park.ts';
+import { parkBend, parkFootpath, parkLayout, parkPond, parkRoad, parkThicketPath } from './maps/park.ts';
 import { toBoxLocal } from './oriented-box.ts';
 import { alleyArt } from '../../tools/asset-designs/alley.mjs';
+import { parkArt } from '../../tools/asset-designs/park.mjs';
 import { twoWayArt } from '../../tools/asset-designs/twoWay.mjs';
 import {
   readGlbBytes, CANOPY_BASE_M, meshPositions, meshTriangles, drawnMeshes, lowestOver,
 } from './generate-assets-test-utils.mjs';
 
 describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
-  // The outdoor maps drawn in detail: `art` is what the design says it drew, from the same data.
+  // The outdoor maps drawn in detail: `art` is what the design says it drew, from the same data. `LEAST` is how
+  // many signs, windows and hung things there are at least: the park has no house, and hangs only lanterns.
   describe.each([
-    ['alley', alleyLayout, alleyArt, ['LaneSurface', 'SpotLines'], 7],
-    ['two-way', twoWayLayout, twoWayArt, ['StreetSurface', 'RoadMarkings'], 7],
-  ])('the detail of the %s (issue #117)', (id, layout, artOf, PAINT, MOST_MESHES) => {
+    ['alley', alleyLayout, alleyArt, ['LaneSurface', 'SpotLines'], 7, { words: 9, openings: 21, hung: 101 }],
+    ['two-way', twoWayLayout, twoWayArt, ['StreetSurface', 'RoadMarkings'], 7, { words: 9, openings: 21, hung: 101 }],
+    ['park', parkLayout, parkArt, ['ParkSurface', 'LayBys'], 7, { words: 9, openings: 0, hung: 20 }],
+  ])('the detail of the %s (issue #117)', (id, layout, artOf, PAINT, MOST_MESHES, LEAST) => {
     const bytes = buildGlb(id);
     const json = readGlbBytes(bytes);
     const drawn = drawnMeshes(json);
@@ -59,7 +62,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     });
 
     it('writes each sign on a wall, readable from open ground in front of it', () => {
-      expect(words.length).toBeGreaterThan(8);
+      expect(words.length).toBeGreaterThanOrEqual(LEAST.words);
       for (const word of words) {
         const { text, at: [, y], widthM, capM, board } = word;
         for (const s of [-widthM / 2, 0, widthM / 2]) {
@@ -79,8 +82,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     });
 
     it('hangs no cable, washing or bunting across a window or a sign', () => {
-      expect(openings.length).toBeGreaterThan(20);
-      expect(hung.length).toBeGreaterThan(100);
+      expect(openings.length).toBeGreaterThanOrEqual(LEAST.openings);
+      expect(hung.length).toBeGreaterThanOrEqual(LEAST.hung);
       const samples = hung.flatMap(({ points }) => points.flatMap((from, i) => {
         const to = points[(i + 1) % points.length];
         const steps = Math.max(1, Math.ceil(Math.hypot(...to.map((value, axis) => value - from[axis])) / 0.05));
@@ -136,7 +139,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     });
   });
 
-  it.each([['alley', alleyLayout, 5], ['two-way', twoWayLayout, 8]])(
+  it.each([['alley', alleyLayout, 5], ['two-way', twoWayLayout, 8], ['park', parkLayout, 3]])(
     'draws nothing new to drive into on the ground of the %s that its lesson uses', (id, { solids }, stage) => {
       const bytes = buildGlb(id);
       const json = readGlbBytes(bytes);
@@ -194,6 +197,88 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         && Math.max(...xs) > x - halfLengthM && Math.min(...zs) < z + halfWidthM && Math.max(...zs) > z - halfWidthM;
     });
     expect(covering.map((face) => face.points[0].map((value) => value.toFixed(2)).join())).toEqual([]);
+  });
+
+  it('hangs nothing over the ground of lesson 3, not even a branch', () => {
+    const bytes = buildGlb('park');
+    const json = readGlbBytes(bytes);
+    const { centerM: [x, , z], halfWidthM, halfLengthM } = scenarios[3].drivingBounds;
+    const covering = drawnMeshes(json).filter((name) => !['Ground', 'ParkSurface', 'LayBys'].includes(name))
+      .flatMap((name) => meshTriangles(json, bytes, name)).filter((points) => {
+        const [xs, zs] = [0, 2].map((axis) => points.map((point) => point[axis]));
+        return Math.min(...xs) < x + halfLengthM && Math.max(...xs) > x - halfLengthM
+          && Math.min(...zs) < z + halfWidthM && Math.max(...zs) > z - halfWidthM;
+      });
+    expect(covering.map((points) => points[0].map((value) => value.toFixed(2)).join())).toEqual([]);
+  });
+
+  it("paints the park's ground lower than lesson 3's coloured areas, which would let it show through", () => {
+    // `REGION_LIFT_M` in lesson-scene.ts.
+    const REGION_LIFT_M = 0.015;
+    const bytes = buildGlb('park');
+    const json = readGlbBytes(bytes);
+    const { regions } = scenarios[3];
+    for (const name of ['ParkSurface', 'LayBys']) {
+      const high = meshPositions(json, bytes, name).filter(([x, y, z]) => y > REGION_LIFT_M - 0.001
+        && Object.values(regions).some(({ centerM, halfWidthM, halfLengthM }) => Math.abs(x - centerM[0]) < halfLengthM
+          && Math.abs(z - centerM[2]) < halfWidthM));
+      expect(high, name).toEqual([]);
+    }
+  });
+
+  it("draws the park's bamboo without a gap to see a car through, stems, leaves and all", () => {
+    const bytes = buildGlb('park');
+    const json = readGlbBytes(bytes);
+    const triangles = meshTriangles(json, bytes, 'GreenerySolids');
+    const bamboo = parkLayout.solids.filter(({ art }) => art === 'bamboo');
+    expect(bamboo.length).toBeGreaterThan(30);
+    const gaps = [];
+    for (const { id, centerM, halfExtentsM } of bamboo) {
+      for (const axis of [0, 2]) for (const sign of [-1, 1]) {
+        const across = 2 - axis, plane = centerM[axis] + sign * halfExtentsM[axis];
+        // What stands in this side's plane, give or take 1 cm.
+        const sheets = triangles.filter((points) => points.every((point) => Math.abs(point[axis] - plane) < 0.01));
+        for (let u = centerM[across] - halfExtentsM[across] + 0.02; u < centerM[across] + halfExtentsM[across]; u += 0.31) {
+          for (let y = 0.05; y < 2 * halfExtentsM[1]; y += 0.47) {
+            const covered = sheets.some(([a, b, c]) => {
+              const side = (p, q) => (q[across] - p[across]) * (y - p[1]) - (q[1] - p[1]) * (u - p[across]);
+              const [s, t, v] = [side(a, b), side(b, c), side(c, a)];
+              return (s >= -1e-6 && t >= -1e-6 && v >= -1e-6) || (s <= 1e-6 && t <= 1e-6 && v <= 1e-6);
+            });
+            const out = [0, 0, 0];
+            out[axis] = plane + sign * 0.02;
+            out[across] = u;
+            out[1] = y;
+            // No need where the next clump goes on, or on the edge of the map.
+            const joined = Math.abs(out[0]) > 45.5 || Math.abs(out[2]) > 26
+              || bamboo.some((other) => out.every((value, k) => Math.abs(value - other.centerM[k]) <= other.halfExtentsM[k]));
+            if (!covered && !joined) gaps.push(`${id} ${axis ? 'z' : 'x'} ${plane.toFixed(2)} at ${u.toFixed(2)}, ${y.toFixed(2)}`);
+          }
+        }
+      }
+    }
+    expect(gaps.slice(0, 10)).toEqual([]);
+    // Stems show all along: it is not a clipped hedge.
+    const { stems } = parkArt(parkLayout);
+    expect(stems).toBeGreaterThan(400);
+  });
+
+  it("fills the park's pond to its stone edge, and grows lotus only in the water", () => {
+    const bytes = buildGlb('park');
+    const { x, z, halfX, halfZ, cutM } = parkPond;
+    const inPond = (px, pz) => Math.abs(px - x) <= halfX + 1e-6 && Math.abs(pz - z) <= halfZ + 1e-6
+      && Math.abs(px - x) + Math.abs(pz - z) <= halfX + halfZ - cutM + 1e-6;
+    const water = meshPositions(readGlbBytes(bytes), bytes, 'ParkSurface');
+    for (const [sx, sz] of [[halfX, halfZ - cutM], [halfX - cutM, halfZ]]) {
+      for (const [kx, kz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        expect(water.some(([px, , pz]) => Math.hypot(px - x - kx * sx, pz - z - kz * sz) < 1e-3), `${sx * kx}, ${sz * kz}`).toBe(true);
+      }
+    }
+    for (const { id, centerM, halfExtentsM } of parkLayout.solids.filter(({ art }) => art === 'lotus')) {
+      for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        expect(inPond(centerM[0] + sx * halfExtentsM[0], centerM[2] + sz * halfExtentsM[2]), id).toBe(true);
+      }
+    }
   });
 
   it('opens every two-way shop that walkers use, or draws its door, with nothing in front', () => {
