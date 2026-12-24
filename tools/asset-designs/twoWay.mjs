@@ -642,13 +642,17 @@ function hangings(layout, out) {
   faces.push(...bunting([poleAt('ne')[0], 5.4, poleAt('ne')[1]], [poleAt('se')[0], 5.4, poleAt('se')[1]], 0.45, 14, flags));
   const colours = [palette.signRed, palette.flagYellow, palette.trafficBlue, palette.canopyBright, palette.flowerPink];
   faces.push(...bunting([13.6, 4.2, -6.7], [8.4, 5.45, -11], 0.5, 14, colours), ...bunting([18.4, 4.2, -6.7], [23.6, 5.45, -11], 0.5, 14, colours));
-  // The banner between two houses: SLOW for drivers coming to the school, SAFETY for those who have passed it.
-  const x = -16.3, cloth = [4.2, 4.98];
+  // The banner from the pole by the school gate to the house across: SLOW for drivers coming to the school,
+  // SAFETY for the others. East of lesson 8, so that a learner reads it all the way from the start.
+  const [x, , poleZ] = find('pole-s').centerM, cloth = [3.8, 4.85], [z0, z1] = [poleZ + 0.35, poleZ + 8.75];
   for (const sign of [-1, 1]) {
-    const frame = planeFrame(0, sign, x);
-    if (sign < 0) faces.push(rect(frame, [-3.7, 3.7], cloth, 0, palette.flagRed));
-    faces.push(...write(out, frame, sign < 0 ? 'TRƯỜNG HỌC ĐI CHẬM' : 'AN TOÀN GIAO THÔNG', [0, 4.38], 0.38, 6.9, 0.01, palette.flagYellow, true));
-    for (const y of cloth) faces.push(...ribbon([x, y, sign * 3.7], [x, y + (y > 4.5 ? 0.02 : -0.05), sign * houseZ], 0.022, palette.cable));
+    const frame = planeFrame(0, sign, x), middle = frame.sOf((z0 + z1) / 2);
+    if (sign < 0) faces.push(rect(frame, [frame.sOf(z0), frame.sOf(z1)].sort((p, q) => p - q), cloth, 0, palette.flagRed));
+    faces.push(...write(out, frame, sign < 0 ? 'TRƯỜNG HỌC ĐI CHẬM' : 'AN TOÀN GIAO THÔNG', [middle, 4.02], 0.5, 8, 0.01, palette.flagYellow, true));
+  }
+  for (const y of cloth) {
+    faces.push(...ribbon([x, y, z0], [x, y, poleZ + 0.13], 0.022, palette.cable),
+      ...ribbon([x, y, z1], [x, y + 0.04, houseZ], 0.022, palette.cable));
   }
   return faces;
 }

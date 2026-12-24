@@ -192,7 +192,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       garage: 'ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f',
       roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
       alley: '24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8',
-      'two-way': '60bf28802a35566cff1cb88fa2d64e731f1b53e38096a84d3c4e757efeaed58d',
+      'two-way': 'c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784',
       park: 'd10761fbae033e0da3709d7d786367a2bef298aecf3485f3269b515a17d29f2a',
       carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
     };

@@ -3,6 +3,7 @@ import { buildGlb } from '../../tools/generate-assets.mjs';
 import { environmentDimensions } from './environments.ts';
 import { alleyDoors, alleyLayout } from './maps/alley.ts';
 import { scenarios } from '../lessons/scenarios.ts';
+import { profiles } from '../vehicle/profiles.ts';
 import { twoWayCrossings, twoWayDoors, twoWayKerbs, twoWayLayout } from './maps/twoWay.ts';
 import { parkBend, parkFootpath, parkLayout, parkPond, parkRoad, parkThicketPath } from './maps/park.ts';
 import { toBoxLocal } from './oriented-box.ts';
@@ -308,6 +309,56 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     }
     // Cars keep to the right, and the word lies in their own lane.
     for (const { z, heading } of roadWords) expect(Math.sign(z)).toBe(heading);
+  });
+
+  it('hangs the school banner where a learner can read it for 10 m of the drive, and not over lesson 8', () => {
+    const { words } = twoWayArt(twoWayLayout);
+    const banner = words.find(({ text }) => text === 'TRƯỜNG HỌC ĐI CHẬM');
+    const { at: [bannerX, baseY, bannerZ], widthM, capM } = banner;
+    // Marks stand over the letters and dots hang under them.
+    const [bottomY, topY] = [baseY - 0.34 * capM, baseY + 1.58 * capM];
+    expect(bottomY).toBeGreaterThan(3.5);
+    const { centerM: [lessonX], halfLengthM } = scenarios[8].drivingBounds;
+    expect(Math.abs(bannerX - lessonX) - halfLengthM).toBeGreaterThan(2.55);
+    // 12 pixels tall on a picture 720 high, at the driver's 60 degrees.
+    const readableM = capM * 360 / Math.tan(Math.PI / 6) / 12;
+    const bytes = buildGlb('two-way'), json = readGlbBytes(bytes);
+    const triangles = drawnMeshes(json).filter((name) => name !== 'Ground')
+      .flatMap((name) => meshTriangles(json, bytes, name)).filter((points) => points.some(([x]) => x > -26 && x < bannerX - 0.05));
+    const sub = (a, b) => a.map((value, axis) => value - b[axis]);
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    /** Whether a triangle stands between an eye and a point of the banner. */
+    const hides = ([a, b, c], eye, ray) => {
+      const [ab, ac, from] = [sub(b, a), sub(c, a), sub(eye, a)], p = cross(ray, ac), det = dot(ab, p);
+      if (Math.abs(det) < 1e-9) return false;
+      const u = dot(from, p) / det, q = cross(from, ab), v = dot(ray, q) / det, t = dot(ac, q) / det;
+      return u >= 0 && v >= 0 && u + v <= 1 && t > 0.001 && t < 0.998;
+    };
+    const { spawn } = twoWayLayout;
+    for (const { id, centerOfMassHeightM, driverEyeLocalM: [side, up, forward] } of Object.values(profiles)) {
+      let [readM, chaseM] = [0, 0];
+      for (let x = spawn.x; x < bannerX; x += 0.5) {
+        // The learner has pulled out to the centre line by the parked row; heading +X, the right is +Z.
+        const z = x < -19 ? 1.5 : Math.max(0, 1.5 - (x + 19) * 0.375);
+        const eye = [x - forward, centerOfMassHeightM + up, z + side], awayM = bannerX - eye[0];
+        // The windscreen's top edge is about 19 degrees up in the taller car.
+        const upTop = (topY - eye[1]) / awayM;
+        // The mirror inside hides what is far to the right and high up.
+        const behindMirror = (bannerZ + widthM / 2 - eye[2]) / awayM > 0.41 && upTop > 0.17;
+        const seen = [-0.5, 0, 0.5].every((s) => [bottomY, topY].every((y) => {
+          const ray = sub([bannerX, y, bannerZ + s * widthM], eye);
+          return !triangles.some((triangle) => hides(triangle, eye, ray));
+        }));
+        if (awayM > 0 && upTop < 0.34 && !behindMirror && seen && awayM < readableM) readM += 0.5;
+        // The chase camera, 5 m behind and 2.5 m up, looks down at the car: its view ends just over the horizon.
+        const slope = (topY - centerOfMassHeightM - 2.5) / (bannerX - x + 5);
+        if (Math.atan(slope) < Math.PI / 6 - Math.atan(0.5)) chaseM += 0.5;
+      }
+      expect(readM, `${id} from the driver's seat`).toBeGreaterThanOrEqual(10);
+      expect(chaseM, `${id} from behind`).toBeGreaterThanOrEqual(8);
+    }
+    expect(bannerX).toBeLessThan(twoWayCrossings.zebraX - twoWayCrossings.zebraHalfWidthM);
   });
 
   it('shows in each shop what its sign says, and dresses only where clothes are sold', () => {
