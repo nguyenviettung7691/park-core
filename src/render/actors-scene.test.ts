@@ -16,7 +16,7 @@ function pose(id: string, patch: Partial<ActorPose> = {}): ActorPose {
   const car = id.startsWith('car');
   return { id, kind: car ? 'car' : 'pedestrian', visible: true,
     positionM: [0, car ? 0.7 : 0.85, 0], yawRad: 0, pitchRad: 0, braking: false, strideM: 0,
-    steerRad: 0, indicator: 'off', ...patch };
+    steerRad: 0, indicator: 'off', reversing: false, ...patch };
 }
 
 function build() {

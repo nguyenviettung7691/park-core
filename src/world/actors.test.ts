@@ -25,11 +25,12 @@ import {
   COMFORT_DECEL_MPS2,
   GIVE_WAY_MAX_S,
   PASS_STANDOFF_M,
+  type ActorPose,
   type ActorWorldState,
   type LearnerState,
 } from './actors';
 import { scenarios } from '../lessons/scenarios';
-import { ambientSchedules, car as npcCar, passDetour, waitDetour } from './actor-schedules';
+import { ambientSchedules, car as npcCar, passDetour, waitDetour, waitOrReverseDetour } from './actor-schedules';
 import { poseLearner } from './actor-schedules-test-utils';
 import { orientedRectangle, polygonsOverlap } from './footprint';
 import { toBoxWorld } from './oriented-box';
@@ -1874,3 +1875,296 @@ describe('actors on a sloping floor', () => {
     expect(world.cursors[0].distanceM).toBeGreaterThan(giveWayM[0] - 3);
   });
 });
+
+describe('cars that reverse out, and stretches for the learner alone', () => {
+  const FACING_CAR = Math.PI;
+  const at = (x: number, z: number, yawRad: number, speedMps = 0): LearnerState =>
+    ({ ...poseLearner(profiles.sedan, x, z, yawRad), signedSpeedMps: speedMps });
+  const away = at(500, 500, 0);
+
+  const CRUISE = 2.78;
+  const STRAIGHT: ActorDefinition['path'] = [[0, 40], [0, -40]];
+  const BEND: ActorDefinition['path'] = [[-30, 20], [-2, 20], [-0.6, 19.4], [0, 18], [0, -40]];
+  const one = (path: ActorDefinition['path'], options: Parameters<typeof npcCar>[4] = {}, id = 'car-a') =>
+    npcCar(id, path, CRUISE, waitOrReverseDetour, options);
+  const starting = (definition: ActorDefinition, startS = 0) =>
+    ({ actor: definition, startS, periodS: 1000 });
+  const worldOf = (...entries: ReturnType<typeof starting>[]) =>
+    createActorWorld({ kind: 'ambient', entries }, 'realistic');
+
+  /** Steps for maxS, failing when an actor touches the learner or another actor. */
+  function drive(start: ActorWorldState, input: (timeS: number, state: ActorWorldState) => LearnerState,
+    maxS: number, visit: (state: ActorWorldState) => void = () => undefined): ActorWorldState {
+    let state = start;
+    for (let i = 0; i < maxS / DT; i += 1) {
+      const learnerNow = input(actorTimeS(state), state);
+      const result = stepActors(state, learnerNow, DT);
+      state = result.state;
+      const timeS = actorTimeS(state).toFixed(2);
+      if (result.contactId !== null) expect.fail(`${result.contactId} touched the learner at ${timeS} s`);
+      const shapes = actorBoxes(state).map((box) =>
+        orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
+      if (shapes.some((a, j) => shapes.slice(j + 1).some((b) => polygonsOverlap(a, b)))) {
+        expect.fail(`actors overlap at ${timeS} s`);
+      }
+      visit(state);
+    }
+    return state;
+  }
+
+  it('reverses out from a learner facing it: same yaw throughout, half speed, back to the route start', () => {
+    const forwards: ActorPose[] = [];
+    const back: { pose: ActorPose; speedMps: number }[] = [];
+    let stoppedAtS = Infinity, reversedAtS = Infinity;
+    const end = drive(worldOf(starting(one(BEND))), () => at(0, 0, FACING_CAR), 70, (state) => {
+      const [pose] = actorPoses(state);
+      const [cursor] = state.cursors;
+      if (!pose.visible) return;
+      if (pose.reversing) {
+        reversedAtS = Math.min(reversedAtS, actorTimeS(state));
+        back.push({ pose, speedMps: cursor.speedMps });
+      } else {
+        if (cursor.speedMps < 0.05) stoppedAtS = Math.min(stoppedAtS, actorTimeS(state));
+        forwards.push(pose);
+      }
+    });
+    expect(reversedAtS - stoppedAtS).toBeCloseTo(BLOCKED_WAIT_S, 1);
+    expect(Math.max(...back.map(({ speedMps }) => speedMps))).toBeCloseTo(CRUISE / 2, 9);
+    expect(end.cursors[0].finished).toBe(true);
+    const last = back[back.length - 1].pose;
+    expect(Math.hypot(last.positionM[0] + 30, last.positionM[2] - 20)).toBeLessThan(0.02);
+    let fromM = Infinity;
+    const cornersM = end.paths[0].cumulativeM;
+    for (const { pose } of back) {
+      // The stride runs backwards, so the wheels turn backwards.
+      expect(pose.strideM).toBeLessThanOrEqual(fromM);
+      fromM = pose.strideM;
+      expect(pose.indicator).toBe('off');
+      const there = forwards.reduce((best, way) =>
+        (Math.abs(way.strideM - pose.strideM) < Math.abs(best.strideM - pose.strideM) ? way : best));
+      expect(Math.hypot(pose.positionM[0] - there.positionM[0], pose.positionM[2] - there.positionM[2]))
+        .toBeLessThan(0.05);
+      expect(Math.abs(pose.steerRad - there.steerRad)).toBeLessThan(0.05);
+      // Right at a corner of the route the nearest place on the way in may be round it.
+      if (cornersM.some((m) => Math.abs(m - pose.strideM) < 0.05)) continue;
+      expect(pose.yawRad).toBeCloseTo(there.yawRad, 9);
+    }
+  });
+
+  it('only waits, for 120 s, behind a learner facing its own way or across its lane', () => {
+    for (const yawRad of [0, Math.PI / 2, -Math.PI / 2, FACING_CAR - Math.PI * 0.3]) {
+      const end = drive(worldOf(starting(one(STRAIGHT))), () => at(0, 0, yawRad), 135, (state) => {
+        if (actorPoses(state)[0].reversing) expect.fail(`reversed from a learner at yaw ${yawRad}`);
+      });
+      expect(actorPoses(end)[0].visible).toBe(true);
+      expect(end.cursors[0].speedMps).toBe(0);
+    }
+  });
+
+  it('reverses after HELD_BY_LEARNER_MAX_S from a learner who keeps creeping at it', () => {
+    // Once the car has stopped a metre away the learner closes in, then rocks a quarter of a metre
+    // to and fro, a second each way: never below 0.2 m/s, never out of the car's way.
+    const creeping = (timeS: number) => {
+      if (timeS < 14) return at(0, 0, FACING_CAR);
+      if (timeS < 15) return at(0, 0.4 * (timeS - 14), FACING_CAR, 0.4);
+      const phase = (timeS - 15) % 2;
+      return phase < 1 ? at(0, 0.4 + 0.25 * phase, FACING_CAR, 0.25)
+        : at(0, 0.4 + 0.25 * (2 - phase), FACING_CAR, -0.25);
+    };
+    let stoppedAtS = Infinity, reversedAtS = Infinity;
+    drive(worldOf(starting(one(STRAIGHT))), creeping, 40, (state) => {
+      const timeS = actorTimeS(state);
+      if (state.cursors[0].speedMps < 0.05) stoppedAtS = Math.min(stoppedAtS, timeS);
+      if (actorPoses(state)[0].reversing) reversedAtS = Math.min(reversedAtS, timeS);
+    });
+    expect(reversedAtS - stoppedAtS).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 2 * DT);
+    expect(reversedAtS - stoppedAtS).toBeLessThanOrEqual(HELD_BY_LEARNER_MAX_S + 2 * DT);
+  });
+
+  it('stops while reversing for a walker or the learner behind it, then goes on', () => {
+    // A slow walker crosses the way back while the car is on it.
+    const walker = actor('ped-behind', [[-4, 20], [4, 20]], 0.3);
+    const facing = () => at(0, 0, FACING_CAR);
+    let stoodS = 0;
+    const count = (state: ActorWorldState) => {
+      const [cursor] = state.cursors;
+      if (actorPoses(state)[0].reversing && !cursor.finished && cursor.distanceM > 1
+        && cursor.speedMps === 0) stoodS += DT;
+    };
+    let end = drive(worldOf(starting(one(STRAIGHT)), starting(walker, 13)), facing, 80, count);
+    expect(stoodS).toBeGreaterThan(1);
+    expect(end.cursors.every(({ finished }) => finished)).toBe(true);
+
+    stoodS = 0;
+    let behindS = 0;
+    end = drive(worldOf(starting(one(STRAIGHT))), (_, state) => {
+      // Once the car has backed 2 m the learner is behind it, for 30 s.
+      const [cursor] = state.cursors;
+      if (behindS === 0 && !(actorPoses(state)[0].reversing && cursor.distanceM > 2)) return facing();
+      behindS += DT;
+      return behindS < 30 ? at(0, 25, 0) : at(0, 0, FACING_CAR);
+    }, 90, count);
+    expect(stoodS).toBeGreaterThan(15);
+    expect(end.cursors[0].finished).toBe(true);
+  });
+
+  it('reverses from a learner whose nose is inside the coach gap', () => {
+    const start = createActorWorld({ kind: 'ambient', entries: [starting(one(STRAIGHT))] }, 'coach');
+    // The car stops a metre short; the learner then closes up to 0.2 m of its nose.
+    const end = drive(start, (timeS) => at(0, timeS < 14 ? 0 : 0.8, FACING_CAR), 60);
+    expect(end.cursors[0].finished).toBe(true);
+  });
+
+  it('does not back into a car queueing behind it: both wait, and drive on once the learner has gone', () => {
+    const queue = worldOf(starting(one(STRAIGHT)), starting(one(STRAIGHT, {}, 'car-b'), 6));
+    let state = drive(queue, () => at(0, 0, FACING_CAR), 60, (now) => {
+      if (actorPoses(now).some(({ reversing }) => reversing)) expect.fail('reversed at the car behind');
+    });
+    expect(activeActorCount(state)).toBe(2);
+    state = drive(state, () => away, 40);
+    expect(state.cursors.every(({ finished }) => finished)).toBe(true);
+  });
+
+  it.each([12, 14, 16, 18, 20, 22, 24, 26])(
+    'keeps clear of cars crossing or joining its way back, whenever they come (%i s)', (startS) => {
+      // One crosses; one joins the route and comes up it, towards the reversing car's tail.
+      const crossing = one([[-20, 22], [20, 22]], {}, 'car-cross');
+      const joining = one([[25, 30], [2, 30], [0.6, 29.4], [0, 28], [0, -40]], {}, 'car-join');
+      for (const other of [crossing, joining]) {
+        const end = drive(worldOf(starting(one(STRAIGHT)), starting(other, startS)),
+          (timeS) => (timeS < 60 ? at(0, 0, FACING_CAR) : away), 110);
+        expect(end.cursors.map(({ finished }) => finished), other.id).toEqual([true, true]);
+      }
+    });
+
+  it('starts no car on the way back of a reversing one', () => {
+    let reversed = false;
+    drive(worldOf(starting(one(STRAIGHT)), starting(one(STRAIGHT, {}, 'car-b'), 18)),
+      () => at(0, 0, FACING_CAR), 45, (state) => {
+        const [first, second] = actorPoses(state);
+        reversed ||= first.reversing;
+        if (first.visible && second.visible) expect.fail('started in the way of the reversing car');
+      });
+    expect(reversed).toBe(true);
+  });
+
+  describe('a learnerOnly stretch', () => {
+    const LINE_M = 30;
+    const stretch = (learnerOnly?: true) => one([[0, 40], [0, -80]], {
+      furtherGiveWays: [{ stretchM: [LINE_M, 50], currentOnly: false,
+        ...(learnerOnly === undefined ? {} : { learnerOnly }) }],
+    });
+    /** Where the car is after 20 s: well past the line unless something holds it. */
+    const reachedM = (input: LearnerState, ...others: ActorDefinition[]) =>
+      run(worldOf(starting(stretch(true)), ...others.map((other) => starting(other))), input, 20 * 120)
+        .cursors[0].distanceM;
+
+    it('holds short of a learnerOnly stretch for a learner in it or driving into it, and not for another car', () => {
+      expect(reachedM(at(0, -5, 0))).toBeLessThan(LINE_M);
+      expect(reachedM(at(-12, 0, -Math.PI / 2, 3))).toBeLessThan(LINE_M);
+      expect(reachedM(at(-12, 0, -Math.PI / 2))).toBeGreaterThan(LINE_M);
+      // A car creeping along the stretch: it only stops behind it.
+      const slow = npcCar('car-slow', [[0, -5], [0, -9]], 0.05, waitDetour);
+      expect(reachedM(away, slow)).toBeGreaterThan(LINE_M);
+      const plain = run(worldOf(starting(stretch()), starting(slow)), away, 20 * 120);
+      expect(plain.cursors[0].distanceM).toBeLessThan(LINE_M);
+    });
+
+    it('passes a learnerOnly stretch when the learner stands beside it, clear of the swept boxes', () => {
+      const beside = at(2.5, -2, 0);
+      drive(worldOf(starting(stretch(true))), () => beside, 25, (state) => {
+        expect(state.cursors[0].speedMps).toBe(CRUISE);
+      });
+      // Held by a learner in it, the car sets off the moment the learner is out of its way.
+      const held = run(worldOf(starting(stretch(true))), at(0, -5, 0), 20 * 120);
+      expect(held.cursors[0].speedMps).toBe(0);
+      expect(stepActors(held, beside, DT).state.cursors[0].speedMps).toBeGreaterThan(0);
+    });
+  });
+
+  it('leaves turn-back, wait and pass actors without the new fields exactly as before', () => {
+    // One row every 4 s for 60 s of "x z yaw stride steer braking indicator", for a learner facing
+    // the actor until 30 s.
+    const path: ActorDefinition['path'] = [[0, 40], [0, -20], [10, -40], [10, -90]];
+    const actors: Readonly<Record<string, ActorDefinition>> = {
+      'turn-back': npcCar('car-a', path, 3, { kind: 'turn-back' }),
+      wait: npcCar('car-a', path, 3, waitDetour, {
+        giveWayM: [60, 85], giveWayToLearner: true,
+        furtherGiveWays: [{ stretchM: [90, 100], currentOnly: false }],
+      }),
+      pass: npcCar('car-a', path, 3, passDetour(2.9, [5, 58])),
+    };
+    const rows = (definition: ActorDefinition): string[] => {
+      let world = createActorWorld({
+        kind: 'ambient', entries: [{ actor: definition, startS: 0, periodS: 1000 }],
+      }, 'realistic');
+      const out: string[] = [];
+      for (let i = 1; i <= 60 * 120; i += 1) {
+        world = stepActors(world, i <= 30 * 120 ? at(0, 10, FACING_CAR) : away, DT).state;
+        if (i % 480 !== 0) continue;
+        const [pose] = actorPoses(world);
+        out.push(!pose.visible ? 'gone' : [
+          ...[pose.positionM[0], pose.positionM[2], pose.yawRad, pose.strideM, pose.steerRad]
+            .map((value) => value.toFixed(6)), pose.braking, pose.indicator].join(' '));
+      }
+      return out;
+    };
+    expect(Object.fromEntries(Object.entries(actors).map(([kind, one]) => [kind, rows(one)])))
+      .toEqual(BEFORE);
+  });
+});
+
+/** Recorded at 54b9c0c, before cars could reverse out. */
+const BEFORE = {
+  'turn-back': [
+    '0.000000 28.000000 0.000000 12.000000 0.000000 false off',
+    '0.000000 16.008750 0.000000 23.991250 0.000000 true off',
+    '0.000000 15.728889 3.141593 24.903889 0.000000 false off',
+    '0.000000 26.850000 3.141593 36.025000 0.000000 false off',
+    '0.000000 38.850000 3.141593 48.025000 0.000000 false off',
+    'gone',
+    'gone',
+    'gone',
+    'gone',
+    'gone',
+    'gone',
+    'gone',
+    'gone',
+    'gone',
+    'gone',
+  ],
+  wait: [
+    '0.000000 28.000000 0.000000 12.000000 0.000000 false off',
+    '0.000000 16.008750 0.000000 23.991250 0.000000 true off',
+    '0.000000 15.412500 0.000000 24.587500 0.000000 true off',
+    '0.000000 15.412500 0.000000 24.587500 0.000000 true off',
+    '0.000000 15.412500 0.000000 24.587500 0.000000 true off',
+    '0.000000 15.412500 0.000000 24.587500 0.000000 true off',
+    '0.000000 15.412500 0.000000 24.587500 0.000000 true off',
+    '0.000000 11.650000 0.000000 28.350000 0.000000 false off',
+    '0.000000 -0.350000 0.000000 40.350000 0.000000 false off',
+    '0.000000 -12.350000 0.000000 52.350000 0.000000 false right',
+    '1.945379 -23.890758 -0.463648 64.350000 0.000000 false off',
+    '7.311942 -34.623885 -0.463648 76.350000 0.000000 false left',
+    '10.000000 -45.989320 0.000000 88.350000 0.000000 false off',
+    '10.000000 -57.989320 0.000000 100.350000 0.000000 false off',
+    '10.000000 -69.989320 0.000000 112.350000 0.000000 false off',
+  ],
+  pass: [
+    '0.000000 28.000000 0.000000 12.000000 0.000000 false off',
+    '0.000000 22.412500 0.000000 17.587500 0.000000 true off',
+    '-2.201755 16.363229 0.349066 24.025000 0.000000 false left',
+    '-2.900000 4.486348 0.000000 36.025000 -0.386787 false right',
+    '0.000000 -7.002304 0.000000 48.025000 0.000000 false off',
+    '0.000000 -19.002304 0.000000 60.025000 -0.303962 false right',
+    '4.920380 -29.840759 -0.463648 72.025000 0.000000 false left',
+    '10.000000 -40.641624 0.000000 84.025000 0.401973 false off',
+    '10.000000 -52.641624 0.000000 96.025000 0.000000 false off',
+    '10.000000 -64.641624 0.000000 108.025000 0.000000 false off',
+    '10.000000 -76.641624 0.000000 120.025000 0.000000 false off',
+    '10.000000 -88.641624 0.000000 132.025000 0.000000 false off',
+    'gone',
+    'gone',
+    'gone',
+  ],
+};

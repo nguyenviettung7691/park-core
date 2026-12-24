@@ -94,6 +94,7 @@ const along = (side: 'left' | 'right', lateralM: number, roomM: Room): Pedestria
 const crossing = (roomM: Room): PedestrianYield => ({ kind: 'crossing', roomM });
 const offset = (lateralM: number): ActorDetour => ({ kind: 'offset', lateralM });
 export const waitDetour: ActorDetour = { kind: 'wait' };
+export const waitOrReverseDetour: ActorDetour = { kind: 'wait', headOn: 'reverse' };
 export const passDetour = (lateralM: number, betweenM: readonly [number, number]): ActorDetour =>
   ({ kind: 'pass', lateralM, betweenM });
 

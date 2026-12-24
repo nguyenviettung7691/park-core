@@ -189,7 +189,13 @@ export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-rig
 export type ActorDetour = { readonly kind: 'turn-back' }
   | { readonly kind: 'offset'; readonly lateralM: number }
   /** Wait for as long as it takes (in a lesson, up to its lifetime): never turn back or step aside. */
-  | { readonly kind: 'wait' }
+  /**
+   * With `headOn: 'reverse'` a car held nose to nose by the learner backs out along its route, tail
+   * first, to the route's start. It does not begin while another car stands on that way back, so
+   * cars queueing behind it all wait; other cars then keep off the way back until it has gone.
+   * Its route may be shared only with other 'wait' cars.
+   */
+  | { readonly kind: 'wait'; readonly headOn?: 'reverse' }
   /**
    * Move to the other lane and back round a stopped learner, only within this stretch of the route.
    * `betweenM` must cover a straight stretch: the pass is measured along the car's heading.
@@ -251,9 +257,12 @@ export interface ActorDefinition {
   /**
    * Cars only: further stretches, each as `giveWayM` and `giveWayCurrentOnly`. For a car that passes
    * a junction more than once, letting others out on one lap and giving way there on the next.
+   * With `learnerOnly` the stretch is kept clear for the learner alone, by the rule of
+   * `giveWayToLearner` but whether or not the car carries it; other cars are ignored there.
    */
   readonly furtherGiveWays?: readonly {
     readonly stretchM: readonly [fromM: number, toM: number]; readonly currentOnly: boolean;
+    readonly learnerOnly?: true;
   }[];
   /**
    * Cars that give way in full (`giveWayM`, `furtherGiveWays` that are not `currentOnly`): at those
