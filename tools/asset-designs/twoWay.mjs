@@ -43,7 +43,6 @@ const { straightX, cornerM, kerbZ, widthM: kerbM, houseZ, crossX, edgeZ } = twoW
 /** Where the pavement begins, behind the kerb. */
 const PAVEMENT_Z = kerbZ + kerbM;
 
-const AWNINGS = [palette.awningRed, palette.awningGreen, palette.awningBlue, palette.awningOrange];
 const dim = (color, by = 0.8) => color.map((c) => c * by);
 /** The side of a solid that looks on to the road. */
 const roadSide = ({ centerM: [, , z] }) => (z > 0 ? -1 : 1);
