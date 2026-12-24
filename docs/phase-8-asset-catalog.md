@@ -514,7 +514,7 @@ speed). The cockpit anchors are unchanged by issue #11.
 
 ```powershell
 node tools\generate-assets.mjs
-npx vitest run src\world\generate-assets.test.mjs src\world\assets.test.mjs
+npx vitest run src\world\generate-assets src\world\assets.test.mjs
 npx playwright test phase-8-assets.spec.ts
 ```
 

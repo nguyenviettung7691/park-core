@@ -127,7 +127,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     report.assets = checkAssets(resolve(candidate), [vehicle]);
     // An unapproved feature must stay an opt-in generator option, so the checked-in sync test
     // (public GLBs vs default generation) holds before and after promotion.
-    run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
+    run(vitestCli(), ['run', 'src/world/generate-assets',
       'src/world/assets.test.mjs', 'src/world/head-clearance.test.ts', 'src/vehicle/asset-contract.test.ts',
       'src/views/views.test.ts', 'src/render/parked-vehicle.test.ts']);
     run(playwrightCli(), ['test', 'asset-review.spec.ts', 'rain-review.spec.ts',
@@ -243,7 +243,7 @@ export function reviewEnvironment({ environment, candidate, out }) {
     assets: [], error: null };
   try {
     report.assets = checkAssets(resolve(candidate), [environment]);
-    run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
+    run(vitestCli(), ['run', 'src/world/generate-assets',
       'src/world/assets.test.mjs', 'src/world/props.test.ts', 'src/world/actor-schedules.test.ts',
       'src/world/maps/']);
     run(playwrightCli(), ['test', 'environment-review.spec.ts',

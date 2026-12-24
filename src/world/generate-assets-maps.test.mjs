@@ -1,0 +1,278 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { checkAssets, mapModules, reviewEnvironment } from '../../tools/asset-workflow.mjs';
+import { CANDIDATE_ENVIRONMENT_IDS, buildGlb, layoutAuthors } from '../../tools/generate-assets.mjs';
+import { profiles } from '../vehicle/profiles.ts';
+import { PROP_SPECS, templatesFor } from './props.ts';
+import { environmentDimensions } from './environments.ts';
+import { mapLayouts } from './maps/index.ts';
+import { alleyLayout } from './maps/alley.ts';
+import { basementLayout } from './maps/basement.ts';
+import { twoWayLayout } from './maps/twoWay.ts';
+import { oneWayLayout } from './maps/oneWay.ts';
+import { parkLayout } from './maps/park.ts';
+import { carparkLayout } from './maps/carpark.ts';
+import { toBoxLocal } from './oriented-box.ts';
+import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
+import {
+  projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, generate, readGlbBytes, assetPath,
+  triangleCount, CANOPY_BASE_M, childNames, meshPositions,
+} from './generate-assets-test-utils.mjs';
+
+describe('prop template designs', () => {
+  function authored(names) {
+    const nodes = [{ name: 'WallsAndCurbs', parent: null }];
+    const writer = {
+      root: 0,
+      addNode(name, parent) { nodes.push({ name, parent }); return nodes.length - 1; },
+      addMesh(name, parent, geometry, _color, translation = [0, 0, 0], rotation) {
+        nodes.push({ name, parent, geometry, translation, rotation });
+        return nodes.length - 1;
+      },
+    };
+    const group = authorPropTemplates(writer, writer.root, names);
+    expect(nodes[group]).toEqual({ name: 'PropTemplates', parent: writer.root });
+    return nodes.filter((node) => node.parent === group);
+  }
+
+  it('authors one ground-centred mesh per template under PropTemplates, sized to its prop spec', () => {
+    const specs = Object.values(PROP_SPECS).filter((spec) => spec.template);
+    const nodes = authored(specs.map((spec) => spec.template));
+    expect(nodes.map((node) => node.name)).toEqual(specs.map((spec) => spec.template));
+    for (const [index, spec] of specs.entries()) {
+      const { geometry, translation, rotation } = nodes[index];
+      expect(translation).toEqual([0, 0, 0]);
+      expect(rotation).toBeUndefined();
+      const triangles = geometry.indices.length / 3;
+      expect(triangles, spec.template).toBeLessThanOrEqual(spec.template === 'MotorbikeTemplate' ? 600 : 120);
+      expect(geometry.colors).toHaveLength(geometry.positions.length);
+      for (let axis = 0; axis < 3; axis++) {
+        const values = geometry.positions.filter((_, i) => i % 3 === axis);
+        const [low, high] = [Math.min(...values), Math.max(...values)];
+        const half = spec.halfExtentsM[axis];
+        const [expectLow, expectHigh] = axis === 1 ? [0, 2 * half] : [-half, half];
+        expect(Math.abs(low - expectLow), `${spec.template} axis ${axis} min`).toBeLessThanOrEqual(0.02);
+        expect(Math.abs(high - expectHigh), `${spec.template} axis ${axis} max`).toBeLessThanOrEqual(0.02);
+      }
+    }
+  });
+
+  it('authors only the requested templates and rejects unknown names', () => {
+    expect(authored(['RockTemplate']).map((node) => node.name)).toEqual(['RockTemplate']);
+    expect(authored([])).toEqual([]);
+    expect(() => authored(['SofaTemplate'])).toThrow('Unknown prop template: SofaTemplate');
+  });
+
+  it('points the motorbike front wheel and headlamp toward -Z', () => {
+    const [bike] = authored(['MotorbikeTemplate']);
+    const front = [], back = [];
+    for (let i = 0; i < bike.geometry.positions.length; i += 3) {
+      const [y, z] = [bike.geometry.positions[i + 1], bike.geometry.positions[i + 2]];
+      if (y > 0.6) (z < 0 ? front : back).push(y);
+    }
+    // Handlebars and lamp rise at the front; the seat behind them stays lower.
+    expect(Math.max(...front)).toBeGreaterThan(Math.max(...back));
+  });
+});
+
+describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
+  afterEach(removeTemporaryRoots);
+
+  /** The explicit canopy allowance for `tree-trunk` art (issue #52 park). */
+  const CANOPY_RADIUS_M = 2.6;
+  /**
+   * How far parts of the one-way street may reach out of their solid above CANOPY_BASE_M: awnings
+   * and balconies, sign plates, meter boxes. Only up among the cables may more hang from a pole.
+   */
+  const OVERHEAD_M = { building: 1.2, sign: 0.4, pole: 0.25 };
+  const CABLES = { fromY: 3.9, toY: 6.8, reachM: 11.2 };
+  /** Art classes drawn as one mesh, to save draw calls. */
+  const DRAWN_TOGETHER = {
+    roadside: ['furniture', ['bin', 'cafe', 'pole', 'sign', 'stall', 'wall']],
+    alley: ['furniture', ['bin', 'plants', 'pole', 'shrine', 'stall', 'wall']],
+    garage: ['structure', ['bollard', 'booth', 'building', 'cabinet', 'glass', 'rail', 'ramp', 'slab', 'wall']],
+  };
+  const drawnAs = (id, art) => {
+    const [name, arts] = DRAWN_TOGETHER[id] ?? [null, []];
+    return arts.includes(art) ? name : art;
+  };
+  /** The node each mesh of solids hangs under: the loader keeps the basement's ceiling out of the overhead inset. */
+  const parentOf = (id, art) => (id === 'garage' && { pillar: 'Pillars', ceiling: 'Ceiling' }[art]) || 'WallsAndCurbs';
+  const solidsName = (art) =>
+    `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
+  const promotedLayouts = { garage: basementLayout, roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
+    carpark: carparkLayout };
+  const layouts = promotedLayouts;
+
+  it('lists no candidate once the carpark is approved', () => {
+    expect(CANDIDATE_ENVIRONMENT_IDS).toEqual([]);
+  });
+
+  it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
+    const bytes = buildGlb(id);
+    expect(buildGlb(id)).toEqual(bytes);
+    const json = readGlbBytes(bytes);
+    expect(json.nodes[json.scenes[0].nodes[0]].name).toBe(`${id} asset`);
+    expect(json.nodes[json.scenes[0].nodes[0]].extras.dimensionsM).toEqual(environmentDimensions[id]);
+    const names = json.nodes.map((node) => node.name);
+    for (const name of ['Ground', 'ParkingMarkings', 'WallsAndCurbs', 'PropTemplates', 'PedestrianTemplate']) {
+      expect(names.filter((item) => item === name), name).toHaveLength(1);
+    }
+    expect(childNames(json, 'WallsAndCurbs')).toContain('PropTemplates');
+    expect(childNames(json, 'PropTemplates')).toEqual([...templatesFor(layouts[id].props)]);
+    expect(childNames(json, 'ParkingMarkings').length).toBeGreaterThan(0);
+    expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
+    expect(json.asset.extras.license).toBe('CC-BY-NC-4.0');
+    expect(triangleCount(json)).toBeLessThanOrEqual(30_000);
+    const largestVehicle = Math.max(buildGlb('sedan').length, buildGlb('cuv').length);
+    expect(bytes.length + largestVehicle).toBeLessThanOrEqual(5_000_000);
+  });
+
+  it.each(Object.keys(layouts))('draws the %s solids at exactly their boxes, one mesh per art class', (id) => {
+    const bytes = buildGlb(id);
+    const json = readGlbBytes(bytes);
+    const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art));
+    // One merged mesh per art class: few draw calls for the static art.
+    const parents = json.nodes.flatMap((node) => (node.children ?? [])
+      .map((index) => [json.nodes[index].name, node.name])).filter(([name]) => name.endsWith('Solids'));
+    expect(parents.sort()).toEqual([...byArt.keys()].map((art) => [solidsName(art), parentOf(id, art)]).sort());
+    for (const [art, solids] of byArt) {
+      const name = solidsName(art);
+      const points = meshPositions(json, bytes, name);
+      // The solid's own frame (yaw, and pitch for the carpark's ramps and ramp parapets).
+      const local = (solid, point) => toBoxLocal(solid, point);
+      const within = (solid, point, slack) => local(solid, point)
+        .every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + slack);
+      // Tree canopies may overhang their trunk, but only above head height of any car (2.2 m),
+      // within CANOPY_RADIUS_M of the trunk's axis and under the map's height.
+      const [, mapHeightM] = environmentDimensions[id];
+      const inCanopy = (solid, point) => art === 'tree-trunk' && point[1] >= CANOPY_BASE_M
+        && point[1] <= mapHeightM && Math.hypot(point[0] - solid.centerM[0], point[2] - solid.centerM[2])
+          <= CANOPY_RADIUS_M;
+      const overhead = (solid, point) => {
+        if (id !== 'roadside' || point[1] < CANOPY_BASE_M || point[1] > mapHeightM) return false;
+        const amongCables = solid.art === 'pole' && point[1] >= CABLES.fromY && point[1] <= CABLES.toY;
+        const reachM = amongCables ? CABLES.reachM : OVERHEAD_M[solid.art] ?? 0.05;
+        return [0, 2].every((axis) =>
+          Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
+      };
+      // What the basement and the alley draw off their solids has tests of its own below.
+      for (const point of id === 'garage' || id === 'alley' ? [] : points) {
+        expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
+          || overhead(solid, point)),
+          `${name} vertex ${point}`).toBe(true);
+      }
+      for (const solid of solids) {
+        // Every top corner of the box is drawn, so the art matches the collider's outline.
+        for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const corner = [sx * solid.halfExtentsM[0], solid.halfExtentsM[1], sz * solid.halfExtentsM[2]];
+          expect(points.some((point) => local(solid, point)
+            .every((value, axis) => Math.abs(value - corner[axis]) <= 1e-3)), `${solid.id} corner ${corner}`)
+            .toBe(true);
+        }
+      }
+    }
+  });
+
+  it('builds every map byte for byte as approved', () => {
+    const approved = {
+      garage: 'ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f',
+      roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
+      alley: '338b019435db77fb48de14836bceabc068f1cade6d34496ca30cdae4c4519f9c',
+      'two-way': '70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845',
+      park: 'd1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b',
+      carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
+    };
+    for (const [id, sha256] of Object.entries(approved)) {
+      expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);
+    }
+  });
+
+  it('hangs the carpark ceiling beams at least CUV height + 0.15 m over each covered deck', () => {
+    const bytes = buildGlb('carpark');
+    const points = meshPositions(readGlbBytes(bytes), bytes, 'Beams');
+    expect(points.length).toBeGreaterThan(0);
+    const floors = [0, 2.8];
+    for (const [, y] of points) {
+      const floor = Math.max(...floors.filter((f) => f <= y));
+      expect(y - floor, `beam vertex at ${y}`).toBeGreaterThanOrEqual(profiles.cuv.bodySizeM[1] + 0.15);
+    }
+  });
+
+  it.each(Object.keys(layouts))('writes the candidate %s only where --environment --out points, mirroring the repo layout', (id) => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', id, '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(assetPath(root, id))).toEqual(Buffer.from(buildGlb(id)));
+    for (const other of [...assetIds, ...Object.keys(layouts)].filter((name) => name !== id)) {
+      expect(existsSync(assetPath(root, other)), other).toBe(false);
+    }
+  });
+
+  it('keeps any candidate out of the default generation and asset check, and promoted maps in', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-default-'));
+    temporaryRoots.push(root);
+    generate(root);
+    expect(checkAssets(projectRoot).map((report) => report.id)).toEqual(assetIds);
+    for (const id of Object.keys(promotedLayouts)) {
+      expect(existsSync(assetPath(root, id)), id).toBe(true);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(true);
+    }
+    for (const id of CANDIDATE_ENVIRONMENT_IDS) {
+      expect(existsSync(assetPath(root, id)), id).toBe(false);
+      expect(() => checkAssets(projectRoot, [id])).toThrow(`Unknown asset: ${id}`);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(false);
+    }
+  });
+
+  it('checks a generated map from the repository and a root, and review refuses a stale folder or unknown environment', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-candidate-env-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', 'alley', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    const [report] = checkAssets(root, ['alley']);
+    expect(report.id).toBe('alley');
+    expect(report.triangles).toBeLessThanOrEqual(30000);
+    const workflow = join(projectRoot, 'tools', 'asset-workflow.mjs');
+    const inRepository = spawnSync(process.execPath, [workflow, 'check', '--environment', 'alley'],
+      { encoding: 'utf8' });
+    expect(inRepository.status, inRepository.stderr).toBe(0);
+    expect(JSON.parse(inRepository.stdout)[0].sha256).toBe(report.sha256);
+    const checked = spawnSync(process.execPath,
+      [workflow, 'check', '--environment', 'alley', '--candidate', root], { encoding: 'utf8' });
+    expect(checked.status, checked.stderr).toBe(0);
+    expect(JSON.parse(checked.stdout)[0].sha256).toBe(report.sha256);
+    // A map's review folder must be fresh; other maps may already share the review root.
+    const review = mkdtempSync(join(tmpdir(), 'park-core-env-review-'));
+    temporaryRoots.push(review);
+    mkdirSync(join(review, 'alley'));
+    writeFileSync(join(review, 'alley', 'report.json'), '{"automated":"passed"}');
+    expect(() => reviewEnvironment({ environment: 'alley', candidate: root, out: review }))
+      .toThrow('fresh directory');
+    expect(() => reviewEnvironment({ environment: 'mall', candidate: root, out: review }))
+      .toThrow('Unknown environment');
+  });
+
+  it('rejects an unknown --environment', () => {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-unknown-'));
+    temporaryRoots.push(root);
+    const result = spawnSync(process.execPath, [generator, '--environment', 'mall', '--out', root],
+      { encoding: 'utf8' });
+    expect(result.status).not.toBe(0);
+  });
+});
+
+describe('new-map registration', () => {
+  it('keeps the generator authors and review modules in step with the runtime map layouts', () => {
+    const ids = Object.keys(mapLayouts).sort();
+    expect(Object.keys(layoutAuthors).sort()).toEqual(ids);
+    expect(Object.keys(mapModules).sort()).toEqual(ids);
+  });
+});
