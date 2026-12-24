@@ -185,7 +185,7 @@ describe('alley ambient actors', () => {
     for (const { actor, periodS } of entries) {
       expect(periodS, actor.id).toBeGreaterThanOrEqual(30);
       expect(actor.detour, actor.id).toEqual(actor.kind === 'car'
-        ? { kind: 'wait', headOn: 'reverse' } : { kind: 'turn-back' });
+        ? { kind: 'wait', headOn: 'reverse' } : { kind: 'turn-back', heldAgain: 'turn-round' });
     }
     const car = entries.find(({ actor }) => actor.kind === 'car')!.actor;
     expect(car.cruiseMps).toBeCloseTo(2.78, 9);

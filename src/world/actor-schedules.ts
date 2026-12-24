@@ -88,6 +88,8 @@ export function car(
 }
 
 const turnBack: ActorDetour = { kind: 'turn-back' };
+/** Held again on the way back, turn round again: gone only at an end of the route, never in the open. */
+export const turnRoundDetour: ActorDetour = { kind: 'turn-back', heldAgain: 'turn-round' };
 /** Room (left, right of travel) a walker has off its line, clear of every solid. */
 type Room = readonly [left: number, right: number];
 /** Clear for at least this far: wider than any walk-round round a learner car. */
@@ -438,6 +440,12 @@ function walker(id: string, path: readonly GroundPoint[], yields: readonly Pedes
     floorY === undefined ? { yields } : { yields, floorY }), startS, periodS);
 }
 
+/** A `walker` who leaves only by its door or gap, at either end of its path (`turnRoundDetour`). */
+function doorWalker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
+  startS: number, periodS: number): AmbientActorEntry {
+  return ambient(pedestrian(id, path, turnRoundDetour, { yields }), startS, periodS);
+}
+
 // Ambient walkers keep to the walls, sidewalks and footpaths of each map and step aside (`along`)
 // towards the wall side, by just enough that the stepped-aside walker clears a full-width car
 // (half width 1.07 m) centred in the lane beside it and every solid; where they cross a lane they
@@ -514,13 +522,13 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     alley: Object.freeze([
       ambient(car('car-alley-ambient', ALLEY_ROUTE.path, GARAGE_CAR_MPS, waitOrReverseDetour,
         { giveWayM: ALLEY_ROUTE.giveWayM, giveWayToLearner: true }), 6, 60),
-      walker('ped-alley-ambient', [alleyDoorStep('n3'), [-3.5, NORTH_WALL_Z], [-10.8, NORTH_WALL_Z],
+      doorWalker('ped-alley-ambient', [alleyDoorStep('n3'), [-3.5, NORTH_WALL_Z], [-10.8, NORTH_WALL_Z],
         [-12.83, -0.2], [-12.83, 4.7], alleyDoorStep('w4')],
       [IN_LANE, crossing([0, 2.5]), crossing([0, 2]), along('right', 0.41, [2.1, 0.44]), IN_LANE], 20, 90),
-      walker('ped-alley-yard', [alleyDoorStep('w2'), [-14.5, 1], [-12.83, 3.4], [-12.83, 13.4],
+      doorWalker('ped-alley-yard', [alleyDoorStep('w2'), [-14.5, 1], [-12.83, 3.4], [-12.83, 13.4],
         alleyDoorStep('w6')],
       [crossing([1.5, 0.05]), crossing([0.4, 0.05]), along('right', 0.41, [1.38, 0.44]), IN_LANE], 3, 60),
-      walker('ped-alley-east', [alleyDoorStep('s2'), [-4.8, NORTH_WALL_Z], [-11, NORTH_WALL_Z],
+      doorWalker('ped-alley-east', [alleyDoorStep('s2'), [-4.8, NORTH_WALL_Z], [-11, NORTH_WALL_Z],
         [-11.17, -0.3], [-11.17, 4.7], alleyDoorStep('e1')],
       [crossing([0.45, 2]), crossing([0, 2.5]), IN_LANE, along('left', 0.41, [0.44, 2.1]), IN_LANE], 65, 90),
     ]),
@@ -549,14 +557,14 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
         model: 'cuv', giveWayM: WEST_ROW_M, giveWayCurrentOnly: true,
         furtherGiveWays: [{ stretchM: WEST_LEARNER_M, currentOnly: false, learnerOnly: true }],
       }), 17, 30),
-      walker('ped-two-way-midblock', [twoWayDoorStep('s4'), twoWayDoorStep('n4')], [crossing([2.18, OPEN_M])], 4,
+      doorWalker('ped-two-way-midblock', [twoWayDoorStep('s4'), twoWayDoorStep('n4')], [crossing([2.18, OPEN_M])], 4,
         40),
-      walker('ped-two-way-zebra', [twoWayDoorStep('n12'), [20, -5.74], [16, -5.74], twoWayDoorStep('school')],
+      doorWalker('ped-two-way-zebra', [twoWayDoorStep('n12'), [20, -5.74], [16, -5.74], twoWayDoorStep('school')],
         [crossing([3.38, 3.92]), along('right', 0.4, [OPEN_M, 0.44]), crossing([1.69, 1.69])], 12, 40),
-      walker('ped-two-way-walk-north', [twoWayDoorStep('n13'), [23.6, 5.74], [-2.9, 5.74], [-6.6, 5.74],
+      doorWalker('ped-two-way-walk-north', [twoWayDoorStep('n13'), [23.6, 5.74], [-2.9, 5.74], [-6.6, 5.74],
         twoWayDoorStep('n6')],
       [IN_LANE, along('left', 0.4, [0.44, 2.44]), along('left', 0.4, [0.44, 0.02]), IN_LANE], 22, 60),
-      walker('ped-two-way-walk-south', [twoWayDoorStep('s1'), [-26, -5.74], [-21.7, -5.74], [-19.5, -5.74],
+      doorWalker('ped-two-way-walk-south', [twoWayDoorStep('s1'), [-26, -5.74], [-21.7, -5.74], [-19.5, -5.74],
         [3.4, -5.74], twoWayDoorStep('s8')],
       [IN_LANE, along('left', 0.4, [0.44, OPEN_M]), along('left', 0.4, [0.44, 0.02]),
         along('left', 0.4, [0.44, OPEN_M]), IN_LANE], 50, 60),
@@ -570,9 +578,9 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       ambient(car('car-park-ambient', PARK_WEST_PATH, GARAGE_CAR_MPS, waitOrReverseDetour), 6, 50),
       ambient(car('car-park-east', PARK_EAST_PATH, GARAGE_CAR_MPS, waitOrReverseDetour, { model: 'cuv' }), 26, 50,
         PARK_START_AREA),
-      walker('ped-park-footpath', parkWalk(PARK_DOWN_X, 1), PARK_DOWN_YIELDS, 10, 50),
-      walker('ped-park-northbound', parkWalk(PARK_UP_X, -1), PARK_UP_YIELDS, 40, 50),
-      walker('ped-park-stroller', parkWalk(PARK_DOWN_X, 1), PARK_DOWN_YIELDS, 34, 100),
+      doorWalker('ped-park-footpath', parkWalk(PARK_DOWN_X, 1), PARK_DOWN_YIELDS, 10, 50),
+      doorWalker('ped-park-northbound', parkWalk(PARK_UP_X, -1), PARK_UP_YIELDS, 40, 50),
+      doorWalker('ped-park-stroller', parkWalk(PARK_DOWN_X, 1), PARK_DOWN_YIELDS, 34, 100),
     ]),
     // Multi-storey car park, one walker per deck (none uses a ramp): on L0 from the stair core's
     // door, past the motorbikes, down the west bays towards the parked car; on L1 south along

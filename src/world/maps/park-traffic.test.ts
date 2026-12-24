@@ -139,6 +139,19 @@ describe('park traffic', () => {
     }
   }, 60_000);
 
+  it('sends a walker held again on its way back out by a hedge gap, not away in the open', () => {
+    // Held by the learner at (4, 1), then on its way back by the one behind it, it used to vanish at (6.3, 14) at 47 s.
+    for (const profile of vehicles) {
+      for (const [x, z] of [[4, 1], [4, 1.25], [3.5, 1]] as const) {
+        for (const yawRad of [0, Math.PI / 2, -Math.PI / 2]) {
+          const name = `${profile.id} at (${x}, ${z}), yaw ${yawRad.toFixed(2)}`;
+          const { leftInOpen } = runTraffic('park', () => learnerAtPose(profile, x, z, yawRad), 200, name);
+          expect(leftInOpen, name).toEqual([]);
+        }
+      }
+    }
+  }, 60_000);
+
   it('sets every actor out just when it is due while the learner is away, and none turns back', () => {
     const { startedAtS, wentBackAtS } = runTraffic('park', () => away(vehicles[0]!), 600, 'away');
     for (const { actor: { id }, startS, periodS } of entries) {

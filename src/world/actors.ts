@@ -54,6 +54,11 @@ export const LOOKAHEAD_MARGIN_M = { pedestrian: 0.5, car: 1.0 } as const;
 export const COACH_GAP_M = 0.3;
 export const BLOCKED_WAIT_S = 3;
 /**
+ * A walker that turns round when held (`heldAgain`) waits this long for another actor on its way back:
+ * one face to face with it on its way out turns back first, and then both can go on.
+ */
+export const BLOCKED_ON_WAY_BACK_WAIT_S = 2 * BLOCKED_WAIT_S;
+/**
  * A 'pass' car inside its stretch stops this much further back from the learner than other cars:
  * its 8 m lane change cannot clear a car 1 m ahead.
  */
@@ -164,7 +169,7 @@ interface ActorCursor {
   readonly stayOutS: number | null;
   /** Path taken after being blocked; null while on the scheduled path. */
   readonly detour: PathGeometry | null;
-  /** Distance walked on earlier paths, so strides stay continuous. */
+  /** Distance walked so far less distanceM, so strides stay continuous from path to path. */
   readonly strideBaseM: number;
   /** True while braking for the learner (not for another actor); lets earlier actors yield to it. */
   readonly learnerHeld: boolean;
@@ -182,6 +187,14 @@ interface PathGeometry {
   readonly reversed?: true;
   /** Step-aside paths only. */
   readonly aside?: StepAside;
+  /** Step-aside paths and the way back of a walker that turns round: where it left its path before this one. */
+  readonly leftFrom?: PathPlace;
+}
+
+/** A place on a path. */
+interface PathPlace {
+  readonly path: PathGeometry;
+  readonly distanceM: number;
 }
 
 interface StepAside {
@@ -1185,6 +1198,45 @@ function routeTurnBackPath(scheduled: PathGeometry, path: PathGeometry, cursor: 
   return buildPath(points);
 }
 
+/** The actor leaves only at an end of its route (see `heldAgain` of ActorDetour). */
+function turnsRound(definition: ActorDefinition): boolean {
+  return definition.detour.kind === 'turn-back' && definition.detour.heldAgain === 'turn-round';
+}
+
+/** A walker that turns round is on its way back to its route's start. */
+function onWayBack(definition: ActorDefinition, cursor: ActorCursor): boolean {
+  return turnsRound(definition) && cursor.detour !== null && !cursor.stepAside;
+}
+
+/**
+ * A held walker that turns round. On its way out it sets off back to its route's start: along the route
+ * when on it, else the way it came, step-asides and all. On its way back it takes up the way it was on
+ * where it stands. `cursor` is the walker's before this step, distanceM where it is on `path` now.
+ */
+function turnedRound(definition: ActorDefinition, scheduled: PathGeometry, path: PathGeometry,
+  cursor: ActorCursor, distanceM: number): Pick<ActorCursor, 'detour' | 'distanceM' | 'stepAside'> {
+  if (onWayBack(definition, cursor)) {
+    let on = path.leftFrom!;
+    let backM = distanceM;
+    while (backM > on.distanceM && on.path.leftFrom !== undefined) {
+      backM -= on.distanceM;
+      on = on.path.leftFrom;
+    }
+    const onRoute = on.path === scheduled;
+    return {
+      detour: onRoute ? null : on.path, distanceM: Math.max(0, on.distanceM - backM), stepAside: !onRoute,
+    };
+  }
+  const routeOffsetM = routeOffsetOf(cursor, path);
+  const leftFrom: PathPlace = routeOffsetM === null ? { path, distanceM }
+    : { path: scheduled, distanceM: distanceM + routeOffsetM };
+  const points: GroundPoint[] = [...turnBackPath(leftFrom.path, leftFrom.distanceM).points];
+  for (let on = leftFrom.path.leftFrom; on !== undefined; on = on.path.leftFrom) {
+    points.push(...turnBackPath(on.path, on.distanceM).points.slice(1));
+  }
+  return { detour: { ...buildPath(points), leftFrom }, distanceM: 0, stepAside: false };
+}
+
 /** The remaining path shifted to the left of travel, after a short transition. */
 function offsetPath(path: PathGeometry, distanceM: number, lateralM: number): PathGeometry {
   const shifted = (at: number): GroundPoint => {
@@ -1212,6 +1264,8 @@ interface StepAsideOptions {
   readonly routeOffsetM: number | null;
   /** Length of the step out; offsetPath's transition rule when absent. */
   readonly outM?: number;
+  /** Still offset where the path ends, go across to that end. */
+  readonly toEnd?: boolean;
 }
 
 /** offsetPath's transition: a 2 m minimum, never yawing more than DETOUR_MAX_YAW_RAD. */
@@ -1242,7 +1296,7 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
   }
   if (holdEndM > outM + 1e-9) points.push(shifted(holdEndM));
   const holdEnd = points.length - 1;
-  if (backM > holdEndM + 1e-9) {
+  if (backM > holdEndM + 1e-9 || options.toEnd === true) {
     const back = pointAlong(path, backM);
     points.push([back.x, back.z]);
   }
@@ -1254,6 +1308,7 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
   const backOnPathM = built.cumulativeM[back];
   return {
     ...built,
+    leftFrom: { path, distanceM },
     aside: {
       kind: options.kind,
       fromM: built.cumulativeM[1],
@@ -1302,7 +1357,7 @@ function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distance
     const room = roomAhead(outM + holdM + detourTransitionM(lateralM));
     if (Math.abs(lateralM) > (sign > 0 ? room[0] : room[1]) + 1e-9) continue;
     return stepAsidePath(path, distanceM, lateralM, holdM,
-      { kind: 'round', sideLateralM, routeOffsetM, outM });
+      { kind: 'round', sideLateralM, routeOffsetM, outM, toEnd: turnsRound(definition) });
   }
   return null;
 }
@@ -1655,7 +1710,8 @@ function advanceActor(
     const lateralM = stepAsideLateral(yields, state.paths[index], cursor, path);
     if (lateralM !== null) {
       const detour = stepAsidePath(path, cursor.distanceM, lateralM, STEP_ASIDE_HOLD_M,
-        { kind: 'yield', sideLateralM: lateralM, routeOffsetM: routeOffsetOf(cursor, path) });
+        { kind: 'yield', sideLateralM: lateralM, routeOffsetM: routeOffsetOf(cursor, path),
+          toEnd: turnsRound(definition) });
       cursor = {
         ...cursor, distanceM: 0, blockedS: 0, yieldS: 0, detour, stepAside: true, walkOnAtEdge: false,
         strideBaseM: cursor.strideBaseM + cursor.distanceM,
@@ -1690,7 +1746,8 @@ function advanceActor(
   //   committed (held by the learner, or leaving on a detour), and only while this actor's own box
   //   is not already on the other's path ahead (then stopping would leave it there; keep clearing);
   // - a detouring actor yields only to other actors' current boxes (never to projections), and
-  //   a detourer held BLOCKED_WAIT_S simply finishes, so there is no deadlock;
+  //   a detourer held BLOCKED_WAIT_S simply finishes, or, held BLOCKED_ON_WAY_BACK_WAIT_S, turns
+  //   round (turnsRound), so there is no deadlock;
   // - except that a passing car also yields to the projection of an actor clearing its path, which
   //   will not stop for it;
   // - a car keeps off the whole way back of a reversing car (a detourer), not only its projection:
@@ -1864,12 +1921,24 @@ function advanceActor(
   }
   // A give-way hold is not cut short at BLOCKED_WAIT_S: it waits for a whole car to cross a pinch.
   // Yield-or-go walkers wait out the learner for HELD_BY_LEARNER_MAX_S, not BLOCKED_WAIT_S.
-  const waited = blockedS >= BLOCKED_WAIT_S - TIME_EPSILON_S
+  const waitS = onWayBack(definition, cursor) ? BLOCKED_ON_WAY_BACK_WAIT_S : BLOCKED_WAIT_S;
+  const waited = blockedS >= waitS - TIME_EPSILON_S
     && (actorAhead || (decision === null && learnerSpeed < MOVING_SPEED_MPS));
   const heldS = yielding ? blockedS + yieldS : blockedS;
   const timedOut = heldS >= HELD_BY_LEARNER_MAX_S - TIME_EPSILON_S
     || (giveWay && giveWayS >= GIVE_WAY_MAX_S - TIME_EPSILON_S);
   if (!finished && (waited || timedOut)) {
+    const turnRound = (): ActorAdvance => {
+      const turned = turnedRound(definition, state.paths[index], path, cursor, distanceM);
+      return {
+        cursor: {
+          ...moved, ...turned, speedMps: 0, blockedS: 0, yieldS: 0, giveWayS: 0, walkOnAtEdge: false,
+          strideBaseM: cursor.strideBaseM + distanceM - turned.distanceM,
+        },
+        nearMiss,
+        contact,
+      };
+    };
     if (yields !== undefined && !waited) {
       if (decision !== 'yield') {
         // Blocked by a stopped learner too long: walk round it, to the authored side (crossings
@@ -1880,6 +1949,7 @@ function advanceActor(
           ?? CROSSING_STEP_ASIDE_M;
         const round = walkRoundPath(definition, path, distanceM, sideLateralM,
           roomAheadOf(yields, state.paths[index], cursor, path), routeOffsetOf(cursor, path));
+        if (round === null && turnsRound(definition)) return turnRound();
         // Blocked again after turning back: leave, as any other twice-blocked actor does.
         if (round === null && cursor.detour !== null && !cursor.stepAside) {
           return { cursor: { ...moved, finished: true }, nearMiss, contact };
@@ -1906,6 +1976,7 @@ function advanceActor(
         contact,
       };
     }
+    if (turnsRound(definition)) return turnRound();
     if (cursor.detour !== null) {
       return { cursor: { ...moved, finished: true }, nearMiss, contact };
     }

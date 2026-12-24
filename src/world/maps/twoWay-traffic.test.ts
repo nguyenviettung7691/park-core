@@ -141,6 +141,17 @@ describe('two-way street traffic', () => {
       }
     }, 60_000);
 
+  it('sends a walker held again on its way back off the road by a door, not away in the open', () => {
+    // Held by the learner at (-15, 3.5), then on its way back, it used to vanish in every period of 40 s.
+    for (const profile of vehicles) {
+      for (const yawRad of [0, EAST, -EAST]) {
+        const name = `${profile.id}, yaw ${yawRad.toFixed(2)}`;
+        const { leftInOpen } = runTraffic('two-way', () => learnerAtPose(profile, -15, 3.5, yawRad), 200, name);
+        expect(leftInOpen, name).toEqual([]);
+      }
+    }
+  }, 60_000);
+
   it.each(vehicles)('never overlaps two actors, nor jams, over 600 s, and the car heading -X passes a $id at the start',
     (profile) => {
       const { finishedAtS, longestStop, startedAtS } = runStand('two-way', profile,

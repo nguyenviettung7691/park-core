@@ -186,7 +186,13 @@ export type GroundPoint = readonly [x: number, z: number];
 export type ActorTrigger = 'moving-off' | 'reverse-selected' | 'indicator-left'
   | 'indicator-right' | 'first-stop';
 export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-right';
-export type ActorDetour = { readonly kind: 'turn-back' }
+export type ActorDetour =
+  /**
+   * Held again on its way back, the actor leaves where it stands. With `heldAgain: 'turn-round'` (walkers
+   * only) it leaves only at an end of its route: each time it is held it turns round, back the way it came
+   * or on along its route, and a step aside near its route's end still leads to that end.
+   */
+  | { readonly kind: 'turn-back'; readonly heldAgain?: 'turn-round' }
   | { readonly kind: 'offset'; readonly lateralM: number }
   /** Wait for as long as it takes (in a lesson, up to its lifetime): never turn back or step aside. */
   /**

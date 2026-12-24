@@ -99,6 +99,30 @@ export function expectDoorToDoor(layout: MapLayout, doors: Doors): void {
   }
 }
 
+/** Where on its scheduled route the actor of an entry, finished in this state, has left: null when at neither end. */
+function leftAt({ cursors, paths }: ActorWorldState, index: number): 'end' | 'start' | null {
+  const cursor = cursors[index]!, route = paths[index]!, path = cursor.detour ?? route;
+  const last = path.points.at(-1)!;
+  const at = (end: GroundPoint) => cursor.distanceM === path.lengthM && Math.hypot(last[0] - end[0], last[1] - end[1]) < 1e-9;
+  return at(route.points.at(-1)!) ? 'end' : at(route.points[0]!) ? 'start' : null;
+}
+
+/** No walker is out longer than this, however often it turns round, unless a learner stands right up against it. */
+const LONGEST_WALK_S = 120;
+
+/** A walker that has been out for LONGEST_WALK_S, or null. */
+function outTooLong({ cursors, schedule, timeS }: ActorWorldState): string | null {
+  const index = cursors.findIndex(({ activeSinceS, finished }, k) => schedule.entries[k]!.actor.kind === 'pedestrian'
+    && !finished && activeSinceS !== null && timeS - activeSinceS > LONGEST_WALK_S);
+  return index < 0 ? null : `${schedule.entries[index]!.actor.id} is out for ${LONGEST_WALK_S} s at ${timeS.toFixed(2)} s`;
+}
+
+/** An actor that has just left where a learner may see it go: who, where and when. */
+function vanishing(state: ActorWorldState, index: number): string {
+  const { id, positionM: [x, , z] } = actorPoses(state)[index]!;
+  return `${id} vanishes at (${x.toFixed(2)}, ${z.toFixed(2)}) at ${state.timeS.toFixed(2)} s`;
+}
+
 export interface TrafficRun {
   /** When each actor set out. */
   readonly startedAtS: ReadonlyMap<string, readonly number[]>;
@@ -106,6 +130,8 @@ export interface TrafficRun {
   readonly finishedAtS: ReadonlyMap<string, readonly number[]>;
   /** When each actor was gone after going back to its start. */
   readonly wentBackAtS: ReadonlyMap<string, readonly number[]>;
+  /** The walkers that left anywhere but at an end of their route. Only the basement's may: elsewhere the run fails. */
+  readonly leftInOpen: readonly string[];
   /** The longest each actor stood still in one go, and when that ended. */
   readonly longestStop: ReadonlyMap<string, { readonly forS: number; readonly untilS: number }>;
   /** The most actors out at once. */
@@ -114,9 +140,10 @@ export interface TrafficRun {
 
 /**
  * Runs a map's free-drive traffic, failing on any overlap of two actors, contact with the learner, or
- * car that vanishes anywhere but at an end of its route. The learner sees the actors as they stood
- * a step ago. `visit` sees every step, and ends the run by returning true. With `from` the run goes on
- * from that state, for `seconds` more.
+ * actor that vanishes anywhere but at an end of its route, and on a walker out for too long. In the
+ * basement walkers may do either (see `leftInOpen`). The learner sees the actors as they stood a step
+ * ago. `visit` sees every step, and ends the run by returning true. With `from` the run goes on from
+ * that state, for `seconds` more.
  */
 export function runTraffic(environmentId: EnvironmentId,
   learnerAt: (atS: number, seen: readonly ActorBox[]) => LearnerState, seconds: number, label: string,
@@ -130,6 +157,7 @@ export function runTraffic(environmentId: EnvironmentId,
   const startedAtS = new Map<string, number[]>(ids.map((id) => [id, []]));
   const finishedAtS = new Map<string, number[]>(ids.map((id) => [id, []]));
   const wentBackAtS = new Map<string, number[]>(ids.map((id) => [id, []]));
+  const leftInOpen: string[] = [];
   const longestStop = new Map(ids.map((id) => [id, { forS: 0, untilS: 0 }]));
   const stoppedS = ids.map(() => 0);
   let peak = 0;
@@ -157,17 +185,17 @@ export function runTraffic(environmentId: EnvironmentId,
       stoppedS[k] = cursor.speedMps < 0.05 ? stoppedS[k]! + DT : 0;
       if (stoppedS[k]! > longestStop.get(id)!.forS) longestStop.set(id, { forS: stoppedS[k]!, untilS: atS });
       if (!cursor.finished) return;
-      const route = state.paths[k]!, path = cursor.detour ?? route;
-      const last = path.points.at(-1)!;
-      const at = (end: readonly [number, number]) => cursor.distanceM === path.lengthM
-        && Math.hypot(last[0] - end[0], last[1] - end[1]) < 1e-9;
-      if (at(route.points.at(-1)!)) finishedAtS.get(id)!.push(atS);
-      else if (at(route.points[0]!)) wentBackAtS.get(id)!.push(atS);
-      else if (schedule.entries[k]!.actor.kind === 'car') expect.fail(`${label}: ${id} vanishes at ${atS.toFixed(2)} s`);
+      const left = leftAt(state, k);
+      if (left !== null) (left === 'end' ? finishedAtS : wentBackAtS).get(id)!.push(atS);
+      else if (schedule.entries[k]!.actor.kind === 'car') expect.fail(`${label}: ${vanishing(state, k)}`);
+      else leftInOpen.push(vanishing(state, k));
     });
+    const tooLong = environmentId === 'garage' ? null : outTooLong(state);
+    if (tooLong !== null) expect.fail(`${label}: ${tooLong}`);
     if (visit?.(atS, actorPoses(state), learner, state) === true) break;
   }
-  return { startedAtS, finishedAtS, wentBackAtS, longestStop, peak };
+  if (environmentId !== 'garage') expect(leftInOpen, label).toEqual([]);
+  return { startedAtS, finishedAtS, wentBackAtS, leftInOpen, longestStop, peak };
 }
 
 /** A place where a learner stands: what it is called, x, z and yaw. */
@@ -206,7 +234,8 @@ function placesByPaths(environmentId: EnvironmentId, places: ReturnType<typeof r
 /**
  * One run of a map's traffic with a learner wandering over `places` on a 0.5 m grid, whatever is in its way:
  * every 3 s it either holds still or picks a new velocity, and it stops where the places end. Returns the
- * first overlap of two actors, looked for at every 5th step, or null.
+ * first actor that vanishes anywhere but at an end of its route, walker out for too long, or overlap of two
+ * actors, looked for at every 5th step; or null.
  */
 function wander(environmentId: EnvironmentId, places: ReturnType<typeof reachablePlaces>,
   starts: ReturnType<typeof reachablePlaces>, profile: VehicleProfile, runSeed: number, seconds: number): string | null {
@@ -236,8 +265,13 @@ function wander(environmentId: EnvironmentId, places: ReturnType<typeof reachabl
       vx = 0;
       vz = 0;
     }
+    const before = state.cursors;
     state = stepActors(state, { ...poseLearner(profile, x, z, yawRad), signedSpeedMps: Math.hypot(vx, vz), gear: 'D',
       parkingBrake: false }, DT).state;
+    const vanished = state.cursors.findIndex(({ finished }, k) => finished && !before[k]!.finished && leftAt(state, k) === null);
+    if (vanished >= 0) return `${environmentId} run ${runSeed}: ${vanishing(state, vanished)}`;
+    const tooLong = outTooLong(state);
+    if (tooLong !== null) return `${environmentId} run ${runSeed}: ${tooLong}`;
     if (i % 5 !== 0) continue;
     const pair = overlappingPair(actorBoxes(state));
     if (pair !== null) return `${environmentId} run ${runSeed}: ${pair.join(' and ')} overlap at ${((i + 1) * DT).toFixed(2)} s`;
@@ -245,12 +279,12 @@ function wander(environmentId: EnvironmentId, places: ReturnType<typeof reachabl
   return null;
 }
 
-/** Fails where a learner wandering the map, 50 runs of 150 s, makes one actor go through another. */
+/** Fails where a learner wandering the map, 50 runs of 150 s, makes one actor go through another, vanish in the open or stay out. */
 export function expectNoOverlapWandering(environmentId: EnvironmentId): void {
   const places = reachablePlaces(mapLayouts[environmentId]!, 0.5);
   const starts = placesByPaths(environmentId, places);
   const vehicles = Object.values(profiles);
-  const overlaps = Array.from({ length: 50 }, (_, run) =>
+  const faults = Array.from({ length: 50 }, (_, run) =>
     wander(environmentId, places, starts, vehicles[run % vehicles.length]!, run, 150)).filter((found) => found !== null);
-  expect(overlaps).toEqual([]);
+  expect(faults).toEqual([]);
 }
