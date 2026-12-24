@@ -3,7 +3,7 @@ import { facesGeometry } from '../asset-geometry.mjs';
 import { environmentDimensions } from '../../src/world/environments.ts';
 import { templatesFor } from '../../src/world/props.ts';
 import {
-  parkBend, parkFootpath, parkPond, parkRoad, parkSize, parkThicketPath,
+  parkBend, parkFootpath, parkPond, parkRoad, parkSize, parkTemplePath, parkThicketPath,
 } from '../../src/world/maps/park.ts';
 import { mergeChecked, solidsMeshName } from './layout-art.mjs';
 import { palette } from './palette.mjs';
@@ -180,15 +180,17 @@ function parkSurface(layout) {
     dim(palette.edgeStone, 1.1)));
   // Paths to the pavilion, the pond and the temple, the banyan and the exercise corner.
   const grey = palette.gravel, edge = pathX + halfPathM - 0.1;
-  faces.push(...pavedPath([[edge, 10], [12, 9.6], [16.5, 10.6], [21.3, 10.4]], 1.2, palette.pavingRed),
+  faces.push(...pavedPath([[edge, 8], [12, 8.4], [16.5, 10.2], [21.3, 10.4]], 1.2, palette.pavingRed),
     ...pavedPath([[pathX - halfPathM + 0.1, 16.8], [-1, 17.4], [-8, 16.6], [-13.4, 16.2], [-16, 14.6], [-19.7, 14.5]], 1.1,
       grey),
-    ...pavedPath([[-13.2, 16.7], [-13.2, 22]], 1.3, grey),
+    // The temple's path stops at the gate in the hedge, and goes on past it.
+    ...[[16.7, 19], [19.5, 22]].flatMap(([from, to]) =>
+      pavedPath([[parkTemplePath.x, from], [parkTemplePath.x, to]], 2 * parkTemplePath.halfWidthM, grey)),
     ...pavedPath([[pathX - halfPathM + 0.1, -15.8], [-1, -16.8], [-9, -14.6], [-14.5, -9.6], [-16.2, -8.9]], 1.1, grey),
     ...pavedPath([[edge, -16.2], [11, -15.6], [14.4, -14.4]], 1.1, palette.pavingRed));
   // The exercise corner's rubber floor and the ground in front of the cart and under the banyan.
-  faces.push(ground([12.9, 22.6], [-14.7, -10.2], Y.joint, palette.edgeStone),
-    ground([13, 22.5], [-14.6, -10.3], Y.patch + 0.0002, palette.epoxyGreen),
+  faces.push(ground([13.1, 22.6], [-14.7, -10.2], Y.joint, palette.edgeStone),
+    ground([13.2, 22.5], [-14.6, -10.3], Y.patch + 0.0002, palette.epoxyGreen),
       ground([15.5, 17.7], [-13.3, -11.1], Y.line, palette.epoxyRed));
   faces.push(blot([-19.2, -8.2], [3.4, 1.9], Y.dirt, palette.shoulder, random, 12),
     blot([-20.8, -10.8], [1.7, 1.5], Y.side + 0.0008, palette.earthPath, random, 10));
@@ -251,21 +253,22 @@ const FURNITURE = { bench, bin: binPair, cafe: juiceTables, cart: juiceCart, exe
 
 /**
  * Everything drawn on the park's solids and over them, by mesh, with what the tests check: the `words`
- * on the boards, what is `hung`, and how many `stems` of bamboo there are. The park has no windows.
+ * on the boards, the `plan` on the map board, what is `hung`, how many `stems` of bamboo there are and at what
+ * heights the `hems` of its leaves start. The park has no windows.
  */
 export function parkArt(layout) {
-  const dims = environmentDimensions[layout.id], out = { lit: [], words: [], hung: [], stems: 0 };
+  const dims = environmentDimensions[layout.id], out = { lit: [], words: [], hung: [], plan: [], hems: [], stems: 0 };
   const greenery = [], furniture = [];
   for (const solid of layout.solids) {
     if (solid.art === 'bamboo') greenery.push(...bamboo(solid, layout.solids.filter(({ art }) => art === 'bamboo'), dims, out));
-    else if (GREENERY[solid.art]) greenery.push(...GREENERY[solid.art](solid));
+    else if (GREENERY[solid.art]) greenery.push(...GREENERY[solid.art](solid, out));
     else if (FURNITURE[solid.art]) furniture.push(...FURNITURE[solid.art](solid, out));
     else throw new RangeError(`park: no drawing for art class ${solid.art}`);
   }
   // What lies on the ground face down is never seen.
   const seen = (faces) => faces.filter(({ points }) => points.some(([, y]) => y > 0.001));
-  return { greenery: seen(greenery), furniture: seen(furniture), lit: out.lit, words: out.words, openings: [], hung: out.hung,
-    stems: out.stems };
+  return { greenery: seen(greenery), furniture: seen(furniture), lit: out.lit, words: out.words, openings: [],
+    hung: out.hung, plan: out.plan, hems: out.hems, stems: out.stems };
 }
 
 /**

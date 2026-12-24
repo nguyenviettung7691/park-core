@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
-import { parkPavilion } from '../../src/world/maps/park.ts';
+import {
+  parkFootpath, parkLayout, parkPavilion, parkPond, parkRoad, parkSize,
+} from '../../src/world/maps/park.ts';
 import { bin, planeFrame, wallFrame, write } from './house-fronts.mjs';
 import { DECOR_MAX_M, toWorld } from './layout-art.mjs';
 import { palette } from './palette.mjs';
@@ -360,7 +362,7 @@ const BOARDS = {
   pond: { lines: [['HỒ SEN', 0.17], ['NƯỚC SÂU', 0.12], ['CẤM TẮM', 0.12]], paint: palette.signBlue, ink: palette.trafficWhite,
     face: [2, -1] },
   exercise: { lines: [['KHU TẬP', 0.17], ['THỂ DỤC', 0.17]], paint: palette.signGreen, ink: palette.flagYellow, face: [2, 1] },
-  grass: { lines: [['KHÔNG DẪM', 0.12], ['LÊN CỎ', 0.12]], paint: palette.signGreen, ink: palette.trafficWhite, face: [2, -1] },
+  grass: { lines: [['KHÔNG DẪM', 0.12], ['LÊN CỎ', 0.12]], paint: palette.signGreen, ink: palette.trafficWhite, face: [2, 1] },
   flowers: { lines: [['KHÔNG HÁI HOA', 0.12], ['BẺ CÀNH', 0.12]], paint: palette.signYellow, ink: palette.lacquerRed,
     face: [0, 1] },
   map: { lines: [['SƠ ĐỒ CÔNG VIÊN', 0.11]], paint: palette.lacquerRed, ink: palette.flagYellow, face: [0, -1] },
@@ -387,6 +389,41 @@ function nameWall(solid, out) {
   return faces;
 }
 
+/**
+ * The plan on the map board, between two heights: the park from above with +Z up. +X is then on the left:
+ * the other way round it would be a mirror image. What a visitor looks for is recorded in `out.plan`.
+ */
+function parkPlan(front, [y0, y1], out) {
+  const { halfX, halfZ } = parkSize, scale = (y1 - y0) / (2 * halfZ), middleY = (y0 + y1) / 2, faces = [];
+  const at = ([x, z], w) => front.at(-x * scale, middleY + z * scale, w);
+  const mark = (name, points, w, color) => {
+    const face = { color, points: points.map((point) => at(point, w)) };
+    faces.push(face);
+    if (name) out.plan.push({ name, points: face.points });
+  };
+  const area = (name, [x, z], [halfWide, halfDeep], w, color) => mark(name,
+    [[x + halfWide, z - halfDeep], [x - halfWide, z - halfDeep], [x - halfWide, z + halfDeep], [x + halfWide, z + halfDeep]], w, color);
+  const round = (name, [x, z], r, w, color) => mark(name, Array.from({ length: 8 }, (_, i) =>
+    [x - Math.cos(i * Math.PI / 4) * r, z + Math.sin(i * Math.PI / 4) * r]), w, color);
+  const placeOf = (id) => {
+    const { centerM: [x, , z] } = parkLayout.solids.find((solid) => solid.id === id);
+    return [x, z];
+  };
+  area(null, [0, 0], [halfX, halfZ], 0.01, palette.grassLight);
+  area(null, [parkFootpath.x, 0], [0.9, halfZ], 0.013, palette.earthPath);
+  area(null, [0, 0], [halfX, parkRoad.halfWidthM], 0.016, palette.roadWorn);
+  for (const { centerM: [x, , z], halfWidthM, halfLengthM } of parkLayout.parkingSpots) {
+    area(z > 0 ? 'lay-by-north' : 'lay-by-south', [x, z], [halfLengthM, halfWidthM], 0.016, palette.gravel);
+  }
+  round('pond', [parkPond.x, parkPond.z], 3.6, 0.016, palette.can);
+  area('pavilion', [parkPavilion.x, parkPavilion.z], [2.4, 2.4], 0.016, palette.roofTile);
+  round('banyan', placeOf('park-banyan'), 2.8, 0.016, palette.leafDeep);
+  area('exercise', placeOf('park-exercise-twister'), [4, 2], 0.016, palette.gymBlue);
+  // You are here.
+  round('here', placeOf('park-sign-map'), 1.4, 0.02, palette.signRed);
+  return faces;
+}
+
 /** A board on two posts, or the park's name on its wall. */
 export function board(solid, out) {
   const name = solid.id.split('-').at(-1);
@@ -404,17 +441,7 @@ export function board(solid, out) {
     faces.push(...write(out, front, text, [0, y], cap, 2 * half - 0.16, 0.012, ink));
     y -= cap * 0.33;
   }
-  if (name === 'map') {
-    // The plan of the park: grass, the road, both lay-bys, the footpath and the pond.
-    const patch = (s, ys, w, color) => rect(front, s, [foot + ys[0], foot + ys[1]], w, color);
-    faces.push(patch([-0.7, 0.7], [0.08, 0.85], 0.01, palette.grassLight),
-      patch([-0.7, 0.7], [0.41, 0.52], 0.016, palette.roadWorn), patch([-0.22, 0.12], [0.52, 0.62], 0.016, palette.gravel),
-      patch([0.2, 0.52], [0.31, 0.41], 0.016, palette.gravel), patch([0.13, 0.17], [0.08, 0.41], 0.016, palette.earthPath),
-        patch([0.13, 0.17], [0.52, 0.85], 0.016, palette.earthPath),
-      patch([-0.56, -0.38], [0.62, 0.77], 0.016, palette.can), patch([0.44, 0.56], [0.62, 0.72], 0.016, palette.roofTile),
-        disc({ at: (u, py, w) => front.at(-0.48 + u, py, w) }, foot + 0.2, 0.06, 0.016, palette.leafDeep, 8),
-      disc({ at: (u, py, w) => front.at(0.15 + u, py, w) }, foot + 0.72, 0.03, 0.022, palette.signRed, 8));
-  }
+  if (name === 'map') faces.push(...parkPlan(front, [foot + 0.03, foot + 0.86], out));
   return faces;
 }
 

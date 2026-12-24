@@ -193,7 +193,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
       alley: '24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8',
       'two-way': 'c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784',
-      park: 'd10761fbae033e0da3709d7d786367a2bef298aecf3485f3269b515a17d29f2a',
+      park: 'c6bd591b5dfc6959bc47fc202035966a5ae9a1259041d5771e3326bf6ce8f16f',
       carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
     };
     for (const [id, sha256] of Object.entries(pinned)) {

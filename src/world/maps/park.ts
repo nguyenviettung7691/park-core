@@ -31,6 +31,8 @@ import type { LayoutSolid, MapLayout } from './layout';
 export const parkSize = { halfX: 30, halfZ: 20 } as const;
 
 export const parkRoad = { centreZ: 0, halfWidthM: 2.5, laneZ: 1.25 } as const;
+/** The paved way to the temple, which stops at a closed gate in the northern hedge. */
+export const parkTemplePath = { x: -13.2, halfWidthM: 0.65 } as const;
 export const parkFootpath = { x: 6, halfWidthM: 0.8 } as const;
 /** Beyond the park the middle of the road turns to +Z about (+/-x, z) and runs on to z = endZ. */
 export const parkBend = { x: 32, z: 8, radiusM: 8, endZ: 26 } as const;

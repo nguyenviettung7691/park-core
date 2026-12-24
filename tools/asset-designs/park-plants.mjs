@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
-import { parkSize } from '../../src/world/maps/park.ts';
+import { parkSize, parkTemplePath } from '../../src/world/maps/park.ts';
 import { hashOf, openStretches, sideFaces } from './layout-art.mjs';
 import { palette } from './palette.mjs';
 import { leafTuft } from './street-details.mjs';
 import { wallFrame } from './house-fronts.mjs';
-import { boxFaces, ground, rangesOf, rect } from './wall-art.mjs';
+import { block, boxFaces, ground, rangesOf, rect } from './wall-art.mjs';
 
 // What grows in the park (issue #117): shade and flowering trees, palms, a willow and a banyan,
 // bamboo, the belt of trees that closes the view, hedges, clipped shrubs, flower beds and lotus.
@@ -291,17 +291,23 @@ export function banyan(solid) {
 
 // --- Walls of leaves ---------------------------------------------------------------------------
 
+/** How far a wall of leaves runs on past its ends. */
+const PAST_END_M = 0.35;
+
 /**
- * A wall of foliage on a frame from `s0` to `s1`, `y0` up to a ragged top about `y1`, standing out by up to
- * `depthM`, with a slope back down to the solid behind it at `backY`. It has no gaps.
+ * A wall of foliage on a frame from `from` to `to`, starting unevenly between `low` and `y0`, up to a
+ * ragged top about `y1`, standing out by up to `depthM`, with a slope back down to the solid behind it at `backY`.
+ * It has no gaps, and runs on past both ends, always as high there: no sky shows between it and the next.
  */
-function leafWall({ at }, [s0, s1], [y0, y1], { depthM, raggedM, stepM, rows, colors, backY, backM = 0.7 }, random) {
+function leafWall({ at }, [from, to], [[low, y0], y1], { depthM, raggedM, stepM, rows, colors, backY, backM = 0.7 }, random) {
+  const s0 = from - PAST_END_M, s1 = to + PAST_END_M;
   const columns = Math.max(1, Math.round((s1 - s0) / stepM)), faces = [];
   const grid = Array.from({ length: rows + 1 }, (_, row) => Array.from({ length: columns + 1 }, (_, i) => {
-    const end = i === 0 || i === columns, s = s0 + (s1 - s0) * i / columns + (end ? 0 : between(random, -0.22, 0.22) * stepM);
-    const y = row === 0 ? y0 : row === rows ? y1 + between(random, 0, raggedM)
+    const end = i === 0 || i === columns, foot = row === 0;
+    const s = foot && end ? (i ? to : from) : s0 + (s1 - s0) * i / columns + (end ? 0 : between(random, -0.22, 0.22) * stepM);
+    const y = foot ? (end ? y0 : between(random, low, y0)) : row === rows ? y1 + (end ? raggedM * 0.6 : between(random, 0, raggedM))
       : y0 + (y1 - y0) * (row + between(random, -0.25, 0.25)) / rows;
-    return at(s, y, row === 0 ? 0.01 : depthM * between(random, 0.15, 1) * (row === rows ? 0.4 : 1));
+    return at(s, y, foot ? 0.01 : depthM * between(random, 0.15, 1) * (row === rows ? 0.4 : 1));
   }));
   const hue = Array.from({ length: columns }, (_, i) => colors[Math.floor((i * stepM) / 3.4 + random() * 0.8) % colors.length]);
   for (let row = 0; row < rows; row++) for (let i = 0; i < columns; i++) {
@@ -315,6 +321,36 @@ function leafWall({ at }, [s0, s1], [y0, y1], { depthM, raggedM, stepM, rows, co
       at(s0 + (s1 - s0) * (i + 1) / columns, backY, -backM), at(s0 + (s1 - s0) * i / columns, backY, -backM)] });
   }
   return faces;
+}
+
+/**
+ * The hem of a wall of leaves from `s0` to `s1`: overlapping clumps of many sizes about the heights `ys`, which
+ * droop over its edge so that it shows no line. `out` is how far their feet, rims and middles stand out. Returns
+ * the clumps with the height at which each starts, never lower than `lowest`.
+ */
+function leafHem({ at }, [s0, s1], ys, { lowest, stepM, out: [footOut, rimOut, middleOut], colors }, random) {
+  const faces = [], heights = [];
+  let part = random();
+  for (let s = s0 + between(random, 0.1, 0.5) * stepM; s < s1 - 0.1; s += between(random, 0.55, 1.4) * stepM) {
+    const wide = between(random, 0.45, 0.85) * stepM, high = between(random, 0.35, 0.95);
+    // Never level with the clump before it.
+    part = (part + between(random, 0.25, 0.75)) % 1;
+    const y = ys[0] + part * (ys[1] - ys[0]);
+    const color = colors[Math.floor(random() * colors.length)], turn = between(random, -0.35, 0.35), rim = [];
+    for (let i = 0; i < 6; i++) {
+      const angle = turn + i * Math.PI / 3 - Math.PI / 2, r = between(random, 0.78, 1.12), up = Math.sin(angle);
+      rim.push([Math.max(s0, Math.min(s1, s + Math.cos(angle) * wide * r)), Math.max(lowest, y + up * high * r),
+        up < 0 ? footOut : rimOut]);
+    }
+    const middle = at(s + between(random, -0.15, 0.15), Math.max(lowest + 0.2, y + between(random, -0.05, 0.25)),
+      middleOut * between(random, 0.75, 1));
+    heights.push(Math.min(...rim.map(([, height]) => height)));
+    rim.forEach((point, i) => {
+      const next = rim[(i + 1) % 6], light = 0.92 + 0.24 * ((point[1] + next[1]) / 2 - y) / high;
+      faces.push({ color: dim(color, light * between(random, 0.9, 1.1)), points: [at(...point), at(...next), middle] });
+    });
+  }
+  return { faces, heights };
 }
 
 /** The open stretches of a side as its viewer sees them, left to right. */
@@ -343,7 +379,7 @@ function inSight({ centerM: [x, , z], halfExtentsM: [, , hz] }, { axis, sign }) 
  */
 export function bamboo(solid, solids, dims, counted) {
   const random = randomOf(solid.id), topM = 2 * solid.halfExtentsM[1], ranges = rangesOf(solid);
-  const faces = [ground(ranges[0], ranges[2], topM, palette.bambooDeep)];
+  const faces = [ground(ranges[0], ranges[2], topM, palette.bambooDeep)], hems = [];
   for (const face of sideFaces(solid)) {
     const frame = wallFrame(solid, face.axis, face.sign), { half } = frame;
     const edge = Math.abs(face.sign * solid.centerM[face.axis] + face.depthHalf) > dims[face.axis] / 2 - 0.05;
@@ -360,7 +396,12 @@ export function bamboo(solid, solids, dims, counted) {
           frame.at(b, foot[i + 1], 0.004), frame.at(a, foot[i], 0.004)] });
       }
       const clumps = Math.max(1, Math.round(lengthM / 1.9));
-      faces.push(...leafWall(frame, [s0, s1], [3.1, topM], { depthM: 0.55, raggedM: 0.75, stepM: 1.15, rows: 2,
+      const greens = [palette.leafMid, palette.bambooLeaf, palette.leafOlive, palette.leafDeep];
+      const hem = leafHem(frame, [s0, s1], [2.85, 4.3], {
+        lowest: HEADROOM_M + 0.02, stepM: 1.6, out: [0.03, 0.3, 0.55], colors: greens }, random);
+      hems.push(...hem.heights);
+      faces.push(...hem.faces, ...leafWall(frame, [s0, s1], [[2.6, 3.7], topM], {
+        depthM: 0.55, raggedM: 0.75, stepM: 1.15, rows: 2,
         colors: [palette.leafMid, palette.bambooLeaf, palette.leafOlive], backY: topM - 0.05,
           backM: Math.min(0.6, face.depthHalf) }, random));
       for (let c = 0; c < clumps; c++) {
@@ -374,17 +415,17 @@ export function bamboo(solid, solids, dims, counted) {
             out = 0.01 + (counted.stems % 9) * 0.0038;
           const color = dim(random() < 0.18 ? palette.bambooDry : i % 3 ? palette.bambooStem : palette.bambooLeaf,
             between(random, 0.8, 1.12));
-          const at = (y) => low + (head - low) * (y / 3.6) ** 1.4;
+          const at = (y) => low + (head - low) * (y / 4) ** 1.4;
           // Most stems show a joint between two lengths; the leaves hide their tops.
-          for (const [a, b, by] of i % 3 === 1 ? [[0, 3.6, 0.96]] : [[0, joint, 0.88], [joint + 0.05, 3.6, 1.05]]) {
+          for (const [a, b, by] of i % 2 ? [[0, 4, 0.96]] : [[0, joint, 0.88], [joint + 0.05, 4, 1.05]]) {
             faces.push({ color: dim(color, by), points: [frame.at(at(a) - w, a, out), frame.at(at(a) + w, a, out),
               frame.at(at(b) + w * 0.85, b, out), frame.at(at(b) - w * 0.85, b, out)] });
           }
           counted.stems++;
         }
         // Sprays of long leaves: hanging before the stems, and arching up over the top.
-        for (let i = 0; i < 6; i++) {
-          const high = i >= 4, s = clamp(middle + between(random, -1, 1) * reach),
+        for (let i = 0; i < 5; i++) {
+          const high = i >= 3, s = clamp(middle + between(random, -1, 1) * reach),
             y = high ? topM + between(random, -0.25, 0.04) : between(random, 2.75, 3.7);
           const color = dim(i % 2 ? palette.bambooLeaf : palette.leafFresh, between(random, 0.8, 1.15)),
             side = between(random, -0.45, 0.45);
@@ -398,25 +439,30 @@ export function bamboo(solid, solids, dims, counted) {
       }
     }
   }
+  if (hems.length) counted.hems.push({ id: solid.id, heights: hems });
   return faces;
 }
 
 /** The belt of trees that closes the view: trunks and bushes before a dark ground, and crowns of many greens over them. */
-export function grove(solid) {
+export function grove(solid, out) {
   const random = randomOf(solid.id), sign = -Math.sign(solid.centerM[2]), ranges = rangesOf(solid),
     topM = 2 * solid.halfExtentsM[1];
   const front = wallFrame(solid, 2, sign), depth = 2 * solid.halfExtentsM[2], { half } = front;
   const colors = [palette.leafMid, palette.leafDeep, palette.leafOlive, palette.leafDeep, palette.leafFresh, palette.leafMid];
+  // The lowest boughs hang among the trunks, no further out than the belt itself.
+  const hem = leafHem(front, [-half, half], [2.1, 3.4], {
+    lowest: 1.45, stepM: 1.9, out: [-0.35, -0.1, 0.04], colors }, random);
+  out.hems.push({ id: solid.id, heights: hem.heights });
   const faces = [ground(ranges[0], ranges[2], topM, palette.leafShade), rect(front, [-half, half], [0, topM], 0.2 - depth,
     palette.leafShade),
     ...[1, -1].map((side) => rect(wallFrame(solid, 0, side), [-depth / 2, depth / 2], [0, topM], 0, palette.leafShade)),
-    ...leafWall(front, [-half, half], [HEADROOM_M, topM], { depthM: 1.25, raggedM: 1.5, stepM: 1.35, rows: 3, colors,
-      backY: topM, backM: 1 }, random)];
+    ...hem.faces, ...leafWall(front, [-half, half], [[HEADROOM_M + 0.02, 3.4], topM], {
+      depthM: 1.25, raggedM: 1.5, stepM: 1.35, rows: 3, colors, backY: topM, backM: 1 }, random)];
   for (let s = -half + 0.7; s < half - 0.5; s += between(random, 1.9, 3.1)) {
     const w = between(random, 0.1, 0.19), back = -between(random, 0.25, 0.9),
       color = dim(random() < 0.3 ? palette.barkPale : palette.bark, between(random, 0.8, 1.1));
-    faces.push({ color, points: [front.at(s - w * 1.2, 0, back), front.at(s + w * 1.2, 0, back), front.at(s + w, 2.6, back),
-      front.at(s - w, 2.6, back)] });
+    faces.push({ color, points: [front.at(s - w * 1.2, 0, back), front.at(s + w * 1.2, 0, back), front.at(s + w, 3.6, back),
+      front.at(s - w, 3.6, back)] });
     // A bush beside every other trunk.
     if (random() < 0.62) {
       const x = s + between(random, 0.6, 1), high = between(random, 0.5, 1);
@@ -461,14 +507,40 @@ function clippedTop(solid, color, random, stepM) {
 
 const sidesOf = (solid) => sideFaces(solid).map(({ axis, sign }) => wallFrame(solid, axis, sign));
 
+/** The closed garden gate where the temple's path meets the hedge: boarded on both sides and capped, between posts. */
+function hedgeGate(solid) {
+  const { x, halfWidthM } = parkTemplePath, [, [, topM], zs] = rangesOf(solid), out = 0.045, faces = [];
+  if (Math.abs(x - solid.centerM[0]) > solid.halfExtentsM[0] || solid.centerM[2] < 0) return faces;
+  for (const sign of [-1, 1]) {
+    const frame = wallFrame(solid, 2, sign), middle = frame.sOf(x), boards = 8, post = 0.14, inner = halfWidthM - post;
+    for (const side of [-1, 1]) {
+      const [a, b] = [middle + side * halfWidthM, middle + side * inner].sort((p, q) => p - q);
+      faces.push(...block(frame, [a, b], [0, topM + out], [0, out], palette.woodPost));
+    }
+    for (let i = 0; i < boards; i++) {
+      const s = middle - inner + 2 * inner * i / boards, gap = i === boards / 2 ? 0.025 : 0.008;
+      for (const [y0, y1, by] of [[0.06, 0.2, 1], [0.2, 0.28, 0.72], [0.28, 0.74, 1], [0.74, 0.82, 0.72], [0.82, 0.95, 1]]) {
+        faces.push(rect(frame, [s + gap, s + 2 * inner / boards], [y0, y1], out - 0.005,
+          dim(palette.woodRail, by * (i % 2 ? 0.94 : 1.06))));
+      }
+    }
+    faces.push(rect(frame, [middle - inner, middle + inner], [0, topM], out - 0.01, palette.doorWood),
+      ...block(frame, [middle - 0.05, middle + 0.05], [0.5, 0.58], [out - 0.006, out], palette.lampIron));
+  }
+  return [...faces,
+    ...boxFaces([x - halfWidthM, x + halfWidthM], [topM, topM + out], zs, palette.woodPost, palette.woodRail)];
+}
+
 /** A hibiscus hedge, clipped square, in flower on both sides. */
 export function hedge(solid) {
-  const random = randomOf(solid.id), topM = 2 * solid.halfExtentsM[1], faces = clippedTop(solid, palette.hedgeTop, random, 1.3);
+  const random = randomOf(solid.id), topM = 2 * solid.halfExtentsM[1];
+  const gate = hedgeGate(solid), faces = [...clippedTop(solid, palette.hedgeTop, random, 1.3), ...gate];
   for (const frame of sidesOf(solid)) {
     faces.push(...clipped(frame, [-frame.half, frame.half], [0, topM], palette.hedgeGreen, random, 1.35));
     if (frame.half < 1) continue;
     for (let s = -frame.half + 0.4; s < frame.half - 0.2; s += between(random, 0.35, 1.3)) {
       const y = between(random, 0.3, topM - 0.1), r = between(random, 0.045, 0.075);
+      if (gate.length && Math.abs(s - frame.sOf(parkTemplePath.x)) < parkTemplePath.halfWidthM + r) continue;
       faces.push({ color: random() < 0.7 ? palette.flagRed : palette.flowerPink,
         points: [frame.at(s - r, y, 0.043), frame.at(s, y - r, 0.043), frame.at(s + r, y, 0.043), frame.at(s, y + r, 0.043)] });
     }

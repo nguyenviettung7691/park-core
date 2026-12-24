@@ -5,7 +5,7 @@ import { alleyDoors, alleyLayout } from './maps/alley.ts';
 import { scenarios } from '../lessons/scenarios.ts';
 import { profiles } from '../vehicle/profiles.ts';
 import { twoWayCrossings, twoWayDoors, twoWayKerbs, twoWayLayout } from './maps/twoWay.ts';
-import { parkBend, parkFootpath, parkLayout, parkPond, parkRoad, parkThicketPath } from './maps/park.ts';
+import { parkBend, parkFootpath, parkLayout, parkPond, parkRoad, parkTemplePath, parkThicketPath } from './maps/park.ts';
 import { toBoxLocal } from './oriented-box.ts';
 import { alleyArt } from '../../tools/asset-designs/alley.mjs';
 import { parkArt } from '../../tools/asset-designs/park.mjs';
@@ -214,6 +214,110 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
           && Math.min(...zs) < z + halfWidthM && Math.max(...zs) > z - halfWidthM;
       });
     expect(covering.map((points) => points[0].map((value) => value.toFixed(2)).join())).toEqual([]);
+  });
+
+  it("draws the plan on the park's map board as the park lies, not mirrored, for who stands before it", () => {
+    const { plan } = parkArt(parkLayout);
+    const solidAt = (id) => {
+      const { centerM: [x, , z] } = parkLayout.solids.find((solid) => solid.id === id);
+      return [x, z];
+    };
+    const [north, south] = parkLayout.parkingSpots.map(({ centerM: [x, , z] }) => [x, z]);
+    const real = { pond: [parkPond.x, parkPond.z], pavilion: solidAt('park-pavilion-floor'), banyan: solidAt('park-banyan'),
+      exercise: solidAt('park-exercise-twister'), 'lay-by-north': north, 'lay-by-south': south, here: solidAt('park-sign-map') };
+    expect(plan.map(({ name }) => name).sort()).toEqual(Object.keys(real).sort());
+    // The board faces the footpath, -X: its reader looks along +X and has +Z on the right.
+    const bytes = buildGlb('park');
+    const drawn = meshPositions(readGlbBytes(bytes), bytes, 'FurnitureSolids');
+    const read = Object.fromEntries(plan.map(({ name, points }) => {
+      for (const point of points) {
+        expect(drawn.some((other) => Math.hypot(...other.map((value, axis) => value - point[axis])) < 1e-4), name).toBe(true);
+      }
+      const middle = (axis) => points.reduce((sum, point) => sum + point[axis], 0) / points.length;
+      return [name, [middle(2), middle(1)]];
+    }));
+    // A true plan is the park from above, turned and made smaller: from above +X is right of +Z down.
+    const names = Object.keys(real), above = ([x, z]) => [x, -z];
+    const between = (a, b) => [b[0] - a[0], b[1] - a[1]];
+    const scale = Math.hypot(...between(read.pond, read.pavilion)) / Math.hypot(...between(real.pond, real.pavilion));
+    const turned = (from, to) => {
+      const [[ax, ay], [bx, by]] = [between(above(real[from]), above(real[to])), between(read[from], read[to])];
+      return [(ax * bx + ay * by) / Math.hypot(ax, ay) / Math.hypot(bx, by), (ax * by - ay * bx) / Math.hypot(ax, ay) / Math.hypot(bx, by)];
+    };
+    const [cos, sin] = turned('pond', 'pavilion');
+    for (const from of names) for (const to of names) {
+      if (from === to) continue;
+      const [c, s] = turned(from, to), pair = `${from} to ${to}`;
+      expect(Math.hypot(c - cos, s - sin), pair).toBeLessThan(0.05);
+      expect(Math.hypot(...between(read[from], read[to])) / Math.hypot(...between(real[from], real[to])) / scale, pair).toBeCloseTo(1, 1);
+    }
+  });
+
+  it("turns every board in the park to the nearest way that people come by", () => {
+    const { words } = parkArt(parkLayout);
+    const bytes = buildGlb('park');
+    const json = readGlbBytes(bytes);
+    const ways = ['ParkSurface', 'LayBys'].flatMap((name) => meshTriangles(json, bytes, name))
+      .filter((points) => points.every(([, y]) => y > 0.0055));
+    const reached = ({ at: [x, , z], axis, sign }, side) => {
+      for (let out = 0.2; out < 12; out += 0.1) {
+        const [px, pz] = axis === 0 ? [x + side * sign * out, z] : [x, z + side * sign * out];
+        const inside = ways.some((points) => {
+          const turns = points.map((p, i) => {
+            const q = points[(i + 1) % 3];
+            return (q[0] - p[0]) * (pz - p[2]) - (q[2] - p[2]) * (px - p[0]);
+          });
+          return turns.every((turn) => turn > 0) || turns.every((turn) => turn < 0);
+        });
+        if (inside) return out;
+      }
+      return Infinity;
+    };
+    const boards = words.filter(({ text }) => /HỒ SEN|SƠ ĐỒ|KHÔNG|KHU TẬP/.test(text));
+    expect(boards).toHaveLength(6);
+    for (const board of boards) expect(reached(board, 1), board.text).toBeLessThan(reached(board, -1));
+  });
+
+  it("paves no path under what stands in the park, and shuts a gate where the temple's path meets the hedge", () => {
+    const bytes = buildGlb('park');
+    const json = readGlbBytes(bytes);
+    // Lawns and dirt lie lower than 5.5 mm: they may run on under anything.
+    const paved = meshTriangles(json, bytes, 'ParkSurface').filter((points) => points.every(([, y]) => y > 0.0055 && y < 0.013));
+    const covers = ([a, b, c], x, z) => {
+      const side = (p, q) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+      const [s, t, v] = [side(a, b), side(b, c), side(c, a)];
+      return (s > 1e-6 && t > 1e-6 && v > 1e-6) || (s < -1e-6 && t < -1e-6 && v < -1e-6);
+    };
+    const over = [];
+    for (const { id, art, centerM: [cx, , cz], halfExtentsM: [hx, , hz] } of parkLayout.solids) {
+      if (!['hedge', 'tree-trunk', 'bench', 'bin', 'plants', 'lamp', 'shrub', 'sign', 'banyan'].includes(art)) continue;
+      const steps = Math.ceil(hx / 0.1);
+      const under = Array.from({ length: 2 * steps + 1 }, (_, i) => cx + hx * 0.98 * (i / steps - 1))
+        .some((x) => [-0.9, 0.05, 0.9].some((k) => paved.some((points) => covers(points, x, cz + k * hz))));
+      if (under) over.push(id);
+    }
+    // The banyan and the shrub beside it stand on bare earth.
+    expect(over.filter((id) => id !== 'park-banyan')).toEqual([]);
+    const { x, halfWidthM } = parkTemplePath;
+    const drawn = meshPositions(json, bytes, 'GreenerySolids');
+    for (const z of [19 - 0.045, 19.5 + 0.045]) for (const side of [-1, 1]) {
+      expect(drawn.some((point) => Math.hypot(point[0] - x - side * halfWidthM, point[1] - 1.045, point[2] - z) < 1e-3),
+        `gate post ${side} at ${z}`).toBe(true);
+    }
+  });
+
+  it("starts the leaves of the park's bamboo and tree belt at many heights, not on one line", () => {
+    const { hems } = parkArt(parkLayout);
+    expect(new Set(hems.map(({ id }) => id)).size).toBeGreaterThan(25);
+    for (const { id, heights } of hems) {
+      if (heights.length < 6) continue;
+      const middle = heights.reduce((sum, y) => sum + y, 0) / heights.length;
+      const spreadM = Math.sqrt(heights.reduce((sum, y) => sum + (y - middle) ** 2, 0) / heights.length);
+      expect(spreadM, id).toBeGreaterThan(0.2);
+      // No long level stretch.
+      const level = heights.slice(2).filter((y, i) => Math.max(y, heights[i], heights[i + 1]) - Math.min(y, heights[i], heights[i + 1]) < 0.12);
+      expect(level.length / heights.length, id).toBeLessThan(0.2);
+    }
   });
 
   it("paints the park's ground lower than lesson 3's coloured areas, which would let it show through", () => {
