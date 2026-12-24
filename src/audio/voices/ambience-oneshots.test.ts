@@ -5,11 +5,15 @@ import {
   AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, HORN_PEAK_GAIN, MAX_ONE_SHOTS,
   MOTORBIKE_PEAK_GAIN, ROOSTER_PEAK_GAIN, THUNDER_PEAK_GAIN, VENDOR_PEAK_GAIN,
   CHIME_PEAK_GAIN, DOOR_PEAK_GAIN, DRIP_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN,
+  CHILDREN_PEAK_GAIN, FROG_PEAK_GAIN, KITCHEN_PEAK_GAIN, SCHOOL_BELL_PEAK_GAIN,
+  TELEVISION_PEAK_GAIN,
 } from '../mix';
 import { synthChime, synthDoor, synthDrip, synthEchoBike, synthSqueak } from './basement';
 import { synthBird } from './birds';
 import { createVoiceKit, type VoiceKit } from './core';
 import { synthBark } from './dog';
+import { synthFrogs } from './insects';
+import { synthChildren, synthKitchen, synthSchoolBell, synthTelevision } from './neighbourhood';
 import { synthRooster } from './rooster';
 import { synthHorn, synthMotorbike, synthVendor } from './street';
 import { synthThunder } from './thunder';
@@ -37,6 +41,11 @@ const VOICES: ReadonlyArray<[string, AmbienceOneShot, number]> = [
   ['door', synthDoor, DOOR_PEAK_GAIN],
   ['chime', synthChime, CHIME_PEAK_GAIN],
   ['drip', synthDrip, DRIP_PEAK_GAIN],
+  ['kitchen', synthKitchen, KITCHEN_PEAK_GAIN],
+  ['television', synthTelevision, TELEVISION_PEAK_GAIN],
+  ['school bell', synthSchoolBell, SCHOOL_BELL_PEAK_GAIN],
+  ['children', synthChildren, CHILDREN_PEAK_GAIN],
+  ['frogs', synthFrogs, FROG_PEAK_GAIN],
 ];
 
 type Ctx = RecordingContext;
@@ -122,7 +131,7 @@ describe.each(VOICES)('%s one-shot', (_name, voice, peak) => {
 });
 
 describe('ambience one-shot voices under the shared cap', () => {
-  it('thunder, bark and horn (kit.burst voices) add nothing once MAX_ONE_SHOTS are playing', () => {
+  it('thunder, bark, horn and kitchen (kit.burst voices) add nothing once MAX_ONE_SHOTS are playing', () => {
     const { ctx, kit } = setup();
     for (let i = 0; i < MAX_ONE_SHOTS; i += 1) {
       kit.burst({ durationS: 1, peak: 0.01, filter: 'lowpass', cutoffHz: 500 });
@@ -131,12 +140,13 @@ describe('ambience one-shot voices under the shared cap', () => {
     synthThunder.play(kit, THUNDER_PEAK_GAIN, 0);
     synthBark.play(kit, BARK_PEAK_GAIN, 0);
     synthHorn.play(kit, HORN_PEAK_GAIN, 0);
+    synthKitchen.play(kit, KITCHEN_PEAK_GAIN, 0);
     expect(ctx.sources).toHaveLength(before);
   });
 
   it('oscillator-envelope voices are tracked so tailS covers them', () => {
     for (const voice of [synthRooster, synthBird, synthMotorbike, synthVendor, synthEchoBike, synthChime,
-      synthDrip]) {
+      synthDrip, synthTelevision, synthSchoolBell, synthChildren, synthFrogs]) {
       const { ctx, kit } = setup();
       voice.play(kit, 0.02, 0.5);
       const stops = ctx.oscillators.map((o) => o.stop.mock.calls[0]![0] as number);
@@ -362,6 +372,118 @@ describe('voice shapes', () => {
       voice.play(kit, 0.01, 0);
       for (const hz of pitches(ctx)) expect(hz).toBeLessThan(780);
     }
+  });
+
+  /** Start and stop of every oscillator, in creation order. */
+  const spans = (ctx: Ctx) => ctx.oscillators.map((o) =>
+    [o.start.mock.calls[0]![0] as number, o.stop.mock.calls[0]![0] as number] as const);
+
+  it('kitchen: two to four short clinks, one after another, and a low thud', () => {
+    const counts = new Set<number>();
+    for (let i = 0; i < 6; i += 1) {
+      const { ctx, kit } = setup();
+      synthKitchen.play(kit, KITCHEN_PEAK_GAIN, 0);
+      const [thud, ...clinks] = spans(ctx);
+      expect(ctx.oscillators[0]!.frequency.setValueAtTime.mock.calls[0]![0]).toBeLessThan(150);
+      expect(clinks.length).toBeGreaterThanOrEqual(2);
+      expect(clinks.length).toBeLessThanOrEqual(4);
+      counts.add(clinks.length);
+      clinks.forEach(([start, stop], n) => {
+        expect(stop - start).toBeLessThan(0.1);
+        if (n > 0) expect(start).toBeGreaterThan(clinks[n - 1]![1]);
+      });
+      expect(thud![1]).toBeGreaterThan(thud![0]);
+      const [thudPeak, ...clinkPeaks] = envelopePeaks(ctx);
+      expect(thudPeak! + Math.max(...clinkPeaks)).toBeLessThanOrEqual(KITCHEN_PEAK_GAIN + 1e-12);
+    }
+    expect(counts.size).toBeGreaterThan(1);
+  });
+
+  it('television: a murmur of 3 to 6 s held between 300 and 900 Hz', () => {
+    for (let i = 0; i < 6; i += 1) {
+      const { ctx, kit } = setup();
+      synthTelevision.play(kit, TELEVISION_PEAK_GAIN, 0);
+      expect(ctx.filters.map((f) => [f.type, f.frequency.value]).sort())
+        .toEqual([['highpass', 300], ['lowpass', 900]]);
+      for (const [start, stop] of spans(ctx)) {
+        expect(stop - start).toBeGreaterThanOrEqual(3);
+        expect(stop - start).toBeLessThanOrEqual(6);
+      }
+      for (const hz of pitches(ctx)) {
+        expect(hz).toBeGreaterThanOrEqual(300);
+        expect(hz).toBeLessThan(780);
+      }
+      expect(sum(envelopePeaks(ctx))).toBeLessThanOrEqual(TELEVISION_PEAK_GAIN + 1e-12);
+    }
+  });
+
+  it('school bell: three strokes 1.2 s apart, 520 Hz with inharmonic partials below', () => {
+    const { ctx, kit } = setup();
+    synthSchoolBell.play(kit, SCHOOL_BELL_PEAK_GAIN, 0);
+    expect(Math.max(...pitches(ctx))).toBe(520);
+    expect(Math.max(...pitches(ctx))).toBeLessThanOrEqual(620);
+    const starts = [...new Set(startsS(ctx.oscillators))];
+    expect(starts).toHaveLength(3);
+    starts.forEach((t, i) => expect(t).toBeCloseTo(i * 1.2, 9));
+    // Strokes do not run into each other, so one stroke's partials bound the level.
+    for (const [start, stop] of spans(ctx)) expect(stop - start).toBeLessThanOrEqual(1.2);
+    const partials = new Set(pitches(ctx));
+    expect(partials.size).toBeGreaterThan(1);
+    for (const hz of partials) {
+      if (hz !== 520) expect(Math.abs(520 / hz - Math.round(520 / hz))).toBeGreaterThan(0.1);
+    }
+    expect(sum(envelopePeaks(ctx).slice(0, partials.size)))
+      .toBeLessThanOrEqual(SCHOOL_BELL_PEAK_GAIN + 1e-12);
+  });
+
+  it('children: three to six gliding notes at 350 to 600 Hz, unevenly spaced', () => {
+    const counts = new Set<number>();
+    for (let i = 0; i < 8; i += 1) {
+      const { ctx, kit } = setup();
+      synthChildren.play(kit, CHILDREN_PEAK_GAIN, 0);
+      const notes = spans(ctx);
+      expect(notes.length).toBeGreaterThanOrEqual(3);
+      expect(notes.length).toBeLessThanOrEqual(6);
+      counts.add(notes.length);
+      for (const osc of ctx.oscillators) {
+        const from = osc.frequency.setValueAtTime.mock.calls[0]![0];
+        expect(osc.frequency.exponentialRampToValueAtTime.mock.calls[0]![0]).not.toBe(from);
+      }
+      for (const hz of pitches(ctx)) {
+        expect(hz).toBeGreaterThanOrEqual(350);
+        expect(hz).toBeLessThanOrEqual(600);
+      }
+      notes.slice(1).forEach(([start], n) => expect(start).toBeGreaterThanOrEqual(notes[n]![1]));
+      const gaps = notes.slice(1).map(([start], n) => (start - notes[n]![0]).toFixed(3));
+      expect(new Set(gaps).size).toBe(gaps.length);
+    }
+    expect(counts.size).toBeGreaterThan(2);
+  });
+
+  it('frogs: a 180 Hz croak in unevenly spaced pulses that differ from call to call', () => {
+    const call = () => {
+      const { ctx, kit } = setup();
+      synthFrogs.play(kit, FROG_PEAK_GAIN, 0);
+      expect(ctx.oscillators).toHaveLength(1);
+      expect(ctx.oscillators[0]!.frequency.setValueAtTime.mock.calls[0]![0]).toBe(180);
+      return ctx.gains[2]!.gain.setValueAtTime.mock.calls.map((c) => (c as unknown as number[])[1]!);
+    };
+    const first = call();
+    expect(first.length).toBeGreaterThanOrEqual(4);
+    const steps = first.slice(1).map((t, i) => (t - first[i]!).toFixed(3));
+    expect(new Set(steps).size).toBeGreaterThan(1);
+    expect(call()).not.toEqual(first);
+  });
+
+  it('no neighbourhood or frog voice has a steady tone near the 880 Hz sensor beep', () => {
+    for (const voice of [synthTelevision, synthSchoolBell, synthChildren, synthFrogs]) {
+      const { ctx, kit } = setup();
+      voice.play(kit, 0.01, 0);
+      for (const hz of pitches(ctx)) expect(hz).toBeLessThan(780);
+    }
+    const { ctx, kit } = setup();
+    synthKitchen.play(kit, 0.01, 0);
+    for (const hz of pitches(ctx)) expect(Math.abs(hz - 880)).toBeGreaterThan(400);
   });
 
   it('bark: short low-passed noise with a 300 to 500 Hz body', () => {

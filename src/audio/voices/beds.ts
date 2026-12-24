@@ -1,4 +1,5 @@
 import type { VoiceKit } from './core';
+import { CICADAS, CRICKETS, pulseEnvelope } from './insects';
 
 /** One filtered copy of the bed's noise, mixed at `gain` into the bed output. */
 export interface BedLayer {
@@ -18,6 +19,21 @@ export interface BedLfo {
   readonly param: 'gain' | 'frequency';
   readonly rateHz: number;
   readonly depth: number;
+  /** The rate lands between 1 - jitter and 1 + jitter of `rateHz`; RATE_JITTER by default. */
+  readonly jitter?: number;
+}
+
+/** Chops one layer into calls of pulses (see pulseEnvelope), which replace its steady gain. */
+export interface BedPulses {
+  readonly layer: number;
+  readonly perCall: number;
+  readonly pulseS: number;
+  readonly stepS: number;
+  readonly minGapS: number;
+  readonly maxGapS: number;
+  readonly loopS: number;
+  /** Of the envelope buffer; low, since it only shapes a gain. */
+  readonly sampleRate: number;
 }
 
 export interface BedSpec {
@@ -25,9 +41,11 @@ export interface BedSpec {
   readonly lfos: readonly BedLfo[];
   /** A steady sine mixed into the bed output. */
   readonly tone?: { readonly hz: number; readonly gain: number };
+  readonly pulses?: BedPulses;
 }
 
-export type BedKind = 'rain' | 'wind' | 'air' | 'market' | 'room' | 'traffic' | 'fans';
+export type BedKind = 'rain' | 'wind' | 'air' | 'market' | 'room' | 'traffic' | 'fans' |
+  'cicadas' | 'crickets' | 'leaves';
 
 export const BED_SPECS: Readonly<Record<BedKind, BedSpec>> = {
   /** Broadband hiss plus a brighter patter band that swells. */
@@ -85,6 +103,13 @@ export const BED_SPECS: Readonly<Record<BedKind, BedSpec>> = {
     lfos: [],
     tone: { hz: 100, gain: 0.1 },
   },
+  cicadas: CICADAS,
+  crickets: CRICKETS,
+  /** Leaves in the wind: a rustling band that gusts. The layer stays under 0.9 after the cabin. */
+  leaves: {
+    layers: [{ filter: 'bandpass', hz: 1200, q: 0.8, gain: 1.1 }],
+    lfos: [{ layer: 0, param: 'gain', rateHz: 0.13, depth: 0.4 }],
+  },
 };
 
 const SILENCE_TIME_CONSTANT_S = 0.01;
@@ -131,7 +156,8 @@ export function createBed(kit: VoiceKit, spec: BedSpec, random: () => number = M
   for (const lfo of spec.lfos) {
     const osc = context.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(lfo.rateHz * (1 + RATE_JITTER * (2 * unit(random()) - 1)), t0);
+    const jitter = lfo.jitter ?? RATE_JITTER;
+    osc.frequency.setValueAtTime(lfo.rateHz * (1 + jitter * (2 * unit(random()) - 1)), t0);
     const depth = context.createGain();
     depth.gain.setValueAtTime(lfo.depth, t0);
     osc.connect(depth);
@@ -151,6 +177,19 @@ export function createBed(kit: VoiceKit, spec: BedSpec, random: () => number = M
     osc.start(t0);
     oscillators.push(osc);
     nodes.push(osc, gain);
+  }
+  const sources = [source];
+  if (spec.pulses) {
+    const layer = spec.layers[spec.pulses.layer]!;
+    const gain = layerGains[spec.pulses.layer]!.gain;
+    gain.setValueAtTime(0, t0);
+    const envelope = context.createBufferSource();
+    envelope.buffer = pulseEnvelope(context, spec.pulses, layer.gain, random);
+    envelope.loop = true;
+    envelope.connect(gain);
+    envelope.start(t0);
+    sources.push(envelope);
+    nodes.push(envelope);
   }
   // A random start point so beds built in the same frame do not play correlated noise.
   const duration = kit.noise.duration;
@@ -173,7 +212,7 @@ export function createBed(kit: VoiceKit, spec: BedSpec, random: () => number = M
     dispose() {
       if (disposed) return;
       disposed = true;
-      source.stop();
+      for (const node of sources) node.stop();
       for (const osc of oscillators) osc.stop();
       for (const node of nodes) node.disconnect();
     },
