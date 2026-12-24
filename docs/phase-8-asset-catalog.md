@@ -124,11 +124,14 @@ and sweep come from `windshields` in `src/vehicle/asset-contract.ts`, which the
 rain simulation (`src/render/windshield-drops.ts`) also uses, so the glass a
 blade covers is the glass it clears: about 75% (sedan) and 73% (CUV).
 `src/render/car-rain.ts` turns the learner's and NPC cars' arms; a parked car's
-arms, wheels, glass and trim join its body mesh, so it is one draw call. Raindrops are runtime geometry, not part of the GLBs.
+arms, wheels, glass and trim join its body mesh, so it is one draw call. An NPC
+car's fixed shell joins its body mesh too; its four wheels are one instanced
+mesh, its two arms another, and its lamps stay separate. Raindrops are runtime
+geometry, not part of the GLBs, and one instanced mesh on every wet car.
 Stored triangles: 6,896 (sedan) and 7,486 (CUV), within the 10,000 gate.
 Highest main-pass calls measured by the `rain` review view in a storm at High:
-71 (sedan) and 69 (CUV) of 100 in free drive, on the two-way street 84 s in, and
-72 of 140 in lessons 4, 8 and 9.
+57 (sedan) and 55 (CUV) of 100 in free drive, on the two-way street 84 s in, and
+59, 60 and 64 of 140 in lessons 4, 8 and 9.
 
 The arms were **approved by the developer** by hash and appearance (2026-12-22)
 and are promoted: default generation authors them and the public GLBs carry
@@ -263,8 +266,8 @@ each fixed eye; this does not establish optical calibration.
 
 | Asset | Declared width x height x depth (m) | Stored triangles | Nodes / meshes | GLB bytes |
 |---|---|---:|---:|---:|
-| [Underground garage](../public/assets/environments/garage.glb) | 30 x 6 x 30 | 2,228 | 21 / 15 | 188,796 |
-| [Urban roadside](../public/assets/environments/roadside.glb) | 50 x 3 x 32 | 1,968 | 12 / 9 | 162,800 |
+| [Underground garage](../public/assets/environments/garage.glb) | 30 x 6 x 30 | 2,692 | 28 / 21 | 231,672 |
+| [Đường 1 chiều](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 21 / 16 | 2,166,232 |
 
 Both are below the 30,000-triangle environment gate. Repeated static details
 are merged into compatible batches rather than separate objects/draw calls.
@@ -304,7 +307,10 @@ GLBs (0.11 m curbs, this template) were **approved by the developer** (delegated
 approval on 2026-11-27, PR #22). Environment SHA-256: roadside
 `bfa62e02433f425ff100b75f3a38d1622cb90063d17d74e7ea7108a1fc755360`, garage
 `bf7adefc4a4844f160048a6a176fc983648657148323e6cff1148ac62860778d`. The garage
-capture images under `images/phase-8` were not refreshed.
+capture images under `images/phase-8` were not refreshed. These are the hashes of that
+approval. The one-way street (issue #117) replaced the roadside GLB: **approved by the
+developer** by hash and captures on 2026-12-23, SHA-256
+`e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7`.
 
 The cockpit pictures above also show ceiling fixtures and pipe runs.
 All overhead details remain in `Ceiling`, excluded from the overhead camera
@@ -312,17 +318,25 @@ but retained in ordinary views.
 
 ![CUV overhead view with ceiling removed by the existing camera layer](images/phase-8/overhead.png)
 
-### Urban roadside
+### Đường 1 chiều
 
-The road has an asphalt color region, lane/edge markings, sidewalk slabs,
-curb joints (curbs 0.11 m tall since issue #11; 0.3 m wide, unchanged), a concrete barrier block and
-detailed existing fence. Restrained
-background frontages sit behind that physical fence, outside the reachable
-driving surface; they do not introduce traversable solid-looking buildings.
+The `roadside` map (issue #117) is a one-way Vietnamese shopping street about 100 m long,
+with two 2.9 m lanes running the same way, parking bays against the right kerb, a zebra
+crossing and a drivable one-way loop round a block. Open shop-houses with painted signs and
+awnings line it, with stalls, cafes, trees, bins, traffic signs, poles and cables; parked
+cars and motorbikes are props that the obstacle switch can remove. One layout
+(`src/world/maps/oneWay.ts`) drives both the drawing and the collisions. All artwork is
+original. The GLB has 9 drawn meshes, a motorbike template and the pedestrian template.
 
-![Roadside asphalt, curbs, sidewalk, barrier, fence and background frontage](images/phase-8/roadside-overview.png)
+The most main-pass calls found in free drive (gate 100) is 96, in a night storm with every
+learner lamp lit (reverse, brake, handbrake, headlights, wipers, hazards and seatbelt warning)
+and a mirror picked for adjustment. It is 95 without the mirror and 87 with only the headlights
+on, all at (-1.15, -47, 0) in chase view, 86-94 s. This is the highest found in a sweep, not a
+proven maximum.
 
-![Roadside fence rails/posts, sidewalk joints and frontage windows](images/phase-8/roadside-details.png)
+![One-way shopping street from above its south half, with parked cars, the zebra and the school behind the block](images/phase-8/roadside-overview.png)
+
+![Shop fronts, painted signs, awnings, goods and parking bays on Đường 1 chiều](images/phase-8/roadside-details.png)
 
 Issue #11 lowered the curb to 0.11 m (collider centre y 0.055, half extents
 0.15 x 0.055 x 16 m at x = +/-4.2; art and joint lines moved with it). It was
@@ -331,7 +345,9 @@ sedan's chassis corner only 0.8 mm above the curb top, so it now matches the
 0.11 m wheel stops. Tyres rest on the curb's top edge through tyre-edge contact
 (`src/vehicle/tyre-edges.ts`, `rig.ts`) instead of hitting a vertical wall: a
 touch is a warning in lessons and climbing or mounting fails. Roadside driving
-bounds are the curb's outer face (half width 4.35 m).
+bounds are the curb's outer face (half width 4.35 m). (This paragraph records the change on
+the road as it was before issue #117. The kerbs are now 0.3 x 0.11 m `CurbSolids` with the
+main-street faces at x = +/-4.05 m.)
 
 Lowest chassis-box corner above the curb top during a hard brake (brake 1) from
 2 m/s beside the curb, tyre 0.02 m from its face (`edge-physics.test.ts`), for
@@ -385,8 +401,8 @@ should be more forgiving is a developer product ruling that is not yet made; the
 minimal lever would be to scale the engagement advance (or the impact-damper cap)
 by the into-face fraction. Until then these thresholds are pinned as measured.
 
-The roadside GLB's
-triangle count is unchanged; it is 4 bytes larger (162,800).
+With that change the roadside GLB's
+triangle count was unchanged and it grew by 4 bytes (to 162,800).
 
 ### Parked lesson cars and guidance
 
@@ -414,12 +430,12 @@ All GLBs are self-contained and use no external image/buffer resources.
 
 | Selected pair | Uncompressed bytes |
 |---|---:|
-| Sedan + garage | 572,288 |
-| Sedan + roadside | 546,292 |
-| CUV + garage | 616,288 |
-| CUV + roadside | 590,292 |
+| Sedan + garage | 748,500 |
+| Sedan + roadside | 2,683,060 |
+| CUV + garage | 786,848 |
+| CUV + roadside | 2,721,408 |
 
-All pairs are below the 5,000,000-byte gate.
+All pairs are below the 5,000,000-byte gate (measured 2026-12-23).
 
 The test fixture measures the real view pipeline at a settled spawn with
 driver view, trajectory and overhead enabled, 1280 x 720. Counters are reset
@@ -445,6 +461,16 @@ main-pass calls (Stage 1, 11,714 triangles). At the wheel-stop touching poses
 sampled frame stayed at or below the 100 sandbox / 140 lesson main-pass gates.
 Parked clones are 2,790 (sedan) and 2,996 (CUV) triangles, below the 4,000 gate.
 The hidden lit-lamp meshes add no draw calls; each is one batched mesh, so a lit node adds one call where it is in view.
+The roadside rows above describe the road before issue #117. The same fixture measured on
+Đường 1 chiều on 2026-12-23 (spawn, no actors):
+
+| Scene | Main calls / triangles | Three mirror calls | Overhead calls | Composite calls | Full-frame calls |
+|---|---:|---|---:|---:|---:|
+| Sedan + roadside | 41 / 45,930 | 24 + 22 + 24 | 44 | 1 | 156 |
+| CUV + roadside | 39 / 46,516 | 24 + 22 + 23 | 44 | 1 | 153 |
+
+With traffic and walkers the counts are higher (see "Đường 1 chiều" above).
+
 The table predates the issue #23 `DriverSeat` split, which adds at most one
 main-pass call where the seat is in view (see "Driver seat (issue #23)" above). It also predates the issue #32 gated shifter, which adds
 the visible new meshes (`ShifterPivot`, one lit `GearLamp` and the new sedan lever, about 2-3

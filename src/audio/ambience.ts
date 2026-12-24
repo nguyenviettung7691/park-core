@@ -1,22 +1,23 @@
 /**
  * Weather, time-of-day and map ambience: looping noise beds built lazily on the first frame that
- * needs each one, plus scheduled one-shots (thunder, rooster, birds, barks), all heard through one
- * shared cabin low-pass on the driving bus.
+ * needs each one, plus scheduled one-shots (thunder, rooster, birds, barks, street horns,
+ * motorbikes and vendor calls), all heard through one shared cabin low-pass on the driving bus.
  */
 import {
   ambienceLevels, barkCount, nextGapS, oneShotPlan, type AmbienceFrame, type AmbienceLevels,
   type GapRange, type OneShotPlan,
 } from './ambience-model';
 import {
-  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, MARKET_PEAK_GAIN,
-  RAIN_PEAK_GAIN, ROOM_PEAK_GAIN, ROOSTER_PEAK_GAIN, SHELTER_OUTDOOR_SCALE, THUNDER_PEAK_GAIN,
-  WIND_PEAK_GAIN,
+  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, HORN_PEAK_GAIN,
+  MARKET_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, RAIN_PEAK_GAIN, ROOM_PEAK_GAIN, ROOSTER_PEAK_GAIN,
+  SHELTER_OUTDOOR_SCALE, THUNDER_PEAK_GAIN, TRAFFIC_PEAK_GAIN, VENDOR_PEAK_GAIN, WIND_PEAK_GAIN,
 } from './mix';
 import { BED_SPECS, createBed, type Bed, type BedKind } from './voices/beds';
 import { synthBird } from './voices/birds';
 import type { VoiceKit } from './voices/core';
 import { synthBark } from './voices/dog';
 import { synthRooster } from './voices/rooster';
+import { synthHorn, synthMotorbike, synthVendor } from './voices/street';
 import { synthThunder } from './voices/thunder';
 
 /** Level changes, including shelter, glide with this time constant. */
@@ -24,11 +25,11 @@ const TIME_CONSTANT_S = 0.4;
 /** silence() fades the one-shot path this fast. */
 const SILENCE_TIME_CONSTANT_S = 0.01;
 
-const BED_KINDS: readonly BedKind[] = ['rain', 'wind', 'air', 'market', 'room'];
+const BED_KINDS: readonly BedKind[] = ['rain', 'wind', 'air', 'market', 'room', 'traffic'];
 
 const PEAKS: Readonly<Record<BedKind, number>> = {
   rain: RAIN_PEAK_GAIN, wind: WIND_PEAK_GAIN, air: AIR_PEAK_GAIN,
-  market: MARKET_PEAK_GAIN, room: ROOM_PEAK_GAIN,
+  market: MARKET_PEAK_GAIN, room: ROOM_PEAK_GAIN, traffic: TRAFFIC_PEAK_GAIN,
 };
 
 export interface AmbienceSounds {
@@ -52,11 +53,15 @@ export interface AmbienceOneShots {
   rooster: AmbienceOneShot;
   bird: AmbienceOneShot;
   bark: AmbienceOneShot;
+  horn: AmbienceOneShot;
+  motorbike: AmbienceOneShot;
+  vendor: AmbienceOneShot;
 }
 
 /** The default registry: every one-shot synthesised. A sample player would replace an entry. */
 export const synthOneShots: AmbienceOneShots = {
   thunder: synthThunder, rooster: synthRooster, bird: synthBird, bark: synthBark,
+  horn: synthHorn, motorbike: synthMotorbike, vendor: synthVendor,
 };
 
 /** One-shot timers advance at most this much per frame, so a long pause fires no backlog. */
@@ -65,7 +70,7 @@ const MAX_STEP_S = 0.1;
 const BARK_STEP_MIN_S = 0.25;
 const BARK_STEP_SPREAD_S = 0.15;
 
-type Scheduled = 'thunder' | 'rooster' | 'birds' | 'barks';
+type Scheduled = 'thunder' | 'rooster' | 'birds' | 'barks' | 'horns' | 'motorbikes' | 'vendor';
 
 const unit = (r: number) => (Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0);
 
@@ -73,11 +78,18 @@ export function createAmbienceSounds(
   kit: VoiceKit, random: () => number = Math.random, oneShots: AmbienceOneShots = synthOneShots,
 ): AmbienceSounds {
   const { context } = kit;
-  const levels: AmbienceLevels = { rain: 0, wind: 0, air: 0, market: 0, room: 0 };
-  const plan: OneShotPlan = { thunder: null, thunderLevel: 0, rooster: null, birds: null, barks: null };
+  const levels: AmbienceLevels = { rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0 };
+  const plan: OneShotPlan = {
+    thunder: null, thunderLevel: 0, rooster: null, birds: null, barks: null,
+    horns: null, motorbikes: null, vendor: null,
+  };
   /** Seconds until each kind's next one-shot; NaN when not scheduled (next frame starts a gap). */
-  const timers: Record<Scheduled, number> = { thunder: NaN, rooster: NaN, birds: NaN, barks: NaN };
-  const beds: Record<BedKind, Bed | null> = { rain: null, wind: null, air: null, market: null, room: null };
+  const timers: Record<Scheduled, number> = {
+    thunder: NaN, rooster: NaN, birds: NaN, barks: NaN, horns: NaN, motorbikes: NaN, vendor: NaN,
+  };
+  const beds: Record<BedKind, Bed | null> = {
+    rain: null, wind: null, air: null, market: null, room: null, traffic: null,
+  };
   /** Beds feed the master, the master the cabin low-pass, the cabin the bus; built on first use. */
   let master: GainNode | null = null;
   let cabin: BiquadFilterNode | null = null;
@@ -93,6 +105,7 @@ export function createAmbienceSounds(
 
   function clearTimers() {
     timers.thunder = NaN; timers.rooster = NaN; timers.birds = NaN; timers.barks = NaN;
+    timers.horns = NaN; timers.motorbikes = NaN; timers.vendor = NaN;
   }
 
   /** Counts one kind down by `stepS`; true (at most once per frame) when it is due. */
@@ -133,6 +146,11 @@ export function createAmbienceSounds(
     }
     if (due('rooster', plan.rooster, stepS)) playOne(oneShots.rooster, ROOSTER_PEAK_GAIN * shelter, 0);
     if (due('birds', plan.birds, stepS)) playOne(oneShots.bird, BIRD_PEAK_GAIN * shelter, 0);
+    if (due('horns', plan.horns, stepS)) playOne(oneShots.horn, HORN_PEAK_GAIN * shelter, 0);
+    if (due('motorbikes', plan.motorbikes, stepS)) {
+      playOne(oneShots.motorbike, MOTORBIKE_PEAK_GAIN * shelter, 0);
+    }
+    if (due('vendor', plan.vendor, stepS)) playOne(oneShots.vendor, VENDOR_PEAK_GAIN * shelter, 0);
     if (due('barks', plan.barks, stepS)) {
       const count = barkCount(random);
       let delayS = 0;

@@ -10,7 +10,7 @@ Park-Core is a browser-based 3D parking simulator prototype for practicing
 low-speed maneuvers and spatial awareness. Its learner-facing interface is in
 Vietnamese.
 
-![Park-Core lesson hub: a spotlighted lesson with its manoeuvre diagram, the five-lesson roadmap and progress](docs/images/ui-batch-02/menu.png)
+![Park-Core lesson hub: a spotlighted lesson with its manoeuvre diagram, the nine-lesson roadmap and progress](docs/images/ui-batch-02/menu.png)
 
 ![Ivory CUV with original garage artwork in the actual chase view](docs/images/phase-8/app-driving.png)
 
@@ -18,7 +18,7 @@ Vietnamese.
 
 ## Features & Modules
 
-- **Guided lessons:** Five authored parking lessons with checkpoint guidance,
+- **Guided lessons:** Nine authored parking lessons with checkpoint guidance,
   parking evaluation, attempt recaps, and success-only stage progression.
   A lesson checklist on the driving screen lists every step (done, current, upcoming) and ticks
   each requirement of the current step live, such as the gear and the parking brake.
@@ -27,10 +27,16 @@ Vietnamese.
 - **Tutorial-first interface:** Illustrated lesson goals, a stable driving
   coach, paused settings, and constructive recaps with expandable metrics.
 - **Vehicles and scenery:** Distinct original Sedan/CUV artwork, cockpits,
-  six original environments (garage, roadside, narrow alley, two-way street, park
+  six original environments (garage, *Đường 1 chiều*, narrow alley, two-way street, park
   country road and a multi-storey car park with 1:8 ramps), and visible parked lesson vehicles.
+  *Đường 1 chiều* is a Vietnamese shopping street about 100 m long, with two lanes one way
+  and a drivable one-way loop round a block.
   Free drive offers all six maps chosen from a picker on the main menu and remembered
   with your progress; lessons keep their own environments.
+
+  ![One-way shopping street free-drive map seen from above, with the loop round its block](docs/images/maps/roadside.png)
+
+  ![Đường 1 chiều from the driver's seat at the spawn: shop signs, parked cars and two lanes running one way](docs/images/maps/roadside-driver.png)
 
   ![Alley free-drive map seen from above](docs/images/maps/alley.png)
 
@@ -50,17 +56,17 @@ Vietnamese.
   they are needed. The garage and the car park's covered decks stay dry under steady
   ceiling light.
 
-  ![Roadside at clear noon, chase view](docs/images/weather/roadside-noon-clear.png)
+  ![Đường 1 chiều at clear noon, chase view between the open shop fronts](docs/images/weather/roadside-noon-clear.png)
 
-  ![Roadside at a cloudy sunset, chase view](docs/images/weather/roadside-sunset-cloudy.png)
+  ![Đường 1 chiều at a cloudy sunset, chase view](docs/images/weather/roadside-sunset-cloudy.png)
 
-  ![Roadside at night with the headlights lighting the road ahead](docs/images/weather/roadside-night-headlights.png)
+  ![Đường 1 chiều at night: lit shop fronts and the headlights lighting the road ahead](docs/images/weather/roadside-night-headlights.png)
 
-  ![Roadside in fog at noon, the far end of the street fading out](docs/images/weather/roadside-noon-fog.png)
+  ![Đường 1 chiều in fog at noon, the far end of the street fading out](docs/images/weather/roadside-noon-fog.png)
 
-  ![Roadside in an afternoon storm with rain streaks and drops on the windscreen](docs/images/weather/roadside-afternoon-storm.png)
+  ![Đường 1 chiều in an afternoon storm from the driver's seat, with rain streaks and the wipers running](docs/images/weather/roadside-afternoon-storm.png)
 
-  ![Roadside in fog at noon with the 360-degree inset on: the car stays clear from above while the street ahead fades](docs/images/weather/roadside-fog-overhead.png)
+  ![Đường 1 chiều in fog at noon with the 360-degree inset on: the car stays clear from above while the street ahead fades](docs/images/weather/roadside-fog-overhead.png)
 
   ![Car park level 1 at night under indoor light, outside dark beyond the parapets](docs/images/weather/carpark-l1-night.png)
 
@@ -71,8 +77,8 @@ Vietnamese.
   menu, *Người đi bộ* (pedestrians), *Xe đang chạy* (moving cars) and *Vật cản*
   (obstacles such as parked cars, bikes and rocks). They are remembered with your
   progress and applied when the drive starts; lessons are unaffected and always keep
-  their authored actors and obstacles. The obstacle switch is disabled on the garage
-  and roadside, which have none.
+  their authored actors and obstacles. The obstacle switch is disabled on the garage,
+  which has none.
 
   ![Free-drive menu with the Thế giới switches, cars switched off on the alley map](docs/images/test-drive-world/menu-world-elements.png)
 - **Other road users:** In free drive the moving cars and walkers behave like real ones.
@@ -82,6 +88,10 @@ Vietnamese.
   - They slow for corners and for rain, fog and storms.
   - On the two-way street, one car gives way to the other at the narrow stretch beside
     the parked row.
+  - On the one-way street, cars wait behind a stopped learner. The first car overtakes, when
+    the other lane is clear, only a learner stopped on the middle of the main street (from just
+    behind the free-drive start to about 26 m ahead of it); elsewhere cars wait until the
+    learner moves. A car that has rejoined from the loop does not overtake.
   - Walkers keep to the sidewalks, wall sides and footpaths of each map.
   - Walkers follow a yield-or-go rule. For a fast or close car they step aside to the
     wall or kerb, or wait at the edge of a crossing. Past a slow or distant car they
@@ -108,7 +118,7 @@ Vietnamese.
   persist in the browser.
 - **Offline use:** After one complete online visit, the whole app works without
   internet: every lesson, map and vehicle, Settings, Help, History, calibration and
-  the benchmark. The download (about 6.7 MB) runs in the background after the app has
+  the benchmark. The download (about 8.9 MB) runs in the background after the app has
   loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
   new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.
@@ -152,9 +162,9 @@ view, audio and input tabs; the same view controls open over the paused drive.*
 
 *Wheel/gamepad calibration uses the same popup frame, with a step progress bar, a highlighted controller illustration and a saved-positions checklist.*
 
-![Game-style Vietnamese lesson briefing popup for stage 3, parallel parking: top-down diagram, vehicle chip, first objective and the start-driving button](docs/images/ui-batch-05/briefing.png)
+![Game-style Vietnamese lesson briefing popup for stage 4, parallel parking on the one-way street: top-down diagram, vehicle, time and weather chips, first objective and the start-driving button](docs/images/ui-batch-05/briefing.png)
 
-*Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the first objective and one clear start action.*
+*Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the lesson's time and weather, the first objective and one clear start action.*
 
 ![Vietnamese lesson HUD: step card with the observation checklist top left, the front and rear sensor cards stacked above the speed and gear card with separate gas and brake bars, and the C/O/T/N quick-settings strip top right](docs/images/ui-batch-06/hud.png)
 

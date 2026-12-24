@@ -49,7 +49,12 @@ export function filterProps(
   return elements.obstacles ? placements : [];
 }
 
-/** Garage and roadside have no layout, so no props to hide. */
+/** The placements a lesson draws and collides. */
+export function lessonProps(placements: readonly PropPlacement[]): readonly PropPlacement[] {
+  return placements.filter(({ freeDriveOnly }) => !freeDriveOnly);
+}
+
+/** The garage has no layout, so no props to hide. */
 export function hasObstacles(environmentId: EnvironmentId): boolean {
   return (mapLayouts[environmentId]?.props.length ?? 0) > 0;
 }

@@ -1,22 +1,24 @@
 import {
-  BoxGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry, Sprite, type Material, type Object3D, type SpotLight,
+  BoxGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, SphereGeometry, Sprite, type Material, type Object3D, type SpotLight,
 } from 'three';
 import type { ActorDefinition, Vec3Data, VehicleId } from '../contracts';
 import type { ActorPose } from '../world/actors';
 import { npcHeadlightsOn, type Conditions } from '../world/weather/conditions';
+import { mergeShell } from './merge-shell';
 import { createNpcCar, type NpcCar } from './npc-car';
 
 export interface ActorsScene {
   readonly group: Group;
   /** One headlight beam per NPC car, in definition order. */
   readonly beams: readonly SpotLight[];
-  /** The NPC cars, in definition order. */
-  readonly cars: readonly { readonly model: VehicleId; readonly root: Object3D }[];
+  /** The NPC cars, in definition order, with the model each was made from. */
+  readonly cars: readonly { readonly model: VehicleId; readonly root: Object3D; readonly template: Object3D }[];
   update(previous: readonly ActorPose[], current: readonly ActorPose[], alpha: number,
     timeS: number): void;
   dispose(): void;
 }
 
+const LIMBS = ['PedestrianLegL', 'PedestrianLegR', 'PedestrianArmL', 'PedestrianArmR'];
 const SWING_RAD = 0.5;
 const STRIDE_PERIOD_M = 0.7;
 const HIP_Y = 0.8;
@@ -89,7 +91,7 @@ export function createActorsScene(
   group.name = 'lesson-actors';
   const visuals = new Map<string, ActorVisual>();
   const beams: SpotLight[] = [];
-  const cars: { model: VehicleId; root: Object3D }[] = [];
+  const cars: { model: VehicleId; root: Object3D; template: Object3D }[] = [];
   for (const definition of definitions) {
     const wrapper = new Group();
     wrapper.name = definition.id;
@@ -99,10 +101,11 @@ export function createActorsScene(
     let car: NpcCar | undefined;
     if (definition.kind === 'car') {
       const model = definition.model ?? 'sedan';
-      car = createNpcCar(vehicleTemplates[model], model);
+      const template = vehicleTemplates[model];
+      car = createNpcCar(template, model);
       body = car.root;
       beams.push(car.beam);
-      cars.push({ model, root: car.root });
+      cars.push({ model, root: car.root, template });
     } else {
       if (pedestrianTemplate) {
         body = cloneOwned(pedestrianTemplate);
@@ -110,6 +113,8 @@ export function createActorsScene(
       } else {
         body = createPlaceholderPedestrian();
       }
+      // The head never moves on its own, so it joins the body.
+      mergeShell(body, LIMBS, 'PedestrianBody');
     }
     wrapper.add(body);
     group.add(wrapper);
@@ -173,6 +178,7 @@ export function createActorsScene(
         // Glare sprite materials are per car; their texture is a shared cache and stays alive.
         if (object instanceof Sprite) { resources.add(object.material); return; }
         if (!(object instanceof Mesh)) return;
+        if (object instanceof InstancedMesh) resources.add(object);
         resources.add(object.geometry);
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const material of materials) resources.add(material);

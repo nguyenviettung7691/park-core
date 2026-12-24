@@ -23,8 +23,8 @@ it.each(['sedan', 'cuv'] as const)('wiper arms ride along on NPC and parked %s c
     ['parked', (t: typeof plain) => createParkedVehicle(t!, box)]] as const) {
     const before = make(plain), after = make(armed);
     expect(vertices(after)).toBeGreaterThan(vertices(before));
-    // A parked car's arms never move, so they cost no draw calls of their own.
-    expect(drawn(after) - drawn(before)).toBe(kind === 'parked' ? 0 : 2);
+    // A parked car's arms never move, so they cost no draw calls of their own; an NPC car's cost one.
+    expect(drawn(after) - drawn(before)).toBe(kind === 'parked' ? 0 : 1);
     if (kind === 'npc') expect(after.getObjectByName('WiperArmLeft')).toBeDefined();
     const scale = (car: typeof before) => car.getObjectByName('Exterior')!.getWorldScale(new Vector3()).toArray();
     before.updateMatrixWorld(true);

@@ -4,10 +4,12 @@ import * as CANNON from 'cannon-es';
 import {
   Box3, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3,
   Vector4,
+  Matrix4,
 } from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { mapLayouts } from '../world/maps/index';
+import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
@@ -19,7 +21,7 @@ import { buildPrototypeScene } from './prototype';
 import { testGamepad } from '../test/gamepad';
 import * as rumbleModule from '../haptics/rumble';
 import { wheelStopTemplate } from '../test/vehicle-template';
-import type { SensorReading } from '../contracts';
+import type { EnvironmentId, SensorReading } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { drivingNodes, RecordingContext } from '../test/fake-audio';
 import { pedestrian, turnBackDetour } from '../world/actor-schedules';
@@ -75,6 +77,18 @@ function options(settingsOverride: PrototypeOptions['settings'] = settings) {
     conditions: LESSON_CONDITIONS,
     worldElements: DEFAULT_WORLD_ELEMENTS,
   };
+}
+
+/** Options on a map whose props need templates: the stand-in environment gets an empty one of each. */
+function mapOptions<Id extends EnvironmentId>(environmentId: Id) {
+  const config = { ...options(), environmentId };
+  for (const { template } of Object.values(PROP_SPECS)) {
+    if (!template) continue;
+    const mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
+    mesh.name = template;
+    config.sceneAssets.environment.add(mesh);
+  }
+  return config;
 }
 
 function gamepadOptions() {
@@ -635,7 +649,7 @@ describe('preview lifecycle', () => {
   describe('curb tyre touch', () => {
     function touchCurb(f: ReturnType<typeof fixture>, mode: Parameters<typeof startPreview>[5]) {
       const p = startPreview(
-        f.canvas, f.container, f.events, { ...options(), environmentId: 'roadside' },
+        f.canvas, f.container, f.events, mapOptions('roadside'),
         f.deps, mode,
       );
       f.canvas.focus();
@@ -661,7 +675,7 @@ describe('preview lifecycle', () => {
     /** Car square to the right curb with the front tyres already up its face (none -> climbing). */
     function mountCurb(f: ReturnType<typeof fixture>, mode: Parameters<typeof startPreview>[5]) {
       const p = startPreview(
-        f.canvas, f.container, f.events, { ...options(), environmentId: 'roadside' },
+        f.canvas, f.container, f.events, mapOptions('roadside'),
         f.deps, mode,
       );
       f.canvas.focus();
@@ -752,14 +766,16 @@ describe('preview lifecycle', () => {
       const f = fixture();
       const p = touchCurb(f, { kind: 'lesson', scenario: scenarios[4]! });
       expect(f.events.onAttemptOutcome).not.toHaveBeenCalled();
-      // End the attempt: put the car into the roadside fence (a chassis collision).
+      // End the attempt: put the car into a shop front at x = 8 (a chassis collision).
       const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
       body.position.x = 7.4;
+      body.position.z = -4;
       body.velocity.setZero();
       for (let i = 0; i < 60 && !f.events.onAttemptOutcome.mock.calls.length; i++) f.frame();
       expect(f.events.onAttemptOutcome).toHaveBeenCalledOnce();
       expect(f.events.onAttemptOutcome.mock.lastCall?.[0]).toMatchObject({
         outcome: 'fail', failureReason: 'collision', curbTouches: 1,
+        obstacleId: expect.stringMatching(/^roadside-block-w/),
       });
       p.dispose();
     });
@@ -797,17 +813,61 @@ describe('preview lifecycle', () => {
   it.each([3, 5] as const)('keeps the map markings for lesson %i on a map environment', (stageId) => {
     const f = fixture();
     const scenario = scenarios[stageId]!;
-    const config = { ...options(), environmentId: scenario.environmentId };
-    // Lessons always place the map's props, so the stand-in environment needs their templates.
-    for (const { template } of Object.values(PROP_SPECS)) {
-      if (!template) continue;
-      const mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
-      mesh.name = template;
-      config.sceneAssets.environment.add(mesh);
-    }
+    const config = mapOptions(scenario.environmentId);
     const p = startPreview(f.canvas, f.container, f.events, config, f.deps, { kind: 'lesson', scenario });
     expect(config.sceneAssets.environment.getObjectByName('ParkingMarkings')!.visible).toBe(true);
     p.dispose();
+  });
+
+  /** Stands a hand-built layout in for the garage while `run` builds and drives a preview. */
+  function withGarageLayout(layout: Partial<MapLayout>, run: () => void) {
+    const layouts = mapLayouts as Partial<Record<'garage', MapLayout>>;
+    layouts.garage = {
+      id: 'garage', solids: [], props: [], spawn: { x: 0, z: 4, yawRad: 0 }, route: [],
+      parkingSpots: [], ...layout,
+    };
+    try { run(); } finally { delete layouts.garage; }
+  }
+
+  it('hides own-bay maps\' markings and free-drive-only props in a lesson', () => {
+    // Built outside the stand-in: options() would cache its free-drive colliders for the next test.
+    const config = options();
+    withGarageLayout({
+      ownLessonBays: true,
+      // No template in the stand-in environment: drawing this motorbike would fail to start.
+      props: [{ id: 'garage-prop-m1', kind: 'motorbike', x: 6, z: 6, yawRad: 0, freeDriveOnly: true }],
+    }, () => {
+      const f = fixture();
+      const p = startPreview(f.canvas, f.container, f.events, config, f.deps,
+        { kind: 'lesson', scenario: scenarios[1]! });
+      expect(config.sceneAssets.environment.getObjectByName('ParkingMarkings')!.visible).toBe(false);
+      p.dispose();
+    });
+  });
+
+  // The boundary ends the street on the left half, an ordinary wall on the right half.
+  it.each([
+    [-7, ['contact', 'map-end'], 'contactStopMapEnd'],
+    [7, ['contact'], 'contactStop'],
+  ] as const)('names what a free drive hit at x = %i', (x, paused, notice) => {
+    withGarageLayout({
+      solids: [{ id: 'garage-wall', kind: 'obstacle', art: 'wall', centerM: [7.5, 2.8, -14.8],
+        halfExtentsM: [7.5, 2.8, 0.2], yawRad: 0 }],
+      boundaries: [{ id: 'garage-map-end', centerM: [-7.5, 2.8, -14.8],
+        halfExtentsM: [7.5, 2.8, 0.2] }],
+    }, () => {
+      const f = fixture();
+      const p = createPreview(f.canvas, f.container, f.events, f.deps);
+      const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+      body.position.x = x;
+      body.position.z = -12.415;
+      body.velocity.z = -15 / 3.6;
+      f.frame(100);
+      expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith(...paused);
+      expect(f.events.onNotice).toHaveBeenCalledWith(notice);
+      expect(p.resume()).toBe(false);
+      p.dispose();
+    });
   });
 
   it('fails a lesson on mapped chassis contact before advancing its checkpoint', () => {
@@ -2125,7 +2185,7 @@ describe('preview observation checks', () => {
     const events = { ...f.events, onObservationPrompt };
     const scenario = scenarios[4]!;
     const p = startPreview(f.canvas, f.container, events,
-      { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
+      mapOptions(scenario.environmentId), f.deps, { kind: 'lesson', scenario });
     f.canvas.focus();
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
@@ -2343,7 +2403,8 @@ describe('controller rumble in the preview', () => {
     const f = fixture();
     const pad = testGamepad();
     const scenario = scenarios[4]!;
-    const p = startGamepad(f, pad, { environmentId: scenario.environmentId }, { kind: 'lesson', scenario });
+    const { environmentId, sceneAssets } = mapOptions(scenario.environmentId);
+    const p = startGamepad(f, pad, { environmentId, sceneAssets }, { kind: 'lesson', scenario });
     const stop = vi.spyOn(lastRumble(), 'stop');
     const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
     const front = -deriveGeometry(profiles.sedan).frontAxleZ;
@@ -2513,7 +2574,7 @@ describe('weather conditions in the preview', () => {
   }
   function start(f: ReturnType<typeof fixture>, environmentId: 'roadside' | 'garage', weather: 'storm' | 'clear') {
     const p = startPreview(f.canvas, f.container, f.events,
-      { ...options(), environmentId, conditions: { timeOfDay: 'noon', weather } }, f.deps);
+      { ...mapOptions(environmentId), conditions: { timeOfDay: 'noon', weather } }, f.deps);
     f.canvas.focus();
     void p.requestPointerLock();
     p.resume();
@@ -2544,7 +2605,7 @@ describe('weather conditions in the preview', () => {
     const f = fixture();
     const onWeatherHint = vi.fn();
     const p = startPreview(f.canvas, f.container, { ...f.events, onWeatherHint },
-      { ...options(), environmentId: 'roadside', conditions: { timeOfDay: 'night', weather: 'clear' } },
+      { ...mapOptions('roadside'), conditions: { timeOfDay: 'night', weather: 'clear' } },
       f.deps);
     f.canvas.focus();
     void p.requestPointerLock();
@@ -2600,7 +2661,7 @@ describe('rain on the cars in the preview', () => {
   /** A drive whose car has the parts rain needs: a body to land on and a wiper arm. */
   function drive(f: ReturnType<typeof fixture>, environmentId: 'roadside' | 'garage' = 'roadside',
     weather: 'storm' | 'clear' = 'storm') {
-    const opts = { ...options(), environmentId, conditions: { timeOfDay: 'noon', weather } as const };
+    const opts = { ...mapOptions(environmentId), conditions: { timeOfDay: 'noon', weather } as const };
     const { vehicle } = opts.sceneAssets;
     const exterior = vehicle.getObjectByName('Exterior')!;
     const body = new Mesh(new BoxGeometry(1.8, 0.6, 4), new MeshBasicMaterial());
@@ -2613,23 +2674,30 @@ describe('rain on the cars in the preview', () => {
     f.canvas.focus();
     void p.requestPointerLock();
     p.resume();
-    const beads = (name: string) => exterior.getObjectByName(name) as InstancedMesh | undefined;
+    const beads = () => exterior.getObjectByName('rain-beads') as InstancedMesh | undefined;
+    /** Beads that show: a wiped windshield slot has no size. */
+    const drawn = () => {
+      const mesh = beads()!, matrix = new Matrix4();
+      return Array.from({ length: mesh.count }, (_, i) => {
+        mesh.getMatrixAt(i, matrix);
+        return matrix.determinant() !== 0;
+      }).filter(Boolean).length;
+    };
     const armRad = () => 2 * Math.asin(Math.min(1, Math.abs(arm.quaternion.z)));
     let time = 0;
     const seconds = (s: number) => { for (let i = 0; i < Math.round(s * 50); i++) f.frame(time += 20); };
-    return { p, exterior, beads, armRad, seconds };
+    return { p, exterior, beads, drawn, armRad, seconds };
   }
 
   it('puts growing drops on the car instead of a screen overlay', () => {
     const f = fixture();
-    const { p, beads, seconds } = drive(f);
+    const { p, drawn, seconds } = drive(f);
     expect(f.container.querySelector('canvas.windscreen-overlay')).toBeNull();
     seconds(1);
-    const early = beads('rain-windshield')!.count, earlyBody = beads('rain-body')!.count;
+    const early = drawn();
     seconds(2);
     expect(early).toBeGreaterThan(5);
-    expect(beads('rain-windshield')!.count).toBeGreaterThan(early);
-    expect(beads('rain-body')!.count).toBeGreaterThan(earlyBody);
+    expect(drawn()).toBeGreaterThan(early);
     p.dispose();
   });
 
@@ -2651,21 +2719,22 @@ describe('rain on the cars in the preview', () => {
     p.enqueue({ type: 'toggle-wipers' });
     seconds(0.5);
     expect(armRad()).toBeGreaterThan(0.5);
-    expect(beads('rain-windshield')).toBeUndefined();
+    expect(beads()).toBeUndefined();
     p.dispose();
   });
 
   it('holds the rain while paused', () => {
     const f = fixture();
-    const { p, beads, seconds } = drive(f);
+    const { p, drawn, seconds } = drive(f);
     seconds(2);
-    const before = beads('rain-windshield')!.count;
+    const before = drawn();
     p.pause();
     f.setTime(60_000);
     void p.requestPointerLock();
     expect(p.resume()).toBe(true);
     f.frame(60_020);
-    expect(beads('rain-windshield')!.count - before).toBeLessThanOrEqual(2);
+    // One 20 ms frame of rain at most: a drop or two on the glass and three on the body.
+    expect(drawn() - before).toBeLessThanOrEqual(5);
     p.dispose();
   });
 
@@ -2676,7 +2745,7 @@ describe('rain on the cars in the preview', () => {
       if (!meshes) scene.traverse((node) => { if (node instanceof InstancedMesh && node.name.startsWith('rain-')) meshes++; });
     });
     const { p } = drive(f);
-    expect(meshes).toBeGreaterThanOrEqual(2);
+    expect(meshes).toBeGreaterThanOrEqual(1);
     p.dispose();
   });
 
@@ -2685,8 +2754,7 @@ describe('rain on the cars in the preview', () => {
     const { p, beads, seconds } = drive(f);
     seconds(0.5);
     p.dispose();
-    expect(beads('rain-windshield')).toBeUndefined();
-    expect(beads('rain-body')).toBeUndefined();
+    expect(beads()).toBeUndefined();
   });
 });
 

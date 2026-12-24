@@ -1,7 +1,10 @@
 import {
-  Box3, BoxGeometry, Light, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Sprite, SpriteMaterial, Vector3,
+  Box3, BoxGeometry, InstancedMesh, Light, Matrix4, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Sprite, SpriteMaterial, Vector3,
 } from 'three';
+import type { VehicleId } from '../contracts';
 import { describe, expect, it } from 'vitest';
+import { buildGlb } from '../../tools/generate-assets.mjs';
+import { parseGlb } from '../test/parse-glb';
 import { vehicleTemplate } from '../test/vehicle-template';
 import { createNpcCar, glareFacing } from './npc-car';
 
@@ -27,8 +30,9 @@ function bodyBounds(root: Object3D): Box3 {
   const visit = (node: Object3D) => {
     if (node.name.endsWith('Lit')) return;
     if (node instanceof Mesh) {
-      node.geometry.computeBoundingBox();
-      bounds.union(node.geometry.boundingBox!.clone().applyMatrix4(node.matrixWorld));
+      const source = node instanceof InstancedMesh ? node : node.geometry;
+      source.computeBoundingBox();
+      bounds.union(source.boundingBox!.clone().applyMatrix4(node.matrixWorld));
     }
     for (const child of node.children) visit(child);
   };
@@ -114,23 +118,28 @@ describe('npc car', () => {
     let lights = 0;
     car.root.traverse((node) => { if (node instanceof Light) lights += 1; });
     expect(lights).toBe(1);
-    // Two 0.3 x 0.12 m panels at the nose, inboard of the body sides.
-    const panels: Mesh[] = [];
-    headlamps.traverse((node) => { if (node instanceof Mesh) panels.push(node); });
-    expect(panels.length).toBe(2);
+    // One mesh of two 0.3 x 0.12 m panels at the nose, inboard of the body sides, facing ahead.
+    const meshes: Mesh[] = [];
+    headlamps.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });
+    expect(meshes).toHaveLength(1);
+    const [panels] = meshes;
+    const material = panels!.material as MeshBasicMaterial;
+    expect(material).toBeInstanceOf(MeshBasicMaterial);
+    expect(material.color.getHexString()).toBe('fff4d6');
     car.root.updateMatrixWorld(true);
-    for (const panel of panels) {
-      const at = panel.getWorldPosition(new Vector3());
-      expect(Math.abs(at.x)).toBeCloseTo(1.8 / 2 - 0.3, 6);
+    const { position, normal } = panels!.geometry.attributes;
+    const corners = Array.from({ length: position!.count }, (_, k) =>
+      new Vector3().fromBufferAttribute(position!, k).applyMatrix4(panels!.matrixWorld));
+    for (const side of [-1, 1]) {
+      const panel = new Box3().setFromPoints(corners.filter(({ x }) => Math.sign(x) === side));
+      const at = panel.getCenter(new Vector3()), size = panel.getSize(new Vector3());
+      expect(at.x).toBeCloseTo(side * (1.8 / 2 - 0.3), 6);
       expect(at.y).toBeCloseTo(0.65, 6);
       expect(at.z).toBeCloseTo(-4.6 / 2 - 0.01, 6);
-      const material = panel.material as MeshBasicMaterial;
-      expect(material).toBeInstanceOf(MeshBasicMaterial);
-      expect(material.color.getHexString()).toBe('fff4d6');
-      panel.geometry.computeBoundingBox();
-      const size = panel.geometry.boundingBox!.getSize(new Vector3());
-      expect([size.x, size.y].map((v) => Number(v.toFixed(6)))).toEqual([0.3, 0.12]);
+      expect(size.x).toBeCloseTo(0.3, 6);
+      expect(size.y).toBeCloseTo(0.12, 6);
     }
+    for (let k = 0; k < normal!.count; k++) expect(normal!.getZ(k)).toBeCloseTo(-1, 6);
   });
 
   it('owns its geometries and materials', () => {
@@ -226,7 +235,133 @@ describe('npc car', () => {
           expect(node.material).not.toBeInstanceOf(MeshBasicMaterial);
         });
       }
-      expect((car.root.getObjectByName('HeadlampLeft') as Mesh).material).toBeInstanceOf(MeshBasicMaterial);
+      expect((car.root.getObjectByName('HeadlampsLit') as Mesh).material).toBeInstanceOf(MeshBasicMaterial);
     }
+  });
+});
+
+describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: VehicleId) => {
+  const load = async () => (await parseGlb(buildGlb(id))).children[0]!;
+  const WHEELS = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'], ARMS = ['WiperArmLeft', 'WiperArmRight'];
+  const shown = (root: Object3D) => {
+    const meshes: Mesh[] = [];
+    root.traverseVisible((node) => { if (node instanceof Mesh) meshes.push(node); });
+    return meshes;
+  };
+  /** Every triangle corner in drawing order: place and normal in `frame`, and colour. */
+  function corners(meshes: readonly Mesh[], frame: Object3D): number[][] {
+    const toFrame = frame.matrixWorld.clone().invert();
+    return meshes.flatMap((mesh) => {
+      const matrix = toFrame.clone().multiply(mesh.matrixWorld);
+      const { position, normal, color } = mesh.geometry.attributes;
+      return Array.from(mesh.geometry.getIndex()!.array, (i) => [
+        ...new Vector3().fromBufferAttribute(position!, i).applyMatrix4(matrix).toArray(),
+        ...new Vector3().fromBufferAttribute(normal!, i).transformDirection(matrix).toArray(),
+        color!.getX(i), color!.getY(i), color!.getZ(i),
+      ]);
+    });
+  }
+
+  it('is one mesh beside one for the wheels and one for the wiper arms', async () => {
+    const car = createNpcCar(await load(), id);
+    car.update(calm, false, 0);
+    expect(shown(car.root).map(({ name }) => name).sort()).toEqual(['Body', 'Wheels', 'WiperArms']);
+  });
+
+  it('draws each wheel and arm where its own node is, however they turn', async () => {
+    const template = await load();
+    const car = createNpcCar(template, id);
+    const drawn = (name: string) => car.root.getObjectByName(name) as InstancedMesh;
+    const expectInPlace = () => {
+      car.root.updateMatrixWorld();
+      for (const [mesh, names] of [[drawn('Wheels'), WHEELS], [drawn('WiperArms'), ARMS]] as const) {
+        expect(mesh.count).toBe(names.length);
+        names.forEach((name, i) => {
+          const matrix = new Matrix4();
+          mesh.getMatrixAt(i, matrix);
+          const node = car.root.getObjectByName(name)!.matrixWorld.elements;
+          matrix.premultiply(mesh.matrixWorld).elements.forEach((value, k) => expect(value).toBeCloseTo(node[k]!, 5));
+          const shape = (template.getObjectByName(name) as Mesh).geometry;
+          for (const part of ['position', 'normal', 'color']) {
+            expect(mesh.geometry.getAttribute(part).array).toEqual(shape.getAttribute(part).array);
+          }
+        });
+      }
+    };
+    expectInPlace();
+    car.root.position.set(3, 0, -7);
+    car.root.rotation.y = 0.8;
+    car.update({ ...calm, strideM: 1.3, steerRad: 0.4 }, false, 0);
+    for (const name of ARMS) car.root.getObjectByName(name)!.rotateZ(1.2);
+    expectInPlace();
+    // Nothing is sent to the GPU again until something turns.
+    const { version } = drawn('Wheels').instanceMatrix;
+    car.root.updateMatrixWorld();
+    expect(drawn('Wheels').instanceMatrix.version).toBe(version);
+    car.update({ ...calm, strideM: 1.4, steerRad: 0.4 }, false, 0);
+    car.root.updateMatrixWorld();
+    expect(drawn('Wheels').instanceMatrix.version).toBeGreaterThan(version);
+  });
+
+  it('hides an arm with its node', async () => {
+    const car = createNpcCar(await load(), id);
+    const arms = car.root.getObjectByName('WiperArms') as InstancedMesh;
+    const show = (visible: boolean) => {
+      for (const name of ARMS) car.root.getObjectByName(name)!.visible = visible;
+      car.root.updateMatrixWorld();
+      return arms.count;
+    };
+    expect(show(false)).toBe(0);
+    expect(show(true)).toBe(2);
+  });
+
+  it('is never culled while a wheel or an arm is in view', async () => {
+    const car = createNpcCar(await load(), id);
+    for (const [name, nodes] of [['Wheels', WHEELS], ['WiperArms', ARMS]] as const) {
+      const mesh = car.root.getObjectByName(name) as InstancedMesh;
+      const { position } = mesh.geometry.attributes;
+      for (const turn of [0, 0.6, 1.5, 3]) {
+        car.update({ ...calm, strideM: turn, steerRad: 0.6 }, false, 0);
+        for (const node of nodes) if (name === 'WiperArms') car.root.getObjectByName(node)!.rotateZ(turn);
+        car.root.updateMatrixWorld();
+        const sphere = mesh.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld);
+        for (const node of nodes) {
+          const { matrixWorld } = car.root.getObjectByName(node)!;
+          for (let i = 0; i < position!.count; i++) {
+            const at = new Vector3().fromBufferAttribute(position!, i).applyMatrix4(matrixWorld);
+            expect(sphere.distanceToPoint(at)).toBeLessThan(1e-4);
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps every triangle, normal and colour of the separate parts in place', async () => {
+    const template = await load();
+    const car = createNpcCar(template, id);
+    // Parts as the model has them, with the plain panes in place of the one-sided outer glass.
+    template.getObjectByName('ParkedGlazing')!.visible = true;
+    template.getObjectByName('ExteriorGlazing')!.visible = false;
+    const source = template.getObjectByName('Exterior')!;
+    const parts = shown(source).filter(({ name }) => !name.endsWith('Lit') && ![...WHEELS, ...ARMS].includes(name));
+    expect(parts.length).toBeGreaterThan(5);
+    template.updateMatrixWorld(true);
+    car.root.updateMatrixWorld(true);
+    const separate = corners([...parts].sort((a, b) => Number(b.name === 'Body') - Number(a.name === 'Body')), source);
+    const merged = corners([car.root.getObjectByName('Body') as Mesh], car.root.getObjectByName('Exterior')!);
+    expect(merged).toHaveLength(separate.length);
+    const off = merged.map((corner, i) => Math.max(...corner.map((value, k) => Math.abs(value - separate[i]![k]!))));
+    expect(Math.max(...off)).toBeLessThan(1e-5);
+  });
+
+  it('still lights its lamps, and leaves the model it was made from whole', async () => {
+    const template = await load();
+    const before = shown(template).map(({ name, geometry }) => `${name} ${geometry.uuid}`);
+    const car = createNpcCar(template, id);
+    car.update({ ...calm, braking: true, indicator: 'left' }, true, 0);
+    const lit = shown(car.root).map(({ name }) => name);
+    expect(lit).toEqual(expect.arrayContaining(['BrakeLampsLit', 'TurnSignalLeftLit', 'HeadlampsLit']));
+    expect(lit).not.toContain('ReverseLampsLit');
+    expect(shown(template).map(({ name, geometry }) => `${name} ${geometry.uuid}`)).toEqual(before);
   });
 });

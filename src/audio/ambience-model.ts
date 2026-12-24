@@ -22,6 +22,7 @@ export interface AmbienceLevels {
   air: number;
   market: number;
   room: number;
+  traffic: number;
 }
 
 export type GapRange = readonly [minS: number, maxS: number] | null;
@@ -32,6 +33,9 @@ export interface OneShotPlan {
   rooster: GapRange;
   birds: GapRange;
   barks: GapRange;
+  horns: GapRange;
+  motorbikes: GapRange;
+  vendor: GapRange;
 }
 
 /** Room tone level in a garage or carpark when the car is not under cover. */
@@ -45,6 +49,14 @@ const BIRD_GAP: GapRange = [6, 18];
 const BIRD_GAP_RAIN: GapRange = [15, 40];
 const BARK_GAP_DAY: GapRange = [20, 60];
 const BARK_GAP_NIGHT: GapRange = [12, 30];
+const HORN_GAP_DAY: GapRange = [25, 70];
+const HORN_GAP_NIGHT: GapRange = [90, 180];
+const MOTORBIKE_GAP: GapRange = [12, 35];
+/** Fewer motorbikes at night and in heavy rain or storm. */
+const MOTORBIKE_GAP_QUIET: GapRange = [40, 90];
+const VENDOR_GAP: GapRange = [45, 110];
+/** Shop-street chatter that carries on through heavy rain or storm. */
+const STREET_MARKET_WET_LEVEL = 0.3;
 
 function isEnvironment(value: unknown): value is EnvironmentId {
   switch (value) {
@@ -75,6 +87,27 @@ function windByWeather(weather: Weather): number {
   }
 }
 
+/** Heavy rain or storm, the same weathers that bring thunder. */
+function downpour(weather: Weather): boolean {
+  return weather === 'heavy-rain' || weather === 'storm';
+}
+
+function trafficByTime(timeOfDay: TimeOfDay): number {
+  switch (timeOfDay) {
+    case 'daytime': case 'noon': case 'afternoon': return 1;
+    case 'daybreak': case 'sunset': return 0.7;
+    case 'night': return 0.35;
+  }
+}
+
+/** Murmur of people: the two-way market, and the roadside shops, which rain thins out. */
+function marketLevel(environmentId: EnvironmentId, { weather, timeOfDay }: Conditions): number {
+  if (timeOfDay === 'night') return 0;
+  if (environmentId === 'two-way') return 1;
+  if (environmentId === 'roadside') return downpour(weather) ? STREET_MARKET_WET_LEVEL : 1;
+  return 0;
+}
+
 function airByTime(timeOfDay: TimeOfDay): number {
   switch (timeOfDay) {
     case 'daytime': case 'noon': case 'afternoon': return 1;
@@ -91,7 +124,7 @@ function valid(frame: AmbienceFrame): boolean {
 }
 
 export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): AmbienceLevels {
-  out.rain = 0; out.wind = 0; out.air = 0; out.market = 0; out.room = 0;
+  out.rain = 0; out.wind = 0; out.air = 0; out.market = 0; out.room = 0; out.traffic = 0;
   if (!valid(frame)) return out;
   const { weather, timeOfDay } = frame.conditions;
   const env = frame.environmentId;
@@ -99,7 +132,8 @@ export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): Ambie
   out.rain = rainStrength(weather) * shelter;
   out.wind = windByWeather(weather) * openness(env) * shelter;
   out.air = airByTime(timeOfDay) * shelter;
-  out.market = env === 'two-way' && timeOfDay !== 'night' ? shelter : 0;
+  out.market = marketLevel(env, frame.conditions) * shelter;
+  out.traffic = env === 'roadside' ? trafficByTime(timeOfDay) * shelter : 0;
   // The enclosed hum is full under cover and faint where the driver is out in the open.
   out.room = env === 'garage' || env === 'carpark' ? (frame.covered ? 1 : ROOM_OPEN_LEVEL) : 0;
   return out;
@@ -107,6 +141,7 @@ export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): Ambie
 
 export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan {
   out.thunder = null; out.thunderLevel = 0; out.rooster = null; out.birds = null; out.barks = null;
+  out.horns = null; out.motorbikes = null; out.vendor = null;
   if (!valid(frame)) return out;
   const { weather, timeOfDay } = frame.conditions;
   const env = frame.environmentId;
@@ -123,6 +158,12 @@ export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan
   }
   if (env === 'alley' && weather !== 'storm') {
     out.barks = timeOfDay === 'night' ? BARK_GAP_NIGHT : BARK_GAP_DAY;
+  }
+  if (env === 'roadside') {
+    const night = timeOfDay === 'night';
+    out.horns = night ? HORN_GAP_NIGHT : HORN_GAP_DAY;
+    out.motorbikes = night || downpour(weather) ? MOTORBIKE_GAP_QUIET : MOTORBIKE_GAP;
+    if (!night && rainStrength(weather) === 0) out.vendor = VENDOR_GAP;
   }
   return out;
 }

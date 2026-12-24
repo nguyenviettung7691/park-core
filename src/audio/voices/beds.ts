@@ -25,7 +25,7 @@ export interface BedSpec {
   readonly lfos: readonly BedLfo[];
 }
 
-export type BedKind = 'rain' | 'wind' | 'air' | 'market' | 'room';
+export type BedKind = 'rain' | 'wind' | 'air' | 'market' | 'room' | 'traffic';
 
 export const BED_SPECS: Readonly<Record<BedKind, BedSpec>> = {
   /** Broadband hiss plus a brighter patter band that swells. */
@@ -68,6 +68,13 @@ export const BED_SPECS: Readonly<Record<BedKind, BedSpec>> = {
       { filter: 'bandpass', hz: 200, q: 2, gain: 0.4 },
     ],
     lfos: [],
+  },
+  /** Low rumble of a busy street, swelling slowly as traffic comes and goes. */
+  traffic: {
+    // The layer's gain reaches 2.0 (1.5 + 0.5) and stays under the 0.03 peak (TRAFFIC_PEAK_GAIN)
+    // only because of the 250 Hz low-pass (measured maximum 0.019).
+    layers: [{ filter: 'lowpass', hz: 250, q: 0.5, gain: 1.5 }],
+    lfos: [{ layer: 0, param: 'gain', rateHz: 0.09, depth: 0.5 }],
   },
 };
 

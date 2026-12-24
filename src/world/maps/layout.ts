@@ -13,7 +13,8 @@ export interface LayoutSolid {
   /** Tilt about the local X before yaw (ramps); omitted on flat solids. */
   readonly pitchRad?: number;
   readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard'
-    | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet' | 'boom';
+    | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet' | 'boom'
+    | 'pole' | 'stall' | 'cafe' | 'bin' | 'sign';
 }
 
 /** A route vertex (x, z) with an optional floor height y (absent = 0). */
@@ -38,4 +39,10 @@ export interface MapLayout {
     readonly id: string; readonly x: number; readonly y: number; readonly z: number;
     readonly yawRad: number;
   }[];
+  /** Unseen map-end walls: they stop the car, but the parking sensors never report them. */
+  readonly boundaries?: readonly {
+    readonly id: string; readonly centerM: Vec3Data; readonly halfExtentsM: Vec3Data;
+  }[];
+  /** The lessons lay out their own bays, so the map's ParkingMarkings are hidden in them. */
+  readonly ownLessonBays?: true;
 }

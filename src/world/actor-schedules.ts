@@ -6,6 +6,7 @@ import type {
   AmbientActorEntry,
   EnvironmentId,
   GroundPoint,
+  OrientedRegion,
   PedestrianYield,
   ScenarioDefinition,
   VehicleId,
@@ -13,6 +14,7 @@ import type {
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { rulesForScenario } from './actors';
+import { oneWayStreet } from './maps/oneWay';
 import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './world-elements';
 
 const PEDESTRIAN_HALF_EXTENTS_M = [0.25, 0.85, 0.25] as const;
@@ -82,9 +84,13 @@ const along = (side: 'left' | 'right', lateralM: number, roomM: Room): Pedestria
   ({ kind: 'along', side, lateralM, roomM });
 const crossing = (roomM: Room): PedestrianYield => ({ kind: 'crossing', roomM });
 const offset = (lateralM: number): ActorDetour => ({ kind: 'offset', lateralM });
+export const waitDetour: ActorDetour = { kind: 'wait' };
+export const passDetour = (lateralM: number, betweenM: readonly [number, number]): ActorDetour =>
+  ({ kind: 'pass', lateralM, betweenM });
 
-function ambient(actor: ActorDefinition, startS: number, periodS: number): AmbientActorEntry {
-  return { actor, startS, periodS };
+function ambient(actor: ActorDefinition, startS: number, periodS: number,
+  startClearOf?: OrientedRegion): AmbientActorEntry {
+  return { actor, startS, periodS, ...(startClearOf === undefined ? {} : { startClearOf }) };
 }
 
 /**
@@ -122,6 +128,72 @@ readonly [number, number] {
   return [from, to];
 }
 
+/** Where the street's cars come and go: half a metre inside the ground, behind the end boundaries. */
+const STREET_END_Z = 59.5;
+/** Straight down one lane of the street. */
+const laneRoute = (x: number): readonly GroundPoint[] => [[x, STREET_END_Z], [x, -STREET_END_Z]];
+/** Turning radius of the loop car's four corners. */
+const LOOP_CORNER_M = 5.5;
+
+/** A quarter turn to the right about (cx, cz), from facing fromYawRad, in 15 degree steps. */
+function rightTurn(cx: number, cz: number, fromYawRad: number): readonly GroundPoint[] {
+  return Array.from({ length: 7 }, (_, i): GroundPoint => {
+    const yawRad = fromYawRad - i * Math.PI / 12;
+    // The car is to the left of the centre it turns about.
+    return [cx - LOOP_CORNER_M * Math.cos(yawRad), cz + LOOP_CORNER_M * Math.sin(yawRad)];
+  });
+}
+
+const middle = ([from, to]: readonly [number, number]) => (from + to) / 2;
+
+/** The one-way street's loop car: down the right lane, round the block, out by the left lane. */
+const LOOP_ROUTE = (() => {
+  const { rightLaneX, leftLaneX, exitStreetZ, returnStreetZ, backLaneX } = oneWayStreet;
+  const [exitZ, returnZ, backX] = [middle(exitStreetZ), middle(returnStreetZ), middle(backLaneX)];
+  const r = LOOP_CORNER_M;
+  /** In the return street, the car's front 0.35 m short of the main street's kerb. */
+  const line: GroundPoint = [7, returnZ];
+  /**
+   * Straight in the left lane, past where a car held behind a learner at the spawn (centre at
+   * about z = 31.6) pulls out across it.
+   */
+  const settled: GroundPoint = [leftLaneX, 24];
+  const toLine = [
+    [rightLaneX, STREET_END_Z] as const,
+    ...rightTurn(rightLaneX + r, exitZ + r, 0),
+    ...rightTurn(backX - r, exitZ + r, -Math.PI / 2),
+    ...rightTurn(backX - r, returnZ - r, -Math.PI),
+    line,
+  ];
+  const toSettled = [...toLine, ...rightTurn(leftLaneX + r, returnZ - r, Math.PI / 2), settled];
+  return {
+    path: [...toSettled, [leftLaneX, -STREET_END_Z] as const],
+    giveWayM: [pathLengthM(toLine), pathLengthM(toSettled)] as const,
+  };
+})();
+
+/** Route distances of the main street's passing stretch for a car from its south end. */
+const PASS_BETWEEN_M = [STREET_END_Z - oneWayStreet.passZ[0], STREET_END_Z - oneWayStreet.passZ[1]] as const;
+/**
+ * The end of the return street and its mouth across both main-street lanes, x = -4.05 to 15 and
+ * z = 33 to 41. A car appears 3.8 s from here at full speed: none does while the learner, who may
+ * have found the road clear and be pulling out, is in it.
+ */
+const REJOIN_AREA: OrientedRegion = (() => {
+  const x = [-oneWayStreet.kerbX, 15] as const, z = [33, oneWayStreet.returnStreetZ[1]] as const;
+  return {
+    centerM: [middle(x), 0, middle(z)], halfWidthM: (x[1] - x[0]) / 2, halfLengthM: (z[1] - z[0]) / 2,
+    headingRad: 0,
+  };
+})();
+/** Lane centre to lane centre. */
+const LANE_CHANGE_M = oneWayStreet.rightLaneX - oneWayStreet.leftLaneX;
+
+function pathLengthM(path: readonly GroundPoint[]): number {
+  return path.slice(1).reduce((sum, [x, z], i) =>
+    sum + Math.hypot(x - path[i]![0], z - path[i]![1]), 0);
+}
+
 /** An ambient walker: the yield rule for each path segment, its first start and its period. */
 function walker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
   startS: number, periodS: number, floorY?: number): AmbientActorEntry {
@@ -152,19 +224,36 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       walker('ped-garage-back', [[-12.5, -13.8], [12.5, -13.8]],
         [along('left', 0.4, [0.48, OPEN_M])], 40, 60),
     ]),
-    // Sidewalks either side of the road: each walker steps away from the kerb (on the left, short
-    // of the concrete block; on the right, short of the fence and of the fence-side walker's line).
+    // One way, towards -Z, entering and leaving past the end boundaries: a car in each lane, 6 s
+    // apart, and one that leaves the right lane by the exit street, goes round the block and drives
+    // out by the left lane. On the main street from z = 34 to -20 a car held by a stopped learner
+    // passes it through the other lane; elsewhere it waits. Two such cars that stopped for each
+    // other would stay so for good, so the loop car gives way from its line in the return street
+    // until it is straight in the left lane: it holds on the line, in nobody's path. No car appears
+    // while the learner is where the return street meets the main street.
+    // Walkers keep to the pavements and step away from the kerb. The one at the zebra starts beside
+    // the kerb, off the left pavement's line; the one round the block keeps nearer the shops than
+    // the walker on the right pavement and crosses no street. The starts and periods never have
+    // more than five actors on the map together in clear weather with no learner in the way.
     roadside: Object.freeze([
-      walker('ped-roadside-right', [[5.2, -15], [5.2, 15]],
-        [along('left', 0.6, [2.38, OPEN_M])], 0, 30),
-      walker('ped-roadside-left', [[-5.7, 15], [-5.7, -15]],
-        [along('left', 0.5, [0.58, OPEN_M])], 15, 30),
-      ambient(car('car-roadside-a', [[-2.35, 18.5], [-2.35, -18.5]], ROADSIDE_CAR_MPS,
-        turnBack), 8, 20),
-      ambient(car('car-roadside-b', [[2.1, -18.5], [2.1, 18.5]], ROADSIDE_CAR_MPS,
-        turnBack, { model: 'cuv' }), 18, 20),
-      walker('ped-roadside-fence', [[7.1, -13.5], [7.1, 13.5]],
-        [along('left', 0.4, [0.48, OPEN_M])], 40, 60),
+      ambient(car('car-roadside-left', laneRoute(oneWayStreet.leftLaneX), ROADSIDE_CAR_MPS,
+        passDetour(-LANE_CHANGE_M, PASS_BETWEEN_M)), 2, 30, REJOIN_AREA),
+      ambient(car('car-roadside-right', laneRoute(oneWayStreet.rightLaneX), ROADSIDE_CAR_MPS,
+        passDetour(LANE_CHANGE_M, PASS_BETWEEN_M), { model: 'cuv' }), 8, 30, REJOIN_AREA),
+      ambient(car('car-roadside-loop', LOOP_ROUTE.path, ROADSIDE_CAR_MPS,
+        passDetour(LANE_CHANGE_M, PASS_BETWEEN_M), { giveWayM: LOOP_ROUTE.giveWayM }), 15, 90, REJOIN_AREA),
+      walker('ped-roadside-left', [[-5.6, 45], [-5.6, -45]],
+        [along('left', 0.5, [1.28, 0.35])], 1, 180),
+      walker('ped-roadside-right', [[5.6, 33], [5.6, -33]],
+        [along('right', 0.5, [0.35, 1.28])], 17, 90),
+      walker('ped-roadside-zebra', [[-5, oneWayStreet.zebraZ], [7.5, oneWayStreet.zebraZ]],
+        [crossing([3.58, 2.23])], 26, 60),
+      walker('ped-roadside-block', [[22.45, 3], [22.85, 3], [22.85, 34.85], [6.3, 34.85],
+        [6.3, -33.85], [22.85, -33.85], [22.85, -3], [22.45, -3]],
+      [along('right', 0.4, [OPEN_M, OPEN_M]), along('right', 0.4, [OPEN_M, 0.53]),
+        along('right', 0.4, [OPEN_M, 0.53]), along('right', 0.4, [1.05, 0.58]),
+        along('right', 0.4, [OPEN_M, 0.53]), along('right', 0.4, [OPEN_M, 0.53]),
+        along('right', 0.4, [OPEN_M, OPEN_M])], 58, 180),
     ]),
     // Residents beside the house fronts: northbound up lane C's east side, westbound along the
     // cross lane's north side and northbound up lane A's west side; southbound on lane A's east

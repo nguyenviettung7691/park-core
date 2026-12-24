@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
 import { toBoxWorld } from '../../src/world/oriented-box.ts';
-import { boxGeometry, mergeGeometry, transformGeometry } from '../asset-geometry.mjs';
+import { boxGeometry, facesGeometry, mergeGeometry, transformGeometry } from '../asset-geometry.mjs';
 
 // Shared drawing helpers for the layout maps (issue #52: alley, two-way, park). A map design draws
 // every `LayoutSolid` as its exact box, grouped into one merged mesh per art class, and may add
@@ -63,6 +63,23 @@ export function facePoint(solid, face, u, y, w) {
 export function faceBox(solid, face, [u, y, w], [du, dy, dw], color) {
   const size = face.axis === 0 ? [dw, dy, du] : [du, dy, dw];
   return localBox(solid, facePoint(solid, face, u, y, w), size, color);
+}
+
+/** Sides of a `boxGeometry`, in the order it writes them. */
+const BOX_SIDES = [[2, 1], [2, -1], [0, 1], [0, -1], [1, 1], [1, -1]];
+
+/**
+ * `faceBox` without the sides nobody sees: a thin panel keeps only its outward side, a thicker one
+ * all but the side against the wall.
+ */
+export function panelBox(solid, face, center, size, color) {
+  const box = faceBox(solid, face, center, size, color);
+  const keep = BOX_SIDES.map(([axis, sign]) => (size[2] <= 0.03
+    ? axis === face.axis && sign === face.sign : axis !== face.axis || sign === face.sign));
+  const pick = (values, perSide) => values.filter((_, i) => keep[Math.floor(i / perSide)]);
+  const kept = keep.filter(Boolean).length;
+  return { positions: pick(box.positions, 12), normals: pick(box.normals, 12), colors: pick(box.colors, 12),
+    indices: box.indices.slice(0, kept * 6) };
 }
 
 /**
@@ -136,6 +153,37 @@ export function regionOutline(region, color, lineM = 0.08) {
     localBox(solid, [0, y, -hl], [2 * hw, 0.006, lineM], color),
     localBox(solid, [0, y, hl], [2 * hw, 0.006, lineM], color),
   ];
+}
+
+/**
+ * A faceted foliage blob centred at (x, y, z) relative to `origin`: rings at -0.55, 0 and +0.6 of
+ * the vertical radius, closed by a point below and above. Odd ring points are pulled in a little,
+ * so the outline stays within the radii.
+ */
+export function blob([ox, , oz], [x, y, z], [rx, ry, rz], color, segments = 7) {
+  const pull = [0.86, 0.94, 0.8, 0.9];
+  const ring = (dy, scale, offset) => Array.from({ length: segments }, (_, i) => {
+    const angle = Math.PI * 2 * (i + offset) / segments;
+    const s = scale * (i % 2 === 0 ? 1 : pull[i % pull.length]);
+    return [ox + x + Math.cos(angle) * rx * s, y + dy * ry, oz + z + Math.sin(angle) * rz * s];
+  });
+  const rings = [ring(-0.55, 0.72, 0), ring(0, 1, 0.5), ring(0.6, 0.66, 0)];
+  const bottom = [ox + x, y - ry, oz + z], top = [ox + x, y + ry, oz + z];
+  const faces = [];
+  for (let r = 0; r + 1 < rings.length; r++) {
+    const [low, high] = [rings[r], rings[r + 1]];
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments;
+      faces.push({ color, points: [low[i], high[i], high[j]] });
+      faces.push({ color, points: [low[i], high[j], low[j]] });
+    }
+  }
+  for (let i = 0; i < segments; i++) {
+    const j = (i + 1) % segments;
+    faces.push({ color, points: [rings[0][j], bottom, rings[0][i]] });
+    faces.push({ color, points: [rings[2][i], top, rings[2][j]] });
+  }
+  return facesGeometry(faces);
 }
 
 /** Small deterministic hash of a string, for picking colours and facade variants. */

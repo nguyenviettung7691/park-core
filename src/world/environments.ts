@@ -19,7 +19,7 @@ export function isEnvironmentId(value: unknown): value is EnvironmentId {
 
 export const environmentDimensions: Readonly<Record<EnvironmentId, Vec3Data>> = {
   garage: [30, 6, 30],
-  roadside: [50, 3, 32],
+  roadside: [76, 8, 120],
   alley: [40, 8, 40],
   'two-way': [60, 6, 30],
   park: [60, 8, 40],

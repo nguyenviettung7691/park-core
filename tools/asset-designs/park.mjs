@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
-import { boxGeometry, facesGeometry, transformGeometry } from '../asset-geometry.mjs';
+import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { environmentDimensions } from '../../src/world/environments.ts';
 import { templatesFor } from '../../src/world/props.ts';
 import { parkFootpath, parkRoad } from '../../src/world/maps/park.ts';
 import {
-  DECOR_MAX_M, faceBox, hashOf, localBox, massParts, mergeChecked, sideFaces, solidsMeshName,
+  DECOR_MAX_M, blob, faceBox, hashOf, localBox, massParts, mergeChecked, sideFaces, solidsMeshName,
 } from './layout-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
@@ -22,37 +22,6 @@ const W = DECOR_MAX_M;
 /** A flat patch on the ground, `lift` metres up (paint, gravel and earth are not collided). */
 const flat = (x, z, sx, sz, color, lift = 0.002) =>
   transformGeometry(boxGeometry([sx, 0.004, sz], color), [x, lift, z], [0, 0, 0]);
-
-/**
- * A faceted foliage blob centred at (x, y, z) relative to `origin`: rings at -0.55, 0 and +0.6 of
- * the vertical radius, closed by a point below and above. Odd ring points are pulled in a little,
- * so the outline stays within the radii.
- */
-function blob([ox, , oz], [x, y, z], [rx, ry, rz], color, segments = 7) {
-  const pull = [0.86, 0.94, 0.8, 0.9];
-  const ring = (dy, scale, offset) => Array.from({ length: segments }, (_, i) => {
-    const angle = Math.PI * 2 * (i + offset) / segments;
-    const s = scale * (i % 2 === 0 ? 1 : pull[i % pull.length]);
-    return [ox + x + Math.cos(angle) * rx * s, y + dy * ry, oz + z + Math.sin(angle) * rz * s];
-  });
-  const rings = [ring(-0.55, 0.72, 0), ring(0, 1, 0.5), ring(0.6, 0.66, 0)];
-  const bottom = [ox + x, y - ry, oz + z], top = [ox + x, y + ry, oz + z];
-  const faces = [];
-  for (let r = 0; r + 1 < rings.length; r++) {
-    const [low, high] = [rings[r], rings[r + 1]];
-    for (let i = 0; i < segments; i++) {
-      const j = (i + 1) % segments;
-      faces.push({ color, points: [low[i], high[i], high[j]] });
-      faces.push({ color, points: [low[i], high[j], low[j]] });
-    }
-  }
-  for (let i = 0; i < segments; i++) {
-    const j = (i + 1) % segments;
-    faces.push({ color, points: [rings[0][j], bottom, rings[0][i]] });
-    faces.push({ color, points: [rings[2][i], top, rings[2][j]] });
-  }
-  return facesGeometry(faces);
-}
 
 /** A slim upper trunk inside the canopy, from the solid's top to `topM`. */
 const upperTrunk = (solid, topM, widthM, color) => {

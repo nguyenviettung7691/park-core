@@ -162,9 +162,10 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
   }
 }
 
-export const mapModules = { alley: 'alley', 'two-way': 'twoWay', park: 'park', carpark: 'carpark' };
+export const mapModules = { roadside: 'oneWay', alley: 'alley', 'two-way': 'twoWay', park: 'park', carpark: 'carpark' };
 /** What the developer should check in each new map's review captures. */
 export const environmentReviewNotes = {
+  roadside: 'Arrows, one-way and no-entry signs against the direction of travel (up the main street, then clockwise round the block); the shop signs (all invented); how full the middle of the street looks with the lesson-area bays; the plainer back street and schoolyard; the drooping cables.',
   alley: 'Corner set-back yards: the houses on the outside of both Z corners stand back 1.2-1.4 m so a car can turn in one go; check they read as small yards, plus the motorbike rows on lanes A and C and the parked car in the cross-lane bay.',
   'two-way': 'The passing car and the parked row: three cars bumper to bumper on the north kerb with two 7 m gaps, the ambient cars on the right-hand lanes, the zebra at x = 20 and the sidewalk motorbikes.',
   park: 'The two gravel lay-bys (north at x = -10..4, south at x = 8..22) and the scattered props: boulders on the verge edges, stones, branches and litter on the verges and road edges, the footpath with its benches.',
@@ -222,7 +223,9 @@ export function reviewEnvironment({ environment, candidate, out }) {
   const sourceFiles = ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
     'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
     'src/world/colliders.ts', 'src/world/assets.ts', 'tools/asset-designs/environments.mjs',
-    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/props.mjs', 'tools/asset-designs/pedestrian.mjs',
+    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/shop-houses.mjs',
+    'tools/asset-designs/wall-art.mjs', 'tools/asset-designs/props.mjs',
+    'tools/asset-designs/pedestrian.mjs',
     'tools/asset-designs/palette.mjs', 'tools/asset-geometry.mjs', 'tools/generate-assets.mjs',
     'tools/asset-workflow.mjs', 'src/render/asset-scene.ts', 'src/render/props-scene.ts',
     'src/render/actors-scene.ts', 'src/views/cameras.ts', 'tests/browser/fixtures/phase-8.ts',

@@ -23,11 +23,15 @@ import {
   NEAR_MISS_REARM_S,
   COMFORT_DECEL_MPS2,
   GIVE_WAY_MAX_S,
+  PASS_STANDOFF_M,
   type ActorWorldState,
   type LearnerState,
 } from './actors';
 import { scenarios } from '../lessons/scenarios';
-import { ambientSchedules } from './actor-schedules';
+import { ambientSchedules, car as npcCar, passDetour, waitDetour } from './actor-schedules';
+import { poseLearner } from './actor-schedules-test-utils';
+import { orientedRectangle, polygonsOverlap } from './footprint';
+import { profiles } from '../vehicle/profiles';
 
 const DT = 1 / 120;
 
@@ -1239,5 +1243,424 @@ describe('ambient pedestrian yield-or-go', () => {
     const first = fastScenario().trace.map(({ pose }) => pose);
     const second = fastScenario().trace.map(({ pose }) => pose);
     expect(second).toEqual(first);
+  });
+});
+
+describe('blocked cars wait or pass', () => {
+  const RIGHT_X = 0.3, LEFT_X = -2.6, START_Z = 60;
+  const lane = (x: number): ActorDefinition['path'] => [[x, START_Z], [x, -START_Z]];
+  const BETWEEN = [10, 110] as const;
+  const away = poseLearner(profiles.sedan, 60, 0);
+  const at = (x: number, z: number, speed = 0): LearnerState =>
+    ({ ...poseLearner(profiles.sedan, x, z), signedSpeedMps: speed });
+  const waiting = npcCar('car-right', lane(RIGHT_X), 5.56, waitDetour);
+  const passing = (between: readonly [number, number] = BETWEEN) =>
+    npcCar('car-right', lane(RIGHT_X), 5.56, passDetour(2.9, between), { model: 'cuv' });
+  const other = (startS: number, path = lane(LEFT_X)) =>
+    ({ actor: npcCar('car-left', path, 5.56, waitDetour), startS, periodS: 1000 });
+  const world = (definition: ActorDefinition, ...others: { actor: ActorDefinition; startS: number;
+    periodS: number }[]) => createActorWorld({
+    kind: 'ambient', entries: [{ actor: definition, startS: 0, periodS: 1000 }, ...others],
+  }, 'realistic');
+
+  /**
+   * Runs until every actor has gone or maxS. Each step: no visible car moves back up the street,
+   * nothing touches the learner and no two cars overlap. Returns the first car's visible poses.
+   */
+  function drive(state: ActorWorldState, input: (timeS: number) => LearnerState, maxS: number) {
+    let current = state;
+    const poses: { timeS: number; x: number; z: number; indicator: Indicator }[] = [];
+    const lastZ = new Map<string, number>();
+    for (let i = 0; i < maxS / DT; i += 1) {
+      const learnerNow = input(actorTimeS(current));
+      const result = stepActors(current, learnerNow, DT);
+      current = result.state;
+      const timeS = actorTimeS(current);
+      actorPoses(current).forEach((pose, index) => {
+        if (!pose.visible) return;
+        const [x, , z] = pose.positionM;
+        const previous = lastZ.get(pose.id) ?? Infinity;
+        if (z > previous) expect.fail(`${pose.id} went back at ${timeS.toFixed(2)} s`);
+        lastZ.set(pose.id, z);
+        if (index === 0) poses.push({ timeS, x, z, indicator: pose.indicator });
+      });
+      const shapes = actorBoxes(current).map((box) =>
+        orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
+      if (result.contactId !== null || shapes.some((shape) => polygonsOverlap(shape, learnerNow.footprint))) {
+        expect.fail(`touched the learner at ${timeS.toFixed(2)} s`);
+      }
+      if (shapes.some((a, j) => shapes.slice(j + 1).some((b) => polygonsOverlap(a, b)))) {
+        expect.fail(`cars overlap at ${timeS.toFixed(2)} s`);
+      }
+    }
+    return { state: current, poses, last: poses[poses.length - 1] };
+  }
+  const visible = (state: ActorWorldState) => actorPoses(state)[0].visible;
+  /** Finished at its path's end, not part-way. */
+  const drovePast = ({ state, last }: ReturnType<typeof drive>) => {
+    expect(visible(state)).toBe(false);
+    expect(last.z).toBeLessThan(-START_Z + 0.1);
+  };
+
+  it('wait: holds behind a stopped learner for 60 s, never turning back or vanishing', () => {
+    const result = drive(world(waiting), () => at(RIGHT_X, 0), 75);
+    expect(visible(result.state)).toBe(true);
+    expect(result.poses.every(({ x }) => x === RIGHT_X)).toBe(true);
+    // One metre short of the learner, as any other car.
+    expect(result.last.z).toBeGreaterThan(5.5);
+    expect(result.last.z).toBeLessThan(6);
+  });
+
+  it.each([['wait', waiting], ['pass', passing()]] as const)(
+    '%s: a held lesson car still leaves at the lesson lifetime', (_kind, definition) => {
+      const start = createActorWorld(lesson({
+        actor: definition, trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off', side: 'left',
+      }), 'realistic', { forceTriggersAtS: 0 });
+      const { state, last } = drive(start, () => at(-1.15, 0), LESSON_LIFETIME_S + 5);
+      expect(visible(state)).toBe(false);
+      expect(Math.abs(last.timeS - LESSON_LIFETIME_S)).toBeLessThanOrEqual(2 * DT);
+    });
+
+  it('wait: holds behind another stopped car, then follows it', () => {
+    const front = { ...waiting, id: 'car-front', path: [[RIGHT_X, 20], [RIGHT_X, -START_Z]] as const };
+    const result = drive(world({ ...waiting, path: lane(RIGHT_X) },
+      { actor: front, startS: 0, periodS: 1000 }), (t) => (t < 60 ? at(RIGHT_X, 0) : away), 90);
+    expect(result.poses.some(({ timeS }) => timeS > 59)).toBe(true);
+    drovePast(result);
+  });
+
+  it('wait: holds at a give-way past GIVE_WAY_MAX_S', () => {
+    // A car held by the learner inside the stretch keeps it occupied.
+    const giving = { ...waiting, giveWayM: [40, 70] as const };
+    const crossing = { ...other(0, [[-20, 0], [20, 0]]) };
+    const result = drive(world(giving, crossing),
+      (t) => (t < 40 ? poseLearner(profiles.sedan, 6.5, 0, -Math.PI / 2) : away), 70);
+    const held = result.poses.filter(({ timeS }) => timeS > 15 && timeS < 40);
+    expect(held.length).toBeGreaterThan(20 / DT);
+    expect(held.every(({ z }) => z === held[0].z && z > START_Z - 40)).toBe(true);
+    drovePast(result);
+  });
+
+  it('wait: carries on within 3 s once the learner leaves', () => {
+    const result = drive(world(waiting), (t) => (t < 40 ? at(RIGHT_X, 0) : away), 43);
+    const before = result.poses.findLast(({ timeS }) => timeS < 40)!;
+    expect(result.last.z).toBeLessThan(before.z - 5);
+  });
+
+  it('pass: goes round a learner stopped in its lane and returns to x = 0.3 +/- 0.05', () => {
+    const result = drive(world(passing()), () => at(RIGHT_X, 0), 60);
+    drovePast(result);
+    expect(Math.min(...result.poses.map(({ x }) => x))).toBeCloseTo(LEFT_X, 6);
+    // Held PASS_STANDOFF_M further back than the usual metre, for BLOCKED_WAIT_S.
+    const outIndex = result.poses.findIndex(({ x }) => x < RIGHT_X);
+    const heldZ = result.poses[outIndex - 1].z;
+    const learnerTailZ = Math.max(...at(RIGHT_X, 0).footprint.map(([, , z]) => z));
+    const gapM = heldZ - profiles.cuv.bodySizeM[2] / 2 - learnerTailZ;
+    expect(Math.abs(gapM - (1 + PASS_STANDOFF_M))).toBeLessThan(0.1);
+    const heldS = result.poses.slice(0, outIndex).filter(({ z }) => z - heldZ < 1e-3).length * DT;
+    expect(Math.abs(heldS - BLOCKED_WAIT_S)).toBeLessThan(0.1);
+    const after = result.poses.filter(({ z }) => z < -20);
+    expect(after.length).toBeGreaterThan(0);
+    for (const { x } of after) expect(Math.abs(x - RIGHT_X)).toBeLessThan(0.05);
+  });
+
+  it('pass: indicates left while pulling out and right while pulling back in', () => {
+    const { poses } = drive(world(passing()), () => at(RIGHT_X, 0), 60);
+    const out = poses.filter(({ x, z }) => z > 0 && x < RIGHT_X - 0.01 && x > LEFT_X + 0.01);
+    const back = poses.filter(({ x, z }) => z < 0 && x < RIGHT_X - 0.01 && x > LEFT_X + 0.01);
+    expect(out.length).toBeGreaterThan(0);
+    expect(back.length).toBeGreaterThan(0);
+    expect(new Set(out.map(({ indicator }) => indicator))).toEqual(new Set(['left']));
+    expect(new Set(back.map(({ indicator }) => indicator))).toEqual(new Set(['right']));
+    expect(poses.filter(({ z }) => z < -20).every(({ indicator }) => indicator === 'off')).toBe(true);
+  });
+
+  it('pass: passes a second time when the learner stops ahead again', () => {
+    // The learner jumps ahead once the car is back in lane.
+    let passed = false;
+    let state = world(passing([10, 118]));
+    let excursions = 0;
+    let wasOut = false;
+    for (let i = 0; i < 90 / DT && visible(state); i += 1) {
+      const result = stepActors(state, at(RIGHT_X, passed ? -30 : 25), DT);
+      state = result.state;
+      expect(result.contactId).toBeNull();
+      const [x, , z] = actorPoses(state)[0].positionM;
+      const isOut = x < LEFT_X + 0.01;
+      if (isOut && !wasOut) excursions += 1;
+      wasOut = isOut;
+      if (z < 5 && x > RIGHT_X - 0.01) passed = true;
+    }
+    expect(excursions).toBe(2);
+    expect(visible(state)).toBe(false);
+  });
+
+  it.each(['sedan', 'cuv'] as const)('pass: never touches the learner, for a %s learner at x = 0.3, 0 and -0.3',
+    (id) => {
+      for (const x of [0.3, 0, -0.3]) {
+        drovePast(drive(world(passing()), () => poseLearner(profiles[id], x, 0), 60));
+      }
+    });
+
+  it('pass: waits while a learner stands across both lanes (x = -1.15)', () => {
+    const result = drive(world(passing()), (t) => (t < 60 ? at(-1.15, 0) : away), 90);
+    const held = result.poses.filter(({ timeS }) => timeS > 15 && timeS < 60);
+    expect(held.every(({ x, z }) => x === RIGHT_X && z === held[0].z)).toBe(true);
+    drovePast(result);
+  });
+
+  it('pass: waits for a car coming up from behind in the other lane, then goes', () => {
+    // Alone it pulls out about 12 s in; the other car is then on its way up from behind.
+    const outAtS = (...others: ReturnType<typeof other>[]) => {
+      const result = drive(world(passing(), ...others), () => at(RIGHT_X, 0), 90);
+      drovePast(result);
+      return result.poses.find(({ x }) => x < RIGHT_X - 0.01)!;
+    };
+    const alone = outAtS();
+    const behind = outAtS(other(alone.timeS - 4));
+    expect(behind.timeS).toBeGreaterThan(alone.timeS + 5);
+    expect(behind.z).toBeCloseTo(alone.z, 1);
+  });
+
+  it('pass: waits when the learner is outside betweenM, or too near its end to get back in lane', () => {
+    // The learner stands 60 m along. Held about 47 m along, the car is back in lane about 74 m along.
+    for (const between of [[62, 110], [10, 40], [10, 72]] as const) {
+      const result = drive(world(passing(between)), () => at(RIGHT_X, 0), 60);
+      expect(visible(result.state)).toBe(true);
+      expect(result.poses.every(({ x }) => x === RIGHT_X)).toBe(true);
+    }
+    drovePast(drive(world(passing([10, 76])), () => at(RIGHT_X, 0), 60));
+  });
+
+  it('pass: a creeping learner (0.5 m/s) is never passed and never causes a turn-back', () => {
+    const result = drive(world(passing()), (t) => at(RIGHT_X, 20 - 0.5 * t, 0.5), 60);
+    expect(visible(result.state)).toBe(true);
+    expect(result.poses.every(({ x }) => x === RIGHT_X)).toBe(true);
+  });
+
+  it('pass: two queued pass cars both get by a parked learner', () => {
+    const second = { actor: { ...passing(), id: 'car-second' }, startS: 4, periodS: 1000 };
+    const result = drive(world(passing(), second), () => at(RIGHT_X, 0), 90);
+    drovePast(result);
+    expect(activeActorCount(result.state)).toBe(0);
+  });
+
+  it('pass: gets by a parked learner with a wait car queued behind it', () => {
+    const second = { actor: { ...waiting, id: 'car-second' }, startS: 4, periodS: 1000 };
+    const result = drive(world(passing(), second), () => at(RIGHT_X, 0), 90);
+    drovePast(result);
+    expect(actorPoses(result.state)[1].visible).toBe(true);
+  });
+
+  /** A learner parked at z = 0 that sets off at fromS, drives distM forward at speed and stops. */
+  const settingOff = (fromS: number, distM: number, speed: number) => (timeS: number) => {
+    const movedM = Math.min(Math.max(0, timeS - fromS) * speed, distM);
+    return at(RIGHT_X, -movedM, timeS >= fromS && movedM < distM ? speed : 0);
+  };
+
+  it('pass: never cuts in on a learner who sets off while it is passing', () => {
+    for (const speed of [1, 2.5]) {
+      for (const distM of [6, 14]) {
+        for (let fromS = 12; fromS <= 17; fromS += 0.5) {
+          drovePast(drive(world(passing()), settingOff(fromS, distM, speed), 45));
+        }
+      }
+    }
+  });
+
+  it('pass: stops for a learner who changes into its lane ahead and stops there', () => {
+    // The learner drives off from z = 0 and stops in the left lane at stopZ, turned back to yaw 0.
+    const changingLane = (fromS: number, speed: number, stopZ: number) => (timeS: number) => {
+      const done = Math.min(Math.max(0, timeS - fromS) * speed / -stopZ, 1);
+      const isMoving = timeS >= fromS && done < 1;
+      const yaw = isMoving ? Math.atan2(RIGHT_X - LEFT_X, -stopZ) : 0;
+      return {
+        ...poseLearner(profiles.sedan, RIGHT_X + (LEFT_X - RIGHT_X) * done, stopZ * done, yaw),
+        signedSpeedMps: isMoving ? speed : 0,
+      };
+    };
+    for (const fromS of [12, 12.5, 13]) {
+      for (const speed of [2.5, 3.5]) {
+        for (let stopZ = -14; stopZ <= -9; stopZ += 1) {
+          drive(world(passing()), changingLane(fromS, speed, stopZ), 25);
+        }
+      }
+    }
+  });
+
+  it.each([-12, -11, -10, -9, -8])(
+    'pass: never meets a car that appears mid-pass and crosses the way back at z = %d', (z) => {
+      for (let startS = 12; startS <= 17; startS += 0.5) {
+        const crossing = {
+          actor: npcCar('car-cross', [[-14, z], [14, z]], 3, waitDetour), startS, periodS: 1000,
+        };
+        drovePast(drive(world(passing(), crossing), () => at(RIGHT_X, 0), 40));
+      }
+    });
+
+  /** A car crossing the street at z, from the left (fromX < 0) or the right. */
+  const crosser = (fromX: number, z: number, speed: number, startS: number) => ({
+    actor: npcCar('car-cross', [[fromX, z], [-fromX, z]], speed, waitDetour), startS, periodS: 1000,
+  });
+
+  it('pass: yields to a car already clearing its path, which will not stop for it', () => {
+    drovePast(drive(world(passing(), crosser(-14, 4, 4.5, 12)), () => at(RIGHT_X, 0), 40));
+  });
+
+  it('pass: keeps its right of way once back in lane over a car that was yielding to it', () => {
+    for (const [z, speed, startS] of [[-18, 5.56, 16.4], [-19, 4.5, 16.8], [-20, 3, 14.2]] as const) {
+      // The crossing car comes first in the schedule.
+      const state = createActorWorld({
+        kind: 'ambient',
+        entries: [crosser(-14, z, speed, startS), { actor: passing(), startS: 0, periodS: 1000 }],
+      }, 'realistic');
+      expect(activeActorCount(drive(state, () => at(RIGHT_X, 0), 45).state)).toBe(0);
+    }
+  });
+
+  it('pass: goes back in past a car that waits beside it at its last return point', () => {
+    for (const [z, startS] of [[-16, 12.8], [-16, 14.4], [-15, 13.2]] as const) {
+      const state = world(passing([10, 85]), crosser(14, z, 3, startS));
+      expect(activeActorCount(drive(state, () => at(RIGHT_X, 0), 45).state)).toBe(0);
+    }
+  });
+
+  it('pass: stays out past the learner, signalling back in, until the way back is clear', () => {
+    const { poses, state, last } = drive(world(passing()), settingOff(12, 6, 2.5), 45);
+    drovePast({ state, poses, last });
+    const out = poses.filter(({ x }) => x < LEFT_X + 1e-6);
+    // Past a learner still at z = 0 it would come back in from z = -5.5.
+    expect(out[out.length - 1].z).toBeLessThan(-7.5);
+    expect(new Set(out.filter(({ z }) => z < -6).map(({ indicator }) => indicator)))
+      .toEqual(new Set(['right']));
+  });
+
+  it('pass: waits at the last point it can still get back from, then goes back in', () => {
+    // Back in lane 80 m along (z = -20) at the latest; the learner parks beside the way back.
+    const input = (timeS: number) => (timeS < 45 ? settingOff(12, 14, 2.5)(timeS) : away);
+    const result = drive(world(passing([10, 80])), input, 75);
+    const held = result.poses.filter(({ timeS }) => timeS > 30 && timeS < 45);
+    expect(held.every(({ x, z, indicator }) => Math.abs(x - LEFT_X) < 1e-6 && z === held[0].z
+      && indicator === 'right')).toBe(true);
+    expect(held[0].z).toBeCloseTo(-20 + 2.9 / Math.tan(Math.PI / 9), 1);
+    drovePast(result);
+    for (const { x, z } of result.poses) if (z < -20) expect(Math.abs(x - RIGHT_X)).toBeLessThan(0.05);
+  });
+
+  describe('give-way after a pass', () => {
+    const CROSS_Z = -30;
+    const crossLane: ActorDefinition['path'] = [[-20, CROSS_Z], [20, CROSS_Z]];
+    const passer = { ...passing([10, 75]) };
+
+    it('a car back from a pass still gives way at its stretch', () => {
+      // Its stretch is z = -24 to -36, 84 to 96 m along; the crossing car creeps through it.
+      const giving = { ...passer, giveWayM: [84, 96] as const };
+      const crossing = { actor: npcCar('car-cross', [[-12, CROSS_Z], [20, CROSS_Z]], 1, waitDetour), startS: 8, periodS: 1000 };
+      const result = drive(world(giving, crossing), () => at(RIGHT_X, 20), 90);
+      expect(Math.min(...result.poses.map(({ x }) => x))).toBeCloseTo(LEFT_X, 6);
+      const held = result.poses.filter(({ z }, i) => i > 0 && z < 0 && z === result.poses[i - 1].z);
+      expect(held.length).toBeGreaterThan(1 / DT);
+      expect(held.every(({ z }) => z > -24)).toBe(true);
+      expect(held[0].z).toBeLessThan(-23);
+      drovePast(result);
+    });
+
+    it('a car on or back from a pass is given way to, at every meeting offset', () => {
+      let gaveWay = false;
+      for (let startS = 8; startS <= 20; startS += 1) {
+        const giving = { ...npcCar('car-cross', crossLane, 5.56, waitDetour), giveWayM: [14, 26] as const };
+        let state = world(passer, { actor: giving, startS, periodS: 1000 });
+        let heldSteps = 0;
+        let previousX = -Infinity;
+        for (let i = 0; i < 60 / DT; i += 1) {
+          state = stepActors(state, at(RIGHT_X, 20), DT).state;
+          const [first, second] = actorBoxes(state).map((box) =>
+            orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
+          if (second !== undefined && polygonsOverlap(first, second)) expect.fail(`overlap, start ${startS}`);
+          const pose = actorPoses(state)[1];
+          if (pose.visible && pose.positionM[0] === previousX) {
+            heldSteps += 1;
+            expect(previousX).toBeLessThan(-6);
+          }
+          previousX = pose.positionM[0];
+        }
+        expect(activeActorCount(state)).toBe(0);
+        gaveWay ||= heldSteps > 0;
+      }
+      expect(gaveWay).toBe(true);
+    });
+  });
+});
+
+describe('starts that wait for the learner to leave an area', () => {
+  const sedan = profiles.sedan;
+  const AREA = { centerM: [0, 0, 0], halfWidthM: 4, halfLengthM: 4, headingRad: 0 } as const;
+  const away = poseLearner(sedan, 60, 0);
+  /** Its tail is 0.35 m inside the area. */
+  const inside = poseLearner(sedan, 0, -6);
+  /** Just past the area. */
+  const past = poseLearner(sedan, 0, -6.6);
+  const street = (x: number) => npcCar(`car-at-${x}`, [[x, 40], [x, -40]], 5.56, waitDetour);
+  const held = (definition: ActorDefinition, startS: number) =>
+    ({ actor: definition, startS, periodS: 1000, startClearOf: AREA });
+
+  it('holds a due start while the learner overlaps the area, and no other entry', () => {
+    let state = createActorWorld({
+      kind: 'ambient', entries: [held(street(-10), 1), { actor: street(10), startS: 1, periodS: 1000 }],
+    }, 'realistic');
+    state = run(state, inside, 5 / DT);
+    expect(actorPoses(state).map(({ visible }) => visible)).toEqual([false, true]);
+    state = run(state, past, 1);
+    expect(actorPoses(state).map(({ visible }) => visible)).toEqual([true, true]);
+  });
+
+  it('ignores a learner on another floor', () => {
+    let state = createActorWorld({ kind: 'ambient', entries: [held(street(-10), 1)] }, 'realistic');
+    const above = { ...inside, footprint: inside.footprint.map(([x, y, z]): Vec3Data => [x, y + 2.8, z]) };
+    state = run(state, above, 2 / DT);
+    expect(actorPoses(state)[0].visible).toBe(true);
+  });
+
+  it('releases several held starts in one lane one behind the other', () => {
+    const second = { ...street(-10), id: 'car-second' };
+    const third = { ...street(-10), id: 'car-third' };
+    let state = createActorWorld({
+      kind: 'ambient', entries: [held(street(-10), 1), held(second, 2), held(third, 3)],
+    }, 'realistic');
+    state = run(state, inside, 10 / DT);
+    expect(activeActorCount(state)).toBe(0);
+    let peak = 0;
+    for (let i = 0; i < 60 / DT; i += 1) {
+      state = stepActors(state, away, DT).state;
+      const boxes = actorBoxes(state).map((box) =>
+        orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
+      peak = Math.max(peak, boxes.length);
+      boxes.forEach((a, k) => boxes.slice(k + 1).forEach((b) => {
+        if (polygonsOverlap(a, b)) expect.fail(`overlap at ${(i * DT).toFixed(2)} s`);
+      }));
+    }
+    expect(peak).toBe(3);
+    expect(state.cursors.every(({ finished }) => finished)).toBe(true);
+  });
+
+  it('a car giving way does not wait for a start that the learner behind it is holding back', () => {
+    // The crossing car's stretch is the lane the held car would drive down; the learner queues
+    // behind the crossing car, inside the area, and can only leave once that car has gone.
+    const crossing = {
+      ...npcCar('car-crossing', [[20, 0], [-30, 0]], 5.56, waitDetour), giveWayM: [15, 30] as const,
+    };
+    const queue = { ...AREA, centerM: [16, 0, 0] as const };
+    /** Close enough to reach the stretch before the crossing car is through it. */
+    const near = npcCar('car-near', [[0, 20], [0, -40]], 5.56, waitDetour);
+    let state = createActorWorld({
+      kind: 'ambient',
+      entries: [{ ...held(near, 0.5), startClearOf: queue }, { actor: crossing, startS: 0, periodS: 1000 }],
+    }, 'realistic');
+    // Out of the crossing car's way until it has gone by.
+    const behind = poseLearner(sedan, 18, 0, Math.PI / 2);
+    state = run(state, poseLearner(sedan, 16, 6), 1.5 / DT);
+    state = run(state, behind, 30 / DT);
+    expect(state.cursors[1].finished).toBe(true);
+    expect(actorPoses(state)[0].visible).toBe(false);
   });
 });

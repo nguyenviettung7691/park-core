@@ -78,7 +78,7 @@ describe('props and colliders', () => {
 describe('hasObstacles', () => {
   it('is false without layout props', () => {
     expect(hasObstacles('garage')).toBe(false);
-    expect(hasObstacles('roadside')).toBe(false);
+    expect(hasObstacles('roadside')).toBe(true);
     expect(hasObstacles('park')).toBe(true);
   });
 });
