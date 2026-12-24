@@ -3,7 +3,7 @@ import type { GroundPoint } from '../../contracts';
 import { car, GARAGE_CAR_MPS, turnBackDetour } from '../actor-schedules';
 import { mapLayouts } from './index';
 import type { LayoutSolid, MapLayout } from './layout';
-import { firstSightOfEnds, reachablePlaces } from './sight-lines';
+import { chaseEyes, firstSightOfEnds, reachablePlaces } from './sight-lines';
 
 // A small walled yard standing in for the garage: x = -8..8, z = -10..10.
 vi.mock('./index', async (importOriginal) => {
@@ -17,16 +17,18 @@ vi.mock('./index', async (importOriginal) => {
     id: 'garage',
     solids: [
       solid('high-wall', 'wall', [-20, 20], [-10.5, -10], 6),
-      solid('low-wall', 'wall', [8, 8.5], [-10, 10], 2),
+      solid('lower-wall', 'wall', [8, 8.5], [-10, 10], 4),
       solid('window', 'glass', [-8.5, -8], [-10, 10], 6),
       // Two ways out to the south: 2 m, too narrow for a car, and 4 m, closed by a boundary.
       solid('south-west', 'wall', [-8.5, -6], [10, 10.5], 6),
       solid('south-middle', 'wall', [-4, 2], [10, 10.5], 6),
       solid('south-east', 'wall', [6, 8.5], [10, 10.5], 6),
+      solid('inner-wall', 'wall', [-8, 0], [-6, -5.5], 6),
       // Too high a step for a car.
       solid('platform', 'slab', [4, 8], [-10, -6], 0.6),
     ],
-    props: [],
+    // Closes the way to the north-west corner, until the learner switches the obstacles off.
+    props: [{ id: 'parked', kind: 'parked-car', x: 2, z: -5.75, yawRad: Math.PI / 2 }],
     boundaries: [{ id: 'gateway', centerM: [4, 1.5, 10.25], halfExtentsM: [2, 1.5, 0.25] }],
     spawn: { x: 0, z: 0, yawRad: 0 },
     route: [[0, 0], [0, 5]],
@@ -52,6 +54,11 @@ describe('reachablePlaces', () => {
     expect(places.filter(({ x, z }) => x > 4 && z < -6), 'on or in the platform').toEqual([]);
   });
 
+  it('goes where a prop stands in the way, for the learner can switch it off', () => {
+    const behindProp = reachablePlaces(yard, 0.5).filter(({ x, z }) => x < 0 && z < -6);
+    expect(behindProp.length).toBeGreaterThan(50);
+  });
+
   it('finds every deck above a point of the car park, and both ramps above each other', () => {
     const places = reachablePlaces(mapLayouts.carpark, 0.5);
     const floorsAt = (x: number, z: number) => places.filter((place) => place.x === x && place.z === z)
@@ -61,6 +68,27 @@ describe('reachablePlaces', () => {
     expect(floorsAt(-15.5, 0)).toEqual(near([1.4, 4.2]));
     // Inside the stair core.
     expect(floorsAt(-12, -15)).toEqual([]);
+  });
+});
+
+describe('chaseEyes', () => {
+  it('stands 5.92 m up on open ground when the driver looks down', () => {
+    const eyes = chaseEyes(mapLayouts.park)({ x: 0, y: 0, z: 0 });
+    expect(Math.max(...eyes.map(([, y]) => y))).toBeCloseTo(5.92, 2);
+  });
+
+  it('looks sideways in a lane where a car fits only lengthways', () => {
+    const eyes = chaseEyes(mapLayouts.alley)({ x: -12, y: 0, z: 10 });
+    expect(Math.max(...eyes.map(([x]) => x))).toBeGreaterThan(-11.5);
+    expect(Math.min(...eyes.map(([x]) => x))).toBeLessThan(-12.5);
+  });
+
+  it('is drawn in by a prop, and not once the prop is switched off', () => {
+    // Straight behind a car facing +Z, over the parked car.
+    const behind = chaseEyes(yard)({ x: 2, y: 0, z: -3 })
+      .filter(([x, y, z]) => Math.abs(x - 2) < 1e-6 && Math.abs((y - 0.62) / (-3 - z) - 0.5) < 1e-6);
+    expect(behind.map(([, , z]) => z).sort((a, b) => a - b)).toEqual([expect.closeTo(-8, 6), expect.any(Number)]);
+    expect(behind.every(([, , z]) => z < -3)).toBe(true);
   });
 });
 
@@ -82,12 +110,19 @@ describe('firstSightOfEnds', () => {
     expect(firstSightOfEnds(yard, drive(HIDDEN, [0, 0]), places)).toMatchObject({ end: 'finish' });
   });
 
-  it('sees a car over a low wall from the chase camera alone', () => {
-    const behindLowWall = drive([12, 0], HIDDEN);
-    expect(firstSightOfEnds(yard, behindLowWall, places, { chase: false })).toBeNull();
-    const sight = firstSightOfEnds(yard, behindLowWall, places);
+  it('sees a car over a 4 m wall from the chase camera alone, looking down', () => {
+    const behindWall = drive([12, 0], HIDDEN);
+    expect(firstSightOfEnds(yard, behindWall, places, { chase: false })).toBeNull();
+    const sight = firstSightOfEnds(yard, behindWall, places);
     expect(sight?.end).toBe('start');
-    expect(sight!.eye[1]).toBeGreaterThan(2);
+    // Higher than the camera ever stands with a level look.
+    expect(sight!.eye[1]).toBeGreaterThan(3.12);
+  });
+
+  it('sees the middle of a car through a gap that hides its corners', () => {
+    const across = drive([-5, 14], [20, 14]);
+    const sight = firstSightOfEnds(yard, across, [{ x: -5, y: 0, z: 0 }], { chase: false });
+    expect(sight?.end).toBe('start');
   });
 
   it('looks through a window, and past a boundary', () => {
