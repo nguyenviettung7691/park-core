@@ -87,7 +87,7 @@ Yaw 0 faces -Z and right is +X. Positions are in metres.
   turn back. Lesson actors keep today's behaviour. Two cars must never wait for each other for good, and
   no car starts while the learner stands where it would come in.
 - **Head-on exception (my call):** where a car on the alley or the two-way street meets the learner nose to
-  nose with no room to pass, it turns back after today's hold, all the way to its hidden start. Otherwise the
+  nose with no room to pass, it backs out after today's hold, tail first, all the way to its hidden start. Otherwise the
   learner would have to reverse the length of the lane.
 - **Walkers** start and end at doors, gateways or behind scenery. They keep stepping aside and
   yielding by the existing rules, and never share a stretch with a car that is too narrow for both.
@@ -165,7 +165,7 @@ North (-Z) is the top. The three decks (y = 0, 2.8 and 5.6), the bays, aisle A (
 | Part | Position |
 |---|---|
 | Up strip (west) | As now: x = -17.55 to -13.95, foot z = 11.2, head z = -11.2; now up only |
-| Down strip (east) | x = about 18.25 to 21.85, walled, same slope (1:8) and length |
+| Down strip (east) | x = 18.25 to 22.35, walled, same slope (1:8) and length; 4.1 m wide so that the turns fit |
 | Down ramps | L2 to L1 above L1 to L0, both heading south, head z = -11.2, foot z = 11.2 |
 | Deck openings | Through the east edge at the north aisle (L1, L2) and the south aisle (L0, L1) |
 | Way in | The present opening at aisle B, x = 7.5 to 11.9 |
@@ -214,7 +214,7 @@ continue; the rest are occasional. The present sound of each map stays.
 |---|---|
 | Alley | Loops: faint traffic, night insects. Occasional: passing motorbike, street vendor's call, kitchen clatter, murmuring television |
 | Two-way street | Loop: traffic bed. Occasional: horns, motorbikes, vendor; school bell and children by day |
-| Park | Loops: cicadas at noon and in the afternoon, crickets at night, frogs at night and after rain, leaves in the wind, faint traffic |
+| Park | Loops: cicadas at noon and in the afternoon, crickets at night, frogs at night and in rain, leaves in the wind, faint traffic |
 | Car park | Loop: street noise, louder near the open edges and on the roof. Occasional: echoing motorbike, tyre squeak, car door, soft lift chime |
 
 - "Day" is every time except night. Traffic, vendors and motorbikes are rarer at night; insects and birds
@@ -255,6 +255,8 @@ user approves its hash and captures, then drives and listens, before each merge.
   starts from the shut gate behind the learner's start instead, and the design comes back to the user.
 - **The car park's draw calls** already run close to the limit. If parked cars take it over, fewer are placed.
 - **Queues:** cars that wait can stand behind a stopped learner on narrow roads.
+- **The turn out of the alley's gateway** was checked while planning, with both cars at full lock: it fits, by
+  0.12 m or more, with houses `s1` and `s2` 0.4 m further back.
 - **Offline download** grows with the four GLBs, by about 3 MB in all.
 - **Open pull request #127** moves documents and may conflict.
 
