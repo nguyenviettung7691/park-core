@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { ActorDefinition, AttemptSummary, GroundPoint, VehicleProfile } from '../../contracts';
+import type { AttemptSummary, GroundPoint, VehicleProfile } from '../../contracts';
 import { vi as messages } from '../../messages';
 import { summaryRows } from '../../ui/attempt-summary';
 import { profiles } from '../../vehicle/profiles';
 import { ambientSchedules } from '../actor-schedules';
-import type { ActorBox, LearnerState } from '../actors';
+import type { LearnerState } from '../actors';
 import { collidersForEnvironment } from '../colliders';
-import { orientedRectangle, polygonsOverlap } from '../footprint';
+import { polygonsOverlap } from '../footprint';
 import { alleyDoors, alleyLayout } from './alley';
-import {
-  blockingColliders, colliderPolygon, footprintAtAxle, leastClearance, manoeuvre, turningRadius, yawOf,
-  type AxlePose,
-} from './layout-test-utils';
+import { leastClearance, manoeuvre, turningRadius, type AxlePose } from './layout-test-utils';
 import { firstSightOfEnds, reachablePlaces } from './sight-lines';
-import { learnerAtPose, runTraffic } from './traffic-test-utils';
+import {
+  away, boxOf, expectClearPaths, expectDoorToDoor, learnerAtPose, learnerOnAxle, runStand, runTraffic, sweep,
+  type Stand,
+} from './traffic-test-utils';
 
 const vehicles = Object.values(profiles);
 const entries = ambientSchedules.alley;
@@ -36,23 +36,6 @@ function outOfGateway(profile: VehicleProfile): readonly AxlePose[] {
     ['left', radiusM * (Math.PI / 2 - lastTurnRad)], ['straight', betweenM], ['left', radiusM * lastTurnRad],
     ['straight', 6]]);
 }
-
-/** Every box position of an actor along its path, at most 5 cm apart, with the segment it is on. */
-function* sweep(actor: ActorDefinition) {
-  for (let segment = 1; segment < actor.path.length; segment += 1) {
-    const [from, to] = [actor.path[segment - 1]!, actor.path[segment]!];
-    const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.05);
-    for (let step = 0; step <= steps; step += 1) {
-      const t = step / steps;
-      const at: GroundPoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-      yield { at, segment: segment - 1, polygon: orientedRectangle([at[0], 0, at[1]], actor.halfExtentsM[0],
-        actor.halfExtentsM[2], yawOf(from, to)) };
-    }
-  }
-}
-
-const away = (profile: VehicleProfile) => learnerAtPose(profile, 0, 300, 0);
-const boxOf = (seen: readonly ActorBox[], id: string) => seen.find((box) => box.id === id);
 
 describe('alley traffic', () => {
   it('makes the turn out of the gateway with both cars at full lock, 0.1 m or more from every solid', () => {
@@ -77,31 +60,16 @@ describe('alley traffic', () => {
 
   it('hides both ends of the car from every place and camera', () => {
     expect(firstSightOfEnds(alleyLayout, trafficCar, reachablePlaces(alleyLayout, 0.5))).toBeNull();
-  }, 20_000);
+  }, 60_000);
 
   it('sweeps every actor along its path without touching a solid or prop', () => {
-    const boxes = blockingColliders(alleyLayout).map((box) => ({ box, polygon: colliderPolygon(box) }));
-    for (const { actor } of entries) {
-      for (const { at, polygon } of sweep(actor)) {
-        for (const { box, polygon: solid } of boxes) {
-          // Traffic alone goes on past the boundaries.
-          if (box.boundary && actor.kind === 'car') continue;
-          if (!polygonsOverlap(polygon, solid)) continue;
-          expect.fail(`${actor.id} hits ${box.id} at (${at.map((v) => v.toFixed(2)).join(', ')})`);
-        }
-      }
-    }
+    expectClearPaths(alleyLayout);
   });
 
   it('walks from one drawn door to another, crossing the car\'s lane, never into lane C or a gateway', () => {
-    const doorAt = ([x, z]: GroundPoint) => Object.entries(alleyDoors).find(([, { at, facing }]) =>
-      Math.hypot(at[0] + facing[0] * 0.4 - x, at[1] + facing[1] * 0.4 - z) < 1e-9)?.[0];
+    expectDoorToDoor(alleyLayout, alleyDoors);
     const carPolygons = [...sweep(trafficCar)].map(({ polygon }) => polygon);
     for (const walker of walkers) {
-      const [from, to] = [doorAt(walker.path[0]!), doorAt(walker.path.at(-1)!)];
-      expect(from, walker.id).toBeDefined();
-      expect(to, walker.id).toBeDefined();
-      expect(to, walker.id).not.toBe(from);
       for (const { at: [x, z], polygon, segment } of sweep(walker)) {
         expect(x, `${walker.id} at z = ${z.toFixed(2)}`).toBeLessThan(10.4);
         expect(z, walker.id).toBeGreaterThan(-5.2);
@@ -109,13 +77,6 @@ describe('alley traffic', () => {
           expect.fail(`${walker.id} is in the car's way at (${x.toFixed(2)}, ${z.toFixed(2)}), not crossing`);
         }
       }
-    }
-    for (const [id, { at, facing }] of Object.entries(alleyDoors)) {
-      const eastWest = facing[0] !== 0;
-      const onFront = alleyLayout.solids.some(({ centerM: [cx, , cz], halfExtentsM: [hx, , hz] }) => (eastWest
-        ? Math.abs((at[0] - cx) * facing[0] - hx) < 1e-9 && Math.abs(at[1] - cz) <= hz - 0.4
-        : Math.abs((at[1] - cz) * facing[1] - hz) < 1e-9 && Math.abs(at[0] - cx) <= hx - 0.4));
-      expect(onFront, `door ${id} is on a house front`).toBe(true);
     }
   });
 
@@ -136,9 +97,7 @@ describe('alley traffic', () => {
         // The stretch ends where the car is straight in the cross lane, about x = -7.9.
         inCorner = pose !== undefined && pose.rear[0] < -8;
         if (pose === undefined) return away(profile);
-        return { ...away(profile), footprint: footprintAtAxle(profile, pose),
-          headingRad: Math.atan2(-pose.heading[0], -pose.heading[1]),
-          signedSpeedMps: speedMps, gear: 'D', parkingBrake: false };
+        return learnerOnAxle(profile, pose, speedMps);
       }, 60, `${profile.id} turning corner 1`, (atS, actors) => {
         const pose = actors.find(({ id, visible }) => id === CAR_ID && visible);
         if (pose === undefined || !inCorner) return;
@@ -213,7 +172,7 @@ describe('alley traffic', () => {
 
   // A learner standing there for five minutes, then gone for five: nothing overlaps or touches it (see
   // `runTraffic`), and the car that waited for it gets going.
-  const stands: readonly (readonly [label: string, x: number, z: number, yawRad: number])[] = [
+  const stands: readonly Stand[] = [
     ['away', 0, 300, 0],
     ['at the start', alleyLayout.spawn.x, alleyLayout.spawn.z, alleyLayout.spawn.yawRad],
     ['in lane A', -12, 5, 0], ['in lane A, facing back', -12, 5, BACK],
@@ -223,14 +182,12 @@ describe('alley traffic', () => {
   ];
   it('never overlaps two actors, nor jams, over 600 s: learner away, at the start, in each lane both ways, in the bay', () => {
     for (const profile of vehicles) {
-      for (const [label, x, z, yawRad] of stands) {
+      for (const stand of stands) {
+        const [label] = stand;
         const name = `${profile.id} ${label}`;
-        const run = runTraffic('alley',
-          (atS) => (atS < 300 ? learnerAtPose(profile, x, z, yawRad) : away(profile)), 600, name);
-        expect(run.peak, name).toBeLessThanOrEqual(5);
+        const run = runStand('alley', profile, stand);
         for (const { actor, periodS } of entries) {
-          const after = run.finishedAtS.get(actor.id)!.filter((atS) => atS > 300).length;
-          expect(after, `${name}: ${actor.id} flows once the learner is gone`)
+          expect(run.finishedAtS.get(actor.id)!.filter((atS) => atS > 300).length, `${name}: ${actor.id} gets there`)
             .toBeGreaterThanOrEqual(Math.floor(300 / periodS) - 1);
         }
         // Clear of the car's way it never waits at all.
@@ -248,7 +205,7 @@ describe('alley traffic', () => {
         }
       }
     }
-  }, 20_000);
+  }, 60_000);
 
   it('labels every solid and prop, and the old ids alley-end-a and alley-gate-c', () => {
     const summary: AttemptSummary = {

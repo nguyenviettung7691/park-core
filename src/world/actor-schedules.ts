@@ -18,6 +18,7 @@ import { rulesForScenario } from './actors';
 import { alleyDoors } from './maps/alley';
 import { basement, basementCrossings, basementDoors, basementFloor } from './maps/basement';
 import { oneWayStreet } from './maps/oneWay';
+import { twoWayDoors } from './maps/twoWay';
 import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './world-elements';
 
 const PEDESTRIAN_HALF_EXTENTS_M = [0.25, 0.85, 0.25] as const;
@@ -103,19 +104,6 @@ function ambient(actor: ActorDefinition, startS: number, periodS: number,
   startClearOf?: OrientedRegion): AmbientActorEntry {
   return { actor, startS, periodS, ...(startClearOf === undefined ? {} : { startClearOf }) };
 }
-
-/**
- * The +X car on the two-way road edges out past the parked row; with true box widths it no longer
- * fits beside the -X car there, so it gives way over that stretch (see `giveWayM`).
- */
-const EAST_PATH: readonly GroundPoint[] = [
-        [-29.5, 1.5], [-20.11, 1.5], [-19.01, 1.1], [-17.41, 0.7], [-15.27, 0.4], [-12.5, 0.08],
-        [-6.23, 0.08], [11.03, 0.08], [18.8, 0.08], [20.6, 0.4], [22.5, 0.7], [24.1, 1.1],
-        [25.2, 1.5], [29.5, 1.5],
-      ];
-
-/** The -X car keeps to z = -1.79; its box can meet the +X car's from x = 23.5 to x = -18.3. */
-const WEST_PATH: readonly GroundPoint[] = [[29.5, -1.79], [-29.5, -1.79]];
 
 /** Distances along a path at which it first reaches x = fromX and then x = toX. */
 export function pathDistanceBetweenX(path: readonly GroundPoint[], fromX: number, toX: number):
@@ -336,14 +324,59 @@ const ALLEY_ROUTE = (() => {
   };
 })();
 
+/** Just outside a door. */
+const outside = ({ at: [x, z], facing: [dx, dz] }:
+  { readonly at: GroundPoint; readonly facing: GroundPoint }): GroundPoint => [x + dx * 0.4, z + dz * 0.4];
 /** Just outside one of the alley's doors. */
-const alleyDoorStep = (id: keyof typeof alleyDoors): GroundPoint => {
-  const { at: [x, z], facing: [dx, dz] } = alleyDoors[id];
-  return [x + dx * 0.4, z + dz * 0.4];
-};
+const alleyDoorStep = (id: keyof typeof alleyDoors) => outside(alleyDoors[id]);
+/** Just outside one of the two-way street's doors. */
+const twoWayDoorStep = (id: keyof typeof twoWayDoors) => outside(twoWayDoors[id]);
 
 /** The walkers' line close by the houses north of the cross lane. */
 const NORTH_WALL_Z = -0.75;
+
+/**
+ * The two-way street's cars, each out of one cross street and into the other, turning right at both
+ * junctions: they start and end out of sight behind the corner houses. The +X car edges out past the
+ * parked row; with true box widths it does not fit beside the -X car there, so it gives way over that
+ * stretch (see `giveWayM`).
+ */
+const [EAST_PATH, WEST_PATH] = (() => {
+  /** On the right in both directions: from the south on the west cross street, from the north on the east one. */
+  const crossX = 35.5, endZ = 23.5;
+  const eastZ = 1.5, westZ = -1.79;
+  /** Just outside the boundaries the cars are straight on the road. */
+  const cornerX = crossX - LOOP_CORNER_M;
+  const east: readonly GroundPoint[] = [
+    [-crossX, endZ], ...rightTurn(-cornerX, eastZ + LOOP_CORNER_M, 0),
+    [-20.11, eastZ], [-19.01, 1.1], [-17.41, 0.7], [-15.27, 0.4], [-12.5, 0.08],
+    [-6.23, 0.08], [11.03, 0.08], [18.8, 0.08], [20.6, 0.4], [22.5, 0.7], [24.1, 1.1], [25.2, eastZ],
+    ...rightTurn(cornerX, eastZ + LOOP_CORNER_M, -Math.PI / 2), [crossX, endZ],
+  ];
+  const west: readonly GroundPoint[] = [
+    [crossX, -endZ], ...rightTurn(cornerX, westZ - LOOP_CORNER_M, Math.PI),
+    ...rightTurn(-cornerX, westZ - LOOP_CORNER_M, Math.PI / 2), [-crossX, -endZ],
+  ];
+  return [east, west];
+})();
+/** The -X car's box can meet the +X car's over this stretch: it waits short of it while that is there. */
+const WEST_ROW_M = pathDistanceBetweenX(WEST_PATH, 23.5, -18.3);
+/**
+ * It waits further back for a learner beside the row or on the way into it, who comes out along the
+ * centre line as far as x = 19.5 (the map's `route`) and must not meet its nose there.
+ */
+const WEST_LEARNER_M = pathDistanceBetweenX(WEST_PATH, 27, -18.3);
+/**
+ * On its line the +X car does not get past a learner parked in a gap of the row (it overlaps one drawn
+ * up to the kerb by 0.2 m), and stopped behind one anywhere up to the road's end it would stand in the
+ * -X car's way. So it goes in only when the learner is out of its way as far as that, and waits far
+ * enough back that walkers still cross in front of it at x = -14.
+ */
+const EAST_LEARNER_M = pathDistanceBetweenX(EAST_PATH, -20.5, 29.5);
+/** The start of the +X lane: no car sets off behind a learner still there. */
+const TWO_WAY_START_AREA: OrientedRegion = {
+  centerM: [-23.5, 0, 1.5], halfWidthM: 5.5, halfLengthM: 1.5, headingRad: 0,
+};
 
 /** An ambient walker: the yield rule for each path segment, its first start and its period. */
 function walker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
@@ -438,32 +471,42 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
         [-11.17, -0.3], [-11.17, 4.7], alleyDoorStep('e1')],
       [crossing([0.45, 2]), crossing([0, 2.5]), IN_LANE, along('left', 0.41, [0.44, 2.1]), IN_LANE], 65, 90),
     ]),
-    // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.08
-    // past the parked row (x = -11.5..16.3), its mirror housings 4 cm off the parked cars, and the
-    // -X car keeps to z = -1.79. With true box widths (mirrors included) the two no longer fit side by side
-    // there: from x = -19 to x = 24, where its yawed box clears the -X car's lane, the +X car
-    // gives way (`giveWayM`), waiting short of the stretch while the -X car is in it or would reach
-    // it before the +X car has crossed. The -X car waits short of its own stretch only while the
-    // +X car is in the pinch (`giveWayCurrentOnly`: a learner held the +X car there, past its
-    // give-way point), so the two never wait for each other. While the learner sits at the spawn
-    // the +X car waits off the map edge (its start is not clear). Pedestrians cross at the zebra
-    // (x = 20) and mid-block (x = -14); walkers keep to the sidewalks (|z| = 5.8), clear of the
-    // bikes, and step aside towards the shop fronts.
+    // Traffic on the right, from one cross street to the other (`EAST_PATH`, `WEST_PATH`). The +X car
+    // edges out to z = 0.08 past the parked row (x = -11.5..16.3), its mirror housings 4 cm off the
+    // parked cars, and the -X car keeps to z = -1.79. With true box widths (mirrors included) the two
+    // do not fit side by side there: from x = -19 to x = 24, where its yawed box clears the -X car's
+    // lane, the +X car gives way (`giveWayM`), waiting short of the stretch while the -X car is in it
+    // or would reach it before the +X car has crossed. The -X car waits short of its own stretch only
+    // while the +X car is in the pinch (`giveWayCurrentOnly`: a learner held the +X car there, past
+    // its give-way point), so the two never wait for each other. It also waits, at x = 27, for a
+    // learner beside the row or on the way into it (`learnerOnly`): the two do not fit side by side
+    // either. The +X car waits at x = -20.5 for one in its way past the row, in a gap too, so that it
+    // is never stuck in the pinch and the -X car keeps running. Held elsewhere they wait, and nose to
+    // nose with the learner they back out the way they came. While the learner sits at the spawn the +X car waits out of sight.
+    // Pedestrians cross at the zebra (x = 20), from a shop to the school, and mid-block (x = -14);
+    // walkers keep to the sidewalks (|z| = 5.74), clear of the bikes, and step aside towards the shop
+    // fronts. The starts and periods never have more than five actors out together, or a start
+    // waiting for the cap, while no learner is in the way.
     'two-way': Object.freeze([
-      ambient(car('car-two-way-east', EAST_PATH, ROADSIDE_CAR_MPS, turnBack,
-        { giveWayM: pathDistanceBetweenX(EAST_PATH, -19, 24) }), 2, 30),
-      ambient(car('car-two-way-west', WEST_PATH, ROADSIDE_CAR_MPS, turnBack, {
-        model: 'cuv', giveWayM: pathDistanceBetweenX(WEST_PATH, 23.5, -18.3), giveWayCurrentOnly: true,
+      ambient(car('car-two-way-east', EAST_PATH, ROADSIDE_CAR_MPS, waitOrReverseDetour,
+        { giveWayM: pathDistanceBetweenX(EAST_PATH, -19, 24),
+          furtherGiveWays: [{ stretchM: EAST_LEARNER_M, currentOnly: false, learnerOnly: true }] }),
+      2, 30, TWO_WAY_START_AREA),
+      ambient(car('car-two-way-west', WEST_PATH, ROADSIDE_CAR_MPS, waitOrReverseDetour, {
+        model: 'cuv', giveWayM: WEST_ROW_M, giveWayCurrentOnly: true,
+        furtherGiveWays: [{ stretchM: WEST_LEARNER_M, currentOnly: false, learnerOnly: true }],
       }), 17, 30),
-      walker('ped-two-way-midblock', [[-14, -5.2], [-14, 5.2]], [crossing([2.18, OPEN_M])], 4,
+      walker('ped-two-way-midblock', [twoWayDoorStep('s4'), twoWayDoorStep('n4')], [crossing([2.18, OPEN_M])], 4,
         40),
-      walker('ped-two-way-zebra', [[20, 5.2], [20, -5.2]], [crossing([3.38, 3.92])], 12, 40),
-      walker('ped-two-way-walk-north', [[24, 5.74], [23.6, 5.74], [-2.9, 5.74], [-6.6, 5.74]],
-        [along('left', 0.4, [0.44, 0.02]), along('left', 0.4, [0.44, 2.44]),
-          along('left', 0.4, [0.44, 0.02])], 22, 60),
-      walker('ped-two-way-walk-south', [[-26, -5.74], [-21.7, -5.74], [-19.5, -5.74], [4, -5.74]],
-        [along('left', 0.4, [0.44, OPEN_M]), along('left', 0.4, [0.44, 0.02]),
-          along('left', 0.4, [0.44, OPEN_M])], 50, 60),
+      walker('ped-two-way-zebra', [twoWayDoorStep('n12'), [20, -5.74], [16, -5.74], twoWayDoorStep('school')],
+        [crossing([3.38, 3.92]), along('right', 0.4, [OPEN_M, 0.44]), crossing([1.69, 1.69])], 12, 40),
+      walker('ped-two-way-walk-north', [twoWayDoorStep('n13'), [23.6, 5.74], [-2.9, 5.74], [-6.6, 5.74],
+        twoWayDoorStep('n6')],
+      [IN_LANE, along('left', 0.4, [0.44, 2.44]), along('left', 0.4, [0.44, 0.02]), IN_LANE], 22, 60),
+      walker('ped-two-way-walk-south', [twoWayDoorStep('s1'), [-26, -5.74], [-21.7, -5.74], [-19.5, -5.74],
+        [3.4, -5.74], twoWayDoorStep('s8')],
+      [IN_LANE, along('left', 0.4, [0.44, OPEN_M]), along('left', 0.4, [0.44, 0.02]),
+        along('left', 0.4, [0.44, OPEN_M]), IN_LANE], 50, 60),
     ]),
     // Traffic on the right: one slow car heading -X on the far half of the road (z = -1.25),
     // entering at the east edge so it never waits behind the learner at the spawn. Walkers keep

@@ -20,7 +20,7 @@ import { ambientSchedules } from './actor-schedules.ts';
 import { floorHeightAt } from './floor-profile.ts';
 import { polygonsOverlap } from './footprint.ts';
 import { basement, basementFloor, basementLayout } from './maps/basement.ts';
-import { twoWayLayout } from './maps/twoWay.ts';
+import { twoWayDoors, twoWayLayout } from './maps/twoWay.ts';
 import { oneWayLayout, oneWayStreet } from './maps/oneWay.ts';
 import { parkLayout } from './maps/park.ts';
 import { carparkLayout } from './maps/carpark.ts';
@@ -1286,6 +1286,24 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       }
       expect(near.filter(({ y, outM, aside }) => y > 0.2 && y < 2.1 && outM > 0.04 && outM < 0.8
         && Math.abs(aside) < 0.4), `in front of ${id}`).toEqual([]);
+    }
+  });
+
+  it("draws the two-way street's school door, and keeps its sidewalks off the cross streets", () => {
+    const bytes = buildGlb('two-way');
+    const json = readGlbBytes(bytes);
+    const [x, z] = twoWayDoors.school.at;
+    const walls = meshPositions(json, bytes, 'BuildingSolids');
+    for (const side of [-1, 1]) {
+      expect(walls.some((point) => Math.hypot(point[0] - x - side * 0.8, point[1] - 2.3, point[2] - z - 0.045) < 1e-3),
+        `corner ${side}`).toBe(true);
+    }
+    // Rounded off at the corners, the paving ends at the kerbs: 3.7 m about (30, 7) in each quarter.
+    const paving = meshPositions(json, bytes, 'StreetSurface');
+    expect(paving.some(([px]) => Math.abs(px) > 33)).toBe(true);
+    for (const [px, , pz] of paving) {
+      const [outX, outZ] = [Math.abs(px) - 30, 7 - Math.abs(pz)];
+      if (outX > 1e-6) expect(Math.hypot(outX, outZ), `${px}, ${pz}`).toBeLessThan(3.75);
     }
   });
 

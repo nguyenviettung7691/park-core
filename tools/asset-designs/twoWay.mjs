@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
-import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
+import { boxGeometry, facesGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { environmentDimensions } from '../../src/world/environments.ts';
 import { templatesFor } from '../../src/world/props.ts';
-import { twoWayCrossings } from '../../src/world/maps/twoWay.ts';
+import { twoWayCrossings, twoWayDoors } from '../../src/world/maps/twoWay.ts';
 import {
   DECOR_MAX_M, faceBox, hashOf, localBox, massParts, mergeChecked, openStretches, regionOutline,
   sideFaces, solidsMeshName,
@@ -21,6 +21,8 @@ const PLASTER = [palette.plasterYellow, palette.plasterMint, palette.plasterRose
   palette.plasterCream, palette.plasterOchre];
 const W = DECOR_MAX_M;
 const SIDEWALK = { inner: 3.3, outer: 6.5 };
+/** The road between the cross streets: its straight kerbs, then the rounded corners up to the houses. */
+const STRAIGHT_X = 30, CORNER_M = 3.7;
 
 /** A flat patch on the ground, `lift` metres up (paint and tiles are not collided). */
 const flat = (x, z, sx, sz, color, lift = 0.002) =>
@@ -74,15 +76,33 @@ function school(solid, solids, dims) {
   parts.push(faceBox(solid, front, [0, 2.85, 0.03], [2 * front.halfU - 0.4, 0.12, 0.03], palette.coping));
   parts.push(faceBox(solid, front, [0, 5.15, 0.02], [5, 0.5, 0.04], palette.signRed));
   parts.push(faceBox(solid, front, [0, 5.15, 0.042], [3.6, 0.16, 0.006], palette.signText));
+  // The door walkers go in at, before the window it takes the place of.
+  const door = twoWayDoors.school.at[0] - solid.centerM[0];
+  parts.push(faceBox(solid, front, [door, 1.15, 0.0325], [1.6, 2.3, 0.025], palette.doorWood));
   return parts;
 }
 
-const building = (solid, solids, dims) =>
-  (solid.id.includes('school') ? school : shopHouse)(solid, solids, dims);
+/** Houses behind the street or across its ends: plain walls under a coping. */
+function plainBlock(solid, solids, dims) {
+  const heightM = solid.halfExtentsM[1] * 2;
+  const parts = massParts(solid, PLASTER[hashOf(solid.id) % PLASTER.length]);
+  for (const face of sideFaces(solid)) {
+    for (const [u0, u1] of openStretches(solid, face, solids, dims)) {
+      const width = u1 - u0, mid = (u0 + u1) / 2;
+      parts.push(faceBox(solid, face, [mid, heightM - 0.15, W / 2], [width, 0.3, W], palette.coping));
+      parts.push(faceBox(solid, face, [mid, 0.2, 0.012], [width, 0.4, 0.024], palette.grime));
+    }
+  }
+  return parts;
+}
+
+const building = (solid, solids, dims) => (solid.id.includes('-block-') ? plainBlock
+  : solid.id.includes('school') ? school : shopHouse)(solid, solids, dims);
 
 /** Concrete curb, painted yellow and black for 3 m either side of the zebra crossing. */
 function curb(solid) {
   const parts = massParts(solid, palette.kerb);
+  if (solid.id.includes('-corner-')) return parts;
   const face = streetFace(solid);
   const heightM = solid.halfExtentsM[1] * 2;
   const from = twoWayCrossings.zebraX - twoWayCrossings.zebraHalfWidthM - 3 - solid.centerM[0];
@@ -113,9 +133,22 @@ function fence(solid) {
   return parts;
 }
 
+/** The sidewalk behind a rounded kerb corner, as far as the house on the corner. */
+function sidewalkCorner(sideX, sideZ) {
+  const centreZ = SIDEWALK.inner + CORNER_M;
+  const fromRad = Math.asin((centreZ - SIDEWALK.outer) / CORNER_M);
+  const at = (x, z) => [sideX * x, 0.004, sideZ * z];
+  const arc = Array.from({ length: 6 }, (_, i) => {
+    const angle = Math.PI / 2 - i * (Math.PI / 2 - fromRad) / 5;
+    return at(STRAIGHT_X + CORNER_M * Math.cos(angle), centreZ - CORNER_M * Math.sin(angle));
+  });
+  const points = [at(STRAIGHT_X, SIDEWALK.outer), ...arc];
+  return facesGeometry([{ color: palette.sidewalkTile, points: sideX * sideZ > 0 ? points.reverse() : points }]);
+}
+
 /** Tiled sidewalks, tactile strips at the crossings, the school yard and asphalt patches. */
-function streetSurface(dims) {
-  const [dimX] = dims;
+function streetSurface() {
+  const dimX = 2 * STRAIGHT_X;
   const parts = [];
   const width = SIDEWALK.outer - SIDEWALK.inner;
   for (const side of [-1, 1]) {
@@ -131,6 +164,7 @@ function streetSurface(dims) {
     for (const x of [twoWayCrossings.zebraX, twoWayCrossings.midBlockX]) {
       parts.push(flat(x, side * (SIDEWALK.inner + 0.35), 2.4, 0.6, palette.tactile, 0.004));
     }
+    for (const end of [-1, 1]) parts.push(sidewalkCorner(end, side));
   }
   // The school yard behind the railing.
   parts.push(flat(16.75, -8.85, 25.5, 4.3, palette.yardConcrete));
@@ -145,8 +179,8 @@ function streetSurface(dims) {
 }
 
 /** Yellow dashed centre line (broken at the zebra), the zebra and the two parking gaps. */
-function roadMarkings(layout, dims) {
-  const [dimX] = dims;
+function roadMarkings(layout) {
+  const dimX = 2 * STRAIGHT_X;
   const { zebraX, zebraHalfWidthM } = twoWayCrossings;
   const parts = [];
   for (let x = -dimX / 2 + 1.5; x + 2 <= dimX / 2 - 0.5; x += 5) {
@@ -170,10 +204,10 @@ function roadMarkings(layout, dims) {
 export function authorTwoWay({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
   const dims = environmentDimensions[layout.id];
   box('Ground', root, [0, -0.12, 0], [dims[0], 0.24, dims[2]], palette.asphalt);
-  addMesh('StreetSurface', root, mergeChecked('StreetSurface', streetSurface(dims)),
+  addMesh('StreetSurface', root, mergeChecked('StreetSurface', streetSurface()),
     palette.sidewalkTile);
   const markings = addNode('ParkingMarkings', root);
-  addMesh('RoadMarkings', markings, mergeChecked('RoadMarkings', roadMarkings(layout, dims)),
+  addMesh('RoadMarkings', markings, mergeChecked('RoadMarkings', roadMarkings(layout)),
     palette.roadWhite);
   const walls = addNode('WallsAndCurbs', root);
   const draw = { building, curb, fence };

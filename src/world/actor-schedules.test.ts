@@ -646,15 +646,18 @@ describe('ambient walker routes', () => {
     }
   }, 60_000);
 
-  it('crossing segments on two-way are only at the zebra and mid-block (park: the hedge gap)', () => {
+  it('walkers on two-way are on the road only at the zebra and mid-block (park: the hedge gap)', () => {
     const allowed: Readonly<Partial<Record<EnvironmentId, readonly number[]>>> = {
       'two-way': [20, -14], park: [6],
     };
     for (const environmentId of ['two-way', 'park'] as const) {
       for (const walker of walkersOf(environmentId)) {
         walker.yields!.forEach((rule, segment) => {
-          if (rule.kind !== 'crossing') return;
-          for (const [x] of [walker.path[segment]!, walker.path[segment + 1]!]) {
+          const ends = [walker.path[segment]!, walker.path[segment + 1]!] as const;
+          // The steps between a door and its sidewalk do not count.
+          if (Math.min(...ends.map(([, z]) => z)) >= 2.8 || Math.max(...ends.map(([, z]) => z)) <= -2.8) return;
+          expect(rule.kind, `${walker.id} segment ${segment}`).toBe('crossing');
+          for (const [x] of ends) {
             expect(allowed[environmentId]!.some((at) => Math.abs(x - at) <= 1),
               `${walker.id} segment ${segment} at x = ${x}`).toBe(true);
           }
@@ -700,11 +703,11 @@ describe('two-way pinch give-way stretch', () => {
   const west = cars.find(({ id }) => id === 'car-two-way-west')!;
 
   it('a learner holding the +X car mid-stretch never brings the cars together', () => {
-    // The learner stops in the +X lane at x = -8, just clear of the -X car's lane (its box
-    // bottom at z = -0.67), holds the +X car inside its stretch, then drives away just as the
-    // -X car arrives (before the fix these offsets ran the two cars into each other head-on).
-    // A learner that never leaves runs out the +X car's hold (HELD_BY_LEARNER_MAX_S): it turns
-    // back, and both cars still clear the map.
+    // Once the +X car is past its line the learner comes out into its lane at x = -8, just clear of
+    // the -X car's lane (its box bottom at z = -0.67), holds the +X car inside its stretch, then
+    // drives away just as the -X car arrives (before the fix these offsets ran the two cars into
+    // each other head-on). From one that never leaves, nose to nose, the +X car backs out the way it
+    // came, and both cars still clear the map.
     const held: LearnerState = {
       footprint: vehicleFootprint({ positionM: [-8, 0, 0.35],
         rotation: [0, Math.sin(Math.PI / 4), 0, Math.cos(Math.PI / 4)] }, profiles.sedan),
@@ -714,7 +717,7 @@ describe('two-way pinch give-way stretch', () => {
       footprint: vehicleFootprint({ positionM: [0, 0, 100], rotation: [0, 0, 0, 1] },
         profiles.sedan) };
     for (let westStartS = 8; westStartS <= 12; westStartS += 0.5) {
-      for (const leaveS of [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, Infinity]) {
+      for (const leaveS of [13, 14, 15, 15.5, 16, 16.5, 17, 18, 19, Infinity]) {
         const label = `west at ${westStartS} s, learner leaves at ${leaveS} s`;
         let state = createActorWorld({ kind: 'ambient', entries: [
           { actor: east, startS: 0, periodS: 1000 },
@@ -722,9 +725,11 @@ describe('two-way pinch give-way stretch', () => {
         ] }, 'realistic');
         const stoppedS = [0, 0];
         let eastTurnedBack = false;
+        let comeOut = false;
         for (let i = 0; i < 70 / DT; i += 1) {
           const timeS = (i + 1) * DT;
-          const result = stepActors(state, timeS < leaveS ? held : far, DT);
+          comeOut ||= actorBoxes(state).some(({ id, centerM }) => id === east.id && centerM[0] > -19.5 && centerM[2] < 2);
+          const result = stepActors(state, comeOut && timeS < leaveS ? held : far, DT);
           state = result.state;
           if (result.contactId !== null) expect.fail(`${label}: contact at ${timeS.toFixed(2)} s`);
           if (state.cursors[0].detour !== null) eastTurnedBack = true;
@@ -741,7 +746,7 @@ describe('two-way pinch give-way stretch', () => {
           }
         }
         expect(actorBoxes(state), `${label}: both gone`).toHaveLength(0);
-        if (leaveS === Infinity) expect(eastTurnedBack, `${label}: +X car turned back`).toBe(true);
+        if (leaveS === Infinity) expect(eastTurnedBack, `${label}: +X car backed out`).toBe(true);
       }
     }
   }, 120_000);
@@ -761,15 +766,21 @@ describe('two-way pinch give-way stretch', () => {
           east.halfExtentsM[0], east.halfExtentsM[2], Math.atan2(-(x1 - x0), -(z1 - z0))));
       }
     }
-    const [[wx0, wz]] = west.path;
-    for (let d = 0; d <= Math.abs(west.path[1][0] - wx0); d += 0.1) {
-      const box = orientedRectangle([wx0 - d, 0, wz], west.halfExtentsM[0], west.halfExtentsM[2],
-        Math.PI / 2);
-      if (eastBoxes.some((other) => polygonsOverlap(box, other))) {
-        expect(d, `at x = ${(wx0 - d).toFixed(2)}`).toBeGreaterThanOrEqual(fromM);
-        expect(d, `at x = ${(wx0 - d).toFixed(2)}`).toBeLessThanOrEqual(toM);
+    let travelled = 0;
+    west.path.slice(1).forEach(([x1, z1], i) => {
+      const [x0, z0] = west.path[i]!;
+      const lengthM = Math.hypot(x1 - x0, z1 - z0);
+      for (let d = 0; d <= lengthM; d += 0.1) {
+        const t = d / lengthM, x = x0 + (x1 - x0) * t;
+        const box = orientedRectangle([x, 0, z0 + (z1 - z0) * t], west.halfExtentsM[0], west.halfExtentsM[2],
+          Math.atan2(-(x1 - x0), -(z1 - z0)));
+        if (eastBoxes.some((other) => polygonsOverlap(box, other))) {
+          expect(travelled + d, `at x = ${x.toFixed(2)}`).toBeGreaterThanOrEqual(fromM);
+          expect(travelled + d, `at x = ${x.toFixed(2)}`).toBeLessThanOrEqual(toM);
+        }
       }
-    }
+      travelled += lengthM;
+    });
     expect(west.giveWayCurrentOnly).toBe(true);
     expect(east.giveWayCurrentOnly).toBeUndefined();
   });
@@ -784,7 +795,8 @@ describe('two-way pinch give-way stretch', () => {
 
   it("covers every point where the +X car's yawed box meets the -X car's lane", () => {
     const [fromM, toM] = east.giveWayM!;
-    const westLane = orientedRectangle([0, 0, west.path[0][1]], west.halfExtentsM[0], 40, -Math.PI / 2);
+    const westLaneZ = west.path.find(([x]) => Math.abs(x) < 30.1)![1];
+    const westLane = orientedRectangle([0, 0, westLaneZ], west.halfExtentsM[0], 40, -Math.PI / 2);
     let travelled = 0;
     for (let i = 1; i < east.path.length; i += 1) {
       const [[x0, z0], [x1, z1]] = [east.path[i - 1], east.path[i]];

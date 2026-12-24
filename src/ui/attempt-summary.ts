@@ -46,8 +46,9 @@ const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   // Before the buildings: the kerbs round the block are `roadside-curb-loop-block-*`.
   [/^roadside-curb-/, 'obstacleRoadsideCurb'],
   [/-(house|block)-/, 'obstacleBuilding'],
-  // Before the walls: the unseen edges of the alley, not the walls that closed its lanes before.
-  [/^alley-end-south-/, 'obstacleMapEnd'],
+  // Before the walls: the unseen edges of the alley and the two-way street, not the walls that closed
+  // the alley's lanes before.
+  [/^(alley-end-south|two-way-end)-/, 'obstacleMapEnd'],
   [/^alley-(gate|end)-/, 'obstacleWall'],
   [/-tree-/, 'obstacleTree'],
   [/-prop-rock-/, 'obstacleRock'],

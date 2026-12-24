@@ -2827,11 +2827,14 @@ describe('free-drive contact with NPC traffic (#116)', () => {
     expect(p.resume()).toBe(true);
     const actors = config.sceneAssets.vehicle.parent!.getObjectByName('lesson-actors')!;
     let t = 0;
-    let actor = actors.children.find((node) => node.visible);
+    // On the road, clear of the houses and the ends of the learner's drive.
+    const onRoad = () => actors.children.find(({ visible, position: { x, z } }) =>
+      visible && Math.abs(x) < 25 && Math.abs(z) < 3);
+    let actor = onRoad();
     for (let i = 0; i < 1200 && !actor; i++) {
       t += 50;
       f.frame(t);
-      actor = actors.children.find((node) => node.visible);
+      actor = onRoad();
     }
     expect(actor, `no ${kind} appeared`).toBeDefined();
     expect(f.events.onPaused).not.toHaveBeenCalled();

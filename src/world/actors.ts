@@ -910,8 +910,16 @@ function corridorBlocked(
   const end = Math.min(toM, path.lengthM);
   writeCorridorBounds(corridorBoundsScratch, definition, path, fromM, Math.max(end, fromM), 0);
   if (boundsApart(corridorBoundsScratch, 0, targetBounds, 0)) return false;
+  // Far from the target the box cannot reach it before its middle has gone the distance between.
+  const boxReachM = Math.hypot(definition.halfExtentsM[0], definition.halfExtentsM[2]);
+  let clearToM = fromM;
   for (let distanceM = fromM; distanceM < end; distanceM += SWEEP_STEP_M) {
+    if (distanceM < clearToM) continue;
     writeBox(boxScratch, 0, definition, path, distanceM, 0);
+    const awayM = Math.hypot(Math.max(targetBounds[0] - atX, atX - targetBounds[2], 0),
+      Math.max(targetBounds[1] - atZ, atZ - targetBounds[3], 0));
+    clearToM = distanceM + awayM - boxReachM - BOUNDS_SLACK_M;
+    if (clearToM > distanceM) continue;
     if (flatOverlap(boxScratch, 0, 4, target, targetOffset, targetCount)) return true;
   }
   writeBox(boxScratch, 0, definition, path, Math.max(end, fromM), 0);
