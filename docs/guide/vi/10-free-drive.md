@@ -19,12 +19,12 @@ Ba công tắc ở phần {ui:worldElementsLabel} quyết định trên đườn
 |---|---|
 | {ui:worldPedestrians} | Có người đi lại ở mọi bản đồ |
 | {ui:worldCars} | Có ô tô chạy, trừ {map:carpark} |
-| {ui:worldObstacles} | Có thêm xe máy và xe đỗ, hoặc đá và cành cây ở công viên. Công tắc này không dùng được ở {map:garage} và {map:roadside} |
+| {ui:worldObstacles} | Có thêm xe máy và xe đỗ, hoặc đá và cành cây ở công viên. Công tắc này không dùng được ở {map:garage} |
 
 Người và xe cố tránh bạn, nhưng không phải lúc nào cũng kịp:
 
 - Người đi bộ dừng chờ hoặc né khi xe bạn chạy tới. Nếu bạn đứng chắn lối, họ đi vòng hoặc quay lại.
-- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại.
+- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại. Riêng ở {map:roadside}, xe chờ phía sau bạn và chỉ vượt ở vài đoạn.
 - Trong mưa và sương mù, các ô tô đều chạy chậm lại.
 
 ## Sáu bản đồ
@@ -33,7 +33,7 @@ Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, ch�
 
 {shot:map-garage | Nền phẳng, rộng, nằm trong nhà. Có ô kẻ vạch và bốn cột. Hợp để tập lùi thẳng.}
 
-{shot:map-roadside | Một đoạn đường có ô đỗ kẻ vạch trắng sát lề. Hợp để tập đỗ song song.}
+{shot:map-roadside | Phố mua sắm dài khoảng 100 m, hai làn xe, có đường vòng quanh một dãy nhà. Hợp để tập đỗ song song.}
 
 {shot:map-alley | Các ngõ nhỏ giữa hai dãy nhà, chỉ rộng hơn xe một chút. Hợp để tập lái chậm và canh gương.}
 
@@ -73,7 +73,7 @@ Mưa làm mặt đường trơn hơn, nên xe phanh dài hơn. Mưa và sương 
 
 ## Khi va chạm
 
-Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật cản. Lúc này bạn không lái tiếp từ chỗ cũ được.
+Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật cản. Ở {map:roadside}, chuyến lái cũng dừng khi bạn chạy quá một trong hai đầu phố, với thông báo {ui:contactStopMapEnd} Lúc này bạn không lái tiếp từ chỗ cũ được.
 
 {shot:contact | Xe vừa chạm đuôi một xe đang đỗ.}
 

@@ -203,20 +203,20 @@ The lessons get stricter as you go. The screen does not show the level, so check
 
 ## Lesson 9: On your own from start to finish
 
-{stage:9}. This is parallel parking again, but the bay is further away and the step card shows only the names of the steps. Time and weather: {time:sunset}, {weather:storm}.
+{stage:9}. This is parallel parking again, but the bay is further away and the step card shows only step names. Time and weather: {time:sunset}, {weather:storm}.
 
 {shot:lesson-9 | The car starts well away from the kerb and reverses into the bay between two cars.}
 
 1. Press {key:seatbelt} to fasten your seat belt. Look around, then press {key:acknowledge}.
 2. Turn on the hazard lights with {key:hazard}, the headlights with {key:headlights} and the wipers with {key:wipers}.
-3. Press {key:camera360} for the 360° picture. Hold {key:brake}, change to R and release the parking brake. A car comes and stops right behind you. Hold {key:brake} until it has turned round and gone.
+3. Press {key:camera360} for the 360° picture. Hold {key:brake}, change to R and release the parking brake. A car comes up from behind and passes you on the left. Hold {key:brake} until it has gone.
 4. Look in all four places, then release {key:brake} within 8 seconds.
-5. Steer fully right. At about 55 degrees to the kerb, straighten the steering.
-6. Let the car reverse until the rear right corner has just entered the purple bay, then steer fully left. When the car is parallel to the kerb, stop, then straighten the steering.
+5. Steer fully right and hold it until the car is at about 45 degrees to the kerb.
+6. The purple bay now just touches the rear of the car in the 360° picture. Steer fully left. When the car is parallel to the kerb, stop, then straighten the steering.
 7. Compare with the 360° picture and correct the car if needed. Secure the car, and turn off the hazard lights before you turn off the engine.
 
 ### Common mistakes
 
 - **You reverse correctly, but the first step is still not done.** You did not press {key:acknowledge} while the car was standing still.
 - **You park correctly, but the lesson does not end.** Usually the hazard lights are still on, or the car is not a hand span from the kerb.
-- **Steering as in lesson 4.** This bay is about 1.5 m further away, so use a sharper angle.
+- **Steering left too late.** You fail with {fail:out-of-bounds}.

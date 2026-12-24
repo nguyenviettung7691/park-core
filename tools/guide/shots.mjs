@@ -122,7 +122,7 @@ export const SHOTS = [
   ...[
     // At each of these times the map's people and cars are in view.
     { map: 'garage', actorsAtS: 22, from: [25, 31, 33], at: [0.8, 0, 2] },
-    { map: 'roadside', actorsAtS: 19, from: [-19, 26, 17], at: [1, 0, 1] },
+    { map: 'roadside', actorsAtS: 20, from: [-24, 76, 46], at: [11, 0, 2] },
     { map: 'alley', actorsAtS: 26, from: [0, 68, 16], at: [0, 0, 1.5] },
     { map: 'two-way', actorsAtS: 22, from: [39.5, 48, -46], at: [1, 0, -2.5] },
     { map: 'park', actorsAtS: 12, from: [41, 49, -51], at: [2, 0, -4.5] },

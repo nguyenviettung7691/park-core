@@ -211,14 +211,14 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 
 1. Nhấn {key:seatbelt} để thắt dây. Nhìn quanh rồi nhấn {key:acknowledge}.
 2. Nhấn {key:hazard} để bật đèn khẩn cấp. Bật thêm đèn pha bằng {key:headlights} và gạt mưa bằng {key:wipers}.
-3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Một ô tô chạy tới và dừng ngay sau xe bạn. Vẫn giữ {key:brake}, chờ xe đó quay đầu đi hẳn.
+3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R và nhả phanh tay. Một ô tô chạy tới từ phía sau rồi vượt qua bên trái xe bạn. Vẫn giữ {key:brake}, chờ xe đó đi hẳn.
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake} trong vòng 8 giây.
-5. Đánh hết lái sang phải. Khi xe chéo khoảng 55 độ so với lề, trả lái thẳng.
-6. Để xe lùi tới khi góc sau bên phải vừa vào ô tím, rồi đánh hết lái sang trái. Khi xe song song với lề, dừng rồi trả lái thẳng.
+5. Đánh hết lái sang phải, giữ nguyên tới khi xe chéo khoảng 45 độ so với lề.
+6. Lúc này ô tím vừa chạm đuôi xe trong hình 360°. Đánh hết lái sang trái ngay. Khi xe song song với lề, dừng rồi trả lái thẳng.
 7. So với hình 360°, chỉnh lại nếu cần. Cố định xe, nhớ tắt đèn khẩn cấp trước khi tắt động cơ.
 
 ### Lỗi hay gặp
 
 - **Lùi đúng mà bước đầu vẫn chưa xong.** Bạn chưa nhấn {key:acknowledge} khi xe đứng yên.
 - **Đỗ đúng mà bài không kết thúc.** Thường là đèn khẩn cấp còn bật, hoặc xe chưa cách lề đúng một gang tay.
-- **Đánh lái như bài 4.** Ô này xa hơn khoảng một mét rưỡi, nên xe cần chéo nhiều hơn.
+- **Đánh lái sang trái quá muộn.** Đuôi xe vượt qua lề và lượt lái kết thúc với lý do {fail:out-of-bounds}.
