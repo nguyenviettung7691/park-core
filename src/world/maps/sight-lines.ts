@@ -167,9 +167,7 @@ function carFits(solids: readonly ColliderBox[], { x, y, z }: Place, yawRad: num
 /** Whole chase arms of a car facing `yawRad` on a floor sloping at `pitchRad`, for every look. */
 function chaseArms(yawRad: number, pitchRad: number): readonly Vector3[] {
   const rotation = new Quaternion(...boxQuaternion(yawRad, pitchRad));
-  return LOOKS_RAD.map((look) => chaseOffset(new Vector3(), rotation, look.yawRad, look.pitchRad))
-    // Below the floor there is nothing to see.
-    .filter(({ y }) => y > -COM_HEIGHT_M);
+  return LOOKS_RAD.map((look) => chaseOffset(new Vector3(), rotation, look.yawRad, look.pitchRad));
 }
 const levelArms = FACINGS_RAD.map((yawRad) => chaseArms(yawRad, 0));
 const CHASE_REACH_M = levelArms[0]![0]!.length();
@@ -178,6 +176,13 @@ const CHASE_REACH_M = levelArms[0]![0]!.length();
 function distinct(arms: readonly Vector3[]): readonly Vector3[] {
   const byPlace = new Map(arms.map((arm) => [arm.toArray().map((m) => Math.round(m * 100)).join(), arm]));
   return [...byPlace.values()];
+}
+
+/** Whether a point in plan is on the map's ground slab, whose top is at y = 0. */
+function groundOf(layout: MapLayout): (x: number, z: number) => boolean {
+  const { halfExtentsM: [halfX, , halfZ] } = collidersWithoutProps(layout)
+    .find(({ id }) => id === `${layout.id}-ground`)!;
+  return (x, z) => Math.abs(x) <= halfX && Math.abs(z) <= halfZ;
 }
 
 /** What a chase arm might meet, with the box's bounds in x, y and z. */
@@ -197,11 +202,14 @@ function bounded(box: ColliderBox) {
 /**
  * Where the chase camera settles for a car standing at a place, facing each of the eight ways in which
  * a car fits there, whatever the driver looks at; with the props there, and with them switched off.
+ * The floor under the car never stops the camera: from an upper deck it can sink into the storey below.
+ * Only where it is under the ground itself, which hides everything from there, is it left out.
  */
 export function chaseEyes(layout: MapLayout): (place: Place) => readonly Vec3Data[] {
   const withoutProps = nearbyBoxes(collidersWithoutProps(layout), CHASE_REACH_M + 0.5);
   const withProps = nearbyBoxes(collidersForEnvironment(layout.id), CHASE_REACH_M + 0.5);
   const bounds = new Map(collidersForEnvironment(layout.id).map((box) => [box.id, bounded(box)]));
+  const underGround = groundOf(layout);
   const levelArmsFor = new Map<string, readonly Vector3[]>();
   return (place) => {
     const { x, y, z } = place;
@@ -245,9 +253,11 @@ export function chaseEyes(layout: MapLayout): (place: Place) => readonly Vec3Dat
     };
     const eyes = eyesAmong(around);
     const all = withProps(x, z);
-    if (all.length === around.length) return eyes;
-    const seen = new Set(eyes.map((eye) => eye.join()));
-    return [...eyes, ...eyesAmong(all).filter((eye) => !seen.has(eye.join()))];
+    if (all.length !== around.length) {
+      const seen = new Set(eyes.map((eye) => eye.join()));
+      eyes.push(...eyesAmong(all).filter((eye) => !seen.has(eye.join())));
+    }
+    return eyes.filter(([eyeX, eyeY, eyeZ]) => eyeY >= 0 || !underGround(eyeX, eyeZ));
   };
 }
 
@@ -430,6 +440,7 @@ export function firstSightOfEnds(layout: MapLayout, actor: ActorDefinition,
   const ends = (['start', 'finish'] as const).map((end) =>
     ({ end, ...watched(boxAt(actor, end), blockers) }));
   const chaseEyesAt = chaseEyes(layout);
+  const onGround = groundOf(layout);
   // Chase eyes of neighbouring places fall together: one is enough for each of these little spaces.
   const looked = new Set<string>();
   const isNew = ([x, y, z]: Vec3Data): boolean => {
@@ -440,8 +451,11 @@ export function firstSightOfEnds(layout: MapLayout, actor: ActorDefinition,
     const { x, y, z } = place;
     // Round every eye there can be at this place.
     const reachM = options.chase === false ? 0 : CHASE_REACH_M;
-    const [low, high] = [y + (reachM === 0 ? EYE_HEIGHTS_M[0] : 0),
-      y + (reachM === 0 ? EYE_HEIGHTS_M.at(-1)! : COM_HEIGHT_M + reachM)];
+    // The chase camera goes under y = 0 only past the ground's edge (see `chaseEyes`).
+    const allOnGround = onGround(Math.abs(x) + reachM, Math.abs(z) + reachM);
+    const lowestM = y + COM_HEIGHT_M - reachM;
+    const [low, high] = reachM === 0 ? [y + EYE_HEIGHTS_M[0], y + EYE_HEIGHTS_M.at(-1)!]
+      : [allOnGround ? Math.max(0, lowestM) : lowestM, y + COM_HEIGHT_M + reachM];
     const around = [x - reachM, x + reachM].flatMap((atX) => [low, high].flatMap((atY) =>
       [z - reachM, z + reachM].map((atZ): Vec3Data => [atX, atY, atZ])));
     const open = ends.filter(({ hiddenFromAll }) => !hiddenFromAll(around));

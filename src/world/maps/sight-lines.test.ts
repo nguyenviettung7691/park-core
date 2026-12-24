@@ -35,7 +35,15 @@ vi.mock('./index', async (importOriginal) => {
     parkingSpots: [],
   };
   const { mapLayouts: real } = await importOriginal<typeof import('./index')>();
-  return { mapLayouts: { ...real, garage: yard } };
+  // A closed room on the car park's ground, right under its first deck.
+  const room = [
+    solid('room-west', 'wall', [2, 2.25], [-10, 10], 2.55),
+    solid('room-east', 'wall', [13.75, 14], [-10, 10], 2.55),
+    solid('room-north', 'wall', [2, 14], [-10, -9.75], 2.55),
+    solid('room-south', 'wall', [2, 14], [9.75, 10], 2.55),
+  ];
+  const carpark = { ...real.carpark, solids: [...real.carpark.solids, ...room] };
+  return { mapLayouts: { ...real, garage: yard, carpark } };
 });
 
 const yard = mapLayouts.garage;
@@ -117,6 +125,20 @@ describe('firstSightOfEnds', () => {
     expect(sight?.end).toBe('start');
     // Higher than the camera ever stands with a level look.
     expect(sight!.eye[1]).toBeGreaterThan(3.12);
+  });
+
+  it('sees a car in a closed room when the chase camera sinks through the deck above it', () => {
+    const { carpark } = mapLayouts;
+    const decks = reachablePlaces(carpark, 0.5);
+    expect(decks.filter(({ x, y, z }) => y < 2 && x > 2 && x < 14 && Math.abs(z) < 10)).toEqual([]);
+    const inRoom = drive([8, -5], [8, 5]);
+    expect(firstSightOfEnds(carpark, inRoom, decks, { chase: false })).toBeNull();
+    // From the middle of the deck, where all eyes above it are blind to the room.
+    const above = decks.filter(({ x, y, z }) => x === 6 && z === 0 && Math.abs(y - 2.8) < 1e-6);
+    expect(above).toHaveLength(1);
+    const [, eyeY] = firstSightOfEnds(carpark, inRoom, above)!.eye;
+    expect(eyeY).toBeGreaterThan(0);
+    expect(eyeY).toBeLessThan(2.55);
   });
 
   it('sees the middle of a car through a gap that hides its corners', () => {
