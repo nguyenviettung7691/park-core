@@ -201,6 +201,13 @@ describe('alley traffic', () => {
         expect(run.finishedAtS.get(CAR_ID)!.filter((atS) => atS > leaveS).length, `${name}: flows again`)
           .toBeGreaterThanOrEqual(1);
       }
+      // Stopped near the top of lane C before the car comes, which waits round the corner from it.
+      for (const z of [-3, -5, -8]) {
+        const name = `${profile.id} in lane C at z = ${z}`;
+        const run = runTraffic('alley', () => learnerAtPose(profile, 12.3, z, BACK), 90, name);
+        expect(run.wentBackAtS.get(CAR_ID), name).toHaveLength(1);
+        expect(run.longestStop.get(CAR_ID)!.forS, name).toBeLessThan(5);
+      }
     }
   });
 
@@ -230,6 +237,14 @@ describe('alley traffic', () => {
         if (['away', 'at the start', 'in the bay'].includes(label) || label.startsWith('in lane A')) {
           expect(run.longestStop.get(CAR_ID)!.forS, name).toBeLessThan(0.1);
           expect(run.finishedAtS.get(CAR_ID), name).toHaveLength(10);
+        }
+      }
+      // Let go just as `ped-alley-east` sets out (65 s), the car meets it on its way across the lane,
+      // or a walker held in the lane does: only their own yielding keeps them apart.
+      for (const [x, z, yawRad] of [[-12, -6.5, BACK], [-11.5, -2.5, 0], [0, -2, WEST]] as const) {
+        for (let leaveS = 58; leaveS <= 68; leaveS += 2) {
+          runTraffic('alley', (atS) => (atS < leaveS ? learnerAtPose(profile, x, z, yawRad) : away(profile)),
+            leaveS + 20, `${profile.id} at (${x}, ${z}) until ${leaveS} s`);
         }
       }
     }

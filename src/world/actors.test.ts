@@ -1961,6 +1961,35 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
     }
   });
 
+  describe('round a corner', () => {
+    // In along -Z, out along +X; the learner stands on the way out, at 90 degrees to the car.
+    const SQUARE: ActorDefinition['path'] = [[0, 40], [0, 0], [40, 0]];
+    const ROUNDED: ActorDefinition['path'] = [[0, 40], [0, 3], [0.4, 1.5], [1.5, 0.4], [3, 0], [40, 0]];
+    const WAY_IN = Math.PI / 2, WAY_OUT = -Math.PI / 2;
+    const reverses = (path: ActorDefinition['path'], learner: LearnerState) => {
+      let reversed = false;
+      const end = drive(worldOf(starting(one(path))), () => learner, 60, (state) => {
+        reversed ||= actorPoses(state)[0].reversing;
+      });
+      // Held for good, or gone back: never past the learner.
+      expect(end.cursors[0].finished).toBe(reversed);
+      return reversed;
+    };
+
+    it.each([['square', SQUARE], ['rounded', ROUNDED]] as const)(
+      'reverses from a learner facing its way in, and only waits for one facing its way out or across (%s)',
+      (_name, path) => {
+        expect(reverses(path, at(4.5, 0, WAY_IN))).toBe(true);
+        expect(reverses(path, at(4.5, 0, WAY_OUT))).toBe(false);
+        for (const yawRad of [0, Math.PI]) expect(reverses(path, at(4.5, 0, yawRad)), `yaw ${yawRad}`).toBe(false);
+      });
+
+    it('goes by the stretch the learner stands on, not a later one that comes back past it', () => {
+      // Nearer to the way back, 3 m off, than to the way in, and facing up the way back alone.
+      expect(reverses([[0, 40], [0, 0], [3, 0], [3, 40]], at(1.6, 10, 0))).toBe(false);
+    });
+  });
+
   it('reverses after HELD_BY_LEARNER_MAX_S from a learner who keeps creeping at it', () => {
     // Once the car has stopped a metre away the learner closes in, then rocks a quarter of a metre
     // to and fro, a second each way: never below 0.2 m/s, never out of the car's way.

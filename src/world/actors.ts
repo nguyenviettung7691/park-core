@@ -762,7 +762,7 @@ function giveWayHeld(
 /** The learner is on a scheduled car's route within this far of its line and this much of its heading. */
 const LEARNER_ROUTE_LATERAL_M = 2;
 const LEARNER_ROUTE_COS = Math.cos(Math.PI / 4);
-/** The learner faces a car when its heading is within this of opposite to the car's. */
+/** The learner faces a car when its heading is within this of opposite to the car's route there. */
 const NOSE_TO_NOSE_COS = Math.cos(Math.PI / 4);
 
 /**
@@ -1774,7 +1774,7 @@ function advanceActor(
   const giveWayS = !stopped ? 0 : giveWay ? cursor.giveWayS + dtS : cursor.giveWayS;
   const headOn = learnerAhead && definition.detour.kind === 'wait'
     && definition.detour.headOn === 'reverse' && cursor.detour === null
-    && noseToNose(path, cursor.distanceM, learner);
+    && noseToNose(definition, path, cursor.distanceM, aheadM, learner);
   const headOnS = !headOn ? 0 : stopped ? cursor.headOnS + dtS : cursor.headOnS;
   const passHeldS = (headOn || (definition.detour.kind === 'pass' && learnerHolds)) && stopped
     && learnerSpeed < MOVING_SPEED_MPS ? cursor.passHeldS + dtS : 0;
@@ -1933,10 +1933,37 @@ export function stepActors(
   return { state: freezeState(next), contactId, nearMissIds };
 }
 
-/** The learner's heading is within 45 degrees of opposite to that of the car at distanceM. */
-function noseToNose(path: PathGeometry, distanceM: number, learner: LearnerState): boolean {
-  locate(path, distanceM);
-  return Math.cos(learner.headingRad - atYaw) <= -NOSE_TO_NOSE_COS;
+/**
+ * The learner blocking a car at distanceM, which looks ahead to aheadM, faces up the car's route: its
+ * heading is within 45 degrees of opposite to the route's at the place nearest the learner's middle.
+ * Round a corner that is not the car's own heading. Only the route the learner can be touching
+ * counts, not a later stretch that comes by: its middle is at most the car's look, half the car and
+ * half the learner away in a straight line, and round a square corner sqrt(2) times that.
+ */
+function noseToNose(definition: ActorDefinition, path: PathGeometry, distanceM: number, aheadM: number,
+  learner: LearnerState): boolean {
+  const { points, count, x, z } = learnerScratch;
+  let halfLearnerM = 0;
+  for (let i = 0; i < count; i += 1) {
+    halfLearnerM = Math.max(halfLearnerM, Math.hypot(points[2 * i] - x, points[2 * i + 1] - z));
+  }
+  const endM = Math.min(path.lengthM, distanceM
+    + Math.SQRT2 * (aheadM - distanceM + definition.halfExtentsM[2] + halfLearnerM));
+  let nearestM = Infinity;
+  let cosine = 1;
+  for (let i = 1; i < path.points.length && path.cumulativeM[i - 1] < endM; i += 1) {
+    const lengthM = path.cumulativeM[i] - path.cumulativeM[i - 1];
+    if (lengthM === 0 || path.cumulativeM[i] <= distanceM) continue;
+    const [x0, z0] = path.points[i - 1];
+    const ux = (path.points[i][0] - x0) / lengthM, uz = (path.points[i][1] - z0) / lengthM;
+    const alongM = Math.min(lengthM, endM - path.cumulativeM[i - 1],
+      Math.max(0, distanceM - path.cumulativeM[i - 1], (x - x0) * ux + (z - z0) * uz));
+    const awayM = Math.hypot(x - x0 - ux * alongM, z - z0 - uz * alongM);
+    if (awayM >= nearestM) continue;
+    nearestM = awayM;
+    cosine = -Math.sin(learner.headingRad) * ux - Math.cos(learner.headingRad) * uz;
+  }
+  return cosine <= -NOSE_TO_NOSE_COS;
 }
 
 function isVisible(cursor: ActorCursor): boolean {
