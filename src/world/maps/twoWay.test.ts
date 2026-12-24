@@ -218,13 +218,14 @@ describe('two-way ambient actors', () => {
     expect([west.path[0], west.path.at(-1)]).toEqual([[35.5, -23.5], [-35.5, -23.5]]);
     // Their lines past the parked row. Between x = +/-29.5 nothing else bends.
     const onRoad = (path: readonly GroundPoint[]) => path.filter(([x]) => Math.abs(x) < 29.5);
-    expect(onRoad(east.path)).toEqual([[-20.11, 1.5], [-19.01, 1.1], [-17.41, 0.7], [-15.27, 0.4],
-      [-12.5, 0.08], [-6.23, 0.08], [11.03, 0.08], [18.8, 0.08], [20.6, 0.4], [22.5, 0.7], [24.1, 1.1],
+    expect(onRoad(east.path)).toEqual([[-20.11, 1.5], [-18.9, 1.15], [-17.2, 0.65], [-14.9, 0.1],
+      [-12.2, -0.4], [-9.5, -0.63], [15.4, -0.63], [17.9, -0.4], [20.4, 0.1], [22.5, 0.65], [24, 1.12],
       [25.2, 1.5]]);
     expect(onRoad(west.path)).toEqual([]);
   });
 
-  it('keeps each car in its lane, the +X car edging out no further than z = -0.2 past the parked row', () => {
+  it('keeps each car in its lane, the +X car moving out no further than z = -0.63 past the parked row', () => {
+    // Out there it clears a learner anywhere in a painted gap (z >= 0.58) by 0.15 m, and no more.
     // The passing stretch: the parked row and two car lengths either side for the lane changes.
     const passing = (x: number) => x >= row.x0 - 4 * CAR_HALF_LENGTH_M && x <= row.x1 + 4 * CAR_HALF_LENGTH_M;
     for (const { actor } of cars) {
@@ -232,7 +233,7 @@ describe('two-way ambient actors', () => {
       for (const { x, z } of routeSamples(actor.path, 0.25)) {
         if (Math.abs(x) > 29.5) continue;
         if (laneCentre > 0 && passing(x)) {
-          expect(z, `${actor.id} at ${x}`).toBeGreaterThanOrEqual(-0.2);
+          expect(z, `${actor.id} at ${x}`).toBeGreaterThanOrEqual(-0.63);
           expect(z, `${actor.id} at ${x}`).toBeLessThanOrEqual(1.8);
         } else {
           expect(Math.abs(z - laneCentre), `${actor.id} at ${x}`).toBeLessThanOrEqual(0.3);

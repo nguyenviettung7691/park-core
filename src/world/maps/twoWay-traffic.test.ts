@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { profiles } from '../../vehicle/profiles';
 import { ambientSchedules } from '../actor-schedules';
+import { orientedRectangle } from '../footprint';
 import {
   colliderPolygon, footprintAtAxle, leastClearance, manoeuvre, polygonGapM, turningRadius, type AxlePose,
 } from './layout-test-utils';
 import { firstSightOfEnds, reachablePlaces } from './sight-lines';
-import { expectClearPaths, expectDoorToDoor, runStand, type Stand } from './traffic-test-utils';
+import {
+  expectClearPaths, expectDoorToDoor, learnerAtPose, runStand, runTraffic, sweep,
+} from './traffic-test-utils';
 import { twoWayCrossings, twoWayDoors, twoWayLayout } from './twoWay';
 
 const vehicles = Object.values(profiles);
@@ -109,22 +112,43 @@ describe('two-way street traffic', () => {
     }
   });
 
-  // A learner standing there for five minutes, then gone for five.
-  const gaps = parkingSpots.map(({ centerM: [x, , z] }, i): Stand => [`in gap ${i + 1}`, x, z, EAST]);
-  it.each(vehicles)('never overlaps two actors, nor jams, over 600 s, and the car heading -X passes a $id parked in either gap or at the start',
+  it('passes a learner parked anywhere in a painted gap by 0.15 m, and moves out no further for it', () => {
+    const boxes = [...sweep(carOf(EAST_ID))];
+    for (const [i, { centerM, halfWidthM, halfLengthM, headingRad }] of parkingSpots.entries()) {
+      const gap = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
+      expect(Math.min(...boxes.map(({ polygon }) => polygonGapM(polygon, gap))), `gap ${i + 1}`).toBeCloseTo(0.15, 6);
+    }
+  });
+
+  it.each(vehicles)('never overlaps two actors, nor jams, over 600 s, and both cars pass in every period, a $id parked in either gap',
     (profile) => {
-      for (const stand of [['at the start', spawn.x, spawn.z, spawn.yawRad] as const, ...gaps]) {
-        const [label] = stand;
-        const name = `${profile.id} ${label}`;
-        const { finishedAtS, longestStop, startedAtS } = runStand('two-way', profile, stand);
-        // It stops for no more than a walker crossing.
-        expect(longestStop.get(WEST_ID)!.forS, name).toBeLessThan(5);
-        expect(finishedAtS.get(WEST_ID), name).toHaveLength(19);
-        // The other car does not fit past one in a gap: it waits short of the row, out of this one's way.
-        // For a learner at the start it does not even set out.
-        expect(startedAtS.get(EAST_ID)!.filter((atS) => atS < 299), name)
-          .toHaveLength(label === 'at the start' ? 0 : 1);
+      for (const [i, { centerM: [x, , z], halfWidthM }] of parkingSpots.entries()) {
+        // As far out as it can be inside the gap.
+        const outZ = z - halfWidthM + Math.max(...learnerAtPose(profile, 0, 0, EAST).footprint.map(([, , fz]) => fz));
+        const learner = learnerAtPose(profile, x, outZ, EAST);
+        const name = `${profile.id} in gap ${i + 1}`;
+        const run = runTraffic('two-way', () => ({ ...learner }), 600, name);
+        expect(run.peak, name).toBeLessThanOrEqual(5);
+        for (const id of [EAST_ID, WEST_ID]) {
+          const { startS, periodS } = entries.find(({ actor }) => actor.id === id)!;
+          const finished = run.finishedAtS.get(id)!;
+          for (let dueS = startS; dueS + periodS <= 600; dueS += periodS) {
+            expect(finished.filter((atS) => atS > dueS && atS <= dueS + periodS), `${name}: ${id} due at ${dueS} s`)
+              .toHaveLength(1);
+          }
+          expect(run.wentBackAtS.get(id), `${name}: ${id}`).toEqual([]);
+        }
       }
+    }, 60_000);
+
+  it.each(vehicles)('never overlaps two actors, nor jams, over 600 s, and the car heading -X passes a $id at the start',
+    (profile) => {
+      const { finishedAtS, longestStop, startedAtS } = runStand('two-way', profile,
+        ['at the start', spawn.x, spawn.z, spawn.yawRad]);
+      // It stops for no more than a walker crossing; the other car does not even set out.
+      expect(longestStop.get(WEST_ID)!.forS).toBeLessThan(5);
+      expect(finishedAtS.get(WEST_ID)).toHaveLength(19);
+      expect(startedAtS.get(EAST_ID)!.filter((atS) => atS < 299)).toEqual([]);
     }, 60_000);
 
   it('never overlaps two actors, nor jams, over 600 s with the learner away: each sets out just when it is due', () => {

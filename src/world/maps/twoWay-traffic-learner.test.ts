@@ -36,6 +36,15 @@ function driveAlong(profile: VehicleProfile, points: readonly GroundPoint[], spe
   };
 }
 
+/** Rear-axle poses 5 cm apart out of a gap in one move and on along the row: the reverse of parking in it (`twoWay.test.ts`). */
+function outOfGap(profile: VehicleProfile, gapX: number) {
+  const r = turningRadius(profile), endZ = 1.9;
+  const theta = Math.acos(1 - endZ / (2 * r));
+  const rearX = gapX - 0.75 - (profile.wheelbaseM + profile.frontOverhangM - profile.rearOverhangM) / 2;
+  return manoeuvre(profile, { rear: [rearX, endZ], heading: [1, 0] },
+    [['left', r * theta], ['right', r * theta], ['straight', 18 - rearX - 2 * r * Math.sin(theta)]]);
+}
+
 describe('two-way street traffic and a learner on the move', () => {
   it('holds the car heading -X at x = 23.5 or beyond for a learner beside the row or pulling out along it', () => {
     /** Runs a learner, checking the car stays behind its line while the learner is beside the row. */
@@ -66,18 +75,57 @@ describe('two-way street traffic and a learner on the move', () => {
       // From the start, on its way into the row as the car comes to its line.
       holds(`${profile.id} from the start`, 60, driveAlong(profile, drivingRoute, 4, 20.5), (learner) =>
         over(learner) || (learner.signedSpeedMps > 0 && learner.footprint.every(([x]) => x < 0)));
-      // Out of each gap in one move, the reverse of parking in it (`twoWay.test.ts`).
+      // Out of each gap in one move.
       for (const [i, spot] of parkingSpots.entries()) {
-        const r = turningRadius(profile), endZ = 1.9;
-        const theta = Math.acos(1 - endZ / (2 * r));
-        const rearX = spot.centerM[0] - 0.75 - (profile.wheelbaseM + profile.frontOverhangM - profile.rearOverhangM) / 2;
-        const poses = manoeuvre(profile, { rear: [rearX, endZ], heading: [1, 0] },
-          [['left', r * theta], ['right', r * theta], ['straight', 18 - rearX - 2 * r * Math.sin(theta)]]);
+        const poses = outOfGap(profile, spot.centerM[0]);
         const speedMps = 1.5, setOffS = 21;
         holds(`${profile.id} out of gap ${i + 1}`, 60, (atS) => {
           const pose = poses[Math.max(0, Math.floor((atS - setOffS) * speedMps / 0.05))];
           return pose === undefined ? away(profile) : learnerOnAxle(profile, pose, atS < setOffS ? 0 : speedMps);
         }, over);
+      }
+    }
+  }, 60_000);
+
+  it('holds the car heading +X short of the row for a learner moving into or out of a gap, or sticking out of one', () => {
+    const LINE_EAST_X = -20.5, GAP_EDGE_Z = 0.58, SPEED_MPS = 1.5, SET_OFF_S = 6;
+    const outside = ({ footprint }: LearnerState) => footprint.some(([, , z]) => z < GAP_EDGE_Z);
+    for (const profile of vehicles) {
+      for (const [i, spot] of parkingSpots.entries()) {
+        const poses = outOfGap(profile, spot.centerM[0]);
+        const step = (atS: number) => Math.max(0, Math.floor((atS - SET_OFF_S) * SPEED_MPS / 0.05));
+        // On the road beside the car ahead, where a reverse park starts.
+        const besideM = poses.findIndex(({ rear }) => rear[1] < 0.01);
+        const out = poses.findIndex((pose) => learnerOnAxle(profile, pose, 0).footprint.some(([, , z]) => z < 0.2));
+        const cases: Readonly<Record<string, Parameters<typeof runTraffic>[1]>> = {
+          'out of': (atS) => {
+            const pose = poses[step(atS)];
+            return pose === undefined ? away(profile) : learnerOnAxle(profile, pose, atS < SET_OFF_S ? 0 : SPEED_MPS);
+          },
+          into: (atS) => {
+            const at = Math.max(0, besideM - step(atS));
+            const moving = atS >= SET_OFF_S && at > 0;
+            return { ...learnerOnAxle(profile, poses[at]!, moving ? -SPEED_MPS : 0), gear: 'R' };
+          },
+          'sticking out of': () => learnerOnAxle(profile, poses[out]!, 0),
+        };
+        for (const [how, learnerAt] of Object.entries(cases)) {
+          const name = `${profile.id} ${how} gap ${i + 1}`;
+          let waitedS = 0, lastX = Infinity;
+          const run = runTraffic('two-way', learnerAt, 60, name, (atS, actors, learner) => {
+            const car = actors.find(({ id, visible }) => id === EAST_ID && visible);
+            if (car === undefined || learner.footprint[0]![2] > 100 || !outside(learner)) return;
+            if (car.positionM[0] > LINE_EAST_X && car.positionM[0] < 16) {
+              expect.fail(`${name}: at x = ${car.positionM[0].toFixed(2)} at ${atS.toFixed(2)} s`);
+            }
+            if (car.positionM[0] === lastX) waitedS += 1 / 120;
+            [lastX] = car.positionM;
+          });
+          expect(waitedS, name).toBeGreaterThan(1);
+          expect(run.finishedAtS.get(EAST_ID)!.length > 0, `${name}: goes on`).toBe(how !== 'sticking out of');
+          // Held there it is in nobody's way.
+          expect(run.finishedAtS.get(WEST_ID)!.length, `${name}: the other car`).toBeGreaterThan(0);
+        }
       }
     }
   }, 60_000);

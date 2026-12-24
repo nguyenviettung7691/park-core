@@ -337,9 +337,9 @@ const NORTH_WALL_Z = -0.75;
 
 /**
  * The two-way street's cars, each out of one cross street and into the other, turning right at both
- * junctions: they start and end out of sight behind the corner houses. The +X car edges out past the
- * parked row; with true box widths it does not fit beside the -X car there, so it gives way over that
- * stretch (see `giveWayM`).
+ * junctions: they start and end out of sight behind the corner houses. The +X car moves out past the
+ * parked row, to where it clears a learner anywhere inside a painted gap (their edge is z = 0.58) by
+ * 0.15 m. It does not fit beside the -X car there, so it gives way over that stretch (see `giveWayM`).
  */
 const [EAST_PATH, WEST_PATH] = (() => {
   /** On the right in both directions: from the south on the west cross street, from the north on the east one. */
@@ -349,8 +349,8 @@ const [EAST_PATH, WEST_PATH] = (() => {
   const cornerX = crossX - LOOP_CORNER_M;
   const east: readonly GroundPoint[] = [
     [-crossX, endZ], ...rightTurn(-cornerX, eastZ + LOOP_CORNER_M, 0),
-    [-20.11, eastZ], [-19.01, 1.1], [-17.41, 0.7], [-15.27, 0.4], [-12.5, 0.08],
-    [-6.23, 0.08], [11.03, 0.08], [18.8, 0.08], [20.6, 0.4], [22.5, 0.7], [24.1, 1.1], [25.2, eastZ],
+    [-20.11, eastZ], [-18.9, 1.15], [-17.2, 0.65], [-14.9, 0.1], [-12.2, -0.4], [-9.5, -0.63],
+    [15.4, -0.63], [17.9, -0.4], [20.4, 0.1], [22.5, 0.65], [24, 1.12], [25.2, eastZ],
     ...rightTurn(cornerX, eastZ + LOOP_CORNER_M, -Math.PI / 2), [crossX, endZ],
   ];
   const west: readonly GroundPoint[] = [
@@ -360,17 +360,17 @@ const [EAST_PATH, WEST_PATH] = (() => {
   return [east, west];
 })();
 /** The -X car's box can meet the +X car's over this stretch: it waits short of it while that is there. */
-const WEST_ROW_M = pathDistanceBetweenX(WEST_PATH, 23.5, -18.3);
+const WEST_ROW_M = pathDistanceBetweenX(WEST_PATH, 24.2, -18.8);
 /**
  * It waits further back for a learner beside the row or on the way into it, who comes out along the
  * centre line as far as x = 19.5 (the map's `route`) and must not meet its nose there.
  */
-const WEST_LEARNER_M = pathDistanceBetweenX(WEST_PATH, 27, -18.3);
+const WEST_LEARNER_M = pathDistanceBetweenX(WEST_PATH, 27, -18.8);
 /**
- * On its line the +X car does not get past a learner parked in a gap of the row (it overlaps one drawn
- * up to the kerb by 0.2 m), and stopped behind one anywhere up to the road's end it would stand in the
- * -X car's way. So it goes in only when the learner is out of its way as far as that, and waits far
- * enough back that walkers still cross in front of it at x = -14.
+ * The +X car passes a learner parked in a gap of the row, but not one on the road, or sticking out of
+ * a gap or moving in or out: stopped behind that one anywhere up to the road's end it would stand in
+ * the -X car's way. So it goes in only when the learner is out of its way as far as that, and waits
+ * far enough back that walkers still cross in front of it at x = -14.
  */
 const EAST_LEARNER_M = pathDistanceBetweenX(EAST_PATH, -20.5, 29.5);
 /** The start of the +X lane: no car sets off behind a learner still there. */
@@ -472,15 +472,15 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       [crossing([0.45, 2]), crossing([0, 2.5]), IN_LANE, along('left', 0.41, [0.44, 2.1]), IN_LANE], 65, 90),
     ]),
     // Traffic on the right, from one cross street to the other (`EAST_PATH`, `WEST_PATH`). The +X car
-    // edges out to z = 0.08 past the parked row (x = -11.5..16.3), its mirror housings 4 cm off the
-    // parked cars, and the -X car keeps to z = -1.79. With true box widths (mirrors included) the two
+    // moves out to z = -0.63 past the parked row (x = -11.5..16.3), 0.15 m clear of a learner parked
+    // anywhere in a gap, and the -X car keeps to z = -1.79. With true box widths (mirrors included) the two
     // do not fit side by side there: from x = -19 to x = 24, where its yawed box clears the -X car's
     // lane, the +X car gives way (`giveWayM`), waiting short of the stretch while the -X car is in it
     // or would reach it before the +X car has crossed. The -X car waits short of its own stretch only
     // while the +X car is in the pinch (`giveWayCurrentOnly`: a learner held the +X car there, past
     // its give-way point), so the two never wait for each other. It also waits, at x = 27, for a
     // learner beside the row or on the way into it (`learnerOnly`): the two do not fit side by side
-    // either. The +X car waits at x = -20.5 for one in its way past the row, in a gap too, so that it
+    // either. The +X car waits at x = -20.5 for one in its way past the row, but not one parked in a gap, so that it
     // is never stuck in the pinch and the -X car keeps running. Held elsewhere they wait, and nose to
     // nose with the learner they back out the way they came. While the learner sits at the spawn the +X car waits out of sight.
     // Pedestrians cross at the zebra (x = 20), from a shop to the school, and mid-block (x = -14);
