@@ -261,8 +261,8 @@ export function chaseEyes(layout: MapLayout): (place: Place) => readonly Vec3Dat
   };
 }
 
-/** Solids drawn with gaps or panes: they stop a car, not a look. */
-const SEE_THROUGH: ReadonlySet<LayoutSolid['art']> = new Set(['glass', 'rail', 'fence', 'boom']);
+/** Solids drawn with gaps, leaves or panes: they stop a car, not a look. */
+const SEE_THROUGH: ReadonlySet<LayoutSolid['art']> = new Set(['glass', 'rail', 'fence', 'boom', 'stall', 'cafe', 'plants']);
 
 /** What always hides what is behind it: neither boundaries nor props. */
 function sightBlockers(layout: MapLayout): readonly ColliderBox[] {

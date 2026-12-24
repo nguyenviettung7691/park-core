@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VehicleProfile } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
+import { scenarios } from '../../lessons/scenarios';
 import { ambientSchedules, scheduleForMode } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../actors';
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
@@ -11,9 +12,10 @@ import { PROP_SPECS } from '../props';
 import { alleyLayout } from './alley';
 import { mapLayouts } from './index';
 import {
-  blockingColliders, colliderPolygon, footprintAtAxle, kinematicPathIsClear, manoeuvre, narrowestGap,
-  routeIsClear, spawnIsClear, turningRadius, yawOf, type AxlePose,
+  blockingColliders, colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre, narrowestGap,
+  routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf, type AxlePose,
 } from './layout-test-utils';
+import { sweep as sweepActor } from './traffic-test-utils';
 
 const vehicles = Object.values(profiles);
 const [dimX, , dimZ] = environmentDimensions.alley;
@@ -48,6 +50,19 @@ describe('alley map layout', () => {
       expect(centerM[1], id).toBeCloseTo(halfExtentsM[1], 9);
       expect(halfExtentsM[1] * 2, id).toBeGreaterThanOrEqual(5);
       expect(halfExtentsM[1] * 2, id).toBeLessThanOrEqual(7.5);
+    }
+  });
+
+  it('names a review pose for each part of the drive, clear of everything', () => {
+    expect(alleyLayout.reviewPoses?.map(({ id }) => id)).toEqual(['lane-a', 'gateway-in', 'yard-west', 'cross-lane',
+      'bay', 'dead-end', 'lane-c', 'gateway-out', 'lane-c-back', 'lane-a-back']);
+    for (const { id, x, y, z, yawRad } of alleyLayout.reviewPoses ?? []) {
+      expect(y, id).toBe(0);
+      for (const profile of vehicles) {
+        const polygon = footprintAt(profile, x, z, yawRad);
+        const hits = solidColliders().filter((box) => polygonsOverlap(polygon, colliderPolygon(box)));
+        expect(hits.map((box) => box.id), id).toEqual([]);
+      }
     }
   });
 
@@ -140,6 +155,48 @@ describe('alley corners at full lock', () => {
       expect(kinematicPathIsClear(alleyLayout, profile, sweep(profile, corner)))
         .toEqual({ clear: true, firstHit: null });
     });
+
+  const furniture = alleyLayout.solids.filter(({ art }) => art !== 'building' && art !== 'wall');
+  /** The furniture's box, `marginM` larger all round. */
+  const grown = (solid: (typeof furniture)[number], marginM: number) => orientedRectangle(solid.centerM,
+    solid.halfExtentsM[0] + marginM, solid.halfExtentsM[2] + marginM, solid.yawRad);
+
+  it('stands furniture 0.4 m or more off whatever a car sweeps: the route, both corners and the traffic', () => {
+    expect(furniture.length).toBeGreaterThanOrEqual(7);
+    const swept = [
+      ...vehicles.flatMap((profile) => [
+        ...routeSamples(alleyLayout.route, 0.1).map(({ x, z, yawRad }) => footprintAt(profile, x, z, yawRad)),
+        ...([1, 2] as const).flatMap((corner) => sweep(profile, corner)).map((pose) => footprintAtAxle(profile, pose)),
+      ]),
+      ...ambientSchedules.alley.filter(({ actor }) => actor.kind === 'car')
+        .flatMap(({ actor }) => [...sweepActor(actor)].map(({ polygon }) => polygon)),
+    ];
+    for (const solid of furniture) {
+      expect(swept.some((body) => polygonsOverlap(body, grown(solid, 0.4))), solid.id).toBe(false);
+    }
+  });
+
+  it('stands furniture clear of every step a walker may take aside, and of lesson 5', () => {
+    const { centerM, halfWidthM, halfLengthM, headingRad } = scenarios[5].drivingBounds;
+    const lesson = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
+    const lessonWalkers = scenarios[5].actors.map(({ actor }) => actor);
+    for (const solid of furniture) {
+      expect(polygonsOverlap(grown(solid, 0), lesson), `${solid.id} in lesson 5`).toBe(false);
+      for (const walker of [...ambientSchedules.alley.map(({ actor }) => actor), ...lessonWalkers]) {
+        if (walker.kind !== 'pedestrian') continue;
+        for (const { at: [x, z], segment } of sweepActor(walker)) {
+          const [from, to] = [walker.path[segment]!, walker.path[segment + 1]!];
+          const yawRad = yawOf(from, to);
+          const [left, right] = walker.yields?.[segment]?.roomM ?? [0, 0];
+          // The body and the room either side of its line, as one box.
+          const half = walker.halfExtentsM[0] + (left + right) / 2, aside = (right - left) / 2;
+          const reach = orientedRectangle([x + Math.cos(yawRad) * aside, 0, z - Math.sin(yawRad) * aside],
+            half, walker.halfExtentsM[2], yawRad);
+          if (polygonsOverlap(reach, grown(solid, 0))) expect.fail(`${walker.id} meets ${solid.id} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+        }
+      }
+    }
+  });
 
   it('touches the square inside corner when the turn starts from the lane centre', () => {
     // The careless line: rear axle down the middle of lane A, full lock early.

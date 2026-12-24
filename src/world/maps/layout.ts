@@ -14,7 +14,7 @@ export interface LayoutSolid {
   readonly pitchRad?: number;
   readonly art: 'building' | 'wall' | 'curb' | 'fence' | 'tree-trunk' | 'hedge' | 'bollard'
     | 'bench' | 'slab' | 'ramp' | 'pillar' | 'parapet' | 'boom'
-    | 'pole' | 'stall' | 'cafe' | 'bin' | 'sign'
+    | 'pole' | 'stall' | 'cafe' | 'bin' | 'sign' | 'plants' | 'shrine'
     | 'ceiling' | 'booth' | 'rail' | 'glass' | 'cabinet';
 }
 

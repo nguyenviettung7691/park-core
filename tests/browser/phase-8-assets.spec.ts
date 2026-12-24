@@ -132,9 +132,9 @@ for (const stage of STAGE_IDS) {
 
 // Busiest ambient moments: five actors (two cars, three walkers) on the one-way street at 32 s,
 // five in the basement at 162 s (its cars wait there: the learner stands in the south aisle), three on
-// the two-way street at 52 s, two in the alley at 22 s, in the park at 12 s and in the car park at 14 s.
+// the two-way street at 52 s and in the alley at 70 s, two in the park at 12 s and in the car park at 14 s.
 for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '&pose=south-aisle'], ['roadside', 32, 5],
-  ['alley', 22, 2], ['two-way', 52, 3], ['park', 12, 2], ['carpark', 14, 2]] as const) {
+  ['alley', 70, 3], ['two-way', 52, 3], ['park', 12, 2], ['carpark', 14, 2]] as const) {
   test(`${environment} ambient actors stay within the sandbox budget`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));

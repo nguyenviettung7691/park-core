@@ -43,6 +43,10 @@ describe('attempt summary', () => {
     expect(obstacleLabel('alley-block-n1')).toBe(vi.obstacleBuilding);
     expect(obstacleLabel('alley-gate-a')).toBe(vi.obstacleWall);
     expect(obstacleLabel('alley-bike-a1')).toBe(vi.obstacleMotorbike);
+    expect(obstacleLabel('alley-stall-tea')).toBe('Quán trà đá');
+    expect(obstacleLabel('alley-plants-w')).toBe('Chậu cây');
+    expect(obstacleLabel('alley-shrine')).toBe('Cây hương thờ');
+    expect(obstacleLabel('alley-pole-a')).toBe(vi.obstaclePole);
     expect(obstacleLabel('park-tree-n3')).toBe(vi.obstacleTree);
     expect(obstacleLabel('park-prop-rock-2')).toBe(vi.obstacleRock);
     expect(obstacleLabel('carpark-pillar-e-sw')).toBe(vi.obstaclePillar);

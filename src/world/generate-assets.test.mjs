@@ -17,6 +17,7 @@ import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
 import { alleyDoors, alleyLayout } from './maps/alley.ts';
 import { ambientSchedules } from './actor-schedules.ts';
+import { scenarios } from '../lessons/scenarios.ts';
 import { floorHeightAt } from './floor-profile.ts';
 import { polygonsOverlap } from './footprint.ts';
 import { basement, basementFloor, basementLayout } from './maps/basement.ts';
@@ -28,8 +29,10 @@ import { toBoxLocal } from './oriented-box.ts';
 import {
   basementArrows, basementMirrors, basementSigns, basementWords, bayNames,
 } from '../../tools/asset-designs/basement.mjs';
-import { doorCanopy, oneWayArrows } from '../../tools/asset-designs/oneWay.mjs';
+import { alleyArt } from '../../tools/asset-designs/alley.mjs';
+import { oneWayArrows } from '../../tools/asset-designs/oneWay.mjs';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
+import { doorCanopy } from '../../tools/asset-designs/street-details.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const generator = join(projectRoot, 'tools', 'generate-assets.mjs');
@@ -813,6 +816,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   /** Art classes drawn as one mesh, to save draw calls. */
   const DRAWN_TOGETHER = {
     roadside: ['furniture', ['bin', 'cafe', 'pole', 'sign', 'stall', 'wall']],
+    alley: ['furniture', ['bin', 'plants', 'pole', 'shrine', 'stall', 'wall']],
     garage: ['structure', ['bollard', 'booth', 'building', 'cabinet', 'glass', 'rail', 'ramp', 'slab', 'wall']],
   };
   const drawnAs = (id, art) => {
@@ -843,6 +847,53 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     const offset = node.translation ?? [0, 0, 0];
     return Array.from({ length: accessor.count }, (_, i) => [0, 1, 2].map((axis) =>
       buffer.readFloatLE(binaryStart + view.byteOffset + (i * 3 + axis) * 4) + offset[axis]));
+  };
+
+  /** The triangles of one mesh, as three points each. */
+  const meshTriangles = (json, bytes, name) => {
+    const at = meshPositions(json, bytes, name);
+    const node = json.nodes.find((item) => item.name === name);
+    const accessor = json.accessors[json.meshes[node.mesh].primitives[0].indices];
+    const buffer = Buffer.from(bytes);
+    const start = 20 + buffer.readUInt32LE(12) + 8 + json.bufferViews[accessor.bufferView].byteOffset;
+    return Array.from({ length: accessor.count / 3 }, (_, i) =>
+      [0, 1, 2].map((corner) => at[buffer.readUInt16LE(start + (i * 3 + corner) * 2)]));
+  };
+  /** Names of the meshes drawn whatever the map's props: all but the hidden templates. */
+  const drawnMeshes = (json) => {
+    const hidden = new Set();
+    const hide = (index) => {
+      hidden.add(index);
+      (json.nodes[index].children ?? []).forEach(hide);
+    };
+    json.nodes.forEach((node, index) => {
+      if (/Template/.test(node.name)) hide(index);
+    });
+    return json.nodes.filter((node, index) => node.mesh !== undefined && !hidden.has(index)).map(({ name }) => name);
+  };
+  /** What hangs lowest over each point of a 0.2 m grid, and how high over the floor; paint does not count. */
+  const lowestOver = (triangles, floorAt) => {
+    const lowest = new Map();
+    const step = 0.2;
+    for (const { name, points: [a, b, c] } of triangles) {
+      const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+      if (Math.abs(area) < 1e-9) continue;
+      const range = (axis) => [Math.ceil(Math.min(a[axis], b[axis], c[axis]) / step),
+        Math.floor(Math.max(a[axis], b[axis], c[axis]) / step)];
+      const [i0, i1] = range(0), [j0, j1] = range(2);
+      for (let i = i0; i <= i1; i++) {
+        for (let j = j0; j <= j1; j++) {
+          const [x, z] = [i * step, j * step];
+          const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area;
+          const v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          const over = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) - floorAt(x, z);
+          const key = `${x.toFixed(1)}, ${z.toFixed(1)}`;
+          if (over > 0.06 && over < (lowest.get(key)?.over ?? Infinity)) lowest.set(key, { x, z, over, name });
+        }
+      }
+    }
+    return [...lowest.values()];
   };
 
   it('lists no candidate once the carpark is approved', () => {
@@ -897,8 +948,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         return [0, 2].every((axis) =>
           Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
       };
-      // What the basement draws off its solids has a test of its own below.
-      for (const point of id === 'garage' ? [] : points) {
+      // What the basement and the alley draw off their solids has tests of its own below.
+      for (const point of id === 'garage' || id === 'alley' ? [] : points) {
         expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
           || overhead(solid, point)),
           `${name} vertex ${point}`).toBe(true);
@@ -1017,26 +1068,9 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     const bytes = buildGlb('garage');
     const json = readGlbBytes(bytes);
     const points = (name) => meshPositions(json, bytes, name);
-    /** The triangles of one mesh, as three points each. */
-    const triangles = (name) => {
-      const at = points(name);
-      const node = json.nodes.find((item) => item.name === name);
-      const accessor = json.accessors[json.meshes[node.mesh].primitives[0].indices];
-      const buffer = Buffer.from(bytes);
-      const start = 20 + buffer.readUInt32LE(12) + 8 + json.bufferViews[accessor.bufferView].byteOffset;
-      return Array.from({ length: accessor.count / 3 }, (_, i) =>
-        [0, 1, 2].map((corner) => at[buffer.readUInt16LE(start + (i * 3 + corner) * 2)]));
-    };
+    const triangles = (name) => meshTriangles(json, bytes, name);
     const floorAt = (x, z) => floorHeightAt(basementFloor, x, z);
-    const hidden = new Set();
-    const hide = (index) => {
-      hidden.add(index);
-      (json.nodes[index].children ?? []).forEach(hide);
-    };
-    json.nodes.forEach((node, index) => {
-      if (/Template/.test(node.name)) hide(index);
-    });
-    const drawn = json.nodes.filter((node, index) => node.mesh !== undefined && !hidden.has(index)).map(({ name }) => name);
+    const drawn = drawnMeshes(json);
     const PAINT = ['BayLines', 'RoadMarkings'];
     const { solids } = basementLayout;
     const inPlan = ({ centerM, halfExtentsM }, x, z, slack) => Math.abs(x - centerM[0]) <= halfExtentsM[0] + slack
@@ -1072,30 +1106,10 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     });
 
     it('leaves 2.2 m under everything drawn, wherever a car or a walker can be', () => {
-      const lowest = new Map();
-      const step = 0.2;
-      for (const name of drawn.filter((item) => item !== 'Ground' && !PAINT.includes(item))) {
-        for (const [a, b, c] of triangles(name)) {
-          const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
-          if (Math.abs(area) < 1e-9) continue;
-          const range = (axis) => [Math.ceil(Math.min(a[axis], b[axis], c[axis]) / step),
-            Math.floor(Math.max(a[axis], b[axis], c[axis]) / step)];
-          const [i0, i1] = range(0), [j0, j1] = range(2);
-          for (let i = i0; i <= i1; i++) {
-            for (let j = j0; j <= j1; j++) {
-              const [x, z] = [i * step, j * step];
-              const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area;
-              const v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area;
-              if (u < 0 || v < 0 || u + v > 1) continue;
-              const over = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) - floorAt(x, z);
-              const key = `${x.toFixed(1)}, ${z.toFixed(1)}`;
-              if (over > 0.06 && over < (lowest.get(key)?.over ?? Infinity)) lowest.set(key, { x, z, over, name });
-            }
-          }
-        }
-      }
+      const lowest = lowestOver(drawn.filter((item) => item !== 'Ground' && !PAINT.includes(item))
+        .flatMap((name) => triangles(name).map((points) => ({ name, points }))), floorAt);
       const standing = solids.filter(({ kind }) => kind === 'obstacle');
-      const open = [...lowest.values()].filter(({ x, z }) => Math.abs(x) < 25.6 && z > -41.4 && z < 26.7
+      const open = lowest.filter(({ x, z }) => Math.abs(x) < 25.6 && z > -41.4 && z < 26.7
         && !standing.some((solid) => inPlan(solid, x, z, 0.0451)) && !inLobby([x, 0, z]));
       // It looked nearly everywhere: only the street has no roof.
       expect(open.length).toBeGreaterThan(40_000);
@@ -1258,11 +1272,161 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     });
   });
 
+  // The outdoor maps drawn in detail: `art` is what the design says it drew, from the same data.
+  describe.each([
+    ['alley', alleyLayout, alleyArt, ['LaneSurface', 'SpotLines'], 7],
+  ])('the detail of the %s (issue #117)', (id, layout, artOf, PAINT, MOST_MESHES) => {
+    const bytes = buildGlb(id);
+    const json = readGlbBytes(bytes);
+    const drawn = drawnMeshes(json);
+    const upright = drawn.filter((name) => name !== 'Ground' && !PAINT.includes(name))
+      .flatMap((name) => meshTriangles(json, bytes, name).map((points) => ({ name, points })));
+    const { words, openings, hung } = artOf(layout);
+    const { solids } = layout;
+    const inBox = (solid, point, slack) => toBoxLocal(solid, point)
+      .every((value, axis) => Math.abs(value) <= solid.halfExtentsM[axis] + slack);
+    const overPlan = (solid, x, z, slack) => inBox(solid, [x, solid.centerM[1], z], slack);
+    const buildings = solids.filter(({ art }) => art === 'building');
+    /** A point of a wall as its viewer sees it: `s` to the right of (x, z), `out` towards the viewer. */
+    const onWall = ({ at: [x, , z], axis, sign }, s, y, out) =>
+      (axis === 0 ? [x + sign * out, y, z - sign * s] : [x + sign * s, y, z + sign * out]);
+
+    it('draws few meshes, so that the scene fits the draw calls from anywhere', () => {
+      expect(drawn.length).toBeLessThanOrEqual(MOST_MESHES);
+    });
+
+    it('keeps everything on the map, and in a solid, over head height or flat on the ground', () => {
+      const [halfX, topY, halfZ] = environmentDimensions[id].map((size, axis) => (axis === 1 ? size : size / 2));
+      const stray = [];
+      for (const name of drawn.filter((item) => item !== 'Ground')) {
+        for (const point of meshPositions(json, bytes, name)) {
+          const [x, y, z] = point;
+          const onMap = Math.abs(x) <= halfX + 1e-4 && Math.abs(z) <= halfZ + 1e-4 && y <= topY + 1e-4;
+          const inPlace = PAINT.includes(name) ? y >= 0 && y <= 0.03
+            : y >= CANOPY_BASE_M - 1e-4 || solids.some((solid) => inBox(solid, point, 0.0451));
+          if (!onMap || !inPlace) stray.push(`${name} ${point.map((value) => value.toFixed(3))}`);
+        }
+      }
+      expect(stray.slice(0, 10)).toEqual([]);
+    });
+
+    it('leaves 2.2 m under everything drawn, wherever there is no solid', () => {
+      const low = lowestOver(upright, () => 0).filter(({ x, z, over }) => over < CANOPY_BASE_M - 1e-4
+        && !solids.some((solid) => overPlan(solid, x, z, 0.0451)));
+      expect(low).toEqual([]);
+    });
+
+    it('writes each sign on a wall, readable from open ground in front of it', () => {
+      expect(words.length).toBeGreaterThan(8);
+      for (const word of words) {
+        const { text, at: [, y], widthM, capM, board } = word;
+        for (const s of [-widthM / 2, 0, widthM / 2]) {
+          for (const up of [0, capM]) {
+            const inWall = (out) => solids.some((solid) => inBox(solid, onWall(word, s, y + up, out), 0));
+            // A board of its own needs no wall behind it.
+            if (!board) expect(inWall(-0.06), `behind ${text}`).toBe(true);
+            expect(inWall(0.06), `before ${text}`).toBe(false);
+          }
+        }
+        // Someone can stand 1 m in front of its middle.
+        const [x, , z] = onWall(word, 0, 0, 1);
+        expect(solids.some((solid) => solid.art !== 'stall' && overPlan(solid, x, z, 0)), `reading ${text}`).toBe(false);
+        // Only made-up numbers: no telephone number starts 000.
+        for (const digits of text.match(/[\d ]{7,}/g) ?? []) expect(digits.trim(), text).toMatch(/^000/);
+      }
+    });
+
+    it('hangs no cable, washing or bunting across a window or a sign', () => {
+      expect(openings.length).toBeGreaterThan(20);
+      expect(hung.length).toBeGreaterThan(100);
+      const samples = hung.flatMap(({ points }) => points.flatMap((from, i) => {
+        const to = points[(i + 1) % points.length];
+        const steps = Math.max(1, Math.ceil(Math.hypot(...to.map((value, axis) => value - from[axis])) / 0.05));
+        return Array.from({ length: steps }, (_, k) => from.map((value, axis) => value + (to[axis] - value) * k / steps));
+      }));
+      const crossed = [];
+      for (const face of [...openings, ...words.map((word) => ({ ...word, heightM: word.capM, name: word.text }))]) {
+        const { at: [cx, cy, cz], axis, sign, widthM, heightM, name } = face;
+        for (const [x, y, z] of samples) {
+          const out = sign * (axis === 0 ? x - cx : z - cz), across = axis === 0 ? z - cz : x - cx;
+          if (out > 0.03 && out < 0.8 && Math.abs(across) < widthM / 2 && y > cy && y < cy + heightM) {
+            crossed.push(`${name} at ${cx}, ${cy}, ${cz}`);
+            break;
+          }
+        }
+      }
+      expect(crossed).toEqual([]);
+    });
+
+    it('leaves nothing floating: whatever is drawn is joined on to a wall, a solid or the ground', () => {
+      // An air conditioner hangs 4 cm off its wall, on brackets too small to draw.
+      const JOIN_M = 0.045, CELL_M = 0.5;
+      const boxes = upright.map(({ points }) => [0, 1, 2].map((axis) =>
+        [Math.min(...points.map((point) => point[axis])), Math.max(...points.map((point) => point[axis]))]));
+      const parent = boxes.map((_, i) => i);
+      const root = (i) => {
+        while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+        return i;
+      };
+      const cells = new Map();
+      const solidBoxes = solids.map(({ centerM, halfExtentsM }) => centerM.map((middle, axis) =>
+        [middle - halfExtentsM[axis], middle + halfExtentsM[axis]]));
+      const touch = (a, b) => a.every(([low, high], axis) => low <= b[axis][1] + JOIN_M && high >= b[axis][0] - JOIN_M);
+      const held = new Set();
+      // What is on a building is held by it, and holds nothing: neighbours must not hold each other up in the air.
+      boxes.forEach((box, i) => {
+        if (box[1][0] < JOIN_M || solidBoxes.some((solid) => touch(box, solid))) held.add(i);
+        const [[i0, i1], [j0, j1], [k0, k1]] = box.map(([low, high]) =>
+          [Math.floor((low - JOIN_M) / CELL_M), Math.floor((high + JOIN_M) / CELL_M)]);
+        for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) for (let c = k0; c <= k1; c++) {
+          const key = `${a},${b},${c}`;
+          const cell = cells.get(key) ?? cells.set(key, []).get(key);
+          for (const other of cell) {
+            if (root(other) !== root(i) && touch(boxes[other], box)) parent[root(other)] = root(i);
+          }
+          cell.push(i);
+        }
+      });
+      const heldRoots = new Set([...held].map(root));
+      const floating = boxes.filter((_, i) => !heldRoots.has(root(i)))
+        .map((box) => box.map(([low, high]) => ((low + high) / 2).toFixed(2)).join(', '));
+      expect([...new Set(floating)].slice(0, 10)).toEqual([]);
+    });
+  });
+
+  it('draws nothing new to drive into on the ground of lesson 5', () => {
+    const bytes = buildGlb('alley');
+    const json = readGlbBytes(bytes);
+    const { centerM: [x, , z], halfWidthM, halfLengthM } = scenarios[5].drivingBounds;
+    for (const name of drawnMeshes(json).filter((item) => item !== 'Ground')) {
+      const low = meshPositions(json, bytes, name).filter(([px, py, pz]) => py > 0.03 && py < CANOPY_BASE_M
+        && Math.abs(px - x) < halfLengthM - 0.05 && Math.abs(pz - z) < halfWidthM - 0.05
+        && !alleyLayout.solids.some((solid) => Math.abs(px - solid.centerM[0]) <= solid.halfExtentsM[0] + 0.0451
+          && Math.abs(pz - solid.centerM[2]) <= solid.halfExtentsM[2] + 0.0451));
+      expect(low, name).toEqual([]);
+    }
+  });
+
+  it('hangs nothing over the parking spots of lesson 5, which the learner watches from above', () => {
+    const { buildings, furniture, lit } = alleyArt(alleyLayout);
+    const faces = [...buildings, ...furniture, ...lit];
+    for (const { centerM: [x, , z], halfWidthM, halfLengthM } of alleyLayout.parkingSpots) {
+      // Both lie along the cross lane. Cables on the walls may run along their very edge.
+      const EDGE_M = 0.2;
+      const covering = faces.filter(({ points }) => {
+        const [xs, zs] = [0, 2].map((axis) => points.map((point) => point[axis]));
+        return Math.max(...points.map(([, y]) => y)) > 0.05 && Math.min(...xs) < x + halfLengthM - EDGE_M && Math.max(...xs) > x - halfLengthM + EDGE_M
+          && Math.min(...zs) < z + halfWidthM - EDGE_M && Math.max(...zs) > z - halfWidthM + EDGE_M;
+      });
+      expect(covering.map(({ points }) => points[0].map((value) => value.toFixed(2)).join())).toEqual([]);
+    }
+  });
+
   it('builds every map byte for byte as approved', () => {
     const approved = {
       garage: 'ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f',
       roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
-      alley: '65705eb60c584402fa420fc43265c065a8ea84d50f41dba96f00a0c92905ea51',
+      alley: '338b019435db77fb48de14836bceabc068f1cade6d34496ca30cdae4c4519f9c',
       'two-way': '70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845',
       park: 'd1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b',
       carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',

@@ -17,6 +17,9 @@ import type { LayoutSolid, MapLayout } from './layout';
  * Traffic goes the learner's way. It comes out of a side lane behind lane A's end, by a gateway at
  * z = -9, and leaves by the far end of lane C, at z = -19. An unseen boundary in each gateway ends
  * the learner's drive; beyond it the lane bends out of sight, and there cars start and end.
+ *
+ * Furniture stands in the yards and against the walls, 0.4 m or more off every line a car drives and
+ * clear of wherever a walker may step: a tea stall, pot plants, a bin, a shrine and three power poles.
  */
 
 /** An axis-aligned box from x0..x1, z0..z1 standing on the ground, heightM tall. */
@@ -95,6 +98,18 @@ const solids: readonly LayoutSolid[] = [
   // The shut gate at the head of lane A and the cross lane's dead end.
   box('alley-gate-a', 'wall', [-13.6, -10.4], [19, 19.5], 2.6),
   box('alley-end-x', 'wall', [19.2, 19.5], [-3.6, -0.4], 2.6),
+  // Furniture. In the yard at corner 1: a tea stall in front of house w2, plants and a pole by w3.
+  box('alley-stall-tea', 'stall', [-14.96, -13.9], [-4.76, -3.4], 2.3),
+  box('alley-plants-w', 'plants', [-14.97, -14.5], [2.5, 3.2], 0.9),
+  box('alley-pole-w', 'pole', [-14.41, -14.19], [3.31, 3.53], 7.2),
+  // Behind the start, past the bikes of lane A.
+  box('alley-plants-a', 'plants', [-10.8, -10.42], [15.9, 17.7], 0.9),
+  box('alley-bin-a', 'bin', [-10.8, -10.44], [17.95, 18.31], 0.95),
+  box('alley-pole-a', 'pole', [-10.67, -10.45], [18.5, 18.72], 7.2),
+  // In lane C: plants opposite the shrine and the pole of the yard at corner 2.
+  box('alley-plants-c', 'plants', [10.42, 10.74], [-9.3, -7.6], 0.9),
+  box('alley-shrine', 'shrine', [14.28, 14.76], [-9.95, -9.45], 1.75),
+  box('alley-pole-c', 'pole', [14.53, 14.75], [-9.11, -8.89], 7.2),
 ];
 
 /** Bikes stand 3 cm off the wall: 0.35 m half-width, so a row takes 0.73 m of the lane. */
@@ -172,4 +187,16 @@ export const alleyLayout: MapLayout = {
     spot(8.6, 0.9, -Math.PI / 2),
   ],
   boundaries: [end('south-a', -12, -9), end('south-c', 12, -18.8)],
+  reviewPoses: [
+    { id: 'lane-a', x: LANE_A_X, y: 0, z: 6, yawRad: 0 },
+    { id: 'gateway-in', x: -12, y: 0, z: -5.4, yawRad: 0 },
+    { id: 'yard-west', x: -12.6, y: 0, z: 0.6, yawRad: 0.35 },
+    { id: 'cross-lane', x: -5, y: 0, z: -2, yawRad: -Math.PI / 2 },
+    { id: 'bay', x: 8.6, y: 0, z: 0.9, yawRad: -Math.PI / 2 },
+    { id: 'dead-end', x: 16.4, y: 0, z: -2, yawRad: -Math.PI / 2 },
+    { id: 'lane-c', x: LANE_C_X, y: 0, z: -6.2, yawRad: 0 },
+    { id: 'gateway-out', x: LANE_C_X, y: 0, z: -15.6, yawRad: 0 },
+    { id: 'lane-c-back', x: LANE_C_X, y: 0, z: -14, yawRad: Math.PI },
+    { id: 'lane-a-back', x: -12, y: 0, z: 2, yawRad: Math.PI },
+  ],
 };

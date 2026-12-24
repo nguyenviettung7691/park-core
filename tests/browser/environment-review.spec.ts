@@ -21,7 +21,7 @@ const vehicles = ['sedan', 'cuv'] as const;
 const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
-const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
+const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 72, 'two-way': 22, park: 12, carpark: 14 };
 /**
  * When the pictures are taken, where the measured moment does not suit them: the basement's cars queue
  * behind a learner who stands still, and their headlights wash the picture out. At 10 s none is within
@@ -53,6 +53,19 @@ const busiestAtS: Record<string, Record<string, readonly number[]>> = {
     'exit-street': [17.5, 146, 154],
     'back-street': [18, 53, 147.5],
     'return-street': [9, 52, 79.5],
+  },
+  // The car is on its way through while two walkers are out.
+  alley: {
+    'lane-a': [73, 74, 133],
+    'gateway-in': [12, 73, 75],
+    'yard-west': [15, 75, 76],
+    'cross-lane': [15, 64, 74],
+    bay: [20, 73, 74],
+    'dead-end': [69, 73, 74],
+    'lane-c': [21, 23, 90],
+    'gateway-out': [25, 28, 88],
+    'lane-c-back': [28, 89, 150],
+    'lane-a-back': [70, 73, 74],
   },
 };
 /** Captures at each of the map's `reviewPoses` (floors of a car park, places along a street). */
