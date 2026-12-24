@@ -86,6 +86,9 @@ Yaw 0 faces -Z and right is +X. Positions are in metres.
 - **Blocked cars wait** in free drive, as in the basement, for as long as the learner stays. They no longer
   turn back. Lesson actors keep today's behaviour. Two cars must never wait for each other for good, and
   no car starts while the learner stands where it would come in.
+- **Head-on exception (my call):** where a car on the alley or the two-way street meets the learner nose to
+  nose with no room to pass, it turns back after today's hold, all the way to its hidden start. Otherwise the
+  learner would have to reverse the length of the lane.
 - **Walkers** start and end at doors, gateways or behind scenery. They keep stepping aside and
   yielding by the existing rules, and never share a stretch with a car that is too narrow for both.
 - **Overlaps:** no actor may drive or walk through another, wherever the learner is within the
@@ -124,6 +127,10 @@ lane C (x = 12) heading -Z. All that stays, and so do the lane widths.
   stand at about x = ±29.
 - The two cars, their give-way at the parked row, the start and the four walkers stay. The
   cars now come from and go to the bends.
+- **The parked row** leaves no room for the learner and the car heading -X side by side. That car waits
+  short of the row, at its east end, while the learner is beside the row or about to pull out along it
+  **(my call)**. If both are already in, the head-on exception applies.
+- A learner still parked at the start holds back the car heading +X, out of sight; the other keeps running.
 - **Details:** awnings, street-food carts, stools, shop goods on the pavement, a school gate with a banner,
   street trees in planters, power poles with cable bundles, bins, signs and a bus stop.
 
@@ -172,15 +179,19 @@ North (-Z) is the top. The three decks (y = 0, 2.8 and 5.6), the bays, aisle A (
 - **One height:** the floor under a car depends on its deck as well as x and z, because ramps and decks lie
   above each other. Each traffic path carries its own heights. Cars on different decks never block,
   touch or sense each other.
-- **Free-drive start:** in a free bay on L0 off aisle A, facing out **(my call)**. Starting at the
-  way in would hold up every car. Lesson 7 keeps its own start at (8.8, 16).
+- **Free-drive start:** in a square (90-degree) bay on L0, facing aisle A **(my call)**. It takes the place
+  of some angled bays in the west row, because driving forwards out of an angled bay points up the one-way aisle.
+  The bays beside and across from it stay free. Both cars must be able to turn right out of it in one go;
+  if they cannot, the island bays opposite give way. Starting at the way in would hold up every car.
+  Lesson 7 keeps its own start at (8.8, 16).
 - **Barrier:** in free drive the arm stands raised, with an unseen boundary where it was lowered and another
   at the way out. In lesson 7 the arm is drawn and collides exactly as today, and L0's
   east opening is closed with a fixed barrier where the parapet stands now, so what the learner can touch and
   what the sensors read do not change **(my call)**.
 - **Cars:** two, at the existing 10 km/h, in free drive only.
   - One makes the full tour: in from the street, L0, up to the roof, down and out.
-  - One circles L1: aisle A, south aisle east, aisle B, north aisle west.
+  - One circles L1 without end: aisle A, south aisle east, aisle B, north aisle west. It is already there
+    when the drive starts.
 - **Coming and going:** the street runs two ways. A car comes from the west, turns left into the way in, and
   leaves by turning right out of the way out, heading west. Both ends lie under a building that spans the
   street west of about x = 0, so they are hidden from the decks as well as from the ground.
@@ -240,7 +251,7 @@ user approves its hash and captures, then drives and listens, before each merge.
 
 ## Risks
 
-- **The alley is tight.** If a car cannot make the turn out of the gateway with house `s1` moved back, the car
+- **The alley is tight.** The turn out of the gateway is checked before anything else is built. If a car cannot make the turn out of the gateway with house `s1` moved back, the car
   starts from the shut gate behind the learner's start instead, and the design comes back to the user.
 - **The car park's draw calls** already run close to the limit. If parked cars take it over, fewer are placed.
 - **Queues:** cars that wait can stand behind a stopped learner on narrow roads.
