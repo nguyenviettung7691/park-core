@@ -1,9 +1,9 @@
-import { Euler, Group, InstancedMesh, Object3D, Quaternion } from 'three';
+import { Euler, Group, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { windshields } from '../vehicle/asset-contract';
 import type { Bead } from './bead-layout';
 import { createCarRain, type CarRainOptions } from './car-rain';
-import { wiperAngleRad } from './windshield-drops';
+import { MAX_DROPS, wiperAngleRad } from './windshield-drops';
 
 const REST = new Quaternion().setFromEuler(new Euler(0.6, 0, 0.06));
 const layout: readonly Bead[] = Array.from({ length: 40 }, (_, i) =>
@@ -22,6 +22,14 @@ function exterior(arms = true): Group {
 }
 
 const meshes = (root: Object3D) => root.children.filter((node) => node instanceof InstancedMesh) as InstancedMesh[];
+/** Where each bead that shows is, in order; an emptied slot has no size. */
+function drawn(mesh: InstancedMesh): Vector3[] {
+  const matrix = new Matrix4();
+  return Array.from({ length: mesh.count }, (_, i) => {
+    mesh.getMatrixAt(i, matrix);
+    return matrix.determinant() === 0 ? [] : [new Vector3().setFromMatrixPosition(matrix)];
+  }).flat();
+}
 function car(root: Object3D, options: Partial<CarRainOptions> = {}) {
   return createCarRain({ exterior: root, model: 'sedan', layout, mode: 'learner', startWet: false,
     random: Math.random, ...options });
@@ -33,12 +41,64 @@ function run(rain: ReturnType<typeof car>, seconds: number, strength: number, wi
 describe('rain on one car', () => {
   it('fills the windshield and the body at the same pace', () => {
     const root = exterior(), rain = car(root);
-    expect(meshes(root).map((mesh) => mesh.count)).toEqual([0, 0]);
+    expect(meshes(root).map((mesh) => mesh.count)).toEqual([0]);
     run(rain, 6.25, 1, false);
     expect(rain.state).toMatchObject({ windshieldDrops: 75, bodyBeads: 20 });
+    expect(drawn(meshes(root)[0]!)).toHaveLength(95);
     run(rain, 7, 1, false);
     expect(rain.state).toMatchObject({ windshieldDrops: 150, bodyBeads: 40 });
-    expect(meshes(root).map((mesh) => mesh.count).sort((a, b) => a - b)).toEqual([40, 150]);
+    expect(drawn(meshes(root)[0]!)).toHaveLength(190);
+  });
+
+  it.each(['learner', 'npc'] as const)('draws the windshield and body beads of a %s car in one call', (mode) => {
+    const root = exterior(), rain = car(root, { mode, startWet: true });
+    const [mesh, ...more] = meshes(root);
+    expect(more).toHaveLength(0);
+    const whole = drawn(mesh!);
+    run(rain, 0.4, 0, true);
+    const { windshieldDrops } = rain.state;
+    expect(windshieldDrops).toBeLessThan(MAX_DROPS);
+    const wiped = drawn(mesh!);
+    expect(wiped).toHaveLength(windshieldDrops + 40);
+    // The body beads stay where they were.
+    expect(wiped.slice(windshieldDrops)).toEqual(whole.slice(MAX_DROPS));
+  });
+
+  it('shows no body bead before the body is wet', () => {
+    const root = exterior(), rain = car(root);
+    run(rain, 0.2, 1, false);
+    expect(rain.state).toMatchObject({ windshieldDrops: 2, bodyBeads: 0 });
+    expect(drawn(meshes(root)[0]!)).toHaveLength(2);
+  });
+
+  it('uploads only the windshield, and only when a drop lands or is wiped', () => {
+    const root = exterior(), rain = car(root);
+    const { instanceMatrix } = meshes(root)[0]!;
+    let changes = 0;
+    for (let i = 0; i < 300; i++) {
+      const drops = rain.state.windshieldDrops, version = instanceMatrix.version;
+      rain.step(1 / 60, 1, false);
+      const changed = rain.state.windshieldDrops !== drops;
+      if (changed) changes++;
+      expect(instanceMatrix.version - version).toBe(changed ? 1 : 0);
+    }
+    expect(changes).toBe(60);
+    expect(rain.state.bodyBeads).toBeGreaterThan(0);
+    // One range however long the car goes undrawn.
+    expect(instanceMatrix.updateRanges).toEqual([{ start: 0, count: MAX_DROPS * 16 }]);
+    const { version } = instanceMatrix;
+    run(rain, 1, 0, false);
+    expect(instanceMatrix.version).toBe(version);
+  });
+
+  it('is not culled while any bead could show', () => {
+    const root = exterior(), rain = car(root);
+    const { boundingSphere } = meshes(root)[0]!;
+    run(rain, 13, 1, false);
+    const all = drawn(meshes(root)[0]!);
+    expect(all).toHaveLength(190);
+    for (const at of all) expect(boundingSphere!.containsPoint(at)).toBe(true);
+    expect(meshes(root)[0]!.boundingSphere).toBe(boundingSphere);
   });
 
   it('keeps its drops when the rain stops', () => {
@@ -52,7 +112,7 @@ describe('rain on one car', () => {
   it('starts full when the car was already out in the rain', () => {
     const root = exterior(), rain = car(root, { mode: 'npc', startWet: true, startPhase: 0.25 });
     expect(rain.state).toEqual({ windshieldDrops: 150, bodyBeads: 40, wiperPhase: 0.25 });
-    expect(meshes(root)).toHaveLength(2);
+    expect(drawn(meshes(root)[0]!)).toHaveLength(190);
   });
 
   it('turns both arms with the sweep that clears the drops', () => {

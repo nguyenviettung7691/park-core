@@ -365,6 +365,36 @@ describe('authored lesson scenarios', () => {
     }
   });
 
+  it('lesson 9 starts wholly right of the left lane, with its setup region round the spawn', () => {
+    const scenario = authoredScenarios[9];
+    for (const profile of Object.values(profiles)) {
+      const spawn = scenario.spawnByVehicle[profile.id];
+      const xs = footprint(poseFromSpawn(spawn), profile).map(([x]) => x);
+      expect(Math.min(...xs), profile.id).toBeGreaterThan(-1.35);
+      expect(spawn.positionM[2]).toBe(-7.32);
+      expect(spawn.yawRad).toBe(0);
+      expect(scenario.regions.setup!.centerM[0]).toBe(spawn.positionM[0]);
+    }
+  });
+
+  it('leaves lesson 4 as authored on the old street', () => {
+    const { spawnByVehicle, target, drivingBounds, obstacles } = authoredScenarios[4];
+    expect(spawnByVehicle).toEqual({
+      sedan: { positionM: [0, profiles.sedan.centerOfMassHeightM, -7.1], yawRad: 0 },
+      cuv: { positionM: [0, profiles.cuv.centerOfMassHeightM, -7.1], yawRad: 0 },
+    });
+    expect(target).toEqual({
+      region: { centerM: [2.9, 0, 0], halfWidthM: 1.25, halfLengthM: 3.5, headingRad: 0 },
+      insetM: 0.05, stationaryDwellS: 2, curbId: 'roadside-curb-right', curbGapRangeM: [0.15, 0.30],
+      headingToleranceRad: STRICTNESS.easy.headingToleranceRad,
+    });
+    expect(drivingBounds).toEqual({ centerM: [0, 0, 0], halfWidthM: 4.35, halfLengthM: 15.5, headingRad: 0 });
+    expect(obstacles).toEqual([
+      { id: 'stage3-parked-rear', kind: 'obstacle', centerM: [2.9, 0.8, -10], halfExtentsM: [0.9, 0.8, 2.3], yawRad: 0 },
+      { id: 'stage3-parked-front', kind: 'obstacle', centerM: [2.9, 0.8, 10], halfExtentsM: [0.9, 0.8, 2.3], yawRad: 0 },
+    ]);
+  });
+
   it('pins the roadside kerb gap for lessons 4 and 9 (kerbs along z, gap across x)', () => {
     for (const stageId of [4, 9] as const) {
       const scenario = authoredScenarios[stageId];

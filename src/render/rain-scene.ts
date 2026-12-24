@@ -65,11 +65,12 @@ export function createRainScene(options: RainSceneOptions): RainScene {
   const rainy = strength > 0 && !coversWholeMap(environmentId);
   const limits = beadLimits(options.preset);
   const layouts = new Map<VehicleId, readonly Bead[]>();
-  function layoutFor(model: VehicleId, car: Object3D, count: number): readonly Bead[] {
+  /** `whole` still has the model's separate parts: the bead spots go by their names. */
+  function layoutFor(model: VehicleId, whole: Object3D, count: number): readonly Bead[] {
     if (!rainy) return [];
     let layout = layouts.get(model);
     if (!layout) {
-      layout = sampleBeads(car, windshields[model], Math.max(limits.learner, limits.other), LAYOUT_SEED);
+      layout = sampleBeads(whole, windshields[model], Math.max(limits.learner, limits.other), LAYOUT_SEED);
       layouts.set(model, layout);
     }
     return layout.slice(0, count);
@@ -85,16 +86,16 @@ export function createRainScene(options: RainSceneOptions): RainScene {
 
   const learner = createCarRain({ exterior: exteriorOf(options.vehicle), model: vehicleId, mode: 'learner',
     layout: layoutFor(vehicleId, options.vehicle, limits.learner), startWet: false, random });
-  const npcs = options.npcCars.map(({ model, root }, index) => ({
+  const npcs = options.npcCars.map(({ model, root, template }, index) => ({
     root,
     rain: createCarRain({ exterior: exteriorOf(root), model, mode: 'npc',
-      layout: layoutFor(model, root, limits.other), startWet: outdoors(root, BODY_HEIGHT_M), random,
+      layout: layoutFor(model, template, limits.other), startWet: outdoors(root, BODY_HEIGHT_M), random,
       startPhase: rainy && outdoors(root, BODY_HEIGHT_M) ? ((index + 1) * PHASE_STEP) % 1 : 0 }),
   }));
   const parked = options.parkedCars.map((root) => ({
     root,
     rain: createCarRain({ exterior: exteriorOf(root), model: vehicleId, mode: 'parked',
-      layout: layoutFor(vehicleId, root, limits.other), startWet: outdoors(root, 0), random }),
+      layout: layoutFor(vehicleId, options.vehicle, limits.other), startWet: outdoors(root, 0), random }),
   }));
   const others = [...npcs, ...parked];
   const eye = new Vector3();

@@ -1,12 +1,15 @@
-import { Group, InstancedMesh, PerspectiveCamera, type Object3D } from 'three';
+import { Group, InstancedMesh, Matrix4, PerspectiveCamera, Vector3, type Object3D } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import type { EnvironmentId, VehicleId } from '../contracts';
 import { parseGlb } from '../test/parse-glb';
+import { windshields } from '../vehicle/asset-contract';
 import type { Weather } from '../world/weather/conditions';
+import { sampleBeads } from './bead-layout';
 import { createNpcCar } from './npc-car';
 import { createParkedVehicle } from './parked-vehicle';
 import { beadLimits, createRainScene, type RainSceneOptions } from './rain-scene';
+import { MAX_DROPS } from './windshield-drops';
 
 const models = {} as Record<VehicleId, Object3D>;
 beforeAll(async () => {
@@ -23,7 +26,7 @@ function setup(environmentId: EnvironmentId, weather: Weather, extra: Partial<Ra
     const { root } = createNpcCar(models[model], model);
     wrapper.add(root);
     wrapper.position.set(...(at.npc ?? [0, 0, -10]));
-    return { model, root, wrapper };
+    return { model, root, wrapper, template: models[model] };
   };
   const npcCars = [npc('sedan'), npc('cuv')];
   const parked = createParkedVehicle(models.sedan, { id: 'parked', kind: 'obstacle',
@@ -40,7 +43,7 @@ function setup(environmentId: EnvironmentId, weather: Weather, extra: Partial<Ra
 
 function beads(root: Object3D): InstancedMesh[] {
   const found: InstancedMesh[] = [];
-  root.traverse((node) => { if (node instanceof InstancedMesh) found.push(node); });
+  root.traverse((node) => { if (node instanceof InstancedMesh && node.name.startsWith('rain-')) found.push(node); });
   return found;
 }
 const count = (root: Object3D) => beads(root).reduce((sum, mesh) => sum + mesh.count, 0);
@@ -74,11 +77,21 @@ describe('rain on every car', () => {
     expect(count(vehicle)).toBe(450);
   });
 
-  it('uses at most two bead draw calls per car, one when parked', () => {
+  it('draws the beads of every car in one call', () => {
     const { vehicle, npcCars, parked } = setup('roadside', 'storm');
-    expect(beads(vehicle)).toHaveLength(2);
-    expect(beads(npcCars[0]!.root)).toHaveLength(2);
-    expect(beads(parked)).toHaveLength(1);
+    for (const root of [vehicle, parked, ...npcCars.map((car) => car.root)]) expect(beads(root)).toHaveLength(1);
+  });
+
+  it('wets the paint and glass of an NPC car of the other model, whatever its meshes', () => {
+    const { npcCars } = setup('roadside', 'storm');
+    const [mesh] = beads(npcCars[1]!.root);
+    const spots = sampleBeads(models.cuv, windshields.cuv, 300, 118).slice(0, beadLimits('performance').other);
+    expect(mesh!.count).toBe(MAX_DROPS + spots.length);
+    const matrix = new Matrix4(), at = new Vector3();
+    spots.forEach(({ position }, i) => {
+      mesh!.getMatrixAt(MAX_DROPS + i, matrix);
+      expect(at.setFromMatrixPosition(matrix).distanceTo(new Vector3(...position))).toBeLessThan(0.01);
+    });
   });
 
   it('keeps a car parked under cover dry', () => {

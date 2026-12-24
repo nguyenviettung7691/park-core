@@ -1,6 +1,6 @@
 import { Quaternion, Vector3, type Object3D } from 'three';
 import type { VehicleId } from '../contracts';
-import { windshields } from '../vehicle/asset-contract';
+import { windshieldHalfWidthM, windshields } from '../vehicle/asset-contract';
 import { profiles } from '../vehicle/profiles';
 import { windshieldBead, type Bead } from './bead-layout';
 import { createBeadMesh, type BeadMesh } from './bead-mesh';
@@ -45,21 +45,24 @@ export function createCarRain(options: CarRainOptions): CarRain {
 
   const meshes: BeadMesh[] = [];
   const add = (name: string, capacity: number): BeadMesh => {
-    const beads = createBeadMesh(name, capacity);
-    meshes.push(beads);
-    exterior.add(beads.mesh);
-    return beads;
+    const added = createBeadMesh(name, capacity);
+    meshes.push(added);
+    exterior.add(added.mesh);
+    return added;
   };
-  let windshield: BeadMesh | null = null;
-  let body: BeadMesh | null = null;
+  /** One draw call: `MAX_DROPS` places for the windshield, the empty ones drawn as nothing, then the body. */
+  let beads: BeadMesh | null = null;
+  const showWet = () => beads?.setCount(bodyBeads() > 0 ? MAX_DROPS + bodyBeads() : drops.drops.length);
   if (mode === 'parked') {
     if (rainy && startWet) add('rain-parked', MAX_DROPS + layout.length).set([...windshieldBeads(), ...layout]);
   } else if (rainy) {
-    windshield = add('rain-windshield', MAX_DROPS);
-    windshield.set(windshieldBeads());
-    body = add('rain-body', layout.length);
-    body.set(layout);
-    body.setCount(bodyBeads());
+    beads = add('rain-beads', MAX_DROPS + layout.length);
+    // Full once, with the glass filled from its corners, so the bounds hold for every later drop.
+    const corners = [0, glass.heightM].flatMap((yM) => [-1, 1].map((side) => windshieldBead(
+      { xM: side * windshieldHalfWidthM(glass, yM), yM, radiusM: 0.006 }, glass, comHeightM)));
+    beads.set([...Array.from({ length: MAX_DROPS }, (_, i) => corners[i % corners.length]!), ...layout]);
+    beads.setFirst(windshieldBeads(), MAX_DROPS);
+    showWet();
   }
 
   // Optional nodes: a model without arms still has its windshield wiped.
@@ -80,11 +83,9 @@ export function createCarRain(options: CarRainOptions): CarRain {
       const falling = rainy ? rain : 0;
       const before = drops.drops;
       drops = stepDrops(drops, dtS, falling, wipers, random, glass);
-      if (drops.drops !== before) windshield?.set(windshieldBeads());
-      if (falling > 0 && wet < 1) {
-        wet = Math.min(1, wet + falling * dtS / FILL_S);
-        body?.setCount(bodyBeads());
-      }
+      if (drops.drops !== before) beads?.setFirst(windshieldBeads(), MAX_DROPS);
+      if (falling > 0 && wet < 1) wet = Math.min(1, wet + falling * dtS / FILL_S);
+      showWet();
       poseArms();
     },
     setDetailVisible(visible) {
@@ -95,9 +96,9 @@ export function createCarRain(options: CarRainOptions): CarRain {
       return { windshieldDrops: drops.drops.length, bodyBeads: bodyBeads(), wiperPhase: drops.wiper.phase };
     },
     dispose() {
-      for (const beads of meshes) {
-        beads.mesh.removeFromParent();
-        beads.dispose();
+      for (const owned of meshes) {
+        owned.mesh.removeFromParent();
+        owned.dispose();
       }
       for (const { node, rest } of arms) {
         node.quaternion.copy(rest);

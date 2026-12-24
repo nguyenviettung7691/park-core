@@ -129,15 +129,18 @@ phase-8 fixture with sedan and CUV at 1280x720, with the map's props and its
 free-drive ambient actors, captures overview, environment, whole-map overhead,
 props, chase, driver, driver-left/right and rear-mirror shots, and fails on
 page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
-and chase). A map with `reviewPoses` in its layout (the multi-storey `carpark`)
-also gets per-floor captures: for each pose (each deck and mid-ramp) the
+and chase). A map with `reviewPoses` in its layout (the multi-storey `carpark`,
+the one-way `roadside` street) also gets captures at each pose: the
 fixture settles the car there in P with the parking brake (`pose=<id>`), and
 the spec captures chase, driver and `overhead-inset` (the in-game overhead
 inset at full size, whose near plane stops under the deck above) and gates
-that pose's main pass too. The spec is skipped without the review environment
-variables.
-The review fixture uses a light sky for legibility; the live app background
-(`src\render\asset-scene.ts`) is unchanged until the lighting subtask (#44 part 2).
+that pose's main pass too. `busiestAtS` in the spec lists a map's busiest moments
+per pose, which are gated in a storm at night: find them by stepping the actors
+through at least one full traffic cycle in one page (`stepActors`), and again
+after changing the map's art, props or traffic. The spec is skipped without the
+review environment variables.
+The spec lights the scene like the app's clear daytime (`time=daytime`); a fixture page
+opened without `time` or `rain` has no lights and renders black.
 The developer approves each map by hash and captures; only then is the GLB
 promoted into `public\assets\environments` and the default asset set.
 
@@ -277,6 +280,19 @@ environment GLBs are unchanged. Promoted environment GLB SHA-256: carpark
 `413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11` (6,764 triangles,
 546,240 bytes, worst sandbox main pass 80 sedan / 78 CUV).
 
+The issue #117 one-way street ("Đường 1 chiều", environment id `roadside`) went through the
+same gate and is promoted: the developer approved the candidate by hash and captures on
+2026-12-23. The public GLB was generated with `node tools\generate-assets.mjs` and matches
+the approved hash exactly; the other five environment GLBs are unchanged. Promoted
+environment GLB SHA-256 (supersedes every other roadside hash in this document, above and
+below; those remain records of earlier approvals): roadside
+`e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` (27,016 triangles,
+2,166,232 bytes, 9 drawn meshes). Highest free-drive main pass found: 96 calls of 100
+with every learner lamp lit (reverse, brake, handbrake, headlights, wipers, hazards, seatbelt
+warning) and a mirror picked for adjustment, 95 without the mirror and 87 with only the
+headlights on, at (-1.15, -47, 0), chase view, night storm, 86-94 s. This is the highest found
+in a sweep, not a proven maximum; `phase-8-assets.spec.ts` gates that state.
+
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with
 another run. The review output must be outside the repository or inside
@@ -391,9 +407,9 @@ The garage GLB carries a hidden `WallsAndCurbs/WheelStopTemplate` (one mesh,
 1.8 x 0.11 x 0.15 m, centred on its origin). The loader requires it, and
 `createLessonScene` clones it for every `wheel-stop` collider in the scenario,
 taking the collider's id, position and yaw; it throws if a stage has stops but no
-template, and never builds a parked car for a stop. Roadside curbs are 0.11 m tall
-(`CurbLeft`/`CurbRight` 0.3 x 0.11 x 32 m at x = +/-4.2); art and colliders must
-move together.
+template, and never builds a parked car for a stop. Roadside curbs are 0.3 m wide and
+0.11 m tall (`CurbSolids`, main-street faces at x = +/-4.05 m); art and colliders both come
+from `src\world\maps\oneWay.ts` and must move together.
 
 `src\world\colliders.ts` and `src\lessons\scenarios.ts` remain authoritative.
 Parked lesson cars clone exterior/wheel resources, fit their visible bounds

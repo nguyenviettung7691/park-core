@@ -187,7 +187,14 @@ export type ActorTrigger = 'moving-off' | 'reverse-selected' | 'indicator-left'
   | 'indicator-right' | 'first-stop';
 export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-right';
 export type ActorDetour = { readonly kind: 'turn-back' }
-  | { readonly kind: 'offset'; readonly lateralM: number };
+  | { readonly kind: 'offset'; readonly lateralM: number }
+  /** Wait for as long as it takes (in a lesson, up to its lifetime): never turn back or step aside. */
+  | { readonly kind: 'wait' }
+  /**
+   * Move to the other lane and back round a stopped learner, only within this stretch of the route.
+   * `betweenM` must cover a straight stretch: the pass is measured along the car's heading.
+   */
+  | { readonly kind: 'pass'; readonly lateralM: number; readonly betweenM: readonly [fromM: number, toM: number] };
 
 /**
  * How an ambient walker yields on one path segment. `roomM`: the furthest the walker may move off
@@ -244,6 +251,11 @@ export interface AmbientActorEntry {
   readonly actor: ActorDefinition;
   readonly startS: number;
   readonly periodS: number;
+  /**
+   * A due start waits while any of the learner's footprint is in this area: where a learner who has
+   * found the road clear would be hit by an actor appearing now. Absent: no such wait.
+   */
+  readonly startClearOf?: OrientedRegion;
 }
 
 export type ActorSchedule =

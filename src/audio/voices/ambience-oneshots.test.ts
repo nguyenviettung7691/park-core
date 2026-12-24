@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { RecordingContext } from '../../test/fake-audio';
 import type { AmbienceOneShot } from '../ambience';
 import {
-  AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, MAX_ONE_SHOTS, ROOSTER_PEAK_GAIN,
-  THUNDER_PEAK_GAIN,
+  AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, HORN_PEAK_GAIN, MAX_ONE_SHOTS,
+  MOTORBIKE_PEAK_GAIN, ROOSTER_PEAK_GAIN, THUNDER_PEAK_GAIN, VENDOR_PEAK_GAIN,
 } from '../mix';
 import { synthBird } from './birds';
 import { createVoiceKit, type VoiceKit } from './core';
 import { synthBark } from './dog';
 import { synthRooster } from './rooster';
+import { synthHorn, synthMotorbike, synthVendor } from './street';
 import { synthThunder } from './thunder';
 
 /** A kit whose bus is a stand-in cabin, as ambience.ts hands the one-shots. */
@@ -26,6 +27,9 @@ const VOICES: ReadonlyArray<[string, AmbienceOneShot, number]> = [
   ['rooster', synthRooster, ROOSTER_PEAK_GAIN],
   ['bird', synthBird, BIRD_PEAK_GAIN],
   ['bark', synthBark, BARK_PEAK_GAIN],
+  ['horn', synthHorn, HORN_PEAK_GAIN],
+  ['motorbike', synthMotorbike, MOTORBIKE_PEAK_GAIN],
+  ['vendor', synthVendor, VENDOR_PEAK_GAIN],
 ];
 
 type Ctx = RecordingContext;
@@ -111,7 +115,7 @@ describe.each(VOICES)('%s one-shot', (_name, voice, peak) => {
 });
 
 describe('ambience one-shot voices under the shared cap', () => {
-  it('thunder and bark (kit.burst voices) add nothing once MAX_ONE_SHOTS are playing', () => {
+  it('thunder, bark and horn (kit.burst voices) add nothing once MAX_ONE_SHOTS are playing', () => {
     const { ctx, kit } = setup();
     for (let i = 0; i < MAX_ONE_SHOTS; i += 1) {
       kit.burst({ durationS: 1, peak: 0.01, filter: 'lowpass', cutoffHz: 500 });
@@ -119,11 +123,12 @@ describe('ambience one-shot voices under the shared cap', () => {
     const before = ctx.sources.length;
     synthThunder.play(kit, THUNDER_PEAK_GAIN, 0);
     synthBark.play(kit, BARK_PEAK_GAIN, 0);
+    synthHorn.play(kit, HORN_PEAK_GAIN, 0);
     expect(ctx.sources).toHaveLength(before);
   });
 
-  it('rooster and bird (oscillator envelopes) are tracked so tailS covers them', () => {
-    for (const voice of [synthRooster, synthBird]) {
+  it('oscillator-envelope voices are tracked so tailS covers them', () => {
+    for (const voice of [synthRooster, synthBird, synthMotorbike, synthVendor]) {
       const { ctx, kit } = setup();
       voice.play(kit, 0.02, 0.5);
       const stops = ctx.oscillators.map((o) => o.stop.mock.calls[0]![0] as number);
@@ -222,6 +227,51 @@ describe('voice shapes', () => {
       shapes.add(`${chirps}:${to > from ? 'up' : 'down'}`);
     }
     expect(shapes.size).toBeGreaterThan(1);
+  });
+
+  it('horn: two short steady square tones, one after the other', () => {
+    const { ctx, kit } = setup();
+    synthHorn.play(kit, HORN_PEAK_GAIN, 0);
+    expect(ctx.oscillators).toHaveLength(2);
+    const [first, second] = ctx.oscillators;
+    for (const osc of ctx.oscillators) {
+      expect(osc.type).toBe('square');
+      const hz = osc.frequency.setValueAtTime.mock.calls[0]![0] as number;
+      expect(osc.frequency.exponentialRampToValueAtTime.mock.calls[0]![0]).toBe(hz);
+    }
+    expect(second!.start.mock.calls[0]![0] as number)
+      .toBeGreaterThan(first!.stop.mock.calls[0]![0] as number);
+    expect(second!.stop.mock.calls[0]![0] as number).toBeLessThan(0.6);
+  });
+
+  it('motorbike: level and pitch rise then fall over 1.8 s', () => {
+    const { ctx, kit } = setup();
+    synthMotorbike.play(kit, MOTORBIKE_PEAK_GAIN, 0);
+    expect(ctx.oscillators).toHaveLength(1);
+    const osc = ctx.oscillators[0]!;
+    expect(osc.stop.mock.calls[0]![0]).toBeCloseTo(1.8);
+    const from = osc.frequency.setValueAtTime.mock.calls[0]![0] as number;
+    const [top, to] = osc.frequency.linearRampToValueAtTime.mock.calls.map((c) => c[0] as number);
+    expect(top).toBeGreaterThan(from);
+    expect(to).toBeLessThan(top!);
+    const envelope = ctx.gains[2]!.gain;
+    // Below the peak: the filtered sawtooth overshoots its envelope.
+    expect(envelope.linearRampToValueAtTime.mock.calls[0]![0]).toBeCloseTo(MOTORBIKE_PEAK_GAIN * 0.75);
+    expect(envelope.exponentialRampToValueAtTime.mock.calls[0]![1]).toBeCloseTo(1.8);
+  });
+
+  it('vendor: the same three gliding notes every call', () => {
+    const phrase = () => {
+      const { ctx, kit } = setup();
+      synthVendor.play(kit, VENDOR_PEAK_GAIN, 0);
+      expect(ctx.oscillators).toHaveLength(1);
+      const f = ctx.oscillators[0]!.frequency;
+      return [f.setValueAtTime.mock.calls, f.linearRampToValueAtTime.mock.calls];
+    };
+    const first = phrase();
+    expect(first[1]).toHaveLength(3);
+    first[1]!.forEach((c, i) => expect(c[0]).not.toBe(first[0]![i]![0]));
+    expect(phrase()).toEqual(first);
   });
 
   it('bark: short low-passed noise with a 300 to 500 Hz body', () => {

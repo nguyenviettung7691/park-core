@@ -15,13 +15,14 @@ import { createLessonScene } from '../../../src/render/lesson-scene';
 import { createPropsScene } from '../../../src/render/props-scene';
 import { createRainScene } from '../../../src/render/rain-scene';
 import { createWeatherScene, rainCountFor } from '../../../src/render/weather-scene';
+import { isTimeOfDay } from '../../../src/world/weather/conditions';
 import { isCovered } from '../../../src/world/weather/covered';
 import { OVERHEAD_EXCLUDED_LAYER } from '../../../src/runtime-types';
 import { profiles } from '../../../src/vehicle/profiles';
 import { deriveVehicleAssetContract, type MirrorId } from '../../../src/vehicle/asset-contract';
 import { deriveGeometry, vehicleFootprint } from '../../../src/vehicle/geometry';
 import { createVehicleRig } from '../../../src/vehicle/rig';
-import { engagedGear, type ShifterState } from '../../../src/vehicle/shifter';
+import { engagedGear, seatedAt, type ShifterState } from '../../../src/vehicle/shifter';
 import { TYRE_HALF_WIDTH_M } from '../../../src/vehicle/tyre-edges';
 import { createViews } from '../../../src/views/cameras';
 import { loadSceneAssets } from '../../../src/world/assets';
@@ -30,7 +31,8 @@ import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
 } from '../../../src/world/actors';
 import { npcCarModels, scheduleForMode } from '../../../src/world/actor-schedules';
-import { mapLayouts } from '../../../src/world/maps/index';
+import { mapLayouts, showsBaysInLessons } from '../../../src/world/maps/index';
+import { lessonProps } from '../../../src/world/world-elements';
 import { wheelStops, wheelStopTouchingPose } from '../../../src/test/wheel-stop-pose';
 import {
   addColliderBoxes, collidersForEnvironment, collidersForScenario, createWorld, sandboxSpawn,
@@ -45,9 +47,16 @@ export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
 export type LampState = 'unlit' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
 export const LAMP_NODES = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
 export const GEAR_LAMP_NODES = ['GearLampP', 'GearLampR', 'GearLampN', 'GearLampD'] as const;
-/** Cluster states for review (issue #96): seatbelt, hazard and ignition, with the other lamps switched on. */
-export type ClusterState = 'unbuckled' | 'buckled' | 'hazard' | 'ignition-off' | 'ignition-off-hazard';
+/**
+ * Cluster states for review (issue #96): seatbelt, hazard and ignition, with the other lamps switched on.
+ * `all-lit` shows everything a stopped learner can light at once, outside too: unbuckled, in R on the
+ * foot and parking brakes, hazards on and a mirror picked for adjustment.
+ */
+export type ClusterState = 'unbuckled' | 'buckled' | 'hazard' | 'ignition-off' | 'ignition-off-hazard' | 'all-lit';
 export const CLUSTER_NODES = ['SeatbeltLamp', 'HazardLamp'] as const;
+/** Everything that shows only when lit: the exterior and cockpit lamps and the picked mirror's outline. */
+const LIT_NODES = [...LAMP_NODES, ...GEAR_LAMP_NODES, ...CLUSTER_NODES, 'IndicatorLeftLamp', 'IndicatorRightLamp',
+  'ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'mirror-highlight'] as const;
 /** What `setShifter` applied: null fields mean the served GLB lacks that optional node. */
 export interface ShifterReport {
   /** `ShifterPivot` position in its parent (Cockpit) frame. */
@@ -94,11 +103,15 @@ declare global {
       setShifter(state: ShifterState, parkingBrake: boolean): ShifterReport;
       /** Applies overridden telemetry for a cluster state; returns each new lamp's visibility (null if absent). */
       setCluster(state: ClusterState): Record<(typeof CLUSTER_NODES)[number], boolean | null>;
+      /** Names of the learner's lamps now lit, and `mirror-highlight` while a mirror is picked, sorted. */
+      litNodes(): string[];
       report(): CaptureReport;
       /** Driver camera at a seat offset and look pose; returns the eye and that frame's main pass. */
       setDriverPose(pose: DriverPose): { eyeLocalM: number[]; main: Pass };
       /** Renders the gameplay view (driver at its current look, or chase) and returns its main pass. */
       measureMain(mode: 'driver' | 'chase'): Pass;
+      /** Steps the actors on to `toS` (needs `actorsAtS`; never back) and returns how many are visible. */
+      stepActors(toS: number): number;
       /** Advances the rain (needs the `rain` parameter); `armRad` is null without wiper arm nodes. */
       stepRain(seconds: number, wipers: boolean): { windshieldDrops: number; bodyBeads: number; armRad: number | null };
     };
@@ -123,8 +136,8 @@ const reviewViews: Readonly<Record<EnvironmentId, {
     props: { from: [-5.8, 2.4, -4.8], at: [-9, 1.4, -8] },
     overview: { from: [22, 26, 28], at: [0, 0, 0] }, wholeMapOverhead: false },
   roadside: { background: '#b7b3af', environment: { offset: [-12, 14, 17] },
-    props: { from: [3.8, 2.4, 4], at: [7, 0.6, 0] },
-    overview: { from: [-30, 30, 36], at: [0, 0, 0] }, wholeMapOverhead: false },
+    props: { from: [4.6, 2.2, 20], at: [7.6, 0.6, 25] },
+    overview: { from: [-58, 62, 74], at: [0, 0, 2] }, wholeMapOverhead: false },
   alley: { background: '#b7c4cf', environment: { from: [-8, 21, 5], at: [-12, 0, -2.5] },
     props: { from: [-11.6, 3, 3.5], at: [-10.8, 0.4, 12] },
     overview: { from: [10, 56, 30], at: [0, 0, -1] }, wholeMapOverhead: true },
@@ -180,6 +193,9 @@ async function setup() {
   if (rain !== null && rain !== 'light-rain' && rain !== 'heavy-rain' && rain !== 'storm') {
     throw new Error('Invalid capture rain');
   }
+  // Lights the scene for this time of day; without it only a rain capture is lit.
+  const timeOfDay = params.get('time');
+  if (timeOfDay !== null && !isTimeOfDay(timeOfDay)) throw new Error('Invalid capture time');
   const scenario = stage === null ? null : scenarios[stage as StageId];
   if (scenario && scenario.environmentId !== environment) throw new Error('Capture stage/environment mismatch');
   // Actor captures load the other car model when the NPC cars use it, as the app does.
@@ -232,11 +248,15 @@ async function setup() {
     content.scene.add(lesson.group);
     lesson.update({ stageId: scenario!.stageId, stepIndex: 0, stepDwellS: 0,
       parkingDwellS: 0, acknowledgedStepIds: [] });
-    // Mirrors the preview: only garage/roadside lessons hide the generic bays for their own.
-    assets.environment.getObjectByName('ParkingMarkings')!.visible = mapLayouts[environment] !== undefined;
+    // Mirrors the preview: some maps' lessons hide the generic bays for their own.
+    assets.environment.getObjectByName('ParkingMarkings')!.visible = showsBaysInLessons(environment);
   }
-  const props = createPropsScene(mapLayouts[environment]?.props ?? [], assets.environment, assets.vehicle);
+  const placements = mapLayouts[environment]?.props ?? [];
+  const props = createPropsScene(scenario ? lessonProps(placements) : placements,
+    assets.environment, assets.vehicle);
   content.scene.add(props.group);
+  // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
+  const conditions = { timeOfDay: timeOfDay ?? 'noon', weather: rain ?? 'clear' } as const;
   // Scripted actors: triggers forced at 0, stepped to actorsAtS with the learner held at the spawn.
   let actorsVisible: number | null = null;
   let actorsMaxVisible: number | null = null;
@@ -251,22 +271,33 @@ async function setup() {
       gear: telemetry.gear, parkingBrake: telemetry.parkingBrake, indicator: telemetry.indicator,
     });
     let maxVisible = activeActorCount(state);
-    const steps = Math.round(actorsAtS * 120);
-    for (let step = 0; step < steps; step++) {
-      state = stepActors(state, learnerAtSpawn(), 1 / 120).state;
-      maxVisible = Math.max(maxVisible, activeActorCount(state));
-    }
+    let step = 0;
+    const stepTo = (toS: number) => {
+      for (const steps = Math.round(toS * 120); step < steps; step++) {
+        state = stepActors(state, learnerAtSpawn(), 1 / 120).state;
+        maxVisible = Math.max(maxVisible, activeActorCount(state));
+      }
+    };
+    stepTo(actorsAtS);
     actorsVisible = activeActorCount(state);
     actorsMaxVisible = maxVisible;
     const scene = createActorsScene(plan.schedule.entries.map((entry) => entry.actor),
-      assets.npcVehicles, assets.environment.getObjectByName('PedestrianTemplate') ?? null);
-    const poses = actorPoses(state);
-    scene.update(poses, poses, 1, 0);
+      assets.npcVehicles, assets.environment.getObjectByName('PedestrianTemplate') ?? null,
+      // NPC headlights, as the app switches them; a capture without `time` or `rain` has no lights.
+      rain === null && timeOfDay === null ? undefined
+        : { conditions, isCovered: (point) => isCovered(environment, point) });
+    const pose = () => {
+      const poses = actorPoses(state);
+      scene.update(poses, poses, 1, 0);
+    };
+    pose();
     content.scene.add(scene.group);
-    return scene;
+    return { ...scene, advance(toS: number) {
+      stepTo(toS);
+      pose();
+      return activeActorCount(state);
+    } };
   })();
-  // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
-  const conditions = { timeOfDay: 'noon', weather: rain ?? 'clear' } as const;
   let randomState = 118;
   const random = () => (randomState = (randomState * 48271) % 2147483647) / 2147483647;
   const wiperArm = assets.vehicle.getObjectByName('WiperArmLeft');
@@ -276,7 +307,7 @@ async function setup() {
     parkedCars: [...props.parkedCars, ...lesson?.parkedCars ?? []],
     environmentId: environment, conditions, preset: 'high', random,
   });
-  const weather = rain === null ? null : createWeatherScene({
+  const weather = rain === null && timeOfDay === null ? null : createWeatherScene({
     scene: content.scene, vehicle: assets.vehicle, lit: content.lit, environmentId: environment,
     conditions, rainCount: rainCountFor('high'), profile: profiles[vehicle], random,
   });
@@ -467,7 +498,7 @@ async function setup() {
       if (lesson) lesson.group.visible = true;
       studioFloor.visible = false;
       alignment.visible = false;
-      content.scene.background = new Color(framing.background);
+      content.scene.background = weatherBackground ?? new Color(framing.background);
       passes = [];
       mirrorIndex = 0;
       recording = true;
@@ -537,21 +568,31 @@ async function setup() {
         ...current.telemetry,
         // t = 0 is inside the lit half-period, so the blinking hazard lamp reads lit.
         simulationTimeS: 0,
-        gear: 'D' as const,
+        gear: state === 'all-lit' ? 'R' as const : 'D' as const,
+        shifter: state === 'all-lit' ? seatedAt('R') : current.telemetry.shifter,
+        brake: state === 'all-lit' ? 1 : current.telemetry.brake,
         parkingBrake: true,
         headlights: true,
         wipers: true,
         ignition: !state.startsWith('ignition-off'),
         seatbelt: state === 'buckled' || state === 'hazard',
-        hazard: state === 'hazard' || state === 'ignition-off-hazard',
+        hazard: state === 'hazard' || state === 'ignition-off-hazard' || state === 'all-lit',
       };
       const set = { ...current, telemetry };
       studioFrame = { previous: set, current: set, alpha: 1 };
       allLamps = false;
       applyStudio();
+      views.setMirrorHighlight(state === 'all-lit' ? 'rear' : null);
       return Object.fromEntries(CLUSTER_NODES.map((name) =>
         [name, assets.vehicle.getObjectByName(name)?.visible ?? null])) as
         Record<(typeof CLUSTER_NODES)[number], boolean | null>;
+    },
+    litNodes() {
+      return LIT_NODES.filter((name) => assets.vehicle.getObjectByName(name)?.visible).sort();
+    },
+    stepActors(toS) {
+      if (!actors) throw new Error('stepActors needs the actorsAtS parameter');
+      return actors.advance(toS);
     },
     stepRain(seconds, wipers) {
       if (!rainScene) throw new Error('stepRain needs the rain parameter');

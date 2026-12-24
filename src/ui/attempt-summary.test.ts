@@ -62,6 +62,17 @@ describe('attempt summary', () => {
     expect(obstacleLabel('two-way-house-n3')).toBe(vi.obstacleBuilding);
     expect(obstacleLabel('two-way-bike-n2')).toBe(vi.obstacleMotorbike);
     expect(obstacleLabel('two-way-parked-car-1')).toBe(vi.obstacleParkedCar);
+    expect(obstacleLabel('roadside-curb-right')).toBe(vi.obstacleRoadsideCurb);
+    expect(obstacleLabel('roadside-curb-loop-east')).toBe(vi.obstacleRoadsideCurb);
+    expect(obstacleLabel('roadside-block-w1')).toBe(vi.obstacleBuilding);
+    expect(obstacleLabel('roadside-wall-school')).toBe(vi.obstacleSchoolFence);
+    expect(obstacleLabel('roadside-tree-l1')).toBe(vi.obstacleTree);
+    expect(obstacleLabel('roadside-pole-l1')).toBe('Cột điện');
+    expect(obstacleLabel('roadside-stall-l1')).toBe('Sạp hàng');
+    expect(obstacleLabel('roadside-cafe-l1')).toBe('Bàn ghế quán cà phê');
+    expect(obstacleLabel('roadside-bin-l1')).toBe('Thùng rác');
+    expect(obstacleLabel('roadside-sign-one-way-south')).toBe('Biển báo');
+    expect(obstacleLabel('roadside-bike-1')).toBe(vi.obstacleMotorbike);
     for (const environmentId of ['park', 'alley', 'carpark', 'two-way'] as const) {
       for (const { id } of collidersForEnvironment(environmentId)) {
         expect(obstacleLabel(id), id).not.toBe(vi.historyObstacleGeneric);

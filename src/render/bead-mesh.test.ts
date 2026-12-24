@@ -31,6 +31,23 @@ it('caps at its capacity and can show fewer without rewriting', () => {
   expect(mesh.count).toBe(0);
 });
 
+it('replaces the first beads in place and empties the slots left over', () => {
+  const { mesh, set, setFirst } = createBeadMesh('test', 4);
+  set([bead(1), bead(2), bead(3), bead(4)]);
+  setFirst([bead(7)], 2);
+  expect(mesh.count).toBe(4);
+  const matrix = new Matrix4(), size = new Vector3();
+  const sizes = [0, 1, 2, 3].map((i) => {
+    mesh.getMatrixAt(i, matrix);
+    return size.setFromMatrixScale(matrix).x;
+  });
+  expect(sizes.map((x) => x > 0)).toEqual([true, false, true, true]);
+  mesh.getMatrixAt(0, matrix);
+  expect(matrix.elements[12]).toBeCloseTo(7, 6);
+  mesh.getMatrixAt(2, matrix);
+  expect(matrix.elements[12]).toBeCloseTo(3, 6);
+});
+
 it('is a small translucent dome that the overhead view leaves out', () => {
   const { mesh } = createBeadMesh('test', 1);
   expect(mesh.layers.mask).toBe(1 << OVERHEAD_EXCLUDED_LAYER);
