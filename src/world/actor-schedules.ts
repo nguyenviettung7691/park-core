@@ -362,13 +362,36 @@ const [EAST_PATH, WEST_PATH] = (() => {
   ];
   return [east, west];
 })();
+/** The +X car gives way over this stretch, waiting well clear of the -X car's lane. */
+const EAST_ROW_M = pathDistanceBetweenX(EAST_PATH, -19, 24);
+/**
+ * Where along its path the +X car, moving out, first touches the -X car's lane. Held by a learner
+ * past its line but short of this, it is in nobody's way, so the -X car goes on past it: it gives way
+ * here once more. From here on the -X car sees it in its lane, and waits.
+ */
+const EAST_TOUCH_M = (() => {
+  const [halfWidthM, , halfLengthM] = NPC_CAR_HALF_EXTENTS_M.sedan;
+  const laneEdgeZ = WEST_PATH.find(([x, z], i) => WEST_PATH[i + 1]?.[1] === z && x > 0)![1] + NPC_CAR_HALF_EXTENTS_M.cuv[0];
+  let travelledM = 0;
+  for (let i = 1; i < EAST_PATH.length; i += 1) {
+    const [[x0, z0], [x1, z1]] = [EAST_PATH[i - 1]!, EAST_PATH[i]!];
+    const lengthM = Math.hypot(x1 - x0, z1 - z0);
+    const [dirX, dirZ] = [(x1 - x0) / lengthM, (z1 - z0) / lengthM];
+    /** Its front left corner starts the segment this far from the lane. */
+    const awayM = z0 + dirZ * halfLengthM - dirX * halfWidthM - laneEdgeZ;
+    if (awayM + dirZ * lengthM <= 0) return travelledM + Math.max(0, awayM / -dirZ);
+    travelledM += lengthM;
+  }
+  throw new Error('The +X car never moves out into the other lane');
+})();
 /** The -X car's box can meet the +X car's over this stretch: it waits short of it while that is there. */
 const WEST_ROW_M = pathDistanceBetweenX(WEST_PATH, 24.2, -18.8);
 /**
  * It waits further back for a learner beside the row or on the way into it, who comes out along the
- * centre line as far as x = 19.5 (the map's `route`) and must not meet its nose there.
+ * centre line as far as x = 19.5 (the map's `route`) and must not meet its nose there. It waits too for
+ * one stopped past the row behind whom it would stand in the +X car's way (tail east of x = -22.2).
  */
-const WEST_LEARNER_M = pathDistanceBetweenX(WEST_PATH, 27, -18.8);
+const WEST_LEARNER_M = pathDistanceBetweenX(WEST_PATH, 27, -20);
 /**
  * The +X car passes a learner parked in a gap of the row, but not one on the road, or sticking out of
  * a gap or moving in or out: stopped behind that one anywhere up to the road's end it would stand in
@@ -537,21 +560,24 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // anywhere in a gap, and the -X car keeps to z = -1.79. With true box widths (mirrors included) the two
     // do not fit side by side there: from x = -19 to x = 24, where its yawed box clears the -X car's
     // lane, the +X car gives way (`giveWayM`), waiting short of the stretch while the -X car is in it
-    // or would reach it before the +X car has crossed. The -X car waits short of its own stretch only
-    // while the +X car is in the pinch (`giveWayCurrentOnly`: a learner held the +X car there, past
-    // its give-way point), so the two never wait for each other. It also waits, at x = 27, for a
+    // or would reach it before the +X car has crossed. Let go by a learner past that line, it looks
+    // again where it is about to touch the -X car's lane (`EAST_TOUCH_M`). The -X car waits short of its
+    // own stretch only while the +X car is in the pinch (`giveWayCurrentOnly`: a learner held the +X car
+    // there, past its give-way point), so the two never wait for each other. It also waits, at x = 27, for a
     // learner beside the row or on the way into it (`learnerOnly`): the two do not fit side by side
-    // either. The +X car waits at x = -20.5 for one in its way past the row, but not one parked in a gap, so that it
-    // is never stuck in the pinch and the -X car keeps running. Held elsewhere they wait, and nose to
-    // nose with the learner they back out the way they came. While the learner sits at the spawn the +X car waits out of sight.
+    // either. The +X car goes by while it waits there. The +X car itself waits at x = -20.5 for one in its
+    // way past the row, but not one parked in a gap, so that it is never stuck in the pinch and the -X
+    // car keeps running. Held elsewhere they wait, and nose to nose with the learner they back out the
+    // way they came. While the learner sits at the spawn the +X car waits out of sight.
     // Pedestrians cross at the zebra (x = 20), from a shop to the school, and mid-block (x = -14);
     // walkers keep to the sidewalks (|z| = 5.74), clear of the bikes, and step aside towards the shop
     // fronts. The starts and periods never have more than five actors out together, or a start
     // waiting for the cap, while no learner is in the way.
     'two-way': Object.freeze([
       ambient(car('car-two-way-east', EAST_PATH, ROADSIDE_CAR_MPS, waitOrReverseDetour,
-        { giveWayM: pathDistanceBetweenX(EAST_PATH, -19, 24),
-          furtherGiveWays: [{ stretchM: EAST_LEARNER_M, currentOnly: false, learnerOnly: true }] }),
+        { giveWayM: EAST_ROW_M,
+          furtherGiveWays: [{ stretchM: EAST_LEARNER_M, currentOnly: false, learnerOnly: true },
+            { stretchM: [EAST_TOUCH_M, EAST_ROW_M[1]], currentOnly: false }] }),
       2, 30, TWO_WAY_START_AREA),
       ambient(car('car-two-way-west', WEST_PATH, ROADSIDE_CAR_MPS, waitOrReverseDetour, {
         model: 'cuv', giveWayM: WEST_ROW_M, giveWayCurrentOnly: true,

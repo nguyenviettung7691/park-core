@@ -154,6 +154,8 @@ interface ActorCursor {
   readonly yieldS: number;
   /** Time stopped since a give-way hold began (kept apart from blockedS); reset once moving. */
   readonly giveWayS: number;
+  /** Cars with a `learnerOnly` stretch: stopped short of it for the learner. */
+  readonly waitsForLearner: boolean;
   /**
    * 'pass' cars: time held by a stopped learner; set back by PASS_RETRY_S when a pass is not clear.
    * Cars that reverse when head-on: time held nose to nose by a stopped learner; set back alike
@@ -288,6 +290,7 @@ const idleCursor: ActorCursor = {
   blockedS: 0,
   yieldS: 0,
   giveWayS: 0,
+  waitsForLearner: false,
   passHeldS: 0,
   headOnS: 0,
   stayOutS: null,
@@ -333,6 +336,7 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
     blockedS: 0,
     yieldS: 0,
     giveWayS: 0,
+    waitsForLearner: false,
     passHeldS: 0,
     headOnS: 0,
     stayOutS: null,
@@ -692,9 +696,11 @@ function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, acce
  * its stretch, is within braking range of it and another car on its floor is in the stretch or
  * would reach it before this car has crossed (the other at its cruise or current speed). A car that
  * comes up to this one's present box first does not count beyond it: it queues behind, and the two
- * would wait for each other for good. With currentOnly (see giveWayCurrentOnly), only another
- * car's current box in the stretch holds it. Without it, a car that opts in (giveWayToLearner) is
- * held by the loaded learner too (learnerInWay). With learnerOnly nothing but the learner holds it.
+ * would wait for each other for good. Nor does one that waits for the learner (waitsForLearner) count
+ * beyond its present box: it may stay there as long as the learner does. With currentOnly (see
+ * giveWayCurrentOnly), only another car's current box in the stretch holds it. Without it, a car that
+ * opts in (giveWayToLearner) is held by the loaded learner too (learnerInWay). With learnerOnly nothing
+ * but the learner holds it.
  */
 function giveWayHeld(
   state: ActorWorldState,
@@ -763,7 +769,7 @@ function giveWayHeld(
     const visible = isVisible(other);
     const otherPath = visible ? pathOf(state, j, other) : state.paths[j];
     const fromM = visible ? other.distanceM : 0;
-    const reachM = Math.min(otherPath.lengthM, fromM
+    const reachM = other.waitsForLearner ? fromM : Math.min(otherPath.lengthM, fromM
       + (visible ? Math.max(other.speedMps, cruiseOn(otherDefinition, otherPath)) * crossS
         : otherDefinition.cruiseMps * (crossS - startsInS)));
     for (let at = fromM; ; at += GIVE_WAY_SAMPLE_M) {
@@ -1754,6 +1760,8 @@ function advanceActor(
   //   stopped on it, nose to its tail, the two would wait for each other for good;
   // - two walkers face to face, each on the other's path ahead, both stop while there is room for both
   //   to: neither can clear, and each alone allows only for its own way to a stop;
+  // - a walker that turns round when held yields to a car's projection on its detours too, unless it
+  //   is already in the car's way: a car cannot stop for one that steps out right in front of it;
   // - where the ways of two walkers on a detour cross, the later entry yields to the earlier one's
   //   projection too: each looking out for the other's box alone, both would step into the crossing.
   // A mutual hold (both boxes in each other's corridors) ends via the Rule 5 detour timer, which
@@ -1771,7 +1779,9 @@ function advanceActor(
     const walkers = own.definition.kind === 'pedestrian' && other.definition.kind === 'pedestrian';
     if (walkers && isClearing(own, other) && isClearing(other, own) && corridorsMeet(own, other)) return true;
     const laterAcross = walkers && other.onDetour && other.index < index && !goSameWay(own, other);
-    if (own.onDetour && !laterAcross && (!passing || !isClearing(other, own))) return false;
+    // It stays here to turn round and walk back over a road, so it looks for cars coming, as on its way out.
+    const crossesCar = turnsRound(own.definition) && other.definition.kind === 'car';
+    if (own.onDetour && !laterAcross && !crossesCar && (!passing || !isClearing(other, own))) return false;
     if (!own.onDetour && !(other.index < index || other.committed)) return false;
     // A yield-or-go walker also yields to the other's path just ahead of its projection: an
     // actor pulling away from a stop projects almost nothing at first, and a walker brakes late.
@@ -1786,12 +1796,15 @@ function advanceActor(
   };
   // A yield-or-go walker still yields to other actors while it waits for the learner.
   const actorAhead = (decision !== null || !learnerAhead) && frames.some(yieldsTo);
-  const giveWay = !learnerAhead && !actorAhead
+  const wayOpen = !learnerAhead && !actorAhead;
+  const givesWayAt = (forLearner: boolean): boolean =>
+    definition.furtherGiveWays?.some(({ stretchM, currentOnly, learnerOnly }) =>
+      (learnerOnly === true) === forLearner
+      && giveWayHeld(state, index, cursor, definition, path, stretchM, currentOnly, forLearner, learner)) === true;
+  const givesWayToLearner = wayOpen && givesWayAt(true);
+  const giveWay = givesWayToLearner || (wayOpen
     && (giveWayHeld(state, index, cursor, definition, path, definition.giveWayM,
-      definition.giveWayCurrentOnly === true, false, learner)
-      || definition.furtherGiveWays?.some(({ stretchM, currentOnly, learnerOnly }) =>
-        giveWayHeld(state, index, cursor, definition, path, stretchM, currentOnly,
-          learnerOnly === true, learner)) === true);
+      definition.giveWayCurrentOnly === true, false, learner) || givesWayAt(false)));
   const braking = learnerAhead;
   const slowing = (learnerAhead && !approachingEdge && !walkingOn) || actorAhead || giveWay;
   // Rule 3: near miss on entering the corridor while the learner is moving.
@@ -1883,6 +1896,7 @@ function advanceActor(
     // guard's stop); reaching the path end zeroes the speed without braking.
     braking: slowing || (!finished && speedMps < cursor.speedMps),
     encounterLatched, clearS, blockedS, yieldS, giveWayS, passHeldS,
+    waitsForLearner: givesWayToLearner && stopped,
     headOnS,
     learnerHeld: learnerAhead,
   };

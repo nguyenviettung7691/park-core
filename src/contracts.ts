@@ -266,6 +266,7 @@ export interface ActorDefinition {
    * a junction more than once, letting others out on one lap and giving way there on the next.
    * With `learnerOnly` the stretch is kept clear for the learner alone, by the rule of
    * `giveWayToLearner` but whether or not the car carries it; other cars are ignored there.
+   * Cars that give way do not count one waiting there as on its way.
    */
   readonly furtherGiveWays?: readonly {
     readonly stretchM: readonly [fromM: number, toM: number]; readonly currentOnly: boolean;
