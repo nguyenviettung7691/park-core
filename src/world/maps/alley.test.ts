@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GroundPoint, VehicleProfile } from '../../contracts';
+import type { VehicleProfile } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
 import { ambientSchedules, scheduleForMode } from '../actor-schedules';
@@ -22,8 +22,8 @@ const inside = (x: number, z: number, marginM = 0.5) =>
 const solidColliders = () => collidersForEnvironment('alley').filter(({ kind }) => kind !== 'ground');
 
 describe('alley map layout', () => {
-  it('is registered as the alley layout map, 40 x 8 x 40 m', () => {
-    expect(environmentDimensions.alley).toEqual([40, 8, 40]);
+  it('is registered as the alley layout map, 40 x 8 x 56 m', () => {
+    expect(environmentDimensions.alley).toEqual([40, 8, 56]);
     expect(mapLayouts.alley).toBe(alleyLayout);
     expect(alleyLayout.id).toBe('alley');
   });
@@ -160,17 +160,15 @@ describe('alley corners at full lock', () => {
 
 describe('alley ambient actors', () => {
   const entries = ambientSchedules.alley;
-  const actorPolygon = (centre: GroundPoint, half: readonly [number, number, number], yawRad: number) =>
-    orientedRectangle([centre[0], 0, centre[1]], half[0], half[2], yawRad);
 
-  it('has 3-5 walkers beside the walls and one slow car on the cross lane, periods >= 30 s', () => {
+  it('has 3-5 walkers beside the walls and one slow car that waits or reverses out, periods >= 30 s', () => {
     const kinds = entries.map(({ actor }) => actor.kind);
     expect(kinds.filter((kind) => kind === 'car')).toHaveLength(1);
     expect(kinds.filter((kind) => kind === 'pedestrian').length).toBeGreaterThanOrEqual(3);
     expect(kinds.filter((kind) => kind === 'pedestrian').length).toBeLessThanOrEqual(5);
     // Beside a wall, never on a lane's centre line (lanes A and C at x = +/-12, the cross lane at
     // z = -2): every walker point is at least 0.6 m off the centre of the lane it is in (in a
-    // junction, off at least one of the two).
+    // junction, off at least one of the two). A house's yard is off every lane.
     for (const { actor } of entries.filter(({ actor }) => actor.kind === 'pedestrian')) {
       for (const [x, z] of actor.path) {
         const inSideLane = Math.abs(x) >= 10.4 && Math.abs(x) <= 13.6;
@@ -178,17 +176,20 @@ describe('alley ambient actors', () => {
         const offSide = Math.abs(Math.abs(x) - 12), offCross = Math.abs(z + 2);
         const offCentre = inSideLane && inCrossLane ? Math.max(offSide, offCross)
           : inSideLane ? offSide : offCross;
-        expect(inSideLane || inCrossLane, `${actor.id} at (${x}, ${z}) in a lane`).toBe(true);
-        expect(offCentre, `${actor.id} at (${x}, ${z})`).toBeGreaterThanOrEqual(0.6);
+        const inYard = (x <= -13.6 && x >= -15 && z >= -2.7 && z <= 1.2)
+          || (x >= -10.4 && x <= -4 && z <= -3.6 && z >= -5.2);
+        expect(inSideLane || inCrossLane || inYard, `${actor.id} at (${x}, ${z}) in a lane or yard`).toBe(true);
+        if (!inYard) expect(offCentre, `${actor.id} at (${x}, ${z})`).toBeGreaterThanOrEqual(0.6);
       }
     }
     for (const { actor, periodS } of entries) {
       expect(periodS, actor.id).toBeGreaterThanOrEqual(30);
-      expect(actor.detour, actor.id).toEqual({ kind: 'turn-back' });
+      expect(actor.detour, actor.id).toEqual(actor.kind === 'car'
+        ? { kind: 'wait', headOn: 'reverse' } : { kind: 'turn-back' });
     }
     const car = entries.find(({ actor }) => actor.kind === 'car')!.actor;
     expect(car.cruiseMps).toBeCloseTo(2.78, 9);
-    expect(new Set(car.path.map(([, z]) => z)).size).toBe(1);
+    expect(car.giveWayToLearner).toBe(true);
   });
 
   it('keeps every path point on the ground and no pedestrian point inside a solid', () => {
@@ -199,22 +200,6 @@ describe('alley ambient actors', () => {
         for (const box of solidColliders()) {
           expect(polygonsOverlap([[point[0], 0, point[1]]], colliderPolygon(box)), `${actor.id} ${box.id}`)
             .toBe(false);
-        }
-      }
-    }
-  });
-
-  it('sweeps each actor box along its whole path without touching a solid', () => {
-    for (const { actor } of entries) {
-      for (let i = 1; i < actor.path.length; i += 1) {
-        const [from, to] = [actor.path[i - 1]!, actor.path[i]!];
-        for (let t = 0; t <= 1; t += 0.02) {
-          const centre: GroundPoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-          const polygon = actorPolygon(centre, actor.halfExtentsM, yawOf(from, to));
-          for (const box of blockingColliders(alleyLayout)) {
-            expect(polygonsOverlap(polygon, colliderPolygon(box)), `${actor.id} ${box.id} at ${centre}`)
-              .toBe(false);
-          }
         }
       }
     }

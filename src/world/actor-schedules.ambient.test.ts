@@ -7,7 +7,7 @@ import {
 } from './actors';
 import { polygonsOverlap } from './footprint';
 import {
-  DT, vehicles, parked, boxPolygon, sandboxWorld, spawnLearner, poseLearner,
+  DT, vehicles, parked, boxPolygon, sandboxWorld, spawnLearner, poseLearner, turnBackLane, turnBackWorld,
 } from './actor-schedules-test-utils';
 
 describe('actor schedules', () => {
@@ -94,10 +94,10 @@ describe('actor schedules', () => {
       }
     }, 60_000);
 
-    /** The alley's car, which turns back from whoever holds it too long. */
+    /** A car that turns back from whoever holds it too long. */
     const holdRun = (seconds: number, learnerAt: (timeS: number) => LearnerState) => {
-      const index = ambientSchedules.alley.findIndex(({ actor }) => actor.id === 'car-alley-ambient');
-      let state = sandboxWorld('alley');
+      const index = turnBackLane.findIndex(({ actor }) => actor.kind === 'car');
+      let state = turnBackWorld();
       let heldAtS: number | null = null;
       let detourAtS: number | null = null;
       let contacts = 0;
@@ -136,7 +136,7 @@ describe('actor schedules', () => {
     it('a learner rocking in front of a car holds it at most HELD_BY_LEARNER_MAX_S', () => {
       for (const [amplitudeM, speed] of [[0.4, 0.5], [0.4, 1.0], [1.2, 1.0], [1.2, 1.5], [3, 1.5]] as const) {
         const label = `+-${amplitudeM} m at ${speed} m/s`;
-        // Alley: the car drives +x along z = -2.53; the learner straddles its lane at x = 0 and rocks
+        // The car drives +x along z = -2.53; the learner straddles its lane at x = 0 and rocks
         // back and forth across it (z centre -2.53 - a .. -2.53 + a), so the corridor never clears.
         const { heldAtS, detourAtS, contacts } = holdRun(60,
           (timeS) => moving(poseLearner(profiles.sedan, 0,
@@ -148,7 +148,7 @@ describe('actor schedules', () => {
       }
     });
 
-    it('a learner slowly crossing the alley is waited for (no early detour)', () => {
+    it('a learner slowly crossing the lane is waited for (no early detour)', () => {
       for (const speed of [0.3, 0.5]) { // above the 0.2 m/s "stopped" threshold
         // Rear already in the lane at z = -5 (x = 0), reversing +z from 18 s (heading 0 faces -z);
         // clears the lane (z centre beyond about 0.5 m) long after the car arrives at about 22 s.
@@ -167,7 +167,8 @@ describe('actor schedules', () => {
 
     it('an ambient actor does not start into a learner parked on its first stretch', () => {
       const cases = [
-        { environmentId: 'alley', x: -6, z: -2.53, actorId: 'car-alley-ambient', leaveS: 30 },
+        // Outside the door it comes out of (the car starts out of the learner's reach).
+        { environmentId: 'alley', x: -2, z: -1.45, actorId: 'ped-alley-ambient', leaveS: 30 },
         // Outside the lobby door (basement-traffic.test.ts has the cars, which start upstairs).
         { environmentId: 'garage', x: 9.8, z: 17.2, actorId: 'ped-garage-north', leaveS: 40 },
         { environmentId: 'roadside', x: -2.6, z: 55, actorId: 'car-roadside-left', leaveS: 15 },

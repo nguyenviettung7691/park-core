@@ -15,7 +15,7 @@ import { windshields } from '../vehicle/asset-contract.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
-import { alleyLayout } from './maps/alley.ts';
+import { alleyDoors, alleyLayout } from './maps/alley.ts';
 import { ambientSchedules } from './actor-schedules.ts';
 import { floorHeightAt } from './floor-profile.ts';
 import { polygonsOverlap } from './footprint.ts';
@@ -1269,6 +1269,23 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     };
     for (const [id, sha256] of Object.entries(approved)) {
       expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);
+    }
+  });
+
+  it('draws a door at every alley door, with nothing in front of it', () => {
+    const bytes = buildGlb('alley');
+    const json = readGlbBytes(bytes);
+    const points = json.nodes.filter(({ mesh }) => mesh !== undefined)
+      .flatMap(({ name }) => meshPositions(json, bytes, name));
+    for (const [id, { at, facing: [dx, dz] }] of Object.entries(alleyDoors)) {
+      const near = points.map(([x, y, z]) => ({ y, outM: (x - at[0]) * dx + (z - at[1]) * dz,
+        aside: (x - at[0]) * dz - (z - at[1]) * dx }));
+      for (const side of [-1, 1]) {
+        expect(near.some(({ y, outM, aside }) => Math.abs(y - 2.2) < 1e-3 && Math.abs(outM - 0.03) < 1e-3
+          && Math.abs(aside - side * 0.475) < 1e-3), `${id}, corner ${side}`).toBe(true);
+      }
+      expect(near.filter(({ y, outM, aside }) => y > 0.2 && y < 2.1 && outM > 0.04 && outM < 0.8
+        && Math.abs(aside) < 0.4), `in front of ${id}`).toEqual([]);
     }
   });
 

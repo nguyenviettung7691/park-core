@@ -5,15 +5,18 @@ import type { LayoutSolid, MapLayout } from './layout';
 // Type-only imports: the asset generator imports this module by explicit `.ts` path.
 
 /**
- * `alley` (40 x 8 x 40 m): a Vietnamese residential lane (ngõ) shaped like a Z. Lane A runs south
+ * `alley` (40 x 8 x 56 m): a Vietnamese residential lane (ngõ) shaped like a Z. Lane A runs south
  * along x = -12 from the spawn, a cross lane runs east along z = -2, and lane C runs south along
  * x = 12. Every lane is 3.2 m between two-to-three-storey tube houses, and the inside corners are
  * square. A sedan's front corner sweeps a 6.1 m radius at full lock, so on the outside of each
  * corner the houses stand back 1.2-1.4 m (a small yard), without which no car could turn in one go.
- * Lane A and the cross lane run on past their corner into short dead ends (the two nose-in
- * parking spots), and the cross lane has a 13.6 m parallel bay on its north side with one parked
- * car. Rows of parked motorbikes against the inside walls of lane A and lane C, clear of the
- * corners, narrow the clear width to 2.47 m.
+ * The cross lane runs on past its corner into a short dead end (a nose-in parking spot) and has a
+ * 13.6 m parallel bay on its north side with one parked car. Rows of parked motorbikes against the
+ * inside walls of lane A and lane C, clear of the corners, narrow the clear width to 2.47 m.
+ *
+ * Traffic goes the learner's way. It comes out of a side lane behind lane A's end, by a gateway at
+ * z = -9, and leaves by the far end of lane C, at z = -19. An unseen boundary in each gateway ends
+ * the learner's drive; beyond it the lane bends out of sight, and there cars start and end.
  */
 
 /** An axis-aligned box from x0..x1, z0..z1 standing on the ground, heightM tall. */
@@ -51,10 +54,11 @@ const solids: readonly LayoutSolid[] = [
   house('n5', 4.6, 9.2, 2.2, 8.2, 7.4),
   house('n6', 9.2, 13.6, 2.2, 8.2, 5.3),
   house('n7', 13.6, 19.5, -0.4, 5.6, 6.5),
-  // South of the cross lane: fronts at z = -3.6, standing back to -4.8 beside corner 1 (s1, s2);
+  // South of the cross lane: fronts at z = -3.6, standing back to -5.2 beside corner 1 (s1, s2),
+  // which a car coming out of the gateway turns round at full lock with 0.12 m to spare;
   // s6 makes the square inside corner 2 at (10.4, -3.6).
-  house('s1', -10.4, -7.2, -9.6, -4.8, 5.9),
-  house('s2', -7.2, -4, -9.6, -4.8, 7.3),
+  house('s1', -10.4, -7.2, -9.6, -5.2, 5.9),
+  house('s2', -7.2, -4, -9.6, -5.2, 7.3),
   house('s3', -4, 0, -9.6, -3.6, 5.5),
   house('s4', 0, 3.6, -9.6, -3.6, 6.7),
   house('s5', 3.6, 7, -9.6, -3.6, 5),
@@ -71,11 +75,25 @@ const solids: readonly LayoutSolid[] = [
   box('alley-block-n1', 'building', [-6, 0], [4, 19.5], 5.6),
   box('alley-block-n2', 'building', [0, 13.6], [8.2, 19.5], 6.2),
   box('alley-block-n3', 'building', [13.6, 19.5], [5.6, 19.5], 5.2),
-  box('alley-block-s', 'building', [-19.5, 4.4], [-19.5, -9.6], 5.4),
-  // Gates closing the lane ends at the map edge and the two dead ends.
+  // Round the side lane behind lane A, which turns east out of sight: x = -13.6..-10.4 down to
+  // z = -14, cutting the inside corner, then z = -18..-14 as far as x = 3.
+  box('alley-block-s-west', 'building', [-19.5, -13.6], [-27.5, -9.6], 6.8),
+  box('alley-block-s-corner', 'building', [-10.4, -9.4], [-12, -9.6], 7.2),
+  box('alley-block-s-inner', 'building', [-9.4, 4.4], [-14, -9.6], 7.2),
+  box('alley-block-s-end', 'building', [3, 4.4], [-18, -14], 7.2),
+  box('alley-block-s-south', 'building', [-13.6, 4.4], [-23, -18], 6.6),
+  // Round the far end of lane C, which turns west out of sight: down to z = -27, then
+  // z = -27..-23 as far as x = -4.
+  box('alley-block-c-east', 'building', [14.2, 19.5], [-27.5, -19.5], 7.3),
+  box('alley-block-c-inner', 'building', [4.4, 10.4], [-23, -19.5], 6.9),
+  box('alley-block-c-end', 'building', [-13.6, -4], [-27.5, -23], 6.7),
+  box('alley-block-c-south', 'building', [-4, 14.2], [-27.5, -27], 6.5),
+  // Behind the shut gate at the head of lane A.
+  box('alley-block-n4', 'building', [-19.5, -6], [19.5, 27.5], 6.3),
+  box('alley-block-n5', 'building', [-6, 6.8], [19.5, 27.5], 5.9),
+  box('alley-block-n6', 'building', [6.8, 19.5], [19.5, 27.5], 6.7),
+  // The shut gate at the head of lane A and the cross lane's dead end.
   box('alley-gate-a', 'wall', [-13.6, -10.4], [19, 19.5], 2.6),
-  box('alley-gate-c', 'wall', [10.4, 13.6], [-19.5, -19], 2.6),
-  box('alley-end-a', 'wall', [-13.6, -10.4], [-9.6, -9.2], 2.6),
   box('alley-end-x', 'wall', [19.2, 19.5], [-3.6, -0.4], 2.6),
 ];
 
@@ -118,8 +136,28 @@ const route: readonly GroundPoint[] = [
   [LANE_C_X, -16],
 ];
 
+/** An unseen wall across a lane, its near face at faceZ: only traffic goes on beyond it. */
+const end = (id: string, x: number, faceZ: number) => ({
+  id: `alley-end-${id}`,
+  centerM: [x, 1.5, faceZ - 0.25] as const,
+  halfExtentsM: [1.6, 1.5, 0.25] as const,
+});
+
 const spot = (x: number, z: number, headingRad: number): OrientedRegion =>
   ({ centerM: [x, 0, z], halfWidthM: 1.2, halfLengthM: 2.6, headingRad });
+
+/**
+ * House doors that walkers come out of and go in at: a point on the front, and the way it faces.
+ * The generator draws a door at each.
+ */
+export const alleyDoors = {
+  n3: { at: [-1.5, -0.4], facing: [0, -1] },
+  w4: { at: [-13.6, 4.7], facing: [1, 0] },
+  w2: { at: [-15, -2.7], facing: [1, 0] },
+  w6: { at: [-13.6, 13.4], facing: [1, 0] },
+  e1: { at: [-10.4, 4.7], facing: [-1, 0] },
+  s2: { at: [-4.8, -5.2], facing: [0, 1] },
+} as const satisfies Readonly<Record<string, { readonly at: GroundPoint; readonly facing: GroundPoint }>>;
 
 export const alleyLayout: MapLayout = {
   id: 'alley',
@@ -128,11 +166,10 @@ export const alleyLayout: MapLayout = {
   spawn: { x: LANE_A_X, z: 16, yawRad: 0 },
   route,
   parkingSpots: [
-    // Nose straight on into the lane A dead end past corner 1 (3.2 m wide, 5.6 m past the lane).
-    spot(-12, -6.5, 0),
     // Nose straight on into the cross lane dead end past corner 2 (3.2 m wide, 5.6 m long).
     spot(16.5, -2, -Math.PI / 2),
     // Parallel park in the bay ahead of the parked car (8.7 m of the bay free, 2.6 m deep).
     spot(8.6, 0.9, -Math.PI / 2),
   ],
+  boundaries: [end('south-a', -12, -9), end('south-c', 12, -18.8)],
 };

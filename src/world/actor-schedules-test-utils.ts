@@ -1,9 +1,11 @@
-import type { EnvironmentId, StageId, Vec3Data, VehicleProfile } from '../contracts';
+import type {
+  AmbientActorEntry, EnvironmentId, GroundPoint, PedestrianYield, StageId, Vec3Data, VehicleProfile,
+} from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { STAGE_IDS } from '../lessons/stage-ids';
 import { profiles } from '../vehicle/profiles';
 import { vehicleFootprint } from '../vehicle/geometry';
-import { car, scheduleForMode } from './actor-schedules';
+import { car, GARAGE_CAR_MPS, pedestrian, scheduleForMode, turnBackDetour } from './actor-schedules';
 import { createActorWorld, stepActors, type ActorWorldState, type LearnerState } from './actors';
 import { sandboxSpawn } from './colliders';
 import { orientedRectangle } from './footprint';
@@ -78,6 +80,34 @@ export const sandboxWorld = (environmentId: EnvironmentId) => {
   const { schedule, rules } = scheduleForMode({ kind: 'sandbox', environmentId });
   return createActorWorld(schedule, rules);
 };
+
+/**
+ * A lane of traffic with a car that turns back from whoever holds it too long, for the tests of that
+ * rule: a car going +X along z = -2.53 and three walkers beside the walls, two of them across its line.
+ */
+export const turnBackLane: readonly AmbientActorEntry[] = (() => {
+  const walker = (id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
+    startS: number, periodS: number): AmbientActorEntry =>
+    ({ actor: pedestrian(id, path, turnBackDetour, { yields }), startS, periodS });
+  const along = (side: 'left' | 'right', roomM: readonly [number, number]): PedestrianYield =>
+    ({ kind: 'along', side, lateralM: 0.41, roomM });
+  const crossing = (roomM: readonly [number, number]): PedestrianYield => ({ kind: 'crossing', roomM });
+  return [
+    walker('ped-round', [[12.83, -18.4], [12.83, -9.7], [12.83, -3.7], [10.7, -1.17], [-10.7, -1.17],
+      [-12.83, -0.7], [-12.83, 5.2], [-12.83, 11.5]],
+    [along('left', [0.44, 1.38]), along('left', [0.44, 2.1]), crossing([2.4, 1.48]),
+      along('left', [0.44, 2.1]), crossing([0.5, 3.84]), along('right', [2.1, 0.44]),
+      along('right', [1.38, 0.44])], 5, 60),
+    { actor: car('car-turning-back', [[-8.1, -2.53], [10.2, -2.53]], GARAGE_CAR_MPS, turnBackDetour),
+      startS: 20, periodS: 40 },
+    walker('ped-north', [[-12.83, -8.4], [-12.83, -3.7], [-12.83, -0.7], [-12.83, 5.2], [-12.83, 11.5]],
+      [along('right', [2.1, 0.44]), crossing([2.1, 1.84]), along('right', [2.1, 0.44]),
+        along('right', [1.38, 0.44])], 30, 40),
+    walker('ped-south', [[-11.17, 5], [-11.17, -0.7], [-11.17, -5.1], [-11.17, -8.4]],
+      [along('right', [2.1, 0.44]), crossing([2.1, 0.44]), along('right', [2.1, 0.44])], 50, 60),
+  ];
+})();
+export const turnBackWorld = () => createActorWorld({ kind: 'ambient', entries: turnBackLane }, 'realistic');
 
 /** A learner who has not set off yet in free drive. */
 export function spawnLearner(environmentId: EnvironmentId, profile: VehicleProfile = profiles.sedan): LearnerState {

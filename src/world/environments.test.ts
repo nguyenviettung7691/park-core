@@ -18,7 +18,7 @@ describe('environment catalogue', () => {
   it('keeps the shipped environment dimensions', () => {
     expect(environmentDimensions.garage).toEqual([52, 7, 84]);
     expect(environmentDimensions.roadside).toEqual([76, 8, 120]);
-    expect(environmentDimensions.alley).toEqual([40, 8, 40]);
+    expect(environmentDimensions.alley).toEqual([40, 8, 56]);
     expect(environmentDimensions['two-way']).toEqual([60, 6, 30]);
     expect(environmentDimensions.park).toEqual([60, 8, 40]);
   });

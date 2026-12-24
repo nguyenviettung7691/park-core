@@ -283,6 +283,7 @@ export const vi = {
   obstacleMotorbike: 'Xe máy đang đỗ',
   obstacleBuilding: 'Tường nhà',
   obstacleWall: 'Tường chắn cuối ngõ',
+  obstacleMapEnd: 'Hết khu vực lái',
   obstacleTree: 'Thân cây',
   obstacleRock: 'Tảng đá',
   obstacleHedge: 'Hàng rào cây',

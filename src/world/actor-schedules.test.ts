@@ -529,7 +529,6 @@ describe('ambient walker routes', () => {
   it('a stopped learner on a wall-side walker\'s line is walked round on the lane side', () => {
     const cases = [
       { environmentId: 'roadside', walkerId: 'ped-roadside-block', x: 23.5, z: 20, yawRad: 0 },
-      { environmentId: 'alley', walkerId: 'ped-alley-ambient', x: -2, z: -1.45, yawRad: Math.PI / 2 },
       { environmentId: 'two-way', walkerId: 'ped-two-way-walk-north', x: 10, z: 5.4,
         yawRad: Math.PI / 2 },
       { environmentId: 'carpark', walkerId: 'ped-carpark-l1', x: 11.6, z: 0, yawRad: 0, y: 2.8 },
@@ -545,14 +544,15 @@ describe('ambient walker routes', () => {
     }
   }, 60_000);
 
-  it('a learner stopped across an alley lane beside the bike rows is turned back from', () => {
-    // A car centred between the house wall and the parked bikes leaves no room either side: the
+  it('a learner stopped in an alley lane, beside the bike rows or not, is turned back from', () => {
+    // A car in the lane leaves no room between the house wall and the parked bikes or houses: the
     // walker waits HELD_BY_LEARNER_MAX_S, then turns back the way it came (no walk-round into the
-    // bikes or the wall) and leaves the map where it entered.
+    // bikes or the wall) and goes in at the door it came out of.
     const cases = [
-      { walkerId: 'ped-alley-deadend', x: -12.3, z: 9, yawRad: 0 },
-      { walkerId: 'ped-alley-ambient', x: -12.3, z: 9, yawRad: Math.PI },
-      { walkerId: 'ped-alley-ambient', x: 12.3, z: -14, yawRad: 0 },
+      { walkerId: 'ped-alley-yard', x: -12.3, z: 9, yawRad: 0 },
+      { walkerId: 'ped-alley-yard', x: -12.3, z: 9, yawRad: Math.PI },
+      { walkerId: 'ped-alley-ambient', x: -12.3, z: 3, yawRad: 0 },
+      { walkerId: 'ped-alley-ambient', x: -7, z: -1.45, yawRad: Math.PI / 2 },
     ] as const;
     for (const { walkerId, x, z, yawRad } of cases) {
       const { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last } =
@@ -590,18 +590,18 @@ describe('ambient walker routes', () => {
   }, 60_000);
 
   it('a walker back from a step-aside turns back all the way to its route start', () => {
-    // The learner first drives fast down lane A past the northbound walker (which steps to the
-    // wall and back onto its line, keeping the step-aside as its path), then stands across the
-    // lane beside the bike rows. The walker's turn-back follows its route, not just the
-    // step-aside: it leaves where it entered (the lane's dead end), not mid-map.
-    // 6 m/s south along lane A's east half from z = 20 to z = -14 (meeting the walker near
-    // z = -6.5), then the learner stands across the lane at z = 9.
+    // The learner first drives down lane A past the walker coming the other way (which steps
+    // to the wall and back onto its line, keeping the step-aside as its path), then stands in
+    // the lane by the gate. The walker's turn-back follows its route, not just the step-aside: it
+    // goes in at the door it came out of, not mid-map.
+    // 3 m/s south along lane A's east half from z = 30 to z = -14 (meeting the walker at
+    // z = 7), then the learner stands at z = 15.3.
     const passBy: PassBy = {
-      untilS: (20 + 14) / 6,
-      at: (atS) => learnerAt(-11.7, 0, 20 - 6 * atS, 0, 6),
+      untilS: (30 + 14) / 3,
+      at: (atS) => learnerAt(-11.7, 0, 30 - 3 * atS, 0, 3),
     };
     const { walker, label, state, walkedRound, backFromStepAside, heldAtS, turnedBackAtS, last } =
-      holdWalker('alley', 'ped-alley-deadend', -12.3, 9, 0, 0, passBy);
+      holdWalker('alley', 'ped-alley-yard', -12.3, 15.3, 0, 0, passBy);
     expect(backFromStepAside, `${label} stepped aside and got back on its line`).toBe(true);
     expect(walkedRound, label).toBe(false);
     expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);

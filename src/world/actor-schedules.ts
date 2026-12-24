@@ -15,6 +15,7 @@ import type {
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { rulesForScenario } from './actors';
+import { alleyDoors } from './maps/alley';
 import { basement, basementCrossings, basementDoors, basementFloor } from './maps/basement';
 import { oneWayStreet } from './maps/oneWay';
 import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './world-elements';
@@ -151,6 +152,14 @@ function rightTurn(cx: number, cz: number, fromYawRad: number, radiusM = LOOP_CO
     const yawRad = fromYawRad - i * Math.PI / 12;
     // The car is to the left of the centre it turns about.
     return [cx - radiusM * Math.cos(yawRad), cz + radiusM * Math.sin(yawRad)];
+  });
+}
+
+/** A quarter turn to the left, about a centre to the left of the car, in 2.5 degree steps. */
+function leftTurn(cx: number, cz: number, fromYawRad: number, radiusM: number): readonly GroundPoint[] {
+  return Array.from({ length: 37 }, (_, i): GroundPoint => {
+    const yawRad = fromYawRad + i * Math.PI / 72;
+    return [cx + radiusM * Math.cos(yawRad), cz - radiusM * Math.sin(yawRad)];
   });
 }
 
@@ -304,6 +313,38 @@ const BAYS_LINE_X = 10.1;
 /** Beside the middle bays and the lesson pillars, with the east aisle's cars on the right. */
 const BESIDE_BAYS = along('left', 0.4, [0.44, 1.1]);
 
+/**
+ * The alley's car, the way the learner drives: out of the side lane, through the gateway into lane A's
+ * end, round corner 1 into the cross lane, down lane C and out by its far end. It turns into the cross
+ * lane close to the south side, so that its front stays clear of the walkers by the north wall, and
+ * drifts to the right along it (0.75 m over 17 m) to have room for corner 2, but not so far that it
+ * swings into a learner parked in the bay.
+ */
+const ALLEY_ROUTE = (() => {
+  const laneEndX = -11.93, crossLaneZ = -2.65, laneCX = 12.35;
+  const cornerM = 4, corner2M = 3.3, exitM = 3.6;
+  const fromStart: readonly GroundPoint[] = [[0, -16], ...leftTurn(laneEndX + cornerM, -16 + cornerM, Math.PI / 2, cornerM)];
+  /** Held here the car's nose is 2 m out of the gateway, short of a learner's way round the corner. */
+  const line: GroundPoint = [laneEndX, -9.5];
+  const toCrossLane = [...fromStart, line,
+    ...leftTurn(laneEndX + cornerM, crossLaneZ - cornerM, Math.PI, cornerM)];
+  return {
+    path: [...toCrossLane,
+      ...leftTurn(laneCX - corner2M, -1.9 - corner2M, -Math.PI / 2, corner2M),
+      ...leftTurn(laneCX - exitM, -21.5, 0, exitM), [-1, -21.5 - exitM] as const],
+    giveWayM: [pathLengthM([...fromStart, line]), pathLengthM(toCrossLane)] as const,
+  };
+})();
+
+/** Just outside one of the alley's doors. */
+const alleyDoorStep = (id: keyof typeof alleyDoors): GroundPoint => {
+  const { at: [x, z], facing: [dx, dz] } = alleyDoors[id];
+  return [x + dx * 0.4, z + dz * 0.4];
+};
+
+/** The walkers' line close by the houses north of the cross lane. */
+const NORTH_WALL_Z = -0.75;
+
 /** An ambient walker: the yield rule for each path segment, its first start and its period. */
 function walker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
   startS: number, periodS: number, floorY?: number): AmbientActorEntry {
@@ -377,28 +418,25 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
         along('right', 0.4, [OPEN_M, 0.53]), along('right', 0.4, [OPEN_M, 0.53]),
         along('right', 0.4, [OPEN_M, OPEN_M])], 58, 180),
     ]),
-    // Residents beside the house fronts: northbound up lane C's east side, westbound along the
-    // cross lane's north side and northbound up lane A's west side; southbound on lane A's east
-    // side. Each steps to the wall (the lanes are too narrow to clear a car otherwise: a car
-    // centred in a 3.2 m lane leaves 0.58 m) and crosses the lane junctions. The car crawls along
-    // the cross lane's south half between the junctions (its boxes clear of lanes A and C, so it
-    // never appears in front of a walker crossing there), 0.3 m clear of the walkers' line on the
-    // north side: room for a walker's box turning as it steps aside.
+    // One car, the learner's way (`ALLEY_ROUTE`): it starts and ends out of sight past the gateways. It
+    // waits in the first one while the learner is at corner 1 or about to be, and behind a learner
+    // in its way; nose to nose with one it backs out the way it came. Residents walk from door to
+    // door. Along the cross lane they keep right by the north wall, 5 cm clear of where the car's
+    // front swings out as it turns in, and walkers there all go west; the one from the south side
+    // crosses where the car already drives straight. In lane A they step to the wall for a
+    // learner. None goes into lane C or the gateway.
     alley: Object.freeze([
-      walker('ped-alley-ambient', [[12.83, -18.4], [12.83, -9.7], [12.83, -3.7], [10.7, -1.17],
-        [-10.7, -1.17], [-12.83, -0.7], [-12.83, 5.2], [-12.83, 11.5]],
-      [along('left', 0.41, [0.44, 1.38]), along('left', 0.41, [0.44, 2.1]),
-        crossing([2.4, 1.48]), along('left', 0.41, [0.44, 2.1]), crossing([0.5, 3.84]),
-        along('right', 0.41, [2.1, 0.44]), along('right', 0.41, [1.38, 0.44])], 5, 60),
-      ambient(car('car-alley-ambient', [[-8.1, -2.53], [10.2, -2.53]], GARAGE_CAR_MPS, turnBack),
-        20, 40),
-      walker('ped-alley-deadend', [[-12.83, -8.4], [-12.83, -3.7], [-12.83, -0.7], [-12.83, 5.2],
-        [-12.83, 11.5]],
-      [along('right', 0.41, [2.1, 0.44]), crossing([2.1, 1.84]),
-        along('right', 0.41, [2.1, 0.44]), along('right', 0.41, [1.38, 0.44])], 30, 40),
-      walker('ped-alley-east', [[-11.17, 5], [-11.17, -0.7], [-11.17, -5.1], [-11.17, -8.4]],
-        [along('right', 0.41, [2.1, 0.44]), crossing([2.1, 0.44]),
-          along('right', 0.41, [2.1, 0.44])], 50, 60),
+      ambient(car('car-alley-ambient', ALLEY_ROUTE.path, GARAGE_CAR_MPS, waitOrReverseDetour,
+        { giveWayM: ALLEY_ROUTE.giveWayM, giveWayToLearner: true }), 6, 60),
+      walker('ped-alley-ambient', [alleyDoorStep('n3'), [-3.5, NORTH_WALL_Z], [-10.8, NORTH_WALL_Z],
+        [-12.83, -0.2], [-12.83, 4.7], alleyDoorStep('w4')],
+      [IN_LANE, crossing([0, 2.5]), crossing([0, 2]), along('right', 0.41, [2.1, 0.44]), IN_LANE], 20, 90),
+      walker('ped-alley-yard', [alleyDoorStep('w2'), [-14.5, 1], [-12.83, 3.4], [-12.83, 13.4],
+        alleyDoorStep('w6')],
+      [crossing([1.5, 0.05]), crossing([0.4, 0.05]), along('right', 0.41, [1.38, 0.44]), IN_LANE], 3, 60),
+      walker('ped-alley-east', [alleyDoorStep('s2'), [-4.8, NORTH_WALL_Z], [-11, NORTH_WALL_Z],
+        [-11.17, -0.3], [-11.17, 4.7], alleyDoorStep('e1')],
+      [crossing([0.45, 2]), crossing([0, 2.5]), IN_LANE, along('left', 0.41, [0.44, 2.1]), IN_LANE], 65, 90),
     ]),
     // Traffic on the right, both cars entering at the map edge. The +X car edges out to z = 0.08
     // past the parked row (x = -11.5..16.3), its mirror housings 4 cm off the parked cars, and the

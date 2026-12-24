@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
 import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { environmentDimensions } from '../../src/world/environments.ts';
+import { alleyDoors } from '../../src/world/maps/alley.ts';
 import { templatesFor } from '../../src/world/props.ts';
 import {
   DECOR_MAX_M, faceBox, hashOf, massParts, mergeChecked, openStretches, regionOutline, sideFaces,
@@ -50,8 +51,7 @@ function shopFront(solid, face, u, width, variant) {
 function houseFront(solid, face, u, width) {
   const door = u - width / 2 + 0.75, window = u + width / 2 - 0.85;
   const parts = [
-    faceBox(solid, face, [door, 1.15, 0.015], [0.95, 2.1, 0.03], palette.doorWood),
-    faceBox(solid, face, [door, 0.07, W / 2], [1.3, 0.14, W], palette.tile),
+    ...plainDoor(solid, face, door),
     faceBox(solid, face, [window, 1.6, 0.01], [1.1, 1.2, 0.02], palette.glass),
   ];
   for (let i = -1; i <= 1; i++) {
@@ -59,6 +59,23 @@ function houseFront(solid, face, u, width) {
   }
   return parts;
 }
+
+/** Where along a face the doors stand that walkers use. */
+function doorsOn(solid, face) {
+  const across = face.axis, along = 2 - across;
+  return Object.values(alleyDoors).map(({ at: [x, z], facing: [dx, dz] }) =>
+    ({ at: [x, 0, z], facing: [dx, 0, dz] }))
+    .filter(({ at, facing }) => facing[across] === face.sign
+      && Math.abs(at[across] - solid.centerM[across] - face.sign * face.depthHalf) < 1e-6
+      && Math.abs(at[along] - solid.centerM[along]) < face.halfU)
+    .map(({ at }) => at[along] - solid.centerM[along]);
+}
+
+/** A wooden door with its step. */
+const plainDoor = (solid, face, u) => [
+  faceBox(solid, face, [u, 1.15, 0.015], [0.95, 2.1, 0.03], palette.doorWood),
+  faceBox(solid, face, [u, 0.07, W / 2], [1.3, 0.14, W], palette.tile),
+];
 
 /** A framed window with a sill, centred at (u, y). */
 function window(solid, face, u, y) {
@@ -110,7 +127,9 @@ function house(solid, solids, dims) {
     parts.push(faceBox(solid, face, [mid, 0.2, 0.012], [width, 0.4, 0.024], palette.grime));
     parts.push(faceBox(solid, face, [mid, 3.3, 0.03], [width, 0.05, 0.03], palette.cable));
     parts.push(faceBox(solid, face, [mid, 3.42, 0.03], [width, 0.035, 0.03], palette.cable));
-    if (width >= 2.4) {
+    const doors = doorsOn(solid, face).filter((u) => u > u0 && u < u1);
+    if (doors.length > 0) parts.push(...doors.flatMap((u) => plainDoor(solid, face, u)));
+    else if (width >= 2.4) {
       parts.push(...(variant % 5 < 3
         ? shopFront(solid, face, mid, Math.min(width - 0.6, 3), variant)
         : houseFront(solid, face, mid, Math.min(width - 0.4, 3.4))));
