@@ -8,7 +8,6 @@ import type { QuickSetting } from './ui/quick-settings';
 import type { Conditions } from './world/weather/conditions';
 import type { WorldElements } from './world/world-elements';
 import type {
-  ActorKind,
   AppState,
   AttemptSummary,
   BodyPose,
@@ -26,6 +25,7 @@ import type {
   VehicleTelemetry,
   ProgressSave,
 } from './contracts';
+import type { ContactWith } from './contact-stop';
 
 export interface PhysicsSnapshot {
   readonly telemetry: VehicleTelemetry;
@@ -55,6 +55,8 @@ export interface ColliderBox {
   readonly yawRad: number;
   /** Tilt about the box's local X, applied before yaw; positive raises the local -Z end. */
   readonly pitchRad?: number;
+  /** An unseen map-end wall (kind 'obstacle'): the sensors ignore it. */
+  readonly boundary?: true;
 }
 
 export interface AssetLoadProgress {
@@ -247,8 +249,8 @@ export interface ShellView {
   readonly calibrating?: boolean;
   readonly calibrationProfileId?: ControllerProfileId | null;
   readonly pauseReason?: PreviewPauseReason | null;
-  /** What a 'contact' pause hit when it was NPC traffic; null for a wall, kerb or the ground. */
-  readonly contactWith?: ActorKind | null;
+  /** What a 'contact' pause hit: NPC traffic or the map end; null for a wall, kerb or the ground. */
+  readonly contactWith?: ContactWith | null;
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   readonly assetLoadProgress?: AssetLoadProgress | null;

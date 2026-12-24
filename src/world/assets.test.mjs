@@ -7,6 +7,7 @@ import { buildGlb } from '../../tools/generate-assets.mjs';
 import { AssetLoadError, loadSceneAssets } from './assets.ts';
 import { collidersForEnvironment, prototypeYard } from './colliders.ts';
 import { alleyLayout } from './maps/alley.ts';
+import { oneWayLayout } from './maps/oneWay.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { parkLayout } from './maps/park.ts';
 import { carparkLayout } from './maps/carpark.ts';
@@ -411,8 +412,8 @@ describe('phase 5 scene asset loading', () => {
           expect(node.layers.isEnabled(0)).toBe(false);
         });
       } else {
-        expect(assets.environment.getObjectByName('RoadSurfaceDetails')).toBeTruthy();
-        expect(assets.environment.getObjectByName('FenceDetails')).toBeTruthy();
+        expect(assets.environment.getObjectByName('StreetSurface')).toBeTruthy();
+        expect(assets.environment.getObjectByName('RoadMarkings')).toBeTruthy();
       }
       for (const name of ['Ground', 'WallsAndCurbs']) {
         assets.environment.getObjectByName(name).traverse((node) =>
@@ -594,7 +595,8 @@ describe('phase 5 scene asset loading', () => {
     garage.dispose();
   });
 
-  const candidateLayouts = { alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout, carpark: carparkLayout };
+  const candidateLayouts = { roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
+    carpark: carparkLayout };
 
   it.each(Object.keys(candidateLayouts))('loads the candidate %s with its prop templates hidden', async (id) => {
     testLayouts[id] = candidateLayouts[id];
@@ -803,6 +805,7 @@ describe('phase 5 scene asset loading', () => {
   });
 
   it('keeps physics colliders explicit and environment-specific', () => {
+    testLayouts.roadside = oneWayLayout;
     const garage = collidersForEnvironment('garage');
     const roadside = collidersForEnvironment('roadside');
     expect(garage.find((box) => box.id === 'garage-ground')).toMatchObject({

@@ -129,17 +129,20 @@ phase-8 fixture with sedan and CUV at 1280x720, with the map's props and its
 free-drive ambient actors, captures overview, environment, whole-map overhead,
 props, chase, driver, driver-left/right and rear-mirror shots, and fails on
 page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
-and chase). A map with `reviewPoses` in its layout (the multi-storey `carpark`)
-also gets per-floor captures: for each pose (each deck and mid-ramp) the
-fixture settles the car there in P with the parking brake (`pose=<id>`), and
+and chase). A map with `reviewPoses` in its layout (the multi-storey `carpark`,
+the one-way `roadside` street) also gets captures at each pose: the fixture settles the car there in P with the parking brake (`pose=<id>`), and
 the spec captures chase, driver and `overhead-inset` (the in-game overhead
 inset at full size, whose near plane stops under the deck above) and gates
-that pose's main pass too. The spec is skipped without the review environment
-variables.
+that pose's main pass too. `busiestAtS` in the spec lists a map's busiest moments
+per pose, which are gated in a storm at night: find them by stepping the actors
+through at least one full traffic cycle in one page (`stepActors`), and again
+after changing the map's art, props or traffic. The spec is skipped without the
+review environment variables.
 
 > [!NOTE]
-> Known problem: outside its rain mode, the review page adds no lights, so lit materials
-> render black. Fix or work around that before judging appearance from its captures.
+> A fixture page opened without `time` or `rain` has no lights and renders lit materials black.
+> The map review passes `time=daytime`. The car review does not yet, so add it before judging a
+> car's appearance from those captures.
 
 The developer approves each map by hash and captures; only then is the GLB
 promoted into `public\assets\environments` and the default asset set.
@@ -289,9 +292,9 @@ The garage GLB carries a hidden `WallsAndCurbs/WheelStopTemplate` (one mesh,
 1.8 x 0.11 x 0.15 m, centred on its origin). The loader requires it, and
 `createLessonScene` clones it for every `wheel-stop` collider in the scenario,
 taking the collider's id, position and yaw; it throws if a stage has stops but no
-template, and never builds a parked car for a stop. Roadside curbs are 0.11 m tall
-(`CurbLeft`/`CurbRight` 0.3 x 0.11 x 32 m at x = +/-4.2); art and colliders must
-move together.
+template, and never builds a parked car for a stop. Roadside curbs are 0.3 m wide and
+0.11 m tall (`CurbSolids`, main-street faces at x = +/-4.05 m); art and colliders both come
+from `src\world\maps\oneWay.ts` and must move together.
 
 `src\world\colliders.ts` and `src\lessons\scenarios.ts` remain authoritative.
 Parked lesson cars clone exterior/wheel resources, fit their visible bounds

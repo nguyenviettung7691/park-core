@@ -19,6 +19,7 @@ import {
   offsetDetour,
   pedestrian,
   turnBackDetour,
+  waitDetour,
 } from '../world/actor-schedules';
 import { carparkBay } from '../world/maps/carpark';
 
@@ -483,10 +484,11 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     stageId: 9,
     environmentId: 'roadside',
     titleKey: 'stage9',
-    spawnByVehicle: spawns(-1.5, -7.32, 0),
+    // In the right lane, its body 5 cm over the lane line (x = -1.15): the passing car has room.
+    spawnByVehicle: spawns(-0.3, -7.32, 0),
     drivingBounds: roadsideBounds,
     regions: {
-      setup: region(-1.5, -7.3, 2, 2),
+      setup: region(-0.3, -7.3, 2, 2),
       target: region(2.9, 1, 1.25, 3.25),
     },
     target: target(2.9, 1, 2.5, 6.5, 0, 'roadside-curb-right'),
@@ -507,8 +509,7 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
     conditions: { timeOfDay: 'sunset', weather: 'storm' },
     strictness: 'hard',
     actors: [{
-      actor: car('car-stage5-behind', [[-2.6, 18.5], [-2.6, -18.5]], ROADSIDE_CAR_MPS,
-        turnBackDetour),
+      actor: car('car-stage5-behind', [[-2.6, 18.5], [-2.6, -18.5]], ROADSIDE_CAR_MPS, waitDetour),
       trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'left',
     }, {
       actor: pedestrian('ped-stage5-sidewalk', [[6, 9], [6, -9]], turnBackDetour),

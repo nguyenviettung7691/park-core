@@ -8,6 +8,8 @@ export interface BeadMesh {
   readonly mesh: InstancedMesh;
   /** Places these beads (up to the capacity) and shows them all. */
   set(beads: readonly Bead[]): void;
+  /** Replaces the beads in the first `slots` places, uploading only those; places left over show nothing. */
+  setFirst(beads: readonly Bead[], slots: number): void;
   /** Shows only the first `count` of the placed beads. */
   setCount(count: number): void;
   dispose(): void;
@@ -17,6 +19,7 @@ const FLATTEN = 0.4;
 /** Keeps a bead's rim from fighting the surface for depth. */
 const LIFT_M = 0.0005;
 const UP = new Vector3(0, 1, 0);
+const EMPTY = new Matrix4().makeScale(0, 0, 0);
 
 /** A drop shows the scene upside down: dark where the ground would be at its top, sky at its bottom. */
 const SHADE_TOP = 0.25;
@@ -74,20 +77,31 @@ export function createBeadMesh(name: string, capacity: number): BeadMesh {
   const normal = new Vector3();
   const scale = new Vector3();
   let placed = 0;
+  function place(i: number, bead: Bead) {
+    normal.set(...bead.normal);
+    position.set(...bead.position).addScaledVector(normal, LIFT_M);
+    rotation.setFromUnitVectors(UP, normal);
+    mesh.setMatrixAt(i, matrix.compose(position, rotation, scale.setScalar(bead.radiusM)));
+  }
   return {
     mesh,
     set(beads) {
       placed = Math.min(beads.length, capacity);
-      for (let i = 0; i < placed; i++) {
-        const bead = beads[i]!;
-        normal.set(...bead.normal);
-        position.set(...bead.position).addScaledVector(normal, LIFT_M);
-        rotation.setFromUnitVectors(UP, normal);
-        mesh.setMatrixAt(i, matrix.compose(position, rotation, scale.setScalar(bead.radiusM)));
-      }
+      for (let i = 0; i < placed; i++) place(i, beads[i]!);
       mesh.count = placed;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
+    },
+    setFirst(beads, slots) {
+      for (let i = 0; i < slots; i++) {
+        const bead = beads[i];
+        if (bead) place(i, bead);
+        else mesh.setMatrixAt(i, EMPTY);
+      }
+      // Ranges pile up on a mesh that is not drawn. The first upload is always the whole buffer.
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, slots * 16);
+      mesh.instanceMatrix.needsUpdate = true;
     },
     setCount(count) { mesh.count = Math.max(0, Math.min(placed, Math.floor(count))); },
     dispose() {

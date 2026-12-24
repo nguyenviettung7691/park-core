@@ -12,12 +12,12 @@ Nine lessons are taken in order. Finishing one unlocks the next, with either car
 | 1 | Forward into a bay | Garage | morning, clear | easy |
 | 2 | Reverse into a bay | Garage | noon, clear | easy |
 | 3 | Forward into a lay-by | Park | daybreak, cloudy | easy |
-| 4 | Parallel park at the curb | Roadside | afternoon, light rain | easy |
+| 4 | Parallel park at the curb | One-way street | afternoon, light rain | easy |
 | 5 | Parallel park in a narrow alley | Alley | sunset, fog | medium |
 | 6 | Reverse into a narrow bay | Garage | night, clear | medium |
 | 7 | Forward into an angled bay | Car park | afternoon, cloudy | medium |
 | 8 | Parallel park at the curb of a two-way street | Two-way street | night, heavy rain | hard |
-| 9 | Parallel park with an adapted approach | Roadside | sunset, storm | hard |
+| 9 | Parallel park with an adapted approach | One-way street | sunset, storm | hard |
 
 Each lesson has at least one moving road user, a walker or a car.
 
@@ -53,9 +53,9 @@ this device.
 
 *Lái tự do* opens any map without a lesson. It does not unlock lessons.
 
-| Garage, *Hầm gửi xe B1* | Roadside, *Đỗ xe ven đường* |
+| Garage, *Hầm gửi xe B1* | One-way street, *Đường 1 chiều* |
 |---|---|
-| ![Underground garage with marked bays and numbered pillars](images/maps/garage.png) | ![Street with a parking space at the curb, a sidewalk and a fence](images/maps/roadside.png) |
+| ![Underground garage with marked bays and numbered pillars](images/maps/garage.png) | ![One-way shopping street seen from above, with the loop round its block](images/maps/roadside.png) |
 
 | Alley, *Ngõ hẹp* | Two-way street, *Đường hai chiều* |
 |---|---|
@@ -64,6 +64,11 @@ this device.
 | Park, *Công viên – đường quê* | Car park, *Bãi đỗ xe nhiều tầng* |
 |---|---|
 | ![Park road with gravel lay-bys and trees, seen from above](images/maps/park.png) | ![Multi-storey car park with angled bays, seen from above](images/maps/carpark.png) |
+
+The one-way street is about 100 m long, with two lanes and a loop round a block. Driving past
+either end stops the drive.
+
+![One-way street from the driver's seat: shop signs, parked cars and two lanes](images/maps/roadside-driver.png)
 
 The menu remembers the chosen map, conditions and world switches.
 
@@ -76,23 +81,27 @@ stay dry. The driving screen reminds the learner about headlights and wipers whe
 
 | Cloudy sunset | Night with headlights |
 |---|---|
-| ![Roadside at a cloudy sunset, from behind the car](images/weather/sunset-cloudy.png) | ![Roadside at night, the headlights lighting the road and a walker](images/weather/night.png) |
+| ![One-way street at a cloudy sunset, from behind the car](images/weather/sunset-cloudy.png) | ![One-way street at night, with lit shops and the headlights on the road](images/weather/night.png) |
 
 | Fog | Storm with wipers |
 |---|---|
-| ![Roadside in fog, the far end fading out](images/weather/fog.png) | ![Rain on the windscreen in a storm, the wipers in mid-sweep](images/weather/storm.png) |
+| ![One-way street in fog, the far end fading out](images/weather/fog.png) | ![Rain on the windscreen in a storm, the wipers in mid-sweep](images/weather/storm.png) |
 
 **World switches.** Under *Thế giới*, pedestrians, moving cars and obstacles can each be
-turned off. The garage and roadside have no obstacles, so that switch is disabled there.
+turned off. The garage has no obstacles, so that switch is disabled there.
 
 **Other road users.** Cars use their lights and indicators, slow for corners and bad weather,
 and brake for the learner. Walkers keep to sidewalks and walls, and cross the
 road at fixed places. For a fast or close car they
 step aside or wait; they walk on when it is slow or far away, and walk round a stopped car.
 
+On the one-way street, cars wait behind a stopped learner. On the middle of the main street, the
+first car overtakes when the other lane is clear. On the two-way street, one car gives way to the
+other beside the parked row.
+
 | Daytime | Night |
 |---|---|
-| ![Roadside at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night: an oncoming car with its headlights on](images/traffic/night-traffic.png) |
+| ![One-way street at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night: an oncoming car with its headlights on](images/traffic/night-traffic.png) |
 
 **Contact.** Touching an obstacle, car or person stops the drive until the learner chooses
 *Đặt lại xe* or returns to the menu.
@@ -214,7 +223,7 @@ paused drive.
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download is about 7 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download is about 9 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
 
 When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
 ngay*. It never interrupts a drive, and saved progress is kept.

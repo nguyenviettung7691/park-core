@@ -2062,6 +2062,9 @@ it('runs lessons in their own conditions and free drive in the saved conditions'
 
   const g = fixture();
   const second = g.app({ createPersistence: () => persistence.store });
+  const savedMap = g.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  expect(savedMap.value).toBe('roadside');
+  expect(savedMap.selectedOptions[0]?.textContent).toBe('Đường 1 chiều');
   g.click('Lái tự do');
   await g.flush();
   expect(g.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'night', weather: 'storm' } });

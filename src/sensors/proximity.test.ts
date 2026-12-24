@@ -109,3 +109,22 @@ describe('sensors on multi-floor ground', () => {
     expect(ignored.readings.map((r) => r.band)).toEqual(Array(10).fill('clear'));
   });
 });
+
+describe('sensors at a map-end boundary', () => {
+  it.each([[true, false], [undefined, true]] as const)(
+    'with boundary %s, reports a box 0.5 m ahead: %s', (boundary, reported) => {
+      const world = createWorld();
+      const colliders = addColliderBoxes(world, [{
+        id: 'ahead', kind: 'obstacle', centerM: [0, 1, -(frontOffsetM(profile) + 0.6)],
+        halfExtentsM: [5, 1, 0.1], yawRad: 0, boundary,
+      }]);
+      const car = new CANNON.Body({ mass: 1200 });
+      car.position.set(0, profile.centerOfMassHeightM, 0);
+      world.addBody(car);
+      const { readings } =
+        createSensors(world, car, profile, sensorIgnoredBodies(colliders)).sample(0);
+      const front = readings.filter(({ id }) => id.startsWith('front'));
+      expect(front).toHaveLength(5);
+      expect(front.some(({ band }) => band !== 'clear')).toBe(reported);
+    });
+});

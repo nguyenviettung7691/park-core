@@ -14,6 +14,8 @@ export interface PropPlacement {
   /** Floor height the prop stands on; absent = ground level (0). */
   readonly y?: number;
   readonly yawRad: number;
+  /** Lessons neither draw nor collide it. */
+  readonly freeDriveOnly?: true;
 }
 
 export interface PropSpec {

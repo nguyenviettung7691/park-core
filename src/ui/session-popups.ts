@@ -1,5 +1,5 @@
-import { contactStopKey } from '../contact-stop';
-import type { ActorKind, AppState, FailureReason, StageId, VehicleId } from '../contracts';
+import { contactStopKey, type ContactWith } from '../contact-stop';
+import type { AppState, FailureReason, StageId, VehicleId } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
@@ -25,8 +25,8 @@ export type PauseVariant =
   | { readonly kind: 'lesson'; readonly stageId: StageId }
   | {
     readonly kind: 'drive'; readonly vehicleId: VehicleId; readonly contact: boolean;
-    /** The NPC traffic a contact stop hit, if any. */
-    readonly contactWith?: ActorKind | null;
+    /** The NPC traffic or map end a contact stop hit, if any. */
+    readonly contactWith?: ContactWith | null;
   };
 
 /** The panel title; the pause screen is labelled by it. */

@@ -46,11 +46,15 @@ export function wheelStopBodies(edges: readonly ColliderEdge[]): ReadonlySet<CAN
   return new Set(edges.filter(({ box }) => box.kind === 'wheel-stop').map(({ body }) => body));
 }
 
-/** Bodies the parking sensors never report: wheel stops and every ground body (floors, ramps). */
+/**
+ * Bodies the parking sensors never report: wheel stops, every ground body (floors, ramps) and the
+ * map-end boundaries.
+ */
 export function sensorIgnoredBodies(
-  cleanup: Pick<ColliderCleanup, 'edges' | 'groundBodies'>,
+  cleanup: Pick<ColliderCleanup, 'edges' | 'groundBodies' | 'boundaryBodies'>,
 ): ReadonlySet<CANNON.Body> {
-  return new Set([...wheelStopBodies(cleanup.edges), ...cleanup.groundBodies]);
+  return new Set(
+    [...wheelStopBodies(cleanup.edges), ...cleanup.groundBodies, ...cleanup.boundaryBodies]);
 }
 
 /**

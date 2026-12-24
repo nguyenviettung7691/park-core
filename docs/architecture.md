@@ -8,8 +8,7 @@ For setup, tests and releases, see [development](development.md).
 
 Park-Core teaches low-speed parking: observe the space, choose a set-up position, move
 slowly, check clearance, correct, and secure the car. It follows Vietnamese right-hand
-traffic with left-hand-drive cars. One exception remains: moving cars on the free-drive roadside
-map keep to the left. The interface is in Vietnamese.
+traffic with left-hand-drive cars.  The interface is in Vietnamese.
 
 It prefers believable low-speed behaviour and useful spatial feedback over scores or
 photorealism. Repositioning is never penalised, and there are no stars, streaks or timers.
@@ -212,17 +211,20 @@ is at most 0.5 s long, so a missed stop cannot leave a controller shaking.
 
 ## Maps, weather and road users
 
-There are six maps. Garage and roadside colliders are written by hand in
-`src/world/colliders.ts`; the other four maps are described in `src/world/maps`, which
-produces both their colliders and their models. Physics boxes never come from a visible
-mesh at runtime.
+There are six maps. Garage colliders are written by hand in `src/world/colliders.ts`; the other
+five maps are described in `src/world/maps`, which produces both their colliders and their
+models. Physics boxes never come from a visible mesh at runtime.
+
+The one-way street keeps the id `roadside`, so older saves still work. Unseen boundaries stop the
+learner at both ends; the parking sensors do not report them. The map's own parked cars
+inside the lesson area appear only in free drive.
 
 Weather and time of day are in `src/world/weather`. Rain reduces tyre grip and fog and rain
 shorten the view. The garage and the car park's covered decks stay dry.
 
 Road users are scripted, not intelligent. Lesson road users start on lesson events. In free
-drive they repeat a schedule: walkers yield or go depending on the gap, and cars slow for
-corners and weather and brake for the learner. The rules are in `src/world/actors.ts`.
+drive they repeat a schedule: walkers yield or go depending on the gap, and cars slow for corners and weather and brake for the learner. On the one-way street, a
+blocked car may overtake a stopped learner between fixed points, once the other lane is clear. The rules are in `src/world/actors.ts`.
 
 ## Lessons, parking and outcomes
 
@@ -309,7 +311,7 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 
 ## Offline and installation
 
-`vite-plugin-pwa` generates `sw.js`, which saves every built file.
+`vite-plugin-pwa` generates `sw.js`, which saves every built file up to 5 MB.
 `tests/production/precache.spec.ts` fails if a built file is neither saved nor deliberately
 left out. Models, fonts and pages keep their names between releases, so each carries a
 content fingerprint. A new release downloads completely before it is offered.
