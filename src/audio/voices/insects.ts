@@ -21,7 +21,7 @@ export const CRICKETS: BedSpec = {
   lfos: [],
   pulses: {
     layer: 0, perCall: 3, pulseS: 0.03, stepS: 0.055, minGapS: 0.35, maxGapS: 1.1, loopS: 20,
-    sampleRate: 4000,
+    sampleRate: 8000,
   },
 };
 

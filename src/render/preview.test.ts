@@ -562,7 +562,9 @@ describe('preview lifecycle', () => {
       private readonly driving = new RecordingContext();
       sampleRate = this.driving.sampleRate;
       createBiquadFilter() { return this.driving.createBiquadFilter(); }
-      createBuffer(channels: number, length: number) { return this.driving.createBuffer(channels, length); }
+      createBuffer(channels: number, length: number, sampleRate: number) {
+        return this.driving.createBuffer(channels, length, sampleRate);
+      }
       createBufferSource() { return this.driving.createBufferSource(); }
       createOscillator() {
         return {
