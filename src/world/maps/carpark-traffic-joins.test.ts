@@ -1,32 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { ActorDefinition } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { boxPolygon, DT } from '../actor-schedules-test-utils';
 import { actorBoxes, stepActors } from '../actors';
 import { polygonsOverlap } from '../footprint';
 import {
-  A_X, B_X, carsAt, L1, L2, l1Car, learnerOn, pathMAt, tour,
+  A_X, B_X, carsAt, L1, L2, l1Car, learnerOn, onLine, pathMAt, tour, type Line,
 } from './carpark-traffic-test-utils';
 
 const { sedan } = profiles;
-type Line = Pick<ActorDefinition, 'path' | 'pathY'>;
-
-/** Middle, floor height and heading along a car's line, for a learner who drives it; a circuit runs on. */
-const onLine = ({ path, pathY }: Line) => {
-  const cumulativeM = [0];
-  for (let i = 1; i < path.length; i += 1) {
-    cumulativeM.push(cumulativeM[i - 1]! + Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]));
-  }
-  return (atM: number) => {
-    const wrappedM = atM % cumulativeM.at(-1)!;
-    const i = Math.max(1, cumulativeM.findIndex((m) => m > wrappedM));
-    const [[x0, z0], [x1, z1]] = [path[i - 1]!, path[i]!];
-    const t = (wrappedM - cumulativeM[i - 1]!) / (cumulativeM[i]! - cumulativeM[i - 1]!);
-    return { x: x0 + (x1 - x0) * t, y: pathY![i - 1]! + (pathY![i]! - pathY![i - 1]!) * t, z: z0 + (z1 - z0) * t,
-      yawRad: Math.atan2(x0 - x1, z0 - z1) };
-  };
-};
-
 describe('car park cars and a learner where their ways join', () => {
   const [l1A, l1B] = [l1Car.giveWayM!, l1Car.furtherGiveWays![0]!.stretchM];
   const [tourA, tourB] = [tour.furtherGiveWays![0]!.stretchM, tour.furtherGiveWays![1]!.stretchM];

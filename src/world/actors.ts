@@ -873,7 +873,8 @@ function beforeStretch(path: PathGeometry, routeM: number, stretch: readonly [nu
  * beyond its present box: it may stay there as long as the learner does. With currentOnly (see
  * giveWayCurrentOnly), only another car's current box in the stretch holds it. Without it, a car that
  * opts in (giveWayToLearner) is held by the loaded learner too (learnerInWay). With learnerOnly nothing
- * but the learner holds it.
+ * but the learner holds it. With giveWayPastLearner another car that comes up behind the learner, who
+ * stands, does not count beyond there either.
  */
 function giveWayHeld(
   state: ActorWorldState,
@@ -949,11 +950,15 @@ function giveWayHeld(
     const reachM = other.waitsForLearner ? fromM : reachOn(otherPath, fromM
       + (visible ? Math.max(other.speedMps, cruiseOn(otherDefinition, otherPath)) * crossS
         : otherDefinition.cruiseMps * (crossS - startsInS)));
+    const waitsBehind = definition.giveWayPastLearner === true && Math.abs(learner.signedSpeedMps) <= MOVING_SPEED_MPS
+      && otherDefinition.detour.kind === 'wait' && learnerOnFloorOf(otherDefinition);
     for (let at = fromM; ; at += GIVE_WAY_SAMPLE_M) {
       writeBox(giveWayOther, 0, otherDefinition, otherPath, Math.min(at, reachM), 0);
       if (inStretch(giveWayOther, 4, heightAgainst(otherDefinition, definition), count)) return true;
       if (at >= reachM || corridorBlocked(otherDefinition, otherPath, at,
-        at + LOOKAHEAD_MARGIN_M.car, giveWayOwn, 0, 4, giveWayOwnBounds, ownY)) break;
+        at + LOOKAHEAD_MARGIN_M.car, giveWayOwn, 0, 4, giveWayOwnBounds, ownY)
+        || (waitsBehind && corridorBlocked(otherDefinition, otherPath, at, at + LOOKAHEAD_MARGIN_M.car,
+          learnerScratch.points, 0, learnerScratch.count, learnerScratch.bounds, learnerYFor(otherDefinition)))) break;
     }
   }
   return false;

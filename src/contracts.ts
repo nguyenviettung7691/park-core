@@ -302,6 +302,12 @@ export interface ActorDefinition {
    * learner on a scheduled car's route as well may take either: the car waits if one of them comes in.
    */
   readonly learnerRoute?: { readonly path: readonly GroundPoint[]; readonly pathY?: readonly number[] };
+  /**
+   * Cars that give way in full: another car with the detour 'wait' that would first come up behind the
+   * learner, who stands, counts no further than there: it queues for as long as the learner stays.
+   * Absent: it counts as if it drove on through the learner.
+   */
+  readonly giveWayPastLearner?: true;
   /** Ambient pedestrians: how each path segment yields, one entry per segment. */
   readonly yields?: readonly PedestrianYield[];
 }

@@ -8,6 +8,7 @@ import {
   createActorWorld, stepActors, type ActorBox, type ActorPose, type ActorWorldState, type LearnerState,
 } from '../actors';
 import { collidersForEnvironment } from '../colliders';
+import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { boxQuaternion, groundBelow } from '../oriented-box';
 import { CARPARK_FLOORS_Y, carparkDownRamps, carparkLayout, carparkRamps } from './carpark';
 import type { AxlePose } from './layout-test-utils';
@@ -130,9 +131,22 @@ export function runCarpark(learnerAt: (atS: number, seen: readonly ActorBox[]) =
 /** Where a learner stands: what it is called, x, deck or ramp height, z and yaw. */
 export type Stand = readonly [label: string, x: number, y: number, z: number, yawRad: number];
 
+/** The learner stands clear of the L1 car's whole lap. */
+const clearOfLap = ({ footprint }: LearnerState): boolean => {
+  if (Math.abs(footprint[0]![1] - L1) > 1.4) return true;
+  return l1Car.path.slice(1).every(([x, z], i) => {
+    const [fromX, fromZ] = l1Car.path[i]!;
+    const steps = Math.ceil(Math.hypot(x - fromX, z - fromZ) / 0.25);
+    return Array.from({ length: steps }, (_, k) => (k + 1) / steps).every((t) => !polygonsOverlap(footprint,
+      orientedRectangle([fromX + (x - fromX) * t, 0, fromZ + (z - fromZ) * t], l1Car.halfExtentsM[0] + 0.3,
+        l1Car.halfExtentsM[2] + 0.3, Math.atan2(fromX - x, fromZ - z))));
+  });
+};
+
 /**
- * 900 s of traffic with a learner standing in one place for the first half and gone for the second: what
- * it held up goes on, and every actor gets to its end again and again.
+ * 900 s of traffic with a learner standing in one place for the first half and gone for the second: the
+ * L1 car keeps circling past one that is not in its way, what the learner held up goes on, and every actor
+ * gets to its end again and again.
  */
 export function standThenLeave(profile: VehicleProfile, [label, x, y, z, yawRad]: Stand) {
   const name = `${profile.id} ${label}`;
@@ -141,7 +155,10 @@ export function standThenLeave(profile: VehicleProfile, [label, x, y, z, yawRad]
   for (const { actor: { id }, periodS } of entries) {
     if (id === L1_ID) continue;
     expect(run.finishedAtS.get(id)!.filter((atS) => atS > 450).length, `${name}: ${id} once the learner is gone`)
-      .toBeGreaterThanOrEqual(Math.floor(450 / periodS) - 1);
+      .toBeGreaterThanOrEqual(Math.max(1, Math.floor(450 / periodS) - 1));
+  }
+  if (clearOfLap(learner)) {
+    expect(run.lapsAtS.filter((atS) => atS <= 450).length, `${name}: laps past the learner`).toBeGreaterThanOrEqual(6);
   }
   expect(run.lapsAtS.filter((atS) => atS > 450).length, `${name}: laps once the learner is gone`).toBeGreaterThanOrEqual(8);
   return run;
@@ -180,3 +197,21 @@ export function tourTimeS(): number {
   while (!state.cursors[0]!.finished) state = stepActors(state, away(profiles.sedan), DT).state;
   return state.timeS;
 }
+
+export type Line = Pick<ActorDefinition, 'path' | 'pathY'>;
+
+/** Middle, floor height and heading along a car's line, for a learner who drives it; a circuit runs on. */
+export const onLine = ({ path, pathY }: Line) => {
+  const cumulativeM = [0];
+  for (let i = 1; i < path.length; i += 1) {
+    cumulativeM.push(cumulativeM[i - 1]! + Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]));
+  }
+  return (atM: number) => {
+    const wrappedM = atM % cumulativeM.at(-1)!;
+    const i = Math.max(1, cumulativeM.findIndex((m) => m > wrappedM));
+    const [[x0, z0], [x1, z1]] = [path[i - 1]!, path[i]!];
+    const t = (wrappedM - cumulativeM[i - 1]!) / (cumulativeM[i]! - cumulativeM[i - 1]!);
+    return { x: x0 + (x1 - x0) * t, y: pathY![i - 1]! + (pathY![i]! - pathY![i - 1]!) * t, z: z0 + (z1 - z0) * t,
+      yawRad: Math.atan2(x0 - x1, z0 - z1) };
+  };
+};

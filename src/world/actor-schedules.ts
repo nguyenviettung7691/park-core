@@ -78,10 +78,11 @@ export function car(
     readonly furtherGiveWays?: ActorDefinition['furtherGiveWays'];
     readonly giveWayToLearner?: boolean;
     readonly learnerRoute?: ActorDefinition['learnerRoute'];
+    readonly giveWayPastLearner?: true;
   } = {},
 ): ActorDefinition {
   const { floorY, floor, pathY, circuit, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays,
-    giveWayToLearner, learnerRoute } = options;
+    giveWayToLearner, learnerRoute, giveWayPastLearner } = options;
   return {
     id, kind: 'car', halfExtentsM: NPC_CAR_HALF_EXTENTS_M[model], path, cruiseMps, detour, model,
     ...(floorY === undefined ? {} : { floorY }),
@@ -93,6 +94,7 @@ export function car(
     ...(furtherGiveWays === undefined ? {} : { furtherGiveWays }),
     ...(giveWayToLearner === undefined ? {} : { giveWayToLearner }),
     ...(learnerRoute === undefined ? {} : { learnerRoute }),
+    ...(giveWayPastLearner === undefined ? {} : { giveWayPastLearner }),
   };
 }
 
@@ -559,6 +561,8 @@ const [CARPARK_TOUR, CARPARK_CIRCUIT] = (() => {
     }),
     car('car-carpark-l1', circuit.path, GARAGE_CAR_MPS, waitDetour, {
       pathY: circuit.pathY, circuit: true, model: 'cuv', giveWayToLearner: true,
+      // The tour may queue behind a learner who stands there to let this car by.
+      giveWayPastLearner: true,
       giveWayM: stretch(circuit, [-0.9, -19.7, l1], inA),
       furtherGiveWays: [{ stretchM: stretch(circuit, [4.6, 19.7, l1], inB), currentOnly: false }],
     }),
@@ -746,8 +750,9 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     ]),
     // Multi-storey car park, one way: up in the west, down in the east (`CARPARK_TOUR`,
     // `CARPARK_CIRCUIT`). Held cars wait. On L1 the circling car waits short of both places where the
-    // ramps come in for as long as the tour is there or on its way; the tour waits there only for a car
-    // already in the junction, so the two never wait for each other. Both wait at those places, and the
+    // ramps come in while the tour is there or on its way, but not for a tour queued behind a learner who
+    // stands short of the junction (`giveWayPastLearner`): the learner may be waiting for this very car.
+    // The tour waits there only for a car already in the junction. Both wait at those places, and the
     // tour on the roof and in the gateway from the street too, for a learner on the way in. The tour's
     // period is over 30 s longer than its run: there is never a second one. One walker on each deck
     // (`carparkWalker`).
