@@ -102,6 +102,7 @@ function fixture() {
         }),
         createPreview: factory,
         loadSceneAssets: async () => makeSceneAssets(),
+        carPreview: { show() {}, hide() {}, release() {} },
         ...overrides,
       });
     },
@@ -126,6 +127,30 @@ function fixture() {
       const button = [...root.querySelectorAll('button')].find((node) => node.textContent === text);
       if (!button) throw new Error(`Button missing: ${text}`);
       button.click();
+    },
+  };
+}
+
+function fakeOffline() {
+  let current: OfflineStatus = { ready: false, updateReady: false, outdated: false };
+  const listeners = new Set<() => void>();
+  const unsubscribe = vi.fn();
+  const controller: OfflineController = {
+    start: vi.fn(async () => {}),
+    status: () => current,
+    subscribe: vi.fn((listener: () => void) => {
+      listeners.add(listener);
+      return () => { unsubscribe(); listeners.delete(listener); };
+    }),
+    checkForUpdate: vi.fn(),
+    applyUpdate: vi.fn(),
+    reload: vi.fn(),
+  };
+  return {
+    controller, unsubscribe,
+    emit(change: Partial<OfflineStatus>) {
+      current = { ...current, ...change };
+      for (const listener of [...listeners]) listener();
     },
   };
 }
@@ -398,6 +423,65 @@ describe('menu lesson preview', () => {
       expect(document.activeElement?.id).toBe(`${group}-${value}`);
       app.dispose();
     });
+
+  describe('the turning car (#133)', () => {
+    function turningCar(overrides: Parameters<ReturnType<typeof fixture>['app']>[0] = {}) {
+      const f = fixture();
+      const calls: string[] = [];
+      const carPreview = {
+        show: vi.fn((host: HTMLElement, id: string) => {
+          expect(host.isConnected && host.matches('[data-car-preview]')).toBe(true);
+          calls.push(`show ${id}`);
+        }),
+        hide: vi.fn(() => { calls.push('hide'); }),
+        release: vi.fn(() => { calls.push('release'); }),
+      };
+      const app = f.app({
+        carPreview,
+        loadSceneAssets: async () => { calls.push('load'); return makeSceneAssets(); },
+        ...overrides,
+      });
+      return { f, app, calls };
+    }
+
+    it('shows the chosen car in every menu it draws', () => {
+      const { f, app, calls } = turningCar();
+      expect(calls).toEqual(['show sedan']);
+      choose(f.root, 'vehicle', 'cuv');
+      expect(calls.at(-1)).toBe('show cuv');
+      expect(calls).not.toContain('hide');
+      app.dispose();
+    });
+
+    it('rests while a popup covers the menu', () => {
+      const { f, app, calls } = turningCar();
+      f.click('Cài đặt');
+      expect(calls.at(-1)).toBe('hide');
+      f.root.querySelector<HTMLButtonElement>('.popup-close')!.click();
+      expect(calls.at(-1)).toBe('show sedan');
+      app.dispose();
+    });
+
+    it('gives up its graphics before a drive loads, and comes back with the menu', async () => {
+      const { f, app, calls } = turningCar();
+      await f.openPreview();
+      expect(calls.indexOf('release')).toBeGreaterThan(0);
+      expect(calls.indexOf('release')).toBeLessThan(calls.indexOf('load'));
+      expect(calls.slice(calls.indexOf('release'))).not.toContain('show sedan');
+      f.leaveRunning();
+      expect(calls.at(-1)).toBe('show sedan');
+      app.dispose();
+      expect(calls.at(-1)).toBe('release');
+    });
+
+    it('loads no model once another release took over this tab', () => {
+      const offline = fakeOffline();
+      offline.emit({ outdated: true });
+      const { app, calls } = turningCar({ offline: offline.controller });
+      expect(calls.some((call) => call.startsWith('show'))).toBe(false);
+      app.dispose();
+    });
+  });
 
   it('a choice keeps the menu scrolled where it was', () => {
     const { f, app } = previewApp();
@@ -2139,29 +2223,6 @@ it('links the garage indoor-weather note to the map tiles, and only when it show
 });
 
 describe('offline status and updates (#4)', () => {
-  function fakeOffline() {
-    let current: OfflineStatus = { ready: false, updateReady: false, outdated: false };
-    const listeners = new Set<() => void>();
-    const unsubscribe = vi.fn();
-    const controller: OfflineController = {
-      start: vi.fn(async () => {}),
-      status: () => current,
-      subscribe: vi.fn((listener: () => void) => {
-        listeners.add(listener);
-        return () => { unsubscribe(); listeners.delete(listener); };
-      }),
-      checkForUpdate: vi.fn(),
-      applyUpdate: vi.fn(),
-      reload: vi.fn(),
-    };
-    return {
-      controller, unsubscribe,
-      emit(change: Partial<OfflineStatus>) {
-        current = { ...current, ...change };
-        for (const listener of [...listeners]) listener();
-      },
-    };
-  }
   const atMenu = (f: ReturnType<typeof fixture>) => f.root.querySelector('#start-stage') !== null;
 
   it('a status change updates the menu without moving focus', () => {

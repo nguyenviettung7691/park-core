@@ -2529,7 +2529,7 @@ svg {
   height: 100%;
 }
 
-.car-still {
+.car-preview :is(img, canvas) {
   object-fit: contain;
 }
 
