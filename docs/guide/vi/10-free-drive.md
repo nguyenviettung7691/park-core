@@ -4,9 +4,9 @@ Không có bài học, không có kết quả, chỉ có bạn và chiếc xe. L
 
 ## Bắt đầu một chuyến
 
-Bạn chọn bản đồ, thời điểm, thời tiết và những gì xuất hiện trên đường ở mục {ui:setupLabel}, như [chương 3](03-main-menu.md) đã chỉ.
+Bạn chọn bản đồ, thời điểm, thời tiết và những gì xuất hiện trên đường ở mục {ui:freeDrive}, như [chương 3](03-main-menu.md) đã chỉ.
 
-1. Chọn xong, nhấn {ui:freeDrive}.
+1. Chọn xong, nhấn {ui:startFreeDrive}.
 2. Thắt dây, cài số và lái như trong bài học.
 3. Muốn về chỗ xuất phát, nhấn {key:pause} rồi chọn {ui:resetPreview}.
 4. Muốn đổi bản đồ, nhấn {key:pause}, chọn {ui:closePreview} rồi chọn lại.

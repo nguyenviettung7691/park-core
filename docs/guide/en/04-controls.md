@@ -33,7 +33,7 @@ The gear stick moves in a channel. You push it right to enter the channel, up or
 Park-Core needs to know which button does what, so you set the device up once before you drive.
 
 1. Plug the device in, then press any button on it so that the browser notices it.
-2. On the main menu, scroll down to {ui:setupLabel} and change {ui:inputSource} to {ui:gamepad}. The same box is also in {ui:settingsTitle}, in the tab {ui:inputTab}.
+2. On the main menu, scroll down to {ui:setupLabel} and choose {ui:gamepad} under {ui:inputSource}. The same choice is also in {ui:settingsTitle}, in the tab {ui:inputTab}.
 3. Choose your device in the box {ui:device}. Its name is not there? Press {ui:discoverDevices}.
 4. Look at the list of ready-made profiles just below. If one has the tag {ui:profileSuggestedTag}, press it. No tag? Just try a profile of the same kind as your device. If the check does not match, see “Calibrate it yourself”.
 

@@ -9,6 +9,7 @@ import type {
   AttemptSummary, CompletedAttemptRecord, SensorSnapshot, VehicleTelemetry,
 } from '../contracts';
 import { testGamepad } from '../test/gamepad';
+import { choose } from '../test/menu-choices';
 import { vi as messages } from '../messages';
 import type { DeviceContext } from '../input/bindings';
 import { DEFAULT_DEVICE_CONTEXT, formatControls, setDeviceContext } from './control-text';
@@ -91,18 +92,14 @@ it('renders nine stages, marks locked stages and starts Stage 1 with the selecte
   const element = root();
   const action = vi.fn();
   const unmount = mountScreen(element, { kind: 'menu' }, context, action);
-  expect(element.querySelector('label[for="vehicle"]')).not.toBeNull();
+  expect(element.querySelector('#vehicle legend')?.textContent).toBe(messages.vehicleLabel);
   const stages = [...element.querySelectorAll<HTMLButtonElement>('[data-stage-id]')];
   expect(stages).toHaveLength(9);
   expect(stages.map((stage) => stage.disabled)).toEqual(Array(9).fill(false));
   expect(stages.map((stage) => stage.dataset.locked))
     .toEqual([undefined, ...Array(8).fill('true')]);
   expect(stages.slice(1).every((stage) => stage.textContent?.includes('Đã khóa'))).toBe(true);
-  const select = element.querySelector<HTMLSelectElement>('#vehicle');
-  expect(select).toBeInstanceOf(HTMLSelectElement);
-  if (!select) throw new Error('Vehicle selector missing');
-  select.value = 'cuv';
-  select.dispatchEvent(new Event('change'));
+  choose(element, 'vehicle', 'cuv');
   expect(action).toHaveBeenLastCalledWith({ type: 'select-vehicle', vehicleId: 'cuv' });
   unmount();
   expect(element.children.length).toBe(0);
@@ -130,7 +127,7 @@ it('offers lesson, free-drive, and history entry points from the main menu', () 
 
   const labels = [...element.querySelectorAll('button')].map((button) => button.textContent);
   expect(labels).toContain('Bắt đầu bài học');
-  expect(labels).toContain('Lái tự do');
+  expect(labels).toContain('Bắt đầu lái tự do');
   expect(labels).toContain('Lịch sử lượt lái');
 });
 
@@ -295,7 +292,7 @@ it('shows storage recovery and session-only states in Vietnamese without color-o
   };
   mountScreen(element, { kind: 'menu' }, state, action);
 
-  expect(element.querySelector('[role="status"]')?.textContent?.toLocaleLowerCase('vi'))
+  expect(element.querySelector('.menu-notices [role="status"]')?.textContent?.toLocaleLowerCase('vi'))
     .toContain('chỉ lưu trong phiên này');
   expect(element.querySelector('[role="alert"]')?.textContent?.toLocaleLowerCase('vi'))
     .toContain('không đọc được');

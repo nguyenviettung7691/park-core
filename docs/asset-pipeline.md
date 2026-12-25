@@ -159,6 +159,10 @@ change: make the feature the default, regenerate with `node tools\generate-asset
 confirm the public GLBs match the approved candidate, update the [catalog](asset-catalog.md),
 then run `npm run assets:check` and the full suites.
 
+After promoting a car or map, run `npm run menu:pictures` and look at the result:
+the main menu shows a picture of each one.
+`src/test/menu-pictures.test.mjs` fails while a picture shows an older model.
+
 These features are promoted. Each has a `*_DEFAULT` constant in `tools\generate-assets.mjs`
 and can be left out with `buildGlb(id, { option: false })`:
 

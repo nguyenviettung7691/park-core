@@ -6,6 +6,8 @@ import type {
 } from '../runtime-types';
 import { scenarios } from '../lessons/scenarios';
 import { renderMainMenu, spotlightStage } from './main-menu';
+import { renderChoices } from './choice-tiles';
+import { icon } from './menu-icons';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
 import { INFO_PAGES } from './info-content';
@@ -139,9 +141,11 @@ export function mountScreen(
   /**
    * Input source and device setup. `compact` (the pause menu) keeps only what gets a controller
    * going again; matching, default profiles and help stay in Settings and the main menu (#116).
+   * `tiles` (the main menu) shows both sources instead of a dropdown (#133).
    */
-  function inputControls(parent: HTMLElement = screen, compact = false) {
+  function inputControls(parent: HTMLElement = screen, style: 'full' | 'compact' | 'tiles' = 'full') {
     if (!input) return;
+    const compact = style === 'compact';
     function select(
       name: string, labelText: string, options: readonly (readonly [string, string])[],
       value: string, onChange: (value: string) => void,
@@ -160,11 +164,22 @@ export function mountScreen(
       node.addEventListener('change', () => onChange(node.value), { signal: listeners.signal });
       parent.append(label, node);
     }
-    select('input-source', vi.inputSource, [['keyboard', vi.keyboard], ['gamepad', vi.gamepad]],
-      input.source, (source) => {
-        if (source !== 'keyboard' && source !== 'gamepad') throw new RangeError('Invalid input source');
-        onAction({ type: 'select-input', source, gamepadIndex: input.index });
+    const selectSource = (source: string) => {
+      if (source !== 'keyboard' && source !== 'gamepad') throw new RangeError('Invalid input source');
+      onAction({ type: 'select-input', source, gamepadIndex: input.index });
+    };
+    if (style === 'tiles') {
+      renderChoices(parent, {
+        name: 'input-source', legend: vi.inputSource, className: 'choices--source',
+        choices: (['keyboard', 'gamepad'] as const).map((value) => ({
+          value, label: vi[value], decorate: (face: HTMLElement) => face.prepend(icon(value)),
+        })),
+        value: input.source, signal: listeners.signal, onChange: selectSource,
       });
+    } else {
+      select('input-source', vi.inputSource, [['keyboard', vi.keyboard], ['gamepad', vi.gamepad]],
+        input.source, selectSource);
+    }
     if (input.source === 'gamepad') {
       if (!compact) text('p', vi.deviceHelp, parent).className = 'helper-note';
       select('input-device', vi.device,
@@ -208,7 +223,7 @@ export function mountScreen(
       onAction,
       signal: listeners.signal,
       settings: getSettings(),
-      inputControls: (parent) => inputControls(parent, true),
+      inputControls: (parent) => inputControls(parent, 'compact'),
       controlsHelp: (parent) => parent.append(
         renderControlsFor(input?.source ?? context.settings.inputSource, input?.guideKind),
       ),
@@ -326,7 +341,8 @@ export function mountScreen(
     text('p', vi.previewNotice);
   } else if (state.kind === 'menu') {
     renderMainMenu(screen, context, {
-      onAction, input, signal: listeners.signal, button, inputControls, persistenceNotices,
+      onAction, input, signal: listeners.signal, button, persistenceNotices,
+      inputControls: (parent) => inputControls(parent, 'tiles'),
       offline: view?.offline, installAvailable: view?.installAvailable,
     });
   }
@@ -346,8 +362,10 @@ export function mountScreen(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
       ))
       ?? screen.querySelector<HTMLButtonElement>('.pause-dock__actions .primary-action:not(:disabled)');
+    // The menu opens at its top, where the header and the chosen lesson are.
     (target ?? screen.querySelector<HTMLButtonElement>(
-      'button:not(:disabled):not([hidden]):not(.popup-close)'))?.focus();
+      'button:not(:disabled):not([hidden]):not(.popup-close)'))
+      ?.focus({ preventScroll: target?.dataset.stageId !== undefined });
   }
   return () => {
     unmountBenchmark?.();

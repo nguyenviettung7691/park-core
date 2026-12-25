@@ -95,6 +95,6 @@ export function renderHelpPopup(body: HTMLElement, context: ScreenContext, deps:
     actionButton(actions, 'quiet-action', vi.tutorialRecordReset,
       () => onAction({ type: 'request-onboarding-reset' }), signal);
   }
-  actions.append(guideLink('vi', 'quiet-action'), guideLink('en', 'quiet-action'));
+  actions.append(guideLink('quiet-action'));
   actionButton(actions, 'quiet-action', vi.tutorialBack, () => onAction({ type: 'close-overlay' }), signal);
 }

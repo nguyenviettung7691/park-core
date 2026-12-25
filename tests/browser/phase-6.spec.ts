@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
-import { enterLessonMenu } from '../ui-journey';
+import { enterLessonMenu, startFreeDrive } from '../ui-journey';
 
 declare global {
   interface Window {
@@ -152,7 +152,7 @@ test('lesson outcomes, persistence, progression and free drive pass browser acce
   await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id ?? '')).toBe('');
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#simulation')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id ?? '')).toBe('');
