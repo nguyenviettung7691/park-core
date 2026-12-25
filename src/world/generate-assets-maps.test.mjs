@@ -6,7 +6,6 @@ import { join, posix } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, environmentSourceFiles, mapModules, reviewEnvironment } from '../../tools/asset-workflow.mjs';
 import { CANDIDATE_ENVIRONMENT_IDS, buildGlb, layoutAuthors } from '../../tools/generate-assets.mjs';
-import { profiles } from '../vehicle/profiles.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
@@ -99,6 +98,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     garage: ['structure', ['bollard', 'booth', 'building', 'cabinet', 'glass', 'rail', 'ramp', 'slab', 'wall']],
     park: ['furniture', ['bench', 'bin', 'cafe', 'cart', 'exercise', 'fence', 'lamp', 'pavilion', 'platform', 'pond', 'sign',
       'temple']],
+    carpark: ['structure', ['bollard', 'building', 'cabinet', 'mirror', 'parapet', 'pillar', 'ramp', 'slab', 'wall']],
   };
   /** All that grows in the park is a mesh of its own: together they would have too many corners for one. */
   const GREENERY = ['bamboo', 'banyan', 'grove', 'hedge', 'lotus', 'plants', 'shrub', 'tree-trunk'];
@@ -170,8 +170,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         return [0, 2].every((axis) =>
           Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
       };
-      // What the basement, the alley, the two-way street and the park draw off their solids has tests of its own.
-      for (const point of ['garage', 'alley', 'two-way', 'park'].includes(id) ? [] : points) {
+      // What the basement, the alley, the two-way street, the park and the car park draw off their solids has tests of its own.
+      for (const point of ['garage', 'alley', 'two-way', 'park', 'carpark'].includes(id) ? [] : points) {
         expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
           || overhead(solid, point)),
           `${name} vertex ${point}`).toBe(true);
@@ -202,22 +202,25 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     }
   });
 
-  it('hangs the carpark ceiling beams at least CUV height + 0.15 m over each covered deck', () => {
+  it('hangs nothing under the carpark decks lower than 2.2 m over the floor', () => {
     const bytes = buildGlb('carpark');
-    const points = meshPositions(readGlbBytes(bytes), bytes, 'Beams');
+    // The street has no deck, and the east strip, past the building's edge, has decks of its own: `generate-assets-carpark.test.mjs` looks at it too.
+    const points = meshPositions(readGlbBytes(bytes), bytes, 'Overhead').filter(([x, , z]) => x < 17.7 && z < 22);
+    // The beams, which carry the decks, reach lowest.
     expect(points.length).toBeGreaterThan(0);
-    const floors = [0, 2.8];
+    const floors = [0, 2.8, 5.6];
     for (const [, y] of points) {
       const floor = Math.max(...floors.filter((f) => f <= y));
-      expect(y - floor, `beam vertex at ${y}`).toBeGreaterThanOrEqual(profiles.cuv.bodySizeM[1] + 0.15);
+      expect(y - floor, `vertex at ${y}`).toBeGreaterThanOrEqual(CANOPY_BASE_M - 1e-4);
     }
   });
 
   it('raises the carpark barrier arm over 2.2 m for free drive, across the way in', () => {
     const bytes = buildGlb('carpark');
     const json = readGlbBytes(bytes);
-    expect(childNames(json, 'FreeDriveOnly')).toEqual(['RaisedArm']);
-    const lane = meshPositions(json, bytes, 'RaisedArm').filter(([x]) => x > 7.5);
+    expect(childNames(json, 'FreeDriveOnly')).toEqual(['FreeDriveArt']);
+    // Over the lane beside the housing: nothing else hangs there.
+    const lane = meshPositions(json, bytes, 'FreeDriveArt').filter(([x, y, z]) => x > 7.5 && x < 11.95 && y > 0.1 && z > 21.2);
     expect(Math.min(...lane.map(([, y]) => y))).toBeGreaterThan(2.2);
     expect(Math.max(...lane.map(([, y]) => y))).toBeLessThan(2.55);
     expect(Math.max(...lane.map(([x]) => x))).toBeGreaterThan(11);

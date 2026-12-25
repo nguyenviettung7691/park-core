@@ -20,7 +20,7 @@ export interface LayoutSolid {
     | 'pole' | 'stall' | 'cafe' | 'bin' | 'sign' | 'plants' | 'shrine'
     | 'cart' | 'shelter' | 'gate' | 'flagpole'
     | 'bamboo' | 'grove' | 'temple' | 'pond' | 'lotus' | 'platform' | 'pavilion' | 'banyan' | 'exercise' | 'lamp' | 'shrub'
-    | 'ceiling' | 'booth' | 'rail' | 'glass' | 'cabinet';
+    | 'ceiling' | 'booth' | 'rail' | 'glass' | 'cabinet' | 'mirror';
   /** Drawn (under the node `LessonOnly` or `FreeDriveOnly`) and collided in that mode alone. */
   readonly only?: DriveKind;
 }

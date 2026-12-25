@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GroundPoint, InputFrame, VehicleProfile } from '../../contracts';
+import type { AttemptSummary, GroundPoint, InputFrame, VehicleProfile } from '../../contracts';
 import type { ColliderBox } from '../../runtime-types';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
@@ -7,10 +7,13 @@ import { RAMP_GRADE, driveOverRamp, type RampDriveOptions } from '../../vehicle/
 import { ambientSchedules, car, GARAGE_CAR_MPS, scheduleForMode, turnBackDetour } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../actors';
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
+import { DEFAULT_WORLD_ELEMENTS } from '../world-elements';
 import { environmentDimensions, PROMOTED_ENVIRONMENT_IDS } from '../environments';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { ceilingAbove, groundBelow, topSurfaceY } from '../oriented-box';
 import { propCollider } from '../props';
+import { vi as messages } from '../../messages';
+import { summaryRows } from '../../ui/attempt-summary';
 import { scenarios } from '../../lessons/scenarios';
 import {
   CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkBaySlots, carparkDownRamps, carparkLayout, carparkRamps,
@@ -107,12 +110,52 @@ describe('carpark map layout', () => {
       ...Array<string>(4).fill('parapet'), ...Array<string>(4).fill('ramp')]);
   });
 
-  it('places at most three parked cars, each on a deck, and motorbikes on L0', () => {
-    const cars = carparkLayout.props.filter(({ kind }) => kind === 'parked-car');
-    expect(cars.length).toBeGreaterThanOrEqual(1);
-    expect(cars.length).toBeLessThanOrEqual(3);
-    for (const car of cars) expect(CARPARK_FLOORS_Y, car.id).toContain(car.y ?? 0);
-    expect(new Set(cars.map(({ y }) => y ?? 0)).size).toBe(cars.length);
+  it('parks cars and motorbikes on every deck, and leaves the start and its view free', () => {
+    const on = (kind: string, floor: number) =>
+      carparkLayout.props.filter((prop) => prop.kind === kind && (prop.y ?? 0) === floor);
+    expect(carparkLayout.props.every(({ y = 0 }) => CARPARK_FLOORS_Y.some((floor) => floor === y))).toBe(true);
+    for (const floor of CARPARK_FLOORS_Y) {
+      expect(on('parked-car', floor).length, `cars at ${floor}`).toBeGreaterThanOrEqual(2);
+      expect(on('motorbike', floor).length, `motorbikes at ${floor}`).toBeGreaterThanOrEqual(8);
+    }
+    // The start bay, its neighbours, and the bays of the island straight across from them.
+    const [first, , last] = carparkStartBays;
+    const near = [first!, last!].map(({ centerM }) => centerM[2]);
+    for (const { id, x, z } of [...on('parked-car', 0), ...on('motorbike', 0)]) {
+      const across = x < 1.9 && z > Math.min(...near) - 1.2 && z < Math.max(...near) + 1.2;
+      expect(across, id).toBe(false);
+    }
+  });
+
+  it('drops parked cars and motorbikes, and keeps fixtures, with obstacles off', () => {
+    const ids = collidersForEnvironment('carpark', { ...DEFAULT_WORLD_ELEMENTS, obstacles: false }, 'free-drive')
+      .map(({ id }) => id);
+    expect(ids.filter((id) => /-(bike|parked-car)-/.test(id))).toEqual([]);
+    expect(ids).toEqual(expect.arrayContaining(['carpark-cabinet-l0-core', 'carpark-mirror-l0-sw', 'carpark-pillar-spine-3']));
+  });
+
+  it('keeps cabinets and mirrors 0.4 m off every driving line, and names what they are', () => {
+    const summary: AttemptSummary = {
+      stageId: 7, vehicleId: 'sedan', outcome: 'fail', failureReason: 'collision', obstacleId: null,
+      elapsedSimulationS: 1, closestSampledClearanceM: null, peakSpeedMps: 1, directionChanges: 0,
+      curbTouches: 0, nearMisses: [], acknowledgedStepIds: [], usedAids: [], observations: [],
+    };
+    const labelOf = (obstacleId: string) => summaryRows({ ...summary, obstacleId })
+      .find(([label]) => label === messages.historyObstacle)?.[1];
+    const furniture = carparkLayout.solids.filter(({ art }) => art === 'cabinet' || art === 'mirror');
+    expect(furniture.filter(({ art }) => art === 'mirror')).toHaveLength(7);
+    expect(furniture.filter(({ art }) => art === 'cabinet')).toHaveLength(6);
+    for (const solid of furniture) {
+      expect(labelOf(solid.id), solid.id).toBe(solid.art === 'mirror' ? messages.obstacleMirror : messages.obstacleCabinet);
+      const floor = solid.centerM[1] - solid.halfExtentsM[1];
+      const near = routeSamples(carparkLayout.route, 0.25).filter(({ y }) => Math.abs(y - floor) < 1.2);
+      for (const profile of vehicles) {
+        for (const { x, z, yawRad } of near) {
+          const grown = { ...solid, halfExtentsM: [solid.halfExtentsM[0] + 0.4, solid.halfExtentsM[1], solid.halfExtentsM[2] + 0.4] as const };
+          expect(polygonsOverlap(footprintAt(profile, x, z, yawRad), colliderPolygon(grown as unknown as ColliderBox)), solid.id).toBe(false);
+        }
+      }
+    }
   });
 
   it.each(vehicles.map((profile) => [profile.id, profile] as const))(
@@ -186,10 +229,16 @@ describe('carpark map layout', () => {
     const free = byId('free-drive'), lesson = byId('lesson');
     const inLessons = ['carpark-barrier-arm', 'carpark-parapet-l0-east-lesson'];
     const inFreeDrive = ['carpark-end-in', 'carpark-end-out'];
-    // The props, parked cars included, are the same in both.
+    // What is parked within 6 m of lesson 7's bounds (x 7.2 to 17.6, z -7.3 to 18.9).
+    const parked = carparkLayout.props.filter(({ freeDriveOnly }) => freeDriveOnly).map(({ id }) => id);
+    expect(parked.length).toBeGreaterThan(0);
+    for (const { id, x, y, z } of carparkLayout.props) {
+      if (!y && x > 1.2 && z > -13.3) expect(parked, id).toContain(id);
+      if (y) expect(parked, id).not.toContain(id);
+    }
     const own = (from: typeof free, other: typeof free) => [...from.keys()].filter((id) => !other.has(id)).sort();
     expect(own(lesson, free)).toEqual(inLessons);
-    expect(own(free, lesson)).toEqual(inFreeDrive);
+    expect(own(free, lesson)).toEqual([...inFreeDrive, ...parked].sort());
     for (const id of inFreeDrive) expect(free.get(id)!.boundary, id).toBe(true);
     const face = (box: ColliderBox) => box.centerM[2] - box.halfExtentsM[2];
     expect(face(free.get('carpark-end-in')!)).toBeCloseTo(face(lesson.get('carpark-barrier-arm')!), 9);
@@ -407,7 +456,8 @@ describe('carpark map layout', () => {
   });
 
   it('names the review poses on each deck and ramp', () => {
-    expect(carparkLayout.reviewPoses?.map(({ id }) => id)).toEqual(['l0', 'ramp-1', 'l1', 'ramp-2', 'l2']);
+    expect(carparkLayout.reviewPoses?.map(({ id }) => id)).toEqual(['start', 'l0', 'ramp-1', 'l1', 'ramp-2', 'l2',
+      'ramp-down-2', 'ramp-down-1', 'way-in', 'way-out']);
     for (const { id, x, y, z } of carparkLayout.reviewPoses ?? []) {
       const ground = colliders().filter((box) => box.kind === 'ground')
         .map((box) => topSurfaceY(box, x, z)).filter((top): top is number => top !== null);

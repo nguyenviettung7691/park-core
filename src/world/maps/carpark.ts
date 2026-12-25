@@ -281,6 +281,20 @@ const pillars: readonly LayoutSolid[] = [
 const front = (id: string, x: Range, fromY: number = L0) =>
   box(`carpark-front-${id}`, 'obstacle', 'building', x, [fromY, L2 - SLAB_M], carparkStreet.frontZ);
 
+/** Fronts of the neighbours north and west of the building; those in the east stand against the strip. */
+const NEIGHBOUR_Z = -27, NEIGHBOUR_X = -21;
+/** A row of houses between the `cuts`, each as high as `heights` says. */
+const neighbours = (side: string, cuts: readonly number[], heights: readonly number[],
+  place: (along: Range) => readonly [x: Range, z: Range]): LayoutSolid[] => heights.map((top, i) => {
+  const [x, z] = place([cuts[i]!, cuts[i + 1]!]);
+  return box(`carpark-house-${side}-${i + 1}`, 'obstacle', 'building', x, [L0, top], z);
+});
+
+const cabinet = (id: string, y: number, x: Range, z: Range) =>
+  box(`carpark-cabinet-${id}`, 'obstacle', 'cabinet', x, [y, y + 1.6], z);
+/** The square a mirror stands in, with its post. */
+const MIRROR_M = 0.5;
+
 const solids: readonly LayoutSolid[] = [
   ...deck('l1', L1, ['north', 'south']),
   ...deck('l2', L2, ['north']),
@@ -339,6 +353,25 @@ const solids: readonly LayoutSolid[] = [
   ...[-GROUND_X, -16.5, -11, -5.5, 0, 5, 9.5, 14.5, 19, GROUND_X].flatMap((x, i, xs) => (i === 0 ? [] : [
     box(`carpark-house-${i}`, 'obstacle', 'building', [xs[i - 1]!, x], [L0, [6.4, 7.2, 6.8][i % 3]!],
       [carparkStreet.roadZ[1], GROUND_Z])])),
+  // Its end, and the houses round the other three sides: seen over the parapets, out of every car's reach.
+  box('carpark-house-end', 'obstacle', 'building', [STRIP_X, GROUND_X], [L0, 7.2], carparkStreet.roadZ),
+  ...neighbours('north', [-GROUND_X, -17.5, -11.5, -5, 1, 7.5, 13, 18.5, GROUND_X], [6.6, 8, 5.8, 7.4, 6.2, 8.2, 6.8, 7.6],
+    (along) => [along, [-GROUND_Z, NEIGHBOUR_Z]]),
+  ...neighbours('west', [NEIGHBOUR_Z, -20.5, -14, -8, -1.5, 4.5, 10.5, 16, carparkStreet.frontZ[0]],
+    [6.2, 7.8, 6.8, 8.2, 5.8, 7.4, 6.6, 7.8], (along) => [[-GROUND_X, NEIGHBOUR_X], along]),
+  ...neighbours('east', [NEIGHBOUR_Z, -19, -12.5, -6, 0.5, 7, 13.5, carparkStreet.roadZ[0]],
+    [7.6, 8.4, 7.2, 8.8, 7.8, 8.4, 7.4], (along) => [[STRIP_X, GROUND_X], along]),
+  // Hose cabinets: by the core's doors on every deck, and at the ends of the island where a pillar holds one.
+  ...CARPARK_FLOORS_Y.map((y, i) => cabinet(`l${i}-core`, y, [CORE.x[1], CORE.x[1] + 0.3], [-16.8, -16.16])),
+  ...[L0, L1].map((y, i) => cabinet(`l${i}-north`, y, [SPINE_X - 0.32, SPINE_X + 0.32],
+    [NORTH_EDGE + PILLAR_M, NORTH_EDGE + PILLAR_M + 0.3])),
+  cabinet('l1-south', L1, [SPINE_X - 0.32, SPINE_X + 0.32], [SOUTH_EDGE - PILLAR_M - 0.3, SOUTH_EDGE - PILLAR_M]),
+  // Round mirrors on posts in the corners the lanes turn before, at the feet and the heads of the ramps.
+  ...([['l0-sw', L0], ['l1-sw', L1], ['l1-nw', L1], ['l1-se', L1], ['l1-ne', L1], ['l2-nw', L2], ['l2-ne', L2]] as const)
+    .map(([id, y]) => {
+      const x = id.endsWith('w') ? -IN_X : DOWN_OUT - MIRROR_M, z = id.includes('-s') ? IN_Z - MIRROR_M : -IN_Z;
+      return box(`carpark-mirror-${id}`, 'obstacle', 'mirror', [x, x + MIRROR_M], [y, y + 2.2], [z, z + MIRROR_M]);
+    }),
 ];
 
 /** Unseen, across a gateway to the street: only free drive can reach them. */
@@ -348,18 +381,35 @@ const end = (id: string, x: Range, fromZ: number) => {
 };
 
 const BIKE_HALF_M = 0.95;
+/** Rows of motorbikes: four by the stair core, four at each end of the island, where no bay fits. */
+const bikeRows: readonly { readonly xs: readonly number[]; readonly z: number; readonly decks: readonly number[] }[] = [
+  { xs: [-13.2, -12.4, -11.6, -10.8], z: CORE.z[1] + 0.03 + BIKE_HALF_M, decks: [L0, L1, L2] },
+  { xs: [-1.6, -0.8, 0, 0.8], z: -16.2, decks: [L0, L1] },
+  { xs: [3, 3.8, 4.6, 5.4], z: 16.2, decks: [L0, L1, L2] },
+];
+/**
+ * Parked cars by row, slot and deck, nose in. None stands in a bay that walkers pass, across from the
+ * start, or among the `parkingSpots`.
+ */
+const parkedCars: readonly (readonly [row: string, slot: number, y: number])[] = [
+  ['w', 9, L0], ['e', 7, L1], ['ie', 5, L2],
+  ['iw', 1, L0], ['iw', 8, L0], ['ie', 2, L0], ['e', 1, L0], ['e', 6, L0],
+  ['iw', 0, L1], ['iw', 9, L1], ['ie', 4, L1], ['e', 1, L1],
+  ['iw', 8, L2], ['e', 2, L2],
+];
+/** Lesson 7 keeps the props it had near its bounds: what came later within its reach is for free drive. */
+const lessonReach = (x: number, z: number, y: number) => y === L0 && x > -4 && z > -15;
 const props: readonly PropPlacement[] = [
-  // Motorbikes along the stair core's south face on L0.
-  ...[-13.2, -12.4, -11.6, -10.8].map((x, i): PropPlacement => ({
-    id: `carpark-bike-${i + 1}`, kind: 'motorbike', x, z: CORE.z[1] + 0.03 + BIKE_HALF_M,
-    yawRad: i % 2 === 0 ? 0 : Math.PI,
-  })),
-  // One parked car on each deck, nose in.
-  ...([['w', 9, L0], ['e', 7, L1], ['ie', 5, L2]] as const).map(([row, slot, y], i): PropPlacement => {
-    const { centerM, headingRad } = carparkBay(row, slot, y);
+  ...bikeRows.flatMap(({ xs, z, decks }) => decks.flatMap((y) => xs.map((x, i) => ({ x, z, y, i }))))
+    .map(({ x, z, y, i }, n): PropPlacement => ({
+      id: `carpark-bike-${n + 1}`, kind: 'motorbike', x, z, ...(y === L0 ? {} : { y }),
+      yawRad: i % 2 === 0 ? 0 : Math.PI, ...(lessonReach(x, z, y) ? { freeDriveOnly: true } : {}),
+    })),
+  ...parkedCars.map(([row, slot, y], i): PropPlacement => {
+    const { centerM: [x, , z], headingRad } = carparkBay(row, slot, y);
     return {
-      id: `carpark-parked-car-${i + 1}`, kind: 'parked-car', x: centerM[0], z: centerM[2],
-      ...(y === L0 ? {} : { y }), yawRad: headingRad,
+      id: `carpark-parked-car-${i + 1}`, kind: 'parked-car', x, z, ...(y === L0 ? {} : { y }), yawRad: headingRad,
+      ...(lessonReach(x, z, y) ? { freeDriveOnly: true } : {}),
     };
   }),
 ];
@@ -444,11 +494,16 @@ export const carparkLayout: MapLayout = {
     carparkBay('iw', 3, L2), carparkBay('e', 6, L2),
   ],
   reviewPoses: [
-    { id: 'l0', x: SPAWN.x, y: L0, z: SPAWN.z, yawRad: SPAWN.yawRad },
+    { id: 'start', x: SPAWN.x, y: L0, z: SPAWN.z, yawRad: SPAWN.yawRad },
+    { id: 'l0', x: B_X, y: L0, z: 4, yawRad: 0 },
     { id: 'ramp-1', x: LANE_LINE_X, y: L0 + STOREY_M / 2, z: 0, yawRad: 0 },
     { id: 'l1', x: A_X, y: L1, z: -8, yawRad: Math.PI },
     { id: 'ramp-2', x: LANE_LINE_X, y: L1 + STOREY_M / 2, z: 0, yawRad: 0 },
     { id: 'l2', x: B_X, y: L2, z: 0, yawRad: Math.PI },
+    { id: 'ramp-down-2', x: DOWN_LINE_X, y: L1 + STOREY_M / 2, z: 0, yawRad: Math.PI },
+    { id: 'ramp-down-1', x: DOWN_LINE_X, y: L0 + STOREY_M / 2, z: 0, yawRad: Math.PI },
+    { id: 'way-in', x: B_X, y: L0, z: 18.5, yawRad: Math.PI },
+    { id: 'way-out', x: DOWN_LINE_X, y: L0, z: 16, yawRad: Math.PI },
   ],
   boundaries: [
     // In the way in, where the lowered arm stands in lessons.
