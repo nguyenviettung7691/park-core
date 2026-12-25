@@ -24,7 +24,7 @@ Three switches under {ui:worldElementsLabel} decide what is on the road. For qui
 People and cars try to avoid you, but not always in time:
 
 - Pedestrians stop and wait, or step aside, when your car comes. If your car blocks their way, they walk round you or turn back.
-- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back. In {map:garage} and {map:roadside}, it waits behind you instead. It overtakes only in the middle part of the street.
+- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back. In {map:garage}, it waits behind you until you move on. In {map:roadside}, it also waits, and overtakes only in the middle part of the street.
 - In rain and fog, all the cars drive more slowly, except in {map:garage}.
 
 ## Six maps

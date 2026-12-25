@@ -24,14 +24,14 @@ Ba công tắc ở phần {ui:worldElementsLabel} quyết định trên đườn
 Người và xe cố tránh bạn, nhưng không phải lúc nào cũng kịp:
 
 - Người đi bộ dừng chờ hoặc né khi xe bạn chạy tới. Nếu bạn đứng chắn lối, họ đi vòng hoặc quay lại.
-- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại. Riêng ở {map:garage} và {map:roadside}, xe chờ phía sau bạn. Xe chỉ vượt ở đoạn giữa phố.
+- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại. Riêng ở {map:garage}, xe chờ phía sau tới khi bạn đi tiếp. Ở {map:roadside}, xe cũng chờ, và chỉ vượt ở đoạn giữa phố.
 - Trong mưa và sương mù, các ô tô đều chạy chậm lại, trừ ở {map:garage}.
 
 ## Sáu bản đồ
 
 Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, chọn {map:roadside}, {map:two-way} hoặc {map:park}. Muốn quen chỗ hẹp, chọn {map:alley}. Các hình dưới đây đều nhìn từ trên cao.
 
-{shot:map-garage | Rộng, nằm trong nhà, chạy một chiều. Có hai dốc, nhiều cột và ô kẻ vạch. Hợp để tập lùi vào ô.}
+{shot:map-garage | Rộng, nằm trong nhà, xe chạy một chiều. Có hai dốc, nhiều cột và ô kẻ vạch. Hợp để tập lùi vào ô.}
 
 {shot:map-roadside | Phố mua sắm dài khoảng 100 m, hai làn cùng chiều, có đường vòng quanh một dãy nhà. Hợp để tập đỗ song song.}
 

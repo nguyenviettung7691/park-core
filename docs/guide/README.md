@@ -69,4 +69,4 @@ column of the control card.
 ## Near the size limit
 
 Each PDF may have at most 2,097,152 bytes, and the build warns from 95%. Pictures take most of the space. Crop one more
-tightly (`crop`), save it smaller (`width: 800`, or 640 for two in a row) or drop one, in `tools/guide/shots.mjs`.
+tightly (`crop`), save it smaller (`width: 800`, or 640 for the maps) or drop one, in `tools/guide/shots.mjs`.
