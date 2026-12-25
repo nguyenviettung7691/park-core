@@ -115,7 +115,9 @@ meet on the east side, cars about to join also give way to the learner.
 ## Controls
 
 The first visit opens a three-step introduction to the goal, the controls and the pace. It
-can be skipped, and replayed from Help.
+can be skipped, and replayed from Help. The main menu and Help also open the user guide, a PDF
+in [Vietnamese](guide/park-core-huong-dan-su-dung.pdf) or
+[English](guide/park-core-user-guide-en.pdf).
 
 ![First introduction step: a car in its bay and the three conditions for finishing](images/app/onboarding.png)
 
@@ -229,7 +231,7 @@ paused drive.
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download is about 10 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download, user guide included, is about 14 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
 
 When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
 ngay*. It never interrupts a drive, and saved progress is kept.

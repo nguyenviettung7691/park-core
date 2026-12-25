@@ -10,6 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HOME = 'README.md';
 /** Folders under this one hold dated records; the sidebar folds them away. */
 const RECORDS = 'docs/superpowers/';
+/** The user guide's chapters, whose `{kind:id}` tokens are filled in from the app. */
+const CHAPTER = /^docs\/guide\/(vi|en)\/[^/]+\.md$/;
 /** GitHub's forbidden characters for page names, and the leading `_` of its sidebar and footer. */
 const BAD_NAME = /^_|[\\/:*?"<>|]/;
 /** A fenced block, or inline code that does not run past its paragraph. */
@@ -37,7 +39,7 @@ function anchors(text) {
   const seen = new Map();
   const fenced = /^([ \t>]*)(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)??[ \t>]*\2[`~]*[ \t]*$/gm;
   return new Set([...text.replace(fenced, '').matchAll(/^#{1,6} +(.+)$/gm)].map(([, title]) => {
-    const slug = title.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim().toLowerCase()
+    const slug = title.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<\/?(?:b|kbd)\b[^>]*>/g, '').trim().toLowerCase()
       .replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '').replace(/ /g, '-');
     const count = seen.get(slug) ?? 0;
     seen.set(slug, count + 1);
@@ -58,7 +60,11 @@ export function buildWiki({ files, read, repo }) {
   const copies = files.filter((path) => path.startsWith('docs/') && !path.endsWith('.md'));
   const problems = [];
   const text = (path) => read(path).replace(/\r\n/g, '\n');
-  const name = (path) => path === HOME ? 'Home' : posix.basename(path, '.md');
+  const baseName = (path) => path === HOME ? 'Home' : posix.basename(path, '.md');
+  const sharing = Map.groupBy(documents, (path) => baseName(path).toLowerCase());
+  /** The wiki's address has no folder, so pages that share a file name get their folder's name too. */
+  const name = (path) => path !== HOME && sharing.get(baseName(path).toLowerCase()).length > 1
+    ? `${baseName(path)}-${posix.basename(posix.dirname(path))}` : baseName(path);
   const page = (path) => `${github}/wiki/${encodeURIComponent(name(path))}`;
   const original = (path) => `${github}/blob/main/${encodeURI(path)}`;
 
@@ -102,14 +108,14 @@ export function buildWiki({ files, read, repo }) {
       }
       return part.replace(LINK, (_, link) => `](${address(path, link)})`);
     });
-    pages.set(path === HOME ? 'Home.md' : path, `${body.trimEnd()}\n\n---\n\n` +
+    pages.set(path === HOME ? 'Home.md' : posix.join(posix.dirname(path), `${name(path)}.md`), `${body.trimEnd()}\n\n---\n\n` +
       `*This page is a copy of [${path}](${original(path)}). Edits made in the wiki are overwritten; ` +
       'change the original instead.*\n');
   }
 
   const folders = Map.groupBy(documents.filter((path) => path !== HOME), (path) => posix.dirname(path));
   const sections = [...folders].sort(([a], [b]) => a < b ? -1 : 1).map(([folder, paths]) => {
-    const list = paths.map((path) => `- [${name(path)}](${page(path)})`).join('\n');
+    const list = paths.map((path) => `- [${baseName(path)}](${page(path)})`).join('\n');
     return `${folder}/`.startsWith(RECORDS)
       ? `<details>\n<summary><b>${folder}</b></summary>\n\n${list}\n\n</details>` : `**${folder}**\n\n${list}`;
   });
@@ -117,7 +123,37 @@ export function buildWiki({ files, read, repo }) {
   return { pages, copies, problems };
 }
 
-function main([target]) {
+/**
+ * Reads the repository's files as the wiki shows them: in a chapter of the user guide, the names,
+ * keys and pictures that its tokens stand for are filled in.
+ * @param {string} root
+ * @returns {Promise<(path: string) => string>}
+ */
+export async function documentReader(root) {
+  const { loadAppFacts } = await import('./guide/app-facts.mjs');
+  const { expandTokens } = await import('./guide/tokens.mjs');
+  const file = (path) => readFileSync(join(root, path), 'utf8');
+  const facts = await loadAppFacts(root);
+  const labelsEn = JSON.parse(file('docs/guide/labels-en.json'));
+  return (path) => {
+    const lang = CHAPTER.exec(path)?.[1];
+    if (!lang) return file(path);
+    const expand = (text) => expandTokens(text, { facts, lang, labelsEn, figure });
+    // As in the PDF, the picture of a map has the map's name before its caption.
+    const figure = (id, caption) => {
+      const map = /^map-(.+)$/.exec(id)?.[1];
+      const named = map && Object.hasOwn(facts.map, map) ? `${expand(`{map:${map}}`)}. ` : '';
+      return `![${caption}](../images/${id}.jpg)<br><sub>${named}${caption}</sub>`;
+    };
+    try {
+      return expand(file(path));
+    } catch (error) {
+      throw new Error(`${path}: ${error.message}`, { cause: error });
+    }
+  };
+}
+
+async function main([target]) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const out = target && resolve(target);
   if (!out || !existsSync(out) || readdirSync(out).some((entry) => entry !== '.git')) {
@@ -127,7 +163,7 @@ function main([target]) {
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0')
     .filter((path) => path && existsSync(join(root, path)));
   const { pages, copies, problems } = buildWiki({
-    files, read: (path) => readFileSync(join(root, path), 'utf8'),
+    files, read: await documentReader(root),
     repo: process.env.GITHUB_REPOSITORY ?? 'nguyenviettung7691/park-core',
   });
   if (problems.length > 0) {
@@ -145,5 +181,5 @@ function main([target]) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }

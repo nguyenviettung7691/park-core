@@ -25,7 +25,10 @@ behind the repository.
 ## Limits
 
 - GitHub shows a wiki page at `/wiki/<name>`, without its folder. Folders exist in the wiki's files and
-  sidebar only, so two documents may not share a file name.
+  sidebar only. Documents that share a file name, such as the English and Vietnamese guide chapters,
+  get their folder's name added: `/wiki/01-welcome-en` *(my call, 2026-12-25)*.
+- The user guide's chapters hold codes such as `{ui:startStage}` that its PDFs replace with the app's
+  names, keys and pictures. The wiki shows them replaced too *(my call, 2026-12-25)*.
 - Links are written as full addresses, the form GitHub documents for wikis. Documents link to wiki
   pages, pictures to the wiki's own copy, and everything else to the file on `main`.
 - The wiki needs one page made by hand before anything can be pushed to it. Done on 2026-12-25.

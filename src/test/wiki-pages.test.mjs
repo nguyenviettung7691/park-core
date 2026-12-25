@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildWiki } from '../../tools/wiki-pages.mjs';
+import { buildWiki, documentReader } from '../../tools/wiki-pages.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const WIKI = 'https://github.com/o/r/wiki';
@@ -88,15 +88,27 @@ describe('wiki pages', () => {
     ].join('\n\n') + '\n');
   });
 
+  it('names pages that would share an address after their folders, and keeps the folders', () => {
+    const { pages, problems } = wiki({
+      'README.md': '# R\n[one](docs/x/a.md) [home](docs/home.md)', 'docs/home.md': '# H\n',
+      'docs/x/a.md': '# 1\n[two](../y/A.md#2)', 'docs/y/A.md': '# 2\n', 'docs/y/b.md': '# 3\n',
+    });
+    expect(problems).toEqual([]);
+    expect([...pages.keys()].sort()).toEqual(
+      ['Home.md', '_Sidebar.md', 'docs/home-docs.md', 'docs/x/a-x.md', 'docs/y/A-y.md', 'docs/y/b.md']);
+    expect(pages.get('Home.md')).toContain(`[one](${WIKI}/a-x) [home](${WIKI}/home-docs)`);
+    expect(pages.get('docs/x/a-x.md')).toContain(`[two](${WIKI}/A-y#2)`);
+    expect(pages.get('docs/x/a-x.md')).toContain(`[docs/x/a.md](${MAIN}/docs/x/a.md)`);
+    expect(pages.get('_Sidebar.md')).toContain(`**docs/x**\n\n- [a](${WIKI}/a-x)`);
+  });
+
   it.each([
     ['a missing file', { 'docs/a.md': '[x](gone.md)' }, 'docs/a.md: no such file: gone.md'],
     ['a path outside the repository', { 'docs/a.md': '[x](../../x.md)' }, 'docs/a.md: no such file: ../../x.md'],
     ['a missing heading', { 'docs/a.md': '[x](b.md#no)', 'docs/b.md': '# B\n' }, 'docs/a.md: no such heading: b.md#no'],
     ['a heading that only exists in code', { 'docs/a.md': '[x](#no)\n\n```\n# No\n```' }, 'docs/a.md: no such heading: #no'],
-    ['two pages with one name', { 'docs/x/a.md': '# 1\n', 'docs/y/A.md': '# 2\n' },
-      'docs/y/A.md: the wiki would show it at the same address as docs/x/a.md'],
-    ['a page that hides Home', { 'docs/home.md': '# 1\n' },
-      'docs/home.md: the wiki would show it at the same address as README.md'],
+    ['two pages with one name in folders with one name', { 'docs/x/en/a.md': '# 1\n', 'docs/y/en/A.md': '# 2\n' },
+      'docs/y/en/A.md: the wiki would show it at the same address as docs/x/en/a.md'],
     ['a name wikis reserve', { 'docs/_Sidebar.md': '# 1\n' }, 'docs/_Sidebar.md: a wiki page cannot have this name'],
     ['a name wikis forbid', { 'docs/a:b.md': '# 1\n' }, 'docs/a:b.md: a wiki page cannot have this name'],
     ['a link with a title', { 'docs/a.md': '[x](b.md "B")', 'docs/b.md': '# B\n' },
@@ -109,13 +121,22 @@ describe('wiki pages', () => {
     expect(wiki({ 'README.md': '# R\n', ...texts }).problems).toEqual([problem]);
   });
 
-  it('has no problems with this repository\'s documents', () => {
+  it('has no problems with this repository\'s documents, and fills in the user guide', async () => {
     const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0')
       .filter((path) => path && existsSync(join(root, path)));
-    const { pages, problems } = buildWiki({ files, read: (path) => readFileSync(join(root, path), 'utf8'), repo: 'o/r' });
+    const { pages, problems } = buildWiki({ files, read: await documentReader(root), repo: 'o/r' });
     expect(problems).toEqual([]);
     expect(pages.size).toBeGreaterThan(5);
-  });
+
+    const english = pages.get('docs/guide/en/01-welcome-en.md');
+    expect(english).toContain('<b class="ui" lang="vi">Bắt đầu bài học</b> (Start lesson)');
+    expect(english).toContain(`![The main menu. Bright border: selected lesson. Green tick: finished. Padlock: still locked.](${RAW}/docs/guide/images/menu.jpg)`);
+    expect(pages.get('docs/guide/en/10-free-drive-en.md')).toContain('Hầm gửi xe B1</b>');
+    expect(pages.get('docs/guide/vi/control-card-vi.md')).toContain('<kbd>W</kbd>');
+    for (const [path, text] of pages) {
+      if (/^docs\/guide\/(vi|en)\//.test(path)) expect(text, path).not.toMatch(/\{\w+:/);
+    }
+  }, 30_000);
 });
 
 describe('wiki pages command', () => {
@@ -133,7 +154,7 @@ describe('wiki pages command', () => {
     expect(result.status).toBe(0);
     expect(readdirSync(out).sort()).toEqual(['.git', 'Home.md', '_Sidebar.md', 'docs']);
     expect(readFileSync(join(out, 'docs/images/app/menu.png')).equals(readFileSync(join(root, 'docs/images/app/menu.png')))).toBe(true);
-  });
+  }, 30_000);
 
   it('refuses a folder that holds anything else, and a missing argument', () => {
     const out = folder();

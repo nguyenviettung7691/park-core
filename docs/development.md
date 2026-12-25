@@ -37,6 +37,8 @@ npx playwright install chromium
 | `npm run assets:generate` | Rebuilds the 3D models from their sources |
 | `npm run assets:check` | Fails if a published model is stale or over its limits |
 | `npm run assets:review` | Takes comparison pictures of a candidate model |
+| `npm run guide:build` | Retakes outdated user guide pictures and prints its PDFs |
+| `npm run guide:check` | Fails if the user guide is outdated or misses a lesson, map or control |
 | `npm run icons:generate` | Redraws the app icons |
 
 After changing `public/park-core-mark.svg`, run `npm run icons:generate` and commit the PNGs in
@@ -47,11 +49,17 @@ After changing `public/park-core-mark.svg`, run `npm run icons:generate` and com
 | When | What runs |
 |---|---|
 | Before a pull request | `npm run test:affected` |
-| Every pull request and `main` | Unit tests, model check, type check, build, `@smoke` browser tests, production checks. Model review runs on `main`, and on pull requests that change 3D files or their code |
+| Every pull request and `main` | Unit tests, model check, type check, build, `@smoke` browser tests, production checks, user guide check. Model review runs on `main`, and on pull requests that change 3D files or their code |
 | Every night, on request, or with the `full-tests` label | The whole browser suite |
 
 The rules for writing and labelling tests are in [AGENTS.md](../AGENTS.md). Browser tests
 cover Chromium only.
+
+## User guide
+
+A pull request that changes what a learner sees or does also updates the guide in `docs/guide`.
+Its check fails only a pull request that changes something the guide depends on; otherwise it
+warns. [Changing the user guide](guide/README.md) explains how.
 
 ## Performance benchmark
 
@@ -102,7 +110,9 @@ The [wiki](https://github.com/nguyenviettung7691/park-core/wiki) is a copy of `R
 started by hand. Edit documents here, never in the wiki, where edits are overwritten.
 
 - Write links as `[text](path)`. The unit tests fail on a link that would not work in the wiki.
-- Give each document its own file name: the wiki shows a page at its name, without its folder.
+- Prefer a file name of its own for each document: the wiki shows a page at its name, without its
+  folder. Documents that share a name get their folder's name added, such as `01-welcome-en`.
+- User guide chapters appear with their tokens filled in, as in the PDFs.
 
 ## Still to be validated
 

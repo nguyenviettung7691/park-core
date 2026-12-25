@@ -28,6 +28,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.glb': 'model/gltf-binary',
+  '.pdf': 'application/pdf',
 };
 
 /** Release 2's sw.js: every 32-hex revision changes, as if every stable-named file changed. */

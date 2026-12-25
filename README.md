@@ -16,6 +16,10 @@ spatial awareness, with an interface in Vietnamese.
 **[Open Park-Core](https://park-core.nguyenviettung.id.vn/)** in a desktop browser such as
 Chrome or Edge, in a window at least 1024 px wide.
 
+**User guide (PDF):** [Hướng dẫn sử dụng](docs/guide/park-core-huong-dan-su-dung.pdf) ·
+[English guide](docs/guide/park-core-user-guide-en.pdf). The game opens both from the main menu
+and from Help.
+
 ![Main menu: the selected lesson with its diagram, and the path of nine lessons](docs/images/app/menu.png)
 
 ## Features
@@ -68,6 +72,7 @@ Tests, builds and releases are described in [development](docs/development.md).
 ## Documents
 
 - [Features](docs/features.md): what the app does and how to control it
+- [Changing the user guide](docs/guide/README.md): how its text, pictures and PDFs are made
 - [Architecture](docs/architecture.md): how it is built, and the rules it keeps
 - [Development](docs/development.md): set up, test, measure and release
 - [Asset pipeline](docs/asset-pipeline.md): how to change a 3D model
@@ -84,6 +89,7 @@ qualified teaching or supervised practice.
 ## Licence
 
 Code, tools and documents are [MIT](LICENSE). The 3D artwork, its
-[sources](tools/asset-designs/LICENSE) and [pictures of it](docs/images/LICENSE) are
+[sources](tools/asset-designs/LICENSE) and pictures of it, in the
+[documents](docs/images/LICENSE) and the [user guide](docs/guide/LICENSE), are
 [CC BY-NC 4.0](public/assets/LICENSE): free to share and adapt with attribution, but not for
 commercial use. Third-party packages keep their own licences.
