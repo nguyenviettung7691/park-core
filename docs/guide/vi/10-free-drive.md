@@ -19,19 +19,19 @@ Ba công tắc ở phần {ui:worldElementsLabel} quyết định trên đườn
 |---|---|
 | {ui:worldPedestrians} | Có người đi lại ở mọi bản đồ |
 | {ui:worldCars} | Có ô tô chạy, trừ {map:carpark} |
-| {ui:worldObstacles} | Có thêm xe máy và xe đỗ, hoặc đá và cành cây ở công viên. Công tắc này không dùng được ở {map:garage} |
+| {ui:worldObstacles} | Có thêm xe máy và xe đỗ, hoặc đá và cành cây ở công viên |
 
 Người và xe cố tránh bạn, nhưng không phải lúc nào cũng kịp:
 
 - Người đi bộ dừng chờ hoặc né khi xe bạn chạy tới. Nếu bạn đứng chắn lối, họ đi vòng hoặc quay lại.
-- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại. Riêng ở {map:roadside}, xe chờ phía sau bạn và chỉ vượt ở đoạn giữa phố.
-- Trong mưa và sương mù, các ô tô đều chạy chậm lại.
+- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại. Riêng ở {map:garage} và {map:roadside}, xe chờ phía sau bạn. Xe chỉ vượt ở đoạn giữa phố.
+- Trong mưa và sương mù, các ô tô đều chạy chậm lại, trừ ở {map:garage}.
 
 ## Sáu bản đồ
 
 Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, chọn {map:roadside}, {map:two-way} hoặc {map:park}. Muốn quen chỗ hẹp, chọn {map:alley}. Các hình dưới đây đều nhìn từ trên cao.
 
-{shot:map-garage | Nền phẳng, rộng, nằm trong nhà. Có ô kẻ vạch và bốn cột. Hợp để tập lùi thẳng.}
+{shot:map-garage | Rộng, nằm trong nhà, chạy một chiều. Có hai dốc, nhiều cột và ô kẻ vạch. Hợp để tập lùi vào ô.}
 
 {shot:map-roadside | Phố mua sắm dài khoảng 100 m, hai làn cùng chiều, có đường vòng quanh một dãy nhà. Hợp để tập đỗ song song.}
 
@@ -73,7 +73,7 @@ Mưa làm mặt đường trơn hơn, nên xe phanh dài hơn. Mưa và sương 
 
 ## Khi va chạm
 
-Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật cản. Ở {map:roadside}, chuyến lái cũng dừng khi bạn chạy quá một trong hai đầu phố, với thông báo {ui:contactStopMapEnd} Lúc này bạn không lái tiếp từ chỗ cũ được.
+Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật cản. Chuyến lái cũng dừng khi bạn ra khỏi cổng {map:garage} hoặc chạy quá một trong hai đầu {map:roadside}, với thông báo {ui:contactStopMapEnd} Lúc này bạn không lái tiếp từ chỗ cũ được.
 
 {shot:contact | Xe vừa chạm đuôi một xe đang đỗ.}
 

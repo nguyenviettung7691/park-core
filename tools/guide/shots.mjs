@@ -12,7 +12,7 @@
  * @property {number} [margin] CSS pixels kept around the crop, 8 by default.
  * @property {(string | { selector: string, place: 'above' | 'below' })[]} [markers] CSS selectors to
  *   number, on the element's top-left corner or clear of it.
- * @property {1280 | 800} width Width of the saved picture, which is never enlarged.
+ * @property {1280 | 800 | 640} width Width of the saved picture, which is never enlarged.
  */
 
 /*
@@ -121,14 +121,14 @@ export const SHOTS = [
   { id: 'history', group: 'ui', state: 'history', window: PAGE, crop: '.history-list', width: 800 },
   ...[
     // At each of these times the map's people and cars are in view.
-    { map: 'garage', actorsAtS: 22, from: [25, 31, 33], at: [0.8, 0, 2] },
+    { map: 'garage', actorsAtS: 20, from: [11, 84, -7], at: [0.5, 0, -7] },
     { map: 'roadside', actorsAtS: 20, from: [-24, 76, 46], at: [11, 0, 2] },
     { map: 'alley', actorsAtS: 26, from: [0, 68, 16], at: [0, 0, 1.5] },
     { map: 'two-way', actorsAtS: 22, from: [39.5, 48, -46], at: [1, 0, -2.5] },
     { map: 'park', actorsAtS: 12, from: [41, 49, -51], at: [2, 0, -4.5] },
     { map: 'carpark', actorsAtS: 14, from: [36, 41, 44], at: [0.5, 0, 2] },
   ].map((view) => /** @type {const} */ ({
-    id: `map-${view.map}`, group: 'fixture', state: 'mapOverview', args: view, window: [800, 500], width: 800,
+    id: `map-${view.map}`, group: 'fixture', state: 'mapOverview', args: view, window: [800, 500], width: 640,
   })),
   // The same place each time, with houses ahead for the light, and a gate behind for the mirror.
   ...[
@@ -145,7 +145,7 @@ export const SHOTS = [
   })),
   {
     id: 'contact', group: 'drive', state: 'contact',
-    args: { map: 'two-way', settings: { cameraMode: 'chase' }, keys: [['b', 0.1]] }, window: SCREEN, width: 800,
+    args: { map: 'two-way', settings: { cameraMode: 'chase' }, keys: [['b', 0.1]] }, window: [1024, 536], width: 800,
   },
   {
     id: 'settings-view', group: 'ui', state: 'settings', args: { tab: 'view' }, window: PAGE,
