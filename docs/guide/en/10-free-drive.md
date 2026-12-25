@@ -24,7 +24,7 @@ Three switches under {ui:worldElementsLabel} decide what is on the road. For qui
 People and cars try to avoid you, but not always in time:
 
 - Pedestrians stop and wait, or step aside, when your car comes. If your car blocks their way, they walk round you or turn back.
-- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back. In {map:garage}, it waits behind you until you move on. In {map:roadside}, it also waits, and overtakes only in the middle part of the street.
+- Cars brake when you are in front of them, and wait until you move on. In {map:roadside}, they may overtake you, but only in the middle part of the street. In {map:alley}, {map:two-way} and {map:park}, a car that meets you nose to nose backs away after a few seconds.
 - In rain and fog, all the cars drive more slowly, except in {map:garage}.
 
 ## Six maps
@@ -39,7 +39,7 @@ Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roads
 
 {shot:map-two-way | A street with shops, a crossing and cars parked at the kerb. Good for parking while cars go by.}
 
-{shot:map-park | A quiet road through grass, with a gravel parking place on each side. Good for pulling over.}
+{shot:map-park | A road past a lotus pond, with a gravel parking place on each side. Good for pulling over.}
 
 {shot:map-carpark | Three levels joined by ramps, the lower two covered. Good for climbing ramps and entering angled bays.}
 
@@ -73,7 +73,7 @@ Rain makes the road more slippery, so the car takes longer to stop. Rain and fog
 
 ## After a collision
 
-The drive stops when the body of the car touches a person, another car or an obstacle, or you drive out of {map:garage} or past either end of {map:roadside}. You cannot drive on from there.
+The drive stops when the body of the car touches a person, another car or an obstacle, or when you leave the map through a gateway or past the end of a road. You cannot drive on from there.
 
 {shot:contact | The car has just hit the back of a parked car. The message says that it touched an obstacle or the ground.}
 

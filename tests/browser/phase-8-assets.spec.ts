@@ -131,17 +131,19 @@ for (const stage of STAGE_IDS) {
 }
 
 // Busiest ambient moments: five actors (two cars, three walkers) on the one-way street at 32 s,
-// five in the basement at 162 s (its cars wait there: the learner stands in the south aisle), three on
-// the two-way street at 52 s, two in the alley at 22 s, in the park at 12 s and in the car park at 14 s.
+// five in the basement at 162 s (its cars wait there: the learner stands in the south aisle), four on
+// the two-way street at 52 s, four in the park at 72 s (a car and three walkers), three in the alley at 70 s
+// and two in the car park at 14 s.
 for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '&pose=south-aisle'], ['roadside', 32, 5],
-  ['alley', 22, 2], ['two-way', 52, 3], ['park', 12, 2], ['carpark', 14, 2]] as const) {
+  ['alley', 70, 3], ['two-way', 52, 4], ['park', 72, 4], ['carpark', 14, 2]] as const) {
   test(`${environment} ambient actors stay within the sandbox budget`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=cuv&environment=${environment}&actorsAtS=${actorsAtS}${pose}`)).toBe('ready');
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect(report.actorsVisible).toBe(busiest);
-    expect(report.actorsMaxVisible).toBeLessThanOrEqual(environment === 'roadside' || environment === 'garage' ? 5 : 3);
+    expect(report.actorsMaxVisible).toBeLessThanOrEqual(
+      environment === 'roadside' || environment === 'garage' ? 5 : environment === 'two-way' || environment === 'park' ? 4 : 3);
     for (const frame of report.frames) {
       expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(100);
     }
@@ -154,18 +156,23 @@ for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '
   });
 }
 
-// The most main-pass calls found in free drive on the two busiest maps, with the chase camera.
+// The most main-pass calls found in free drive on the maps with traffic, with the chase camera.
 // The street: the learner stopped across both lanes at its north end, night storm, traffic queued
 // behind (five actors from 86 to 94 s) and the camera turned back at it. The lit learner lamps make it
 // 95 calls and a picked mirror 96. The basement by day, as rain never falls there: 78 calls at the
 // start, 92 in the south aisle and 87 on the top lane with the cars held up, and 91 when the learner
-// drives up across the south aisle as they come through.
+// drives up across the south aisle as they come through. The alley in a night storm: 72 calls in the
+// cross lane as the car and two walkers come up behind. The two-way street and the park: 83 calls each,
+// from the west end down the whole road with five actors out.
 const busiestPlaces = [
   { environment: 'roadside', pose: 'north-end', conditions: '&time=night&rain=storm', atS: 88, yawRad: -2.8, actors: 5 },
   { environment: 'garage', pose: 'spawn', conditions: '&time=daytime', atS: 160, yawRad: 0, actors: 4 },
   { environment: 'garage', pose: 'south-aisle', conditions: '&time=daytime', atS: 161, yawRad: -1.92, actors: 5 },
   { environment: 'garage', pose: 'top-lane', conditions: '&time=daytime', atS: 161, yawRad: -1.92, actors: 4 },
   { environment: 'garage', pose: 'aisle-queue', conditions: '&time=daytime', atS: 281, yawRad: 0, actors: 5 },
+  { environment: 'alley', pose: 'cross-lane-peak', conditions: '&time=night&rain=storm', atS: 74, yawRad: 0, actors: 3 },
+  { environment: 'two-way', pose: 'west-peak', conditions: '&time=night&rain=storm', atS: 52, yawRad: 0, actors: 5 },
+  { environment: 'park', pose: 'west-peak', conditions: '&time=night&rain=storm', atS: 60, yawRad: 0, actors: 5 },
 ] as const;
 for (const { environment, pose, conditions, atS, yawRad, actors } of busiestPlaces) for (const vehicle of ['sedan', 'cuv']) {
   test(`${vehicle} with every lamp lit before the traffic at the ${environment} ${pose} stays within the sandbox budget`, async ({ page }, info) => {

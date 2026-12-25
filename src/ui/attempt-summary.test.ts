@@ -43,7 +43,19 @@ describe('attempt summary', () => {
     expect(obstacleLabel('alley-block-n1')).toBe(vi.obstacleBuilding);
     expect(obstacleLabel('alley-gate-a')).toBe(vi.obstacleWall);
     expect(obstacleLabel('alley-bike-a1')).toBe(vi.obstacleMotorbike);
+    expect(obstacleLabel('alley-stall-tea')).toBe('Quán trà đá');
+    expect(obstacleLabel('alley-plants-w')).toBe('Chậu cây');
+    expect(obstacleLabel('alley-shrine')).toBe('Cây hương thờ');
+    expect(obstacleLabel('alley-pole-a')).toBe(vi.obstaclePole);
     expect(obstacleLabel('park-tree-n3')).toBe(vi.obstacleTree);
+    for (const [id, label] of [['park-banyan', 'Thân cây'], ['park-pond-ne', 'Bờ hồ sen'], ['park-lotus-e', 'Bờ hồ sen'],
+      ['park-platform', 'Sàn câu cá'], ['park-pavilion-floor', 'Chòi nghỉ'], ['park-pavilion-column-sw', 'Chòi nghỉ'],
+      ['park-cart-juice', 'Xe hàng rong'], ['park-cafe-juice', 'Bàn ghế quán nước'], ['park-exercise-bars', 'Dụng cụ tập thể dục'],
+      ['park-lamp-nw', 'Cột đèn'], ['park-sign-name', 'Biển công viên'], ['park-sign-map', 'Biển công viên'],
+      ['park-bin-n', 'Thùng rác'], ['park-bench-pond', 'Ghế công viên'], ['park-plants-lawn', 'Bồn hoa'],
+      ['park-shrub-sw', 'Hàng rào cây'], ['park-temple-gate', 'Cổng đền'], ['park-grove-nw', 'Hàng rào cây']] as const) {
+      expect(obstacleLabel(id), id).toBe(label);
+    }
     expect(obstacleLabel('park-prop-rock-2')).toBe(vi.obstacleRock);
     expect(obstacleLabel('carpark-pillar-e-sw')).toBe(vi.obstaclePillar);
     expect(obstacleLabel('carpark-parapet-l0-east')).toBe(vi.obstacleParapet);
@@ -62,6 +74,19 @@ describe('attempt summary', () => {
     expect(obstacleLabel('two-way-house-n3')).toBe(vi.obstacleBuilding);
     expect(obstacleLabel('two-way-bike-n2')).toBe(vi.obstacleMotorbike);
     expect(obstacleLabel('two-way-parked-car-1')).toBe(vi.obstacleParkedCar);
+    expect(obstacleLabel('two-way-tree-yard-west')).toBe(vi.obstacleTree);
+    expect(obstacleLabel('two-way-plants-nw')).toBe('Chậu cây');
+    expect(obstacleLabel('two-way-stall-fruit')).toBe('Sạp hàng');
+    expect(obstacleLabel('two-way-cart-kem')).toBe('Xe hàng rong');
+    expect(obstacleLabel('two-way-shelter')).toBe('Trạm xe buýt');
+    expect(obstacleLabel('two-way-gate-west')).toBe('Cổng trường');
+    expect(obstacleLabel('two-way-flagpole')).toBe('Cột cờ');
+    expect(obstacleLabel('two-way-bench-east')).toBe(vi.obstacleBench);
+    expect(obstacleLabel('two-way-end-west')).toBe('Hết khu vực lái');
+    expect(obstacleLabel('two-way-end-east')).toBe('Hết khu vực lái');
+    expect(obstacleLabel('park-end-west')).toBe('Hết khu vực lái');
+    expect(obstacleLabel('park-end-east')).toBe('Hết khu vực lái');
+    expect(obstacleLabel('park-bamboo-w1')).toBe(vi.obstacleHedge);
     expect(obstacleLabel('roadside-curb-right')).toBe(vi.obstacleRoadsideCurb);
     expect(obstacleLabel('roadside-curb-loop-east')).toBe(vi.obstacleRoadsideCurb);
     expect(obstacleLabel('roadside-block-w1')).toBe(vi.obstacleBuilding);

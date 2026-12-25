@@ -46,7 +46,7 @@ function worldYaw(node: Object3D): number {
   return Math.atan2(-axle.z, axle.x);
 }
 
-const calm = { strideM: 0, steerRad: 0, braking: false, indicator: 'off' as const };
+const calm = { strideM: 0, steerRad: 0, braking: false, reversing: false, indicator: 'off' as const };
 
 describe('npc car', () => {
   it('scales uniformly to the model length with its base on y = 0', () => {
@@ -80,14 +80,19 @@ describe('npc car', () => {
     expect(frontAt.x).toBeCloseTo(rearAt.x, 6);
   });
 
-  it('shows brake lamps only while braking and hides reverse lamps', () => {
+  it('shows brake lamps only while braking and reverse lamps only while backing out', () => {
     const car = createNpcCar(template(), 'sedan');
     const brake = car.root.getObjectByName('BrakeLampsLit')!;
     car.update(calm, false, 0);
     expect(brake.visible).toBe(false);
     car.update({ ...calm, braking: true }, false, 0);
     expect(brake.visible).toBe(true);
-    expect(car.root.getObjectByName('ReverseLampsLit')!.visible).toBe(false);
+    const reverse = car.root.getObjectByName('ReverseLampsLit')!;
+    expect(reverse.visible).toBe(false);
+    car.update({ ...calm, reversing: true }, false, 0);
+    expect([reverse.visible, brake.visible]).toEqual([true, false]);
+    car.update(calm, false, 0);
+    expect(reverse.visible).toBe(false);
   });
 
   it('turn lamp blinks at 1.5 Hz only on its side', () => {

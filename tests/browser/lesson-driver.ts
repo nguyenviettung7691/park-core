@@ -12,6 +12,7 @@ import { wheelStops, wheelStopTouchingPose } from '../../src/test/wheel-stop-pos
 import { vi } from '../../src/messages';
 import { SHIFT_STEP_S } from '../../src/vehicle/rig';
 import { pathTo, shifterOf, type ShiftMove, type ShifterState } from '../../src/vehicle/shifter';
+import { steerAlong } from './steering';
 
 // 90 s plus 20 s for yielding to scripted actors (the driver brakes while any is active), in
 // simulated drive time: on software GL the simulation runs at about half of wall time.
@@ -49,7 +50,6 @@ const ROUTE_OVERRUN_M: Readonly<Partial<Record<StageId, number>>> = { 8: 0.1 };
 const ROUTE_RADIUS_M = 5;
 const ROUTE_SPACING_M = 0.04;
 const LOOKAHEAD_SAMPLES = 30;
-const STEERING_DEAD_ZONE = 0.02;
 const PAD_BUTTON_COUNT = 16;
 const SHIFT_KEYS: Readonly<Record<ShiftMove, string>> = {
   up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
@@ -119,6 +119,8 @@ declare global {
     lessonPad: PadState & { id: string; index: number; connected: boolean; mapping: string; timestamp: number };
     parkObs: {
       poll(input: PollInput): Promise<ObservationSnapshot>;
+      /** What the app is paused for at this moment, or null. */
+      pausedFor(): string | null;
     };
   }
 }
@@ -176,6 +178,7 @@ export async function installObservationAndPad(page: Page): Promise<void> {
     });
 
     window.parkObs = {
+      pausedFor: () => paused,
       async poll({ steering, throttle, brake, buttons }) {
         const pad = window.lessonPad;
         const set = (index: number, value: number) => {
@@ -392,29 +395,6 @@ export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Da
   return route;
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-
-/**
- * Pure pursuit with the rear axle along `route`: moves `near` on to the route point nearest the axle
- * and steers for the point `lookaheadSamples` further on, or for the last one near the route's end.
- */
-export function steerAlong(
-  route: readonly Vec3Data[], near: number, { pose, headingRad }: VehicleTelemetry, profile: VehicleProfile,
-  lookaheadSamples: number,
-): { readonly near: number; readonly axis: number } {
-  const rear = rearAxleCenter(pose, profile);
-  const distanceM = ([x, , z]: Vec3Data) => Math.hypot(x - rear[0], z - rear[2]);
-  while (near < route.length - 1 && distanceM(route[near + 1]) <= distanceM(route[near])) near++;
-  const look = route[Math.min(route.length - 1, near + lookaheadSamples)];
-  const dx = look[0] - rear[0], dz = look[2] - rear[2];
-  const lateral = dx * Math.cos(headingRad) - dz * Math.sin(headingRad);
-  const delta = Math.atan(profile.wheelbaseM * 2 * lateral / Math.max(dx * dx + dz * dz, 0.25));
-  const wheel = clamp(delta * profile.steeringRatio / profile.steeringWheelLockRad, -1, 1);
-  // Calibrated axis: +1 steers right; normalisation removes a 2% dead zone.
-  const axis = Math.abs(wheel) < 1e-3 ? 0
-    : Math.sign(wheel) * (STEERING_DEAD_ZONE + (1 - STEERING_DEAD_ZONE) * Math.abs(wheel));
-  return { near, axis };
-}
 const fmt = (values: readonly number[]) => values.map((v) => v.toFixed(2)).join(',');
 
 function describe(stageId: StageId, vehicleId: VehicleId, phase: string, snap: ObservationSnapshot, extra = ''): string {

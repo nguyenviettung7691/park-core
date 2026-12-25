@@ -302,8 +302,10 @@ interface Overhead { scene: import('three').Scene; renderer: import('three').Web
  * gets the app's own noon light here, and the camera moves to `from`, looking `at`.
  */
 const mapOverview: State = async (page, args) => {
-  const { map, actorsAtS, from, at } =
-    args as { map: EnvironmentId; actorsAtS: number; from: Vec3Data; at: Vec3Data };
+  interface View { from: Vec3Data; at: Vec3Data }
+  const { map, actorsAtS, menu, ...guide } = args as unknown as View & { map: EnvironmentId; actorsAtS: number; menu?: View };
+  // Set by tools/menu-pictures.mjs.
+  const { from, at } = process.env.MENU_VIEWS && menu ? menu : guide;
   // three.js announces its scenes and renderers to this object.
   await page.addInitScript(() => {
     const overhead: Record<string, unknown> = {};

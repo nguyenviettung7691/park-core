@@ -8,11 +8,13 @@ import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { environmentDimensions } from '../environments';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { PROP_SPECS } from '../props';
+import { scenarios } from '../../lessons/scenarios';
 import { mapLayouts } from './index';
 import {
-  blockingColliders, colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre,
+  colliderPolygon, footprintAt, footprintAtAxle, kinematicPathIsClear, manoeuvre, polygonGapM,
   routeIsClear, routeSamples, spawnIsClear, turningRadius, yawOf,
 } from './layout-test-utils';
+import { sweep as sweepActor } from './traffic-test-utils';
 import { twoWayCrossings, twoWayLayout } from './twoWay';
 
 const vehicles = Object.values(profiles);
@@ -32,8 +34,8 @@ const spawnFootprint = (profile: VehicleProfile) =>
   footprintAt(profile, twoWayLayout.spawn.x, twoWayLayout.spawn.z, twoWayLayout.spawn.yawRad);
 
 describe('two-way map layout', () => {
-  it('is registered as the two-way layout map, 60 x 6 x 30 m', () => {
-    expect(environmentDimensions['two-way']).toEqual([60, 6, 30]);
+  it('is registered as the two-way layout map, 88 x 8 x 52 m', () => {
+    expect(environmentDimensions['two-way']).toEqual([88, 8, 52]);
     expect(mapLayouts['two-way']).toBe(twoWayLayout);
     expect(twoWayLayout.id).toBe('two-way');
   });
@@ -56,7 +58,8 @@ describe('two-way map layout', () => {
   });
 
   it('runs a 0.3 x 0.11 m curb along the full length of each side of the 6 m road', () => {
-    const curbs = twoWayLayout.solids.filter(({ kind }) => kind === 'curb');
+    // The corners into the cross streets are pieces of their own (`twoWay-traffic.test.ts`).
+    const curbs = twoWayLayout.solids.filter(({ id, kind }) => kind === 'curb' && !id.includes('-corner-'));
     expect(curbs.map(({ centerM }) => centerM[2]).sort((a, b) => a - b)).toEqual([-3.15, 3.15]);
     for (const { id, art, centerM, halfExtentsM, yawRad } of curbs) {
       expect(art, id).toBe('curb');
@@ -65,7 +68,7 @@ describe('two-way map layout', () => {
       expect(centerM[1], id).toBeCloseTo(0.055, 9);
       expect(halfExtentsM[1] * 2, id).toBeCloseTo(0.11, 9);
       expect(halfExtentsM[2] * 2, id).toBeCloseTo(0.3, 9);
-      expect(halfExtentsM[0], id).toBeGreaterThanOrEqual(dimX / 2 - 0.5);
+      expect(halfExtentsM[0], id).toBeGreaterThanOrEqual(29.5);
     }
     expect(twoWayLayout.solids.filter(({ art }) => art === 'curb').every(({ kind }) => kind === 'curb'))
       .toBe(true);
@@ -79,7 +82,10 @@ describe('two-way map layout', () => {
       expect(solid.kind, solid.id).toBe('obstacle');
       expect(solid.centerM[1], solid.id).toBeCloseTo(solid.halfExtentsM[1], 9);
       expect(solid.halfExtentsM[1] * 2, solid.id).toBeLessThanOrEqual(6);
-      for (const [, , z] of colliderPolygon(solid)) expect(Math.abs(z), solid.id).toBeGreaterThanOrEqual(6.5 - 1e-9);
+      // The road ends in the cross streets, with houses on their far side.
+      for (const [x, , z] of colliderPolygon(solid)) {
+        expect(Math.abs(z) >= 6.5 - 1e-9 || Math.abs(x) >= 40, `${solid.id} at (${x}, ${z})`).toBe(true);
+      }
     }
     for (const solid of behind.filter(({ art }) => art === 'building')) {
       expect(solid.halfExtentsM[1] * 2, solid.id).toBeGreaterThanOrEqual(4.5);
@@ -196,6 +202,69 @@ describe('two-way parallel parking at full lock', () => {
     });
 });
 
+describe('two-way street furniture (issue #117)', () => {
+  const furniture = twoWayLayout.solids.filter(({ art }) => art !== 'building' && art !== 'fence' && art !== 'curb');
+  /** Its box, `marginM` larger all round. */
+  const grown = (solid: (typeof furniture)[number], marginM: number) => orientedRectangle(solid.centerM,
+    solid.halfExtentsM[0] + marginM, solid.halfExtentsM[2] + marginM, solid.yawRad);
+
+  it('puts up stalls, carts, a bus stop, trees, poles, bins and signs', () => {
+    const arts = new Set(furniture.map(({ art }) => art));
+    for (const art of ['stall', 'cart', 'cafe', 'shelter', 'tree-trunk', 'plants', 'pole', 'bin', 'sign', 'gate'] as const) {
+      expect(arts.has(art), art).toBe(true);
+    }
+  });
+
+  it('stands 0.4 m or more off whatever a car sweeps: the route, the ways into the gaps and the traffic', () => {
+    const swept = [
+      ...vehicles.flatMap((profile) => routeSamples(twoWayLayout.route, 0.1)
+        .map(({ x, z, yawRad }) => footprintAt(profile, x, z, yawRad))),
+      ...ambientSchedules['two-way'].filter(({ actor }) => actor.kind === 'car')
+        .flatMap(({ actor }) => [...sweepActor(actor)].map(({ polygon }) => polygon)),
+    ];
+    for (const solid of furniture) {
+      expect(swept.some((body) => polygonsOverlap(body, grown(solid, 0.4))), solid.id).toBe(false);
+      // No parking manoeuvre goes over a kerb.
+      for (const [, , z] of colliderPolygon(solid)) expect(Math.abs(z), solid.id).toBeGreaterThan(3.4);
+    }
+  });
+
+  it("stands clear of every step a walker may take aside, and out of reach of lesson 8's sensors", () => {
+    const { centerM, halfWidthM, halfLengthM, headingRad } = scenarios[8].drivingBounds;
+    const lesson = orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad);
+    const walkers = [...ambientSchedules['two-way'], ...scenarios[8].actors].map(({ actor }) => actor)
+      .filter(({ kind }) => kind === 'pedestrian');
+    for (const solid of furniture) {
+      // The sensors look 2.55 m ahead of a car inside the bounds: what is further changes no reading.
+      expect(polygonGapM(colliderPolygon(solid), lesson), `${solid.id} from lesson 8`).toBeGreaterThan(2.55);
+      for (const walker of walkers) {
+        for (const { at: [x, z], segment } of sweepActor(walker)) {
+          const yawRad = yawOf(walker.path[segment]!, walker.path[segment + 1]!);
+          const [left, right] = walker.yields?.[segment]?.roomM ?? [0, 0];
+          // The body and the room either side of its line, as one box.
+          const half = walker.halfExtentsM[0] + (left + right) / 2, aside = (right - left) / 2;
+          const reach = orientedRectangle([x + Math.cos(yawRad) * aside, 0, z - Math.sin(yawRad) * aside],
+            half, walker.halfExtentsM[2], yawRad);
+          if (polygonsOverlap(reach, grown(solid, 0))) expect.fail(`${walker.id} meets ${solid.id} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+        }
+      }
+    }
+  });
+
+  it('names a review pose for each part of the drive, clear of everything', () => {
+    expect(twoWayLayout.reviewPoses?.map(({ id }) => id)).toEqual(['west-shops', 'mid-block', 'parked-row', 'school-gate',
+      'zebra', 'bus-stop', 'east-end', 'east-back', 'row-back', 'west-end', 'school-yard']);
+    for (const { id, x, y, z, yawRad } of twoWayLayout.reviewPoses ?? []) {
+      expect(y, id).toBe(0);
+      for (const profile of vehicles) {
+        const polygon = footprintAt(profile, x, z, yawRad);
+        const hits = solidColliders().filter((box) => polygonsOverlap(polygon, colliderPolygon(box)));
+        expect(hits.map((box) => box.id), id).toEqual([]);
+      }
+    }
+  });
+});
+
 describe('two-way ambient actors', () => {
   const entries = ambientSchedules['two-way'];
   const cars = entries.filter(({ actor }) => actor.kind === 'car');
@@ -205,27 +274,31 @@ describe('two-way ambient actors', () => {
   const zRange = (path: readonly GroundPoint[]) =>
     [Math.min(...path.map(([, z]) => z)), Math.max(...path.map(([, z]) => z))] as const;
 
-  it('drives one car each way on the right at 20 km/h, entering at the map edges', () => {
+  it('drives one car each way on the right at 20 km/h, from one cross street to the other', () => {
     expect(cars).toHaveLength(2);
     for (const { actor } of cars) expect(actor.cruiseMps).toBe(ROADSIDE_CAR_MPS);
     const east = cars.find(({ actor }) => actor.path.at(-1)![0] > actor.path[0]![0])!.actor;
     const west = cars.find(({ actor }) => actor.path.at(-1)![0] < actor.path[0]![0])!.actor;
-    // Both enter at the map edge, out of the learner's forward view at the spawn.
-    expect(east.path[0]).toEqual([-29.5, 1.5]);
-    expect(west.path[0]![0]).toBe(29.5);
-    expect(east.path[0]![1]).toBe(1.5);
-    expect(east.path.at(-1)![1]).toBe(1.5);
-    expect(Math.abs(west.path[0]![1] + 1.5)).toBeLessThanOrEqual(0.3);
+    expect([east.path[0], east.path.at(-1)]).toEqual([[-35.5, 23.5], [35.5, 23.5]]);
+    expect([west.path[0], west.path.at(-1)]).toEqual([[35.5, -23.5], [-35.5, -23.5]]);
+    // Their lines past the parked row. Between x = +/-29.5 nothing else bends.
+    const onRoad = (path: readonly GroundPoint[]) => path.filter(([x]) => Math.abs(x) < 29.5);
+    expect(onRoad(east.path)).toEqual([[-20.11, 1.5], [-18.9, 1.15], [-17.2, 0.65], [-14.9, 0.1],
+      [-12.2, -0.4], [-9.5, -0.63], [15.4, -0.63], [17.9, -0.4], [20.4, 0.1], [22.5, 0.65], [24, 1.12],
+      [25.2, 1.5]]);
+    expect(onRoad(west.path)).toEqual([]);
   });
 
-  it('keeps each car in its lane, the +X car edging out no further than z = -0.2 past the parked row', () => {
+  it('keeps each car in its lane, the +X car moving out no further than z = -0.63 past the parked row', () => {
+    // Out there it clears a learner anywhere in a painted gap (z >= 0.58) by 0.15 m, and no more.
     // The passing stretch: the parked row and two car lengths either side for the lane changes.
     const passing = (x: number) => x >= row.x0 - 4 * CAR_HALF_LENGTH_M && x <= row.x1 + 4 * CAR_HALF_LENGTH_M;
     for (const { actor } of cars) {
-      const laneCentre = actor.path[0]![1] > 0 ? 1.5 : -1.5;
+      const laneCentre = actor.id === 'car-two-way-east' ? 1.5 : -1.5;
       for (const { x, z } of routeSamples(actor.path, 0.25)) {
+        if (Math.abs(x) > 29.5) continue;
         if (laneCentre > 0 && passing(x)) {
-          expect(z, `${actor.id} at ${x}`).toBeGreaterThanOrEqual(-0.2);
+          expect(z, `${actor.id} at ${x}`).toBeGreaterThanOrEqual(-0.63);
           expect(z, `${actor.id} at ${x}`).toBeLessThanOrEqual(1.8);
         } else {
           expect(Math.abs(z - laneCentre), `${actor.id} at ${x}`).toBeLessThanOrEqual(0.3);
@@ -243,7 +316,11 @@ describe('two-way ambient actors', () => {
     const xs = crossers.map(({ actor }) => actor.path[0]![0]);
     expect(xs).toContain(twoWayCrossings.zebraX);
     expect(xs).toContain(twoWayCrossings.midBlockX);
-    for (const { actor } of crossers) expect(new Set(actor.path.map(([x]) => x)).size, actor.id).toBe(1);
+    // Straight over: where the path goes on from x = xs, it is across the road.
+    for (const { actor: { id, path } } of crossers) {
+      expect(path[1]![0], id).toBeCloseTo(path[0]![0], 9);
+      expect(Math.abs(path[1]![1]), id).toBeGreaterThan(5);
+    }
     for (let a = 0; a < crossers.length; a += 1) {
       for (let b = a + 1; b < crossers.length; b += 1) {
         expect(Math.abs(crossers[a]!.startS - crossers[b]!.startS)).toBeGreaterThanOrEqual(7);
@@ -271,22 +348,6 @@ describe('two-way ambient actors', () => {
         for (const box of solidColliders()) {
           expect(polygonsOverlap([[point[0], 0, point[1]]], colliderPolygon(box)), `${actor.id} ${box.id}`)
             .toBe(false);
-        }
-      }
-    }
-  });
-
-  it('sweeps each actor box along its whole path without touching a solid or a parked car', () => {
-    for (const { actor } of entries) {
-      for (let i = 1; i < actor.path.length; i += 1) {
-        const [from, to] = [actor.path[i - 1]!, actor.path[i]!];
-        for (let t = 0; t <= 1; t += 0.01) {
-          const centre: GroundPoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-          const polygon = actorPolygon(centre, actor.halfExtentsM, yawOf(from, to));
-          for (const box of blockingColliders(twoWayLayout)) {
-            expect(polygonsOverlap(polygon, colliderPolygon(box)), `${actor.id} ${box.id} at ${centre}`)
-              .toBe(false);
-          }
         }
       }
     }
@@ -371,10 +432,10 @@ describe('two-way ambient actors', () => {
         { actor: east!, startS: Math.max(0, -delayS), periodS: 1000 },
         { actor: west!, startS: Math.max(0, delayS), periodS: 1000 },
       ] };
-      const frames = simulate(schedule, away, 30);
+      const frames = simulate(schedule, away, 45);
       const track = (id: string) => frames.map((boxes) => boxes.find((box) => box.id === id) ?? null);
       const [eastTrack, westTrack] = [track(east!.id), track(west!.id)];
-      // Both appear, drive their whole path without turning back, and are gone well before 30 s.
+      // Both appear, drive their whole path without turning back, and are gone well before 45 s.
       for (const [actor, boxes, sign] of [[east!, eastTrack, 1], [west!, westTrack, -1]] as const) {
         const xs = boxes.flatMap((box) => box ? [box.centerM[0]] : []);
         expect(xs.length, `${actor.id} delay ${delayS}`).toBeGreaterThan(0);

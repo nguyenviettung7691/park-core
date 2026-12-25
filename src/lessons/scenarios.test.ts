@@ -1,6 +1,10 @@
+import * as CANNON from 'cannon-es';
 import { describe, expect, it } from 'vitest';
-import type { GroundPoint, StageId, Vec3Data } from '../contracts';
-import { collidersForEnvironment } from '../world/colliders';
+import type { BodyPose, GroundPoint, StageId, Vec3Data, VehicleProfile } from '../contracts';
+import { createSensors, sensorIgnoredBodies } from '../sensors/proximity';
+import {
+  addColliderBoxes, collidersForEnvironment, collidersForScenario, createWorld,
+} from '../world/colliders';
 import { orientedRectangle } from '../world/footprint';
 import { profiles } from '../vehicle/profiles';
 import { vi as messages } from '../messages';
@@ -67,8 +71,8 @@ describe('authored lesson scenarios', () => {
     });
   });
 
-  // The basement (issue #117) was rebuilt round these lessons: what they ask must not move with it.
-  describe('the basement lessons, exactly as they were before its rebuild', () => {
+  // Issue #117 rebuilds the maps round these lessons: what they ask must not move with them.
+  describe('the lessons, exactly as they were before their maps were rebuilt', () => {
     const region = (centerM: Vec3Data, halfWidthM: number, halfLengthM: number, headingRad: number) =>
       ({ centerM, halfWidthM, halfLengthM, headingRad });
     const spawns = (x: number, z: number, yawRad: number) => ({
@@ -78,18 +82,25 @@ describe('authored lesson scenarios', () => {
       ({ id, kind: 'obstacle', centerM, halfExtentsM, yawRad: 0 });
     const stop = (id: string, x: number, z: number) =>
       ({ id, kind: 'wheel-stop', centerM: [x, 0.055, z], halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0 });
-    const target = (area: ReturnType<typeof region>, headingToleranceDeg: number) => ({
-      region: area, insetM: 0.05, stationaryDwellS: 2, curbId: null, curbGapRangeM: null,
+    const target = (area: ReturnType<typeof region>, headingToleranceDeg: number,
+      curbId: string | null = null) => ({
+      region: area, insetM: 0.05, stationaryDwellS: 2, curbId, curbGapRangeM: curbId && [0.15, 0.3],
       headingToleranceRad: headingToleranceDeg * Math.PI / 180,
     });
     const walker = (id: string, path: readonly GroundPoint[]) => ({
       id, kind: 'pedestrian', halfExtentsM: [0.25, 0.85, 0.25], path, cruiseMps: 1.4,
       detour: { kind: 'turn-back' },
     });
+    const sedan = (id: string, path: readonly GroundPoint[]) => ({
+      id, kind: 'car', halfExtentsM: [1.06, 0.725, 2.3], path, cruiseMps: 2.78,
+      detour: { kind: 'turn-back' }, model: 'sedan',
+    });
     const drivingBounds = region([0, 0, 0], 8.5, 13.5, 0);
+    const east = -Math.PI / 2;
+    const lesson7Bay = region([14.690063509461098, 0, -4.330127018922194], 1.25, 2.6, -Math.PI / 3);
     const pinned = {
       1: {
-        spawnByVehicle: spawns(0, 9, 0), drivingBounds,
+        environmentId: 'garage', spawnByVehicle: spawns(0, 9, 0), drivingBounds,
         regions: { setup: region([0, 0, 9], 3, 2.5, 0), target: region([0, 0, -5], 1.5, 3, 0) },
         target: target(region([0, 0, -5], 1.5, 3, 0), 8),
         actors: [{
@@ -104,7 +115,7 @@ describe('authored lesson scenarios', () => {
         conditions: { timeOfDay: 'daytime', weather: 'clear' }, strictness: 'easy',
       },
       2: {
-        spawnByVehicle: spawns(0, 10, Math.PI), drivingBounds,
+        environmentId: 'garage', spawnByVehicle: spawns(0, 10, Math.PI), drivingBounds,
         regions: {
           setup: region([0, 0, 10], 3, 2.5, Math.PI), target: region([0, 0, -7], 1.4, 2.75, Math.PI),
         },
@@ -121,16 +132,13 @@ describe('authored lesson scenarios', () => {
         conditions: { timeOfDay: 'noon', weather: 'clear' }, strictness: 'easy',
       },
       6: {
-        spawnByVehicle: spawns(5.4, 9, Math.PI), drivingBounds,
+        environmentId: 'garage', spawnByVehicle: spawns(5.4, 9, Math.PI), drivingBounds,
         regions: {
           setup: region([5.4, 0, 9], 2.5, 2.5, Math.PI), target: region([5.4, 0, -7], 1.3, 2.65, Math.PI),
         },
         target: target(region([5.4, 0, -7], 1.3, 2.65, Math.PI), 6),
         actors: [{
-          actor: {
-            id: 'car-stage4-aisle', kind: 'car', halfExtentsM: [1.06, 0.725, 2.3],
-            path: [[-12.2, -1], [12.2, -1]], cruiseMps: 2.78, detour: { kind: 'turn-back' }, model: 'sedan',
-          },
+          actor: sedan('car-stage4-aisle', [[-12.2, -1], [12.2, -1]]),
           trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
         }],
         obstacles: [
@@ -139,14 +147,152 @@ describe('authored lesson scenarios', () => {
         ],
         conditions: { timeOfDay: 'night', weather: 'clear' }, strictness: 'medium',
       },
+      3: {
+        environmentId: 'park', spawnByVehicle: spawns(-10.5, 1.25, east),
+        drivingBounds: region([-4.5, 0, 3], 5.5, 9.5, east),
+        regions: {
+          setup: region([-10.5, 0, 1.25], 1.5, 3, east), target: region([-3.6, 0, 4], 1.3, 3, east),
+        },
+        target: target(region([-3.6, 0, 4], 1.3, 3, east), 8),
+        actors: [{
+          actor: walker('ped-lesson3-verge', [[-15, 3.1], [-12, 3.1], [-12, 9.2]]),
+          trigger: 'indicator-right', delayS: 0, checkMoment: 'signal-right', side: 'right',
+        }],
+        obstacles: [], conditions: { timeOfDay: 'daybreak', weather: 'cloudy' }, strictness: 'easy',
+      },
+      5: {
+        environmentId: 'alley', spawnByVehicle: spawns(15.16, -1.55, east),
+        drivingBounds: region([9.6, 0, -0.7], 2.9, 9.6, east),
+        regions: {
+          setup: region([15.16, 0, -1.55], 1.2, 2, east), target: region([8.6, 0, 0.9], 1.3, 2.8, east),
+        },
+        target: target(region([8.6, 0, 0.9], 1.3, 2.8, east), 6),
+        actors: [{
+          actor: walker('ped-lesson5-lane', [[11.6, -5.5], [11.6, -2.9], [-0.6, -2.9]]),
+          trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
+        }],
+        obstacles: [], conditions: { timeOfDay: 'sunset', weather: 'fog' }, strictness: 'medium',
+      },
+      7: {
+        environmentId: 'carpark', spawnByVehicle: spawns(8.8, 16, 0),
+        drivingBounds: region([12.4, 0, 5.8], 5.2, 13.1, 0),
+        regions: { setup: region([8.8, 0, 16], 1.5, 2.5, 0), target: lesson7Bay },
+        target: target(lesson7Bay, 6),
+        actors: [{
+          actor: sedan('car-lesson7-aisle', [[-4, 20], [15.3, 20]]),
+          trigger: 'indicator-right', delayS: 0, checkMoment: 'signal-right', side: 'rear',
+        }],
+        obstacles: [], conditions: { timeOfDay: 'afternoon', weather: 'cloudy' }, strictness: 'medium',
+      },
+      8: {
+        environmentId: 'two-way', spawnByVehicle: spawns(2.2, -0.45, east),
+        drivingBounds: region([1.3, 0, 0.085], 3.085, 8.2, east),
+        regions: {
+          setup: region([2.2, 0, -0.45], 1.5, 2, east), target: region([-4.2, 0, 1.87], 1.3, 2.7, east),
+        },
+        target: target(region([-4.2, 0, 1.87], 1.3, 2.7, east), 5, 'two-way-curb-north'),
+        actors: [{
+          actor: walker('ped-lesson8-sidewalk', [[-12, 5.74], [5.5, 5.74]]),
+          trigger: 'indicator-right', delayS: 0, checkMoment: 'signal-right', side: 'right',
+        }, {
+          actor: walker('ped-lesson8-crossing', [[-14, 5.2], [-14, -5.2]]),
+          trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
+        }],
+        obstacles: [], conditions: { timeOfDay: 'night', weather: 'heavy-rain' }, strictness: 'hard',
+      },
     };
 
-    it.each([1, 2, 6] as const)('lesson %i', (stageId) => {
-      const { spawnByVehicle, drivingBounds: bounds, regions, target: goal, actors, obstacles,
-        conditions, strictness, environmentId } = authoredScenarios[stageId];
-      expect(environmentId).toBe('garage');
-      expect({ spawnByVehicle, drivingBounds: bounds, regions, target: goal, actors, obstacles,
-        conditions, strictness }).toEqual(pinned[stageId]);
+    it.each([1, 2, 3, 5, 6, 7, 8] as const)('lesson %i', (stageId) => {
+      const { environmentId, spawnByVehicle, drivingBounds: bounds, regions, target: goal, actors,
+        obstacles, conditions, strictness } = authoredScenarios[stageId];
+      expect({ environmentId, spawnByVehicle, drivingBounds: bounds, regions, target: goal, actors,
+        obstacles, conditions, strictness }).toEqual(pinned[stageId]);
+    });
+
+    /** What each sensor of a car standing at `pose` reads: solid and distance; clear ones are left out. */
+    function readingsAt(stageId: StageId, profile: VehicleProfile, pose: BodyPose) {
+      const world = createWorld();
+      const colliders = addColliderBoxes(world, collidersForScenario(authoredScenarios[stageId]));
+      const body = new CANNON.Body({ mass: 0 });
+      body.position.set(...pose.positionM);
+      body.quaternion.set(...pose.rotation);
+      world.addBody(body);
+      const { readings } = createSensors(world, body, profile, sensorIgnoredBodies(colliders)).sample(0);
+      expect(readings).toHaveLength(10);
+      return Object.fromEntries(readings.flatMap(({ id, distanceM, obstacleId }) => {
+        if (distanceM === null) return [];
+        const hit = world.bodies.find((other) => String(other.id) === obstacleId)!;
+        return [[id, [colliders.idForBody(hit), Number(distanceM.toFixed(4))]]];
+      }));
+    }
+
+    const lesson5Bay = {
+      'front-right': ['alley-house-n6', 1.7], 'front-right-outer': ['alley-house-n6', 0.4619],
+      'rear-right': ['alley-house-n5', 1.7], 'rear-right-outer': ['alley-house-n5', 0.4619],
+    };
+    const readings = {
+      3: { sedan: { spawn: {}, target: {} }, cuv: { spawn: {}, target: {} } },
+      5: {
+        sedan: {
+          spawn: {
+            'front-left-outer': ['alley-house-c4', 1.3279], 'front-left': ['alley-end-x', 2.2228],
+            'front-center': ['alley-end-x', 1.925], 'front-right': ['alley-house-n7', 1.4],
+            'front-right-outer': ['alley-house-n7', 0.2887],
+          },
+          target: { ...lesson5Bay, 'rear-center': ['alley-parked-car', 1.215] },
+        },
+        cuv: {
+          spawn: {
+            'front-left-outer': ['alley-house-c4', 1.3279], 'front-left': ['alley-end-x', 2.4177],
+            'front-center': ['alley-end-x', 2.0938], 'front-right': ['alley-house-n7', 1.4],
+            'front-right-outer': ['alley-house-n7', 0.2887],
+          },
+          target: { ...lesson5Bay, 'rear-center': ['alley-parked-car', 1.2962] },
+        },
+      },
+      7: {
+        sedan: {
+          spawn: {},
+          target: {
+            'front-center': ['carpark-parapet-l0-east', 1.4183],
+            'front-right': ['carpark-parapet-l0-east', 1.0033],
+            'front-right-outer': ['carpark-parapet-l0-east', 0.8987],
+          },
+        },
+        cuv: {
+          spawn: {},
+          target: {
+            'front-center': ['carpark-parapet-l0-east', 1.5871],
+            'front-right': ['carpark-parapet-l0-east', 1.1495],
+            'front-right-outer': ['carpark-parapet-l0-east', 1.0675],
+          },
+        },
+      },
+      8: {
+        sedan: {
+          spawn: {},
+          target: {
+            'front-center': ['two-way-parked-car-2', 2.185], 'rear-left': ['two-way-parked-car-1', 0.2483],
+            'rear-center': ['two-way-parked-car-1', 0.215], 'rear-right': ['two-way-parked-car-1', 0.2483],
+          },
+        },
+        cuv: {
+          spawn: { 'front-right-outer': ['two-way-parked-car-2', 0.8429] },
+          target: {
+            'front-center': ['two-way-parked-car-2', 2.3538], 'rear-left': ['two-way-parked-car-1', 0.342],
+            'rear-center': ['two-way-parked-car-1', 0.2962], 'rear-right': ['two-way-parked-car-1', 0.342],
+          },
+        },
+      },
+    };
+
+    it.each([3, 5, 7, 8] as const)('lesson %i sensor readings at its spawn and its target', (stageId) => {
+      const { spawnByVehicle, target: goal } = authoredScenarios[stageId];
+      const read = (profile: VehicleProfile) => ({
+        spawn: readingsAt(stageId, profile, poseFromSpawn(spawnByVehicle[profile.id])),
+        target: readingsAt(stageId, profile, poseAtRegion(goal.region, profile)),
+      });
+      expect({ sedan: read(profiles.sedan), cuv: read(profiles.cuv) }).toEqual(readings[stageId]);
     });
   });
 

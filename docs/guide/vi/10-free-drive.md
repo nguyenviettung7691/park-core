@@ -24,7 +24,7 @@ Ba công tắc ở phần {ui:worldElementsLabel} quyết định trên đườn
 Người và xe cố tránh bạn, nhưng không phải lúc nào cũng kịp:
 
 - Người đi bộ dừng chờ hoặc né khi xe bạn chạy tới. Nếu bạn đứng chắn lối, họ đi vòng hoặc quay lại.
-- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn vài giây, xe đó quay đầu và đi ngược lại. Riêng ở {map:garage}, xe chờ phía sau tới khi bạn đi tiếp. Ở {map:roadside}, xe cũng chờ, và chỉ vượt ở đoạn giữa phố.
+- Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn, xe chờ tới khi bạn đi tiếp. Riêng ở {map:roadside}, xe có thể vượt bạn ở đoạn giữa phố. Ở {map:alley}, {map:two-way} và {map:park}, xe gặp bạn đối đầu thì chờ vài giây rồi lùi lại theo đường cũ.
 - Trong mưa và sương mù, các ô tô đều chạy chậm lại, trừ ở {map:garage}.
 
 ## Sáu bản đồ
@@ -39,7 +39,7 @@ Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, ch�
 
 {shot:map-two-way | Phố có cửa hàng, vạch sang đường và xe đỗ sát lề. Hợp để tập đỗ khi có xe qua lại.}
 
-{shot:map-park | Con đường vắng giữa bãi cỏ, mỗi bên có một chỗ đỗ rải sỏi. Hợp để tập tấp vào ven đường.}
+{shot:map-park | Con đường qua công viên có hồ sen và nhiều cây, mỗi bên có một chỗ đỗ rải sỏi. Hợp để tập tấp vào ven đường.}
 
 {shot:map-carpark | Ba tầng nối với nhau bằng dốc, hai tầng dưới có mái che. Hợp để tập lên dốc và rẽ vào ô xiên.}
 
@@ -73,10 +73,10 @@ Mưa làm mặt đường trơn hơn, nên xe phanh dài hơn. Mưa và sương 
 
 ## Khi va chạm
 
-Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật cản. Chuyến lái cũng dừng khi bạn ra khỏi cổng {map:garage} hoặc chạy quá một trong hai đầu {map:roadside}, với thông báo {ui:contactStopMapEnd} Lúc này bạn không lái tiếp từ chỗ cũ được.
+Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật cản. Chuyến lái cũng dừng khi bạn ra khỏi bản đồ, qua cổng hoặc qua cuối đường, với thông báo {ui:contactStopMapEnd} Lúc này bạn không lái tiếp từ chỗ cũ được.
 
 {shot:contact | Xe vừa chạm đuôi một xe đang đỗ.}
 
-1. Đọc thông báo để biết xe đã chạm vào gì: người, xe đang chạy, hay vật cản như xe đỗ.
+1. Đọc thông báo để biết vì sao xe dừng: chạm người, chạm xe đang chạy, chạm vật cản như xe đỗ, hay đã hết khu vực lái.
 2. Nhấn {ui:resetPreview} để về chỗ xuất phát và lái lại.
 3. Muốn đổi bản đồ hoặc nghỉ, nhấn {ui:closePreview}.

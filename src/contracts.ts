@@ -186,10 +186,23 @@ export type GroundPoint = readonly [x: number, z: number];
 export type ActorTrigger = 'moving-off' | 'reverse-selected' | 'indicator-left'
   | 'indicator-right' | 'first-stop';
 export type CheckMoment = 'moving-off' | 'reverse' | 'signal-left' | 'signal-right';
-export type ActorDetour = { readonly kind: 'turn-back' }
+export type ActorDetour =
+  /**
+   * Held again on its way back, the actor leaves where it stands. With `heldAgain: 'turn-round'` (walkers
+   * only) it leaves only at an end of its route: each time it is held it turns round, back the way it came
+   * or on along its route, and a step aside near its route's end still leads to that end.
+   */
+  | { readonly kind: 'turn-back'; readonly heldAgain?: 'turn-round' }
   | { readonly kind: 'offset'; readonly lateralM: number }
-  /** Wait for as long as it takes (in a lesson, up to its lifetime): never turn back or step aside. */
-  | { readonly kind: 'wait' }
+  /**
+   * Wait for as long as it takes (in a lesson, up to its lifetime): never turn round or step aside, nor,
+   * without `headOn`, go back. With `headOn: 'reverse'` a car held nose to nose by the learner (facing
+   * up its route where the learner stands, round a corner too) backs out along its route, tail first, to
+   * the route's start. It does not begin while another car stands on that way back, so
+   * cars queueing behind it all wait; other cars then keep off the way back until it has gone.
+   * Its route may be shared only with other 'wait' cars.
+   */
+  | { readonly kind: 'wait'; readonly headOn?: 'reverse' }
   /**
    * Move to the other lane and back round a stopped learner, only within this stretch of the route.
    * `betweenM` must cover a straight stretch: the pass is measured along the car's heading.
@@ -251,9 +264,13 @@ export interface ActorDefinition {
   /**
    * Cars only: further stretches, each as `giveWayM` and `giveWayCurrentOnly`. For a car that passes
    * a junction more than once, letting others out on one lap and giving way there on the next.
+   * With `learnerOnly` the stretch is kept clear for the learner alone, by the rule of
+   * `giveWayToLearner` but whether or not the car carries it; other cars are ignored there.
+   * Cars that give way do not count one waiting there as on its way.
    */
   readonly furtherGiveWays?: readonly {
     readonly stretchM: readonly [fromM: number, toM: number]; readonly currentOnly: boolean;
+    readonly learnerOnly?: true;
   }[];
   /**
    * Cars that give way in full (`giveWayM`, `furtherGiveWays` that are not `currentOnly`): at those

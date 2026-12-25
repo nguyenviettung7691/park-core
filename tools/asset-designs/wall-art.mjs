@@ -156,6 +156,9 @@ const letters = (text) => [...text.normalize('NFC')].map((char) => {
 const lineWidth = (line) => line.reduce((sum, { base, width }, i) =>
   sum + (base === ' ' ? SPACE : width + (i < line.length - 1 ? GAP : 0)), 0);
 
+/** Width of a line of text written in letters 1 m tall. */
+export const letteringWidth = (text) => lineWidth(letters(text));
+
 /**
  * Vietnamese capitals on a wall, centred on `s`, standing on `y`, `capM` tall or less where the line
  * would be wider than `maxWidthM`. Reads left to right for whoever faces the wall.

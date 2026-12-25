@@ -158,6 +158,7 @@ export function createActorsScene(
             strideM: from.strideM + (pose.strideM - from.strideM) * alpha,
             steerRad: from.steerRad + (pose.steerRad - from.steerRad) * alpha,
             braking: pose.braking,
+            reversing: pose.reversing,
             indicator: pose.indicator,
           }, headlights, timeS);
         }

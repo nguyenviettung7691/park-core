@@ -167,12 +167,26 @@ function curbTouchSpawn(profile: VehicleProfile): SpawnPose {
     profile.centerOfMassHeightM, 0], yawRad: 0 };
 }
 
+interface GroundPose { readonly x: number; readonly y: number; readonly z: number; readonly yawRad: number }
+
 /**
- * Across the basement's south aisle, where the main-pass calls peak when the learner drives up as the
- * traffic comes through (281 s, chase camera). So its actors have met only a learner still in the
- * starting bay. For the budget check, not a review pose.
+ * Where the main-pass calls peak (chase camera) when the learner drives up as the traffic comes through.
+ * Its actors have met only a learner standing at `metAt`, or still at the start without one. For the
+ * budget check, not review poses.
  */
-const queuePose = { id: 'aisle-queue', x: 2, y: 0, z: 17.2, yawRad: 0 } as const;
+const peakPoses: Partial<Record<EnvironmentId, readonly (GroundPose & {
+  readonly id: string; readonly metAt?: GroundPose;
+})[]>> = {
+  // Across the south aisle, at 281 s.
+  garage: [{ id: 'aisle-queue', x: 2, y: 0, z: 17.2, yawRad: 0 }],
+  // In the cross lane, looking back along it.
+  alley: [{ id: 'cross-lane-peak', x: -2.4, y: 0, z: -2, yawRad: Math.PI / 2 }],
+  // Down the whole road from its west end. A learner still at the start would hold the +X car back.
+  'two-way': [{ id: 'west-peak', x: -23.5, y: 0, z: -1.6, yawRad: -Math.PI / 2,
+    metAt: { x: 20, y: 0, z: -8.7, yawRad: Math.PI / 2 } }],
+  park: [{ id: 'west-peak', x: -23.5, y: 0, z: -1.6, yawRad: -Math.PI / 2,
+    metAt: { x: 20, y: 0, z: -8.7, yawRad: Math.PI / 2 } }],
+};
 
 async function setup() {
   const params = new URLSearchParams(location.search);
@@ -190,8 +204,9 @@ async function setup() {
   const atStop = params.get('pose') === 'stop-touch';
   const atCurb = params.get('pose') === 'curb-touch';
   // A map review pose (floor or mid-ramp): the settle holds the car there in P with the parking brake.
-  const reviewPose = [...mapLayouts[environment]?.reviewPoses ?? [], ...environment === 'garage' ? [queuePose] : []]
-    .find(({ id }) => id === params.get('pose')) ?? null;
+  const peakPose = peakPoses[environment]?.find(({ id }) => id === params.get('pose')) ?? null;
+  const reviewPose = peakPose
+    ?? mapLayouts[environment]?.reviewPoses?.find(({ id }) => id === params.get('pose')) ?? null;
   if (params.has('pose') && !atStop && !atCurb && !reviewPose) throw new Error('Invalid capture pose');
   const actorsAtS = params.has('actorsAtS') ? Number(params.get('actorsAtS')) : null;
   if (actorsAtS !== null && !(Number.isFinite(actorsAtS) && actorsAtS >= 0 && actorsAtS <= 300)) {
@@ -225,15 +240,17 @@ async function setup() {
   if (atCurb && (scenario || environment !== 'roadside')) {
     throw new Error('A curb-touch capture needs the roadside sandbox');
   }
-  const arriving = reviewPose?.id === queuePose.id;
-  if (arriving) rig.settle(sandboxSpawn(environment, profiles[vehicle]));
-  const beforeArriving = arriving ? rig.snapshot(0).telemetry : null;
+  const onGround = ({ x, y, z, yawRad }: GroundPose): SpawnPose =>
+    ({ positionM: [x, y + profiles[vehicle].centerOfMassHeightM, z], yawRad });
+  if (peakPose) {
+    rig.settle(peakPose.metAt ? onGround(peakPose.metAt) : sandboxSpawn(environment, profiles[vehicle]));
+  }
+  const beforeArriving = peakPose ? rig.snapshot(0).telemetry : null;
   if (reviewPose && scenario) throw new Error('A review-pose capture needs the sandbox');
   rig.settle(atCurb ? curbTouchSpawn(profiles[vehicle]) : scenario ? atStop
     ? stopTouchSpawn(scenario, profiles[vehicle])
     : scenario.spawnByVehicle[vehicle] : reviewPose
-    ? { positionM: [reviewPose.x, reviewPose.y + profiles[vehicle].centerOfMassHeightM, reviewPose.z],
-      yawRad: reviewPose.yawRad }
+    ? onGround(reviewPose)
     : sandboxSpawn(environment, profiles[vehicle]));
   let current = rig.snapshot(0);
   if (atCurb) {

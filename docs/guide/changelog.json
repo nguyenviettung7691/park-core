@@ -1,4 +1,7 @@
 [
+  { "edition": 3, "date": "2026-12-25", "ticket": 117,
+    "vi": "Làm lại ngõ hẹp, đường hai chiều và công viên: xe ở đó chờ khi bạn chắn đường, và chuyến lái dừng ở cuối bản đồ.",
+    "en": "The alley, two-way street and park are rebuilt: cars there wait when you block the way, and the drive stops at the ends of the map." },
   { "edition": 2, "date": "2026-12-25", "ticket": 133,
     "vi": "Màn hình chính mới: các nút ở đầu trang, chọn xe và bản đồ bằng hình, lái tự do có mục riêng.",
     "en": "The new main menu: the buttons at the top, cars and maps chosen by their pictures, and a section of its own for free drive." },

@@ -1,8 +1,6 @@
 import type { AmbienceOneShot } from '../ambience';
-import type { VoiceKit } from './core';
+import { toneNote } from './core';
 import { synthMotorbike } from './street';
-
-const SILENT = 0.0001;
 
 const level = (peak: number) => (Number.isFinite(peak) && peak > 0 ? peak : 0);
 const offset = (delayS: number) => (Number.isFinite(delayS) && delayS > 0 ? delayS : 0);
@@ -53,46 +51,13 @@ export const synthDoor: AmbienceOneShot = {
   },
 };
 
-interface Note {
-  readonly fromHz: number;
-  readonly toHz: number;
-  readonly peak: number;
-  readonly delayS: number;
-  readonly attackS: number;
-  readonly durationS: number;
-}
-
-/** One sine note with its own envelope, so not counted against MAX_ONE_SHOTS. */
-function sineNote(kit: VoiceKit, { fromHz, toHz, peak, delayS, attackS, durationS }: Note) {
-  const { context } = kit;
-  const start = context.currentTime + delayS;
-  const end = start + durationS;
-  const osc = context.createOscillator();
-  const gain = context.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(fromHz, start);
-  osc.frequency.exponentialRampToValueAtTime(toHz, end);
-  gain.gain.setValueAtTime(SILENT, start);
-  gain.gain.linearRampToValueAtTime(peak, start + attackS);
-  gain.gain.exponentialRampToValueAtTime(SILENT, end);
-  osc.connect(gain);
-  gain.connect(kit.bus);
-  osc.onended = () => {
-    osc.disconnect();
-    gain.disconnect();
-  };
-  osc.start(start);
-  osc.stop(end);
-  kit.track(end);
-}
-
 const CHIME_HZ = [523, 392] as const;
 const CHIME_NOTE_S = 0.7;
 
 /** The lift arriving: two soft falling notes, one after the other, far below the sensor's beep. */
 export const synthChime: AmbienceOneShot = {
   play(kit, peak, delayS) {
-    CHIME_HZ.forEach((hz, i) => sineNote(kit, {
+    CHIME_HZ.forEach((hz, i) => toneNote(kit, {
       fromHz: hz, toHz: hz, peak: level(peak), delayS: offset(delayS) + i * CHIME_NOTE_S,
       attackS: 0.03, durationS: CHIME_NOTE_S,
     }));
@@ -106,7 +71,7 @@ const DRIP_ECHO_SHARE = 0.3;
 export const synthDrip: AmbienceOneShot = {
   play(kit, peak, delayS) {
     for (let i = 0; i < 2; i += 1) {
-      sineNote(kit, {
+      toneNote(kit, {
         fromHz: 700, toHz: 450, peak: level(peak) * (i === 0 ? 1 : DRIP_ECHO_SHARE),
         delayS: offset(delayS) + i * DRIP_ECHO_S, attackS: 0.004, durationS: 0.06,
       });

@@ -29,6 +29,9 @@ export interface AmbienceLevels {
   room: number;
   traffic: number;
   fans: number;
+  cicadas: number;
+  crickets: number;
+  leaves: number;
 }
 
 export type GapRange = readonly [minS: number, maxS: number] | null;
@@ -47,6 +50,11 @@ export interface OneShotPlan {
   doors: GapRange;
   chimes: GapRange;
   drips: GapRange;
+  kitchens: GapRange;
+  televisions: GapRange;
+  schoolBells: GapRange;
+  children: GapRange;
+  frogs: GapRange;
 }
 
 /** Room tone level in a garage or carpark when the car is not under cover. */
@@ -75,6 +83,19 @@ const DOOR_GAP_NIGHT: GapRange = [90, 180];
 const CHIME_GAP_DAY: GapRange = [40, 90];
 const CHIME_GAP_NIGHT: GapRange = [120, 240];
 const DRIP_GAP: GapRange = [8, 25];
+const ALLEY_MOTORBIKE_GAP_DAY: GapRange = [40, 90];
+const ALLEY_MOTORBIKE_GAP_NIGHT: GapRange = [90, 180];
+const ALLEY_VENDOR_GAP: GapRange = [60, 140];
+const KITCHEN_GAP: GapRange = [25, 70];
+const TELEVISION_GAP_DAY: GapRange = [40, 100];
+const TELEVISION_GAP_EVENING: GapRange = [20, 60];
+const SCHOOL_BELL_GAP: GapRange = [120, 240];
+const CHILDREN_GAP: GapRange = [20, 60];
+const FROG_GAP: GapRange = [6, 20];
+/** The alley's crickets are fewer than the park's. */
+const ALLEY_CRICKETS_LEVEL = 0.6;
+/** The leaves rustle at this many times the wind's level, up to full. */
+const LEAVES_PER_WIND = 2;
 /** Share of the basement's own sounds lost by street level. */
 const INDOOR_FADE = 0.7;
 /** Shop-street chatter that carries on through heavy rain or storm. */
@@ -119,6 +140,17 @@ function trafficByTime(timeOfDay: TimeOfDay): number {
     case 'daytime': case 'noon': case 'afternoon': return 1;
     case 'daybreak': case 'sunset': return 0.7;
     case 'night': return 0.35;
+  }
+}
+
+/** How busy the streets around a map sound, against the one-way street; 0 hears none. */
+function trafficScale(environmentId: EnvironmentId): number {
+  switch (environmentId) {
+    case 'roadside': return 1;
+    case 'two-way': return 0.8;
+    case 'alley': return 0.3;
+    case 'park': return 0.2;
+    case 'garage': case 'carpark': return 0;
   }
 }
 
@@ -169,7 +201,7 @@ function basementHeard(frame: AmbienceFrame): boolean {
 
 export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): AmbienceLevels {
   out.rain = 0; out.wind = 0; out.air = 0; out.market = 0; out.room = 0; out.traffic = 0;
-  out.fans = 0;
+  out.fans = 0; out.cicadas = 0; out.crickets = 0; out.leaves = 0;
   if (!valid(frame)) return out;
   const { weather, timeOfDay } = frame.conditions;
   const env = frame.environmentId;
@@ -179,10 +211,21 @@ export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): Ambie
   out.wind = windByWeather(weather) * openness(env) * shelter;
   out.air = airByTime(timeOfDay) * shelter;
   out.market = marketLevel(env, frame.conditions) * shelter;
-  out.traffic = env === 'roadside' || inBasement ? trafficByTime(timeOfDay) * shelter : 0;
+  // The basement hears the whole of the street above it.
+  const traffic = inBasement ? 1 : trafficScale(env);
+  out.traffic = traffic * trafficByTime(timeOfDay) * shelter;
   // The enclosed hum is full under cover and faint where the driver is out in the open.
   out.room = env === 'garage' || env === 'carpark' ? (frame.covered ? 1 : ROOM_OPEN_LEVEL) : 0;
   out.fans = inBasement ? indoorScale(frame) : 0;
+  const hot = timeOfDay === 'noon' || timeOfDay === 'afternoon';
+  if (env === 'park') {
+    out.leaves = Math.min(1, out.wind * LEAVES_PER_WIND);
+    if (hot && rainStrength(weather) === 0) out.cicadas = shelter;
+  }
+  if (timeOfDay === 'night' && weather !== 'storm') {
+    if (env === 'park') out.crickets = shelter;
+    if (env === 'alley') out.crickets = ALLEY_CRICKETS_LEVEL * shelter;
+  }
   return out;
 }
 
@@ -190,6 +233,8 @@ export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan
   out.thunder = null; out.thunderLevel = 0; out.rooster = null; out.birds = null; out.barks = null;
   out.horns = null; out.motorbikes = null; out.vendor = null;
   out.echoBikes = null; out.squeaks = null; out.doors = null; out.chimes = null; out.drips = null;
+  out.kitchens = null; out.televisions = null; out.schoolBells = null; out.children = null;
+  out.frogs = null;
   if (!valid(frame)) return out;
   const { weather, timeOfDay } = frame.conditions;
   const env = frame.environmentId;
@@ -207,14 +252,28 @@ export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan
   if (env === 'alley' && weather !== 'storm') {
     out.barks = timeOfDay === 'night' ? BARK_GAP_NIGHT : BARK_GAP_DAY;
   }
-  if (env === 'roadside') {
-    const night = timeOfDay === 'night';
+  const night = timeOfDay === 'night';
+  const dry = rainStrength(weather) === 0;
+  if (env === 'roadside' || env === 'two-way') {
     out.horns = night ? HORN_GAP_NIGHT : HORN_GAP_DAY;
     out.motorbikes = night || downpour(weather) ? MOTORBIKE_GAP_QUIET : MOTORBIKE_GAP;
-    if (!night && rainStrength(weather) === 0) out.vendor = VENDOR_GAP;
+    if (!night && dry) out.vendor = VENDOR_GAP;
   }
+  if (env === 'alley') {
+    out.motorbikes = night ? ALLEY_MOTORBIKE_GAP_NIGHT : ALLEY_MOTORBIKE_GAP_DAY;
+    if (!night && dry) out.vendor = ALLEY_VENDOR_GAP;
+    if (!night) out.kitchens = KITCHEN_GAP;
+    out.televisions = night || timeOfDay === 'sunset' ? TELEVISION_GAP_EVENING : TELEVISION_GAP_DAY;
+  }
+  const schoolHours = timeOfDay === 'daytime' || timeOfDay === 'noon' || timeOfDay === 'afternoon';
+  if (env === 'two-way' && schoolHours) {
+    out.schoolBells = SCHOOL_BELL_GAP;
+    if (dry) out.children = CHILDREN_GAP;
+  }
+  // The app has no "after rain", so the frogs call during it.
+  const raining = weather === 'light-rain' || weather === 'heavy-rain';
+  if (env === 'park' && weather !== 'storm' && (night || raining)) out.frogs = FROG_GAP;
   if (basementHeard(frame)) {
-    const night = timeOfDay === 'night';
     out.echoBikes = night ? ECHO_BIKE_GAP_NIGHT : ECHO_BIKE_GAP_DAY;
     out.squeaks = night ? SQUEAK_GAP_NIGHT : SQUEAK_GAP_DAY;
     out.doors = night ? DOOR_GAP_NIGHT : DOOR_GAP_DAY;

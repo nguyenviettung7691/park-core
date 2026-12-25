@@ -59,11 +59,11 @@ this device.
 
 | Alley, *Ngõ hẹp* | Two-way street, *Đường hai chiều* |
 |---|---|
-| ![Narrow alleys between houses, seen from above](images/maps/alley.png) | ![Two-way street with shops, parked cars and a crossing, seen from above](images/maps/two-way.png) |
+| ![Alley between tube houses with tiled and sheet-metal roofs, seen from above](images/maps/alley.png) | ![Two-way street with shops, parked cars, a school and a crossing, seen from above](images/maps/two-way.png) |
 
 | Park, *Công viên – đường quê* | Car park, *Bãi đỗ xe nhiều tầng* |
 |---|---|
-| ![Park road with gravel lay-bys and trees, seen from above](images/maps/park.png) | ![Multi-storey car park with angled bays, seen from above](images/maps/carpark.png) |
+| ![Road through a park with gravel lay-bys, a pond, a pavilion and trees, seen from above](images/maps/park.png) | ![Multi-storey car park with angled bays, seen from above](images/maps/carpark.png) |
 
 The basement is about 42 x 53 m and driven one way, clockwise. One 1:8 ramp climbs 3 m to a
 covered lane at street level, and another comes back down. The sound of the street grows up the
@@ -71,6 +71,18 @@ ramps. Driving out through a gateway stops the drive.
 
 The one-way street is about 100 m long, with two lanes and a loop round a block. Driving past
 either end stops the drive.
+
+The alley is a Z of three lanes, 3.2 m wide and narrower beside the parked motorbikes. Its houses
+have shutters, balconies and washing lines, with a tea stall and a small shrine. Dogs, kitchens,
+televisions and passing motorbikes are heard.
+
+The two-way street has one lane each way, shops, food carts, a bus stop and a school, and side
+streets at both ends. Market chatter, horns, motorbikes and the school bell are heard.
+
+The park road passes a lay-by on each side, a lotus pond, a pavilion, exercise frames and a drinks
+cart. Birds, cicadas, crickets and frogs are heard, depending on the time and weather.
+
+On these three maps too, driving out through a gateway or past the end of the road stops the drive.
 
 ![One-way street from the driver's seat: shop signs, parked cars and two lanes](images/maps/roadside-driver.png)
 
@@ -98,17 +110,23 @@ turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixe
 **Other road users.** Cars use their lights and indicators, slow for corners and bad weather,
 and brake for the learner. Walkers keep to sidewalks and walls, and cross the
 road at fixed places. For a fast or close car they
-step aside or wait; they walk on when it is slow or far away, and walk round a stopped car.
+step aside or wait; they walk on when it is slow or far away, and walk round a stopped car or
+turn back.
 
 On the one-way street, cars wait behind a stopped learner. On the middle of the main street, the
-first car overtakes when the other lane is clear. On the two-way street, one car gives way to the
-other beside the parked row. In the basement, cars come in from the street down one ramp and
-leave up the other. They wait behind a stopped learner for as long as it takes. Where aisles
-meet on the east side, cars about to join also give way to the learner.
+first car overtakes when the other lane is clear. In the basement, cars come in from the street
+down one ramp and leave up the other. They wait behind a stopped learner for as long as it takes.
+Where aisles meet on the east side, cars about to join also give way to the learner.
+
+In the alley, the two-way street and the park, cars also wait behind a stopped learner, but one
+held nose to nose backs out after a few seconds. The alley's single car comes out of a side lane and
+goes the learner's way; it waits in the gateway for a learner at the first corner. On the two-way
+street, one car gives way to the other beside the parked row, and oncoming cars wait for a learner
+there. In the park, one car drives each way, round bends hidden by bamboo.
 
 | Daytime | Night |
 |---|---|
-| ![One-way street at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night: an oncoming car with its headlights on](images/traffic/night-traffic.png) |
+| ![One-way street at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night, from behind the learner's car: an oncoming car with its headlights on](images/traffic/night-traffic.png) |
 
 **Contact.** Touching an obstacle, car or person stops the drive until the learner chooses
 *Đặt lại xe* or returns to the menu.
@@ -233,7 +251,7 @@ paused drive.
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download, user guide included, is about 12 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download, user guide included, is about 16 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
 
 When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
 ngay*. It never interrupts a drive, and saved progress is kept.
