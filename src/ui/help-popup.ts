@@ -1,6 +1,7 @@
 import { vi } from '../messages';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
 import { renderControlsFor } from './controls-guide';
+import { guideLink } from './guide-links';
 import type { InputSetup } from './screens';
 
 /* Game-style Help popup body (UI batch 03, #39). The frame is created by screens.ts. */
@@ -94,5 +95,6 @@ export function renderHelpPopup(body: HTMLElement, context: ScreenContext, deps:
     actionButton(actions, 'quiet-action', vi.tutorialRecordReset,
       () => onAction({ type: 'request-onboarding-reset' }), signal);
   }
+  actions.append(guideLink('vi', 'quiet-action'), guideLink('en', 'quiet-action'));
   actionButton(actions, 'quiet-action', vi.tutorialBack, () => onAction({ type: 'close-overlay' }), signal);
 }
