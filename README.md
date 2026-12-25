@@ -230,7 +230,8 @@ CI also runs the dedicated asset-render/review suites and generated-asset parity
 Use `npm run assets:check` to detect stale GLBs. For reference-driven car edits,
 follow the [candidate generation and visual-review workflow](docs/asset-pipeline.md);
 `assets:generate` supports selected output and `assets:review` produces comparison
-captures without approving or replacing public artwork.
+captures without approving or replacing public artwork. After a car or map changes,
+`npm run menu:pictures` retakes its picture in the main menu.
 
 After building, run `npm run test:production` to serve and check the production
 bundle. Use `npm run preview` to preview a build locally.

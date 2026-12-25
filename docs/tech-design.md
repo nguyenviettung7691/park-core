@@ -215,8 +215,8 @@ validation remain separate from software acceptance.
 
 ### Offline use and updates
 
-`vite-plugin-pwa` generates `sw.js`, which saves every built HTML, JS, CSS, GLB, font
-and SVG file; `tests/production/precache.spec.ts` fails if a built file is neither
+`vite-plugin-pwa` generates `sw.js`, which saves every built HTML, JS, CSS, GLB, font,
+SVG, picture and PDF file except the English guide, which only the README links; `tests/production/precache.spec.ts` fails if a built file is neither
 saved nor explicitly excluded. Vite's hashed JS and CSS need no fingerprint, but the
 GLBs, fonts and HTML keep their names between releases, so each carries an MD5 content
 fingerprint and a changed file is downloaded again. A new release downloads completely
