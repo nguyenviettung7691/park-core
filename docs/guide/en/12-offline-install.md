@@ -10,7 +10,7 @@ You do this only once, while you still have internet.
 2. Wait until the line {ui:offlineReady} appears. If you have waited a long time and it is still not there, reload the page.
 3. Next time, open the same address in the same browser. You can drive even without internet.
 
-This guide is saved too. Without internet, you can still open it with {ui:guideEn} at the bottom of the main menu.
+The Vietnamese guide is saved too. Without internet, you can still open it with {ui:guideVi} at the top of the main menu. This English guide is not saved: keep a copy of the file if you need it offline.
 
 > Do not use a private window. When you close it, the browser deletes everything that was saved.
 

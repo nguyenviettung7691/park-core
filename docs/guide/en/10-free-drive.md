@@ -4,9 +4,9 @@ No lessons and no results, just you and the car. Free drive does not unlock less
 
 ## Start a drive
 
-You choose the map, the time of day, the weather and what is on the road under {ui:setupLabel}, as shown in [chapter 3](03-main-menu.md).
+You choose the map, the time of day, the weather and what is on the road under {ui:freeDrive}, as shown in [chapter 3](03-main-menu.md).
 
-1. When you have chosen, press {ui:freeDrive}.
+1. When you have chosen, press {ui:startFreeDrive}.
 2. Fasten your seat belt, change gear and drive as in the lessons.
 3. To go back to where you started, press {key:pause} and choose {ui:resetPreview}.
 4. To change the map, press {key:pause}, choose {ui:closePreview}, then choose again.

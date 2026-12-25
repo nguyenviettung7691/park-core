@@ -17,10 +17,10 @@ spatial awareness, with an interface in Vietnamese.
 Chrome or Edge, in a window at least 1024 px wide.
 
 **User guide (PDF):** [Hướng dẫn sử dụng](docs/guide/park-core-huong-dan-su-dung.pdf) ·
-[English guide](docs/guide/park-core-user-guide-en.pdf). The game opens both from the main menu
-and from Help.
+[English guide](docs/guide/park-core-user-guide-en.pdf). The game opens the Vietnamese one
+from the main menu and from Help.
 
-![Main menu: the selected lesson with its diagram, and the path of nine lessons](docs/images/app/menu.png)
+![Main menu: a bar of buttons, the selected lesson with its diagram, and the path of nine lessons](docs/images/app/menu.png)
 
 ## Features
 

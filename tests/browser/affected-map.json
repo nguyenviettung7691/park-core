@@ -11,7 +11,7 @@
     },
     {
       "paths": ["src/render/**"],
-      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/vehicle/**"],
@@ -23,7 +23,7 @@
     },
     {
       "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts"]
+      "specs": ["main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts"]
     },
     {
       "paths": ["src/storage/**"],
@@ -47,6 +47,10 @@
     },
     {
       "paths": ["tools/generate-icons.mjs", "public/icons/**"],
+      "specs": []
+    },
+    {
+      "paths": ["tools/menu-pictures.*", "src/test/menu-pictures.test.mjs", "tests/browser/fixtures/car-picture.*"],
       "specs": []
     },
     {

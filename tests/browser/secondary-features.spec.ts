@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { vi } from '../../src/messages';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import { waitForAnimationFrames } from './frames';
 
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -11,7 +11,7 @@ test('B, H and I drive the seatbelt, hazard and ignition lamps on the telemetry 
 
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#simulation')).toBeFocused();
   const panel = page.locator('#telemetry');
   await expect(panel).toBeVisible();
@@ -81,8 +81,8 @@ test('an Xbox pad toggles the seatbelt, hazard and ignition with R3 + D-pad and 
 
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
-  await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
+  await choose(page, 'input-source', 'gamepad');
+  await choose(page, 'input-device', '0');
   await page.locator('[data-controller-profile="xbox-series-x"]').click();
   const instruction = page.locator('[data-calibration-step]');
   const hold = async (apply: () => Promise<unknown>, rest: () => Promise<unknown>) => {
@@ -105,7 +105,7 @@ test('an Xbox pad toggles the seatbelt, hazard and ignition with R3 + D-pad and 
   const saved = await page.evaluate(() =>
     (JSON.parse(localStorage.getItem('park-core.calibration.v1') ?? 'null')?.entries ?? []) as Record<string, unknown>[]);
   expect(saved[0]).not.toHaveProperty('seatbeltButton');
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   const panel = page.locator('#telemetry');
   await expect(panel).toBeVisible();
 

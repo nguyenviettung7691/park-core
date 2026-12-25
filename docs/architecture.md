@@ -313,7 +313,8 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 
 ## Offline and installation
 
-`vite-plugin-pwa` generates `sw.js`, which saves every built file up to 5 MB.
+`vite-plugin-pwa` generates `sw.js`, which saves every built file up to 5 MB,
+except the English user guide, which the app does not link.
 `tests/production/precache.spec.ts` fails if a built file is neither saved nor deliberately
 left out. Models, fonts and pages keep their names between releases, so each carries a
 content fingerprint. A new release downloads completely before it is offered.

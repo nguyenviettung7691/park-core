@@ -37,6 +37,7 @@ npx playwright install chromium --only-shell
 | `npm run assets:generate` | Rebuilds the 3D models from their sources |
 | `npm run assets:check` | Fails if a published model is stale or over its limits |
 | `npm run assets:review` | Takes comparison pictures of a candidate model |
+| `npm run menu:pictures` | Retakes the main menu's pictures of the cars and maps |
 | `npm run guide:build` | Retakes outdated user guide pictures and prints its PDFs |
 | `npm run guide:check` | Fails if the user guide is outdated or misses a lesson, map or control |
 | `npm run icons:generate` | Redraws the app icons |

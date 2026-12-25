@@ -12,20 +12,17 @@ describe('guideLink', () => {
     expect(guideUrl('en')).toBe('/guide/park-core-user-guide-en.pdf');
   });
 
-  it.each([['vi', vi.guideVi], ['en', vi.guideEn]] as const)('opens the %s guide in a new tab', (lang, label) => {
-    const link = guideLink(lang, 'some-class');
+  it('opens the Vietnamese guide in a new tab', () => {
+    const link = guideLink('some-class');
     expect(link.tagName).toBe('A');
-    expect(link.getAttribute('href')).toBe(guideUrl(lang));
+    expect(link.getAttribute('href')).toBe(guideUrl('vi'));
     expect(link.target).toBe('_blank');
     expect(link.rel).toBe('noopener');
     expect([...link.classList]).toEqual(['guide-link', 'some-class']);
-    expect(link.querySelector('.guide-link-label')?.textContent).toBe(label);
+    expect(link.querySelector('.guide-link-label')?.textContent).toBe(vi.guideVi);
     // Screen readers hear where it opens; sighted people see the arrow instead.
-    const spoken = link.querySelector('.sr-only')!;
-    expect(spoken.textContent).toBe(`, ${vi.guideNewTab}`);
-    expect(spoken.getAttribute('lang')).toBe('vi');
+    expect(link.querySelector('.sr-only')!.textContent).toBe(`, ${vi.guideNewTab}`);
     expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(link.getAttribute('lang')).toBe(lang === 'en' ? 'en' : null);
   });
 
   it('gets the border of the buttons beside it in Help when pointed at', () => {
@@ -36,7 +33,6 @@ describe('guideLink', () => {
   });
 
   it('uses the agreed texts', () => {
-    expect([vi.guideVi, vi.guideEn, vi.guideNewTab])
-      .toEqual(['Hướng dẫn sử dụng (PDF)', 'English guide (PDF)', 'mở trong thẻ mới']);
+    expect([vi.guideVi, vi.guideNewTab]).toEqual(['Hướng dẫn sử dụng (PDF)', 'mở trong thẻ mới']);
   });
 });

@@ -43,7 +43,9 @@ export default defineConfig({
       ],
     },
     workbox: {
-      globPatterns: ['**/*.{html,js,css,glb,woff2,svg,png,pdf}'],
+      globPatterns: ['**/*.{html,js,css,glb,woff2,svg,png,jpg,webp,pdf}'],
+      // The menu links only the Vietnamese guide (#133); the README links this one.
+      globIgnores: ['**/park-core-user-guide-en.pdf'],
       // The project's own asset gate for a vehicle and map pair; the 2 MiB default leaves out the largest map.
       maximumFileSizeToCacheInBytes: 5_000_000,
       // Only Vite's hashed JS/CSS. The default also skips the GLBs, so changed models would be missed.
