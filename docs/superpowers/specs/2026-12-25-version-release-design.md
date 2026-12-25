@@ -1,6 +1,6 @@
 # Version 0.2.0 and the release button
 
-Status: awaiting approval.
+Status: approved by the owner on 2026-12-25.
 
 ## Intent
 
