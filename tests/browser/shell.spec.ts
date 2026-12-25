@@ -34,7 +34,7 @@ test('menu, real rendering, resize, keyboard focus and repeated preview lifecycl
   await expect(page.getByRole('heading', { name: 'Park-Core', exact: true })).toBeVisible();
   await expect(page.locator('#simulation')).toHaveCount(0);
   await choose(page, 'vehicle', 'cuv');
-  await page.locator('#world-cars').focus();
+  await page.locator('#world-obstacles').focus();
   await page.keyboard.press('Tab');
   const open = freeDriveStart(page);
   await expect(open).toBeFocused();
