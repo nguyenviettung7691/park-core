@@ -1,13 +1,11 @@
 /*
  * `npm run menu:pictures`: takes the main menu's pictures of the maps and cars from the current
  * models, and records which model each one shows (#133). Run it whenever a map or car GLB changes.
- * `--channel chrome` uses installed Chrome instead of Playwright's Chromium.
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { openStudio } from './guide/build.mjs';
@@ -17,11 +15,10 @@ const MAX_BYTES = 60 * 1024;
 const CARS = ['sedan', 'cuv'];
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = join(root, 'public/assets/menu');
-const { values: { channel } } = parseArgs({ options: { channel: { type: 'string' } } });
 
 /** The user guide's views of the maps from above, wider than the guide prints them. */
 async function takeMaps() {
-  const studio = openStudio({ root, channel });
+  const studio = openStudio({ root });
   try {
     return await studio.takePictures(SHOTS.filter(({ state }) => state === 'mapOverview')
       .map((shot) => ({ ...shot, width: shot.window[0] })));
@@ -35,7 +32,7 @@ async function takeCars() {
   let browser;
   try {
     await server.listen();
-    browser = await chromium.launch({ channel });
+    browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 800, height: 450 }, deviceScaleFactor: 1 });
     const taken = [];
     for (const id of CARS) {

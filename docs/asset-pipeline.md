@@ -152,8 +152,8 @@ author the feature by default, regenerate with `node tools\generate-assets.mjs`,
 confirm the public GLBs match the approved candidate, then run
 `npm run assets:check` and the full suites.
 
-After promoting a car or map, run `npm run menu:pictures` (add `-- --channel chrome` for
-installed Chrome) and look at the result: the main menu shows a picture of each one.
+After promoting a car or map, run `npm run menu:pictures` and look at the result:
+the main menu shows a picture of each one.
 `src/test/menu-pictures.test.mjs` fails while a picture shows an older model.
 
 The issue #11 exterior lamps went through this gate and are promoted: the
