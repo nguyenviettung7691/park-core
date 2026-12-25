@@ -189,10 +189,18 @@ License notices are in [`public/assets/LICENSE`](../public/assets/LICENSE),
 [`tools/asset-designs/LICENSE`](../tools/asset-designs/LICENSE) and
 [`docs/images/phase-8/LICENSE`](images/phase-8/LICENSE).
 
+The user guide lives in [`docs/guide`](guide): chapter text in `vi` and `en`,
+`labels-en.json`, `changelog.json`, `guide.css`, the screenshots in `images`, the two
+PDFs and `guide.lock.json`, the fingerprints that `npm run guide:check` compares.
+`npm run guide:build` (tools in `tools/guide`, captures in `tests/guide`) refreshes the
+pictures, PDFs and lock. The guide's text is MIT licensed; the artwork in its
+screenshots is CC BY-NC 4.0, as [`docs/guide/LICENSE`](guide/LICENSE) says.
+
 ## 9. Deployment and validation boundaries
 
 The Pages workflow validates pull requests and pushes to `main` with unit
-tests, asset parity, typecheck, production build, Chromium `@smoke` browser checks,
+tests, the user guide check (which can fail only a pull request that changes what the
+guide depends on), asset parity, typecheck, production build, Chromium `@smoke` browser checks,
 dedicated asset-render/review suites and
 production-preview checks. A passing run on `main` deploys the static `dist`
 build to [park-core.nguyenviettung.id.vn](https://park-core.nguyenviettung.id.vn/);

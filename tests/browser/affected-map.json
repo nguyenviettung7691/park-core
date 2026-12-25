@@ -52,6 +52,10 @@
     {
       "paths": ["src/test/affected-tests.test.mjs", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
       "specs": []
+    },
+    {
+      "paths": ["tools/guide/**", "tests/guide/**", "playwright.guide.config.ts", "src/test/guide-*.test.mjs"],
+      "specs": []
     }
   ]
 }

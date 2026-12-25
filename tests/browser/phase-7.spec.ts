@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { guideUrl } from '../../src/guide-files';
 import { vi } from '../../src/messages';
 import { INFO_PAGES, INFO_TOPICS } from '../../src/ui/info-content';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
@@ -35,6 +36,27 @@ test('visual lesson goal remains a briefing until the learner explicitly starts'
   await expect(page.locator('#simulation')).toHaveAccessibleName(vi.stage1);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: vi.resumeLesson, exact: true })).toBeVisible();
+});
+
+test('the guide opens from Help on a paused drive, which stays paused and resumes', async ({ page, context }) => {
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await page.getByRole('button', { name: vi.freeDrive, exact: true }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.pointerLockElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: vi.help, exact: true }).click();
+  const opened = context.waitForEvent('page');
+  // Headless Chromium downloads a PDF instead of showing it, so the request says where the tab went.
+  const requested = context.waitForEvent('request', (request) => request.url().endsWith('.pdf'));
+  await page.getByRole('dialog').getByRole('link', { name: vi.guideVi }).click();
+  const tab = await opened;
+  expect((await requested).url()).toBe(new URL(guideUrl('vi'), page.url()).href);
+  await tab.close();
+  await page.bringToFront();
+  await page.getByRole('button', { name: vi.tutorialBack, exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveAttribute('aria-labelledby', 'pause-dock-title');
+  await page.getByRole('button', { name: vi.resumePreview, exact: true }).click();
+  await expect(page.locator('#simulation')).toBeFocused();
 });
 
 test('pause help and settings contain focus and never resume driving on close', { tag: '@smoke' }, async ({ page }) => {

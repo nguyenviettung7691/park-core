@@ -7,8 +7,9 @@ import {
 } from '../world/weather/conditions';
 import type { WorldElements } from '../world/world-elements';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
-import { TIME_NAMES, WEATHER_NAMES } from './condition-labels';
+import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { renderControlsFor } from './controls-guide';
+import { guideLink } from './guide-links';
 import { createLessonIllustration } from './lesson-illustrations';
 import { INFO_PAGES, INFO_TOPICS, REPO_URL, type InfoTopic } from './info-content';
 import { externalLink } from './info-popup';
@@ -40,6 +41,7 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7m0 3h.01"/>',
   gear: '<path d="M10.33 4.32c.43-1.76 2.92-1.76 3.35 0a1.72 1.72 0 0 0 2.57 1.06c1.54-.94 3.31.83 2.37 2.37a1.72 1.72 0 0 0 1.07 2.57c1.75.43 1.75 2.92 0 3.35a1.72 1.72 0 0 0-1.07 2.57c.94 1.54-.83 3.31-2.37 2.37a1.72 1.72 0 0 0-2.57 1.07c-.43 1.75-2.92 1.75-3.35 0a1.72 1.72 0 0 0-2.57-1.07c-1.54.94-3.31-.83-2.37-2.37a1.72 1.72 0 0 0-1.07-2.57c-1.75-.43-1.75-2.92 0-3.35a1.72 1.72 0 0 0 1.07-2.57c-.94-1.54.83-3.31 2.37-2.37 1-.6 2.3-.07 2.57-1.06z"/><circle cx="12" cy="12" r="3"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm0 0V20"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
   scale: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3.2 3.2 0 0 0 6 0zM19 7l-3 7a3.2 3.2 0 0 0 6 0z"/>',
   alert: '<path d="M12 4 2.5 20h19zM12 10v4.5m0 2.5h.01"/>',
@@ -223,12 +225,8 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   mapLabel.htmlFor = 'free-drive-map';
   const mapSelect = el('select', '', setup);
   mapSelect.id = 'free-drive-map';
-  const mapNames = {
-    garage: vi.mapGarage, roadside: vi.mapRoadside, alley: vi.mapAlley,
-    'two-way': vi.mapTwoWay, park: vi.mapPark, carpark: vi.mapCarpark,
-  } as const;
   for (const id of ENVIRONMENT_IDS) {
-    const option = el('option', '', mapSelect, mapNames[id]);
+    const option = el('option', '', mapSelect, MAP_NAMES[id]);
     option.value = id;
   }
   mapSelect.value = context.selectedFreeDriveMap;
@@ -304,6 +302,11 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
     item.prepend(icon(name, 'menu-nav-icon'));
     item.append(icon('chevron', 'menu-nav-chevron'));
     if (action.type === 'free-drive') item.disabled = inputBlocked;
+  }
+  for (const lang of ['vi', 'en'] as const) {
+    const link = guideLink(lang, 'menu-nav-btn');
+    link.prepend(icon('book', 'menu-nav-icon'));
+    nav.append(link);
   }
 
   // 6. Footer: a note, then the information popups (#131)
