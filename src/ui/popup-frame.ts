@@ -8,8 +8,6 @@ export interface PopupFrameOptions {
 
 const FOCUSABLE = 'a[href]:not([hidden]), button:not(:disabled):not([hidden]), ' +
   'input:not(:disabled):not([hidden]), select:not(:disabled):not([hidden]), summary';
-/** A popup whose text may hold no controls makes its scrolling body a stop, so the keyboard can scroll it. */
-const SCROLL_STOP = '.popup-body[tabindex="0"]';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, parent: HTMLElement, text?: string,
@@ -64,6 +62,9 @@ export function createPopupFrame(
   const body = el('div', 'popup-body', screen);
   return { body, context };
 }
+
+/** A popup whose text may hold no controls makes its scrolling body a stop, so the keyboard can scroll it. */
+const SCROLL_STOP = '.popup-body[tabindex="0"]';
 
 /** Escape calls `onEscape`; Tab / Shift+Tab wrap focus within `screen`. */
 export function trapFocus(screen: HTMLElement, onEscape: () => void, signal: AbortSignal): void {

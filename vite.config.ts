@@ -1,6 +1,6 @@
+import pkg from './package.json' with { type: 'json' };
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
-import pkg from './package.json' with { type: 'json' };
 
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 
