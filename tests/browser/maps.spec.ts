@@ -212,22 +212,28 @@ for (const { id, by, corners, pace, end } of mapEnds) {
   });
 }
 
-/** The underside, in metres over the lane, of what the drive under way draws across the car park's way in. */
-function barrierHeightM(page: Page): Promise<number> {
+/**
+ * The underside, in metres over the lane, of what each mode's own node draws across the car park's way in:
+ * the raised arm for free drive, the lowered one for lessons. Null while the scene does not draw it.
+ */
+function barriersM(page: Page): Promise<{ freeDrive: number | null; lesson: number | null }> {
   return page.evaluate(() => {
     const scenes = (window as unknown as { drawnScenes: Scene[] }).drawnScenes;
-    const walls = scenes.findLast((scene) => scene.getObjectByName('WallsAndCurbs'))!.getObjectByName('WallsAndCurbs')!;
-    let lowestM = Infinity;
-    walls.traverseVisible((node) => {
-      const mesh = node as Mesh;
-      if (!mesh.isMesh) return;
-      for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) {
+    const scene = scenes.findLast((each) => each.getObjectByName('WallsAndCurbs'))!;
+    const undersideM = (name: string) => {
+      const drawn: Mesh[] = [];
+      scene.traverseVisible((node) => { // skips all that is under a hidden node
+        if (node.name === name) node.traverseVisible((child) => { if ((child as Mesh).isMesh) drawn.push(child as Mesh); });
+      });
+      let lowestM: number | null = null;
+      for (const mesh of drawn) for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) {
         const { x, y, z } = mesh.localToWorld(mesh.getVertexPosition(i, mesh.position.clone()));
         // The gateway inside the street front, between the paint on the floor and the deck above.
-        if (x > 8 && x < 11.5 && y > 0.3 && y < 2.5 && z > 21.3 && z < 22) lowestM = Math.min(lowestM, y);
+        if (x > 8 && x < 11.5 && y > 0.3 && y < 2.6 && z > 21.3 && z < 22) lowestM = Math.min(lowestM ?? y, y);
       }
-    });
-    return lowestM;
+      return lowestM;
+    };
+    return { freeDrive: undersideM('FreeDriveOnly'), lesson: undersideM('LessonOnly') };
   });
 }
 
@@ -261,9 +267,10 @@ test('the car park\'s barrier is up in free drive, down in lesson 7 after it, an
   };
   await freeDrive();
   const expectRaised = async (when: string) => {
-    const heightM = await barrierHeightM(page);
-    expect(heightM, when).toBeGreaterThan(2.2);
-    expect(heightM, when).toBeLessThan(2.5);
+    const { freeDrive: raisedM, lesson: loweredM } = await barriersM(page);
+    expect(raisedM, `${when}: the raised arm`).toBeGreaterThan(2.2);
+    expect(raisedM, `${when}: the raised arm`).toBeLessThan(2.6);
+    expect(loweredM, `${when}: the lowered arm`).toBeNull();
   };
   await expectRaised('free drive');
   await backToMenu();
@@ -273,7 +280,10 @@ test('the car park\'s barrier is up in free drive, down in lesson 7 after it, an
   await page.getByRole('button', { name: vi.startDriving, exact: true }).click();
   await expect(page.locator('#simulation')).toBeFocused();
   await waitForFrames(page, 2);
-  expect(await barrierHeightM(page), 'lesson 7 after a free drive').toBeLessThan(1);
+  const { freeDrive: raisedM, lesson: loweredM } = await barriersM(page);
+  expect(loweredM, 'lesson 7 after a free drive: the lowered arm').toBeGreaterThan(0.3);
+  expect(loweredM, 'lesson 7 after a free drive: the lowered arm').toBeLessThan(1);
+  expect(raisedM, 'lesson 7 after a free drive: the raised arm').toBeNull();
   await backToMenu();
 
   await freeDrive();
