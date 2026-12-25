@@ -212,6 +212,21 @@ describe('decks above each other, and circuits', () => {
     expect(reversedOnSlope).toBeGreaterThan(60);
   });
 
+  it('is nose to nose with a learner in its way, not going its way on the deck above', () => {
+    // Just past the learner the path is up on the next deck, and comes back right over it.
+    const path: ActorDefinition['path'] = [[0, 6], [0, -5], [0.8, -5.6], [0.8, 6]];
+    const definition = npcCar('car-back', path, CRUISE_MPS, waitOrReverseDetour, { pathY: [0, 0, DECK_M, DECK_M] });
+    let world = worldOf(at0(definition));
+    for (let i = 0; i < 20 / DT; i += 1) {
+      const result = stepActors(world, learnerOn(0, 0.8, -5.6, Math.PI), DT);
+      world = result.state;
+      expect(result.contactId).toBeNull();
+    }
+    const [{ detour, finished }] = world.cursors;
+    expect(detour?.reversed, 'backs out').toBe(true);
+    expect(finished, 'at its start').toBe(true);
+  });
+
   it.each([['turn-back', { kind: 'turn-back' }], ['offset', { kind: 'offset', lateralM: 1 }],
     ['pass', passDetour(3, [70, 110])]] as const)('keeps to the floor on a %s detour on the ramp', (_name, detour) => {
     const definition = npcCar('car-detour', TWO_DECKS, CRUISE_MPS, detour, { pathY: TWO_DECKS_Y });
@@ -559,6 +574,10 @@ describe('decks above each other, and circuits', () => {
     const heights = { pathY: [0, 1] } as const;
     const wrong: readonly [RegExp, ActorDefinition][] = [
       [/one height per path point/, npcCar('car', line, 2, waitDetour, { pathY: [0] })],
+      ...[NaN, Infinity].map((y) =>
+        [/finite/, npcCar('car', line, 2, waitDetour, { pathY: [0, y] })] as [RegExp, ActorDefinition]),
+      [/two heights at one place/,
+        npcCar('car', [[0, 0], [0, -20], [0, -20], [0, -40]], 2, waitDetour, { pathY: [0, 0, 2.8, 2.8] })],
       [/not with floorY or floor/, npcCar('car', line, 2, waitDetour, { ...heights, floorY: 0 })],
       [/not with floorY or floor/, npcCar('car', line, 2, waitDetour, { ...heights, floor: [] })],
       [/cars only/, { ...actor('walker', line), ...heights }],

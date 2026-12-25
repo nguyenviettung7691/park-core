@@ -531,11 +531,10 @@ describe('ambient walker routes', () => {
       { environmentId: 'roadside', walkerId: 'ped-roadside-block', x: 23.5, z: 20, yawRad: 0 },
       { environmentId: 'two-way', walkerId: 'ped-two-way-walk-north', x: 10, z: 5.4,
         yawRad: Math.PI / 2 },
-      { environmentId: 'carpark', walkerId: 'ped-carpark-l1', x: 11.6, z: 0, yawRad: 0, y: 2.8 },
     ] as const;
-    for (const { environmentId, walkerId, x, z, yawRad, ...rest } of cases) {
+    for (const { environmentId, walkerId, x, z, yawRad } of cases) {
       const { walker, label, state, walkedRound, last } =
-        holdWalker(environmentId, walkerId, x, z, yawRad, 'y' in rest ? rest.y : 0);
+        holdWalker(environmentId, walkerId, x, z, yawRad);
       expect(walkedRound, label).toBe(true);
       expect(state.cursors[0].finished, label).toBe(true);
       const end = walker.path.at(-1)!;
@@ -580,6 +579,24 @@ describe('ambient walker routes', () => {
     for (const { walkerId, x, z, yawRad } of cases) {
       const { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last } =
         holdWalker('garage', walkerId, x, z, yawRad);
+      expect(walkedRound, label).toBe(false);
+      expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);
+      expect(state.cursors[0].finished, label).toBe(true);
+      const start = walker.path[0];
+      expect(Math.hypot(last[0] - start[0], last[2] - start[1]), `${label} back at its door`)
+        .toBeLessThan(0.1);
+    }
+  }, 60_000);
+
+  it('a learner stopped in a car park walker\'s way is turned back from, on the crossing and beside the cars', () => {
+    const cases = [
+      { walkerId: 'ped-carpark-l0', x: -5.9, y: 0, z: -8.7, yawRad: Math.PI },
+      { walkerId: 'ped-carpark-l1', x: -4.6, y: 2.8, z: 0, yawRad: Math.PI },
+      { walkerId: 'ped-carpark-roof', x: -5.9, y: 5.6, z: 2.9, yawRad: Math.PI },
+    ] as const;
+    for (const { walkerId, x, y, z, yawRad } of cases) {
+      const { walker, label, state, walkedRound, heldAtS, turnedBackAtS, last } =
+        holdWalker('carpark', walkerId, x, z, yawRad, y);
       expect(walkedRound, label).toBe(false);
       expect(turnedBackAtS! - heldAtS!, label).toBeGreaterThanOrEqual(HELD_BY_LEARNER_MAX_S - 0.02);
       expect(state.cursors[0].finished, label).toBe(true);
@@ -866,7 +883,7 @@ describe('npcCarModels', () => {
     expect(sandbox('two-way')).toEqual(['sedan', 'cuv']);
     expect(sandbox('roadside')).toEqual(['sedan', 'cuv']);
     expect(sandbox('garage')).toEqual(['sedan', 'cuv']);
-    expect(sandbox('carpark')).toEqual([]);
+    expect(sandbox('carpark')).toEqual(['sedan', 'cuv']);
   });
 
   it('is empty with cars switched off', () => {

@@ -762,6 +762,23 @@ describe('scripted actors', () => {
         expect(waitsFor(at(-14, -35, EAST, 3), giving(), [turnsOff])).toBe(false);
       });
 
+      it('counts both ways a learner on a car\'s route may go on, where one more is named (learnerRoute)', () => {
+        // The other car goes straight on south; the learner may turn east across the stretch instead.
+        const straight = driver([[-12, -70], [-12, 20]], CRUISE, { detour: waitDetour }, 'car-straight');
+        const learnerRoute = { path: [[-12, -70], [-12, -35], [20, -35]] } as const;
+        const southward = at(-12, -44, Math.PI, 3);
+        expect(waitsFor(southward, giving(), [straight])).toBe(false);
+        expect(waitsFor(southward, giving({ learnerRoute }), [straight])).toBe(true);
+        expect(waitsFor(southward, giving({ learnerRoute }))).toBe(true);
+        // Not for one that stands there, nor going the other way, nor on another deck.
+        expect(waitsFor(at(-12, -44, Math.PI), giving({ learnerRoute }))).toBe(false);
+        expect(waitsFor(at(-12, -44, 0, 3), giving({ learnerRoute }))).toBe(false);
+        expect(waitsFor(southward, giving({ pathY: [2.8, 2.8], learnerRoute: { ...learnerRoute, pathY: [2.8, 2.8, 2.8] } })))
+          .toBe(false);
+        expect(() => createActorWorld({ kind: 'ambient', entries: [{ actor: giving({ learnerRoute: { ...learnerRoute, pathY: [0] } }),
+          startS: 0, periodS: 9 }] }, 'realistic')).toThrow(/one height per path point/);
+      });
+
       it('does not count a learner coming up behind it', () => {
         expect(waitsFor(at(0, 8, 0, 2))).toBe(false);
         expect(waitsFor(at(0.8, 8, 0, 2))).toBe(false);

@@ -9,7 +9,7 @@ import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { environmentDimensions, PROMOTED_ENVIRONMENT_IDS } from '../environments';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
-import { ceilingAbove, topSurfaceY } from '../oriented-box';
+import { ceilingAbove, groundBelow, topSurfaceY } from '../oriented-box';
 import { propCollider } from '../props';
 import { scenarios } from '../../lessons/scenarios';
 import {
@@ -186,9 +186,8 @@ describe('carpark map layout', () => {
     const free = byId('free-drive'), lesson = byId('lesson');
     const inLessons = ['carpark-barrier-arm', 'carpark-parapet-l0-east-lesson'];
     const inFreeDrive = ['carpark-end-in', 'carpark-end-out'];
-    // Props differ too: lessons leave the parked cars out.
-    const own = (from: typeof free, other: typeof free) => [...from.keys()].filter((id) =>
-      !other.has(id) && !carparkLayout.props.some((prop) => prop.id === id)).sort();
+    // The props, parked cars included, are the same in both.
+    const own = (from: typeof free, other: typeof free) => [...from.keys()].filter((id) => !other.has(id)).sort();
     expect(own(lesson, free)).toEqual(inLessons);
     expect(own(free, lesson)).toEqual(inFreeDrive);
     for (const id of inFreeDrive) expect(free.get(id)!.boundary, id).toBe(true);
@@ -270,6 +269,45 @@ describe('carpark map layout', () => {
         expect(places.some((place) => Math.abs(place.x - x) < 0.5 && Math.abs(place.y - y) < 0.1), `${x}, ${y}`).toBe(true);
       }
     }
+  });
+
+  /**
+   * Edges over which a car could drop: from every place it reaches it goes 1 m each way, until the floor
+   * falls away by 0.3 m or more with nothing solid as high as a bumper up to 0.25 m past the edge.
+   */
+  const openEdges = (without?: string): readonly string[] => {
+    const boxes = colliders().filter(({ id }) => id !== without);
+    const floors = boxes.filter(({ kind }) => kind === 'ground');
+    const walls = boxes.filter(({ kind }) => kind !== 'ground' && kind !== 'curb').map((box) =>
+      ({ box, polygon: colliderPolygon(box), extent: verticalExtent(box) }));
+    const open: string[] = [];
+    for (const { x, y, z } of reached()) {
+      if (y === 0) continue; // Nothing lies lower.
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        let floorY = y, edgeM = 0;
+        for (let m = 0.125; m <= 1 && edgeM === 0; m += 0.125) {
+          const next = groundBelow(floors, x + dx * m, floorY + 0.05, z + dz * m);
+          if (next === null || next < floorY - 0.3) edgeM = m;
+          else floorY = next;
+        }
+        if (edgeM === 0) continue;
+        const toM = edgeM + 0.25;
+        const way = orientedRectangle([x + dx * toM / 2, 0, z + dz * toM / 2], 0.01, toM / 2, dx === 0 ? 0 : Math.PI / 2);
+        if (!walls.some(({ polygon, extent }) => extent[0] < floorY + 0.5 && extent[1] > floorY + 0.5
+          && polygonsOverlap(way, polygon))) open.push(`(${x}, ${y.toFixed(2)}, ${z}) towards ${dx}, ${dz}`);
+      }
+    }
+    return open;
+  };
+
+  it('walls off every drop: a car comes to a solid before any edge of a deck or ramp', () => {
+    expect(openEdges()).toEqual([]);
+  });
+
+  it.each(['carpark-parapet-l2-opening', 'carpark-ramp-1-parapet', 'carpark-ramp-2-parapet', 'carpark-ramp-wall',
+    'carpark-ramp-down-wall'])('finds the open edge where %s is taken away', (id) => {
+    expect(colliders().some((box) => box.id === id), id).toBe(true);
+    expect(openEdges(id).length).toBeGreaterThan(3);
   });
 
   it('leaves 2.2 m of headroom or more on the whole circuit', () => {
@@ -492,7 +530,8 @@ describe('carpark ramps on the real layout', () => {
 });
 
 describe('carpark ambient actors', () => {
-  const entries = ambientSchedules.carpark;
+  // The cars' routes are checked in carpark-traffic.test.ts.
+  const entries = ambientSchedules.carpark.filter(({ actor }) => actor.kind === 'pedestrian');
   const actorPolygon = (centre: GroundPoint, half: readonly [number, number, number], yawRad: number) =>
     orientedRectangle([centre[0], 0, centre[1]], half[0], half[2], yawRad);
   const yawOf = (from: GroundPoint, to: GroundPoint) => Math.atan2(-(to[0] - from[0]), -(to[1] - from[1]));
@@ -549,7 +588,7 @@ describe('carpark ambient actors', () => {
       expect(result.contactId).toBeNull();
       seen = Math.max(seen, actorBoxes(state).length);
     }
-    // One walker per deck: all three are out together at the peak.
-    expect(seen).toBe(3);
+    // Both cars and the walker of each deck are out together at the peak.
+    expect(seen).toBe(5);
   });
 });

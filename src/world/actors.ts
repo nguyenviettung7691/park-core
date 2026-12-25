@@ -243,12 +243,19 @@ interface StayOut {
   readonly lastM: number;
 }
 
+interface LearnerRoute {
+  readonly definition: ActorDefinition;
+  readonly path: PathGeometry;
+}
+
 export interface ActorWorldState {
   readonly schedule: ActorSchedule;
   readonly rules: ActorRules;
   readonly forceTriggersAtS: number | null;
   readonly speedScaleAt: SpeedScaleAt;
   readonly paths: readonly PathGeometry[];
+  /** Each entry's `learnerRoute`, as a car's on it. */
+  readonly learnerRoutes: readonly (LearnerRoute | undefined)[];
   /** apart[i * n + j]: the scheduled paths of entries i and j can never bring their boxes together. */
   readonly apart: readonly boolean[];
   /** Some actor has path heights: boxes are given heights to compare. */
@@ -299,6 +306,10 @@ function buildRoute(definition: ActorDefinition, kind: ActorSchedule['kind']): P
       refuse('pathY goes in place of floorY and floor, not with floorY or floor');
     }
     if (pathY.length !== points.length) refuse('pathY needs one height per path point');
+    if (!pathY.every(Number.isFinite)) refuse('pathY needs finite heights');
+    if (points.some(([x, z], i) => i > 0 && x === points[i - 1][0] && z === points[i - 1][1] && pathY[i] !== pathY[i - 1])) {
+      refuse('pathY has two heights at one place');
+    }
     if (turnsRound(definition)) refuse('pathY does not go with heldAgain');
   }
   const path = buildPath(points, pathY);
@@ -324,6 +335,14 @@ function buildRoute(definition: ActorDefinition, kind: ActorSchedule['kind']): P
       cumulativeM: [...cumulativeM, ...lapM.map((m) => m + lengthM), ...lapM.map((m) => m + 2 * lengthM)],
     },
   };
+}
+
+/** The definition's `learnerRoute`, as the route of a car on it. */
+function buildLearnerRoute({ learnerRoute, ...definition }: ActorDefinition): LearnerRoute | undefined {
+  if (learnerRoute === undefined) return undefined;
+  const { circuit: _circuit, pathY: _pathY, ...car } = definition;
+  const onIt: ActorDefinition = { ...car, ...learnerRoute };
+  return { definition: onIt, path: buildRoute(onIt, 'ambient') };
 }
 
 /** `distanceM`, but no further than the path's end; a circuit has none. */
@@ -602,6 +621,7 @@ export function createActorWorld(
     forceTriggersAtS: forceS,
     speedScaleAt: options.speedScaleAt ?? FULL_SPEED,
     paths: schedule.entries.map((entry) => buildRoute(entry.actor, schedule.kind)),
+    learnerRoutes: schedule.entries.map((entry) => buildLearnerRoute(entry.actor)),
     apart: Object.freeze(schedule.entries.flatMap((a, i) => schedule.entries.map((b, j) =>
       i !== j && pathsApart(a.actor, b.actor)))),
     stacked: schedule.entries.some(({ actor }) => actor.pathY !== undefined),
@@ -657,9 +677,12 @@ let atY = 0;
 function locate(path: PathGeometry, distanceM: number): void {
   const clamped = path.laps === undefined ? Math.min(Math.max(distanceM, 0), path.lengthM)
     : wrapped(distanceM, path.lengthM);
-  let segment = path.points.length - 2;
-  for (let i = 1; i < path.points.length; i += 1) {
-    if (clamped <= path.cumulativeM[i]) { segment = i - 1; break; }
+  // The first segment that ends at or past it, else the last; halving, as routes have hundreds of points.
+  let segment = 0;
+  for (let last = path.points.length - 2; segment < last;) {
+    const middle = (segment + last) >> 1;
+    if (clamped <= path.cumulativeM[middle + 1]) last = middle;
+    else segment = middle + 1;
   }
   const [x0, z0] = path.points[segment];
   const [x1, z1] = path.points[segment + 1];
@@ -946,9 +969,10 @@ const SAME_WAY_COS = Math.cos(Math.PI / 4);
 
 /**
  * The loaded learner stands in the stretch, or driving on at its present speed would be in it within
- * withinS: along every scheduled car's route it is on and going the way of, or straight on if there
- * is none. Coming to the giving car's present box first it does not count beyond it: it queues
- * behind. The stretch's `count` boxes are in giveWayStretch, the car's own box in giveWayOwn.
+ * withinS: along every scheduled car's route it is on and going the way of, and the giving car's
+ * `learnerRoute`, or straight on if there is none. Coming to the giving car's present box first it
+ * does not count beyond it: it queues behind. The stretch's `count` boxes are in giveWayStretch, the
+ * car's own box in giveWayOwn.
  */
 function learnerInWay(state: ActorWorldState, index: number, stretch: readonly [number, number],
   count: number, learner: LearnerState, withinS: number): boolean {
@@ -960,15 +984,18 @@ function learnerInWay(state: ActorWorldState, index: number, stretch: readonly [
   const reachM = Math.abs(learner.signedSpeedMps) * withinS;
   if (reachM === 0) return false;
   const travelYaw = learner.signedSpeedMps > 0 ? learner.headingRad : learner.headingRad + Math.PI;
+  const further = state.learnerRoutes[index];
   let onRoute = false;
-  for (let j = 0; j < state.paths.length; j += 1) {
-    const route = definitionOf(state.schedule, j);
-    if (route.kind !== 'car') continue;
+  for (let j = 0; j <= state.paths.length; j += 1) {
+    const last = j === state.paths.length;
+    const route = last ? further?.definition : definitionOf(state.schedule, j);
+    const path = last ? further?.path : state.paths[j];
+    if (route === undefined || path === undefined || route.kind !== 'car') continue;
     const heights = byHeight(definition, route);
-    const fromM = learnerRouteM(route, state.paths[j], travelYaw, heights);
+    const fromM = learnerRouteM(route, path, travelYaw, heights);
     if (fromM === null) continue;
     onRoute = true;
-    if (learnerMeetsStretch(route, state.paths[j], fromM, reachM, travelYaw, count, heights)) return true;
+    if (learnerMeetsStretch(route, path, fromM, reachM, travelYaw, count, heights)) return true;
   }
   return !onRoute && learnerMeetsStretch(null, null, 0, reachM, travelYaw, count, definition.pathY !== undefined);
 }

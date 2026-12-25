@@ -232,6 +232,20 @@ export const carparkStartBays: readonly OrientedRegion[] = [-1, 0, 1].map((n) =>
   headingRad: -Math.PI / 2,
 }));
 
+/** The core's doors on every deck, side by side on its face towards aisle A (+X): where walkers come and go. */
+export const carparkCoreDoors = { x: CORE.x[1], z: [-15.4, -14.8] } as const;
+
+const CROSSING_WIDTH_M = 1.2;
+/**
+ * Where walkers cross aisle A, two strips along X on each deck: both on its straight, where a car that
+ * stops short of one has its tail clear of the junction behind. On L0 the second lies between the angled
+ * bays and the start bays.
+ */
+export const carparkCrossings: readonly {
+  readonly y: number; readonly z: number; readonly widthM: number; readonly x: Range;
+}[] = [[L0, -1.2], [L1, 5.8], [L2, 2.9]].flatMap(([y, z]) => [-8.7, z!].map((atZ) =>
+  ({ y: y!, z: atZ, widthM: CROSSING_WIDTH_M, x: AISLE_A })));
+
 // Pillars, L0 to the underside of L2: at the aisle corners of every row (the turns go round them),
 // and behind the bays in the gaps between slots 1|2, 4|5 and 7|8 (and at the row ends).
 const pillar = (id: string, x0: number, z0: number): LayoutSolid =>

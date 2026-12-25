@@ -133,9 +133,9 @@ for (const stage of STAGE_IDS) {
 // Busiest ambient moments: five actors (two cars, three walkers) on the one-way street at 32 s,
 // five in the basement at 162 s (its cars wait there: the learner stands in the south aisle), four on
 // the two-way street at 52 s, four in the park at 72 s (a car and three walkers), three in the alley at 70 s
-// and two in the car park at 14 s.
+// and five in the car park at 32 s (two cars, and a walker on each deck).
 for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '&pose=south-aisle'], ['roadside', 32, 5],
-  ['alley', 70, 3], ['two-way', 52, 4], ['park', 72, 4], ['carpark', 14, 2]] as const) {
+  ['alley', 70, 3], ['two-way', 52, 4], ['park', 72, 4], ['carpark', 32, 5]] as const) {
   test(`${environment} ambient actors stay within the sandbox budget`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -143,7 +143,7 @@ for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '
     const report = await page.evaluate(() => window.phase8Capture.report());
     expect(report.actorsVisible).toBe(busiest);
     expect(report.actorsMaxVisible).toBeLessThanOrEqual(
-      environment === 'roadside' || environment === 'garage' ? 5 : environment === 'two-way' || environment === 'park' ? 4 : 3);
+      environment === 'roadside' || environment === 'garage' || environment === 'carpark' ? 5 : environment === 'two-way' || environment === 'park' ? 4 : 3);
     for (const frame of report.frames) {
       expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(100);
     }

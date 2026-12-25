@@ -249,6 +249,8 @@ export interface ActorDefinition {
    * Cars only: floor height at each path point, even between them, instead of `floorY` and `floor` (never
    * with either). Same length as `path`. For paths that pass above themselves or each other: such a car
    * meets other actors and the learner only where their heights differ by less than half a storey.
+   * Heights are finite, and one at each place. A 'pass' car on its way back in takes a moving learner's
+   * height as constant: keep passes off slopes.
    */
   readonly pathY?: readonly number[];
   /**
@@ -295,6 +297,11 @@ export interface ActorDefinition {
    * Absent: cars wait for each other alone.
    */
   readonly giveWayToLearner?: boolean;
+  /**
+   * With `giveWayToLearner`: one more route on which the learner may drive on, though no car does. A
+   * learner on a scheduled car's route as well may take either: the car waits if one of them comes in.
+   */
+  readonly learnerRoute?: { readonly path: readonly GroundPoint[]; readonly pathY?: readonly number[] };
   /** Ambient pedestrians: how each path segment yields, one entry per segment. */
   readonly yields?: readonly PedestrianYield[];
 }

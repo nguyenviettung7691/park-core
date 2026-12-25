@@ -1036,9 +1036,9 @@ it('free drive loads the multi-storey car park and remembers it', async () => {
   );
   f.click('Lái tự do');
   await f.flush();
-  // No NPC cars in the car park: the other car model is not needed.
+  // The car park has a car of each model.
   expect(loadSceneAssets).toHaveBeenLastCalledWith('carpark', 'sedan', expect.any(AbortSignal), expect.any(Function),
-    { npcModels: [] });
+    { npcModels: ['sedan', 'cuv'] });
   f.leaveRunning();
   app.dispose();
 });
