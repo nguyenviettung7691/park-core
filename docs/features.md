@@ -117,7 +117,8 @@ meet on the east side, cars about to join also give way to the learner.
 The first visit opens a three-step introduction to the goal, the controls and the pace. It
 can be skipped, and replayed from Help. The main menu and Help also open the user guide, a PDF
 in [Vietnamese](guide/park-core-huong-dan-su-dung.pdf) or
-[English](guide/park-core-user-guide-en.pdf).
+[English](guide/park-core-user-guide-en.pdf). Small buttons at the bottom of the main menu open the
+licence, disclaimer, security, privacy and app information, beside a link to the source code.
 
 ![First introduction step: a car in its bay and the three conditions for finishing](images/app/onboarding.png)
 
