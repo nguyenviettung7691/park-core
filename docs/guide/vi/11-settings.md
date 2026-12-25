@@ -1,0 +1,56 @@
+# Cài đặt
+
+Phần cài đặt giúp bạn ngồi đúng tầm mắt, hình chạy mượt và âm thanh vừa tai. Mọi thay đổi có hiệu lực ngay và được nhớ cho lần sau.
+
+## Mở phần cài đặt
+
+{ui:settingsTitle} có ba mục: {ui:viewTab}, {ui:audioTab} và {ui:inputTab}.
+
+1. Trên màn hình chính, nhấn {ui:settingsTitle}. Khi đang lái, nhấn {key:pause} rồi chọn {ui:settingsTitle}.
+2. Chọn mục cần đổi, rồi kéo xuống để thấy hết.
+
+Riêng phần {ui:settingsGroupGraphics} chỉ đổi được khi bạn mở từ màn hình chính. Phần {ui:settingsGroupInput} ở mục {ui:inputTab} được hướng dẫn trong [chương 4](04-controls.md).
+
+## {ui:settingsGroupView}
+
+Phần này nằm ở mục {ui:viewTab}. Ghế đúng tầm thì bạn thấy rõ cả đường và gương.
+
+{shot:settings-view | Góc nhìn và ghế lái khi chưa thay đổi gì.}
+
+1. Kéo {ui:driverFov} sang phải để nhìn được rộng hơn. Mọi vật sẽ trông nhỏ và xa hơn.
+2. Kéo {ui:seatForeAft} để lùi hoặc tiến ghế tối đa 10 cm. Kéo {ui:seatHeight} để nâng hoặc hạ ghế vài xăng-ti-mét.
+3. Chưa ưng ý? Nhấn {ui:resetSeat}. Mỗi xe nhớ vị trí ghế riêng.
+
+Khi đang lái, bạn chỉ chỉnh được ghế nếu xe đã dừng và ở số P hoặc đã kéo phanh tay. {ui:overheadView}, {ui:trajectoryView} và gương có ở [chương 6](06-views.md).
+
+## {ui:settingsGroupGraphics}
+
+Kéo tiếp xuống trong mục {ui:viewTab} là tới phần này. Hình càng đẹp thì máy càng phải làm nhiều.
+
+{shot:settings-graphics | Đồ họa ở mức cao nhất, cũng là mức có sẵn.}
+
+1. Hình bị giật? Đổi {ui:graphicsPreset} sang {ui:graphicsPresetBalanced}.
+2. Vẫn giật? Chọn {ui:graphicsPresetPerformance}. Hình sẽ mờ hơn nhưng chạy nhẹ nhất.
+
+Ba mức này đổi cùng lúc cả năm ô bên dưới. Khi bạn đổi riêng một ô, mức đồ họa ghi là {ui:graphicsPresetCustom}.
+
+## {ui:graphicsBenchmarkTitle}
+
+Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Cả phép đo mất hơn năm phút.
+
+1. Trên màn hình chính, mở {ui:settingsTitle}. Ở cuối phần {ui:settingsGroupGraphics}, nhấn {ui:graphicsBenchmarkTitle}.
+2. Các ô thông tin máy có thể để trống. Kéo xuống và nhấn nút tải tình huống đầu tiên.
+3. Tải xong, nhấn nút khóa con trỏ và bắt đầu đo. Trong hơn một phút, đừng chạm chuột, phím hay tay lái. Muốn hủy, nhấn {key:pause}.
+4. Làm lại hai bước trên cho đủ bốn tình huống.
+5. Đọc kết quả và gợi ý. Park-Core không tự đổi cài đặt, bạn tự chọn mức phù hợp ở trên.
+
+## {ui:settingsGroupAudio}
+
+Phần này nằm ở mục {ui:audioTab}. Tiếng bíp của cảm biến và tiếng xe có thanh kéo riêng.
+
+{shot:settings-audio | Âm thanh và rung khi chưa thay đổi gì.}
+
+1. Kéo {ui:masterVolume} để chỉnh mọi âm thanh cùng lúc.
+2. Kéo {ui:drivingSoundsVolume} nếu tiếng động cơ át tiếng bíp. Thanh này không làm nhỏ tiếng bíp.
+3. Bật {ui:muteAll} khi cần yên lặng. Khi đang lái, phím {key:sound} cũng làm việc này.
+4. Dùng tay cầm? Bật hoặc tắt {ui:controllerRumble}, rồi kéo {ui:rumbleIntensity} cho vừa tay. Một số vô lăng không rung được.

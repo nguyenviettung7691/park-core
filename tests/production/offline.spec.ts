@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { guideUrl } from '../../src/guide-files';
 import { vi } from '../../src/messages';
 import { closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
 import { startReleaseServer, type ReleaseServer } from './release-server';
@@ -104,6 +105,27 @@ test('reloads offline with every file saved', async ({ page }) => {
   expect(paths.filter((path) => path.endsWith('.glb'))).toHaveLength(8);
   for (const path of paths) expect(await statusOf(page, path), path).toBe(200);
   expect(errors).toEqual([]);
+});
+
+test('both user guides open offline', async ({ page, context }) => {
+  await openApp(page);
+  await waitReady(page);
+  await server.stop();
+  for (const lang of ['vi', 'en'] as const) {
+    const url = new URL(guideUrl(lang), server.url).href;
+    expect(await page.evaluate((target) => fetch(target)
+      .then((response) => [response.status, response.headers.get('content-type')]), url), lang)
+      .toEqual([200, 'application/pdf']);
+    // A new tab is a navigation, which a service worker may answer differently from a fetch.
+    const answered = context.waitForEvent('response', (response) => response.url() === url &&
+      response.request().isNavigationRequest());
+    const opened = context.waitForEvent('page');
+    await page.getByRole('link', { name: lang === 'vi' ? vi.guideVi : vi.guideEn }).click();
+    const response = await answered;
+    expect([response.status(), response.headers()['content-type'], response.fromServiceWorker()], lang)
+      .toEqual([200, 'application/pdf', true]);
+    await (await opened).close();
+  }
 });
 
 test('opens the right page offline', async ({ page }) => {

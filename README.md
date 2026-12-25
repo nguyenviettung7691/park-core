@@ -10,6 +10,10 @@ Park-Core is a browser-based 3D parking simulator prototype for practicing
 low-speed maneuvers and spatial awareness. Its learner-facing interface is in
 Vietnamese.
 
+**User guide (PDF):** [Hướng dẫn sử dụng](docs/guide/park-core-huong-dan-su-dung.pdf) ·
+[English guide](docs/guide/park-core-user-guide-en.pdf). In the game, open either one from the main menu or
+from Help.
+
 ![Park-Core lesson hub: a spotlighted lesson with its manoeuvre diagram, the nine-lesson roadmap and progress](docs/images/ui-batch-02/menu.png)
 
 ![Ivory CUV at the start of lesson 1 in the basement, chase view with the overhead inset on](docs/images/phase-8/app-driving.png)
@@ -125,7 +129,7 @@ Vietnamese.
   persist in the browser.
 - **Offline use:** After one complete online visit, the whole app works without
   internet: every lesson, map and vehicle, Settings, Help, History, calibration and
-  the benchmark. The download (about 9.7 MB) runs in the background after the app has
+  the benchmark. The download (about 13.6 MB) runs in the background after the app has
   loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
   new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.

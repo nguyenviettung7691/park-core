@@ -92,4 +92,17 @@ describe('trapFocus', () => {
     expect(press(first, { key: 'Tab', shiftKey: true }).defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(screen.querySelector('#c'));
   });
+
+  it('a link takes part in the Tab loop', () => {
+    const { screen } = setup();
+    const link = document.createElement('a');
+    link.href = '/guide/x.pdf';
+    screen.append(link);
+    const first = screen.querySelector<HTMLElement>('#a')!;
+    link.focus();
+    expect(press(link, { key: 'Tab' }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    expect(press(first, { key: 'Tab', shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(link);
+  });
 });
