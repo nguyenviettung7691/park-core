@@ -15,10 +15,10 @@ npm ci
 npm run dev
 ```
 
-Browser tests need Playwright's Chromium once:
+Browser tests need Playwright's headless shell once:
 
 ```powershell
-npx playwright install chromium
+npx playwright install chromium --only-shell
 ```
 
 ## Commands
@@ -55,6 +55,11 @@ After changing `public/park-core-mark.svg`, run `npm run icons:generate` and com
 
 The rules for writing and labelling tests are in [AGENTS.md](../AGENTS.md). Browser tests
 cover Chromium only.
+
+On your computer the browser tests leave your mouse alone. Their pages get a stand-in for pointer
+lock, which CI tests for real, and the Playwright configs refuse installed Chrome and `--headed`.
+To watch a test with the real lock, install the full browser (`npx playwright install chromium`), set
+`PARK_CORE_REAL_CURSOR=1` and add `-- --headed`.
 
 ## User guide
 

@@ -181,7 +181,7 @@ describe('guide:build without its browser', () => {
     throw new Error('browserType.launch: Executable doesn\'t exist at /nowhere\n╔═══ a box ═══╗');
   };
   const message = 'the browser could not be started: browserType.launch: Executable doesn\'t exist at /nowhere. '
-    + 'Run `npx playwright install chromium`, or use installed Chrome: `npm run guide:build -- --channel chrome`';
+    + 'Run `npx playwright install chromium --only-shell`';
 
   // An empty root: a capture run started there would fail with its own message.
   it.each([
