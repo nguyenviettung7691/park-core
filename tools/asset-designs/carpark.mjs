@@ -117,7 +117,7 @@ function bayNames(road, free) {
   }
 }
 
-/** Yellow bars across a lane that must not be driven into, behind a stop line for whoever comes along it. */
+/** Slanted red bars across a lane that must not be driven into, from `z` on towards `sign`. */
 function wrongWay([x0, x1], z, sign, y) {
   const bars = 6, step = (x1 - x0 - 0.4) / bars;
   return Array.from({ length: bars }, (_, i) => {

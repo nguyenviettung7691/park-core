@@ -169,7 +169,7 @@ export function mirror(solid) {
 }
 
 /** A pillar's colour and deck on each side; near lesson 7 they stay as they were. */
-export function pillarMarks(solid, out) {
+export function pillarMarks(solid) {
   const [x, , z] = solid.centerM;
   return [L0, L1].filter((y) => !(y === L0 && x > 6)).flatMap((y) => {
     const { name, color } = deckAt(y);

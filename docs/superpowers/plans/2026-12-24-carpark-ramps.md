@@ -105,6 +105,7 @@ export const carparkStreet = { gateZ: 21.75, frontZ: [22, 24], roadZ: [24, 30], 
 
 **Plan values:**
 - `environmentDimensions.carpark = [46, 9, 68]`.
+  *As built:* `[56, 9, 68]`. The extra width is scenery only, so that the overhead inset shows no sky on the east strip.
 - **East strip:** lane x = 18.25 to 22.35, outer parapet to 22.6. It is 4.1 m wide, not the spec's 3.6 m: a check with both cars at full lock gave 0.10 m of clearance at 3.6 m and 0.30 m at 4.1 m. Inner wall x = 18 to 18.25, z = -11.2 to 11.2, from L0 to roof parapet height. Ramps `carpark-ramp-down-2` (L2 to L1) and `carpark-ramp-down-1` (L1 to L0), built by the same code and with the same slope as the west ones: high at z = -11.2, low at z = 11.2, driven south. Under the head of `down-1` an end wall closes the wedge, as `carpark-ramp-end-wall` does in the west.
 - **Landings:** slabs over the strip at z = -22 to -11.2 on L1 and L2, and z = 11.2 to 22 on L1. The roof's opening over the foot has a parapet at its south side.
 - **Openings in the east parapet:** z = -21.75 to -17.45 on L1 and L2; z = 17.45 to 21.75 on L0 and L1. On L0 the opening is filled in lessons by `carpark-parapet-l0-east-lesson` (`only: 'lesson'`), the same box as today's parapet there.

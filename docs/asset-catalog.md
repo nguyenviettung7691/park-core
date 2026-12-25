@@ -124,7 +124,8 @@ Pictures of all six maps are in [features](features.md#free-drive).
   road.
 - **Car park:** three decks of 36 x 44 m, 2.8 m apart, with two 1:8 ramps up on the west side and two
   down on the east side. Each deck has a colour, numbered angled bays, crossings and one-way arrows,
-  with pipes, lamps, signs, hose cabinets and round mirrors. It has parked cars and motorbikes, a stair
+  with signs, hose cabinets and round mirrors. The two covered decks also have pipes and ceiling lamps,
+  and the roof has lamps on its parapets. It has parked cars and motorbikes, a stair
   and lift core, ticket windows, and houses and a street with shops around it. `LessonOnly` and
   `FreeDriveOnly` hold what stands in one mode alone, such as the lowered barrier.
 
@@ -160,13 +161,14 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, free drive | 100 |
 | Main-view draw calls, lesson | 140 |
 
-The highest main-view count found in free drive is 96, on the one-way street in a storm at night
-with every lamp lit and a mirror picked for adjustment. In the basement it is 92, by day in the
-south aisle. At night in a storm it is 95 in the car park, 83 on the two-way street and in the
-park, and 72 in the alley. In lessons 4 and 9, the storm review found at most 64, and in lessons
-1, 2 and 6 the highest is 63. At the start of lessons 3, 5 and 8 it is 58, 55 and 57, and in
-lesson 7 at most 65. These are the highest found, not proven maximums. Mirrors and the overhead
-view cost extra and are not included. These counts are not a frame-rate measurement.
+The highest main-view count found in free drive is 97, on the car park's roof in a storm at night
+with every lamp lit. On the one-way street it is 96, in a storm at night with every lamp lit and a
+mirror picked for adjustment. In the basement it is 92, by day in the south aisle. At night in a
+storm it is 83 on the two-way street and in the park, and 72 in the alley. In lessons 4 and 9, the
+storm review found at most 64, and in lessons 1, 2 and 6 the highest is 63. At the start of lessons
+3, 5 and 8 it is 58, 55 and 57, and in lesson 7 at most 65. These are the highest found, not proven
+maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
+frame-rate measurement.
 
 ## Provenance and licence
 

@@ -132,7 +132,7 @@ there. In the park, one car drives each way, round bends hidden by bamboo.
 
 In the car park, one car comes in from the street, drives up to the roof and down again, and leaves.
 Another keeps circling the middle deck, and each deck has a walker. The cars wait behind a stopped learner
-for as long as it takes, and give way to one coming in where the ramps meet the aisles.
+for as long as it takes, and give way to a learner turning in where the ramps meet the aisles.
 
 | Daytime | Night |
 |---|---|

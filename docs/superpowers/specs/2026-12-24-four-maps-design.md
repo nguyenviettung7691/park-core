@@ -174,6 +174,8 @@ North (-Z) is the top. The three decks (y = 0, 2.8 and 5.6), the bays, aisle A (
 | Building over the street | From the west end to x = 7.5; traffic comes and goes under it at x = -10 |
 | Ground | About 45 m wide; deep enough for the street, and centred on the origin |
 
+*As built:* the ground is 56 m wide. The extra is scenery only, so that the overhead inset shows no sky on the east strip.
+
 - **Circuit:** the learner can drive up in the west, cross the roof, come down in the east and, on L0,
   turn back into the south aisle to start again, all in one-way lanes. Driving the wrong way, including
   down the west ramps, is signed against but not scored.
