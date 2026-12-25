@@ -216,6 +216,10 @@ async function setButton(page: Page, index: number, value: number) {
   }, { index, value });
 }
 
+// A hang guard, not a speed check: on CI's software GL, drives in the basement took 44 to 63 s,
+// depending on the runner. The waits inside the tests are bound by simulated time.
+test.describe.configure({ timeout: 120_000 });
+
 test('real keyboard drivetrain, brake, invalid shift, pause, stale key and reset', { tag: '@smoke' }, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -725,7 +729,6 @@ test('view settings changed while paused show behind the open Settings popup (#4
 });
 
 test('renders camera modes, bounded look, resized overhead, trajectory and mirror updates', async ({ browser, page }) => {
-  test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -817,7 +820,6 @@ test('renders camera modes, bounded look, resized overhead, trajectory and mirro
 });
 
 test('adjusts, saves and resets a side mirror from the cockpit', async ({ page }) => {
-  test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -930,7 +932,6 @@ async function centerLook(page: Page) {
 }
 
 test('moves the driver seat in P, locks it while rolling in D, and restores it on reset', async ({ page }) => {
-  test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
@@ -985,7 +986,6 @@ test('moves the driver seat in P, locks it while rolling in D, and restores it o
 });
 
 test('shoulder check by mouse moves the head and releases it on return', async ({ page }) => {
-  test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page);
