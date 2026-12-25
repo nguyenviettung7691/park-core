@@ -1,0 +1,179 @@
+# Asset catalog
+
+The 3D models Park-Core ships today. To change one, follow the
+[asset pipeline](asset-pipeline.md).
+
+All models are original, shaped low-poly geometry with vertex colours. There are no image
+textures or downloaded meshes. They are authored without lighting and lit by the app.
+
+## Models
+
+`npm run assets:check` prints the current numbers.
+
+| Model | Size, W x H x L (m) | Triangles | Bytes |
+|---|---|---:|---:|
+| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 6,896 | 516,828 |
+| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 7,486 | 555,176 |
+| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,004,652 |
+| [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,166,232 |
+| [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,008 |
+| [Two-way street](../public/assets/environments/two-way.glb) | 88 x 8 x 52 | 28,234 | 2,246,756 |
+| [Park](../public/assets/environments/park.glb) | 92 x 8 x 52 | 29,682 | 2,680,736 |
+| [Car park](../public/assets/environments/carpark.glb) | 36 x 8 x 44 | 6,764 | 546,240 |
+
+Triangle counts include hidden parts, such as unlit lamps. Approved file hashes (SHA-256):
+
+| Model | SHA-256 |
+|---|---|
+| Sedan | `ee1dbcf1b7e6266f18a2a9e130dacf14d8aff13fab9eda811eb95053db632fd3` |
+| CUV | `13db6fc2a2676d9e0d177b3abe8281a1c9ba16bbb029f6b3b5e4179895e7757a` |
+| Basement | `ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` |
+| One-way street | `e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` |
+| Alley | `24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8` |
+| Two-way street | `c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784` |
+| Park | `285b1e9a7ad807e4e4851f1c1fd91662acd5cfdfcea7aefa7de63e4285aafdb6` |
+| Car park | `413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11` |
+
+## Cars
+
+The designs are generic and unbranded. Proportions were inferred from reference views, not
+measured from a real car.
+
+**Sedan:** amethyst, with a separate hood and trunk, four doors and a sloping rear window.
+
+| Front | Rear |
+|---|---|
+| ![Amethyst sedan from the front right](images/vehicles/sedan-front.png) | ![Amethyst sedan from the rear](images/vehicles/sedan-rear.png) |
+
+**CUV:** ivory and charcoal, with a taller body, roof rails and a rear hatch.
+
+| Front | Rear |
+|---|---|
+| ![Ivory CUV from the front right](images/vehicles/cuv-front.png) | ![Ivory CUV from the rear, with tall red corner lamps](images/vehicles/cuv-rear.png) |
+
+### Cockpits
+
+Both have a dashboard, instrument cluster, steering wheel, pedals, console with an open gear
+gate, seats and door trims. The sedan has one dial and a parcel shelf; the CUV has two dials
+and a cargo cover.
+
+| Sedan | CUV |
+|---|---|
+| ![Sedan cockpit from the driver's seat](images/vehicles/sedan-cockpit.png) | ![CUV cockpit from the driver's seat](images/vehicles/cuv-cockpit.png) |
+| ![Sedan cabin from behind the front seats: pedals, gear gate and parking-brake lever](images/vehicles/sedan-cabin.png) | ![CUV cabin from behind the front seats](images/vehicles/cuv-cabin.png) |
+
+![Sedan instruments, parked with the hazard lights on: both arrows and the hazard, headlight and wiper lamps lit](images/vehicles/sedan-instruments.png)
+
+### Parts the app moves or lights
+
+`src/render/asset-scene.ts` drives these from the car's state. `src/render/car-rain.ts` moves
+the wipers.
+
+| Parts | Behaviour |
+|---|---|
+| `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` | Roll and steer |
+| `SteeringWheelPivot` | Turns with the steering |
+| `SpeedometerNeedle` | 0 to 120 km/h over 240 degrees |
+| `BrakePedal`, `AcceleratorPedal` | Follow the pedals |
+| `ShifterPivot` | Moves along the gear gate |
+| `GearLampP`, `GearLampR`, `GearLampN`, `GearLampD` | Show the engaged gear in one place |
+| `ParkingBrakeLever`, `ParkingBrakeLamp` | Follow the parking brake |
+| `IndicatorLeftLamp`, `IndicatorRightLamp` | Flash at 1.5 Hz |
+| `HeadlightLamp`, `WiperLamp`, `SeatbeltLamp`, `HazardLamp` | Lit while they apply |
+| `BrakeLampsLit`, `ReverseLampsLit`, `TurnSignalLeftLit`, `TurnSignalRightLit` | Exterior lamps |
+| `DriverSeat` | Moves with the seat setting |
+| `WiperArmLeft`, `WiperArmRight` | Sweep while the wipers run |
+| `MirrorRear`, `MirrorLeft`, `MirrorRight` | Tilt; each carries its own live glass |
+
+With the engine off, the instrument cluster is dark except for the hazard flash.
+
+### Eye and mirror positions
+
+Metres from the centre of mass: X right, Y up, -Z forward. The eye comes from
+`src/vehicle/profiles.ts` and the mirrors from `vehicleViews` in
+`src/vehicle/asset-contract.ts`.
+
+| Car | Driver's eye | Inside mirror | Side mirrors |
+|---|---|---|---|
+| Sedan | (-0.36, 0.60, -0.665) | (0, 0.74, -1.225) | (+/-0.96, 0.474, -1.45) |
+| CUV | (-0.36, 0.68, -0.5462) | (0, 0.82, -1.1062) | (+/-0.965, 0.524, -1.3312) |
+
+The inside glass is 0.24 x 0.06 m and the side glass 0.22 x 0.13 m.
+
+## Maps
+
+Pictures of all six maps are in [features](features.md#free-drive).
+
+- **Basement:** a Vietnamese basement car park of about 42 x 53 m under a 3 m ceiling, with 51
+  numbered bays, one-way aisles and two 1:8 ramps to a covered lane at street level. It has a
+  motorbike area, a lift lobby, stairs, pipes, signs, hose cabinets and round mirrors. The
+  `Ceiling` is hidden only from the overhead view. `WheelStopTemplate`, 1.8 x 0.11 x 0.15 m,
+  is copied for each wheel stop in a lesson.
+- **One-way street:** a Vietnamese shopping street with two 2.9 m lanes, parking bays at the right
+  curb, a crossing and a loop round a block. It has open shops with painted signs, stalls,
+  cafes, trees, poles and cables. Curbs are 0.11 m high and 0.3 m wide.
+- **Alley:** a Vietnamese *ngõ* of three 3.2 m lanes in a Z, between house fronts with shutters,
+  gates, balconies and painted numbers. It has washing lines, cables, plants, a tea stall, a small
+  shrine, a parked car and motorbikes. Traffic uses a gateway at each end.
+- **Two-way street:** a Vietnamese shopping street with two 3 m lanes and side streets at both ends.
+  It has painted signs, awnings, stalls, food carts, trees, poles and cables, a bus stop, a
+  crossing, parked cars and motorbikes, and a school with a gate, yard and banners.
+- **Park:** a 5 m road through a Vietnamese park, with two gravel lay-bys and a footpath across. It
+  has many kinds of trees, bamboo, a lotus pond with a fishing platform, a pavilion, a drinks cart,
+  exercise frames, benches, lamps and a temple gate. Rocks, stones, branches and litter lie by the
+  road.
+- **Car park:** three decks joined by ramps, with angled bays, pillars and parapets.
+
+Every map also carries a hidden `PedestrianTemplate`, a 1.7 m adult whose arms and legs
+move. Obstacles such as motorbikes and rocks are templates that the app copies into place.
+
+| Basement details | One-way street details |
+|---|---|
+| ![Basement pillar with its row letter and hazard stripes, parked cars, a hose cabinet and pipes](images/environments/garage-details.png) | ![Shop fronts with painted signs, awnings and goods beside the parking bays](images/environments/roadside-details.png) |
+
+| Map | From above | At street level |
+|---|---|---|
+| Alley | ![Alley roofs of tile and sheet metal, with cables, balconies and a striped awning](images/environments/alley-overview.png) | ![Alley lane with a walker, parked motorbikes, house number 37 and the shut gate](images/environments/alley-details.png) |
+| Two-way street | ![Two-way street looking towards the crossing: shop signs, the school banner and parked cars](images/environments/two-way-overview.png) | ![Two-way street from behind the car: a parking gap, stalls, a warning sign and a food cart](images/environments/two-way-details.png) |
+| Park | ![Park road with a lay-by, the footpath, trees, lamp posts and the pavilion](images/environments/park-overview.png) | ![Lotus pond with its warning sign and fishing platform, beside bamboo](images/environments/park-details.png) |
+
+![CUV on the one-way street, seen from the overhead camera](images/environments/overhead.png)
+
+Parked lesson cars reuse the car model without its cockpit or live mirrors. Each is fitted to
+its simple box collider, so contact is with the box, not the curved body.
+
+![Parked cars beside the lesson 1 bay](images/environments/parked-lesson-cars.png)
+
+## Limits
+
+| Limit | Value |
+|---|---:|
+| Triangles, car | 10,000 |
+| Triangles, parked car | 4,000 |
+| Triangles, map | 30,000 |
+| Bytes, one car and one map | 5,000,000 |
+| Main-view draw calls, free drive | 100 |
+| Main-view draw calls, lesson | 140 |
+
+The highest main-view count found in free drive is 96, on the one-way street in a storm at night
+with every lamp lit and a mirror picked for adjustment. In the basement it is 92, by day in the
+south aisle. At night in a storm it is 83 on the two-way street and in the park, and 72 in the
+alley. In lessons 4 and 9, the storm review found at most 64, and in lessons 1, 2 and 6 the highest
+is 63. At the start of lessons 3, 5 and 8 it is 58, 55 and 57. These are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not
+included. These counts are not a frame-rate measurement.
+
+## Provenance and licence
+
+Park-Core contributors authored the geometry, colours and compositions. No third-party
+artwork was imported and no manufacturer is represented. Licence and attribution are embedded
+in each file.
+
+The models, their creative sources and pictures of them are
+[CC BY-NC 4.0](../public/assets/LICENSE): share and adapt them for noncommercial purposes,
+with attribution, a licence link and a note of any changes. Credit "Park-Core contributors,
+Park-Core Phase 8 original artwork" and link the
+[source repository](https://github.com/nguyenviettung7691/park-core). See the notices for the
+[sources](../tools/asset-designs/LICENSE) and [pictures](images/LICENSE).
+
+Code, tools and documents are [MIT](../LICENSE). The artwork is source-available, not open
+source, because commercial use is restricted. Earlier MIT grants remain valid.
