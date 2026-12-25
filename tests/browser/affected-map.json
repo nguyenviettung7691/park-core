@@ -62,6 +62,10 @@
       "specs": []
     },
     {
+      "paths": ["src/test/release-check.test.mjs", "tools/release-check.mjs"],
+      "specs": []
+    },
+    {
       "paths": ["tools/guide/**", "tests/guide/**", "playwright.guide.config.ts", "src/test/guide-*.test.mjs"],
       "specs": []
     }
