@@ -337,7 +337,7 @@ describe('tyre-edge physics in the rig', () => {
       expect(worst).toBe('none');
     });
 
-  // Curb climb thresholds (docs/phase-8-asset-catalog.md, "Curb climb thresholds"). R20: measured,
+  // Curb climb thresholds (docs/architecture.md, "Curbs and wheel stops"). R20: measured,
   // not designed. The curb face is rotated `faceDeg` from square to the travel line; the car
   // coasts (no pedal) at `speed` with the gear's direction, the parking brake off.
   const rankOf: Record<string, number> = { none: 0, touching: 1, climbing: 2, over: 3 };
@@ -425,7 +425,7 @@ describe('tyre-edge physics in the rig', () => {
       + `above the curb ${mm(minOverCurbY)}, end speed `
       + `${f.rig.snapshot(f.t).telemetry.totalSpeedMps.toFixed(3)}, peak roll ${peakRollDeg.toFixed(3)} deg`);
     expect(contacts).toEqual([]);
-    // R22: peak roll was measured per case (docs/phase-8-asset-catalog.md); +0.2 deg headroom lets
+    // R22: peak roll was measured per case (MEASURED_PEAK_ROLL_DEG); +0.2 deg headroom lets
     // tuning drift without a flake but catches the 2-3x growth sidewall tripping once caused.
     expect(peakRollDeg).toBeLessThanOrEqual(MEASURED_PEAK_ROLL_DEG[`${id} ${gear} ${steering}`] + 0.2);
     // The simulation is deterministic; 2 mm is a margin, so a tuning change that eats clearance
@@ -815,7 +815,7 @@ describe('garage wheel stops in the lesson world', () => {
    * Review M5: the measured mount threshold (coasting from 1 m, no brake, leading axle into the
    * stop). Climbing is momentum-only, so a stop is mounted well below 15 km/h: walking pace in
    * reverse (stages 2, 6: 1.5 m/s fails, 1.2 m/s holds) and 2 m/s nose-in (stage 1: 1.5 m/s
-   * climbs part way and rolls back). Documented in docs/phase-8-asset-catalog.md.
+   * climbs part way and rolls back). Documented in docs/architecture.md, "Curbs and wheel stops".
    */
   const MOUNT_CASES = STAGE_CASES.flatMap(({ stageId, id }) => {
     const [hold, mount] = stageId === 1 ? [1.5, 2] : [1.2, 1.5];

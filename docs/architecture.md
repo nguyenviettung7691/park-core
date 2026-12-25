@@ -1,0 +1,358 @@
+# Architecture
+
+How Park-Core is built, the rules it keeps, and why. Tuning values live in the code; this
+document names the file to look in. For what the learner can do, see [features](features.md).
+For setup, tests and releases, see [development](development.md).
+
+## Scope and fidelity limits
+
+Park-Core teaches low-speed parking: observe the space, choose a set-up position, move
+slowly, check clearance, correct, and secure the car. It follows Vietnamese right-hand
+traffic with left-hand-drive cars.  The interface is in Vietnamese.
+
+It prefers believable low-speed behaviour and useful spatial feedback over scores or
+photorealism. Repositioning is never penalised, and there are no stars, streaks or timers.
+
+It is an educational approximation, not a validated driver-training or vehicle-dynamics
+model. Tyres are rays, colliders are simple boxes, the drivetrain is simplified and
+dimensions are training geometry, not legal minimums. It does not reproduce the official
+driving test and does not replace qualified instruction.
+
+Out of scope: manual gears, high-speed handling, force feedback, touch driving, VR,
+accounts, online sync, official exam content and randomly generated parking.
+
+## Stack and constraints
+
+- Strict TypeScript and Vite. Exact versions are in `package.json`.
+- Three.js with one `WebGLRenderer`. The interface is plain HTML and CSS over the canvas.
+- cannon-es for physics, with one world and one active car.
+- Vitest for unit, DOM, physics and asset tests. Playwright for Chromium.
+
+Keep the renderer, physics loop and interface light. Do not add a UI framework, a second
+renderer or simulation loop, dynamic shadows, or a general engine layer such as an ECS or
+event bus.
+
+Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
+for simple lit ones at load, so time of day, weather and headlights work. It adds one small
+shader patch, which keeps the dashboard readable at night. three.js compiles one program
+per number of visible lights, so `src/render/light-variants.ts` compiles every count while
+loading to avoid stutter during a drive.
+
+The supported target is desktop Chromium with WebGL2 on Windows 11 and Linux. Firefox is
+not tested.
+
+## Runtime and update order
+
+| Area | Responsibility |
+|---|---|
+| `src/app.ts`, `src/contracts.ts` | Menu, loading, briefing, pause, outcome and retry; shared types |
+| `src/input` | Keyboard, gamepad, calibration and one-shot actions |
+| `src/vehicle` | Car profiles, steering, drivetrain, tyres and telemetry |
+| `src/world` | Maps, colliders, weather rules, road users and asset loading |
+| `src/lessons` | Scenarios, steps, observation checks, parking, failure and recap |
+| `src/render`, `src/views` | Scene, lighting, rain, cameras, mirrors, overhead view and path lines |
+| `src/sensors`, `src/audio`, `src/haptics` | Parking sensors, sound and rumble |
+| `src/ui`, `src/storage`, `src/pwa` | Screens and HUD, saved data, offline use |
+| `src/benchmark` | The separate performance page |
+
+Areas exchange typed input, telemetry and events. They do not read each other's DOM.
+
+`src/clock.ts` runs physics at a fixed 1/120 s, with at most eight steps per animation
+frame and at most 0.1 s of elapsed time accepted. Time beyond that is dropped and reported,
+never caught up later. The frame-rate cap limits rendering only.
+
+Each step in `src/render/preview.ts` does this, in order:
+
+1. Apply input and one-shot actions, then step physics.
+2. Move the scripted road users.
+3. In free drive, stop on contact.
+4. Sample the parking sensors.
+5. In a lesson, check failure, then observation, then at most one lesson step, then parking.
+
+Failure therefore wins when a failure and a success fall in the same step.
+
+| Update | Rate |
+|---|---|
+| Sensors | 20 Hz, simulation time |
+| HUD telemetry | up to 20 Hz |
+| Mirrors | up to 15 Hz |
+| Overhead view | up to 30 Hz |
+
+Car and wheel positions are interpolated from the same two steps, so wheels never lag the
+body.
+
+Pausing stops simulation time, sound and held input. The drive pauses when the tab is
+hidden, the window or canvas loses focus, pointer lock is lost or the controller
+disconnects. Only the learner can resume, with the pedals released.
+
+Loading is cancellable, and a load that finishes after it was cancelled is thrown away.
+The app owns loaded models until the drive starts; the drive then owns and disposes them.
+A lost WebGL context is recovered by building a new renderer on a new canvas. The drawing
+size is capped at 2560x1440 (`src/render/fit.ts`).
+
+## Vehicle and physics
+
+The two cars, a sedan and a B-segment CUV, are generic. Their values are in
+`src/vehicle/profiles.ts` and are tuning, not manufacturer data.
+
+Units are metres, kilograms, seconds and radians; the HUD shows km/h. Y is up and the car
+faces -Z. The origin of a car is its centre of mass, and every anchor, collider and axle is
+relative to it. Positive steering is left. Wheels are always ordered front-left,
+front-right, rear-left, rear-right.
+
+Rules in `src/vehicle/rig.ts` and `src/vehicle/steering.ts`:
+
+- Steering is Ackermann: the inner front wheel turns more than the outer one.
+- The front wheels drive. Force fades from 12 to 15 km/h. That is the limit of the
+  simulation, not a real governor.
+- In D and R the car creeps when the pedals are released.
+- Any braking above 2% cuts drive, including creep. So does the parking brake.
+- The stick moves one gate step at a time, only when stopped with at least 20% brake.
+  Refused shifts are explained and never queued.
+- P holds all wheels and the parking brake holds the rear wheels. The larger demand is used,
+  not the sum. On ramps the held wheels also cancel the pull of the slope.
+- cannon-es takes brake values as an impulse per step, so force is multiplied by the step.
+- There is no continuous collision detection. Keep obstacles thicker than the distance the car
+  covers in one step, about 0.035 m at 15 km/h.
+
+**Corrected engine class.** `CorrectedRaycastVehicle` overrides three cannon-es 0.20.0 methods:
+`updateFriction` (braking and holding on slopes), `castRay` (tyres meeting edges) and
+`updateVehicle` (the direction wheels spin). In the original friction code, every braked wheel cancels the whole contact speed, so four braked wheels
+over-correct and a parked car starts to shake and drift. Bullet, which cannon-es ports,
+divides by the number of wheels on the ground; the correction restores that. No tuning
+value could fix it. Check all three methods whenever cannon-es is upgraded.
+`src/vehicle/vehicle.test.ts` pins settling, holding, creep, turning circle and braking.
+
+### Curbs and wheel stops
+
+Curbs and basement wheel stops are 0.11 m high. Tyres meet them through
+`src/vehicle/tyre-edges.ts` instead of hitting a vertical wall. In a lesson:
+
+- Touching a curb is a warning. Climbing it fails.
+- Resting against a wheel stop is fine. Mounting it fails.
+
+The curb is 0.11 m because at 0.12 m the sedan's body came within 0.8 mm of the curb top
+under hard reverse braking.
+
+Climbing comes only from momentum. `src/vehicle/edge-physics.test.ts` pins these speeds:
+
+| Approach, coasting | Result |
+|---|---|
+| Creep, at any angle | never climbs |
+| Square to a curb, 1.4 m/s | touches only |
+| 15 to 45 degrees off square, 1.0 m/s | touches only |
+| 15 to 75 degrees off square, 1.5 m/s | climbs |
+| Reversing to a wheel stop, 1.2 m/s | rests against it |
+| Reversing to a wheel stop, 1.5 m/s | mounts it |
+
+A shallow graze can climb at a speed where a square hit only touches, because one wheel
+meets the edge first and carries the car's momentum. Whether a graze should be more
+forgiving is an open product decision. The simplest change would be to scale the engagement
+by how directly the tyre meets the face.
+
+## Input
+
+- One source at a time, keyboard or a calibrated controller. Their pedals and steering are
+  never mixed. The source can be changed only from the menu or while paused.
+- One-shot actions run once per press. The same key held down does nothing more.
+- `S` is always the brake, never reverse.
+- Keys act only while the driving canvas has focus and no form field is being edited.
+- Profile names such as "Xbox" are suggestions. The learner still checks steering, throttle,
+  brake and gears.
+- A calibration is saved only after every control was checked, including its return to rest.
+- Calibration is stored by the browser's device name, which is not unique, so it is checked
+  again after reconnecting.
+- A disconnected or invalid controller pauses the drive. It never keeps the last throttle
+  or falls back to the keyboard silently.
+
+One table, `src/input/bindings.ts`, holds what the player presses for each action on each
+device. The HUD, Help and calibration read their labels from it.
+
+## Views and mirrors
+
+- **Driver view** starts at the car's eye point. Limits for looking, leaning and seat
+  position are in `src/views`. There is no head bob or camera shake.
+- **Chase view** shortens at once when something blocks it and eases back when clear.
+- **Mirrors** are true flat reflections: each pass mirrors the driver's eye in the glass and
+  renders through the glass outline (`src/views/mirror-optics.ts`). The passenger mirror is
+  wider, like a convex one. They follow real optics but have not been checked against a real
+  car.
+- **Overhead view** is one camera high above the car, not four stitched ones. It hides the
+  ceiling only for itself; the ceiling still collides.
+- **Path lines** follow a simple bicycle model for up to 3 m, or to the first overlap. They
+  ignore slip and later steering, so they are an estimate.
+
+Extra views draw into their own targets and must restore the renderer's state, even when a
+pass throws. A mirror or overhead picture is an aid, not proof that the learner looked.
+
+## Sensors, sound and rumble
+
+Each bumper casts five rays, 0.45 m above the ground, up to 2.5 m
+(`src/sensors/proximity.ts`). They cast against physics boxes, not visible meshes, and
+ignore the learner's own car, floors, ramps and wheel stops.
+
+| Distance | Band | Beep |
+|---|---|---|
+| over 2.5 m, or nothing found | none | silent |
+| up to 2.5 m | green | every 1 s |
+| up to 1.2 m | yellow | every 0.5 s |
+| up to 0.6 m | red | every 0.2 s |
+| up to 0.3 m | STOP | continuous |
+
+A closer band applies at once. Leaving a band needs an extra 0.05 m, which stops flicker.
+
+The rays have gaps, can miss low objects and do not cover the sides. The interface must
+never say that the way is clear, and it always shows a label and distance, not only a
+colour. Sound starts only after a click, stops on pause and at the end, and its absence
+never hides a visual warning.
+
+Rumble (`src/haptics`) follows driving events and never changes the simulation. Every effect
+is at most 0.5 s long, so a missed stop cannot leave a controller shaking.
+
+## Maps, weather and road users
+
+There are six maps. Each is described once in `src/world/maps`, which produces both its colliders
+and its model. Physics boxes never come from a visible mesh at runtime.
+
+The one-way street keeps the id `roadside` and the basement the id `garage`, so older saves still
+work. Unseen boundaries stop the learner at both ends of the street and just outside the
+basement's two gateways; the parking sensors do not report them. The map's own parked cars
+inside the lesson area appear only in free drive.
+
+Weather and time of day are in `src/world/weather`. Rain reduces tyre grip and fog and rain
+shorten the view. The basement and the car park's covered decks stay dry.
+
+Road users are scripted, not intelligent. Lesson road users start on lesson events. In free
+drive they repeat a schedule: walkers yield or go depending on the gap, and cars slow for corners and weather and brake for the learner. On the one-way street, a
+blocked car may overtake a stopped learner between fixed points, once the other lane is clear. In
+the basement, blocked cars always wait, and cars follow the ramps by a floor profile
+(`src/world/floor-profile.ts`). The rules are in `src/world/actors.ts`.
+
+## Lessons, parking and outcomes
+
+Lessons are plain data in `src/lessons/scenarios.ts`: car start, target, driving area, steps
+and road users, for each of nine lessons. There is no scripting language or generic
+workflow engine.
+
+Steps guide without demanding one exact path. A step may allow another region that shows the
+learner is already further along. Steps check only what can be measured, such as position,
+gear, brake or indicator. When the learner confirms a step, the app records the confirmation,
+not a claim that they looked.
+
+Difficulty is one of three levels in `src/lessons/strictness.ts`:
+
+| Level | Heading tolerance | Looks before moving off, reversing or signalling |
+|---|---|---|
+| easy | 8 degrees | recorded; missing one does not fail |
+| medium | 6 degrees | must be recent; a missed look before reversing fails |
+| hard | 5 degrees | must be more recent still; same failure |
+
+A look means the driver view pointed at the mirror or window for long enough. It cannot
+prove that the learner saw anything.
+
+**Success** needs every lesson step done, and all of these for two seconds without a break:
+
+- the whole car, mirrors included, is inside the bay with 0.05 m to spare;
+- the heading is within tolerance; a car facing the wrong way does not pass;
+- the car is still, in P, with the parking brake on and the engine off;
+- in curb lessons (4, 8 and 9), the body is 0.15 to 0.30 m from the curb.
+
+**Failure** is any of: contact with an obstacle, car or person; climbing a curb; mounting a
+wheel stop; leaving the driving area; tipping past 30 degrees; more than 15 km/h for one
+second; or, at the medium and hard levels, a missed look before reversing. The first reason is
+kept for the recap. A retry starts again from the original position and carries nothing over. A physics error is shown as an app error, never as the learner's failure.
+
+Only a real lesson success unlocks the next lesson. Free drive never does; there, contact
+stops the car until the learner chooses Reset or Menu.
+
+## Saved data
+
+Everything stays in the browser. There are no accounts and nothing is uploaded.
+
+| Record | Holds |
+|---|---|
+| `park-core.progress.v1` | finished lessons, last car and free-drive choices |
+| `park-core.settings.v1` | settings, including graphics, seat and mirrors |
+| `park-core.calibration.v1` | controller calibration |
+| `park-core.onboarding.v1` | whether the introduction was finished or skipped |
+| IndexedDB `park-core.attempt-history` | finished attempts |
+
+- Unlocks are worked out from the finished lessons: each finished lesson, plus the first one not
+  finished. Saves upgraded from the old five lessons can have gaps. A stored unlock number is
+  never trusted.
+- Stored values are checked when read. An unreadable record is left untouched until the
+  learner confirms a reset of that record only.
+- When storage is blocked or full, practice continues and the interface says the data will
+  not be kept. A failed save is never shown as saved.
+- Older formats are upgraded when read. The key names keep `v1`; the version is inside the
+  record.
+- An attempt in progress is never saved.
+- The offline copy of the app is separate. Downloading, updating or withdrawing it never reads,
+  changes or clears these records.
+
+## Interface rules
+
+- The interface accent is violet, from the `--accent-*` values in `src/ui/theme.css`. In the 3D
+  scene, target bays and path lines are amethyst, `#9B59B6`.
+- Green, yellow and red carry a meaning: ready, warning, danger and sensor distance. Do not use
+  them, blue or orange as an accent.
+- Each screen has one main action and a clear way back.
+- While driving, guidance never opens a dialog, takes focus or pauses. Settings stay in
+  popups.
+- While the pointer is locked, `Escape` is the reliable way to pause.
+- No instruction depends only on colour, sound or hovering.
+- Popups hold keyboard focus and give it back. Closing one never resumes the drive.
+- Screen readers hear lesson changes, not every telemetry update.
+- Reduced-motion settings are respected. Main controls are at least 44 px; a few
+  compact switches are smaller.
+- Loading shows no percentage unless the total size is known.
+- Recaps count a change of direction only when the car really moves the other way, above
+  0.2 m/s; moving the gear stick alone does not count.
+- Recaps state what was recorded. They do not praise, compare or claim competence.
+- The window must be at least 1024 px wide. Below that, the app shows a notice.
+
+## Offline and installation
+
+`vite-plugin-pwa` generates `sw.js`, which saves every built file up to 5 MB.
+`tests/production/precache.spec.ts` fails if a built file is neither saved nor deliberately
+left out. Models, fonts and pages keep their names between releases, so each carries a
+content fingerprint. A new release downloads completely before it is offered.
+
+`src/pwa/offline.ts` reports when the page is ready offline and when an update is waiting.
+The app checks for updates and offers them only on the plain main menu, never during a
+drive. If another tab updates the app during a drive, that drive continues, but the next
+load returns to the menu and reloads, because the old files are gone.
+
+`src/pwa/install.ts` keeps the browser's install offer. The menu shows its button only while
+an offer exists, and never inside the installed app. The development server never registers
+the worker.
+
+## Licensing
+
+Code, tools and documents are [MIT](../LICENSE). The 3D artwork, its creative sources and
+pictures of it are CC BY-NC 4.0, which rules out commercial use. See the notices for the
+[models](../public/assets/LICENSE), [sources](../tools/asset-designs/LICENSE) and
+[pictures](images/LICENSE).
+
+## Acceptance targets
+
+If a value misses its target, fix the behaviour and measure again; do not move the target.
+
+| Area | Target |
+|---|---|
+| Steering | Correct signs in D and R; turning circle within 5% of the geometric one at up to 1 m/s |
+| Standing still | In P or on the parking brake, at most 0.02 m of drift in 60 s |
+| Settling | All wheels carry load within 3 s, without body contact |
+| Creep | Target speed +/-0.1 m/s within 6 s |
+| Braking | From 5 km/h to a stop within 0.5 m |
+| Frame rate | Same creep, steering and stopping at 30, 60 and 144 FPS; no jump after a pause |
+| Models | Dimensions and anchors match their metadata within 0.02 m |
+| Lessons | All nine can be finished with both cars, from an empty profile |
+| Layout | No overlapping panels at 1280x720 and 2560x1440 |
+| Repeated use | Ten retries or map changes leave nothing behind |
+| Performance | 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS, no lost simulation time |
+
+The performance target has not been measured on reference hardware. These also remain
+unverified: real wheels and controllers, mirrors against a real car, lesson wording reviewed
+by a Vietnamese driving instructor, and learning results with real learners. Passing tests
+do not establish any of them.
