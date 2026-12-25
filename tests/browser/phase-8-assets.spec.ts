@@ -163,7 +163,8 @@ for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '
 // start, 92 in the south aisle and 87 on the top lane with the cars held up, and 91 when the learner
 // drives up across the south aisle as they come through. The alley in a night storm: 72 calls in the
 // cross lane as the car and two walkers come up behind. The two-way street and the park: 83 calls each,
-// from the west end down the whole road with five actors out. The car park: 95 calls on L1, looking south.
+// from the west end down the whole road with five actors out. The car park: 95 calls on L1, looking south,
+// and 96 on the roof, looking north-west; 81 at the start, by day, with the camera turned to the north-east.
 const busiestPlaces = [
   { environment: 'roadside', pose: 'north-end', conditions: '&time=night&rain=storm', atS: 88, yawRad: -2.8, actors: 5 },
   { environment: 'garage', pose: 'spawn', conditions: '&time=daytime', atS: 160, yawRad: 0, actors: 4 },
@@ -173,7 +174,9 @@ const busiestPlaces = [
   { environment: 'alley', pose: 'cross-lane-peak', conditions: '&time=night&rain=storm', atS: 74, yawRad: 0, actors: 3 },
   { environment: 'two-way', pose: 'west-peak', conditions: '&time=night&rain=storm', atS: 52, yawRad: 0, actors: 5 },
   { environment: 'park', pose: 'west-peak', conditions: '&time=night&rain=storm', atS: 60, yawRad: 0, actors: 5 },
+  { environment: 'carpark', pose: 'start', conditions: '&time=daytime', atS: 28, yawRad: Math.PI / 4, actors: 5 },
   { environment: 'carpark', pose: 'l1-peak', conditions: '&time=night&rain=storm', atS: 26, yawRad: 0, actors: 5 },
+  { environment: 'carpark', pose: 'roof-peak', conditions: '&time=night&rain=storm', atS: 24, yawRad: 0, actors: 5 },
 ] as const;
 for (const { environment, pose, conditions, atS, yawRad, actors } of busiestPlaces) for (const vehicle of ['sedan', 'cuv']) {
   test(`${vehicle} with every lamp lit before the traffic at the ${environment} ${pose} stays within the sandbox budget`, async ({ page }, info) => {

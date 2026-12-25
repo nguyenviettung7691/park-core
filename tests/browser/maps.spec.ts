@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { Mesh, Scene } from 'three';
 import { CONTACT_STOP_KEYS } from '../../src/contact-stop';
 import { vi } from '../../src/messages';
 import { basement, basementLayout } from '../../src/world/maps/basement';
 import { choose, chosen, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import type {} from './fixtures/phase-8';
 import { openCapture } from './capture-page';
-import { untilSimulated, waitForSimulation } from './frames';
+import { untilSimulated, waitForFrames, waitForSimulation } from './frames';
 import { backUpFreely, driveFreely, openMenuWithPad, TIGHT_LANES, type DrivePace } from './free-drive-driver';
 import { ensureGamepadReady, useLightGraphics } from './lesson-driver';
 
@@ -163,8 +164,9 @@ test('the obstacles switch takes the basement\'s parked cars out of the way', as
 
 // The unseen boundaries of the three outdoor maps, reached as a learner would: straight on at the start,
 // round the lanes, down the road, and backing away from the start. The school yard ends at the same
-// box as the street beside it. `end` is where the car's middle must have come to, so that no other
-// boundary or an early stop passes.
+// box as the street beside it. Then the car park's two gateways to the street, over the empty bays across
+// from the start: the whole circuit to the way out would take minutes. `end` is where the car's middle must
+// have come to, so that no other boundary or an early stop passes.
 const mapEnds: readonly {
   readonly id: string; readonly by: string; readonly corners?: readonly (readonly [number, number])[]; readonly pace?: DrivePace;
   readonly end: { readonly x: readonly [number, number]; readonly z: readonly [number, number] };
@@ -182,6 +184,10 @@ const mapEnds: readonly {
   { id: 'two-way', by: 'the road behind the start, backwards', end: { x: [-29, -25.5], z: [1, 2] } },
   { id: 'park', by: 'the far end of the road', corners: [[-25, 1.25], [34, 1.25]], end: { x: [25.5, 29], z: [0.5, 2] } },
   { id: 'park', by: 'the road behind the start, backwards', end: { x: [-29, -25.5], z: [0.7, 1.8] } },
+  { id: 'carpark', by: 'the way in', corners: [[-10.3, 4.4], [9.7, 4.4], [9.7, 30]], pace: TIGHT_LANES,
+    end: { x: [9, 10.4], z: [18.5, 20] } },
+  { id: 'carpark', by: 'the way out', corners: [[-10.3, 4.4], [9.7, 4.4], [9.7, 19.4], [20.3, 19.4], [20.3, 30]],
+    pace: TIGHT_LANES, end: { x: [18.5, 21.5], z: [18, 20.5] } },
 ];
 for (const { id, by, corners, pace, end } of mapEnds) {
   test(`leaving the ${id} by ${by} stops the drive with the map-end message`, async ({ page }) => {
@@ -205,6 +211,75 @@ for (const { id, by, corners, pace, end } of mapEnds) {
     expect(errors).toEqual([]);
   });
 }
+
+/** The underside, in metres over the lane, of what the drive under way draws across the car park's way in. */
+function barrierHeightM(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const scenes = (window as unknown as { drawnScenes: Scene[] }).drawnScenes;
+    const walls = scenes.findLast((scene) => scene.getObjectByName('WallsAndCurbs'))!.getObjectByName('WallsAndCurbs')!;
+    let lowestM = Infinity;
+    walls.traverseVisible((node) => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh) return;
+      for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) {
+        const { x, y, z } = mesh.localToWorld(mesh.getVertexPosition(i, mesh.position.clone()));
+        // The gateway inside the street front, between the paint on the floor and the deck above.
+        if (x > 8 && x < 11.5 && y > 0.3 && y < 2.5 && z > 21.3 && z < 22) lowestM = Math.min(lowestM, y);
+      }
+    });
+    return lowestM;
+  });
+}
+
+test('the car park\'s barrier is up in free drive, down in lesson 7 after it, and up again in the next free drive', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('park-core.progress.v1',
+      JSON.stringify({ version: 2, completedStages: [1, 2, 3, 4, 5, 6], lastVehicle: 'sedan' }));
+    // Three.js reports every scene it makes to this, its developer tools' hook.
+    const tools = new EventTarget(), drawnScenes: unknown[] = [];
+    tools.addEventListener('observe', (event) => {
+      const { detail } = event as CustomEvent<{ isScene?: boolean }>;
+      if (detail.isScene) drawnScenes.push(detail);
+    });
+    Object.assign(window, { __THREE_DEVTOOLS__: tools, drawnScenes });
+  });
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await choose(page, 'free-drive-map', 'carpark');
+  // Every drive in the same page, as a learner goes from one to the next.
+  const freeDrive = async () => {
+    await startFreeDrive(page);
+    await expect(page.locator('#simulation')).toBeFocused();
+    await waitForFrames(page, 2);
+  };
+  const backToMenu = async () => {
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: vi.closePreview, exact: true }).click();
+    await expect(page.locator('#start-stage')).toBeVisible();
+  };
+  await freeDrive();
+  const expectRaised = async (when: string) => {
+    const heightM = await barrierHeightM(page);
+    expect(heightM, when).toBeGreaterThan(2.2);
+    expect(heightM, when).toBeLessThan(2.5);
+  };
+  await expectRaised('free drive');
+  await backToMenu();
+
+  await page.locator('[data-stage-id="7"]').click();
+  await page.getByRole('button', { name: vi.startStage, exact: true }).click();
+  await page.getByRole('button', { name: vi.startDriving, exact: true }).click();
+  await expect(page.locator('#simulation')).toBeFocused();
+  await waitForFrames(page, 2);
+  expect(await barrierHeightM(page), 'lesson 7 after a free drive').toBeLessThan(1);
+  await backToMenu();
+
+  await freeDrive();
+  await expectRaised('a free drive after lesson 7');
+  expect(errors).toEqual([]);
+});
 
 test('driving over the park\'s grass to its edge stops the drive there', async ({ page }) => {
   test.setTimeout(8 * 60_000);
