@@ -85,6 +85,18 @@ describe('trapFocus', () => {
     expect(document.activeElement).toBe(last);
   });
 
+  it('Tab wraps from a last link to the first focusable', () => {
+    const { screen } = setup();
+    screen.insertAdjacentHTML('beforeend', '<a id="d" href="https://example.com">d</a>');
+    const first = screen.querySelector<HTMLElement>('#a')!;
+    const link = screen.querySelector<HTMLElement>('#d')!;
+    link.focus();
+    expect(press(link, { key: 'Tab' }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    press(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(link);
+  });
+
   it('Shift+Tab on the first focusable wraps to the last', () => {
     const { screen } = setup();
     const first = screen.querySelector<HTMLElement>('#a')!;

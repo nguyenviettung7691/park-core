@@ -6,8 +6,8 @@ export interface PopupFrameOptions {
   readonly signal: AbortSignal;
 }
 
-const FOCUSABLE = 'button:not(:disabled):not([hidden]), input:not(:disabled):not([hidden]), ' +
-  'select:not(:disabled):not([hidden]), summary';
+const FOCUSABLE = 'a[href]:not([hidden]), button:not(:disabled):not([hidden]), ' +
+  'input:not(:disabled):not([hidden]), select:not(:disabled):not([hidden]), summary';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, parent: HTMLElement, text?: string,

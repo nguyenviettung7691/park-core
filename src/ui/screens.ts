@@ -8,6 +8,8 @@ import { scenarios } from '../lessons/scenarios';
 import { renderMainMenu, spotlightStage } from './main-menu';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { renderHelpPopup } from './help-popup';
+import { INFO_PAGES } from './info-content';
+import { renderInfoPopup } from './info-popup';
 import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './session-prepare';
 import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, renderRecapPopup, type PauseVariant } from './session-popups';
 import { renderControlsFor } from './controls-guide';
@@ -221,12 +223,19 @@ export function mountScreen(
     screen.dataset.screen = overlay.kind;
     screen.setAttribute('role', 'dialog');
     screen.setAttribute('aria-modal', 'true');
-    screen.setAttribute('aria-label', overlay.kind === 'help' ? vi.help : vi.settingsTitle);
+    screen.setAttribute('aria-label', overlay.kind === 'help' ? vi.help
+      : overlay.kind === 'info' ? INFO_PAGES[overlay.topic].title : vi.settingsTitle);
     if (overlay.kind === 'help') {
       const { body } = createPopupFrame(screen, {
         context: vi.help, onClose: () => onAction({ type: 'close-overlay' }), signal: listeners.signal,
       });
       renderHelpPopup(body, context, { onAction, signal: listeners.signal, input });
+    } else if (overlay.kind === 'info') {
+      const { body } = createPopupFrame(screen, {
+        context: INFO_PAGES[overlay.topic].title,
+        onClose: () => onAction({ type: 'close-overlay' }), signal: listeners.signal,
+      });
+      renderInfoPopup(body, overlay.topic);
     } else if (overlay.kind === 'settings') {
       settingsMount = renderSettingsPopup(screen, overlay, context, {
         onAction,
@@ -323,10 +332,11 @@ export function mountScreen(
   }
   root.append(screen);
   if (preview !== 'running') {
-    // Pending reset confirm, else the active settings tab, else the menu spotlight, else the
+    // An information popup's title, else a pending reset confirm, else the active settings tab, else the menu spotlight, else the
     // pause panel's primary action, else the first enabled, visible button (never the popup's
     // header close).
-    const target = (context.resetRequested
+    const target = screen.querySelector<HTMLElement>('[data-initial-focus]')
+      ?? (context.resetRequested
       ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
       : null)
       ?? screen.querySelector<HTMLButtonElement>('[data-confirm-onboarding-reset]')

@@ -2468,6 +2468,40 @@ svg {
   }
 }
 
+/* ---------- Main-menu information (#131) ---------- */
+.info-title:focus {
+  outline: none;
+}
+
+.info-card p,
+.info-list {
+  margin: 0;
+  color: var(--text-body);
+}
+
+.info-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.25rem;
+}
+
+.info-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+/* Positioned, so the hidden "new tab" text stays inside the link and cannot add scroll height. */
+.info-link {
+  position: relative;
+  color: var(--accent-300);
+  text-underline-offset: 3px;
+}
+
+.info-link:hover {
+  color: var(--text-strong);
+}
+
 /* ---------- App popups (UI batch 03) ---------- */
 #screen-layer .app-popup {
   width: min(100%, 780px);
