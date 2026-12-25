@@ -14,9 +14,10 @@ import type {
 } from '../contracts';
 import { STRICTNESS } from '../lessons/strictness';
 import { profiles } from '../vehicle/profiles';
+import { floorHeightAt, floorPoseAt } from './floor-profile';
 import { orientedRectangle, polygonsOverlap } from './footprint';
 import { COMFORT_DECEL_MPS2, cornerSpeedLimit, pathBends } from './npc-speed';
-import { sameFloor } from './oriented-box';
+import { sameFloor, toBoxWorld } from './oriented-box';
 import {
   convexHull, gapDecision, GAP_LOOKAHEAD_M, type GapDecision, type Point,
 } from './pedestrian-gap';
@@ -101,6 +102,8 @@ export interface ActorPose {
   readonly visible: boolean;
   readonly positionM: Vec3Data;
   readonly yawRad: number;
+  /** Positive raises the front; 0 on a flat floor and for pedestrians. */
+  readonly pitchRad: number;
   readonly braking: boolean;
   readonly strideM: number;
   /** Front-wheel steer, + = left; 0 for pedestrians. */
@@ -111,9 +114,12 @@ export interface ActorPose {
 
 export interface ActorBox {
   readonly id: string;
+  /** Centre of the box as drawn: a tilted car leans about the floor point under it. */
   readonly centerM: Vec3Data;
   readonly halfExtentsM: Vec3Data;
   readonly yawRad: number;
+  /** Left out while the actor stands level. */
+  readonly pitchRad?: number;
 }
 
 interface ActorCursor {
@@ -276,7 +282,8 @@ function targetSpeed(state: ActorWorldState, definition: ActorDefinition, path: 
   distanceM: number): number {
   if (state.schedule.kind !== 'ambient' || definition.kind !== 'car') return definition.cruiseMps;
   locate(path, distanceM);
-  const scaled = definition.cruiseMps * state.speedScaleAt(atX, atZ, definition.floorY ?? 0);
+  const scaled = definition.cruiseMps * state.speedScaleAt(atX, atZ,
+    actorFloorY(definition, atX, atZ));
   return Math.min(scaled,
     cornerSpeedLimit(path.points, path.cumulativeM, distanceM, definition.cruiseMps));
 }
@@ -314,9 +321,18 @@ function activate(cursor: ActorCursor, definition: ActorDefinition, timeS: numbe
 const spawnBox = new Float64Array(8);
 const spawnBounds = new Float64Array(4);
 
-/** Actors meet only on one floor: their paths may overlap in plan on different floors. */
+/** Height at (x, z) of the floor the actor stands on. */
+function actorFloorY(definition: ActorDefinition, x: number, z: number): number {
+  return definition.floor === undefined ? definition.floorY ?? 0
+    : floorHeightAt(definition.floor, x, z);
+}
+
+/**
+ * Actors meet only on one floor: their paths may overlap in plan on different floors. A sloping
+ * floor is the only floor at each place, so an actor on one shares it with every other actor.
+ */
 function sameActorFloor(a: ActorDefinition, b: ActorDefinition): boolean {
-  return (a.floorY ?? 0) === (b.floorY ?? 0);
+  return a.floor !== undefined || b.floor !== undefined || (a.floorY ?? 0) === (b.floorY ?? 0);
 }
 
 /** The learner is in the area this entry's starts keep clear of (AmbientActorEntry.startClearOf). */
@@ -579,6 +595,8 @@ export const GIVE_WAY_MAX_S = 20;
 const GIVE_WAY_SAMPLE_M = 1;
 let giveWayStretch = new Float64Array(8 * 64);
 const giveWayOther = new Float64Array(8);
+const giveWayOwn = new Float64Array(8);
+const giveWayOwnBounds = new Float64Array(4);
 
 /** Time to drive `distanceM` from `speedMps`, accelerating at `accelMps2` up to `cruiseMps`. */
 function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, accelMps2: number): number {
@@ -593,8 +611,11 @@ function crossTimeS(distanceM: number, speedMps: number, cruiseMps: number, acce
 /**
  * Narrow-stretch give-way (ActorDefinition.giveWayM). True while this car, not yet at the start of
  * its stretch, is within braking range of it and another car on its floor is in the stretch or
- * would reach it before this car has crossed (the other at its cruise or current speed). With
- * giveWayCurrentOnly, only another car's current box in the stretch holds it.
+ * would reach it before this car has crossed (the other at its cruise or current speed). A car that
+ * comes up to this one's present box first does not count beyond it: it queues behind, and the two
+ * would wait for each other for good. With currentOnly (see giveWayCurrentOnly), only another
+ * car's current box in the stretch holds it. Without it, a car that opts in (giveWayToLearner) is
+ * held by the loaded learner too (learnerInWay).
  */
 function giveWayHeld(
   state: ActorWorldState,
@@ -602,8 +623,10 @@ function giveWayHeld(
   cursor: ActorCursor,
   definition: ActorDefinition,
   path: PathGeometry,
+  stretch: ActorDefinition['giveWayM'],
+  currentOnly: boolean,
+  learner: LearnerState,
 ): boolean {
-  const stretch = definition.giveWayM;
   const offsetM = routeOffsetOf(cursor, path);
   if (stretch === undefined || offsetM === null) return false;
   const routeM = cursor.distanceM + offsetM;
@@ -624,7 +647,10 @@ function giveWayHeld(
   };
   for (let at = stretch[0]; at < stretch[1]; at += GIVE_WAY_SAMPLE_M) addOwn(at);
   addOwn(stretch[1]);
-  const currentOnly = definition.giveWayCurrentOnly === true;
+  writeBox(giveWayOwn, 0, definition, path, cursor.distanceM, 0);
+  writeBounds(giveWayOwnBounds, giveWayOwn, 0, 4);
+  if (definition.giveWayToLearner === true && !currentOnly
+    && learnerInWay(state, index, stretch, count, learner, crossS)) return true;
   for (let j = 0; j < state.cursors.length; j += 1) {
     const other = state.cursors[j];
     const otherDefinition = definitionOf(state.schedule, j);
@@ -664,18 +690,113 @@ function giveWayHeld(
       for (let k = 0; k < count; k += 1) {
         if (flatOverlap(giveWayStretch, 8 * k, 4, giveWayOther, 0, 4)) return true;
       }
-      if (at >= reachM) break;
+      if (at >= reachM || corridorBlocked(otherDefinition, otherPath, at,
+        at + LOOKAHEAD_MARGIN_M.car, giveWayOwn, 0, 4, giveWayOwnBounds)) break;
     }
   }
   return false;
 }
+
+/** The learner is on a scheduled car's route within this far of its line and this much of its heading. */
+const LEARNER_ROUTE_LATERAL_M = 2;
+const LEARNER_ROUTE_COS = Math.cos(Math.PI / 4);
+
+/**
+ * The loaded learner stands in the stretch, or driving on at its present speed would be in it within
+ * withinS: along every scheduled car's route it is on and going the way of, or straight on if there
+ * is none. Coming to the giving car's present box first it does not count beyond it: it queues
+ * behind. The stretch's `count` boxes are in giveWayStretch, the car's own box in giveWayOwn.
+ */
+function learnerInWay(state: ActorWorldState, index: number, stretch: readonly [number, number],
+  count: number, learner: LearnerState, withinS: number): boolean {
+  const definition = definitionOf(state.schedule, index);
+  if (!learnerOnFloorOf(definition)) return false;
+  // As finely as the car looks ahead: were it let go, it must not have to stop for the learner.
+  if (corridorBlocked(definition, state.paths[index], stretch[0], stretch[1], learnerScratch.points, 0,
+    learnerScratch.count, learnerScratch.bounds)) return true;
+  const reachM = Math.abs(learner.signedSpeedMps) * withinS;
+  if (reachM === 0) return false;
+  const travelYaw = learner.signedSpeedMps > 0 ? learner.headingRad : learner.headingRad + Math.PI;
+  let onRoute = false;
+  for (let j = 0; j < state.paths.length; j += 1) {
+    if (definitionOf(state.schedule, j).kind !== 'car') continue;
+    const fromM = learnerRouteM(state.paths[j], travelYaw);
+    if (fromM === null) continue;
+    onRoute = true;
+    if (learnerMeetsStretch(state.paths[j], fromM, reachM, travelYaw, count)) return true;
+  }
+  return !onRoute && learnerMeetsStretch(null, 0, reachM, travelYaw, count);
+}
+
+/** How far along the path the loaded learner is, travelling at travelYaw; null when not on it. */
+function learnerRouteM(path: PathGeometry, travelYaw: number): number | null {
+  const dirX = -Math.sin(travelYaw), dirZ = -Math.cos(travelYaw);
+  let nearestM = LEARNER_ROUTE_LATERAL_M;
+  let foundM: number | null = null;
+  for (let i = 1; i < path.points.length; i += 1) {
+    const [x0, z0] = path.points[i - 1];
+    const lengthM = path.cumulativeM[i] - path.cumulativeM[i - 1];
+    if (lengthM === 0) continue;
+    const ux = (path.points[i][0] - x0) / lengthM, uz = (path.points[i][1] - z0) / lengthM;
+    if (ux * dirX + uz * dirZ < LEARNER_ROUTE_COS) continue;
+    const alongM = Math.min(lengthM,
+      Math.max(0, (learnerScratch.x - x0) * ux + (learnerScratch.z - z0) * uz));
+    const awayM = Math.hypot(learnerScratch.x - x0 - ux * alongM, learnerScratch.z - z0 - uz * alongM);
+    if (awayM < nearestM) { nearestM = awayM; foundM = path.cumulativeM[i - 1] + alongM; }
+  }
+  return foundM;
+}
+
+/**
+ * The loaded learner, moved on by up to reachM, meets a stretch box before the giving car's own box.
+ * Along `path` from fromM it keeps its place beside the line and turns with it; with no path it goes
+ * straight on. That straight line ignores walls and the floor's height, which is accepted because a
+ * wait it causes lasts only while the learner moves.
+ */
+function learnerMeetsStretch(path: PathGeometry | null, fromM: number, reachM: number,
+  travelYaw: number, count: number): boolean {
+  const { points, count: corners, x, z } = learnerScratch;
+  if (learnerOn.length < points.length) learnerOn = new Float64Array(points.length);
+  let startX = x, startZ = z, startYaw = travelYaw;
+  if (path !== null) {
+    locate(path, fromM);
+    startX = atX; startZ = atZ; startYaw = atYaw;
+  }
+  for (let movedM = 0; ; movedM += GIVE_WAY_SAMPLE_M) {
+    const alongM = Math.min(movedM, reachM);
+    if (path === null) {
+      atX = startX - Math.sin(startYaw) * alongM;
+      atZ = startZ - Math.cos(startYaw) * alongM;
+      atYaw = startYaw;
+    } else locate(path, fromM + alongM);
+    const cos = Math.cos(atYaw - startYaw), sin = Math.sin(atYaw - startYaw);
+    for (let i = 0; i < corners; i += 1) {
+      const dx = points[2 * i] - startX, dz = points[2 * i + 1] - startZ;
+      learnerOn[2 * i] = atX + cos * dx + sin * dz;
+      learnerOn[2 * i + 1] = atZ - sin * dx + cos * dz;
+    }
+    writeBounds(learnerOnBounds, learnerOn, 0, corners);
+    if (!boundsApart(giveWayOwnBounds, 0, learnerOnBounds, 0)
+      && flatOverlap(giveWayOwn, 0, 4, learnerOn, 0, corners)) return false;
+    for (let k = 0; k < count; k += 1) {
+      if (flatOverlap(giveWayStretch, 8 * k, 4, learnerOn, 0, corners)) return true;
+    }
+    if (movedM >= reachM) return false;
+  }
+}
+
 const learnerScratch = {
-  points: new Float64Array(8), count: 0, bounds: new Float64Array(4), y: 0,
+  points: new Float64Array(8), count: 0, bounds: new Float64Array(4), x: 0, y: 0, z: 0,
 };
+
+/** Height of the actor's floor at the loaded learner's own place (it may be far down a slope). */
+function floorYAtLearner(definition: ActorDefinition): number {
+  return actorFloorY(definition, learnerScratch.x, learnerScratch.z);
+}
 
 /** The loaded learner is on the actor's floor; an actor on another floor ignores it entirely. */
 function learnerOnFloorOf(definition: ActorDefinition): boolean {
-  return sameFloor(learnerScratch.y, definition.floorY ?? 0);
+  return sameFloor(learnerScratch.y, floorYAtLearner(definition));
 }
 const corridorBoundsScratch = new Float64Array(4);
 
@@ -687,9 +808,15 @@ function loadLearner(learner: LearnerState): void {
     learnerScratch.points[2 * i + 1] = point[2];
   });
   learnerScratch.count = count;
-  let sumY = 0;
-  for (const point of learner.footprint) sumY += point[1];
+  let sumX = 0, sumY = 0, sumZ = 0;
+  for (const point of learner.footprint) {
+    sumX += point[0];
+    sumY += point[1];
+    sumZ += point[2];
+  }
+  learnerScratch.x = count === 0 ? 0 : sumX / count;
   learnerScratch.y = count === 0 ? 0 : sumY / count;
+  learnerScratch.z = count === 0 ? 0 : sumZ / count;
   writeBounds(learnerScratch.bounds, learnerScratch.points, 0, count);
 }
 
@@ -1297,7 +1424,7 @@ function walkerGap(definition: ActorDefinition, path: PathGeometry, distanceM: n
   learner: LearnerState): GapDecision {
   const own = planBox(definition, path, distanceM);
   const ownBox = own.map(toVec3);
-  const floorY = definition.floorY ?? 0;
+  const floorY = floorYAtLearner(definition);
   const endM = Math.min(distanceM + GAP_LOOKAHEAD_M, path.lengthM);
   let decision: GapDecision = 'go';
   let from = own;
@@ -1482,7 +1609,10 @@ function advanceActor(
   // A yield-or-go walker still yields to other actors while it waits for the learner.
   const actorAhead = (decision !== null || !learnerAhead) && frames.some(yieldsTo);
   const giveWay = !learnerAhead && !actorAhead
-    && giveWayHeld(state, index, cursor, definition, path);
+    && (giveWayHeld(state, index, cursor, definition, path, definition.giveWayM,
+      definition.giveWayCurrentOnly === true, learner)
+      || definition.furtherGiveWays?.some(({ stretchM, currentOnly }) =>
+        giveWayHeld(state, index, cursor, definition, path, stretchM, currentOnly, learner)) === true);
   const braking = learnerAhead;
   const slowing = (learnerAhead && !approachingEdge && !walkingOn) || actorAhead || giveWay;
   // Rule 3: near miss on entering the corridor while the learner is moving.
@@ -1780,6 +1910,23 @@ function poseYaw(cursor: ActorCursor, path: PathGeometry, pathYawRad: number): n
   return Math.atan2(Math.sin(yaw), Math.cos(yaw));
 }
 
+/** standOn results (avoids an object per actor on a flat floor). */
+let standY = 0;
+let standPitch = 0;
+
+/** Centre height and pitch of the actor standing at (x, z): a car on its two axles, a walker upright. */
+function standOn(definition: ActorDefinition, x: number, z: number, yawRad: number): void {
+  standPitch = 0;
+  if (definition.floor === undefined || definition.kind !== 'car') {
+    standY = actorFloorY(definition, x, z) + definition.halfExtentsM[1];
+    return;
+  }
+  const { wheelbaseM } = profiles[definition.model ?? 'sedan'];
+  const { y, pitchRad } = floorPoseAt(definition.floor, x, z, yawRad, wheelbaseM / 2);
+  standY = y + definition.halfExtentsM[1];
+  standPitch = pitchRad;
+}
+
 export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
   return state.cursors.map((cursor, index) => {
     const definition = definitionOf(state.schedule, index);
@@ -1787,12 +1934,14 @@ export function actorPoses(state: ActorWorldState): readonly ActorPose[] {
     const steerRad = steerOf(definition, path, cursor.distanceM);
     const indicator = indicatorOf(definition, cursor, path);
     const at = pointAlong(path, cursor.distanceM);
+    standOn(definition, at.x, at.z, at.yawRad);
     return {
       id: definition.id,
       kind: definition.kind,
       visible: isVisible(cursor),
-      positionM: [at.x, (definition.floorY ?? 0) + definition.halfExtentsM[1], at.z] as const,
+      positionM: [at.x, standY, at.z] as const,
       yawRad: poseYaw(cursor, path, at.yawRad),
+      pitchRad: standPitch,
       braking: cursor.braking,
       strideM: cursor.strideBaseM + cursor.distanceM,
       steerRad,
@@ -1807,12 +1956,22 @@ export function actorBoxes(state: ActorWorldState): readonly ActorBox[] {
     if (!isVisible(cursor)) return;
     const definition = definitionOf(state.schedule, index);
     const at = pointAlong(pathOf(state, index, cursor), cursor.distanceM);
-    boxes.push({
+    standOn(definition, at.x, at.z, at.yawRad);
+    const box: ActorBox = {
       id: definition.id,
-      centerM: [at.x, (definition.floorY ?? 0) + definition.halfExtentsM[1], at.z],
+      centerM: [at.x, standY, at.z],
       halfExtentsM: definition.halfExtentsM,
       yawRad: at.yawRad,
-    });
+    };
+    if (standPitch === 0) {
+      boxes.push(box);
+      return;
+    }
+    const halfHeightM = definition.halfExtentsM[1];
+    const onFloor = {
+      ...box, centerM: [at.x, standY - halfHeightM, at.z] as const, pitchRad: standPitch,
+    };
+    boxes.push({ ...onFloor, centerM: toBoxWorld(onFloor, [0, halfHeightM, 0]) });
   });
   return boxes;
 }

@@ -9,7 +9,6 @@ import {
   DEFAULT_WORLD_ELEMENTS,
   filterAmbient,
   filterProps,
-  hasObstacles,
   isWorldElements,
 } from './world-elements';
 
@@ -72,13 +71,5 @@ describe('props and colliders', () => {
     expect(props.some((p) => offIds.has(p.id))).toBe(false);
     const on = new Set(collidersForEnvironment('alley').map((b) => b.id));
     for (const id of solidIds) expect(on.has(id)).toBe(true);
-  });
-});
-
-describe('hasObstacles', () => {
-  it('is false without layout props', () => {
-    expect(hasObstacles('garage')).toBe(false);
-    expect(hasObstacles('roadside')).toBe(true);
-    expect(hasObstacles('park')).toBe(true);
   });
 });

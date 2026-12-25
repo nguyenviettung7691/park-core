@@ -15,9 +15,12 @@ describe('actor schedules', () => {
         seed = (seed * 1664525 + 1013904223) >>> 0;
         return seed / 4294967296;
       };
+      // By turns about the south aisle, the end of the cross aisle and where the ways join.
+      const areas = [[-2, 16.5], [7, -1], [13, 13]] as const;
       for (let run = 0; run < 150; run += 1) {
+        const [areaX, areaZ] = areas[run % areas.length]!;
         let state = sandboxWorld('garage');
-        let x = -10 + random() * 20, z = -3 + random() * 6, vx = 0, vz = 0;
+        let x = areaX - 10 + random() * 20, z = areaZ - 3 + random() * 6, vx = 0, vz = 0;
         const yawRad = random() < 0.5 ? 0 : Math.PI / 2;
         for (let i = 0; i < 150 / DT; i += 1) {
           if (i % (120 * 3) === 0) {
@@ -25,8 +28,8 @@ describe('actor schedules', () => {
             vx = hold ? 0 : (random() - 0.5) * 3;
             vz = hold ? 0 : (random() - 0.5) * 1.5;
           }
-          x = Math.max(-12, Math.min(12, x + vx * DT));
-          z = Math.max(-5, Math.min(5, z + vz * DT));
+          x = Math.max(areaX - 12, Math.min(areaX + 12, x + vx * DT));
+          z = Math.max(areaZ - 5, Math.min(areaZ + 5, z + vz * DT));
           const learner = { ...poseLearner(profiles.sedan, x, z, yawRad),
             signedSpeedMps: Math.hypot(vx, vz), gear: 'D' as const, parkingBrake: false };
           state = stepActors(state, learner, DT).state;

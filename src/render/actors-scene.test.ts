@@ -15,7 +15,7 @@ const definitions: ActorDefinition[] = [
 function pose(id: string, patch: Partial<ActorPose> = {}): ActorPose {
   const car = id.startsWith('car');
   return { id, kind: car ? 'car' : 'pedestrian', visible: true,
-    positionM: [0, car ? 0.7 : 0.85, 0], yawRad: 0, braking: false, strideM: 0,
+    positionM: [0, car ? 0.7 : 0.85, 0], yawRad: 0, pitchRad: 0, braking: false, strideM: 0,
     steerRad: 0, indicator: 'off', ...patch };
 }
 
@@ -261,6 +261,34 @@ describe('actors scene', () => {
     expect(lit(noon)).toBe(false);
     expect(lit(unlit)).toBe(false);
     expect(lit(covered)).toBe(true);
+  });
+
+  it('tilts the car and its wheels to the slope', () => {
+    const scene = build();
+    const place = (pitchRad: number, fromPitchRad = pitchRad, alpha = 1) => {
+      const at = (value: number) =>
+        [pose('ped-1'), pose('car-1', { positionM: [5, 2.2, -12], yawRad: 0.7, pitchRad: value })];
+      scene.update(at(fromPitchRad), at(pitchRad), alpha, 0);
+      scene.group.updateMatrixWorld(true);
+    };
+    const worldAt = (name: string) =>
+      scene.group.getObjectByName(name)!.getWorldPosition(new Vector3());
+    const axleRiseM = () => worldAt('WheelFL').y - worldAt('WheelRL').y;
+    place(0);
+    const baseM = worldAt('WheelFL').distanceTo(worldAt('WheelRL'));
+    expect(axleRiseM()).toBeCloseTo(0, 6);
+    const beamDropM = () => worldAt('NpcHeadlightBeam').y - worldAt('NpcHeadlightBeamTarget').y;
+    const flatBeamDropM = beamDropM();
+
+    const pitchRad = Math.atan(1 / 8);
+    place(pitchRad);
+    expect(axleRiseM()).toBeCloseTo(baseM * Math.sin(pitchRad), 6);
+    expect(worldAt('WheelFL').y).toBeCloseTo(worldAt('WheelFR').y, 6); // no roll, at any yaw
+    expect(beamDropM()).toBeLessThan(flatBeamDropM - 1); // the beam tilts up with the car
+    place(-pitchRad);
+    expect(axleRiseM()).toBeCloseTo(-baseM * Math.sin(pitchRad), 6);
+    place(pitchRad, 0, 0.5);
+    expect(axleRiseM()).toBeCloseTo(baseM * Math.sin(pitchRad / 2), 6);
   });
 
   it('rolls and steers car wheels from the pose', () => {

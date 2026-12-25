@@ -990,7 +990,7 @@ it('loads the selected vehicle and Garage before creating a preview and releases
   await f.flush();
 
   expect(loadSceneAssets).toHaveBeenCalledWith(
-    'garage', 'sedan', expect.any(AbortSignal), expect.any(Function), { npcModels: ['sedan'] },
+    'garage', 'sedan', expect.any(AbortSignal), expect.any(Function), { npcModels: ['sedan', 'cuv'] },
   );
   expect(f.prototypes[0]).toMatchObject({ environmentId: 'garage', vehicleId: 'sedan' });
   expect((f.prototypes[0] as { sceneAssets: SceneAssets }).sceneAssets).toBe(assets);

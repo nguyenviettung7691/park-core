@@ -8,6 +8,7 @@ import {
 } from 'three';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
+import { basement } from '../world/maps/basement';
 import { mapLayouts } from '../world/maps/index';
 import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
@@ -66,6 +67,13 @@ function options(settingsOverride: PrototypeOptions['settings'] = settings) {
   markings.name = 'ParkingMarkings';
   sceneAssets.environment.add(markings);
   sceneAssets.environment.add(wheelStopTemplate());
+  // An empty stand-in for every prop template a map may place.
+  for (const { template } of Object.values(PROP_SPECS)) {
+    if (!template) continue;
+    const mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
+    mesh.name = template;
+    sceneAssets.environment.add(mesh);
+  }
   sceneAssets.wheelNodes.forEach((wheel, index) => {
     wheel.name = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'][index]!;
     sceneAssets.vehicle.add(wheel);
@@ -79,16 +87,24 @@ function options(settingsOverride: PrototypeOptions['settings'] = settings) {
   };
 }
 
-/** Options on a map whose props need templates: the stand-in environment gets an empty one of each. */
 function mapOptions<Id extends EnvironmentId>(environmentId: Id) {
-  const config = { ...options(), environmentId };
-  for (const { template } of Object.values(PROP_SPECS)) {
-    if (!template) continue;
-    const mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
-    mesh.name = template;
-    config.sceneAssets.environment.add(mesh);
-  }
-  return config;
+  return { ...options(), environmentId };
+}
+
+/** Just short of the garage's north wall, square to it and 15 km/h towards it. */
+function driveIntoWall(body: CANNON.Body) {
+  body.position.x = -0.55;
+  body.position.z = -23.415;
+  body.quaternion.set(0, 0, 0, 1);
+  body.velocity.set(0, 0, -15 / 3.6);
+}
+
+/** A low box half a metre ahead of a sedan at the garage's spawn, which faces +X. */
+function obstacleAheadOfSpawn() {
+  const obstacle = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC });
+  obstacle.addShape(new CANNON.Box(new CANNON.Vec3(0.05, 0.2, 0.3)));
+  obstacle.position.set(-15.135, 0.45, 7.5);
+  return obstacle;
 }
 
 function gamepadOptions() {
@@ -318,8 +334,7 @@ describe('driving soundscape in the preview', () => {
     vi.useFakeTimers();
     const sources = context.sources.length;
     const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
-    body.position.z = -12.415;
-    body.velocity.z = -15 / 3.6;
+    driveIntoWall(body);
     f.frame(100);
     expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
     expect(context.sources.length).toBeGreaterThan(sources);
@@ -387,10 +402,7 @@ describe('preview lifecycle', () => {
   it('coalesces audio warnings during a catch-up frame so a beep is not cancelled immediately', async () => {
     const contexts = stubCatchupAudio();
     const f = fixture();
-    const obstacle = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC });
-    obstacle.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 0.2, 0.05)));
-    obstacle.position.set(0, 0.45, 1.335);
-    f.world.addBody(obstacle);
+    f.world.addBody(obstacleAheadOfSpawn());
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
     p.unlockAudio();
     await vi.waitFor(() => expect(contexts[0]?.state).toBe('running'));
@@ -405,10 +417,7 @@ describe('preview lifecycle', () => {
   it('silences proximity tones while sensors are off and resumes them when back on', async () => {
     const contexts = stubCatchupAudio();
     const f = fixture();
-    const obstacle = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC });
-    obstacle.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 0.2, 0.05)));
-    obstacle.position.set(0, 0.45, 1.335);
-    f.world.addBody(obstacle);
+    f.world.addBody(obstacleAheadOfSpawn());
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
     p.unlockAudio();
     await vi.waitFor(() => expect(contexts[0]?.state).toBe('running'));
@@ -458,7 +467,7 @@ describe('preview lifecycle', () => {
     expect(telemetry.gear).toBe('D');
     expect(telemetry.parkingBrake).toBe(false);
     expect(telemetry.signedSpeedMps).toBeGreaterThan(0.1);
-    expect(telemetry.pose.positionM[2]).toBeLessThan(3.9);
+    expect(telemetry.pose.positionM[0]).toBeGreaterThan(-17.7);
     expect(f.events.onTelemetry.mock.calls.length - published).toBeLessThanOrEqual(41);
     p.dispose();
   });
@@ -634,8 +643,7 @@ describe('preview lifecycle', () => {
     const f = fixture();
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
     const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
-    body.position.z = -12.415;
-    body.velocity.z = -15 / 3.6;
+    driveIntoWall(body);
     f.frame(100);
     expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
     expect(f.events.onNotice).toHaveBeenCalledWith('contactStop');
@@ -821,20 +829,21 @@ describe('preview lifecycle', () => {
 
   /** Stands a hand-built layout in for the garage while `run` builds and drives a preview. */
   function withGarageLayout(layout: Partial<MapLayout>, run: () => void) {
-    const layouts = mapLayouts as Partial<Record<'garage', MapLayout>>;
+    const layouts = mapLayouts as Record<'garage', MapLayout>;
+    const basement = layouts.garage;
     layouts.garage = {
       id: 'garage', solids: [], props: [], spawn: { x: 0, z: 4, yawRad: 0 }, route: [],
       parkingSpots: [], ...layout,
     };
-    try { run(); } finally { delete layouts.garage; }
+    try { run(); } finally { layouts.garage = basement; }
   }
 
   it('hides own-bay maps\' markings and free-drive-only props in a lesson', () => {
-    // Built outside the stand-in: options() would cache its free-drive colliders for the next test.
     const config = options();
+    // Without its template, drawing this motorbike would fail to start.
+    config.sceneAssets.environment.getObjectByName(PROP_SPECS.motorbike.template!)!.removeFromParent();
     withGarageLayout({
       ownLessonBays: true,
-      // No template in the stand-in environment: drawing this motorbike would fail to start.
       props: [{ id: 'garage-prop-m1', kind: 'motorbike', x: 6, z: 6, yawRad: 0, freeDriveOnly: true }],
     }, () => {
       const f = fixture();
@@ -1866,11 +1875,12 @@ describe('preview world elements', () => {
 describe('preview look and seat wiring', () => {
   const DEG = Math.PI / 180;
 
+  /** The view's yaw from straight ahead, + = left; the car stands at the garage's spawn, facing +X. */
   function driverYaw(f: ReturnType<typeof fixture>) {
     const camera = f.renderer.render.mock.calls.filter(([, candidate]) =>
       candidate.name === 'driver-camera').at(-1)![1];
     const d = camera.getWorldDirection(new Vector3());
-    return Math.atan2(-d.x, -d.z);
+    return Math.atan2(-d.z, d.x);
   }
 
   function lookGamepadOptions() {
@@ -2449,8 +2459,7 @@ describe('controller rumble in the preview', () => {
     const { play, reset } = spies(pad);
     startGamepad(f, pad);
     const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
-    body.position.z = -12.415;
-    body.velocity.z = -15 / 3.6;
+    driveIntoWall(body);
     f.frame(100);
     expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
     const last = (play.mock.calls.at(-1) as unknown[] | undefined)?.[1] as { duration: number } | undefined;
@@ -2478,8 +2487,7 @@ describe('controller rumble in the preview', () => {
     const { reset } = spies(pad);
     const p = startGamepad(f, pad);
     const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
-    body.position.z = -12.415;
-    body.velocity.z = -15 / 3.6;
+    driveIntoWall(body);
     f.frame(100);
     expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
     // The impact from the final step rings out, so the contact pause sends no reset yet.
@@ -2598,6 +2606,46 @@ describe('weather conditions in the preview', () => {
     f.frame(20);
     expect(grips.length).toBeGreaterThan(0);
     expect(grips.at(-1)).toBe(1);
+    p.dispose();
+  });
+
+  it.each(['sedan', 'cuv'] as const)(
+    'tells the soundscape how near the street a %s is, and exactly 0 on the parking floor', (vehicleId) => {
+      const f = fixture();
+      const { pad, options: gamepad } = gamepadOptions();
+      const p = startPreview(f.canvas, f.container, f.events,
+        { ...gamepad, vehicleId, environmentId: 'garage', worldElements: { pedestrians: false, cars: false, obstacles: false } }, f.deps);
+      const rumble = vi.mocked(rumbleModule.createRumble).mock.results.at(-1)!.value as rumbleModule.Rumble;
+      const heard: (number | undefined)[] = [];
+      vi.spyOn(rumble, 'drive').mockImplementation(({ ambience }) => { heard.push(ambience?.nearOutside); });
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+      let time = 0;
+      const frames = (n: number) => { for (let i = 0; i < n; i++) f.frame(time += 20); };
+      // Rolling fast and braking hard on the floor pitches the car on its springs.
+      body.position.set(basement.westLineX, body.position.y, 10);
+      body.quaternion.set(0, 0, 0, 1);
+      body.velocity.set(0, 0, -4);
+      pad.buttons[6]!.value = 1; pad.buttons[6]!.pressed = true;
+      frames(50);
+      expect(heard.length).toBeGreaterThan(20);
+      expect(new Set(heard)).toEqual(new Set([0]));
+
+      body.position.set(0, profiles[vehicleId].centerOfMassHeightM + basement.topY, basement.topLineZ);
+      body.velocity.setZero();
+      frames(20);
+      expect(heard.at(-1)).toBe(1);
+      p.dispose();
+    });
+
+  it('tells the soundscape 0 on another map', () => {
+    const f = fixture();
+    const p = start(f, 'roadside', 'clear');
+    const rumble = vi.mocked(rumbleModule.createRumble).mock.results.at(-1)!.value as rumbleModule.Rumble;
+    const drive = vi.spyOn(rumble, 'drive');
+    f.frame(20);
+    expect(drive.mock.calls.at(-1)![0].ambience).toMatchObject({ covered: false, nearOutside: 0 });
     p.dispose();
   });
 

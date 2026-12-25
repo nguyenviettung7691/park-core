@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { EnvironmentId } from '../contracts';
 import {
-  ambienceLevels, barkCount, nextGapS, oneShotPlan,
+  ambienceLevels, barkCount, indoorScale, nextGapS, oneShotPlan, shelterScale,
   type AmbienceFrame, type AmbienceLevels, type OneShotPlan,
 } from './ambience-model';
-import { SHELTER_OUTDOOR_SCALE } from './mix';
+import { SHELTER_GATE_SCALE, SHELTER_OUTDOOR_SCALE } from './mix';
 import { TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather } from '../world/weather/conditions';
 
 const levelsOut = (): AmbienceLevels => ({
-  rain: 9, wind: 9, air: 9, market: 9, room: 9, traffic: 9,
+  rain: 9, wind: 9, air: 9, market: 9, room: 9, traffic: 9, fans: 9,
 });
 const planOut = (): OneShotPlan => ({
   thunder: [1, 1], thunderLevel: 9, rooster: [1, 1], birds: [1, 1], barks: [1, 1],
   horns: [1, 1], motorbikes: [1, 1], vendor: [1, 1],
+  echoBikes: [1, 1], squeaks: [1, 1], doors: [1, 1], chimes: [1, 1], drips: [1, 1],
 });
 const frame = (
   environmentId: EnvironmentId, weather: Weather = 'clear', timeOfDay: TimeOfDay = 'noon',
@@ -194,6 +195,80 @@ describe('street ambience', () => {
   });
 });
 
+describe('basement ambience', () => {
+  const NO_BASEMENT_SHOTS = { echoBikes: null, squeaks: null, doors: null, chimes: null, drips: null };
+  const inBasement = (nearOutside: number, weather: Weather = 'clear', timeOfDay: TimeOfDay = 'noon',
+  ): AmbienceFrame => ({ ...frame('garage', weather, timeOfDay, true), nearOutside });
+
+  const DAY_GAPS = { echoBikes: [20, 50], squeaks: [30, 80], doors: [25, 70], chimes: [40, 90], drips: [8, 25] };
+  const NIGHT_GAPS = {
+    echoBikes: [60, 120], squeaks: [120, 240], doors: [90, 180], chimes: [120, 240], drips: [8, 25],
+  };
+
+  it.each([
+    { timeOfDay: 'daybreak', traffic: 0.7, gaps: DAY_GAPS },
+    { timeOfDay: 'daytime', traffic: 1, gaps: DAY_GAPS },
+    { timeOfDay: 'noon', traffic: 1, gaps: DAY_GAPS },
+    { timeOfDay: 'afternoon', traffic: 1, gaps: DAY_GAPS },
+    { timeOfDay: 'sunset', traffic: 0.7, gaps: DAY_GAPS },
+    { timeOfDay: 'night', traffic: 0.35, gaps: NIGHT_GAPS },
+  ] as const)('at $timeOfDay, in any weather and at any height', ({ timeOfDay, traffic, gaps }) => {
+    for (const w of WEATHERS) {
+      for (const [near, fans, shelter] of [[0, 1, 0.1], [0.5, 0.65, 0.35], [1, 0.3, 0.6]] as const) {
+        const f = inBasement(near, w, timeOfDay);
+        expect(levels(f).fans).toBeCloseTo(fans, 9);
+        expect(levels(f).traffic).toBeCloseTo(traffic * shelter, 9);
+        expect(levels(f).room).toBe(1);
+        expect(plan(f)).toMatchObject(gaps);
+      }
+    }
+  });
+
+  it('lets rain, wind, air and traffic in steadily up the ramp as the fans fade', () => {
+    let below = { ...levels(inBasement(0, 'storm')) };
+    for (let i = 1; i <= 20; i += 1) {
+      const above = { ...levels(inBasement(i / 20, 'storm')) };
+      for (const kind of ['rain', 'wind', 'air', 'traffic'] as const) {
+        expect(above[kind]).toBeGreaterThan(below[kind]);
+      }
+      expect(above.fans).toBeLessThan(below.fans);
+      below = above;
+    }
+    expect(below.rain).toBeCloseTo(SHELTER_GATE_SCALE, 9);
+  });
+
+  it('opens the shelter with height only under cover, and keeps to 0..1', () => {
+    expect(shelterScale(frame('carpark', 'storm', 'noon', true))).toBe(SHELTER_OUTDOOR_SCALE);
+    expect(shelterScale(inBasement(0))).toBe(SHELTER_OUTDOOR_SCALE);
+    expect(shelterScale(inBasement(1))).toBeCloseTo(SHELTER_GATE_SCALE, 9);
+    expect(shelterScale({ ...inBasement(0.5), covered: false })).toBe(1);
+    for (const [bad, as] of [[-3, 0], [7, 1], [NaN, 0]] as const) {
+      expect(shelterScale(inBasement(bad))).toBe(shelterScale(inBasement(as)));
+      expect(indoorScale(inBasement(bad))).toBe(indoorScale(inBasement(as)));
+    }
+  });
+
+  it('adds nothing to the other maps, and nothing anywhere without nearOutside', () => {
+    for (const env of ['park', 'alley', 'carpark', 'two-way', 'roadside', 'garage'] as const) {
+      for (const w of WEATHERS) for (const t of TIMES_OF_DAY) for (const c of [false, true]) {
+        const f = frame(env, w, t, c);
+        expect(levels(f).fans).toBe(0);
+        expect(plan(f)).toMatchObject(NO_BASEMENT_SHOTS);
+        if (env === 'garage') continue;
+        const withHeight = { ...f, nearOutside: 0 };
+        expect(levels(withHeight)).toEqual(levels(f));
+        expect(plan(withHeight)).toEqual(plan(f));
+      }
+    }
+  });
+
+  it('is silent for a height that is not a number', () => {
+    const f = inBasement(NaN, 'storm');
+    for (const level of Object.values(levels(f))) expect(level).toBe(0);
+    expect(plan(f)).toMatchObject({ thunder: null, ...NO_BASEMENT_SHOTS });
+  });
+});
+
 describe('gap and bark helpers', () => {
   it('maps random to the range ends and null to Infinity', () => {
     expect(nextGapS([10, 30], () => 0)).toBe(10);
@@ -222,11 +297,12 @@ describe('bad input', () => {
   ];
   it('returns zero levels and a null plan', () => {
     for (const f of bad) {
-      expect(levels(f)).toEqual({ rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0 });
+      expect(levels(f)).toEqual({ rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0, fans: 0 });
       const p = plan(f);
       expect(p).toMatchObject({
         thunder: null, rooster: null, birds: null, barks: null,
         horns: null, motorbikes: null, vendor: null,
+        echoBikes: null, squeaks: null, doors: null, chimes: null, drips: null,
       });
       expect(p.thunderLevel).toBe(0);
     }

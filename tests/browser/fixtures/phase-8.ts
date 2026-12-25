@@ -134,7 +134,7 @@ const reviewViews: Readonly<Record<EnvironmentId, {
 }>> = {
   garage: { background: '#211e25', environment: { offset: [15, 14, 17] },
     props: { from: [-5.8, 2.4, -4.8], at: [-9, 1.4, -8] },
-    overview: { from: [22, 26, 28], at: [0, 0, 0] }, wholeMapOverhead: false },
+    overview: { from: [40, 52, 58], at: [0, 0, -6] }, wholeMapOverhead: false },
   roadside: { background: '#b7b3af', environment: { offset: [-12, 14, 17] },
     props: { from: [4.6, 2.2, 20], at: [7.6, 0.6, 25] },
     overview: { from: [-58, 62, 74], at: [0, 0, 2] }, wholeMapOverhead: false },
@@ -167,6 +167,13 @@ function curbTouchSpawn(profile: VehicleProfile): SpawnPose {
     profile.centerOfMassHeightM, 0], yawRad: 0 };
 }
 
+/**
+ * Across the basement's south aisle, where the main-pass calls peak when the learner drives up as the
+ * traffic comes through (281 s, chase camera). So its actors have met only a learner still in the
+ * starting bay. For the budget check, not a review pose.
+ */
+const queuePose = { id: 'aisle-queue', x: 2, y: 0, z: 17.2, yawRad: 0 } as const;
+
 async function setup() {
   const params = new URLSearchParams(location.search);
   const vehicle = params.get('vehicle') ?? 'sedan';
@@ -183,7 +190,8 @@ async function setup() {
   const atStop = params.get('pose') === 'stop-touch';
   const atCurb = params.get('pose') === 'curb-touch';
   // A map review pose (floor or mid-ramp): the settle holds the car there in P with the parking brake.
-  const reviewPose = mapLayouts[environment]?.reviewPoses?.find(({ id }) => id === params.get('pose')) ?? null;
+  const reviewPose = [...mapLayouts[environment]?.reviewPoses ?? [], ...environment === 'garage' ? [queuePose] : []]
+    .find(({ id }) => id === params.get('pose')) ?? null;
   if (params.has('pose') && !atStop && !atCurb && !reviewPose) throw new Error('Invalid capture pose');
   const actorsAtS = params.has('actorsAtS') ? Number(params.get('actorsAtS')) : null;
   if (actorsAtS !== null && !(Number.isFinite(actorsAtS) && actorsAtS >= 0 && actorsAtS <= 300)) {
@@ -217,6 +225,9 @@ async function setup() {
   if (atCurb && (scenario || environment !== 'roadside')) {
     throw new Error('A curb-touch capture needs the roadside sandbox');
   }
+  const arriving = reviewPose?.id === queuePose.id;
+  if (arriving) rig.settle(sandboxSpawn(environment, profiles[vehicle]));
+  const beforeArriving = arriving ? rig.snapshot(0).telemetry : null;
   if (reviewPose && scenario) throw new Error('A review-pose capture needs the sandbox');
   rig.settle(atCurb ? curbTouchSpawn(profiles[vehicle]) : scenario ? atStop
     ? stopTouchSpawn(scenario, profiles[vehicle])
@@ -257,15 +268,15 @@ async function setup() {
   content.scene.add(props.group);
   // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
   const conditions = { timeOfDay: timeOfDay ?? 'noon', weather: rain ?? 'clear' } as const;
-  // Scripted actors: triggers forced at 0, stepped to actorsAtS with the learner held at the spawn.
+  // Scripted actors: triggers forced at 0, stepped to actorsAtS with the learner held at its pose.
   let actorsVisible: number | null = null;
   let actorsMaxVisible: number | null = null;
   const actors = actorsAtS === null ? null : (() => {
     const plan = scheduleForMode(scenario
       ? { kind: 'lesson', scenario } : { kind: 'sandbox', environmentId: environment });
     let state = createActorWorld(plan.schedule, plan.rules, { forceTriggersAtS: 0 });
-    const telemetry = current.telemetry;
-    const learnerAtSpawn = (): LearnerState => ({
+    const telemetry = beforeArriving ?? current.telemetry;
+    const heldLearner = (): LearnerState => ({
       footprint: vehicleFootprint(telemetry.pose, profiles[vehicle]),
       headingRad: telemetry.headingRad, signedSpeedMps: telemetry.signedSpeedMps,
       gear: telemetry.gear, parkingBrake: telemetry.parkingBrake, indicator: telemetry.indicator,
@@ -274,7 +285,7 @@ async function setup() {
     let step = 0;
     const stepTo = (toS: number) => {
       for (const steps = Math.round(toS * 120); step < steps; step++) {
-        state = stepActors(state, learnerAtSpawn(), 1 / 120).state;
+        state = stepActors(state, heldLearner(), 1 / 120).state;
         maxVisible = Math.max(maxVisible, activeActorCount(state));
       }
     };

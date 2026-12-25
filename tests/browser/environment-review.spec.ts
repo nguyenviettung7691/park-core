@@ -21,7 +21,15 @@ const vehicles = ['sedan', 'cuv'] as const;
 const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
-const actorsAtS: Record<string, number> = { garage: 22, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
+const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
+/**
+ * When the pictures are taken, where the measured moment does not suit them: the basement's cars queue
+ * behind a learner who stands still, and their headlights wash the picture out. At 10 s none is within
+ * 17 m of any review pose.
+ */
+const picturesAtS: Record<string, number> = { garage: 10 };
+/** Where the whole-map pictures are taken, if not at the start: the basement's backs onto a wall, which fills the mirror. */
+const picturesPose: Record<string, string> = { garage: '&pose=lesson-area' };
 /**
  * Times (s, ascending) of the most main-pass calls at a review pose, found by sweeping the actors
  * in a storm at night, when every car also has its headlights, wipers and raindrops. The chase
@@ -29,6 +37,12 @@ const actorsAtS: Record<string, number> = { garage: 22, roadside: 211.5, alley: 
  * (`stepActors`) after changing the map's art, props or traffic.
  */
 const busiestAtS: Record<string, Record<string, readonly number[]>> = {
+  // Every moving car waits near the south aisle.
+  garage: {
+    'lesson-area': [276, 279, 284],
+    'south-aisle': [276, 279, 284],
+    'west-aisle': [276, 279, 284],
+  },
   roadside: {
     spawn: [70.5, 77.5, 142],
     zebra: [125.5, 127, 138],
@@ -64,6 +78,10 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
     await route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes });
   });
   const reviewPoses = mapLayouts[id as EnvironmentId]?.reviewPoses ?? [];
+  const measuredAt = actorsAtS[id] ?? 0, picturesAt = picturesAtS[id] ?? measuredAt;
+  const openAt = (vehicle: string, atS: number, pose = '', beforeRetry = () => {}) =>
+    openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
+      `&time=daytime&actorsAtS=${atS}${pose}`, { beforeRetry });
   const drawCalls: Record<string, { frames: number[]; looks: number[]; chase: number; maxMain: number;
     poses: Record<string, { frames: number[]; chase: number; maxMain: number }>;
     busiest: Record<string, { atS: number; looks: number[]; chase: number }[]>;
@@ -71,17 +89,17 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
   const captures: { vehicle: string; pose?: string; shot: string; file: string; sha256: string }[] = [];
   for (const vehicle of vehicles) {
     served = 0;
-    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
-      `&time=daytime&actorsAtS=${actorsAtS[id] ?? 0}`, { beforeRetry: () => { served = 0; } })).toBe('ready');
+    expect(await openAt(vehicle, picturesAt, picturesPose[id] ?? '', () => { served = 0; })).toBe('ready');
     expect(served, 'candidate environment bytes served once').toBe(1);
-    const report = await page.evaluate(() => window.phase8Capture.report());
-    expect(report.actorsVisible, `${vehicle} ambient actors on screen`).toBeGreaterThanOrEqual(1);
     for (const shot of shots) {
       await page.evaluate((value) => window.phase8Capture.setShot(value), shot);
       const file = `${vehicle}-${shot}.png`;
       const screenshot = await page.screenshot({ path: join(output, file) });
       captures.push({ vehicle, shot, file, sha256: hash(screenshot) });
     }
+    if (measuredAt !== picturesAt) expect(await openAt(vehicle, measuredAt)).toBe('ready');
+    const report = await page.evaluate(() => window.phase8Capture.report());
+    expect(report.actorsVisible, `${vehicle} ambient actors on screen`).toBeGreaterThanOrEqual(1);
     const frames = report.frames.map((frame) => frame.find((pass) => pass.name === 'main')!.calls);
     const lookCalls: number[] = [];
     for (const look of looks) {
@@ -97,19 +115,19 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
     const poses: Record<string, { frames: number[]; chase: number; maxMain: number }> = {};
     for (const pose of reviewPoses) {
       // The car settles at the pose (parking brake, P) on its floor or mid-ramp.
-      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${id}` +
-        `&time=daytime&actorsAtS=${actorsAtS[id] ?? 0}&pose=${pose.id}`)).toBe('ready');
-      const at = await page.evaluate(() => window.phase8Capture.report());
-      expect(at.positionM[0], `${vehicle} ${pose.id} x`).toBeCloseTo(pose.x, 3);
-      expect(at.positionM[2], `${vehicle} ${pose.id} z`).toBeCloseTo(pose.z, 3);
-      expect(Math.abs(at.positionM[1] - profiles[vehicle].centerOfMassHeightM - pose.y),
-        `${vehicle} ${pose.id} on its floor`).toBeLessThan(0.05);
+      expect(await openAt(vehicle, picturesAt, `&pose=${pose.id}`)).toBe('ready');
       for (const shot of poseShots) {
         await page.evaluate((value) => window.phase8Capture.setShot(value), shot);
         const file = `${vehicle}-${pose.id}-${shot}.png`;
         const screenshot = await page.screenshot({ path: join(output, file) });
         captures.push({ vehicle, pose: pose.id, shot, file, sha256: hash(screenshot) });
       }
+      if (measuredAt !== picturesAt) expect(await openAt(vehicle, measuredAt, `&pose=${pose.id}`)).toBe('ready');
+      const at = await page.evaluate(() => window.phase8Capture.report());
+      expect(at.positionM[0], `${vehicle} ${pose.id} x`).toBeCloseTo(pose.x, 3);
+      expect(at.positionM[2], `${vehicle} ${pose.id} z`).toBeCloseTo(pose.z, 3);
+      expect(Math.abs(at.positionM[1] - profiles[vehicle].centerOfMassHeightM - pose.y),
+        `${vehicle} ${pose.id} on its floor`).toBeLessThan(0.05);
       const poseFrames = at.frames.map((frame) => frame.find((pass) => pass.name === 'main')!.calls);
       const poseChase = (await page.evaluate(() => window.phase8Capture.measureMain('chase'))).calls;
       for (const calls of [...poseFrames, poseChase]) {
@@ -147,7 +165,7 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
   }
   expect(errors).toEqual([]);
   const metrics = { environment: id, sha256: hash(bytes), bytes: bytes.length, visualApproval: 'pending',
-    browser: browser.version(), actorsAtS: actorsAtS[id] ?? 0, drawCalls, captures };
+    browser: browser.version(), actorsAtS: measuredAt, picturesAtS: picturesAt, drawCalls, captures };
   writeFileSync(join(output, 'metrics.json'), JSON.stringify(metrics, null, 2) + '\n');
   writeFileSync(join(output, 'review.html'), `<!doctype html><meta charset="utf-8">
 <title>${id} environment review</title>
@@ -155,7 +173,7 @@ test(`${environment} environment candidate review @assets`, async ({ page, brows
 <p><a href="../index.html">All maps</a></p>
 <h1>${id}: candidate environment</h1>
 <p>GLB sha256 <code>${metrics.sha256}</code>, ${bytes.length} bytes. Actual runtime renders at 1280x720 with the
-map's props and its free-drive ambient actors stepped to ${metrics.actorsAtS} s. Sandbox main-pass draw calls (worst
+map's props and its free-drive ambient actors stepped to ${metrics.picturesAtS} s, measured at ${metrics.actorsAtS} s. Sandbox main-pass draw calls (worst
 driver or chase view${reviewPoses.length ? ', every review pose included' : ''}${busiestAtS[id] ? ', also at its busiest moments in a storm at night' : ''}): sedan ${drawCalls.sedan!.maxMain}, CUV ${drawCalls.cuv!.maxMain} (gate 100). Developer visual approval pending.</p>
 ${shots.map((shot) => `<h2>${shot}</h2><section>${vehicles.map((vehicle) =>
     `<figure><figcaption>${vehicle}</figcaption><img src="${vehicle}-${shot}.png" alt="${vehicle} ${shot}"></figure>`).join('')}</section>`).join('')}
