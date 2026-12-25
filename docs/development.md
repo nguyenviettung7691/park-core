@@ -94,6 +94,15 @@ To withdraw offline support, set `selfDestroying: true` in the `VitePWA` options
 > This reloads open tabs once, even during a drive, so use it only in an emergency. Keep that
 > worker deployed: deleting `sw.js` would leave existing learners on the old version.
 
+## Wiki
+
+The [wiki](https://github.com/nguyenviettung7691/park-core/wiki) is a copy of `README.md` and
+`docs/`. `.github/workflows/wiki.yml` replaces it whenever they change on `main`, and can also be
+started by hand. Edit documents here, never in the wiki, where edits are overwritten.
+
+- Write links as `[text](path)`. The unit tests fail on a link that would not work in the wiki.
+- Give each document its own file name: the wiki shows a page at its name, without its folder.
+
 ## Still to be validated
 
 - Performance on a named reference computer, and a minimum computer

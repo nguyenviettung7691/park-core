@@ -203,6 +203,9 @@ Issue #117 (map improvements) is open. If it merges first, the map pictures are 
 This issue owns the screenshot clean-up that issue #3 (user guide) had also planned (owner's decision,
 2026-12-23). The owner approves the list of files to delete before anything is deleted.
 
+The owner added a wiki copy of the documents on 2026-12-25. It has its own
+[design](2026-12-25-wiki-mirror-design.md).
+
 ## Done when
 
 - `git ls-files` shows no document or picture folder named after a phase, and no picture folder named

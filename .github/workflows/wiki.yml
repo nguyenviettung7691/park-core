@@ -1,0 +1,51 @@
+name: Sync wiki
+
+# Copies README.md and docs/ to the repository's wiki whenever they change on main (#6). The
+# repository is the source: every sync replaces all wiki files. A document with a link that would
+# not work in the wiki fails here and in the unit tests (src/test/wiki-pages.test.mjs).
+# A wiki must have a first page, made by hand on GitHub, before it can be checked out.
+on:
+  push:
+    branches: [main]
+    paths: [README.md, 'docs/**', tools/wiki-pages.mjs, .github/workflows/wiki.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-wiki
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the wiki is written with the same permission as the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.15.0
+      - name: Replace the wiki's files
+        run: |
+          git -C wiki rm -rq --ignore-unmatch .
+          node tools/wiki-pages.mjs wiki
+          git -C wiki add -A
+      - name: Commit and push
+        run: |
+          if git -C wiki diff --cached --quiet; then
+            echo 'The wiki is already up to date.'; exit 0
+          fi
+          git -C wiki config user.name 'github-actions[bot]'
+          git -C wiki config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C wiki commit -qm "Sync documents from ${GITHUB_SHA::7}"
+          git -C wiki push

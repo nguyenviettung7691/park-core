@@ -52,6 +52,10 @@
     {
       "paths": ["src/test/affected-tests.test.mjs", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
       "specs": []
+    },
+    {
+      "paths": ["src/test/wiki-pages.test.mjs", "tools/wiki-pages.mjs"],
+      "specs": []
     }
   ]
 }
