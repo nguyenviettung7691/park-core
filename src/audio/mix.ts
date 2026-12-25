@@ -83,9 +83,10 @@ export const DOOR_PEAK_GAIN = 0.025;
 export const CHIME_PEAK_GAIN = 0.012;
 export const DRIP_PEAK_GAIN = 0.01;
 /**
- * The alley, two-way street and park; provisional until a listening pass. Like every peak here each
- * is the level heard, after the cabin low-pass: the insect beds gain what it takes from them
- * (see voices/insects.ts).
+ * The alley, two-way street and park; provisional until a listening pass. Each is the level before the
+ * cabin low-pass (AMBIENCE_CABIN_CUTOFF_HZ), about what is heard of a low sound. The insect beds gain
+ * what it takes from them, so theirs is the level heard (see voices/insects.ts); the kitchen's clinks,
+ * at 1.75 to 2.6 kHz, do not, and are heard well below its peak.
  */
 export const CICADAS_PEAK_GAIN = 0.02;
 export const CRICKETS_PEAK_GAIN = 0.015;

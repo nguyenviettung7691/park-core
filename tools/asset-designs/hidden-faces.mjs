@@ -14,7 +14,10 @@ const LOOKS = Array.from({ length: 24 }, (_, ring) => {
 }).flat();
 /** A few of them from all round, to find most of what is seen at once. */
 const GLANCES = LOOKS.filter((_, i) => i % 23 === 0);
-/** Under this height nothing looks up at a face from below: no eye is so near the ground. */
+/**
+ * Under this height a face is not looked at from below. The chase camera can sink lower while the learner
+ * looks up, and may then see into something whose underside is left out.
+ */
 const LOW_M = 0.6;
 
 /** A triangle of a face as its first corner and the ways from there to the other two, in plain numbers for speed. */

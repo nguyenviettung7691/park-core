@@ -203,6 +203,29 @@ ${rows.map(({ id, report, metrics }) => {
 <p>Each map folder holds <code>report.json</code> (automated result, source hashes), <code>metrics.json</code> and the browser artifacts.</p>`);
 }
 
+/** The source files whose hashes an environment's review records, and which must not change during it. */
+export function environmentSourceFiles(environment) {
+  const module = mapModules[environment];
+  // A large map's design is split into files named after it (`basement-hung.mjs`).
+  const mapFiles = module ? [`src/world/maps/${module}.ts`,
+    ...readdirSync(join(projectRoot, 'tools', 'asset-designs'))
+      .filter((file) => file === `${module}.mjs` || file.startsWith(`${module}-`))
+      .map((file) => `tools/asset-designs/${file}`)] : [];
+  return ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
+    'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
+    'src/world/floor-profile.ts', 'src/world/colliders.ts', 'src/world/assets.ts',
+    'tools/asset-designs/environments.mjs',
+    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/shop-houses.mjs',
+    'tools/asset-designs/wall-art.mjs', 'tools/asset-designs/street-details.mjs',
+    'tools/asset-designs/house-fronts.mjs', 'tools/asset-designs/hidden-faces.mjs',
+    'tools/asset-designs/props.mjs',
+    'tools/asset-designs/pedestrian.mjs',
+    'tools/asset-designs/palette.mjs', 'tools/asset-geometry.mjs', 'tools/generate-assets.mjs',
+    'tools/asset-workflow.mjs', 'src/render/asset-scene.ts', 'src/render/props-scene.ts',
+    'src/render/actors-scene.ts', 'src/views/cameras.ts', 'tests/browser/fixtures/phase-8.ts',
+    'tests/browser/environment-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
+}
+
 /**
  * Reviews one environment GLB from a candidate root into `<out>/<id>/` (which must be fresh), then
  * rewrites the combined `<out>/index.html`, so several maps can share one review root.
@@ -219,24 +242,7 @@ export function reviewEnvironment({ environment, candidate, out }) {
     throw new Error('Review output must be empty; choose a fresh directory to avoid stale evidence');
   }
   mkdirSync(output, { recursive: true });
-  const module = mapModules[environment];
-  // A large map's design is split into files named after it (`basement-hung.mjs`).
-  const mapFiles = module ? [`src/world/maps/${module}.ts`,
-    ...readdirSync(join(projectRoot, 'tools', 'asset-designs'))
-      .filter((file) => file === `${module}.mjs` || file.startsWith(`${module}-`))
-      .map((file) => `tools/asset-designs/${file}`)] : [];
-  const sourceFiles = ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
-    'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
-    'src/world/floor-profile.ts', 'src/world/colliders.ts', 'src/world/assets.ts',
-    'tools/asset-designs/environments.mjs',
-    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/shop-houses.mjs',
-    'tools/asset-designs/wall-art.mjs', 'tools/asset-designs/street-details.mjs',
-    'tools/asset-designs/house-fronts.mjs', 'tools/asset-designs/props.mjs',
-    'tools/asset-designs/pedestrian.mjs',
-    'tools/asset-designs/palette.mjs', 'tools/asset-geometry.mjs', 'tools/generate-assets.mjs',
-    'tools/asset-workflow.mjs', 'src/render/asset-scene.ts', 'src/render/props-scene.ts',
-    'src/render/actors-scene.ts', 'src/views/cameras.ts', 'tests/browser/fixtures/phase-8.ts',
-    'tests/browser/environment-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
+  const sourceFiles = environmentSourceFiles(environment);
   const report = { version: 1, environment, automated: 'running', visualApproval: 'pending',
     performance: 'unverified',
     sourceHashes: Object.fromEntries(sourceFiles.map((path) =>

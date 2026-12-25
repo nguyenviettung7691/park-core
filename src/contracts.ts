@@ -194,11 +194,11 @@ export type ActorDetour =
    */
   | { readonly kind: 'turn-back'; readonly heldAgain?: 'turn-round' }
   | { readonly kind: 'offset'; readonly lateralM: number }
-  /** Wait for as long as it takes (in a lesson, up to its lifetime): never turn back or step aside. */
   /**
-   * With `headOn: 'reverse'` a car held nose to nose by the learner (facing up its route where the
-   * learner stands, round a corner too) backs out along its route, tail first, to the route's
-   * start. It does not begin while another car stands on that way back, so
+   * Wait for as long as it takes (in a lesson, up to its lifetime): never turn round or step aside, nor,
+   * without `headOn`, go back. With `headOn: 'reverse'` a car held nose to nose by the learner (facing
+   * up its route where the learner stands, round a corner too) backs out along its route, tail first, to
+   * the route's start. It does not begin while another car stands on that way back, so
    * cars queueing behind it all wait; other cars then keep off the way back until it has gone.
    * Its route may be shared only with other 'wait' cars.
    */

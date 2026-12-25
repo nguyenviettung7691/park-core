@@ -471,10 +471,10 @@ function doorWalker(id: string, path: readonly GroundPoint[], yields: readonly P
 
 // Ambient walkers keep to the walls, sidewalks and footpaths of each map and step aside (`along`)
 // towards the wall side, by just enough that the stepped-aside walker clears a full-width car
-// (half width 1.07 m) centred in the lane beside it and every solid; where they cross a lane they
-// wait at its edge (`crossing`). Walkers sharing a line walk it the same way. Each segment's
-// `roomM` is how far the walker's box, turned up to the walk-round's 75 degrees (0.31 m across),
-// can move off the line either side over the whole segment and touch no solid (OPEN_M: at least
+// (half width 1.07 m) centred in the lane beside it and every solid; where they cross a lane, or walk
+// along one with no such room beside them, they stop where they are for a car coming (`crossing`).
+// Walkers sharing a line walk it the same way. Each segment's `roomM` is how far the walker's box, turned up to the
+// walk-round's 75 degrees (0.31 m across), can move off the line either side over the whole segment and touch no solid (OPEN_M: at least
 // that far): a walker held by a stopped learner walks round only within it, else turns back.
 export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientActorEntry[]>> =
   Object.freeze({
@@ -539,7 +539,8 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // waits in the first one while the learner is at corner 1 or about to be, and behind a learner
     // in its way; nose to nose with one it backs out the way it came. Residents walk from door to
     // door. Along the cross lane they keep right by the north wall, 5 cm clear of where the car's
-    // front swings out as it turns in, and walkers there all go west; the one from the south side
+    // front swings out as it turns in, and walkers there all go west. The wall leaves no room to step aside
+    // to, so they stop there too (`crossing`), as they do in the lane; the one from the south side
     // crosses where the car already drives straight. In lane A they step to the wall for a
     // learner. None goes into lane C or the gateway.
     alley: Object.freeze([

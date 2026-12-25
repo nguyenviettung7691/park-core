@@ -2,9 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkAssets, mapModules, reviewEnvironment } from '../../tools/asset-workflow.mjs';
+import { checkAssets, environmentSourceFiles, mapModules, reviewEnvironment } from '../../tools/asset-workflow.mjs';
 import { CANDIDATE_ENVIRONMENT_IDS, buildGlb, layoutAuthors } from '../../tools/generate-assets.mjs';
 import { profiles } from '../vehicle/profiles.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
@@ -281,5 +281,17 @@ describe('new-map registration', () => {
     const ids = Object.keys(mapLayouts).sort();
     expect(Object.keys(layoutAuthors).sort()).toEqual(ids);
     expect(Object.keys(mapModules).sort()).toEqual(ids);
+  });
+
+  it('records in a review every design file that draws the map', () => {
+    for (const [environment, module] of Object.entries(mapModules)) {
+      const drawnFrom = new Set([`tools/asset-designs/${module}.mjs`]);
+      for (const file of drawnFrom) {
+        const source = readFileSync(join(projectRoot, ...file.split('/')), 'utf8');
+        for (const [, path] of source.matchAll(/from '(\.[^']+\.mjs)'/g)) drawnFrom.add(posix.join(posix.dirname(file), path));
+      }
+      expect(drawnFrom.size, environment).toBeGreaterThan(5);
+      expect([...drawnFrom].filter((file) => !environmentSourceFiles(environment).includes(file)), environment).toEqual([]);
+    }
   });
 });

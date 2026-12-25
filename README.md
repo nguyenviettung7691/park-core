@@ -40,8 +40,8 @@ Vietnamese.
   shrine; dogs, kitchens, televisions, passing motorbikes and a street vendor are heard, and
   crickets at night. The two-way street has striped awnings, food carts, pavement stalls, a bus
   stop and a school with its gate and banners; market chatter, traffic, horns and passing
-  motorbikes are heard, with a street vendor by day when it is dry and a school bell and children in
-  the daytime. The park has a lotus pond, a pavilion, exercise frames,
+  motorbikes are heard, with a school bell in the daytime, and a street vendor and children by day
+  when it is dry. The park has a lotus pond, a pavilion, exercise frames,
   a drinks cart, many kinds of trees, bamboo and a temple gate in the distance; birds and leaves in
   the wind are heard, cicadas at noon and in the afternoon, crickets at night, and frogs at night
   and in rain. All sounds are synthesised and have no words.
