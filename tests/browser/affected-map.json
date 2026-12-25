@@ -58,6 +58,10 @@
       "specs": []
     },
     {
+      "paths": ["src/test/wiki-pages.test.mjs", "tools/wiki-pages.mjs"],
+      "specs": []
+    },
+    {
       "paths": ["tools/guide/**", "tests/guide/**", "playwright.guide.config.ts", "src/test/guide-*.test.mjs"],
       "specs": []
     }

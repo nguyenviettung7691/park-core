@@ -44,6 +44,6 @@ describe('actor schedules', () => {
           }
         }
       }
-    }, 300_000); // about 46 s on a desktop, 68 to over 120 s on CI
+    }, 240_000);
   });
 });

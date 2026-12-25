@@ -56,7 +56,7 @@ describe('affectsGuide', () => {
   ])('counts %s', (path) => expect(affectsGuide(path)).toBe(true));
 
   it.each([
-    'docs/tech-design.md', 'README.md', 'package-lock.json', 'src/ui/main-menu.test.ts', 'src/test/guide-scope.test.mjs',
+    'docs/architecture.md', 'README.md', 'package-lock.json', 'src/ui/main-menu.test.ts', 'src/test/guide-scope.test.mjs',
     '.github/workflows/pages.yml', 'tests/browser/phase-7.spec.ts', 'docs/guide/README.md',
   ])('does not count %s', (path) => expect(affectsGuide(path)).toBe(false));
 

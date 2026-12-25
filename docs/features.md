@@ -1,0 +1,250 @@
+# Features
+
+What Park-Core does and how to control it. Labels are quoted as the app shows them, in
+Vietnamese. For how it works inside, see [architecture](architecture.md).
+
+## Lessons
+
+Nine lessons are taken in order. Finishing one unlocks the next, with either car.
+
+| # | Lesson | Map | Time and weather | Level |
+|---|---|---|---|---|
+| 1 | Forward into a bay | Basement | morning, clear | easy |
+| 2 | Reverse into a bay | Basement | noon, clear | easy |
+| 3 | Forward into a lay-by | Park | daybreak, cloudy | easy |
+| 4 | Parallel park at the curb | One-way street | afternoon, light rain | easy |
+| 5 | Parallel park in a narrow alley | Alley | sunset, fog | medium |
+| 6 | Reverse into a narrow bay | Basement | night, clear | medium |
+| 7 | Forward into an angled bay | Car park | afternoon, cloudy | medium |
+| 8 | Parallel park at the curb of a two-way street | Two-way street | night, heavy rain | hard |
+| 9 | Parallel park with an adapted approach | One-way street | sunset, storm | hard |
+
+Each lesson has at least one moving road user, a walker or a car.
+
+A short briefing shows the manoeuvre, the car, the conditions and the first goal. Nothing
+moves until the learner presses *Bắt đầu lái*.
+
+![Briefing for lesson 1: a diagram of the bay, the car and conditions, the first goal and the start button](images/app/briefing.png)
+
+While driving, the step card at the top left shows what is done, what is current and what
+comes next. Each requirement of the current step is ticked as it is met. Lesson 9 shows only the
+step titles.
+
+![Step card: the first step done, the second current with two open requirements, the third still to come](images/app/lesson-checklist.png)
+
+In lessons 1 to 4, a second card lists where to look before moving off, reversing or
+signalling. Lessons 5 to 8 only remind the learner to look around, and lesson 9 says nothing.
+From lesson 5, check all three mirrors and the rear window before reversing, or the lesson
+fails. Looks count only in the inside view.
+
+![Driving screen: step card and looking checklist at the top left, quick settings at the top right, sensors, speed and gear at the bottom left](images/app/hud.png)
+
+To finish, complete every step and stay inside the bay in P, with the parking brake on and
+the engine off, for two seconds. Correcting the car's position is never penalised. The exact
+rules are in [architecture](architecture.md#lessons-parking-and-outcomes).
+
+The recap gives the result first, then the measurements on request. After a failure it names
+the reason and suggests what to practise. *Lịch sử lượt lái* keeps every finished attempt on
+this device.
+
+![Recap after finishing lesson 1, with buttons to continue, retry or return to the menu](images/app/recap.png)
+
+## Free drive
+
+*Lái tự do* opens any map without a lesson. It does not unlock lessons.
+
+| Basement, *Hầm gửi xe B1* | One-way street, *Đường 1 chiều* |
+|---|---|
+| ![Basement car park with its ceiling hidden: numbered bays, one-way aisles, the ramp up and the street beyond](images/maps/garage.png) | ![One-way shopping street seen from above, with the loop round its block](images/maps/roadside.png) |
+
+| Alley, *Ngõ hẹp* | Two-way street, *Đường hai chiều* |
+|---|---|
+| ![Narrow alleys between houses, seen from above](images/maps/alley.png) | ![Two-way street with shops, parked cars and a crossing, seen from above](images/maps/two-way.png) |
+
+| Park, *Công viên – đường quê* | Car park, *Bãi đỗ xe nhiều tầng* |
+|---|---|
+| ![Park road with gravel lay-bys and trees, seen from above](images/maps/park.png) | ![Multi-storey car park with angled bays, seen from above](images/maps/carpark.png) |
+
+The basement is about 42 x 53 m and driven one way, clockwise. One 1:8 ramp climbs 3 m to a
+covered lane at street level, and another comes back down. The sound of the street grows up the
+ramps. Driving out through a gateway stops the drive.
+
+The one-way street is about 100 m long, with two lanes and a loop round a block. Driving past
+either end stops the drive.
+
+![One-way street from the driver's seat: shop signs, parked cars and two lanes](images/maps/roadside-driver.png)
+
+Free drive has its own panel at the bottom of the menu, below the car and the controls. A large
+picture shows the chosen map. The menu remembers the map, conditions and world switches.
+
+![The menu's car and controls panel with a turning car, and the free-drive panel with map pictures, time of day, weather and world switches](images/app/free-drive-setup.png)
+
+**Time and weather.** *Thời điểm* offers daybreak, morning, noon, afternoon, sunset and
+night. *Thời tiết* offers clear, cloudy, fog, light rain, heavy rain and storm. Rain makes the
+road slippery, and rain and fog shorten the view. The basement and the car park's covered
+decks stay dry. The driving screen reminds the learner about headlights and wipers when needed.
+
+| Cloudy sunset | Night with headlights |
+|---|---|
+| ![One-way street at a cloudy sunset, from behind the car](images/weather/sunset-cloudy.png) | ![One-way street at night, with lit shops and the headlights on the road](images/weather/night.png) |
+
+| Fog | Storm with wipers |
+|---|---|
+| ![One-way street in fog, the far end fading out](images/weather/fog.png) | ![Rain on the windscreen in a storm, the wipers in mid-sweep](images/weather/storm.png) |
+
+**World switches.** Under *Thế giới*, pedestrians, moving cars and obstacles can each be
+turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixed furniture stays.
+
+**Other road users.** Cars use their lights and indicators, slow for corners and bad weather,
+and brake for the learner. Walkers keep to sidewalks and walls, and cross the
+road at fixed places. For a fast or close car they
+step aside or wait; they walk on when it is slow or far away, and walk round a stopped car.
+
+On the one-way street, cars wait behind a stopped learner. On the middle of the main street, the
+first car overtakes when the other lane is clear. On the two-way street, one car gives way to the
+other beside the parked row. In the basement, cars come in from the street down one ramp and
+leave up the other. They wait behind a stopped learner for as long as it takes. Where aisles
+meet on the east side, cars about to join also give way to the learner.
+
+| Daytime | Night |
+|---|---|
+| ![One-way street at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night: an oncoming car with its headlights on](images/traffic/night-traffic.png) |
+
+**Contact.** Touching an obstacle, car or person stops the drive until the learner chooses
+*Đặt lại xe* or returns to the menu.
+
+## Controls
+
+The first visit opens a three-step introduction to the goal, the controls and the pace. It
+can be skipped, and replayed from Help. The main menu and Help also open the
+[user guide](guide/park-core-huong-dan-su-dung.pdf), a PDF in Vietnamese. The
+[English one](guide/park-core-user-guide-en.pdf) is linked only from here and the README. Small buttons at the bottom of the main menu open the
+licence, disclaimer, security, privacy and app information, beside a link to the source code.
+
+![First introduction step: a car in its bay and the three conditions for finishing](images/app/onboarding.png)
+
+### Keyboard
+
+The keyboard is the default.
+
+| Key | Action |
+|---|---|
+| `W` | Throttle |
+| `S` | Brake; it never reverses |
+| `A` / `D` | Steer |
+| Arrow keys, with the brake held | Move the gear stick |
+| `Space` | Parking brake |
+| `Q` / `E` | Left / right indicator |
+| Mouse | Look around |
+| `M` | Choose a mirror, then tilt it with the arrow keys |
+| `L` | Headlights |
+| `K` | Wipers |
+| `B` | Seat belt |
+| `H` | Hazard lights |
+| `I` | Start or stop the engine |
+| `F` | Confirm a lesson step, when stopped |
+| `C` | Inside or chase view |
+| `O` | Overhead view |
+| `T` | Path estimate |
+| `R` | Parking sensors |
+| `N` | Sound |
+| `V` | Full screen |
+| `Escape` | Pause and help |
+
+**Gear stick.** The gate has P, R, N and D from top to bottom, with a channel on the right.
+From P to D is right, down, down, down, left. The stick moves only when the car is stopped
+and the brake is at least 20% pressed.
+
+### Gamepad
+
+Choose *Tay lái / gamepad* as the input and check the controls once before driving. Defaults for
+a standard Xbox-style gamepad:
+
+| Control | Action |
+|---|---|
+| `RT` / `LT` | Throttle / brake |
+| Left stick | Steer |
+| Right stick | Look around |
+| D-pad, with the brake held | Move the gear stick |
+| `A` | Parking brake |
+| `LB` / `RB` | Left / right indicator |
+| `X` / `B` / `Y` | Look left / right / back |
+| `R3` | Centre the view |
+| `L3` | Tap for headlights, hold for wipers |
+| `R3` + D-pad left / up / right | Seat belt / hazard lights / engine |
+| `Menu` | Choose a mirror, then tilt it with the D-pad |
+| `View` | Pause; press again to resume |
+
+The D-pad moves the stick only on controllers the browser reports as standard. On any other
+device without R and D buttons, hold the brake and use the arrow keys.
+
+While a gamepad is selected, the keyboard still works for everything except throttle, brake
+and steering. After pausing, release the pedals before resuming. If the browser does not
+recapture the mouse, click the resume button.
+
+### Wheels and calibration
+
+Choose *Tay lái / gamepad* as the input, then pick a suggested profile and check each
+movement, or capture every control by hand. Wheels change gear with their own R and D
+buttons. The optional steps assign buttons for indicators, looking, pausing, mirrors, lights,
+wipers and the other switches.
+
+![Calibration: a controller drawing, the current instruction and the capture button](images/app/calibration.png)
+
+A saved calibration must be checked again after reconnecting. Profile names are suggestions;
+no wheel or controller has been certified.
+
+**Rumble.** A supported controller shakes for curbs, wheel stops and collisions, for gear changes
+and switches, and lightly while steering, braking or accelerating. It is rumble only: browsers cannot send steering
+force feedback, and many wheels get no rumble at all. Turn it off or change its strength in
+*Cài đặt*, under *Âm thanh*.
+
+## Cars and views
+
+There are two cars, a sedan (*Sedan (xe 4 chỗ)*) and a compact crossover (*CUV (xe gầm
+cao)*), each with its own size, cockpit and working dashboard. Pictures are in the
+[asset catalog](asset-catalog.md).
+
+- **Inside view:** look around, lean to look over a shoulder, and use three live mirrors.
+- **Chase view:** follows from behind.
+- **Overhead view:** a small picture from above, in the corner.
+- **Path estimate:** shows where the car goes at the current steering angle.
+- **Mirrors and seat** can be adjusted when the car is stopped in P or on the parking brake.
+
+![Chase view of the CUV in lesson 1, with the overhead view in the corner](images/app/driving.png)
+
+**Parking sensors** show the nearest distance in front and behind, with a colour, a label and
+a beep. They can miss objects and do not confirm that the way is clear.
+
+## Settings
+
+*Cài đặt* has three tabs, from the menu or a paused drive:
+
+- *Góc nhìn*: view, overhead view, path estimate, field of view, seat, mirrors and graphics.
+- *Âm thanh*: overall volume, driving sounds, and rumble strength.
+- *Điều khiển*: keyboard or controller, and calibration.
+
+![Settings, view tab: camera, field of view and seat position](images/app/settings.png)
+
+Graphics has three presets, for quality, balance and performance, and separate controls for
+resolution, frame rate, edge smoothing, mirrors and the overhead view. *Đo hiệu năng*
+measures the chosen settings on this computer. Both can be used only from the menu, not from a
+paused drive.
+
+## Offline use and installation
+
+After one complete visit online, the whole app works without internet. The download, user guide included, is about 12 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+
+When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
+ngay*. It never interrupts a drive, and saved progress is kept.
+
+In browsers that offer it, such as Chrome and Edge on desktop, the menu also shows *Cài đặt
+ứng dụng*. The installed app has its own window and the same features.
+
+Progress, settings and history stay in the browser. Each browser keeps its own, so an app
+installed from Chrome and one from Edge do not share them.
+
+## What it does not claim
+
+Park-Core is a prototype for practice. It is not an official driving test, it does not
+replace a qualified instructor, and finishing every lesson does not prove real driving skill.

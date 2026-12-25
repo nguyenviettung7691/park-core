@@ -35,21 +35,20 @@ it is protected, and that it is not real driving instruction. The information st
 
 ## Popup text
 
-`{…}` marks a value or label taken from the app. Links are shown as `[text](address)`; `REPO` is
-`https://github.com/nguyenviettung7691/park-core`.
+`{…}` marks a value or label taken from the app. Links are shown as `[text](address)`.
 
 ### Giấy phép
 - **Mã nguồn, giao diện và tài liệu — MIT**
   Gồm mã ứng dụng, thiết kế giao diện, biểu tượng, hình minh họa trong giao diện, công cụ và tài liệu.
   Bạn được dùng, sửa và chia sẻ, kể cả cho mục đích thương mại, nếu giữ lại thông báo bản quyền và giấy phép.
-  [Xem giấy phép MIT](REPO/blob/main/LICENSE)
+  [Xem giấy phép MIT](https://github.com/nguyenviettung7691/park-core/blob/main/LICENSE)
 - **Mô hình 3D, bản đồ và hình ảnh của chúng — CC BY-NC 4.0**
   Gồm mô hình xe, bản đồ, tệp thiết kế 3D và ảnh chụp thể hiện các mô hình đó.
   Bạn được chia sẻ và chỉnh sửa cho mục đích phi thương mại, nếu ghi nguồn “Park-Core contributors”, kèm liên kết giấy phép và nêu rõ thay đổi.
-  [Xem phạm vi áp dụng](REPO/blob/main/public/assets/LICENSE) · [Xem giấy phép CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
+  [Xem phạm vi áp dụng](https://github.com/nguyenviettung7691/park-core/blob/main/public/assets/LICENSE) · [Xem giấy phép CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
 - **Phông chữ — SIL Open Font License 1.1**
   Inter, JetBrains Mono và Plus Jakarta Sans, thuộc bản quyền của các nhóm tác giả tương ứng.
-  [Xem giấy phép phông chữ](REPO/tree/main/public/fonts)
+  [Xem giấy phép phông chữ](https://github.com/nguyenviettung7691/park-core/tree/main/public/fonts)
 - **Thư viện bên thứ ba — MIT**
   - three.js — © 2010–2026 three.js authors. [Giấy phép](https://github.com/mrdoob/three.js/blob/dev/LICENSE)
   - cannon-es — © 2015 cannon.js Authors. [Giấy phép](https://github.com/pmndrs/cannon-es/blob/master/LICENSE)
@@ -80,7 +79,7 @@ it is protected, and that it is not real driving instruction. The information st
   - Mỗi phiên bản phải qua kiểm thử tự động trước khi được đưa lên trang.
 - **Báo lỗi bảo mật**
   Không biện pháp nào an toàn tuyệt đối. Nếu phát hiện lỗ hổng, hãy báo riêng qua GitHub thay vì đăng công khai (cần tài khoản GitHub).
-  [Báo lỗi bảo mật](REPO/security/advisories/new)
+  [Báo lỗi bảo mật](https://github.com/nguyenviettung7691/park-core/security/advisories/new)
 
 ### Quyền riêng tư
 - **Ứng dụng không thu thập dữ liệu của bạn**
@@ -108,7 +107,7 @@ it is protected, and that it is not real driving instruction. The information st
 - **Dùng khi không có mạng**
   Sau khi các tệp được lưu xong, ứng dụng chạy được khi không có mạng và có thể cài đặt trên trình duyệt hỗ trợ.
 - **Góp ý và báo lỗi**
-  [Mở trang góp ý trên GitHub](REPO/issues)
+  [Mở trang góp ý trên GitHub](https://github.com/nguyenviettung7691/park-core/issues)
 
 ## Approaches
 
