@@ -1,6 +1,7 @@
 import type { AppObservation } from '../../../src/app-observation';
 import type { Vec3Data, VehicleTelemetry } from '../../../src/contracts';
 import { profiles } from '../../../src/vehicle/profiles';
+import type { RenderStats } from '../frames';
 import { steerAlong } from '../steering';
 import type {} from '../lesson-driver';
 
@@ -10,6 +11,7 @@ import type {} from '../lesson-driver';
 export interface FreeDriveEnd {
   /** What the app paused for, or null when the drive ended at the line's end. */
   readonly paused: string | null;
+  /** Where the car stopped, or its last reading when the line ended. */
   readonly positionM: readonly number[];
 }
 
@@ -22,6 +24,17 @@ export interface FreeDrivePlan {
   readonly limitS: number;
   /** Wall time without an end after which the drive counts as stalled. */
   readonly hangMs: number;
+}
+
+/**
+ * Where the car is when the app pauses: a pause sends no reading, and the last one can be metres back on a
+ * slow runner, so this goes on from it at its speed and heading for the time simulated since.
+ */
+function stoppedAt({ pose, headingRad, signedSpeedMps, simulationTimeS }: VehicleTelemetry): Vec3Data {
+  const stats = (window as unknown as { __parkCoreRenderStats(): RenderStats }).__parkCoreRenderStats();
+  const alongM = signedSpeedMps * (stats.simulationS - simulationTimeS);
+  const [x, y, z] = pose.positionM;
+  return [x - Math.sin(headingRad) * alongM, y, z - Math.cos(headingRad) * alongM];
 }
 
 /** Drives the sedan, already in gear with the parking brake off, until the app pauses or the line ends. */
@@ -45,7 +58,9 @@ export function runFreeDrive({ route, speedMps, lookaheadSamples, limitS, hangMs
       press(0, 0, 0);
       done();
     };
-    const end = (paused: string | null) => finish(() => resolve({ paused, positionM: last?.pose.positionM ?? [] }));
+    const end = (paused: string | null) => finish(() => resolve({
+      paused, positionM: !last ? [] : paused === null ? last.pose.positionM : stoppedAt(last),
+    }));
     const fail = (what: string) => finish(() => reject(new Error(`${what}, at ${last?.pose.positionM.join(', ')}`)));
     const hang = setTimeout(() => fail('the free drive stalled'), hangMs);
     const onObservation = (raw: Event) => {
