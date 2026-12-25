@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { vi } from '../../src/messages';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, enterLessonMenu } from '../ui-journey';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -31,15 +31,15 @@ test('the controls guide names the keys of the selected input source (#102)', as
   expect(await caps()).not.toContain('R3');
 
   // Gamepad: the same guide now names the pad's controls, without a reload.
-  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
-  await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
+  await choose(page, 'input-source', 'gamepad');
+  await choose(page, 'input-device', '0');
   await openGuide();
   await expect(guide.locator('.gamepad-guide')).toBeVisible();
   await expect.poll(caps).toEqual(expect.arrayContaining(['R3', 'D-pad Trái', 'LB', 'RB']));
   expect(await caps()).not.toContain('Space');
 
   // Back to the keyboard.
-  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('keyboard');
+  await choose(page, 'input-source', 'keyboard');
   await openGuide();
   await expect.poll(caps).toEqual(expect.arrayContaining(['B', 'Space']));
   expect(await caps()).not.toContain('R3');

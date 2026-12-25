@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { guideUrl } from '../../src/guide-files';
 import { vi } from '../../src/messages';
 import { INFO_PAGES, INFO_TOPICS } from '../../src/ui/info-content';
-import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
+import { closeSettings, enterLessonMenu, openSettings, startFreeDrive } from '../ui-journey';
 import { installObservationAndPad, calibrateThroughUi, selectGamepadDevice } from './lesson-driver';
 
 test('first visit teaches the goal before driving and remains skippable and replayable', { tag: '@smoke' }, async ({ page }) => {
@@ -41,7 +41,7 @@ test('visual lesson goal remains a briefing until the learner explicitly starts'
 test('the guide opens from Help on a paused drive, which stays paused and resumes', async ({ page, context }) => {
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByRole('button', { name: vi.freeDrive, exact: true }).click();
+  await startFreeDrive(page);
   await expect.poll(() => page.evaluate(() => Boolean(document.pointerLockElement))).toBe(true);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: vi.help, exact: true }).click();

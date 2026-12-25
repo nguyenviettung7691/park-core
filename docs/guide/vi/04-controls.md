@@ -33,7 +33,7 @@ Cần số chạy trong một rãnh. Bạn đẩy nó sang phải để vào rã
 Park-Core cần biết nút nào làm việc gì, nên bạn thiết lập một lần trước khi lái.
 
 1. Cắm thiết bị vào máy, rồi nhấn một nút bất kỳ trên thiết bị để trình duyệt nhận ra.
-2. Trên màn hình chính, kéo xuống {ui:setupLabel} và đổi {ui:inputSource} thành {ui:gamepad}. Ô này cũng có trong {ui:settingsTitle}, ở mục {ui:inputTab}.
+2. Trên màn hình chính, kéo xuống {ui:setupLabel} và chọn {ui:gamepad} ở phần {ui:inputSource}. Lựa chọn này cũng có trong {ui:settingsTitle}, ở mục {ui:inputTab}.
 3. Chọn thiết bị ở ô {ui:device}. Chưa thấy tên? Nhấn {ui:discoverDevices}.
 4. Xem danh sách hồ sơ có sẵn ngay bên dưới. Nếu một hồ sơ có nhãn {ui:profileSuggestedTag}, nhấn vào đó. Không có nhãn này? Cứ thử một hồ sơ cùng loại với thiết bị của bạn. Nếu kiểm tra không khớp, xem mục “Tự hiệu chuẩn”.
 

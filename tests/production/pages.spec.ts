@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterLessonMenu } from '../ui-journey';
+import { enterLessonMenu, startFreeDrive } from '../ui-journey';
 
 const glbPaths = [
   '/assets/vehicles/sedan.glb',
@@ -112,7 +112,7 @@ test('malformed built GLB shows the asset-load alert instead of a simulation', a
   }));
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.getByRole('alert')).toContainText('Không thể tải mẫu xe');
   await expect(page.locator('#simulation')).toHaveCount(0);
 });

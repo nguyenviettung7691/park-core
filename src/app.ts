@@ -14,6 +14,7 @@ import type {
 import {
   createPreview, PreviewStartError, type Preview, type PreviewSessionMode,
 } from './render/preview';
+import { createCarPreview, type CarPreview } from './render/car-preview';
 import { AssetLoadError, loadSceneAssets, type AssetFailureCategory } from './world/assets';
 import { npcCarModels, scheduleForMode } from './world/actor-schedules';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
@@ -54,6 +55,8 @@ export interface AppDeps {
   createOnboarding: () => OnboardingStore;
   createPreview: typeof createPreview;
   loadSceneAssets: typeof loadSceneAssets;
+  /** The menu's turning car (#133). It outlives the menu, which is built anew after every choice. */
+  carPreview: CarPreview;
   createPersistence: () => PersistenceStore;
   createAttemptHistoryStore: () => AttemptHistoryStore;
   getGamepads: () => readonly (Gamepad | null)[];
@@ -87,6 +90,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       typeof localStorage === 'undefined' ? null : localStorage),
     createPreview,
     loadSceneAssets,
+    carPreview: createCarPreview(),
     createPersistence: () => createPersistence(() =>
       typeof localStorage === 'undefined' ? null : localStorage),
     createAttemptHistoryStore: () => createAttemptHistoryStore(
@@ -308,6 +312,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const focused = document.activeElement;
     const refocusId = layer.querySelector('[data-screen="menu"]') && focused instanceof HTMLElement &&
       layer.contains(focused) && focused.id && !focused.dataset.stageId ? focused.id : '';
+    const menuScroll = layer.querySelector('[data-screen="menu"]') ? layer.scrollTop : 0;
     unmountScreen?.();
     if (view.calibrating && gamepadIndex !== null) {
       const index = gamepadIndex;
@@ -347,16 +352,23 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         () => context.settings,
       );
     }
+    if (menuScroll > 0 && atMenu()) layer.scrollTop = menuScroll;
     if (refocusId && !view.overlay && view.state.kind === 'menu' && view.preview === 'closed') {
       // A control that disappeared (e.g. verify saved calibration) hands focus to the next
       // device control instead of jumping back to the lesson cards.
-      const target = [refocusId, 'calibrate-device', 'input-device', 'input-source']
-        .map((id) => document.getElementById(id))
-        .find((node): node is HTMLElement => node instanceof HTMLElement && layer.contains(node) &&
+      const target = [`[id="${refocusId}"]`, '#calibrate-device', '#input-device', '#input-source input:checked']
+        .map((selector) => layer.querySelector(selector))
+        .find((node): node is HTMLElement => node instanceof HTMLElement &&
           !(node instanceof HTMLButtonElement && node.disabled));
       target?.focus();
     }
     followOfflineStatus();
+    showCar();
+  }
+  function showCar() {
+    const host = layer.querySelector<HTMLElement>('[data-car-preview]');
+    if (host && atMenu() && !outdated()) deps.carPreview.show(host, context.selectedVehicleId);
+    else deps.carPreview.hide();
   }
   /** The plain main menu: no session, popup or calibration. Only here may the page reload (#4). */
   function atMenu() {
@@ -688,6 +700,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       return;
     }
     closePreview();
+    // The drive needs the graphics memory, and a browser allows only a few contexts.
+    deps.carPreview.release();
     const token = generation;
     const controller = new AbortController();
     assetLoadController = controller;
@@ -1213,8 +1227,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       return;
     }
     // Refresh in place: a redraw would move the learner's focus.
-    const node = layer.querySelector<HTMLElement>('#offline-status');
-    if (node) refreshOfflineStatus(node, status);
+    refreshOfflineStatus(layer, status);
   });
   const unsubscribeInstall = deps.install?.subscribe(() => {
     if (disposed) return;
@@ -1242,6 +1255,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       try {
         closePreview();
       } finally {
+        deps.carPreview.release();
         unmountScreen?.();
         layer.remove();
         hud.dispose();

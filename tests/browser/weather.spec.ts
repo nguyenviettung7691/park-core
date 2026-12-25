@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, chosen, enterLessonMenu, startFreeDrive } from '../ui-journey';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -9,12 +9,12 @@ test('night heavy rain on the roadside: L and K light the HUD headlight and wipe
 
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.locator('#free-drive-map').selectOption('roadside');
-  await page.locator('#free-drive-time').selectOption('night');
-  await page.locator('#free-drive-weather').selectOption('heavy-rain');
+  await choose(page, 'free-drive-map', 'roadside');
+  await choose(page, 'free-drive-time', 'night');
+  await choose(page, 'free-drive-weather', 'heavy-rain');
   await expect(page.locator('#indoor-weather-note')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#simulation')).toBeFocused();
   await expect(page.locator('#telemetry')).toBeVisible();
 
@@ -40,8 +40,8 @@ test('night heavy rain on the roadside: L and K light the HUD headlight and wipe
   // The choice is remembered for the next visit.
   await page.reload();
   await enterLessonMenu(page);
-  await expect(page.locator('#free-drive-time')).toHaveValue('night');
-  await expect(page.locator('#free-drive-weather')).toHaveValue('heavy-rain');
+  await expect(chosen(page, 'free-drive-time')).toHaveValue('night');
+  await expect(chosen(page, 'free-drive-weather')).toHaveValue('heavy-rain');
   expect(errors).toEqual([]);
 });
 
@@ -52,12 +52,12 @@ test('alley with every world element switched off still starts a drive', { tag: 
 
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.locator('#free-drive-map').selectOption('alley');
+  await choose(page, 'free-drive-map', 'alley');
   for (const id of ['world-pedestrians', 'world-cars', 'world-obstacles']) {
     await page.locator(`label[for="${id}"]`).click();
     await expect(page.locator(`#${id}`)).not.toBeChecked();
   }
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#simulation')).toBeFocused();
   await expect(page.locator('#telemetry')).toBeVisible();
   expect(errors).toEqual([]);

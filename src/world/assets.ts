@@ -381,7 +381,7 @@ function parseScene(bytes: ArrayBuffer, resource: AssetResource): Promise<Group>
   });
 }
 
-function disposeTree(root: Object3D) {
+export function disposeTree(root: Object3D) {
   const resources = new Set<BufferGeometry | Material | Texture>();
   root.traverse((object) => {
     if ('geometry' in object && object.geometry instanceof BufferGeometry) {
@@ -528,6 +528,11 @@ async function loadAsset(
     disposeTree(root);
     throw error;
   }
+}
+
+/** One car on its own, for the main menu's preview. The caller frees it with `disposeTree`. */
+export function loadVehicle(id: VehicleId, signal: AbortSignal): Promise<Group> {
+  return loadAsset('vehicle', id, signal);
 }
 
 export interface SceneAssetOptions {

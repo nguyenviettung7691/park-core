@@ -2,17 +2,25 @@ import { vi } from '../messages';
 import type { OfflineStatus } from '../pwa/offline';
 
 /*
- * Main-menu offline status (#4). The elements always exist and are refreshed in place, so
- * screen readers announce changes and a redraw never moves the learner's focus.
+ * Main-menu offline status (#4): "ready" in the header, an update above the panels (#133). The
+ * elements always exist and are refreshed in place, so screen readers announce changes and a
+ * redraw never moves the learner's focus.
  */
 
-export function mountOfflineStatus(
+const NONE: OfflineStatus = { ready: false, updateReady: false, outdated: false };
+
+export function mountOfflineReady(parent: HTMLElement, status: OfflineStatus | undefined): void {
+  const ready = document.createElement('p');
+  ready.id = 'offline-ready';
+  ready.className = 'offline-ready';
+  ready.setAttribute('role', 'status');
+  parent.append(ready);
+  refreshOfflineStatus(parent, status ?? NONE);
+}
+
+export function mountOfflineUpdate(
   parent: HTMLElement, status: OfflineStatus | undefined, onUpdate: () => void,
 ): void {
-  const root = document.createElement('div');
-  root.id = 'offline-status';
-  root.className = 'offline-status';
-
   const update = document.createElement('div');
   update.className = 'offline-update';
   const available = document.createElement('p');
@@ -29,25 +37,16 @@ export function mountOfflineStatus(
     onUpdate();
   });
   update.append(available, button);
-
-  const ready = document.createElement('p');
-  ready.id = 'offline-ready';
-  ready.className = 'offline-ready';
-  ready.setAttribute('role', 'status');
-
-  root.append(update, ready);
-  parent.append(root);
-  refreshOfflineStatus(root, status ?? { ready: false, updateReady: false, outdated: false });
+  parent.append(update);
+  refreshOfflineStatus(parent, status ?? NONE);
 }
 
+/** Refreshes whichever parts `root` holds. */
 export function refreshOfflineStatus(root: HTMLElement, status: OfflineStatus): void {
-  const available = root.querySelector<HTMLElement>('#update-available');
-  const button = root.querySelector<HTMLButtonElement>('#update-now');
   const ready = root.querySelector<HTMLElement>('#offline-ready');
-  if (!available || !button || !ready) return;
-  available.textContent = status.updateReady ? vi.updateAvailable : '';
-  button.hidden = !status.updateReady;
-  ready.textContent = status.ready ? vi.offlineReady : '';
-  root.toggleAttribute('data-update', status.updateReady);
-  root.toggleAttribute('data-ready', status.ready);
+  if (ready) ready.textContent = status.ready ? vi.offlineReady : '';
+  const available = root.querySelector<HTMLElement>('#update-available');
+  if (available) available.textContent = status.updateReady ? vi.updateAvailable : '';
+  const button = root.querySelector<HTMLButtonElement>('#update-now');
+  if (button) button.hidden = !status.updateReady;
 }

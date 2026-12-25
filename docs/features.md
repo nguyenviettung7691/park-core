@@ -74,9 +74,10 @@ either end stops the drive.
 
 ![One-way street from the driver's seat: shop signs, parked cars and two lanes](images/maps/roadside-driver.png)
 
-The menu remembers the chosen map, conditions and world switches.
+Free drive has its own panel at the bottom of the menu, below the car and the controls. A large
+picture shows the chosen map. The menu remembers the map, conditions and world switches.
 
-![Free-drive choices: car, map, time of day, weather, and switches for pedestrians, moving cars and obstacles](images/app/free-drive-setup.png)
+![The menu's car and controls panel with a turning car, and the free-drive panel with map pictures, time of day, weather and world switches](images/app/free-drive-setup.png)
 
 **Time and weather.** *Thời điểm* offers daybreak, morning, noon, afternoon, sunset and
 night. *Thời tiết* offers clear, cloudy, fog, light rain, heavy rain and storm. Rain makes the
@@ -115,9 +116,9 @@ meet on the east side, cars about to join also give way to the learner.
 ## Controls
 
 The first visit opens a three-step introduction to the goal, the controls and the pace. It
-can be skipped, and replayed from Help. The main menu and Help also open the user guide, a PDF
-in [Vietnamese](guide/park-core-huong-dan-su-dung.pdf) or
-[English](guide/park-core-user-guide-en.pdf). Small buttons at the bottom of the main menu open the
+can be skipped, and replayed from Help. The main menu and Help also open the
+[user guide](guide/park-core-huong-dan-su-dung.pdf), a PDF in Vietnamese. The
+[English one](guide/park-core-user-guide-en.pdf) is linked only from here and the README. Small buttons at the bottom of the main menu open the
 licence, disclaimer, security, privacy and app information, beside a link to the source code.
 
 ![First introduction step: a car in its bay and the three conditions for finishing](images/app/onboarding.png)
@@ -232,7 +233,7 @@ paused drive.
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download, user guide included, is about 14 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download, user guide included, is about 12 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
 
 When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
 ngay*. It never interrupts a drive, and saved progress is kept.

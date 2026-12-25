@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from '@playwright/test';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, chosen, enterLessonMenu, freeDriveStart, startFreeDrive } from '../ui-journey';
 import { vi } from '../../src/messages';
 
 async function checkFreshViewport(browser: Browser, url: string, width: number, height: number) {
@@ -8,7 +8,7 @@ async function checkFreshViewport(browser: Browser, url: string, width: number, 
     const page = await context.newPage();
     await page.goto(url);
     await enterLessonMenu(page);
-    await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+    await startFreeDrive(page);
     const canvas = page.locator('#simulation');
     await expect(canvas).toHaveAttribute('data-engine', /three\.js/i);
     await expect.poll(() => canvas.evaluate((element) => {
@@ -32,12 +32,11 @@ test('menu, real rendering, resize, keyboard focus and repeated preview lifecycl
   await page.goto('/');
   await enterLessonMenu(page);
   await expect(page.getByRole('heading', { name: 'Park-Core', exact: true })).toBeVisible();
-  await expect(page.locator('canvas')).toHaveCount(0);
-  const select = page.getByLabel('Chọn xe');
-  await select.selectOption('cuv');
-  await page.getByText(vi.fullControls, { exact: true }).focus();
+  await expect(page.locator('#simulation')).toHaveCount(0);
+  await choose(page, 'vehicle', 'cuv');
+  await page.locator('#world-obstacles').focus();
   await page.keyboard.press('Tab');
-  const open = page.getByRole('button', { name: 'Lái tự do', exact: true });
+  const open = freeDriveStart(page);
   await expect(open).toBeFocused();
   expect(await open.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none');
   await page.keyboard.press('Enter');
@@ -84,7 +83,7 @@ test('menu, real rendering, resize, keyboard focus and repeated preview lifecycl
     await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
     await expect(canvas).toHaveCount(0);
-    await expect(select).toHaveValue('cuv');
+    await expect(chosen(page, 'vehicle')).toHaveValue('cuv');
     await open.click();
     await expect(canvas).toHaveCount(1);
     await expect(page.locator('#telemetry')).toBeVisible();
@@ -109,7 +108,7 @@ test('missing WebGL2 shows honest feedback with no retry or training controls', 
   });
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.getByRole('alert')).toContainText('không hỗ trợ WebGL2');
   await expect(page.locator('#screen-layer button:not(.popup-close)')).toHaveText(['Quay lại menu']);
   await expect(page.getByRole('button', { name: 'Thử lại' })).toHaveCount(0);
@@ -122,7 +121,7 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await enterLessonMenu(page);
-  const open = page.getByRole('button', { name: 'Lái tự do', exact: true });
+  const open = freeDriveStart(page);
   await open.click();
   await expect(page.locator('#telemetry')).toBeVisible();
   // Driving holds pointer lock, so the HUD carries no buttons; Escape opens the pause panel.
@@ -146,7 +145,8 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   await expect(page.getByRole('button', { name: 'Tải lại trang', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   await open.click();
-  await expect(page.locator('#simulation')).toBeVisible();
+  // The canvas shows before the drive runs, and only a running drive hears Escape.
+  await expect(page.locator('#telemetry')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
