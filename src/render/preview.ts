@@ -61,7 +61,7 @@ import { prewarmLightVariants } from './light-variants';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { createWeatherScene, rainCountFor } from './weather-scene';
 import { gripMultiplier, type Conditions } from '../world/weather/conditions';
-import { isCovered } from '../world/weather/covered';
+import { isCovered, nearOutside } from '../world/weather/covered';
 import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
 import { createRainScene } from './rain-scene';
@@ -340,8 +340,8 @@ export function createPreview(
     sceneContent.scene.add(actorsScene.group);
     cleanups.push(() => actorsScene.dispose());
     const propsScene = createPropsScene(mode.kind === 'lesson'
-      ? lessonProps(mapLayouts[prototype.environmentId]?.props ?? [])
-      : filterProps(mapLayouts[prototype.environmentId]?.props ?? [], prototype.worldElements),
+      ? lessonProps(mapLayouts[prototype.environmentId].props)
+      : filterProps(mapLayouts[prototype.environmentId].props, prototype.worldElements),
       prototype.sceneAssets.environment, prototype.sceneAssets.vehicle);
     sceneContent.scene.add(propsScene.group);
     cleanups.push(() => propsScene.dispose());
@@ -539,10 +539,15 @@ export function createPreview(
     const drivingEvents: DrivingEvent[] = [];
     const drivingFrame: {
       snapshot: PhysicsSnapshot; events: readonly DrivingEvent[]; actors: readonly ActorPose[];
-      ambience: { environmentId: EnvironmentId; conditions: Conditions; covered: boolean };
+      ambience: {
+        environmentId: EnvironmentId; conditions: Conditions; covered: boolean; nearOutside: number;
+      };
     } = {
       snapshot: current, events: drivingEvents, actors: currentPoses,
-      ambience: { environmentId: prototype.environmentId, conditions: prototype.conditions, covered: false },
+      ambience: {
+        environmentId: prototype.environmentId, conditions: prototype.conditions, covered: false,
+        nearOutside: 0,
+      },
     };
     /** Hands the latest stepped state and queued one-shots to the soundscape and rumble once. */
     function flushDrivingFeedback() {
@@ -550,9 +555,11 @@ export function createPreview(
       drivingFrame.actors = currentPoses;
       drivingFrame.ambience.environmentId = prototype.environmentId;
       drivingFrame.ambience.conditions = prototype.conditions;
-      drivingFrame.ambience.covered = isCovered(
-        prototype.environmentId, current.telemetry.pose.positionM,
-      );
+      const [x, y, z] = current.telemetry.pose.positionM;
+      drivingFrame.ambience.covered = isCovered(prototype.environmentId, [x, y, z]);
+      // From the ground under the car: the pose is its centre of mass.
+      drivingFrame.ambience.nearOutside = nearOutside(
+        prototype.environmentId, [x, y - profile.centerOfMassHeightM, z]);
       audio?.drive(drivingFrame);
       rumble.drive(drivingFrame);
       drivingEvents.length = 0;

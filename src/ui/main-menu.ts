@@ -5,7 +5,7 @@ import { ENVIRONMENT_IDS, isEnvironmentId } from '../world/environments';
 import {
   isTimeOfDay, isWeather, TIMES_OF_DAY, WEATHERS,
 } from '../world/weather/conditions';
-import { hasObstacles, type WorldElements } from '../world/world-elements';
+import type { WorldElements } from '../world/world-elements';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
 import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { renderControlsFor } from './controls-guide';
@@ -269,11 +269,6 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
     input.addEventListener('change', () => {
       onAction({ type: 'select-world-elements', elements: { ...elements, [key]: input.checked } });
     }, { signal });
-    if (key === 'obstacles' && !hasObstacles(context.selectedFreeDriveMap)) {
-      input.disabled = true;
-      el('p', 'helper-note', worldSet, vi.noObstaclesNote).id = 'world-obstacles-note';
-      input.setAttribute('aria-describedby', 'world-obstacles-note');
-    }
   }
   deps.inputControls(setup);
   const details = el('details', 'full-controls', setup);

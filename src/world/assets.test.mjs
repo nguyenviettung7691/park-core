@@ -2,11 +2,12 @@ import { Box3, BufferGeometry, Mesh, Quaternion, Raycaster, Vector3 } from 'thre
 import { profiles } from '../vehicle/profiles.ts';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract.ts';
 import { deriveGeometry } from '../vehicle/geometry.ts';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import { AssetLoadError, loadSceneAssets } from './assets.ts';
 import { collidersForEnvironment, prototypeYard } from './colliders.ts';
 import { alleyLayout } from './maps/alley.ts';
+import { basementLayout } from './maps/basement.ts';
 import { oneWayLayout } from './maps/oneWay.ts';
 import { twoWayLayout } from './maps/twoWay.ts';
 import { parkLayout } from './maps/park.ts';
@@ -73,24 +74,24 @@ function disposalEvents(assets) {
   return { disposed, expected: seen.size };
 }
 
-// Layout maps arrive in Tasks 3-5; tests install a stand-in layout here to exercise prop templates.
+// Tests may put a stand-in layout here to exercise prop templates.
 const testLayouts = vi.hoisted(() => ({}));
 vi.mock('./maps/index.ts', () => ({ mapLayouts: testLayouts }));
+const mapLayouts = { garage: basementLayout, roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout,
+  park: parkLayout, carpark: carparkLayout };
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  for (const id of Object.keys(testLayouts)) delete testLayouts[id];
-});
+beforeEach(() => { Object.assign(testLayouts, mapLayouts); });
 
-/** Garage bytes with a `PropTemplates` group under `WallsAndCurbs` holding the named templates. */
+afterEach(() => { vi.unstubAllGlobals(); });
+
+/** Garage bytes whose `PropTemplates` group holds the named templates instead of its own. */
 function garageWithTemplates(names, { mesh = true } = {}) {
   return rewriteJson(assetBytes['/assets/environments/garage.glb'], (json) => {
-    const walls = json.nodes.find((node) => node.name === 'WallsAndCurbs');
     const groundMesh = json.nodes.find((node) => node.name === 'Ground').mesh;
-    const group = json.nodes.push({ name: 'PropTemplates', children: [] }) - 1;
-    (walls.children ??= []).push(group);
+    const group = json.nodes.find((node) => node.name === 'PropTemplates');
+    for (const index of group.children) json.nodes[index].name = 'Unused';
     for (const name of names) {
-      json.nodes[group].children.push(json.nodes.push(mesh ? { name, mesh: groundMesh } : { name }) - 1);
+      group.children.push(json.nodes.push(mesh ? { name, mesh: groundMesh } : { name }) - 1);
     }
   });
 }
@@ -404,9 +405,8 @@ describe('phase 5 scene asset loading', () => {
     const assets = await loadSceneAssets(id, 'sedan', new AbortController().signal);
     try {
       if (id === 'garage') {
-        expect(assets.environment.getObjectByName('GarageWallDetails')).toBeTruthy();
-        const fixtures = assets.environment.getObjectByName('CeilingFixtures');
-        expect(fixtures).toBeTruthy();
+        expect(assets.environment.getObjectByName('StructureSolids')).toBeTruthy();
+        expect(assets.environment.getObjectByName('CeilingSolids')).toBeTruthy();
         assets.environment.getObjectByName('Ceiling').traverse((node) => {
           expect(node.layers.isEnabled(2)).toBe(true);
           expect(node.layers.isEnabled(0)).toBe(false);
@@ -569,7 +569,8 @@ describe('phase 5 scene asset loading', () => {
     candidate.dispose();
   });
 
-  it('hides an optional PropTemplates group and its templates', async () => {
+  it('hides a PropTemplates group and its templates', async () => {
+    testLayouts.garage = { ...basementLayout, props: [] };
     mockedFetch({ ...assetBytes, '/assets/environments/garage.glb': garageWithTemplates(['RockTemplate']) });
     const garage = await loadSceneAssets('garage', 'sedan', new AbortController().signal);
     expect(garage.environment.getObjectByName('PropTemplates').visible).toBe(false);
@@ -581,7 +582,7 @@ describe('phase 5 scene asset loading', () => {
     testLayouts.garage = { id: 'garage', solids: [], spawn: { x: 0, z: 4, yawRad: 0 }, route: [], parkingSpots: [],
       props: [{ id: 'garage-prop-m1', kind: 'motorbike', x: 0, z: 0, yawRad: 0 },
         { id: 'garage-prop-c1', kind: 'parked-car', x: 5, z: 0, yawRad: 0 }] };
-    mockedFetch();
+    mockedFetch({ ...assetBytes, '/assets/environments/garage.glb': garageWithTemplates([]) });
     await expect(loadSceneAssets('garage', 'sedan', new AbortController().signal))
       .rejects.toMatchObject({ resource: 'environment', reason: 'invalid-contract' });
     mockedFetch({ ...assetBytes,
@@ -595,15 +596,11 @@ describe('phase 5 scene asset loading', () => {
     garage.dispose();
   });
 
-  const candidateLayouts = { roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
-    carpark: carparkLayout };
-
-  it.each(Object.keys(candidateLayouts))('loads the candidate %s with its prop templates hidden', async (id) => {
-    testLayouts[id] = candidateLayouts[id];
+  it.each(Object.keys(mapLayouts))('loads the candidate %s with its prop templates hidden', async (id) => {
     mockedFetch({ ...assetBytes, [`/assets/environments/${id}.glb`]: buildGlb(id) });
     const scene = await loadSceneAssets(id, 'sedan', new AbortController().signal);
     expect(scene.environment.getObjectByName('PropTemplates').visible).toBe(false);
-    const templates = templatesFor(candidateLayouts[id].props);
+    const templates = templatesFor(mapLayouts[id].props);
     expect(templates.length).toBeGreaterThan(0);
     for (const name of templates) {
       expect(scene.environment.getObjectByName(name), name).toBeInstanceOf(Mesh);
@@ -613,9 +610,8 @@ describe('phase 5 scene asset loading', () => {
     scene.dispose();
   });
 
-  it.each(Object.keys(candidateLayouts).flatMap((id) => templatesFor(candidateLayouts[id].props)
+  it.each(Object.keys(mapLayouts).flatMap((id) => templatesFor(mapLayouts[id].props)
     .map((name) => [id, name])))('rejects a %s GLB lacking its %s', async (id, name) => {
-    testLayouts[id] = candidateLayouts[id];
     const bytes = rewriteJson(buildGlb(id), (json) => {
       json.nodes.find((node) => node.name === name).name = 'Unused';
     });
@@ -805,11 +801,10 @@ describe('phase 5 scene asset loading', () => {
   });
 
   it('keeps physics colliders explicit and environment-specific', () => {
-    testLayouts.roadside = oneWayLayout;
     const garage = collidersForEnvironment('garage');
     const roadside = collidersForEnvironment('roadside');
     expect(garage.find((box) => box.id === 'garage-ground')).toMatchObject({
-      kind: 'ground', centerM: [0, -0.125, 0], halfExtentsM: [15, 0.125, 15],
+      kind: 'ground', centerM: [0, -0.12, 0], halfExtentsM: [26, 0.12, 42],
     });
     expect(garage.some((box) => box.id.startsWith('garage-pillar'))).toBe(true);
     expect(roadside.some((box) => box.kind === 'curb')).toBe(true);

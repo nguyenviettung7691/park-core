@@ -129,7 +129,7 @@ afterEach(() => {
 });
 
 describe('benchmark workload compatibility', () => {
-  it('keeps anti-aliasing off for the existing version-one workload', () => {
+  it('keeps anti-aliasing off for the workload', () => {
     expect(workloadSettings('driver')).toMatchObject({
       resolutionScale: 1,
       frameRateCap: 'display',
@@ -202,7 +202,7 @@ describe('four-case suite', () => {
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 1, workloadVersion: 1, buildRevision: 'abc123',
+      schemaVersion: 1, workloadVersion: 2, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
       suite: { status: 'complete', completeCases: 4, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
@@ -210,6 +210,7 @@ describe('four-case suite', () => {
       renderer: { available: true, vendor: 'Vendor', renderer: 'Renderer' },
       display: { devicePixelRatio: 1, viewport: { width: 2560, height: 1440 } },
     });
+    expect(report.workload.note).toContain('Basement rebuilt in version 2; not comparable with version 1.');
     expect(report.cases.map((c: any) => [c.vehicleId, c.cameraMode])).toEqual(CASES.map((c) => [...c]));
     const first = report.cases[0];
     expect(first).toMatchObject({

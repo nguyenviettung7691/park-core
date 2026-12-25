@@ -426,7 +426,7 @@ describe('ignition sounds', () => {
   describe('actors', () => {
     const nearCar = (x: number, z: number) => ({
       id: 'a', kind: 'car' as const, visible: true, positionM: [x, 0, z] as [number, number, number],
-      yawRad: 0, braking: false, strideM: 0, steerRad: 0, indicator: 'off' as const,
+      yawRad: 0, pitchRad: 0, braking: false, strideM: 0, steerRad: 0, indicator: 'off' as const,
     });
     const gainActivity = (context: RecordingContext) =>
       context.gains.filter((g) => context.panners.some((p) => g.connect.mock.calls.some((c) => c[0] === p)))

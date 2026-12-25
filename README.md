@@ -16,7 +16,7 @@ from Help.
 
 ![Park-Core lesson hub: a spotlighted lesson with its manoeuvre diagram, the nine-lesson roadmap and progress](docs/images/ui-batch-02/menu.png)
 
-![Ivory CUV with original garage artwork in the actual chase view](docs/images/phase-8/app-driving.png)
+![Ivory CUV at the start of lesson 1 in the basement, chase view with the overhead inset on](docs/images/phase-8/app-driving.png)
 
 [Original asset pictures, measurements and licensing](docs/phase-8-asset-catalog.md).
 
@@ -31,8 +31,12 @@ from Help.
 - **Tutorial-first interface:** Illustrated lesson goals, a stable driving
   coach, paused settings, and constructive recaps with expandable metrics.
 - **Vehicles and scenery:** Distinct original Sedan/CUV artwork, cockpits,
-  six original environments (garage, *Đường 1 chiều*, narrow alley, two-way street, park
+  six original environments (*Hầm gửi xe B1*, *Đường 1 chiều*, narrow alley, two-way street, park
   country road and a multi-storey car park with 1:8 ramps), and visible parked lesson vehicles.
+  *Hầm gửi xe B1* is a Vietnamese basement car park of about 42 x 53 m, driven one way
+  (clockwise). A 1:8 ramp climbs 3 m to street level and another comes back down, joined at the
+  top by a covered lane; driving out through a gateway ends the drive with *Hết khu vực lái*.
+  Fans, echoes and dripping water sound below, and the street grows louder up the ramps.
   *Đường 1 chiều* is a Vietnamese shopping street about 100 m long, with two lanes one way
   and a drivable one-way loop round a block.
   Free drive offers all six maps chosen from a picker on the main menu and remembered
@@ -57,8 +61,8 @@ from Help.
   drops on the windows and body of every car, cleared from the windscreen by its
   wipers. `L` (gamepad L3) toggles the headlights
   and `K` the wipers, also from the pause panel; the HUD shows both and hints when
-  they are needed. The garage and the car park's covered decks stay dry under steady
-  ceiling light.
+  they are needed. The basement and the car park's covered decks stay dry under steady
+  lamp light.
 
   ![Đường 1 chiều at clear noon, chase view between the open shop fronts](docs/images/weather/roadside-noon-clear.png)
 
@@ -76,27 +80,30 @@ from Help.
 
   ![Car park upper ramp from level 1 to the roof in heavy rain: open sky, rain falling on the ramp](docs/images/weather/carpark-ramp-heavy-rain.png)
 
-  ![Garage at night: indoor light, unchanged by the weather](docs/images/weather/garage-night.png)
+  ![Hầm gửi xe B1 at night from the starting bay: lamp light, unchanged by the weather, and the headlights on the pillar ahead](docs/images/weather/garage-night.png)
 - **World elements:** Free drive also has a *Thế giới* group of switches on the main
   menu, *Người đi bộ* (pedestrians), *Xe đang chạy* (moving cars) and *Vật cản*
-  (obstacles such as parked cars, bikes and rocks). They are remembered with your
-  progress and applied when the drive starts; lessons are unaffected and always keep
-  their authored actors and obstacles. The obstacle switch is disabled on the garage,
-  which has none.
+  (obstacles such as parked cars, bikes and rocks; fixed furniture stays). They are
+  remembered with your progress and applied when the drive starts; lessons are unaffected
+  and always keep their authored actors and obstacles.
 
   ![Free-drive menu with the Thế giới switches, cars switched off on the alley map](docs/images/test-drive-world/menu-world-elements.png)
 - **Other road users:** In free drive the moving cars and walkers behave like real ones.
   - NPC cars are a fixed sedan or CUV at true size; their wheels roll and steer.
   - Their brake and indicator lamps work, and their headlamps glow at night, at sunset,
-    at daybreak, in rain or fog, and on covered decks.
+    at daybreak, in rain or fog, and under cover (the basement and covered decks).
   - They slow for corners and for rain, fog and storms.
   - On the two-way street, one car gives way to the other at the narrow stretch beside
     the parked row.
-  - On the one-way street, cars wait behind a stopped learner. The first car overtakes, when
-    the other lane is clear, only a learner stopped on the middle of the main street (from just
-    behind the free-drive start to about 26 m ahead of it); elsewhere cars wait until the
-    learner moves. A car that has rejoined from the loop does not overtake.
-  - Walkers keep to the sidewalks, wall sides and footpaths of each map.
+  - On the one-way street, cars wait behind a stopped learner. The car at the front of the
+    queue overtakes, when the other lane is clear, only a learner stopped on the middle of
+    the main street (from just behind the free-drive start to about 26 m ahead of it);
+    elsewhere cars wait until the learner moves. A car that has rejoined from the loop does
+    not overtake.
+  - In the basement, cars come in from the street down one ramp and leave up the other. They
+    wait behind a stopped learner for as long as it takes. Where the cross aisle meets the east
+    aisle, and the east aisle the south aisle, cars about to join also give way to the learner.
+  - Walkers keep to the sidewalks, wall sides, footpaths and marked crossings of each map.
   - Walkers follow a yield-or-go rule. For a fast or close car they step aside to the
     wall or kerb, or wait at the edge of a crossing. Past a slow or distant car they
     walk on, and they walk round a car stopped in their way, or turn back if there is
@@ -122,7 +129,7 @@ from Help.
   persist in the browser.
 - **Offline use:** After one complete online visit, the whole app works without
   internet: every lesson, map and vehicle, Settings, Help, History, calibration and
-  the benchmark. The download (about 12.8 MB) runs in the background after the app has
+  the benchmark. The download (about 13.6 MB) runs in the background after the app has
   loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
   new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.
@@ -152,7 +159,7 @@ from Help.
 
 *A skippable, replayable three-step popup teaches the goal, the real controls
 for keyboard or wheel/gamepad, and how pacing works before the first drive.
-The driving capture above shows the original CUV and garage artwork with
+The driving capture above shows the original CUV and basement artwork with
 chase and overhead views enabled. Quick settings (view, 360° view, path guide
 and sound) change from the driving HUD with C/O/T/N; the full settings stay in
 the popup.*
@@ -170,9 +177,9 @@ view, audio and input tabs; the same view controls open over the paused drive.*
 
 *Lesson briefing, loading and error screens share the popup frame: a top-down diagram, the chosen vehicle, the lesson's time and weather, the first objective and one clear start action.*
 
-![Vietnamese lesson HUD: step card with the observation checklist top left, the front and rear sensor cards stacked above the speed and gear card with separate gas and brake bars, and the C/O/T/N quick-settings strip top right](docs/images/ui-batch-06/hud.png)
+![Vietnamese lesson HUD: step card with the observation checklist top left, the sensor card above the speed and gear card with separate gas and brake bars, and the quick-settings strip top right, in the basement](docs/images/ui-batch-06/hud.png)
 
-*The driving HUD keeps the lesson step and observation checklist top left, sensors and the speed/gear card at the bottom, and a C/O/T/N quick-settings strip under the session buttons.*
+*The driving HUD keeps the lesson step and observation checklist top left, sensors and the speed/gear card at the bottom, and the quick-settings strip top right.*
 
 ![Completed Stage 1 recap with a clear next action and optional detailed metrics](docs/images/phase-7/lesson-recap.png)
 

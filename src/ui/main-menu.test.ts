@@ -248,20 +248,19 @@ it('unchecking a world switch emits the new elements', () => {
   });
 });
 
-it('obstacle switch is disabled with a note on maps without props, and keeps its saved value', () => {
-  const off = { pedestrians: true, cars: true, obstacles: false };
-  const garage = mount({ selectedFreeDriveMap: 'garage', selectedWorldElements: off }).element;
-  const box = garage.querySelector<HTMLInputElement>('#world-obstacles')!;
-  expect(box.disabled).toBe(true);
+it('the obstacle switch works on the garage and keeps its saved value', () => {
+  const { element, action } = mount({
+    selectedFreeDriveMap: 'garage',
+    selectedWorldElements: { pedestrians: true, cars: true, obstacles: false },
+  });
+  const box = element.querySelector<HTMLInputElement>('#world-obstacles')!;
+  expect(box.disabled).toBe(false);
   expect(box.checked).toBe(false);
-  const note = garage.querySelector<HTMLElement>(`#${box.getAttribute('aria-describedby')}`)!;
-  expect(note.textContent).toBe('Bản đồ này không có vật cản');
-  document.body.replaceChildren();
-  const alley = mount({ selectedFreeDriveMap: 'alley', selectedWorldElements: off }).element;
-  const open = alley.querySelector<HTMLInputElement>('#world-obstacles')!;
-  expect(open.disabled).toBe(false);
-  expect(open.hasAttribute('aria-describedby')).toBe(false);
-  expect(alley.textContent).not.toContain('Bản đồ này không có vật cản');
+  box.checked = true;
+  box.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenCalledWith({
+    type: 'select-world-elements', elements: { pedestrians: true, cars: true, obstacles: true },
+  });
 });
 
 it.each([[5, 5], [6, 3], [7, 4], [8, 4], [9, 5], [10, 5]])('lays %i roadmap cards out in balanced rows of %i', (count, columns) => {
