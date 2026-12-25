@@ -54,8 +54,6 @@
   "ui:guideVi": { "vi": "Hướng dẫn sử dụng (PDF)", "en": "User guide, PDF" },
   "ui:startFreeDrive": { "vi": "Bắt đầu", "en": "Start" },
   "ui:cuv": { "vi": "CUV (xe gầm cao)", "en": "CUV, high off the ground" },
-  "ui:vehicleLabel": { "vi": "Chọn xe", "en": "Choose a car" },
-  "ui:freeDriveMapLabel": { "vi": "Bản đồ lái tự do", "en": "Free drive map" },
   "ui:timeOfDayLabel": { "vi": "Thời điểm", "en": "Time of day" },
   "ui:weatherLabel": { "vi": "Thời tiết", "en": "Weather" },
   "map:garage": { "vi": "Hầm gửi xe B1", "en": "Basement garage B1" },
