@@ -18,18 +18,20 @@ function runProblem(name, runs, advice) {
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   if (!newest) return `${name} has not run on main for this commit. ${advice}`;
   if (newest.status !== 'completed') return `${name} is still running for this commit. Wait for it, then try again.`;
-  if (newest.conclusion !== 'success') return `${name} did not pass for this commit (${newest.conclusion}).`;
+  if (newest.conclusion !== 'success') {
+    return `${name} did not pass for this commit (${newest.conclusion}). Fix it or run it again, then try again.`;
+  }
   return undefined;
 }
 
 /**
  * @param {{ ref: string, sha: string, mainTip: string, version: string, lockVersions: string[],
- *   tags: string[], hasNotes: boolean, pagesRuns: Run[], fullTestsRuns: Run[] }} facts
+ *   tags: string[], notes: string | undefined, pagesRuns: Run[], fullTestsRuns: Run[] }} facts
  *   The runs are those of the commit `sha`.
  * @returns {string[]} The reasons to refuse. None: the release may go ahead.
  */
 export function releaseProblems(facts) {
-  const { ref, sha, mainTip, version, lockVersions, tags, hasNotes, pagesRuns, fullTestsRuns } = facts;
+  const { ref, sha, mainTip, version, lockVersions, tags, notes, pagesRuns, fullTestsRuns } = facts;
   return [
     ref !== 'refs/heads/main' && `Start the release on main, not on ${ref}.`,
     sha !== mainTip && `${sha.slice(0, 7)} is no longer the newest commit on main. Start a new release run.`,
@@ -37,7 +39,8 @@ export function releaseProblems(facts) {
     lockVersions.some((locked) => locked !== version)
       && `package-lock.json does not say ${version}. Set the version with npm version.`,
     tags.includes(`v${version}`) && `v${version} already exists. Change the version in package.json first.`,
-    !hasNotes && `There are no release notes. Write ${notesPath(version)}.`,
+    notes === undefined && `There are no release notes. Write ${notesPath(version)}.`,
+    notes?.includes('<!--') && `The release notes are not finished: ${notesPath(version)} still has a <!-- reminder -->.`,
     runProblem('Pages', pagesRuns, 'The site must be live first: start it on main.'),
     runProblem('Full tests', fullTestsRuns, 'Start it on main, wait for it to pass, then try again.'),
   ].filter(Boolean);
@@ -46,17 +49,20 @@ export function releaseProblems(facts) {
 /** Reads the facts from the working copy and from GitHub. */
 function gatherFacts(root, { ref, sha, repo }) {
   const json = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
-  const api = (path) => JSON.parse(execFileSync('gh', ['api', `repos/${repo}/${path}`], { encoding: 'utf8' }));
-  const runs = (workflow) =>
-    api(`actions/workflows/${workflow}/runs?branch=main&head_sha=${sha}&per_page=100`).workflow_runs;
+  // Only the needed fields: a whole answer, such as a large merge commit, can be too big for execFileSync.
+  const api = (path, fields) =>
+    JSON.parse(execFileSync('gh', ['api', `repos/${repo}/${path}`, '--jq', fields], { encoding: 'utf8' }));
+  const runs = (workflow) => api(`actions/workflows/${workflow}/runs?branch=main&head_sha=${sha}&per_page=100`,
+    '[.workflow_runs[] | {event, status, conclusion, created_at}]');
   const { version } = json('package.json');
   const lock = json('package-lock.json');
+  const notes = join(root, notesPath(version));
   return {
     ref, sha, version,
-    mainTip: api('commits/main').sha,
+    mainTip: api('git/ref/heads/main', '.object.sha | tojson'),
     lockVersions: [lock.version, lock.packages[''].version],
-    tags: api('git/matching-refs/tags/v').map((tag) => tag.ref.replace('refs/tags/', '')),
-    hasNotes: existsSync(join(root, notesPath(version))),
+    tags: api('git/matching-refs/tags/v', '[.[].ref]').map((tag) => tag.replace('refs/tags/', '')),
+    notes: existsSync(notes) ? readFileSync(notes, 'utf8') : undefined,
     pagesRuns: runs('pages.yml'),
     fullTestsRuns: runs('full-tests.yml'),
   };

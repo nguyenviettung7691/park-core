@@ -109,8 +109,9 @@ badge also show.
    npm version 0.3.0 --no-git-tag-version
    ```
 
-2. Write the notes in `docs/releases/v0.3.0.md`. Use full addresses for links: relative ones do not
-   work on a release page.
+2. Write the notes in `docs/releases/v0.3.0.md`. Use full addresses for links, and keep each
+   paragraph and bullet on one line: a release page breaks relative links and shows every line break.
+   A reminder left in a `<!-- comment -->` stops the release.
 3. Merge both to `main` in one pull request, and wait for the Pages run to pass.
 4. Start [Full tests](https://github.com/nguyenviettung7691/park-core/actions/workflows/full-tests.yml)
    on `main` by hand, and wait for it to pass.
