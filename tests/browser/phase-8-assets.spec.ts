@@ -156,18 +156,23 @@ for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '
   });
 }
 
-// The most main-pass calls found in free drive on the two busiest maps, with the chase camera.
+// The most main-pass calls found in free drive on the maps with traffic, with the chase camera.
 // The street: the learner stopped across both lanes at its north end, night storm, traffic queued
 // behind (five actors from 86 to 94 s) and the camera turned back at it. The lit learner lamps make it
 // 95 calls and a picked mirror 96. The basement by day, as rain never falls there: 78 calls at the
 // start, 92 in the south aisle and 87 on the top lane with the cars held up, and 91 when the learner
-// drives up across the south aisle as they come through.
+// drives up across the south aisle as they come through. The alley in a night storm: 72 calls in the
+// cross lane as the car and two walkers come up behind. The two-way street and the park: 83 calls each,
+// from the west end down the whole road with five actors out.
 const busiestPlaces = [
   { environment: 'roadside', pose: 'north-end', conditions: '&time=night&rain=storm', atS: 88, yawRad: -2.8, actors: 5 },
   { environment: 'garage', pose: 'spawn', conditions: '&time=daytime', atS: 160, yawRad: 0, actors: 4 },
   { environment: 'garage', pose: 'south-aisle', conditions: '&time=daytime', atS: 161, yawRad: -1.92, actors: 5 },
   { environment: 'garage', pose: 'top-lane', conditions: '&time=daytime', atS: 161, yawRad: -1.92, actors: 4 },
   { environment: 'garage', pose: 'aisle-queue', conditions: '&time=daytime', atS: 281, yawRad: 0, actors: 5 },
+  { environment: 'alley', pose: 'cross-lane-peak', conditions: '&time=night&rain=storm', atS: 74, yawRad: 0, actors: 3 },
+  { environment: 'two-way', pose: 'west-peak', conditions: '&time=night&rain=storm', atS: 52, yawRad: 0, actors: 5 },
+  { environment: 'park', pose: 'west-peak', conditions: '&time=night&rain=storm', atS: 60, yawRad: 0, actors: 5 },
 ] as const;
 for (const { environment, pose, conditions, atS, yawRad, actors } of busiestPlaces) for (const vehicle of ['sedan', 'cuv']) {
   test(`${vehicle} with every lamp lit before the traffic at the ${environment} ${pose} stays within the sandbox budget`, async ({ page }, info) => {

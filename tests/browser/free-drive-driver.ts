@@ -1,20 +1,22 @@
 import type { Page } from '@playwright/test';
-import { profiles } from '../../src/vehicle/profiles';
 import {
-  calibrateThroughUi, ensureGamepadReady, installObservationAndPad, releasePad, steerAlong, useLightGraphics,
-  type ObservationSnapshot, type PollInput,
+  calibrateThroughUi, ensureGamepadReady, installObservationAndPad, useLightGraphics, type ObservationSnapshot,
 } from './lesson-driver';
+import type { FreeDriveEnd, FreeDrivePlan } from './fixtures/free-drive-loop';
 import { enterLessonMenu } from '../ui-journey';
 import { WALL_MS_PER_SIMULATED_S } from './frames';
 
 type GroundPoint = readonly [x: number, z: number];
 
-const SPEED_MPS = 3;
-const LOOKAHEAD_M = 3;
+const BACKING_MPS = 1.5;
 const SPACING_M = 0.1;
-/** Both cars can turn in about 4.1 m. */
-const CORNER_RADIUS_M = 4.8;
+/** How a drive takes its line. Both cars can turn in about 4.1 m. */
+export interface DrivePace { readonly speedMps: number; readonly lookaheadM: number; readonly cornerRadiusM: number }
+const OPEN_ROAD: DrivePace = { speedMps: 3, lookaheadM: 3, cornerRadiusM: 4.8 };
+/** For lanes and gateways with a hand's breadth to spare: slower, closer to the line and nearly at full lock. */
+export const TIGHT_LANES: DrivePace = { speedMps: 2, lookaheadM: 1.5, cornerRadiusM: 4.3 };
 const SHIFT_TO_DRIVE = ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft'];
+const SHIFT_TO_REVERSE = ['ArrowRight', 'ArrowDown', 'ArrowLeft'];
 
 /** Opens the menu with a calibrated pad and light graphics: drives here test driving, not rendering. */
 export async function openMenuWithPad(page: Page): Promise<void> {
@@ -28,7 +30,7 @@ export async function openMenuWithPad(page: Page): Promise<void> {
 }
 
 /** The line through `corners` with its corners rounded, as points `SPACING_M` apart. */
-function driveLine(corners: readonly GroundPoint[]): GroundPoint[] {
+function driveLine(corners: readonly GroundPoint[], cornerRadiusM: number): GroundPoint[] {
   const line: GroundPoint[] = [];
   const straightTo = (to: GroundPoint) => {
     const from = line.at(-1);
@@ -48,14 +50,14 @@ function driveLine(corners: readonly GroundPoint[]): GroundPoint[] {
     };
     const back = toward(before), on = toward(after);
     const turnRad = Math.PI - Math.acos(back[0] * on[0] + back[1] * on[1]);
-    const cutM = CORNER_RADIUS_M * Math.tan(turnRad / 2);
+    const cutM = cornerRadiusM * Math.tan(turnRad / 2);
     // The arc's centre lies on the corner's bisector.
     const alongM = cutM / (1 + back[0] * on[0] + back[1] * on[1]);
     const centre: GroundPoint = [corner[0] + (back[0] + on[0]) * alongM, corner[1] + (back[1] + on[1]) * alongM];
     const start: GroundPoint = [corner[0] + back[0] * cutM, corner[1] + back[1] * cutM];
     straightTo(start);
     const side = Math.sign(-back[0] * on[1] + back[1] * on[0]);
-    const steps = Math.ceil(turnRad * CORNER_RADIUS_M / SPACING_M);
+    const steps = Math.ceil(turnRad * cornerRadiusM / SPACING_M);
     for (let step = 1; step <= steps; step++) {
       const angle = side * turnRad * step / steps;
       const [dx, dz] = [start[0] - centre[0], start[1] - centre[1]];
@@ -66,68 +68,55 @@ function driveLine(corners: readonly GroundPoint[]): GroundPoint[] {
   return line;
 }
 
-export interface FreeDriveEnd {
-  /** What the app paused for, or null when the drive ended at the line's end or at `until`. */
-  readonly paused: string | null;
-  readonly positionM: readonly number[];
-}
-
 /**
- * Drives the sedan forward from its free-drive start along `corners`, in the app, with the pad and the
- * arrow keys. Ends when the app pauses (any contact does), `until` holds or the line runs out; fails
- * after `seconds` of simulated drive time.
+ * Holds the brake, shifts with the arrow keys and lets the parking brake go, then hands the pad to
+ * `runFreeDrive` in the page until the drive ends. Fails after `seconds` of simulated drive time.
  */
-export async function driveFreely(
-  page: Page, corners: readonly GroundPoint[], seconds: number,
-  until: (snapshot: ObservationSnapshot) => boolean = () => false,
+async function drive(
+  page: Page, shifts: readonly string[], plan: Pick<FreeDrivePlan, 'route' | 'speedMps' | 'lookaheadSamples'>, seconds: number,
 ): Promise<FreeDriveEnd> {
-  const profile = profiles.sedan;
-  const route = driveLine(corners).map(([x, z]) => [x, 0, z] as const);
-  const deadline = Date.now() + seconds * WALL_MS_PER_SIMULATED_S;
-  const poll = async (input: PollInput) => {
-    if (Date.now() > deadline) throw new Error('the free drive stalled');
-    return page.evaluate((value) => window.parkObs.poll(value), input);
-  };
-  const held = { steering: 0, throttle: 0, brake: 1 };
+  const hangMs = seconds * WALL_MS_PER_SIMULATED_S;
+  const deadline = Date.now() + hangMs;
   const untilHeld = async (what: string, met: (snapshot: ObservationSnapshot) => boolean) => {
     for (;;) {
-      const snapshot = await poll(held);
+      if (Date.now() > deadline) throw new Error(`the free drive stalled before ${what}`);
+      const snapshot = await page.evaluate(() => window.parkObs.poll({ steering: 0, throttle: 0, brake: 1 }));
       if (snapshot.paused) throw new Error(`paused (${snapshot.paused}) before ${what}`);
       if (met(snapshot)) return snapshot;
     }
   };
-  await untilHeld('the brake', ({ telemetry }) => (telemetry?.brake ?? 0) > 0.9);
-  for (const key of SHIFT_TO_DRIVE) {
-    const before = JSON.stringify((await poll(held)).telemetry?.shifter);
+  let shifter = JSON.stringify((await untilHeld('the brake',
+    ({ telemetry }) => (telemetry?.brake ?? 0) > 0.9)).telemetry!.shifter);
+  for (const key of shifts) {
     await page.keyboard.press(key);
-    await untilHeld(`gear move ${key}`, ({ telemetry }) => JSON.stringify(telemetry?.shifter) !== before);
+    shifter = JSON.stringify((await untilHeld(`gear move ${key}`,
+      ({ telemetry }) => !!telemetry && JSON.stringify(telemetry.shifter) !== shifter)).telemetry!.shifter);
   }
   await page.keyboard.press('Space');
-  const start = await untilHeld('the parking brake coming off', ({ telemetry }) => telemetry?.parkingBrake === false);
-  const startS = start.telemetry!.simulationTimeS;
+  await untilHeld('the parking brake coming off', ({ telemetry }) => telemetry?.parkingBrake === false);
+  return page.evaluate(async ([module, value]) => {
+    const loop = await import(/* @vite-ignore */ module) as typeof import('./fixtures/free-drive-loop');
+    return loop.runFreeDrive(value);
+  }, ['/tests/browser/fixtures/free-drive-loop.ts', {
+    ...plan, limitS: seconds, hangMs,
+  }] as const);
+}
 
-  let input: PollInput = held;
-  let near = 0;
-  for (;;) {
-    const snapshot = await poll(input);
-    const { telemetry, paused } = snapshot;
-    if (!telemetry) continue;
-    const { positionM } = telemetry.pose;
-    // Past the line's end it steers for the last point.
-    const steered = steerAlong(route, near, telemetry, profile, Math.round(LOOKAHEAD_M / SPACING_M));
-    near = steered.near;
-    if (paused || until(snapshot) || near === route.length - 1) {
-      await releasePad(page);
-      return { paused, positionM };
-    }
-    if (telemetry.simulationTimeS - startS > seconds) {
-      throw new Error(`still driving after ${seconds} simulated seconds, at ${positionM.join(', ')}`);
-    }
-    const speedMps = telemetry.signedSpeedMps;
-    input = {
-      steering: steered.axis,
-      // Half throttle does not climb a 1:8 ramp from a crawl.
-      throttle: Math.min(1, Math.max(0, 2 * (SPEED_MPS - speedMps))), brake: speedMps > SPEED_MPS + 0.5 ? 0.3 : 0,
-    };
-  }
+/**
+ * Drives the sedan forward from its free-drive start along `corners`, in the app, with the pad and the
+ * arrow keys. Ends when the app pauses (any contact does) or the line runs out; fails after `seconds` of
+ * simulated drive time.
+ */
+export function driveFreely(
+  page: Page, corners: readonly GroundPoint[], seconds: number, { speedMps, lookaheadM, cornerRadiusM } = OPEN_ROAD,
+): Promise<FreeDriveEnd> {
+  return drive(page, SHIFT_TO_DRIVE, {
+    route: driveLine(corners, cornerRadiusM).map(([x, z]) => [x, 0, z] as const),
+    speedMps, lookaheadSamples: Math.round(lookaheadM / SPACING_M),
+  }, seconds);
+}
+
+/** Backs the sedan straight up from its free-drive start until the app pauses, as `driveFreely` does. */
+export function backUpFreely(page: Page, seconds: number): Promise<FreeDriveEnd> {
+  return drive(page, SHIFT_TO_REVERSE, { route: null, speedMps: BACKING_MPS, lookaheadSamples: 0 }, seconds);
 }
