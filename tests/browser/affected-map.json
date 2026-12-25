@@ -50,6 +50,10 @@
       "specs": []
     },
     {
+      "paths": ["tools/menu-pictures.mjs", "src/test/menu-pictures.test.mjs", "tests/browser/fixtures/car-picture.*"],
+      "specs": []
+    },
+    {
       "paths": ["src/test/affected-tests.test.mjs", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
       "specs": []
     },

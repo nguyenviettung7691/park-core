@@ -1,0 +1,90 @@
+import {
+  AmbientLight, Box3, CircleGeometry, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial,
+  PerspectiveCamera, PlaneGeometry, RingGeometry, Scene, Vector3,
+  type BufferGeometry, type Group,
+} from 'three';
+import { MIRROR_EXCLUDED_LAYER } from '../runtime-types';
+import { makeLit } from './lit-materials';
+
+/* The main menu's car on a turntable with a painted parking bay (#133). */
+
+/** The still pictures are taken from here, so the turning car takes over without a jump. */
+export const START_ANGLE_RAD = 0.75;
+
+const CAMERA_DISTANCE_M = 8.8;
+const CAMERA_HEIGHT_M = 3.3;
+
+export interface CarStage {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  /** Puts a freshly loaded car in the bay in place of the last one, which stays the caller's to free. */
+  setCar(root: Group | null): void;
+  turn(angleRad: number): void;
+  resize(width: number, height: number): void;
+  dispose(): void;
+}
+
+export function createCarStage(): CarStage {
+  const scene = new Scene();
+  const key = new DirectionalLight('#ffffff', 2.4);
+  key.position.set(4, 7, 5);
+  const rim = new DirectionalLight('#a855f7', 2.2);
+  rim.position.set(-6, 3, -5);
+  scene.add(new HemisphereLight('#efe9ff', '#3b2c63', 2.2), new AmbientLight('#ffffff', 0.5), key, rim);
+
+  const floor: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
+  const paint = (geometry: BufferGeometry, color: string, opacity: number, y: number, x = 0, z = 0) => {
+    const mesh = new Mesh(geometry, new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    floor.push(mesh);
+  };
+  paint(new CircleGeometry(3.9, 72), '#1b162b', 1, -0.03);
+  paint(new RingGeometry(3.84, 3.92, 96), '#a855f7', 0.7, -0.02);
+  paint(new PlaneGeometry(0.09, 5.4), '#e9d5ff', 0.75, -0.01, -1.3);
+  paint(new PlaneGeometry(0.09, 5.4), '#e9d5ff', 0.75, -0.01, 1.3);
+  paint(new PlaneGeometry(2.69, 0.09), '#e9d5ff', 0.75, -0.01, 0, -2.7);
+
+  const camera = new PerspectiveCamera(28, 16 / 9, 0.1, 100);
+  // The windows are on the layer that the mirrors leave out.
+  camera.layers.enable(MIRROR_EXCLUDED_LAYER);
+  let car: Group | null = null;
+  const stage: CarStage = {
+    scene,
+    camera,
+    setCar(root) {
+      car?.removeFromParent();
+      car = root;
+      if (!root) return;
+      makeLit(root);
+      // A parked car: no lamp is on.
+      root.traverse((node) => { if (/Lit$|^GearLamp|Lamp$/.test(node.name)) node.visible = false; });
+      root.position.set(0, 0, 0);
+      // Reversed into the bay, so the first view is of its front.
+      root.rotation.y = Math.PI;
+      root.updateMatrixWorld(true);
+      const box = new Box3().setFromObject(root);
+      const centre = box.getCenter(new Vector3());
+      root.position.set(-centre.x, -box.min.y, -centre.z);
+      scene.add(root);
+    },
+    turn(angleRad) {
+      camera.position.set(
+        Math.sin(angleRad) * CAMERA_DISTANCE_M, CAMERA_HEIGHT_M, Math.cos(angleRad) * CAMERA_DISTANCE_M);
+      camera.lookAt(0, 0.5, 0);
+    },
+    resize(width, height) {
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    },
+    dispose() {
+      for (const { geometry, material } of floor) {
+        geometry.dispose();
+        material.dispose();
+      }
+    },
+  };
+  stage.turn(START_ANGLE_RAD);
+  return stage;
+}
