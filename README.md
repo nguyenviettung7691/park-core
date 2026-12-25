@@ -11,10 +11,10 @@ low-speed maneuvers and spatial awareness. Its learner-facing interface is in
 Vietnamese.
 
 **User guide (PDF):** [Hướng dẫn sử dụng](docs/guide/park-core-huong-dan-su-dung.pdf) ·
-[English guide](docs/guide/park-core-user-guide-en.pdf). In the game, open either one from the main menu or
-from Help.
+[English guide](docs/guide/park-core-user-guide-en.pdf). In the game, open the Vietnamese one
+from the main menu or from Help.
 
-![Park-Core lesson hub: a spotlighted lesson with its manoeuvre diagram, the nine-lesson roadmap and progress](docs/images/ui-batch-02/menu.png)
+![Park-Core main menu: the chosen lesson, the nine-lesson roadmap, the car and controls, and free drive with its map pictures](docs/images/main-menu/menu.png)
 
 ![Ivory CUV with original garage artwork in the actual chase view](docs/images/phase-8/app-driving.png)
 
