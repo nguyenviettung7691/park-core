@@ -11,8 +11,9 @@ import { makeLit } from './lit-materials';
 /** The still pictures are taken from here, so the turning car takes over without a jump. */
 export const START_ANGLE_RAD = 0.75;
 
-const CAMERA_DISTANCE_M = 8.8;
-const CAMERA_HEIGHT_M = 3.3;
+// Far enough back for the whole turntable.
+const CAMERA_DISTANCE_M = 10.4;
+const CAMERA_HEIGHT_M = 3.9;
 
 export interface CarStage {
   readonly scene: Scene;
@@ -46,7 +47,7 @@ export function createCarStage(): CarStage {
   paint(new PlaneGeometry(0.09, 5.4), '#e9d5ff', 0.75, -0.01, 1.3);
   paint(new PlaneGeometry(2.69, 0.09), '#e9d5ff', 0.75, -0.01, 0, -2.7);
 
-  const camera = new PerspectiveCamera(28, 16 / 9, 0.1, 100);
+  const camera = new PerspectiveCamera(26, 16 / 9, 0.1, 100);
   // The windows are on the layer that the mirrors leave out.
   camera.layers.enable(MIRROR_EXCLUDED_LAYER);
   let car: Group | null = null;
@@ -72,7 +73,7 @@ export function createCarStage(): CarStage {
     turn(angleRad) {
       camera.position.set(
         Math.sin(angleRad) * CAMERA_DISTANCE_M, CAMERA_HEIGHT_M, Math.cos(angleRad) * CAMERA_DISTANCE_M);
-      camera.lookAt(0, 0.5, 0);
+      camera.lookAt(0, 0.35, 0);
     },
     resize(width, height) {
       camera.aspect = width / height;

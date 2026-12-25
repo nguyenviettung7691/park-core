@@ -2,7 +2,8 @@
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen, type InputSetup } from './screens';
-import { roadmapColumns } from './main-menu';
+import { roadmapColumns, shortStageTitle } from './main-menu';
+import { choicesOf, choose, chosen } from '../test/menu-choices';
 import { INFO_PAGES, INFO_TOPICS, REPO_URL } from './info-content';
 import type { ScreenContext } from '../runtime-types';
 import { menuProgress, vi as messages } from '../messages';
@@ -46,14 +47,52 @@ function mount(ctx: Partial<ScreenContext> = {}, input: InputSetup | undefined =
 }
 const byText = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll('button')].find((node) => node.textContent === text);
+const FREE_DRIVE_START = 'Bắt đầu lái tự do';
+const follows = (first: Element, second: Element) =>
+  Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 const start = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('#start-stage')!;
 
-it('header shows the emblem, title, chip and current vehicle and input', () => {
+it('header shows the emblem, title and chip, and repeats no choice', () => {
   const { element } = mount();
   expect(element.querySelector('.brand-mark')?.getAttribute('src')).toBe('/park-core-mark.svg');
   expect(element.querySelector('h1')?.textContent).toBe(messages.appTitle);
   const header = element.querySelector('header')!.textContent;
-  for (const text of [messages.menuChip, messages.sedan, messages.keyboard]) expect(header).toContain(text);
+  expect(header).toContain(messages.menuChip);
+  for (const text of [messages.sedan, messages.keyboard, 'XE', 'ĐIỀU KHIỂN']) expect(header).not.toContain(text);
+});
+
+it.each([['keyboard', messages.keyboard], ['gamepad', messages.gamepad]] as const)(
+  'the lesson picture is tagged with the car and the %s, and nothing else', (inputSource, name) => {
+    const { element } = mount({ selectedVehicleId: 'cuv', settings: { ...context.settings, inputSource } });
+    const stage = element.querySelector('.illustration-stage')!;
+    const tags = [...stage.querySelectorAll('.briefing-chips > span')];
+    expect(tags.map((tag) => tag.textContent)).toEqual([messages.cuv, name]);
+    for (const tag of tags) expect(tag.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(stage.textContent).not.toContain('//');
+  });
+
+it('lesson cards leave out the number that their code shows', () => {
+  expect(shortStageTitle(4)).toBe('Đường 1 chiều: đỗ song song');
+  const { element } = mount();
+  for (const stageId of STAGE_IDS) {
+    const card = element.querySelector(`[data-stage-id="${stageId}"]`)!;
+    const title = card.querySelector('.stage-card-title')!.textContent!;
+    expect(title).toBe(shortStageTitle(stageId));
+    expect(title).not.toContain('Giai đoạn');
+    expect(messages[`stage${stageId}`].endsWith(title)).toBe(true);
+  }
+});
+
+it('each lesson card has its own drawing behind it, hidden from screen readers', () => {
+  const { element } = mount();
+  const drawings = [...element.querySelectorAll('.stage-card .stage-card-art')];
+  expect(drawings).toHaveLength(STAGE_IDS.length);
+  for (const drawing of drawings) {
+    expect(drawing.getAttribute('aria-hidden')).toBe('true');
+    expect(drawing.querySelectorAll('svg')).toHaveLength(1);
+    expect(drawing.querySelector('[role="img"]')).toBeNull();
+  }
+  expect(new Set(drawings.map((drawing) => drawing.innerHTML)).size).toBe(STAGE_IDS.length);
 });
 
 it('names lessons 4 and 9 after the one-way street', () => {
@@ -82,7 +121,7 @@ it('start is disabled for a locked spotlight', () => {
 it('start and free drive wait for a ready controller', () => {
   const { element } = mount({}, { ...keyboard, source: 'gamepad', ready: false });
   expect(start(element).disabled).toBe(true);
-  expect(byText(element, messages.freeDrive)?.disabled).toBe(true);
+  expect(byText(element, FREE_DRIVE_START)?.disabled).toBe(true);
 });
 
 it('cards preview every stage and mark locked ones', () => {
@@ -98,7 +137,7 @@ it('cards preview every stage and mark locked ones', () => {
   }
   expect(cards[0]!.dataset.locked).toBeUndefined();
   expect(cards[0]!.getAttribute('aria-pressed')).toBe('true');
-  expect(cards[0]!.textContent).toContain(messages.menuSelectedTag);
+  expect(cards[0]!.textContent!.toUpperCase()).not.toContain('ĐANG CHỌN');
   cards[5]!.click();
   expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 6 });
 });
@@ -115,88 +154,117 @@ it('progress counts completed stages', () => {
   expect(menuProgress(2)).toBe(`Tiến độ: 2 / ${STAGE_IDS.length} hoàn thành`);
 });
 
-it('navigation buttons keep their exact labels', () => {
-  const { element, action } = mount();
-  const expected = [
-    [messages.freeDrive, { type: 'free-drive' }],
+it('the bar under the header opens history, help, settings and the Vietnamese guide', () => {
+  const { element, action } = mount({}, { ...keyboard, source: 'gamepad', ready: false });
+  const bar = element.querySelector('.menu-bar')!;
+  expect([...bar.querySelectorAll('button')].map((button) => button.textContent))
+    .toEqual([messages.openHistory, messages.help, messages.settingsTitle]);
+  for (const [label, emitted] of [
     [messages.openHistory, { type: 'open-history' }],
     [messages.help, { type: 'open-help' }],
     [messages.settingsTitle, { type: 'open-settings', tab: 'view' }],
-  ] as const;
-  for (const [label, emitted] of expected) {
+  ] as const) {
     byText(element, label)!.click();
     expect(action).toHaveBeenLastCalledWith(emitted);
   }
+  const links = [...element.querySelectorAll('a.guide-link')];
+  expect(links.map((link) => link.getAttribute('href'))).toEqual(['/guide/park-core-huong-dan-su-dung.pdf']);
+  expect(bar.contains(links[0]!)).toBe(true);
+  expect(bar.lastElementChild).toBe(links[0]);
+  expect(follows(element.querySelector('.menu-header')!, bar)).toBe(true);
+  expect(follows(bar, element.querySelector('.lesson-spotlight')!)).toBe(true);
 });
 
-it('setup keeps the existing controls', () => {
-  let { element } = mount();
-  expect(element.querySelector('#vehicle')).not.toBeNull();
-  expect(element.querySelector('#input-source')).not.toBeNull();
-  expect(element.querySelector('details > summary')?.textContent).toBe(messages.fullControls);
-  document.body.replaceChildren();
-  ({ element } = mount({}, { ...keyboard, source: 'gamepad', index: 0, devices: [{ index: 0, id: 'wheel' }] }));
-  expect(element.querySelector('#input-device')).not.toBeNull();
-  expect(element.querySelector('[data-controller-profile]')).not.toBeNull();
-  expect(element.querySelector('#calibrate-device')).not.toBeNull();
+it('the car and controls panel holds the car, the controls and nothing of free drive', () => {
+  const { element, action } = mount({ selectedVehicleId: 'cuv' });
+  const panel = element.querySelector('.vehicle-panel')!;
+  expect(panel.querySelector('h2')?.textContent).toBe(messages.setupLabel);
+  expect(choicesOf(panel, 'vehicle')).toEqual([['sedan', messages.sedan], ['cuv', messages.cuv]]);
+  expect(chosen(panel, 'vehicle')).toBe('cuv');
+  expect(choicesOf(panel, 'input-source')).toEqual([['keyboard', messages.keyboard], ['gamepad', messages.gamepad]]);
+  expect(chosen(panel, 'input-source')).toBe('keyboard');
+  expect(panel.querySelector('[id^="free-drive"], [id^="world-"], select')).toBeNull();
+  expect(panel.querySelector('details > summary')?.textContent).toBe(messages.fullControls);
+  choose(panel, 'vehicle', 'sedan');
+  expect(action).toHaveBeenLastCalledWith({ type: 'select-vehicle', vehicleId: 'sedan' });
+  choose(panel, 'input-source', 'gamepad');
+  expect(action).toHaveBeenLastCalledWith({ type: 'select-input', source: 'gamepad', gamepadIndex: null });
 });
 
-it('free-drive map picker lists every map in order and emits the choice', () => {
+it('the car stands as a picture where the turning one appears', () => {
+  const { element } = mount({ selectedVehicleId: 'cuv' });
+  const still = element.querySelector<HTMLImageElement>('.vehicle-panel [data-car-preview] img')!;
+  expect(still.getAttribute('src')).toBe('/assets/menu/car-cuv.webp');
+  expect(still.alt).toBe('');
+});
+
+it('a controller adds its device settings to the panel', () => {
+  const { element } = mount({}, { ...keyboard, source: 'gamepad', index: 0, devices: [{ index: 0, id: 'wheel' }] });
+  const panel = element.querySelector('.vehicle-panel')!;
+  expect(panel.querySelector('select#input-device')).not.toBeNull();
+  expect(panel.querySelector('[data-controller-profile]')).not.toBeNull();
+  expect(panel.querySelector('#calibrate-device')).not.toBeNull();
+});
+
+it('the free-drive panel follows the car panel and holds everything that only it uses', () => {
+  const { element, action } = mount({ selectedFreeDriveMap: 'alley' });
+  const panel = element.querySelector('.free-drive-panel')!;
+  expect(follows(element.querySelector('.vehicle-panel')!, panel)).toBe(true);
+  expect(panel.querySelector('h2')?.textContent).toBe(messages.freeDrive);
+  expect(panel.textContent).toContain('Lái tự do không mở khóa bài học.');
+  for (const id of ['free-drive-map', 'free-drive-time', 'free-drive-weather', 'world-pedestrians', 'world-cars',
+    'world-obstacles']) expect(panel.querySelector(`#${id}`)).not.toBeNull();
+  const go = panel.querySelector<HTMLButtonElement>('#start-free-drive')!;
+  // Seen as "Bắt đầu"; read out with what it starts.
+  expect(go.textContent).toBe(FREE_DRIVE_START);
+  expect(go.querySelector('.sr-only')?.textContent).toBe(' lái tự do');
+  expect(go.classList.contains('primary-action')).toBe(true);
+  go.click();
+  expect(action).toHaveBeenLastCalledWith({ type: 'free-drive' });
+});
+
+it('free-drive map tiles list every map in order with its picture, and emit the choice', () => {
   const { element, action } = mount({ selectedFreeDriveMap: 'park' });
-  const select = element.querySelector<HTMLSelectElement>('#free-drive-map')!;
-  expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+  expect(choicesOf(element, 'free-drive-map')).toEqual([
     ['garage', 'Hầm gửi xe B1'], ['roadside', 'Đường 1 chiều'], ['alley', 'Ngõ hẹp'],
     ['two-way', 'Đường hai chiều'], ['park', 'Công viên – đường quê'], ['carpark', 'Bãi đỗ xe nhiều tầng'],
   ]);
-  expect(select.value).toBe('park');
-  const label = [...element.querySelectorAll('label')].find((node) => node.htmlFor === 'free-drive-map');
-  expect(label?.textContent).toBe('Bản đồ lái tự do');
-  select.value = 'alley';
-  select.dispatchEvent(new Event('change'));
-  expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'alley' });
-});
-
-it('selecting the multi-storey car park emits its map id', () => {
-  const { element, action } = mount();
-  const select = element.querySelector<HTMLSelectElement>('#free-drive-map')!;
-  expect(select.options).toHaveLength(6);
-  expect(select.options[5]).toMatchObject({ value: 'carpark', textContent: 'Bãi đỗ xe nhiều tầng' });
-  select.value = 'carpark';
-  select.dispatchEvent(new Event('change'));
+  expect(chosen(element, 'free-drive-map')).toBe('park');
+  expect(element.querySelector('#free-drive-map legend')?.textContent).toBe('Bản đồ lái tự do');
+  const pictures = [...element.querySelectorAll('#free-drive-map img')].map((image) => image.getAttribute('src'));
+  expect(pictures).toEqual(['garage', 'roadside', 'alley', 'two-way', 'park', 'carpark']
+    .map((id) => `/assets/menu/map-${id}.jpg`));
+  const large = element.querySelector('.map-large')!;
+  expect(large.querySelector('img')?.getAttribute('src')).toBe('/assets/menu/map-park.jpg');
+  expect(large.textContent).toBe('Công viên – đường quê');
+  choose(element, 'free-drive-map', 'carpark');
   expect(action).toHaveBeenLastCalledWith({ type: 'select-free-drive-map', environmentId: 'carpark' });
 });
 
-it('time and weather selects list every choice in order, preselected, and emit the pair', () => {
+it('time and weather tiles list every choice in order with an icon, preselected, and emit the pair', () => {
   const { element, action } = mount({
     selectedFreeDriveMap: 'roadside', selectedConditions: { timeOfDay: 'night', weather: 'storm' },
   });
-  const time = element.querySelector<HTMLSelectElement>('#free-drive-time')!;
-  const weather = element.querySelector<HTMLSelectElement>('#free-drive-weather')!;
-  expect([...time.options].map((option) => [option.value, option.textContent])).toEqual([
+  expect(choicesOf(element, 'free-drive-time')).toEqual([
     ['daybreak', 'Bình minh'], ['daytime', 'Buổi sáng'], ['noon', 'Giữa trưa'],
     ['afternoon', 'Buổi chiều'], ['sunset', 'Hoàng hôn'], ['night', 'Ban đêm'],
   ]);
-  expect([...weather.options].map((option) => [option.value, option.textContent])).toEqual([
+  expect(choicesOf(element, 'free-drive-weather')).toEqual([
     ['clear', 'Trời quang'], ['cloudy', 'Nhiều mây'], ['fog', 'Sương mù'],
     ['light-rain', 'Mưa nhỏ'], ['heavy-rain', 'Mưa to'], ['storm', 'Giông bão'],
   ]);
-  expect(time.value).toBe('night');
-  expect(weather.value).toBe('storm');
-  const labelFor = (id: string) =>
-    [...element.querySelectorAll('label')].find((node) => node.htmlFor === id)?.textContent;
-  expect(labelFor('free-drive-time')).toBe('Thời điểm');
-  expect(labelFor('free-drive-weather')).toBe('Thời tiết');
-  // Both follow the map select.
-  const map = element.querySelector('#free-drive-map')!;
-  expect(map.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(time.compareDocumentPosition(weather) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  time.value = 'sunset';
-  time.dispatchEvent(new Event('change'));
+  expect(chosen(element, 'free-drive-time')).toBe('night');
+  expect(chosen(element, 'free-drive-weather')).toBe('storm');
+  expect(element.querySelector('#free-drive-time legend')?.textContent).toBe('Thời điểm');
+  expect(element.querySelector('#free-drive-weather legend')?.textContent).toBe('Thời tiết');
+  for (const id of ['free-drive-time', 'free-drive-weather']) {
+    expect(element.querySelectorAll(`#${id} label svg[aria-hidden="true"]`)).toHaveLength(6);
+  }
+  choose(element, 'free-drive-time', 'sunset');
   expect(action).toHaveBeenLastCalledWith({
     type: 'select-conditions', conditions: { timeOfDay: 'sunset', weather: 'storm' },
   });
-  weather.value = 'fog';
-  weather.dispatchEvent(new Event('change'));
+  choose(element, 'free-drive-weather', 'fog');
   expect(action).toHaveBeenLastCalledWith({
     type: 'select-conditions', conditions: { timeOfDay: 'night', weather: 'fog' },
   });
@@ -210,9 +278,9 @@ it('notes that weather does not reach the indoor garage, and only there', () => 
     .not.toContain('Bản đồ trong nhà: thời tiết không ảnh hưởng');
 });
 
-it('footer keeps the free-drive note and moves the trial notice to the disclaimer', () => {
+it('footer has neither the free-drive note nor the trial notice', () => {
   const { element } = mount();
-  expect(element.querySelector('footer.menu-notes')?.textContent).toContain(messages.sandboxLabel);
+  expect(element.querySelector('footer.menu-notes')?.textContent).not.toContain(messages.sandboxLabel);
   expect(element.textContent).not.toContain(messages.menuNotice);
 });
 
@@ -247,6 +315,7 @@ it('world fieldset holds three switches checked from the saved elements', () => 
   expect(box('world-pedestrians').checked).toBe(true);
   expect(box('world-cars').checked).toBe(false);
   expect(box('world-obstacles').checked).toBe(true);
+  expect(set.querySelectorAll('label svg[aria-hidden="true"]')).toHaveLength(3);
   expect(set.textContent).toContain('Người đi bộ');
   expect(set.textContent).toContain('Xe đang chạy');
   expect(set.textContent).toContain('Vật cản');
@@ -288,16 +357,22 @@ it('the roadmap carries its wide-screen column count', () => {
   expect(list.style.getPropertyValue('--stage-columns')).toBe(String(roadmapColumns(STAGE_IDS.length)));
 });
 
-it('the menu places the status above the setup panel', () => {
+it('the header says the app is ready offline, beside the install button; an update shows above the panels', () => {
   const element = document.createElement('div');
   document.body.append(element);
   mountScreen(element, { kind: 'menu' }, context, vi.fn(), {
-    state: { kind: 'menu' }, preview: 'closed', offline: { ready: true, updateReady: false, outdated: false },
+    state: { kind: 'menu' }, preview: 'closed', installAvailable: true,
+    offline: { ready: true, updateReady: true, outdated: false },
   }, keyboard);
-  const status = element.querySelector('#offline-status')!;
-  const setup = element.querySelector('.setup-panel')!;
-  expect(status.textContent).toContain('Sẵn sàng dùng ngoại tuyến');
-  expect(status.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const header = element.querySelector('.menu-header')!;
+  const ready = element.querySelector('#offline-ready')!;
+  expect(header.contains(ready)).toBe(true);
+  expect(ready.textContent).toBe('Sẵn sàng dùng ngoại tuyến');
+  expect(follows(ready, element.querySelector('#install-app')!)).toBe(true);
+  const update = element.querySelector('#update-available')!;
+  expect(header.contains(update)).toBe(false);
+  expect(update.textContent).toBe('Đã có phiên bản mới.');
+  expect(follows(update, element.querySelector('.vehicle-panel')!)).toBe(true);
 });
 
 it('the install button sits in the menu header', () => {
@@ -311,23 +386,10 @@ it('the install button sits in the menu header', () => {
   expect(button!.hidden).toBe(false);
 });
 
-it('the nav ends with the two guide links, after the four buttons', () => {
-  const { element, action } = mount({}, { ...keyboard, source: 'gamepad', ready: false });
-  const nav = element.querySelector('.menu-nav')!;
-  expect([...nav.children].map((child) => child.tagName))
-    .toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON', 'A', 'A']);
-  const links = [...nav.querySelectorAll('a')];
-  expect(links.map((link) => [link.getAttribute('href'), link.target, link.querySelector('.guide-link-label')?.textContent]))
-    .toEqual([
-      ['/guide/park-core-huong-dan-su-dung.pdf', '_blank', messages.guideVi],
-      ['/guide/park-core-user-guide-en.pdf', '_blank', messages.guideEn],
-    ]);
-  expect(links.map((link) => link.getAttribute('lang'))).toEqual([null, 'en']);
-  for (const link of links) {
-    expect(link.classList.contains('menu-nav-btn')).toBe(true);
-    expect(link.querySelector('svg.menu-nav-icon')).not.toBeNull();
-    link.addEventListener('click', (event) => event.preventDefault());
-    link.click();
-  }
-  expect(action).not.toHaveBeenCalled();
+it('focuses the lesson without scrolling the header out of view', () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  const { element } = mount();
+  expect(document.activeElement).toBe(element.querySelector('[data-stage-id="1"]'));
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+  focus.mockRestore();
 });

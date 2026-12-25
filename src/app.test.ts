@@ -8,6 +8,7 @@ import {
   PreviewStartError, type Preview, type PreviewEvents, type PreviewSessionMode,
 } from './render/preview';
 import { testGamepad } from './test/gamepad';
+import { choose, chosen } from './test/menu-choices';
 import type { AttemptSummary, SensorSnapshot, VehicleTelemetry } from './contracts';
 import type { AppObservation } from './app-observation';
 import type { OfflineController, OfflineStatus } from './pwa/offline';
@@ -22,6 +23,8 @@ import { createOnboarding } from './storage/onboarding';
 import type {
   AttemptHistorySnapshot, AttemptHistoryStore, PersistenceRecord,
 } from './runtime-types';
+
+const FREE_DRIVE_START = 'Bắt đầu lái tự do';
 
 // The app exposes no dispatch handle; capture the action sink it hands to the HUD.
 const dispatched = vi.hoisted(() => ({ onAction: undefined as ((action: unknown) => void) | undefined }));
@@ -111,7 +114,7 @@ function fixture() {
       return events;
     },
     async openPreview() {
-      this.click('Lái tự do');
+      this.click(FREE_DRIVE_START);
       await this.flush();
     },
     /** Driving holds pointer lock, so the menu button lives in the pause panel: pause, then leave. */
@@ -296,10 +299,10 @@ it('hydrates persisted progress, vehicle and settings before showing the stage m
   });
   const app = f.app({ createPersistence: () => persistence.store });
 
-  expect(f.root.querySelector<HTMLSelectElement>('#vehicle')?.value).toBe('cuv');
+  expect(chosen(f.root, 'vehicle')).toBe('cuv');
   expect(f.root.querySelector('[data-stage-id="2"]')?.getAttribute('aria-pressed')).toBe('true');
   expect(f.root.querySelector<HTMLButtonElement>('[data-stage-id="2"]')?.disabled).toBe(false);
-  f.click('Lái tự do');
+  f.click(FREE_DRIVE_START);
   await f.flush();
   expect(f.prototypes[0]).toMatchObject({
     vehicleId: 'cuv',
@@ -380,22 +383,35 @@ describe('menu lesson preview', () => {
   it('preview survives vehicle change and save', () => {
     const { f, app, card } = previewApp();
     card(6).click();
-    const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-    select.value = 'cuv';
-    select.dispatchEvent(new Event('change'));
+    choose(f.root, 'vehicle', 'cuv');
     expect(card(6).getAttribute('aria-pressed')).toBe('true');
     app.dispose();
   });
 
-  it('vehicle change redraws and keeps focus on the select', () => {
+  it.each([['vehicle', 'cuv'], ['input-source', 'gamepad'], ['free-drive-map', 'park'], ['free-drive-weather', 'fog']])(
+    'choosing a %s redraws the menu and keeps focus on the new choice', (group, value) => {
+      const { f, app } = previewApp();
+      const before = f.root.querySelector(`#${group}`);
+      choose(f.root, group, value);
+      expect(f.root.querySelector(`#${group}`)).not.toBe(before);
+      expect(chosen(f.root, group)).toBe(value);
+      expect(document.activeElement?.id).toBe(`${group}-${value}`);
+      app.dispose();
+    });
+
+  it('a choice keeps the menu scrolled where it was', () => {
     const { f, app } = previewApp();
-    const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-    select.focus();
-    select.value = 'cuv';
-    select.dispatchEvent(new Event('change'));
-    expect(f.root.querySelector('#vehicle')).not.toBe(select);
-    expect(document.activeElement?.id).toBe('vehicle');
-    expect(f.root.querySelector('header')?.textContent).toContain(messages.cuv);
+    const layer = f.root.querySelector<HTMLElement>('#screen-layer')!;
+    let top = 640;
+    // As a browser does when the content goes away for a moment.
+    const observer = vi.spyOn(Element.prototype, 'remove').mockImplementation(function remove(this: Element) {
+      if (this.matches('main')) top = 0;
+      this.parentNode?.removeChild(this);
+    });
+    Object.defineProperty(layer, 'scrollTop', { get: () => top, set: (value: number) => { top = value; } });
+    choose(f.root, 'free-drive-map', 'park');
+    expect(top).toBe(640);
+    observer.mockRestore();
     app.dispose();
   });
 
@@ -403,14 +419,10 @@ describe('menu lesson preview', () => {
     const f = fixture();
     const app = f.app({ getGamepads: () => [testGamepad()] });
     expect(getDeviceContext().source).toBe('keyboard');
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.value = 'gamepad';
-    source.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'gamepad');
     expect(getDeviceContext().source).toBe('gamepad');
     expect(getDeviceContext().kind).toBe('gamepad');
-    const redrawn = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    redrawn.value = 'keyboard';
-    redrawn.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'keyboard');
     expect(getDeviceContext().source).toBe('keyboard');
     app.dispose();
   });
@@ -434,11 +446,8 @@ describe('menu lesson preview', () => {
     const f = fixture();
     const pad = testGamepad();
     const app = f.app({ getGamepads: () => [pad] });
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.focus();
-    source.value = 'gamepad';
-    source.dispatchEvent(new Event('change'));
-    expect(document.activeElement?.id).toBe('input-source');
+    choose(f.root, 'input-source', 'gamepad');
+    expect(document.activeElement?.id).toBe('input-source-gamepad');
     const scan = [...f.root.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent === messages.discoverDevices)!;
     scan.focus();
@@ -450,7 +459,7 @@ describe('menu lesson preview', () => {
   it('free drive clears a locked preview', async () => {
     const { f, app, card } = previewApp();
     card(6).click();
-    f.click(messages.freeDrive);
+    f.click(FREE_DRIVE_START);
     await f.flush();
     f.leaveRunning();
     expect(card(6).getAttribute('aria-pressed')).toBe('false');
@@ -605,9 +614,7 @@ it('persists vehicle and setting changes through only their matching records', a
   const f = fixture();
   const persistence = appPersistence();
   const app = f.app({ createPersistence: () => persistence.store });
-  const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-  vehicle.value = 'cuv';
-  vehicle.dispatchEvent(new Event('change'));
+  choose(f.root, 'vehicle', 'cuv');
   expect(persistence.saveProgress).toHaveBeenCalledWith({
     version: 2, completedStages: [], lastVehicle: 'cuv', lastFreeDriveMap: 'garage',
     lastTimeOfDay: 'noon', lastWeather: 'clear',
@@ -654,9 +661,7 @@ it('saves calibration by stable device ID and never records success from preview
     createPersistence: () => persistence.store,
     getGamepads: () => [pad],
   });
-  const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-  source.value = 'gamepad';
-  source.dispatchEvent(new Event('change'));
+  choose(f.root, 'input-source', 'gamepad');
   const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
   device.value = '0';
   device.dispatchEvent(new Event('change'));
@@ -701,9 +706,7 @@ it('opens a selected controller profile for verification without saving it autom
     getGamepads: () => [pad],
   });
   try {
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.value = 'gamepad';
-    source.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'gamepad');
     const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
     device.value = '0';
     device.dispatchEvent(new Event('change'));
@@ -742,9 +745,7 @@ it('saves a profile only after all checks and binds it to the actual device ID',
     getGamepads: () => [pad],
   });
   try {
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.value = 'gamepad';
-    source.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'gamepad');
     const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
     device.value = '0';
     device.dispatchEvent(new Event('change'));
@@ -801,9 +802,7 @@ it('does not save or mark input ready when the selected profile device is replac
     getGamepads: () => [pad],
   });
   try {
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.value = 'gamepad';
-    source.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'gamepad');
     const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
     device.value = '0';
     device.dispatchEvent(new Event('change'));
@@ -846,16 +845,14 @@ it('verifies a saved calibration only for the selected stable device ID', async 
     createPersistence: () => persistence.store,
     getGamepads: () => [pad],
   });
-  const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-  source.value = 'gamepad';
-  source.dispatchEvent(new Event('change'));
+  choose(f.root, 'input-source', 'gamepad');
   const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
   device.value = '0';
   device.dispatchEvent(new Event('change'));
   expect(f.root.querySelector('#verify-saved-calibration')).not.toBeNull();
   f.click('Dùng hiệu chuẩn đã lưu');
   expect(f.root.querySelector<HTMLButtonElement>('#start-stage')?.disabled).toBe(false);
-  f.click('Lái tự do');
+  f.click(FREE_DRIVE_START);
   await f.flush();
 
   expect(f.prototypes[0]).toMatchObject({ calibration: saved });
@@ -877,14 +874,12 @@ describe('lamp hints follow the active calibration', () => {
       calibration: JSON.stringify({ version: 1, entries: [{ ...base, deviceId, ...extra }] }),
     });
     const app = f.app({ createPersistence: () => persistence.store, getGamepads: () => [pad] });
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.value = 'gamepad';
-    source.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'gamepad');
     const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
     device.value = '0';
     device.dispatchEvent(new Event('change'));
     f.click('Dùng hiệu chuẩn đã lưu');
-    f.click('Lái tự do');
+    f.click(FREE_DRIVE_START);
     await f.flush();
     f.events.onWeatherHint!('wipersHint');
     const hint = () => f.root.querySelector<HTMLElement>('.weather-hint')!.textContent;
@@ -936,9 +931,7 @@ it('shows a session-only notice when a persistence write fails', () => {
   const f = fixture();
   const persistence = appPersistence({}, true);
   const app = f.app({ createPersistence: () => persistence.store });
-  const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-  vehicle.value = 'cuv';
-  vehicle.dispatchEvent(new Event('change'));
+  choose(f.root, 'vehicle', 'cuv');
 
   expect(f.root.querySelector('#status-message')?.textContent?.toLocaleLowerCase('vi'))
     .toContain('chỉ lưu trong phiên này');
@@ -981,7 +974,7 @@ it('loads the selected vehicle and Garage before creating a preview and releases
   });
   const app = f.app({ loadSceneAssets });
 
-  f.click('Lái tự do');
+  f.click(FREE_DRIVE_START);
   expect(f.root.querySelector('#screen-layer [role="status"]')?.textContent?.toLocaleLowerCase('vi'))
     .toContain('đang tải xe');
   expect(f.root.querySelector<HTMLProgressElement>('#screen-layer progress')?.value).toBe(120);
@@ -1007,14 +1000,12 @@ it('free drive loads the chosen map, saves it, and lessons keep their own map', 
   const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
     _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
   const app = f.app({ loadSceneAssets, createPersistence: () => persistence.store });
-  const picker = f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
-  picker.value = 'park';
-  picker.dispatchEvent(new Event('change'));
+  choose(f.root, 'free-drive-map', 'park');
   expect(persistence.saveProgress).toHaveBeenLastCalledWith(
     expect.objectContaining({ lastFreeDriveMap: 'park' }),
   );
-  expect(f.root.querySelector<HTMLSelectElement>('#free-drive-map')?.value).toBe('park');
-  f.click('Lái tự do');
+  expect(chosen(f.root, 'free-drive-map')).toBe('park');
+  f.click(FREE_DRIVE_START);
   await f.flush();
   expect(loadSceneAssets).toHaveBeenLastCalledWith('park', 'sedan', expect.any(AbortSignal), expect.any(Function),
     { npcModels: ['sedan'] });
@@ -1026,9 +1017,7 @@ it('free drive loads the chosen map, saves it, and lessons keep their own map', 
     'roadside', 'sedan', expect.any(AbortSignal), expect.any(Function), { npcModels: ['sedan'] },
   );
   f.leaveRunning();
-  const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-  vehicle.value = 'cuv';
-  vehicle.dispatchEvent(new Event('change'));
+  choose(f.root, 'vehicle', 'cuv');
   expect(persistence.saveProgress).toHaveBeenLastCalledWith(
     expect.objectContaining({ lastVehicle: 'cuv', lastFreeDriveMap: 'park' }),
   );
@@ -1043,13 +1032,11 @@ it('free drive loads the multi-storey car park and remembers it', async () => {
   const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
     _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
   const app = f.app({ loadSceneAssets, createPersistence: () => persistence.store });
-  const picker = f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
-  picker.value = 'carpark';
-  picker.dispatchEvent(new Event('change'));
+  choose(f.root, 'free-drive-map', 'carpark');
   expect(persistence.saveProgress).toHaveBeenLastCalledWith(
     expect.objectContaining({ lastFreeDriveMap: 'carpark' }),
   );
-  f.click('Lái tự do');
+  f.click(FREE_DRIVE_START);
   await f.flush();
   // No NPC cars in the car park: the other car model is not needed.
   expect(loadSceneAssets).toHaveBeenLastCalledWith('carpark', 'sedan', expect.any(AbortSignal), expect.any(Function),
@@ -1070,7 +1057,7 @@ it('aborts loading on Menu and disposes a late result without attaching it', asy
   });
   const app = f.app({ loadSceneAssets });
 
-  f.click('Lái tự do');
+  f.click(FREE_DRIVE_START);
   f.click('Quay lại menu');
   expect(signal?.aborted).toBe(true);
   resolveAssets(assets);
@@ -1094,7 +1081,7 @@ it('aborts loading on app disposal and releases any late result', async () => {
     },
   });
 
-  f.click('Lái tự do');
+  f.click(FREE_DRIVE_START);
   app.dispose();
   expect(signal?.aborted).toBe(true);
   resolveAssets(assets);
@@ -1140,10 +1127,8 @@ it('asks for both car models on the two-way road, and the other one only with ca
   const loadSceneAssets = vi.fn(async (_environment: string, _vehicle: string, _signal: AbortSignal,
     _onProgress?: (progress: AssetLoadProgress) => void) => makeSceneAssets());
   const app = f.app({ loadSceneAssets, createPersistence: () => persistence.store });
-  const picker = f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
-  picker.value = 'two-way';
-  picker.dispatchEvent(new Event('change'));
-  f.click('Lái tự do');
+  choose(f.root, 'free-drive-map', 'two-way');
+  f.click(FREE_DRIVE_START);
   await f.flush();
   expect(loadSceneAssets).toHaveBeenLastCalledWith('two-way', 'cuv', expect.any(AbortSignal), expect.any(Function),
     { npcModels: ['sedan', 'cuv'] });
@@ -1209,13 +1194,11 @@ it('ten open/close cycles keep at most one canvas and release all previews', asy
 it('keeps the selected vehicle when leaving the preview', async () => {
   const f = fixture();
   const app = f.app();
-  const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-  select.value = 'cuv';
-  select.dispatchEvent(new Event('change'));
+  choose(f.root, 'vehicle', 'cuv');
   await f.openPreview();
   expect(f.prototypes[0]).toMatchObject({ vehicleId: 'cuv' });
   f.leaveRunning();
-  expect(f.root.querySelector<HTMLSelectElement>('#vehicle')?.value).toBe('cuv');
+  expect(chosen(f.root, 'vehicle')).toBe('cuv');
   app.dispose();
 });
 
@@ -1361,11 +1344,9 @@ it('does not discover controllers until the learner selects that input source', 
   const getGamepads = vi.fn(() => []);
   const app = f.app({ getGamepads });
   expect(getGamepads).not.toHaveBeenCalled();
-  const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-  source.value = 'gamepad';
-  source.dispatchEvent(new Event('change'));
+  choose(f.root, 'input-source', 'gamepad');
   expect(getGamepads).toHaveBeenCalledOnce();
-  expect([...f.root.querySelectorAll('button')].find((button) => button.textContent === 'Lái tự do')?.disabled)
+  expect([...f.root.querySelectorAll('button')].find((button) => button.textContent === FREE_DRIVE_START)?.disabled)
     .toBe(true);
   app.dispose();
 });
@@ -1378,8 +1359,7 @@ it('cancels calibration back to paused controls and restores its trigger focus',
   const app = f.app({ getGamepads: () => [pad] });
   await f.openPreview();
   f.events.onPaused('user');
-  const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-  source.value = 'gamepad'; source.dispatchEvent(new Event('change'));
+  choose(f.root, 'input-source', 'gamepad');
   const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
   device.value = '0'; device.dispatchEvent(new Event('change'));
   f.click('Hiệu chuẩn thiết bị');
@@ -1484,8 +1464,7 @@ describe('quick-setting action', () => {
     const app = f.app({ createPersistence: () => persistence.store, getGamepads: () => [testGamepad()] });
     await f.openPreview();
     f.events.onPaused('user');
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.value = 'gamepad'; source.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'gamepad');
     const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
     device.value = '0'; device.dispatchEvent(new Event('change'));
     f.click('Hiệu chuẩn thiết bị');
@@ -1555,9 +1534,7 @@ it('preserves the selected input source when later HUD settings change', async (
   await f.openPreview();
   f.events.onPaused('focus');
 
-  const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-  source.value = 'gamepad';
-  source.dispatchEvent(new Event('change'));
+  choose(f.root, 'input-source', 'gamepad');
   f.click('Cài đặt');
   const mode = f.root.querySelector<HTMLSelectElement>('#camera-mode')!;
   mode.value = 'chase';
@@ -1766,9 +1743,7 @@ it('saves mirror adjustments per vehicle and applies them to the next preview', 
   expect(applied.left.yawRad).toBeCloseTo(-4 * Math.PI / 180, 9);
 
   f.leaveRunning();
-  const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-  select.value = 'cuv';
-  select.dispatchEvent(new Event('change'));
+  choose(f.root, 'vehicle', 'cuv');
   await f.openPreview();
   expect(vi.mocked(f.previews[2]!.setMirrorOffsets).mock.lastCall![0].left.yawRad).toBe(0);
   f.events.onMirrorOffsets!('cuv', { ...sedanOffsets, left: { yawRad: 0, pitchRad: 0.05 } });
@@ -1880,9 +1855,7 @@ it('restores another record warning, not the mirror prompt, when adjustment ends
     removeItem: (key) => { values.delete(key); },
   }));
   const app = f.app({ createPersistence: () => store });
-  const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-  select.value = 'cuv';
-  select.dispatchEvent(new Event('change'));
+  choose(f.root, 'vehicle', 'cuv');
   await f.openPreview();
   const status = () => f.root.querySelector('#status-message')?.textContent ?? '';
   f.events.onNotice('mirrorAdjustRear');
@@ -1916,9 +1889,7 @@ it('shows the look-button setup notice only for a saved calibration without look
       createPersistence: () => persistence.store,
       getGamepads: () => [testGamepad()],
     });
-    const source = f.root.querySelector<HTMLSelectElement>('#input-source')!;
-    source.value = 'gamepad';
-    source.dispatchEvent(new Event('change'));
+    choose(f.root, 'input-source', 'gamepad');
     const device = f.root.querySelector<HTMLSelectElement>('#input-device')!;
     device.value = '0';
     device.dispatchEvent(new Event('change'));
@@ -1965,9 +1936,7 @@ it('saves the driver seat per vehicle and applies it to the next preview', async
   });
 
   f.leaveRunning();
-  const select = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-  select.value = 'cuv';
-  select.dispatchEvent(new Event('change'));
+  choose(f.root, 'vehicle', 'cuv');
   await f.openPreview();
   expect(f.previews[2]!.setSeatOffset).toHaveBeenLastCalledWith({ foreAftM: 0, heightM: 0 });
   f.events.onPaused('focus');
@@ -2077,10 +2046,9 @@ it('runs lessons in their own conditions and free drive in the saved conditions'
 
   const g = fixture();
   const second = g.app({ createPersistence: () => persistence.store });
-  const savedMap = g.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
-  expect(savedMap.value).toBe('roadside');
-  expect(savedMap.selectedOptions[0]?.textContent).toBe('Đường 1 chiều');
-  g.click('Lái tự do');
+  expect(chosen(g.root, 'free-drive-map')).toBe('roadside');
+  expect(g.root.querySelector('.map-large')?.textContent).toBe('Đường 1 chiều');
+  g.click(FREE_DRIVE_START);
   await g.flush();
   expect(g.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'night', weather: 'storm' } });
   second.dispose();
@@ -2092,24 +2060,20 @@ it('saves the chosen time and weather and restores them after a reload', async (
     progress: JSON.stringify({ version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'roadside' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
-  const time = f.root.querySelector<HTMLSelectElement>('#free-drive-time')!;
-  expect(time.value).toBe('noon');
-  time.value = 'night';
-  time.dispatchEvent(new Event('change'));
-  const weather = f.root.querySelector<HTMLSelectElement>('#free-drive-weather')!;
-  weather.value = 'heavy-rain';
-  weather.dispatchEvent(new Event('change'));
+  expect(chosen(f.root, 'free-drive-time')).toBe('noon');
+  choose(f.root, 'free-drive-time', 'night');
+  choose(f.root, 'free-drive-weather', 'heavy-rain');
   expect(persistence.saveProgress).toHaveBeenLastCalledWith(
     expect.objectContaining({ lastTimeOfDay: 'night', lastWeather: 'heavy-rain', lastFreeDriveMap: 'roadside' }),
   );
-  expect(f.root.querySelector<HTMLSelectElement>('#free-drive-weather')?.value).toBe('heavy-rain');
+  expect(chosen(f.root, 'free-drive-weather')).toBe('heavy-rain');
   app.dispose();
 
   const g = fixture();
   const reloaded = g.app({ createPersistence: () => persistence.store });
-  expect(g.root.querySelector<HTMLSelectElement>('#free-drive-time')?.value).toBe('night');
-  expect(g.root.querySelector<HTMLSelectElement>('#free-drive-weather')?.value).toBe('heavy-rain');
-  g.click('Lái tự do');
+  expect(chosen(g.root, 'free-drive-time')).toBe('night');
+  expect(chosen(g.root, 'free-drive-weather')).toBe('heavy-rain');
+  g.click(FREE_DRIVE_START);
   await g.flush();
   expect(g.prototypes[0]).toMatchObject({ conditions: { timeOfDay: 'night', weather: 'heavy-rain' } });
   reloaded.dispose();
@@ -2124,7 +2088,7 @@ it('saves the chosen world elements and passes them to a free drive', async () =
   expect(persistence.saveProgress).toHaveBeenLastCalledWith(
     expect.objectContaining({ lastWorldElements: elements }),
   );
-  f.click('Lái tự do');
+  f.click(FREE_DRIVE_START);
   await f.flush();
   expect(f.prototypes[0]).toMatchObject({ worldElements: elements });
   app.dispose();
@@ -2159,17 +2123,16 @@ it('clears a weather hint when the drive closes, so a following lesson starts wi
   app.dispose();
 });
 
-it('links the garage indoor-weather note to the map select, and only when it shows', () => {
+it('links the garage indoor-weather note to the map tiles, and only when it shows', () => {
   const f = fixture();
   const persistence = appPersistence({
     progress: JSON.stringify({ version: 1, completedStages: [], lastVehicle: 'sedan', lastFreeDriveMap: 'garage' }),
   });
   const app = f.app({ createPersistence: () => persistence.store });
-  const map = () => f.root.querySelector<HTMLSelectElement>('#free-drive-map')!;
+  const map = () => f.root.querySelector('#free-drive-map')!;
   expect(f.root.querySelector('#indoor-weather-note')).not.toBeNull();
   expect(map().getAttribute('aria-describedby')).toBe('indoor-weather-note');
-  map().value = 'roadside';
-  map().dispatchEvent(new Event('change'));
+  choose(f.root, 'free-drive-map', 'roadside');
   expect(f.root.querySelector('#indoor-weather-note')).toBeNull();
   expect(map().hasAttribute('aria-describedby')).toBe(false);
   app.dispose();
@@ -2206,7 +2169,7 @@ describe('offline status and updates (#4)', () => {
     const offline = fakeOffline();
     const app = f.app({ offline: offline.controller });
     const freeDrive = [...f.root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((node) => node.textContent === messages.freeDrive)!;
+      .find((node) => node.textContent === FREE_DRIVE_START)!;
     const details = f.root.querySelector<HTMLDetailsElement>('.full-controls')!;
     details.open = true;
     freeDrive.focus();
@@ -2234,7 +2197,7 @@ describe('offline status and updates (#4)', () => {
     const app = f.app({ offline: offline.controller, createAttemptHistoryStore: () => appHistory() });
     const noNotice = () => {
       offline.emit({ ready: true, updateReady: true });
-      expect(f.root.querySelector('#offline-status')).toBeNull();
+      expect(f.root.querySelector('#offline-ready, #update-available')).toBeNull();
       expect(offline.controller.reload).not.toHaveBeenCalled();
     };
     f.click('Bắt đầu bài học');
@@ -2349,7 +2312,7 @@ describe('offline status and updates (#4)', () => {
       offline: offline.controller,
       loadSceneAssets: () => new Promise<SceneAssets>((resolve) => { resolveAssets = resolve; }),
     });
-    f.click(messages.freeDrive);
+    f.click(FREE_DRIVE_START);
     offline.emit({ outdated: true });
     expect(offline.controller.reload).not.toHaveBeenCalled();
     resolveAssets(assets);
@@ -2366,9 +2329,7 @@ describe('offline status and updates (#4)', () => {
     const offline = fakeOffline();
     const app = f.app({ offline: offline.controller });
     expect(offline.controller.checkForUpdate).toHaveBeenCalledTimes(1);
-    const vehicle = f.root.querySelector<HTMLSelectElement>('#vehicle')!;
-    vehicle.value = 'cuv';
-    vehicle.dispatchEvent(new Event('change'));
+    choose(f.root, 'vehicle', 'cuv');
     expect(offline.controller.checkForUpdate).toHaveBeenCalledTimes(1);
     await f.openPreview();
     f.leaveRunning();
@@ -2414,7 +2375,7 @@ describe('installation (#4)', () => {
     const app = f.app({ install: install.controller });
     expect(installButton(f)?.hidden).toBe(true);
     const freeDrive = [...f.root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((node) => node.textContent === messages.freeDrive)!;
+      .find((node) => node.textContent === FREE_DRIVE_START)!;
     freeDrive.focus();
     install.emit(true);
     expect(installButton(f)?.hidden).toBe(false);
@@ -2470,7 +2431,7 @@ describe('installation (#4)', () => {
 });
 
 describe('the pause button resumes from the pause menu (#116)', () => {
-  async function pausedDrive(open: 'Lái tự do' | 'lesson' = 'Lái tự do') {
+  async function pausedDrive(open: typeof FREE_DRIVE_START | 'lesson' = FREE_DRIVE_START) {
     const f = fixture();
     const pad = testGamepad();
     const frames = new Map<number, FrameRequestCallback>();
@@ -2490,13 +2451,8 @@ describe('the pause button resumes from the pause menu (#116)', () => {
       }] }),
     });
     const app = f.app({ createPersistence: () => persistence.store, getGamepads: () => [pad] });
-    const choose = (id: string, value: string) => {
-      const select = f.root.querySelector<HTMLSelectElement>(id)!;
-      select.value = value;
-      select.dispatchEvent(new Event('change'));
-    };
-    choose('#input-source', 'gamepad');
-    choose('#input-device', '0');
+    choose(f.root, 'input-source', 'gamepad');
+    choose(f.root, 'input-device', '0');
     f.click('Dùng hiệu chuẩn đã lưu');
     if (open === 'lesson') {
       f.root.querySelector<HTMLButtonElement>('#start-stage')!.click();
@@ -2515,11 +2471,11 @@ describe('the pause button resumes from the pause menu (#116)', () => {
       f.events.onPaused(reason);
       resume.mockClear();
     };
-    return { f, app, pad, focus, frames, resume, poll, pause, choose,
+    return { f, app, pad, focus, frames, resume, poll, pause,
       running: () => f.root.querySelector('.pause-dock') === null };
   }
 
-  it.each(['Lái tự do', 'lesson'] as const)('goes back to the drive on a fresh press: %s', async (open) => {
+  it.each([FREE_DRIVE_START, 'lesson'] as const)('goes back to the drive on a fresh press: %s', async (open) => {
     const d = await pausedDrive(open);
     d.pause();
     await d.poll(true); // still held from the press that paused
@@ -2570,10 +2526,10 @@ describe('the pause button resumes from the pause menu (#116)', () => {
     await d.poll(false); await d.poll(true);
     expect(d.resume).not.toHaveBeenCalled();
     d.focus.mockReturnValue(true);
-    d.choose('#input-source', 'keyboard');
+    choose(d.f.root, 'input-source', 'keyboard');
     await d.poll(false); await d.poll(true);
     expect(d.resume).not.toHaveBeenCalled();
-    d.choose('#input-source', 'gamepad');
+    choose(d.f.root, 'input-source', 'gamepad');
     d.app.dispose();
     expect(d.frames.size).toBe(0);
   });

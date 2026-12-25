@@ -107,25 +107,23 @@ test('reloads offline with every file saved', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('both user guides open offline', async ({ page, context }) => {
+test('the user guide opens offline', async ({ page, context }) => {
   await openApp(page);
   await waitReady(page);
   await server.stop();
-  for (const lang of ['vi', 'en'] as const) {
-    const url = new URL(guideUrl(lang), server.url).href;
-    expect(await page.evaluate((target) => fetch(target)
-      .then((response) => [response.status, response.headers.get('content-type')]), url), lang)
-      .toEqual([200, 'application/pdf']);
-    // A new tab is a navigation, which a service worker may answer differently from a fetch.
-    const answered = context.waitForEvent('response', (response) => response.url() === url &&
-      response.request().isNavigationRequest());
-    const opened = context.waitForEvent('page');
-    await page.getByRole('link', { name: lang === 'vi' ? vi.guideVi : vi.guideEn }).click();
-    const response = await answered;
-    expect([response.status(), response.headers()['content-type'], response.fromServiceWorker()], lang)
-      .toEqual([200, 'application/pdf', true]);
-    await (await opened).close();
-  }
+  const url = new URL(guideUrl('vi'), server.url).href;
+  expect(await page.evaluate((target) => fetch(target)
+    .then((response) => [response.status, response.headers.get('content-type')]), url))
+    .toEqual([200, 'application/pdf']);
+  // A new tab is a navigation, which a service worker may answer differently from a fetch.
+  const answered = context.waitForEvent('response', (response) => response.url() === url &&
+    response.request().isNavigationRequest());
+  const opened = context.waitForEvent('page');
+  await page.getByRole('link', { name: vi.guideVi }).click();
+  const response = await answered;
+  expect([response.status(), response.headers()['content-type'], response.fromServiceWorker()])
+    .toEqual([200, 'application/pdf', true]);
+  await (await opened).close();
 });
 
 test('opens the right page offline', async ({ page }) => {

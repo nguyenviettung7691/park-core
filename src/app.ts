@@ -308,6 +308,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const focused = document.activeElement;
     const refocusId = layer.querySelector('[data-screen="menu"]') && focused instanceof HTMLElement &&
       layer.contains(focused) && focused.id && !focused.dataset.stageId ? focused.id : '';
+    const menuScroll = layer.querySelector('[data-screen="menu"]') ? layer.scrollTop : 0;
     unmountScreen?.();
     if (view.calibrating && gamepadIndex !== null) {
       const index = gamepadIndex;
@@ -347,12 +348,13 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         () => context.settings,
       );
     }
+    if (menuScroll > 0 && atMenu()) layer.scrollTop = menuScroll;
     if (refocusId && !view.overlay && view.state.kind === 'menu' && view.preview === 'closed') {
       // A control that disappeared (e.g. verify saved calibration) hands focus to the next
       // device control instead of jumping back to the lesson cards.
-      const target = [refocusId, 'calibrate-device', 'input-device', 'input-source']
-        .map((id) => document.getElementById(id))
-        .find((node): node is HTMLElement => node instanceof HTMLElement && layer.contains(node) &&
+      const target = [`[id="${refocusId}"]`, '#calibrate-device', '#input-device', '#input-source input:checked']
+        .map((selector) => layer.querySelector(selector))
+        .find((node): node is HTMLElement => node instanceof HTMLElement &&
           !(node instanceof HTMLButtonElement && node.disabled));
       target?.focus();
     }
@@ -1213,8 +1215,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       return;
     }
     // Refresh in place: a redraw would move the learner's focus.
-    const node = layer.querySelector<HTMLElement>('#offline-status');
-    if (node) refreshOfflineStatus(node, status);
+    refreshOfflineStatus(layer, status);
   });
   const unsubscribeInstall = deps.install?.subscribe(() => {
     if (disposed) return;
