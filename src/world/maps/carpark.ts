@@ -5,7 +5,7 @@ import type { LayoutSolid, MapLayout, RoutePoint } from './layout';
 // Type-only imports: the asset generator imports this module by explicit `.ts` path.
 
 /**
- * `carpark` (46 x 9 x 68 m): a small multi-storey car park, three decks 2.8 m apart, and the street
+ * `carpark` (56 x 9 x 68 m): a small multi-storey car park, three decks 2.8 m apart, and the street
  * south of it. L0 is the ground (the map's `Ground` slab); L1 is a covered deck and L2 the open
  * roof, each a 0.25 m slab, 36 x 44 m. A walled ramp strip runs along the west side: lane
  * x = -17.55..-13.95 (3.6 m) between a pitched parapet and a full-height inner wall, from its foot
@@ -73,7 +73,12 @@ const { stripX: STRIP_X } = carparkBuilding;
 export const carparkStreet = {
   gateZ: 21.75, frontZ: [22, 24], roadZ: [24, 30], tunnelX: 7.5, hiddenX: -10, passageM: 3, gatewayM: 2.3,
 } as const;
-const GROUND_X = 23, GROUND_Z = 34;
+/**
+ * Where the houses end in the west and the east: east of the strip they go on to the edge of the map, so
+ * that the overhead inset of a car there shows roofs and no sky. The map is centred, so there is as much
+ * empty ground behind the houses in the west, where no view gets.
+ */
+const WEST_X = -23, EAST_X = 28, GROUND_Z = 34;
 /** Driving line up and down the ramps: 0.3 m inboard of the lane centre, away from the edge. */
 const LANE_LINE_X = -15.45;
 /** Down the east ones: a little inboard of the lane centre, where both turns fit. */
@@ -342,25 +347,25 @@ const solids: readonly LayoutSolid[] = [
   // 0.9-1.0 m but the collider reaches the deck, so a car reversing stops before the south edge.
   box('carpark-barrier-arm', 'obstacle', 'boom', [AISLE_B[0] - 0.2, AISLE_B[1]], [L0, BOOM_TOP_M],
     ARM_Z, 'lesson'),
-  front('west', [-GROUND_X, AISLE_B[0]]),
+  front('west', [WEST_X, AISLE_B[0]]),
   front('middle', [AISLE_B[1], DOWN_IN]),
-  front('east', [DOWN_OUT, GROUND_X]),
+  front('east', [DOWN_OUT, STRIP_X]),
   front('over-in', AISLE_B, carparkStreet.gatewayM),
   front('over-out', [DOWN_IN, DOWN_OUT], carparkStreet.gatewayM),
   // The building over the street, on the front and the shops, and the shops along the far side.
-  box('carpark-house-over', 'obstacle', 'building', [-GROUND_X, carparkStreet.tunnelX], [carparkStreet.passageM, 9],
+  box('carpark-house-over', 'obstacle', 'building', [WEST_X, carparkStreet.tunnelX], [carparkStreet.passageM, 9],
     carparkStreet.roadZ),
-  ...[-GROUND_X, -16.5, -11, -5.5, 0, 5, 9.5, 14.5, 19, GROUND_X].flatMap((x, i, xs) => (i === 0 ? [] : [
+  ...[WEST_X, -16.5, -11, -5.5, 0, 5, 9.5, 14.5, 19, EAST_X].flatMap((x, i, xs) => (i === 0 ? [] : [
     box(`carpark-house-${i}`, 'obstacle', 'building', [xs[i - 1]!, x], [L0, [6.4, 7.2, 6.8][i % 3]!],
       [carparkStreet.roadZ[1], GROUND_Z])])),
   // Its end, and the houses round the other three sides: seen over the parapets, out of every car's reach.
-  box('carpark-house-end', 'obstacle', 'building', [STRIP_X, GROUND_X], [L0, 7.2], carparkStreet.roadZ),
-  ...neighbours('north', [-GROUND_X, -17.5, -11.5, -5, 1, 7.5, 13, 18.5, GROUND_X], [6.6, 8, 5.8, 7.4, 6.2, 8.2, 6.8, 7.6],
+  box('carpark-house-end', 'obstacle', 'building', [STRIP_X, EAST_X], [L0, 7.2], carparkStreet.roadZ),
+  ...neighbours('north', [WEST_X, -17.5, -11.5, -5, 1, 7.5, 13, 18.5, EAST_X], [6.6, 8, 5.8, 7.4, 6.2, 8.2, 6.8, 7.6],
     (along) => [along, [-GROUND_Z, NEIGHBOUR_Z]]),
   ...neighbours('west', [NEIGHBOUR_Z, -20.5, -14, -8, -1.5, 4.5, 10.5, 16, carparkStreet.frontZ[0]],
-    [6.2, 7.8, 6.8, 8.2, 5.8, 7.4, 6.6, 7.8], (along) => [[-GROUND_X, NEIGHBOUR_X], along]),
+    [6.2, 7.8, 6.8, 8.2, 5.8, 7.4, 6.6, 7.8], (along) => [[WEST_X, NEIGHBOUR_X], along]),
   ...neighbours('east', [NEIGHBOUR_Z, -19, -12.5, -6, 0.5, 7, 13.5, carparkStreet.roadZ[0]],
-    [7.6, 8.4, 7.2, 8.8, 7.8, 8.4, 7.4], (along) => [[STRIP_X, GROUND_X], along]),
+    [7.6, 8.4, 7.2, 8.8, 7.8, 8.4, 7.4], (along) => [[STRIP_X, EAST_X], along]),
   // Hose cabinets: by the core's doors on every deck, and at the ends of the island where a pillar holds one.
   ...CARPARK_FLOORS_Y.map((y, i) => cabinet(`l${i}-core`, y, [CORE.x[1], CORE.x[1] + 0.3], [-16.8, -16.16])),
   ...[L0, L1].map((y, i) => cabinet(`l${i}-north`, y, [SPINE_X - 0.32, SPINE_X + 0.32],

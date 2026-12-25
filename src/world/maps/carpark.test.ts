@@ -3,6 +3,7 @@ import type { AttemptSummary, GroundPoint, InputFrame, VehicleProfile } from '..
 import type { ColliderBox } from '../../runtime-types';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
+import { OVERHEAD_REACH_M } from '../../views/cameras';
 import { RAMP_GRADE, driveOverRamp, type RampDriveOptions } from '../../vehicle/ramp-test-world';
 import { ambientSchedules, car, GARAGE_CAR_MPS, scheduleForMode, turnBackDetour } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../actors';
@@ -16,7 +17,7 @@ import { vi as messages } from '../../messages';
 import { summaryRows } from '../../ui/attempt-summary';
 import { scenarios } from '../../lessons/scenarios';
 import {
-  CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkBaySlots, carparkDownRamps, carparkLayout, carparkRamps,
+  CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkBaySlots, carparkBuilding, carparkDownRamps, carparkLayout, carparkRamps,
   carparkStartBays, carparkStreet,
 } from './carpark';
 import { mapLayouts } from './index';
@@ -48,8 +49,8 @@ const footOf = (id: string) => CARPARK_FLOORS_Y[Number(id.at(-1)) - 1]!;
 const { footZ, headZ, laneX } = carparkRamps;
 
 describe('carpark map layout', () => {
-  it('is 46 x 9 x 68 m, with every solid and prop inside it', () => {
-    expect(environmentDimensions.carpark).toEqual([46, 9, 68]);
+  it('is 56 x 9 x 68 m, with every solid and prop inside it', () => {
+    expect(environmentDimensions.carpark).toEqual([56, 9, 68]);
     expect(mapLayouts.carpark).toBe(carparkLayout);
     expect(carparkLayout.id).toBe('carpark');
     expect(PROMOTED_ENVIRONMENT_IDS).toContain('carpark');
@@ -299,6 +300,37 @@ describe('carpark map layout', () => {
     for (const box of near.filter(({ id }) => !known.has(id))) {
       const polygon = colliderPolygon(box);
       expect(polygon.every(([x]) => x >= 18 - 1e-9) || polygon.every(([, , z]) => z >= 22 - 1e-9), box.id).toBe(true);
+    }
+  });
+
+  it('shows ground or roofs all over the overhead inset, wherever a car can go and however it stands', () => {
+    // The inset is a square round the car's middle, turned with it. Against each outer side of the drivable
+    // area: how far past it the square's corners get while the car's own corners stay inside.
+    const past = (profile: (typeof vehicles)[number], axis: 0 | 2, sign: 1 | -1) => Math.max(...Array.from({ length: 720 }, (_, i) => {
+      const yaw = i * Math.PI / 360;
+      const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] as const;
+      // Its body: the CUV's mirrors pass over the parapets.
+      const body = { ...profile, mirrorWidthM: profile.bodySizeM[0] };
+      const car = Math.max(...vehicleFootprint({ positionM: [0, 0, 0], rotation }, body).map((corner) => corner[axis] * sign));
+      return OVERHEAD_REACH_M * (Math.abs(Math.sin(yaw)) + Math.abs(Math.cos(yaw))) - car;
+    }));
+    const furthest = (axis: 0 | 2, sign: 1 | -1) => Math.max(...vehicles.map((profile) => past(profile, axis, sign)));
+    // The strip's parapets and the way out's east side, the west ramp's parapet, the end of the way out, the north parapet.
+    const east = carparkDownRamps.laneX[1] + furthest(0, 1), west = 17.75 + furthest(0, -1);
+    const south = carparkStreet.gateZ + furthest(2, 1), north = 21.75 + furthest(2, -1);
+    expect(dimX / 2).toBeGreaterThanOrEqual(Math.max(east, west) + 0.1);
+    expect(dimZ / 2).toBeGreaterThanOrEqual(Math.max(south, north));
+    // With a little for a push against a wall, and no wider than that takes: the next whole metre.
+    expect(dimX / 2).toBeLessThan(east + 0.6);
+    // In the east, roofs all the way from the strip on, and over the street's end.
+    const roofs = carparkLayout.solids.filter(({ id }) => id.startsWith('carpark-house-')).map((solid) => {
+      const { centerM: [x, , z], halfExtentsM: [hx, , hz] } = solid;
+      return { x: [x - hx, x + hx], z: [z - hz, z + hz] };
+    });
+    for (let x = carparkBuilding.stripX + 0.05; x < east; x += 0.25) {
+      for (let z = -north; z < south; z += 0.25) {
+        expect(roofs.some((roof) => x >= roof.x[0]! && x <= roof.x[1]! && z >= roof.z[0]! - 1e-9 && z <= roof.z[1]! + 1e-9), `${x}, ${z}`).toBe(true);
+      }
     }
   });
 

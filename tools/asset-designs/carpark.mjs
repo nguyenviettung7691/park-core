@@ -155,12 +155,13 @@ function floorPaint(layout) {
     road.push(ground([-9.8, -8.1], [-16.9, -9.6], at('coat'), palette.epoxyRed),
       flat([[-9.45, -9.6], [-8.6, -8.15], [-8.1, -8.15], [-8.1, -9.6]], 'coat', palette.epoxyRed),
       ground([-9.8, -8.1], [-16.95, -16.85], at('sign'), palette.roadYellow), ground([-8.15, -8.05], [-16.85, -9.4], at('sign'), palette.roadYellow));
-    // Where the motorbikes stand.
-    road.push(...[[-13.68, -10.3, -13.15, -11.1], [-2.1, 1.3, -17.3, -15.1], [2.5, 5.9, 15.1, 17.3]]
-      .filter(([x0]) => !(x0 === -2.1 && y === L2)).flatMap(([x0, x1, z0, z1]) => [
-        ground([x0, x1], [z0, z1], at('coat'), color),
+    // Where the motorbikes stand; those at the south end of the island on L0 are there in free drive alone.
+    for (const [x0, x1, z0, z1] of [[-13.68, -10.3, -13.15, -11.1], [-2.1, 1.3, -17.3, -15.1], [2.5, 5.9, 15.1, 17.3]]) {
+      if (x0 === -2.1 && y === L2) continue;
+      (x0 === 2.5 && y === L0 ? free : road).push(ground([x0, x1], [z0, z1], at('coat'), color),
         ...[[x0, x0 + 0.08], [x1 - 0.08, x1]].map((xs) => ground(xs, [z0, z1], at('sign'), palette.roadWhite)),
-        ...[[z0, z0 + 0.08], [z1 - 0.08, z1]].map((zs) => ground([x0 + 0.08, x1 - 0.08], zs, at('sign'), palette.roadWhite))]));
+        ...[[z0, z0 + 0.08], [z1 - 0.08, z1]].map((zs) => ground([x0 + 0.08, x1 - 0.08], zs, at('sign'), palette.roadWhite)));
+    }
     // Casting joints across aisle A and the cross aisles, gullies, and what tyres and rain leave.
     road.push(...[-14.6, -5.1, 3.4, 9.2].map((z) => ground([-8.05, -3.75], [z - 0.015, z + 0.015], at('joint'), palette.floorJoint)),
       ...[-11.5, -2.4, 6.6, 13.2].flatMap((x) => [[-21.7, -17.5], [y === L0 ? 19.5 : 17.5, 21.7]].map((zs) =>
@@ -263,7 +264,7 @@ export function authorCarpark({ root, addNode, addMesh, box }, layout, { pedestr
 
 /** What each mesh of the car park is made of, and the `words` on its walls. */
 function draw(layout) {
-  const out = { lit: [], hung: [], standing: [], free: [], over: [], words: [], openings: [] };
+  const out = { lit: [], hung: [], standing: [], free: [], over: [], words: [], boards: [], openings: [] };
   const faces = (list) => [facesGeometry(list)];
   const building = (solid) => {
     if (solid.id === 'carpark-core') return faces(core(solid, out));
@@ -288,12 +289,15 @@ function draw(layout) {
   structure.push(facesGeometry(out.standing));
   const paints = floorPaint(layout);
   return {
-    structure, road: paints.road, words: out.words, lit: out.lit,
+    structure, road: paints.road, words: out.words, boards: out.boards, lit: out.lit,
     overhead: [...beams(layout), facesGeometry([...out.hung, ...out.over])],
     lesson: [...solidParts('lesson'), ...lessonArrow([10.7, 1.77], palette.roadYellow)],
     free: [...raisedArm(layout.solids.find(({ id }) => id === 'carpark-barrier')), facesGeometry([...out.free, ...paints.free])],
   };
 }
 
+const { words, boards } = draw(carparkLayout);
 /** Every word written on the car park's walls, and where; the tests check that each can be read. */
-export const carparkWords = draw(carparkLayout).words;
+export const carparkWords = words;
+/** The boards on the street front's inner side, some with an arrow. */
+export const carparkBoards = boards;

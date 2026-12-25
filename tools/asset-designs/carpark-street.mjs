@@ -11,7 +11,7 @@ import { block, boxFaces, disc, ground, rangesOf, recess, rect, wallAround } fro
 
 // The street south of the car park and the houses all round it (issue #117): what a driver sees through
 // the gateways, over the parapets and from the roof. Faces are `{ points, color }`; `out` collects what
-// shines (`lit`) and every word written (`words`).
+// shines (`lit`), every word written (`words`) and the boards on the front (`boards`).
 
 const { frontZ, roadZ, tunnelX, passageM, gatewayM } = carparkStreet;
 const GREEN = [0.2, 0.42, 0.34], BROWN = [0.5, 0.32, 0.2], BLUE = [0.3, 0.46, 0.6], TEAL = [0.26, 0.5, 0.5];
@@ -184,7 +184,7 @@ export function stripes(frame, [s0, s1], [y0, y1], colorA, colorB, w, stepM = 0.
 const BOARDS = {
   west: [
     ['TẮT MÁY KHI ĐỖ XE', -13.4, 1.5, 4, 'signBlue', 'trafficWhite'],
-    ['LỐI RA', -5.9, 1.5, 2.8, 'signGreen', 'trafficWhite', 'left'],
+    ['NHƯỜNG NGƯỜI ĐI BỘ', -5.9, 1.5, 4, 'signGreen', 'trafficWhite'],
     ['CẤM HÚT THUỐC', 1.2, 1.5, 3, 'signRed', 'trafficWhite'],
     ['GIỮ VÉ CẨN THẬN', -13.4, 4.4, 3.6, 'signYellow', 'trim'],
     ['ĐI CHẬM', -0.4, 4.4, 2.6, 'signRed', 'trafficWhite'],
@@ -243,6 +243,7 @@ export function streetFront(solid, out) {
   }
   for (const [text, x, y, widthM, board, ink, arrow] of BOARDS[id]) {
     const s = inner.sOf(x);
+    out.boards.push({ text, arrow, at: inner.at(s, y, 0), axis: inner.axis, sign: inner.sign, widthM, heightM: 0.62 });
     faces.push(...block(inner, [s - widthM / 2, s + widthM / 2], [y, y + 0.62], [0, 0.03], palette[board]),
       ...write(out, inner, text, [s + (arrow ? 0.3 : 0), y + 0.18], 0.27, widthM - (arrow ? 1 : 0.4), 0.036, palette[ink]),
       ...arrow ? signArrow(inner, arrow, s - widthM / 2 + 0.42, y + 0.31, 0.44, 0.036, palette[ink]) : []);

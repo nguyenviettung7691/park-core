@@ -46,13 +46,14 @@ export const carparkSigns = [
   ...[L0, L1].map((y) => ({ shows: 'LỐI LÊN', arrow: 'ahead', x: -16.88, z: footZ + 0.5, y: y + LOW, axis: 2, sign: 1, widthM: 1.3, colors: BLUE })),
   ...noEntry(L0, [18.86, 21.74], footZ + 0.5, 1), ...noEntry(L1, [-16.94], headZ - 0.5, -1),
   { shows: 'LỐI XUỐNG', arrow: 'ahead', x: 21.5, z: headZ - 0.5, y: L1 + LOW, axis: 2, sign: -1, widthM: 1.5, colors: BLUE },
-  // In the open, on posts on the walls beside the ramp.
-  ...[18.12, 22.48].map((x) => ({ shows: 'no-entry', x, z: footZ + 0.04, y: L1 + LOW, axis: 2, sign: 1, postX: x })),
+  // In the open, on posts on the walls beside the ramp; here just inside them, clear of the roof's edge
+  // on one side and the neighbour's wall on the other.
+  ...[[18.36, 18.12], [22.24, 22.48]].map(([x, postX]) => ({ shows: 'no-entry', x, z: footZ + 0.04, y: L1 + LOW, axis: 2, sign: 1, postX })),
   { shows: 'LỐI XUỐNG', arrow: 'ahead', x: 21.84, z: headZ + 0.2, y: L2 + LOW, axis: 2, sign: -1, widthM: 1.5, colors: BLUE, postX: 22.48 },
   ...[-17.65, -13.83].map((x) => ({ shows: 'no-entry', x, z: headZ + 0.2, y: L2 + LOW, axis: 2, sign: -1, postX: x })),
   { shows: 'LỐI RA', arrow: 'ahead', x: downX, z: carparkStreet.gateZ - 0.3, y: L0 + LOW, axis: 2, sign: -1, widthM: 2.2, colors: GREEN },
-  // The ways on from the aisles, over the cross aisles.
-  ...[L0, L1].map((y) => ({ shows: 'LỐI LÊN', arrow: 'right', x: -7.35, z: 16.2, y: y + LOW, axis: 2, sign: -1, widthM: 1.45, colors: BLUE })),
+  // The ways on from the aisles, beside their ends and clear of the pipe along aisle A.
+  ...[L0, L1].map((y) => ({ shows: 'LỐI LÊN', arrow: 'right', x: -8.25, z: 16.2, y: y + LOW, axis: 2, sign: -1, widthM: 1.45, colors: BLUE })),
   { shows: 'LỐI RA', arrow: 'right', x: 11.12, z: -16.2, y: L1 + LOW, axis: 2, sign: 1, widthM: 1.45, colors: GREEN },
 ];
 

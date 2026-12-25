@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { scenarios } from '../lessons/scenarios.ts';
 import { buildGlb } from '../../tools/generate-assets.mjs';
-import { carparkArrows, carparkSigns, carparkWords } from '../../tools/asset-designs/carpark.mjs';
+import { carparkArrows, carparkBoards, carparkSigns, carparkWords } from '../../tools/asset-designs/carpark.mjs';
 import { ambientSchedules } from './actor-schedules.ts';
 import { environmentDimensions } from './environments.ts';
 import {
@@ -118,21 +118,31 @@ describe('the detail of the car park (issue #117)', () => {
     expect(createHash('sha256').update(seen.join('\n')).digest('hex')).toBe('b53e0f35e8c58055d3e83969de7be38fa2f5556e0750d7a5d4d0d16d1cde2088');
   });
 
+  const signedTurn = (from, to) => Math.atan2(from[0] * to[1] - from[1] * to[0], from[0] * to[0] + from[1] * to[1]);
+  /** The ways cars take: the traffic's and the tour's, each as legs with their length and direction. */
+  const ways = [...ambientSchedules.carpark.map(({ actor }) => actor).filter(({ kind }) => kind === 'car')
+    .map(({ path, pathY }) => path.map(([x, z], i) => [x, z, pathY?.[i] ?? 0])), carparkLayout.route.map(([x, z, y = 0]) => [x, z, y])]
+    .map((way) => way.slice(1).map((to, i) => {
+      const from = way[i], length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1e-9;
+      return { from, to, length, ahead: [(to[0] - from[0]) / length, (to[1] - from[1]) / length] };
+    }));
+  /** What a car heading `heading` at `gone` metres before the end of leg `i` does within `reachM`, and where. */
+  const onwardFrom = (legs, i, heading, gone, reachM) => {
+    for (let k = i + 1; k < legs.length && gone < reachM; k++) {
+      const turned = signedTurn(heading, legs[k].ahead);
+      if (Math.abs(turned) > 1.2) return { onward: turned > 0 ? 'right' : 'left', gone };
+      gone += legs[k].length;
+    }
+    return { onward: 'ahead', gone };
+  };
+
   it('points every arrow the way the circuit runs on its deck, and names each way on at the junction ahead', () => {
-    const cars = ambientSchedules.carpark.map(({ actor }) => actor).filter(({ kind }) => kind === 'car');
-    const ways = [...cars.map(({ path, pathY }) => path.map(([x, z], i) => [x, z, pathY?.[i] ?? 0])),
-      carparkLayout.route.map(([x, z, y = 0]) => [x, z, y])];
     const JUNCTION_M = 13;
-    const signedTurn = (from, to) => Math.atan2(from[0] * to[1] - from[1] * to[0], from[0] * to[0] + from[1] * to[1]);
     expect(carparkArrows.length).toBeGreaterThan(20);
     for (const { x, z, y, yawRad, turn } of carparkArrows) {
       const name = `${turn} arrow at ${x}, ${y}, ${z}`, heading = [-Math.sin(yawRad), -Math.cos(yawRad)];
       const found = [];
-      for (const way of ways) {
-        const legs = way.slice(1).map((to, i) => {
-          const from = way[i], length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1e-9;
-          return { from, to, length, ahead: [(to[0] - from[0]) / length, (to[1] - from[1]) / length] };
-        });
+      for (const legs of ways) {
         legs.forEach(({ from, to, length, ahead }, i) => {
           const t = Math.max(0, Math.min(length, (x - from[0]) * ahead[0] + (z - from[1]) * ahead[1])) / length;
           const [px, pz, py] = from.map((value, axis) => value + t * (to[axis] - value));
@@ -141,16 +151,7 @@ describe('the detail of the car park (issue #117)', () => {
           // Ways cross at the junctions; along the same line they all go the arrow's way.
           if (Math.abs(along) < 0.8) return;
           expect(along, name).toBeGreaterThan(0.8);
-          let gone = (1 - t) * length, onward = 'ahead';
-          for (let k = i + 1; k < legs.length && gone < JUNCTION_M; k++) {
-            const turned = signedTurn(heading, legs[k].ahead);
-            if (Math.abs(turned) > 1.2) {
-              onward = turned > 0 ? 'right' : 'left';
-              break;
-            }
-            gone += legs[k].length;
-          }
-          found.push({ onward, gone });
+          found.push(onwardFrom(legs, i, heading, (1 - t) * length, JUNCTION_M));
         });
       }
       // What turns only at a later junction goes straight on at this one.
@@ -164,6 +165,80 @@ describe('the detail of the car park (issue #117)', () => {
       expect(paint.filter((p) => Math.hypot(p[0] - x, p[2] - z) < 2.2 && Math.abs(p[1] - y) < 0.35).length,
         `paint at ${x}, ${z}`).toBeGreaterThanOrEqual(7);
     }
+  });
+
+  /** Every board with an arrow, on a wall or over a lane: where it is, and which way its reader heads. */
+  const pointing = [
+    ...carparkSigns.filter(({ arrow }) => arrow).map(({ shows, arrow, x, y, z, axis, sign }) => ({ shows, arrow, at: [x, y, z], axis, sign })),
+    ...carparkBoards.filter(({ arrow }) => arrow).map(({ text, ...board }) => ({ ...board, shows: text })),
+  ];
+
+  it('points no board against the circuit: cars that come up to it do go that way, to what it names', () => {
+    expect(pointing.length).toBeGreaterThan(6);
+    const wrong = [];
+    for (const { shows, arrow, at: [x, y, z], axis, sign } of pointing) {
+      const name = `${shows} ${arrow} at ${x}, ${y}, ${z}`, deckY = CARPARK_FLOORS_Y.findLast((floor) => floor <= y);
+      const heading = axis === 0 ? [-sign, 0] : [0, -sign], found = [];
+      for (const legs of ways) {
+        legs.forEach(({ from, to, length, ahead }, i) => {
+          if (ahead[0] * heading[0] + ahead[1] * heading[1] < 0.95 || length < 0.5) return;
+          // Read from up to 13 m before it, out of the lane beside it or the one that ends at it.
+          const before = (point) => (x - point[0]) * heading[0] + (z - point[1]) * heading[1];
+          const aside = Math.abs((x - from[0]) * heading[1] - (z - from[1]) * heading[0]);
+          if (aside > 3 || Math.abs(from[2] - deckY) > 0.2 || before(from) < 1 || before(to) > 13) return;
+          // A turn more than 5 m past it is the next junction's.
+          const start = Math.max(0, before(from) - 13), { onward } = onwardFrom(legs, i, heading, length - start, before(from) - start + 5);
+          const later = legs.slice(i).map((leg) => leg.to);
+          const next = later.find((point) => Math.abs(point[2] - deckY) > 1);
+          const leads = { 'LỐI LÊN': next?.[2] > deckY, 'LỐI XUỐNG': next?.[2] < deckY,
+            'LỐI RA': next ? next[2] < deckY : later.some((point) => point[1] > carparkStreet.gateZ) }[shows];
+          found.push({ onward, leads });
+        });
+      }
+      if (!found.some(({ onward, leads }) => onward === arrow && leads)) wrong.push(`${name}: cars go ${found.map(({ onward }) => onward)}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('keeps every sign and wall board clear of what it is not fixed to', () => {
+    const boards = [
+      ...carparkSigns.map(({ shows, x, y, z, axis, sign, widthM, colors }) => ({ name: `${shows} at ${x}, ${y}, ${z}`, x, z, axis, sign,
+        half: colors ? widthM / 2 : 0.33, ys: [y, y + (colors ? 0.33 : 0.66)], round: !colors, before: 0.05 })),
+      ...carparkBoards.map(({ text, at: [x, y, z], axis, sign, widthM, heightM }) => ({ name: `${text} at ${x}, ${y}, ${z}`, x, z, axis, sign,
+        half: widthM / 2, ys: [y, y + heightM], round: false, before: 0.05 })),
+    ];
+    const triangles = drawn.filter((name) => name !== 'Ground').flatMap((name) => meshTriangles(json, bytes, name));
+    const cut = new Set();
+    for (const { name, x, z, axis, sign, half, ys: [y0, y1], round, before } of boards) {
+      const along = 2 - axis, centre = [x, z][along / 2], plane = [x, z][axis / 2], middle = (y0 + y1) / 2;
+      const inside = (s, up) => (round ? Math.hypot(s - centre, up - middle) < half - 0.01
+        : Math.abs(s - centre) < half - 0.01 && up > y0 + 0.01 && up < y1 - 0.01);
+      // In no solid: its face, over the whole of it.
+      for (let i = 0; i <= 12; i++) {
+        for (let k = 0; k <= 8; k++) {
+          const s = centre + half * (i / 6 - 1), up = y0 + (y1 - y0) * k / 8;
+          if (!inside(s, up)) continue;
+          const point = axis === 0 ? [plane + sign * before, up, s] : [s, up, plane + sign * before];
+          for (const { id } of solids.filter((solid) => inBox(solid, point, 0))) cut.add(`${name} is in ${id}`);
+        }
+      }
+      // And nothing drawn passes through it: no edge of a triangle comes from before it to behind it.
+      const depth = (point) => (point[axis] - plane) * sign;
+      const through = triangles.some((points) => {
+        const depths = points.map(depth);
+        if (Math.max(...depths) < 0.08 || Math.min(...depths) > -0.08) return false;
+        const crossing = points.flatMap((a, i) => {
+          const b = points[(i + 1) % 3], [da, db] = [depths[i], depths[(i + 1) % 3]];
+          if (da * db >= 0) return [];
+          const t = da / (da - db);
+          return [[a[along] + t * (b[along] - a[along]), a[1] + t * (b[1] - a[1])]];
+        });
+        return crossing.length === 2 && Array.from({ length: 41 }, (_, i) => i / 40)
+          .some((t) => inside(crossing[0][0] + t * (crossing[1][0] - crossing[0][0]), crossing[0][1] + t * (crossing[1][1] - crossing[0][1])));
+      });
+      if (through) cut.add(`${name} is cut by a part`);
+    }
+    expect([...cut]).toEqual([]);
   });
 
   it('names both ways up and down, the way out, and closes the wrong end of each ramp', () => {
@@ -195,6 +270,19 @@ describe('the detail of the car park (issue #117)', () => {
         }
       }
       for (const digits of text.match(/[\d ]{7,}/g) ?? []) expect(digits.trim(), text).toMatch(/^000/);
+    }
+  });
+
+  it('paints the ground of each row of motorbikes in the mode that has the bikes', () => {
+    const rows = carparkLayout.props.filter(({ kind }) => kind === 'motorbike');
+    const pads = { true: meshTriangles(json, bytes, 'FreeDriveArt'), false: meshTriangles(json, bytes, 'FloorPaint') };
+    const under = (triangles, { x, z, y = 0 }) => triangles.some((points) => points.every((p) => Math.abs(p[1] - y) < 0.02)
+      && Math.min(...points.map((p) => p[0])) < x && Math.max(...points.map((p) => p[0])) > x
+      && Math.min(...points.map((p) => p[2])) < z && Math.max(...points.map((p) => p[2])) > z);
+    expect(rows.some(({ freeDriveOnly }) => freeDriveOnly)).toBe(true);
+    for (const bike of rows) {
+      const { id, freeDriveOnly = false } = bike;
+      expect([under(pads[freeDriveOnly], bike), under(pads[!freeDriveOnly], bike)], id).toEqual([true, false]);
     }
   });
 
