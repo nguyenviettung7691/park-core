@@ -1,10 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
 
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 
 export default defineConfig({
   define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_REVISION__: JSON.stringify(process.env.GITHUB_SHA ?? 'unavailable'),
   },
   build: {
