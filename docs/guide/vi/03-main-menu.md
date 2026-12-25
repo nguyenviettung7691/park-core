@@ -18,7 +18,7 @@ Mục {ui:curriculum} xếp chín bài theo thứ tự, kèm số bài bạn đ�
 
 ## Các nút ở cuối trang
 
-Phần còn lại của Park-Core nằm ở bốn nút và hai liên kết cuối trang.
+Phần còn lại của Park-Core nằm ở bốn nút và hai liên kết cuối trang. Các nút nhỏ dưới cùng mở thông tin về giấy phép, miễn trừ trách nhiệm, bảo mật, quyền riêng tư và ứng dụng. Cạnh đó là liên kết tới mã nguồn trên GitHub.
 
 | Nút | Mở ra |
 |---|---|

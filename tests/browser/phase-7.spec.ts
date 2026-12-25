@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { guideUrl } from '../../src/guide-files';
 import { vi } from '../../src/messages';
+import { INFO_PAGES, INFO_TOPICS } from '../../src/ui/info-content';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
 import { installObservationAndPad, calibrateThroughUi, selectGamepadDevice } from './lesson-driver';
 
@@ -87,6 +88,44 @@ test('pause help and settings contain focus and never resume driving on close', 
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
   await openSettings(page, 'view');
   await expect(page.locator('#camera-mode')).toHaveValue('chase');
+});
+
+test('footer information opens, scrolls and returns focus at 1024 x 768', { tag: '@smoke' }, async ({ page }) => {
+  const viewport = { width: 1024, height: 768 };
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await enterLessonMenu(page);
+  const footer = page.locator('.menu-info');
+  expect(await footer.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  for (const topic of INFO_TOPICS) {
+    const { title } = INFO_PAGES[topic];
+    const item = footer.getByRole('button', { name: title, exact: true });
+    await item.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: title, exact: true });
+    await expect(dialog).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    const body = dialog.locator('.popup-body');
+    expect(await body.evaluate((node) => node.scrollTop)).toBe(0);
+    if (topic === 'license') {
+      expect(await body.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    }
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+    if (topic === 'disclaimer') {
+      // No links: the keyboard still reaches the end of the text.
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('End');
+      await expect.poll(() => body.evaluate((node) =>
+        node.scrollTop + node.clientHeight >= node.scrollHeight - 1)).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(item).toBeFocused();
+  }
 });
 
 for (const [width, height] of [[1440, 900], [1024, 768]]) {

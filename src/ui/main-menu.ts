@@ -11,6 +11,8 @@ import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import { renderControlsFor } from './controls-guide';
 import { guideLink } from './guide-links';
 import { createLessonIllustration } from './lesson-illustrations';
+import { INFO_PAGES, INFO_TOPICS, REPO_URL, type InfoTopic } from './info-content';
+import { externalLink } from './info-popup';
 import type { InputSetup } from './screens';
 import { mountOfflineStatus } from './offline-status';
 import { mountInstallButton } from './install-button';
@@ -41,7 +43,17 @@ const ICONS = {
   gear: '<path d="M10.33 4.32c.43-1.76 2.92-1.76 3.35 0a1.72 1.72 0 0 0 2.57 1.06c1.54-.94 3.31.83 2.37 2.37a1.72 1.72 0 0 0 1.07 2.57c1.75.43 1.75 2.92 0 3.35a1.72 1.72 0 0 0-1.07 2.57c.94 1.54-.83 3.31-2.37 2.37a1.72 1.72 0 0 0-2.57 1.07c-.43 1.75-2.92 1.75-3.35 0a1.72 1.72 0 0 0-2.57-1.07c-1.54.94-3.31-.83-2.37-2.37a1.72 1.72 0 0 0-1.07-2.57c-1.75-.43-1.75-2.92 0-3.35a1.72 1.72 0 0 0 1.07-2.57c-.94-1.54.83-3.31 2.37-2.37 1-.6 2.3-.07 2.57-1.06z"/><circle cx="12" cy="12" r="3"/>',
   book: '<path d="M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm0 0V20"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
+  scale: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3.2 3.2 0 0 0 6 0zM19 7l-3 7a3.2 3.2 0 0 0 6 0z"/>',
+  alert: '<path d="M12 4 2.5 20h19zM12 10v4.5m0 2.5h.01"/>',
+  shield: '<path d="M12 3l7.5 2.8v5.7c0 4.4-3 7.8-7.5 9.5-4.5-1.7-7.5-5.1-7.5-9.5V5.8z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5m0-9h.01"/>',
+  github: '<path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>',
 } as const;
+
+const INFO_ICONS: Readonly<Record<InfoTopic, keyof typeof ICONS>> = {
+  license: 'scale', disclaimer: 'alert', security: 'shield', privacy: 'eye', about: 'info',
+};
 
 function icon(name: keyof typeof ICONS, className = 'action-icon'): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -297,8 +309,17 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
     nav.append(link);
   }
 
-  // 6. Footer notes
+  // 6. Footer: a note, then the information popups (#131)
   const notes = el('footer', 'menu-notes', body);
   el('p', 'safety-note', notes, vi.sandboxLabel);
-  el('p', 'safety-note', notes, vi.menuNotice);
+  const info = el('nav', 'menu-info', notes);
+  info.setAttribute('aria-label', 'Thông tin về Park-Core');
+  for (const topic of INFO_TOPICS) {
+    const item = deps.button(INFO_PAGES[topic].title, () => onAction({ type: 'open-info', topic }), info);
+    item.className = 'menu-info-item';
+    item.prepend(icon(INFO_ICONS[topic], 'menu-info-icon'));
+  }
+  const repo = externalLink({ text: 'GitHub', href: REPO_URL }, 'menu-info-item');
+  repo.prepend(icon('github', 'menu-info-icon'));
+  info.append(repo);
 }
