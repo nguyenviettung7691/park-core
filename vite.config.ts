@@ -2,6 +2,7 @@ import pkg from './package.json' with { type: 'json' };
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 import { guidePdfs } from './tools/guide/vite-plugin.ts';
+import { standInLock } from './tools/stand-in-lock.ts';
 
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 
@@ -17,7 +18,7 @@ export default defineConfig({
   },
   // Offline use (#4): a generated service worker saves every built file. It is active only in
   // the production build; src/pwa/offline.ts registers it.
-  plugins: [guidePdfs(), VitePWA({
+  plugins: [guidePdfs(), process.env.PARK_CORE_STAND_IN_LOCK === '1' && standInLock(), VitePWA({
     strategies: 'generateSW',
     registerType: 'prompt',
     injectRegister: false,
@@ -42,7 +43,9 @@ export default defineConfig({
       ],
     },
     workbox: {
-      globPatterns: ['**/*.{html,js,css,glb,woff2,svg,png,pdf}'],
+      globPatterns: ['**/*.{html,js,css,glb,woff2,svg,png,jpg,webp,pdf}'],
+      // The menu links only the Vietnamese guide (#133); the README links this one.
+      globIgnores: ['**/park-core-user-guide-en.pdf'],
       // The project's own asset gate for a vehicle and map pair; the 2 MiB default leaves out the largest map.
       maximumFileSizeToCacheInBytes: 5_000_000,
       // Only Vite's hashed JS/CSS. The default also skips the GLBs, so changed models would be missed.

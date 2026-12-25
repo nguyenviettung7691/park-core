@@ -9,6 +9,8 @@ import { GUIDE_FILES } from '../../src/guide-files';
 // is downloaded again even though its name did not change.
 const DIST = 'dist';
 const NOT_SAVED = /^(CNAME|sw\.js|workbox-[^/]+\.js|assets\/LICENSE|fonts\/OFL-[^/]+\.txt)$/;
+/** The README links it; the app does not (#133). */
+const ENGLISH_GUIDE = `guide/${GUIDE_FILES.en}`;
 const HASHED = /^assets\/[^/]+-[\w-]{8}\.(js|css)$/;
 
 function listFiles(dir: string): string[] {
@@ -32,13 +34,16 @@ const md5 = (bytes: Buffer) => createHash('md5').update(bytes).digest('hex');
 test('every built file is saved for offline use or listed as excluded', () => {
   const entries = precacheEntries();
   const distFiles = listFiles(DIST);
-  expect([...entries.keys()].sort()).toEqual(distFiles.filter((file) => !NOT_SAVED.test(file)).sort());
+  expect([...entries.keys()].sort()).toEqual(distFiles.filter((file) => !NOT_SAVED.test(file) && file !== ENGLISH_GUIDE).sort());
   expect([...entries.keys()].filter((file) => file.endsWith('.glb'))).toHaveLength(8);
 });
 
-test('both user guides are saved for offline use', () => {
+test('the menu\'s guide and pictures are saved for offline use, and the English guide only served', () => {
   const saved = [...precacheEntries().keys()].filter((file) => file.endsWith('.pdf'));
-  expect(saved.sort()).toEqual(Object.values(GUIDE_FILES).map((name) => `guide/${name}`).sort());
+  expect(saved).toEqual([`guide/${GUIDE_FILES.vi}`]);
+  expect(listFiles(DIST)).toContain(ENGLISH_GUIDE);
+  const pictures = [...precacheEntries().keys()].filter((file) => file.startsWith('assets/menu/') && !file.endsWith('.json'));
+  expect(pictures).toHaveLength(8);
 });
 
 test('files with stable names are fingerprinted by content', () => {

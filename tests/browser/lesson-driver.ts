@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { choose, chosen } from '../ui-journey';
 import type { AppObservation } from '../../src/app-observation';
 import type {
   AttemptSummary, LessonRuntime, StageId, Vec3Data, VehicleId, VehicleProfile, VehicleTelemetry,
@@ -219,8 +220,8 @@ async function setButton(page: Page, index: number, value: number) {
 }
 
 export async function selectGamepadDevice(page: Page): Promise<void> {
-  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
-  await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
+  await choose(page, 'input-source', 'gamepad');
+  await choose(page, 'input-device', '0');
 }
 
 // Guided manual calibration: one prompt at a time, each recorded with the same capture
@@ -348,13 +349,13 @@ export async function releasePad(page: Page): Promise<void> {
 
 // After a reload the saved calibration must be re-verified through the normal UI button.
 export async function ensureGamepadReady(page: Page): Promise<void> {
-  if (await page.locator('#input-source').inputValue() !== 'gamepad') {
-    await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
+  if (await chosen(page, 'input-source').inputValue() !== 'gamepad') {
+    await choose(page, 'input-source', 'gamepad');
   }
   await page.getByRole('button', { name: 'Tìm thiết bị', exact: true }).click();
   await expect(page.locator('#input-device option[value="0"]')).toHaveCount(1, { timeout: 5000 });
   if (await page.locator('#input-device').inputValue() !== '0') {
-    await page.getByLabel('Thiết bị', { exact: true }).selectOption('0', { timeout: 5000 });
+    await choose(page, 'input-device', '0');
   }
   const verify = page.locator('#verify-saved-calibration');
   if (await verify.count() > 0) await verify.click();

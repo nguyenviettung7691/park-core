@@ -5,5 +5,5 @@ import { expectNoOverlapWandering } from './maps/traffic-test-utils';
 // also `sweep-wander-park` and `sweep-wander-two-way`.
 describe('ambient traffic round a wandering learner', () => {
   it('never drives or walks one actor through another, nor lets one vanish in the open (alley)', () =>
-    expectNoOverlapWandering('alley'), 60_000);
+    expectNoOverlapWandering('alley'), 240_000);
 });

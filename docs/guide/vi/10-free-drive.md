@@ -4,9 +4,9 @@ Không có bài học, không có kết quả, chỉ có bạn và chiếc xe. L
 
 ## Bắt đầu một chuyến
 
-Bạn chọn bản đồ, thời điểm, thời tiết và những gì xuất hiện trên đường ở mục {ui:setupLabel}, như [chương 3](03-main-menu.md) đã chỉ.
+Bạn chọn bản đồ, thời điểm, thời tiết và những gì xuất hiện trên đường ở mục {ui:freeDrive}, như [chương 3](03-main-menu.md) đã chỉ.
 
-1. Chọn xong, nhấn {ui:freeDrive}.
+1. Chọn xong, nhấn {ui:startFreeDrive}.
 2. Thắt dây, cài số và lái như trong bài học.
 3. Muốn về chỗ xuất phát, nhấn {key:pause} rồi chọn {ui:resetPreview}.
 4. Muốn đổi bản đồ, nhấn {key:pause}, chọn {ui:closePreview} rồi chọn lại.
@@ -77,6 +77,6 @@ Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật c�
 
 {shot:contact | Xe vừa chạm đuôi một xe đang đỗ.}
 
-1. Đọc thông báo để biết xe đã chạm vào gì: người, xe đang chạy, hay vật cản như xe đỗ.
+1. Đọc thông báo để biết vì sao xe dừng: chạm người, chạm xe đang chạy, chạm vật cản như xe đỗ, hay đã hết khu vực lái.
 2. Nhấn {ui:resetPreview} để về chỗ xuất phát và lái lại.
 3. Muốn đổi bản đồ hoặc nghỉ, nhấn {ui:closePreview}.

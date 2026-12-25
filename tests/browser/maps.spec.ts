@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CONTACT_STOP_KEYS } from '../../src/contact-stop';
 import { vi } from '../../src/messages';
 import { basement, basementLayout } from '../../src/world/maps/basement';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, chosen, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import type {} from './fixtures/phase-8';
 import { openCapture } from './capture-page';
 import { untilSimulated, waitForSimulation } from './frames';
@@ -12,7 +12,7 @@ import { ensureGamepadReady, useLightGraphics } from './lesson-driver';
 test.use({ viewport: { width: 1280, height: 720 } });
 
 /** Starts free drive and returns the set of environment GLB ids requested while it loads. */
-async function startFreeDrive(page: Page, id: string): Promise<string[]> {
+async function driveOn(page: Page, id: string): Promise<string[]> {
   const requested = new Set<string>();
   const onRequest = (request: { url(): string }) => {
     const match = /\/assets\/environments\/([^/?]+)\.glb/.exec(request.url());
@@ -21,7 +21,7 @@ async function startFreeDrive(page: Page, id: string): Promise<string[]> {
   page.on('request', onRequest);
   const loaded = page.waitForResponse((response) =>
     response.url().includes(`/assets/environments/${id}.glb`) && response.status() === 200);
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await loaded;
   await expect(page.locator('#simulation')).toBeFocused();
   await expect(page.locator('#telemetry')).toBeVisible();
@@ -48,13 +48,13 @@ for (const id of ['alley', 'two-way', 'park', 'carpark']) {
 
     await page.goto('/');
     await enterLessonMenu(page);
-    await page.locator('#free-drive-map').selectOption(id);
-    expect(await startFreeDrive(page, id)).toEqual([id]);
+    await choose(page, 'free-drive-map', id);
+    expect(await driveOn(page, id)).toEqual([id]);
 
     await page.reload();
     await enterLessonMenu(page);
-    await expect(page.locator('#free-drive-map')).toHaveValue(id);
-    expect(await startFreeDrive(page, id)).toEqual([id]);
+    await expect(chosen(page, 'free-drive-map')).toHaveValue(id);
+    expect(await driveOn(page, id)).toEqual([id]);
 
     await expectWithinDrawBudget(page, id);
     expect(errors).toEqual([]);
@@ -66,9 +66,9 @@ test('the one-way street loads under its name and stays within 100 main-pass dra
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.locator('#free-drive-map').selectOption({ label: 'Đường 1 chiều' });
-  await expect(page.locator('#free-drive-map')).toHaveValue('roadside');
-  expect(await startFreeDrive(page, 'roadside')).toEqual(['roadside']);
+  await page.locator('#free-drive-map').getByRole('radio', { name: 'Đường 1 chiều', exact: true }).check();
+  await expect(chosen(page, 'free-drive-map')).toHaveValue('roadside');
+  expect(await driveOn(page, 'roadside')).toEqual(['roadside']);
   // At the spawn, then from the south end looking down the full street.
   await expectWithinDrawBudget(page, 'roadside');
   await expectWithinDrawBudget(page, 'roadside', 'south-end');
@@ -81,10 +81,10 @@ test('the basement loads under its name and stays within 100 main-pass draw call
   await page.goto('/');
   await enterLessonMenu(page);
   // From another map, so that the pick itself is what loads the basement.
-  await page.locator('#free-drive-map').selectOption('park');
-  await page.locator('#free-drive-map').selectOption({ label: 'Hầm gửi xe B1' });
-  await expect(page.locator('#free-drive-map')).toHaveValue('garage');
-  expect(await startFreeDrive(page, 'garage')).toEqual(['garage']);
+  await choose(page, 'free-drive-map', 'park');
+  await page.locator('#free-drive-map').getByRole('radio', { name: 'Hầm gửi xe B1', exact: true }).check();
+  await expect(chosen(page, 'free-drive-map')).toHaveValue('garage');
+  expect(await driveOn(page, 'garage')).toEqual(['garage']);
   // Without traffic; phase-8-assets.spec.ts gates the same places at their busiest.
   await expectWithinDrawBudget(page, 'garage');
   await expectWithinDrawBudget(page, 'garage', 'south-aisle');
@@ -94,7 +94,7 @@ test('the basement loads under its name and stays within 100 main-pass draw call
 
 /** Picks a map with nothing moving in it, which makes a drive there repeatable. */
 async function pickQuietMap(page: Page, id: string) {
-  await page.locator('#free-drive-map').selectOption(id);
+  await choose(page, 'free-drive-map', id);
   for (const id of ['world-cars', 'world-pedestrians']) {
     await page.locator(`label[for="${id}"]`).click();
     await expect(page.locator(`#${id}`)).not.toBeChecked();
@@ -108,7 +108,7 @@ test('driving up the ramp and out of the basement stops the drive with the map-e
   page.on('pageerror', (error) => errors.push(error.message));
   await openMenuWithPad(page);
   await pickQuietMap(page, 'garage');
-  await startFreeDrive(page, 'garage');
+  await driveOn(page, 'garage');
   const { westLineX, southLineZ, upLineX, topY, endZ } = basement;
   const { x, z } = basementLayout.spawn;
   // Out of the starting bay, back to the south aisle, up the ramp and straight on through the gateway.
@@ -139,7 +139,7 @@ test('the obstacles switch takes the basement\'s parked cars out of the way', as
   const obstacles = page.locator('#world-obstacles');
   await expect(obstacles).toBeEnabled();
   await expect(obstacles).toBeChecked();
-  await startFreeDrive(page, 'garage');
+  await driveOn(page, 'garage');
   const blocked = await driveFreely(page, line, 30);
   expect(blocked.paused).toBe('contact');
   await expect(page.locator('#status-message')).toHaveText(vi.contactStop);
@@ -154,7 +154,7 @@ test('the obstacles switch takes the basement\'s parked cars out of the way', as
   await page.reload();
   await ensureGamepadReady(page);
   await expect(obstacles).not.toBeChecked();
-  await startFreeDrive(page, 'garage');
+  await driveOn(page, 'garage');
   const free = await driveFreely(page, line, 30);
   expect(free.paused).toBeNull();
   expect(free.positionM[0]).toBeGreaterThan(parked.x + 2);
@@ -191,7 +191,7 @@ for (const { id, by, corners, pace, end } of mapEnds) {
     page.on('pageerror', (error) => errors.push(error.message));
     await openMenuWithPad(page);
     await pickQuietMap(page, id);
-    await startFreeDrive(page, id);
+    await driveOn(page, id);
     const { paused, positionM: [x, , z] } = corners ? await driveFreely(page, corners, 40, pace)
       : await backUpFreely(page, 15);
     expect(paused).toBe('contact');
@@ -212,7 +212,7 @@ test('driving over the park\'s grass to its edge stops the drive there', async (
   page.on('pageerror', (error) => errors.push(error.message));
   await openMenuWithPad(page);
   await pickQuietMap(page, 'park');
-  await startFreeDrive(page, 'park');
+  await driveOn(page, 'park');
   // Off the road over the lay-by, then up the open grass beside the footpath to the northern hedge: nothing
   // stands close to the way there, so late readings on a slow runner cannot swing the car into anything.
   const { paused, positionM: [x, , z] } = await driveFreely(page, [[-25, 1.25], [1.5, 1.25], [1.5, 24]], 40);
@@ -235,13 +235,13 @@ test('driving over the north end of the one-way street stops the drive with its 
   await useLightGraphics(page);
   await page.reload();
   await enterLessonMenu(page);
-  await page.locator('#free-drive-map').selectOption('roadside');
+  await choose(page, 'free-drive-map', 'roadside');
   // Straight ahead from the spawn the lane is clear of parked cars; no traffic makes the run repeatable.
   for (const id of ['world-cars', 'world-pedestrians']) {
     await page.locator(`label[for="${id}"]`).click();
     await expect(page.locator(`#${id}`)).not.toBeChecked();
   }
-  await startFreeDrive(page, 'roadside');
+  await driveOn(page, 'roadside');
   await page.keyboard.down('s');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   for (const [key, label] of [['ArrowRight', 'P…'], ['ArrowDown', 'R…'], ['ArrowDown', 'N…'],

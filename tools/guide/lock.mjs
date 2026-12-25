@@ -33,7 +33,7 @@ const LOCK_FILE = 'docs/guide/guide.lock.json';
 const UI_SOURCES = [
   'src/ui/**', 'src/lessons/**', 'src/input/**', 'src/storage/**', 'src/messages.ts', 'src/app.ts', 'src/main.ts',
   'index.html', 'src/runtime-types.ts', 'src/style.css', 'src/benchmark/style.css', 'public/fonts/**', 'public/park-core-mark.svg',
-  'src/audio/mix.ts', 'src/contact-stop.ts', 'src/guide-files.ts', 'src/haptics/rumble-model.ts',
+  'public/assets/menu/**', 'src/audio/mix.ts', 'src/contact-stop.ts', 'src/guide-files.ts', 'src/haptics/rumble-model.ts',
   'src/sensors/warnings.ts', 'src/vehicle/asset-contract.ts', 'src/vehicle/profiles.ts', 'src/vehicle/shifter.ts',
   'src/views/graphics-settings.ts', 'src/views/mirror-adjust.ts', 'src/views/seat-position.ts',
   'src/world/environments.ts', 'src/world/weather/conditions.ts', 'src/world/world-elements.ts',

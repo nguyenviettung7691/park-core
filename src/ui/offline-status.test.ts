@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { mountOfflineStatus, refreshOfflineStatus } from './offline-status';
+import { mountOfflineReady, mountOfflineUpdate, refreshOfflineStatus } from './offline-status';
 import type { OfflineStatus } from '../pwa/offline';
 
 afterEach(() => document.body.replaceChildren());
@@ -8,20 +8,20 @@ afterEach(() => document.body.replaceChildren());
 const NONE: OfflineStatus = { ready: false, updateReady: false, outdated: false };
 
 function mount(status: OfflineStatus | undefined, onUpdate = vi.fn()) {
-  mountOfflineStatus(document.body, status, onUpdate);
-  const root = document.querySelector<HTMLElement>('#offline-status')!;
+  mountOfflineReady(document.body, status);
+  mountOfflineUpdate(document.body, status, onUpdate);
   return {
-    root, onUpdate,
-    ready: root.querySelector<HTMLElement>('#offline-ready')!,
-    available: root.querySelector<HTMLElement>('#update-available')!,
-    button: root.querySelector<HTMLButtonElement>('#update-now')!,
+    onUpdate,
+    ready: document.querySelector<HTMLElement>('#offline-ready')!,
+    available: document.querySelector<HTMLElement>('#update-available')!,
+    button: document.querySelector<HTMLButtonElement>('#update-now')!,
   };
 }
 
 it('shows nothing before the app is saved', () => {
   for (const status of [undefined, NONE]) {
-    const { root, button } = mount(status);
-    expect(root.textContent?.replace(button.textContent ?? '', '').trim()).toBe('');
+    const { ready, available, button } = mount(status);
+    expect([ready.textContent, available.textContent]).toEqual(['', '']);
     expect(button.hidden).toBe(true);
     document.body.replaceChildren();
   }
@@ -46,13 +46,17 @@ it('shows the update notice and button', () => {
 });
 
 it('refresh keeps the same elements', () => {
-  const { root, ready, button } = mount(NONE);
-  refreshOfflineStatus(root, { ready: true, updateReady: true, outdated: false });
-  expect(root.querySelector('#offline-ready')).toBe(ready);
+  const { ready, available, button } = mount(NONE);
+  refreshOfflineStatus(document.body, { ready: true, updateReady: true, outdated: false });
+  expect(document.querySelector('#offline-ready')).toBe(ready);
   expect(ready.textContent).toBe('Sẵn sàng dùng ngoại tuyến');
-  expect(root.querySelector('#update-now')).toBe(button);
+  expect(document.querySelector('#update-now')).toBe(button);
   expect(button.hidden).toBe(false);
-  refreshOfflineStatus(root, { ready: true, updateReady: false, outdated: false });
+  refreshOfflineStatus(document.body, { ready: true, updateReady: false, outdated: false });
   expect(button.hidden).toBe(true);
-  expect(root.querySelector('#update-available')?.textContent).toBe('');
+  expect(available.textContent).toBe('');
+});
+
+it('refresh does nothing on a screen without the status', () => {
+  expect(() => refreshOfflineStatus(document.body, NONE)).not.toThrow();
 });

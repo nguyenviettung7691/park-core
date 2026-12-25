@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import { renderStats, untilSimulated, waitForFrames, waitForSimulation } from './frames';
 
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -12,11 +12,11 @@ test('night two-way drive: NPC beams and the L switch compile no new programs', 
 
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.locator('#free-drive-map').selectOption('two-way');
-  await page.locator('#free-drive-time').selectOption('night');
-  await page.locator('#free-drive-weather').selectOption('clear');
+  await choose(page, 'free-drive-map', 'two-way');
+  await choose(page, 'free-drive-time', 'night');
+  await choose(page, 'free-drive-weather', 'clear');
   await expect(page.locator('#world-cars')).toBeChecked();
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#simulation')).toBeFocused();
   await expect(page.locator('#telemetry')).toBeVisible();
 

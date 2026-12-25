@@ -1,7 +1,7 @@
-import { guideUrl, type GuideLang } from '../guide-files';
+import { guideUrl } from '../guide-files';
 import { vi } from '../messages';
 
-/* The links to the PDF user guide (#3), used by the main menu and the Help popup. */
+/* The link to the Vietnamese PDF user guide (#3), in the main menu and the Help popup. */
 
 function span(className: string, text: string): HTMLSpanElement {
   const element = document.createElement('span');
@@ -25,16 +25,13 @@ function newTabIcon(): SVGSVGElement {
   return svg;
 }
 
-/** A plain link, so opening a guide changes nothing in the app: a paused drive stays paused. */
-export function guideLink(lang: GuideLang, className: string): HTMLAnchorElement {
+/** A plain link, so opening the guide changes nothing in the app: a paused drive stays paused. */
+export function guideLink(className: string): HTMLAnchorElement {
   const link = document.createElement('a');
-  link.href = guideUrl(lang);
+  link.href = guideUrl('vi');
   link.target = '_blank';
   link.rel = 'noopener';
   link.className = `guide-link ${className}`;
-  if (lang === 'en') link.lang = 'en';
-  const spoken = span('sr-only', `, ${vi.guideNewTab}`);
-  spoken.lang = 'vi';
-  link.append(span('guide-link-label', lang === 'vi' ? vi.guideVi : vi.guideEn), spoken, newTabIcon());
+  link.append(span('guide-link-label', vi.guideVi), span('sr-only', `, ${vi.guideNewTab}`), newTabIcon());
   return link;
 }
