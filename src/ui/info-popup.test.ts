@@ -76,6 +76,24 @@ it('opens with the title focused, so a long text starts at the top', () => {
   expect(document.activeElement).toBe(element.querySelector('h1'));
 });
 
+it('keeps Tab inside a popup without links, and lets the keyboard return to its text', () => {
+  const { element } = mountInfo('disclaimer');
+  const close = element.querySelector<HTMLButtonElement>('.popup-close')!;
+  const text = element.querySelector<HTMLElement>('.popup-body')!;
+  const press = (shiftKey: boolean) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Tab', shiftKey });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(press(false)).toBe(true);
+  expect(document.activeElement).toBe(close);
+  expect(press(true)).toBe(true);
+  expect(document.activeElement).toBe(text);
+  expect(text.getAttribute('role')).toBe('region');
+  expect(document.getElementById(text.getAttribute('aria-labelledby')!)?.textContent)
+    .toBe(INFO_PAGES.disclaimer.title);
+});
+
 it('closes with Escape and with the close button', () => {
   const { element, action } = mountInfo('privacy');
   element.querySelector('h1')!.dispatchEvent(

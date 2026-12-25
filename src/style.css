@@ -2513,6 +2513,11 @@ svg {
   outline: none;
 }
 
+/* Inside the edge: the popup clips anything drawn around its body. */
+.popup-body[role='region']:focus-visible {
+  outline-offset: -2px;
+}
+
 .info-card p,
 .info-list {
   margin: 0;

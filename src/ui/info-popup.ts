@@ -30,6 +30,10 @@ export function renderInfoPopup(body: HTMLElement, topic: InfoTopic): void {
   // Focus starts here, not on the first link, so a long text opens at the top.
   title.tabIndex = -1;
   title.dataset.initialFocus = '';
+  title.id = 'info-title';
+  body.tabIndex = 0;
+  body.setAttribute('role', 'region');
+  body.setAttribute('aria-labelledby', title.id);
   if (page.notice) el('p', 'popup-callout popup-callout--warn', body, page.notice);
   for (const section of page.sections) {
     const card = el('section', 'popup-card info-card', body);

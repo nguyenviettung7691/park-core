@@ -61,6 +61,15 @@ test('footer information opens, scrolls and returns focus at 1024 x 768', { tag:
     if (topic === 'license') {
       expect(await body.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     }
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+    if (topic === 'disclaimer') {
+      // No links: the keyboard still reaches the end of the text.
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('End');
+      await expect.poll(() => body.evaluate((node) =>
+        node.scrollTop + node.clientHeight >= node.scrollHeight - 1)).toBe(true);
+    }
     await page.keyboard.press('Escape');
     await expect(item).toBeFocused();
   }
