@@ -245,6 +245,19 @@ export interface ActorDefinition {
   readonly floorY?: number;
   /** The sloping floor the actor follows, instead of `floorY` (never both). */
   readonly floor?: FloorProfile;
+  /**
+   * Cars only: floor height at each path point, even between them, instead of `floorY` and `floor` (never
+   * with either). Same length as `path`. For paths that pass above themselves or each other: such a car
+   * meets other actors and the learner only where their heights differ by less than half a storey.
+   */
+  readonly pathY?: readonly number[];
+  /**
+   * Cars in free drive only, with the detour 'wait' and no `headOn`: the path is closed (last point =
+   * first). The car is there from the start, whatever its entry's `startS` and `periodS`, and drives
+   * round without end. Its give-way stretches hold on every lap; one over the seam ends past the
+   * path's length.
+   */
+  readonly circuit?: true;
   /** Cars only: the vehicle model this NPC is drawn and boxed as. */
   readonly model?: VehicleId;
   /**
@@ -300,7 +313,8 @@ export interface AmbientActorEntry {
   readonly periodS: number;
   /**
    * A due start waits while any of the learner's footprint is in this area: where a learner who has
-   * found the road clear would be hit by an actor appearing now. Absent: no such wait.
+   * found the road clear would be hit by an actor appearing now. Absent: no such wait. For an actor with
+   * `pathY` the area lies on the deck at its centre's height.
    */
   readonly startClearOf?: OrientedRegion;
 }

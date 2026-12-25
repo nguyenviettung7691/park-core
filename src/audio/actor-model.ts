@@ -19,12 +19,20 @@ export const MAX_STEPS_PER_FRAME = 2;
 export const MAX_STRIDE_JUMP_M = 2;
 export const MAX_POSE_JUMP_M = 5;
 
-/** Horizontal (x/z) distance from the listener; Infinity when any input is non-finite. */
-export function actorDistanceM(listener: Listener, positionM: Vec3Data): number {
+/**
+ * Horizontal (x/z) distance from the listener, or with `inSpace` (an actor with its own path heights,
+ * `ActorPose.ownHeights`) the distance in three dimensions; Infinity when any input is non-finite.
+ */
+export function actorDistanceM(listener: Listener, positionM: Vec3Data, inSpace = false): number {
   const dx = positionM[0] - listener.positionM[0];
   const dz = positionM[2] - listener.positionM[2];
-  const d = Math.hypot(dx, dz);
+  const d = inSpace ? Math.hypot(dx, positionM[1] - listener.positionM[1], dz) : Math.hypot(dx, dz);
   return Number.isFinite(d) ? d : Infinity;
+}
+
+/** The distance an actor is heard from: in plan, or in space for one with its own path heights. */
+export function poseDistanceM(listener: Listener, pose: ActorPose): number {
+  return actorDistanceM(listener, pose.positionM, pose.ownHeights === true);
 }
 
 export function actorGain(distanceM: number, kind: ActorPose['kind']): number {
@@ -35,9 +43,9 @@ export function actorGain(distanceM: number, kind: ActorPose['kind']): number {
   return ((range - distanceM) / (range - REF_DISTANCE_M)) ** 2;
 }
 
-/** -1 (left) to 1 (right), using the learner's right vector (cos h, -sin h). */
-export function actorPan(listener: Listener, positionM: Vec3Data): number {
-  const distance = actorDistanceM(listener, positionM);
+/** -1 (left) to 1 (right), using the learner's right vector (cos h, -sin h); `inSpace` as actorDistanceM. */
+export function actorPan(listener: Listener, positionM: Vec3Data, inSpace = false): number {
+  const distance = actorDistanceM(listener, positionM, inSpace);
   if (!(distance >= 0.01) || !Number.isFinite(distance)) return 0;
   const h = listener.headingRad;
   const dot = (positionM[0] - listener.positionM[0]) * Math.cos(h) -
@@ -56,10 +64,10 @@ export function selectNearestCars(
   for (let i = 0; i < poses.length; i += 1) {
     const pose = poses[i]!;
     if (pose.kind !== 'car' || !pose.visible) continue;
-    const d = actorDistanceM(listener, pose.positionM);
+    const d = poseDistanceM(listener, pose);
     if (!(d < CAR_RANGE_M)) continue;
     let at = out.length;
-    while (at > 0 && actorDistanceM(listener, out[at - 1]!.positionM) > d) at -= 1;
+    while (at > 0 && poseDistanceM(listener, out[at - 1]!) > d) at -= 1;
     if (at >= max) continue;
     if (out.length < max) out.push(pose);
     for (let j = out.length - 1; j > at; j -= 1) out[j] = out[j - 1]!;

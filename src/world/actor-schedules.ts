@@ -67,6 +67,8 @@ export function car(
   options: {
     readonly floorY?: number;
     readonly floor?: FloorProfile;
+    readonly pathY?: readonly number[];
+    readonly circuit?: true;
     readonly model?: VehicleId;
     readonly giveWayM?: readonly [fromM: number, toM: number];
     readonly giveWayCurrentOnly?: boolean;
@@ -74,12 +76,14 @@ export function car(
     readonly giveWayToLearner?: boolean;
   } = {},
 ): ActorDefinition {
-  const { floorY, floor, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays,
+  const { floorY, floor, pathY, circuit, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays,
     giveWayToLearner } = options;
   return {
     id, kind: 'car', halfExtentsM: NPC_CAR_HALF_EXTENTS_M[model], path, cruiseMps, detour, model,
     ...(floorY === undefined ? {} : { floorY }),
     ...(floor === undefined ? {} : { floor }),
+    ...(pathY === undefined ? {} : { pathY }),
+    ...(circuit === undefined ? {} : { circuit }),
     ...(giveWayM === undefined ? {} : { giveWayM }),
     ...(giveWayCurrentOnly === undefined ? {} : { giveWayCurrentOnly }),
     ...(furtherGiveWays === undefined ? {} : { furtherGiveWays }),
