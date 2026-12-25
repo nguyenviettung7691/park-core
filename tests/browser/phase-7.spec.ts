@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { vi } from '../../src/messages';
+import { INFO_PAGES, INFO_TOPICS } from '../../src/ui/info-content';
 import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
 import { installObservationAndPad, calibrateThroughUi, selectGamepadDevice } from './lesson-driver';
 
@@ -34,6 +35,35 @@ test('visual lesson goal remains a briefing until the learner explicitly starts'
   await expect(page.locator('#simulation')).toHaveAccessibleName(vi.stage1);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: vi.resumeLesson, exact: true })).toBeVisible();
+});
+
+test('footer information opens, scrolls and returns focus at 1024 x 768', { tag: '@smoke' }, async ({ page }) => {
+  const viewport = { width: 1024, height: 768 };
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await enterLessonMenu(page);
+  const footer = page.locator('.menu-info');
+  expect(await footer.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  for (const topic of INFO_TOPICS) {
+    const { title } = INFO_PAGES[topic];
+    const item = footer.getByRole('button', { name: title, exact: true });
+    await item.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: title, exact: true });
+    await expect(dialog).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    const body = dialog.locator('.popup-body');
+    expect(await body.evaluate((node) => node.scrollTop)).toBe(0);
+    if (topic === 'license') {
+      expect(await body.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(item).toBeFocused();
+  }
 });
 
 test('pause help and settings contain focus and never resume driving on close', { tag: '@smoke' }, async ({ page }) => {

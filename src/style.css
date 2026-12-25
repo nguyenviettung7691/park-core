@@ -2498,6 +2498,11 @@ svg {
   color: var(--text-strong);
 }
 
+/* Decorative: the link's hidden text already says it opens a new tab. */
+.menu-info a.menu-info-item::after {
+  content: '↗' / '';
+}
+
 .menu-info-icon {
   width: 16px;
   height: 16px;
