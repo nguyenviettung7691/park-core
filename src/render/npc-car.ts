@@ -70,6 +70,8 @@ export interface NpcCarPose {
   readonly strideM: number;
   readonly steerRad: number;
   readonly braking: boolean;
+  /** Backing out tail first. */
+  readonly reversing: boolean;
   readonly indicator: Indicator;
 }
 
@@ -218,6 +220,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
   makeLit(root);
 
   const brake = shape.getObjectByName('BrakeLampsLit');
+  const reverse = shape.getObjectByName('ReverseLampsLit');
   const turnLeft = shape.getObjectByName('TurnSignalLeftLit');
   const turnRight = shape.getObjectByName('TurnSignalRightLit');
   return {
@@ -228,6 +231,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
       for (const wheel of wheels) wheel.rotation.x = spin;
       for (const pivot of steerPivots) pivot.rotation.y = pose.steerRad;
       if (brake) brake.visible = pose.braking;
+      if (reverse) reverse.visible = pose.reversing;
       const flashOn = Math.floor(timeS * BLINK_HZ * 2) % 2 === 0;
       if (turnLeft) turnLeft.visible = pose.indicator === 'left' && flashOn;
       if (turnRight) turnRight.visible = pose.indicator === 'right' && flashOn;

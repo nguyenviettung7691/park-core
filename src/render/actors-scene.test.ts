@@ -21,9 +21,11 @@ function pose(id: string, patch: Partial<ActorPose> = {}): ActorPose {
 
 function build() {
   const template = vehicleTemplate();
-  const lamp = new Object3D();
-  lamp.name = 'BrakeLampsLit';
-  template.getObjectByName('Exterior')!.add(lamp);
+  for (const name of ['BrakeLampsLit', 'ReverseLampsLit']) {
+    const lamp = new Object3D();
+    lamp.name = name;
+    template.getObjectByName('Exterior')!.add(lamp);
+  }
   return createActorsScene(definitions, templates(template), null);
 }
 
@@ -119,6 +121,17 @@ describe('actors scene', () => {
     expect(lamp.visible).toBe(false);
     const braking = [pose('ped-1'), pose('car-1', { braking: true })];
     scene.update(braking, braking, 1, 0);
+    expect(lamp.visible).toBe(true);
+  });
+
+  it('shows reverse lamps only while backing out', () => {
+    const scene = build();
+    const lamp = scene.group.getObjectByName('ReverseLampsLit')!;
+    const forward = [pose('ped-1'), pose('car-1')];
+    scene.update(forward, forward, 1, 0);
+    expect(lamp.visible).toBe(false);
+    const backing = [pose('ped-1'), pose('car-1', { reversing: true })];
+    scene.update(backing, backing, 1, 0);
     expect(lamp.visible).toBe(true);
   });
 
