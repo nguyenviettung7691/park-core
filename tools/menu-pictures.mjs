@@ -72,5 +72,5 @@ for (const { file, bytes } of pictures) {
   writeFileSync(join(out, file), bytes);
   console.log(`public/assets/menu/${file}: ${bytes.length} bytes`);
 }
-writeFileSync(join(out, 'pictures.json'),
+writeFileSync(new URL('./menu-pictures.json', import.meta.url),
   `${JSON.stringify(Object.fromEntries(pictures.map(({ name }) => [name, modelHash(name)])), null, 2)}\n`);

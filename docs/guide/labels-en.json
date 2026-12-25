@@ -52,7 +52,7 @@
   "ui:lockedStage": { "vi": "Đã khóa — hoàn thành giai đoạn trước", "en": "Locked: complete the previous stage first" },
   "ui:openHistory": { "vi": "Lịch sử lượt lái", "en": "Attempt history" },
   "ui:guideVi": { "vi": "Hướng dẫn sử dụng (PDF)", "en": "User guide, PDF" },
-  "ui:guideEn": { "vi": "English guide (PDF)", "en": "this guide" },
+  "ui:startFreeDrive": { "vi": "Bắt đầu", "en": "Start" },
   "ui:cuv": { "vi": "CUV (xe gầm cao)", "en": "CUV, high off the ground" },
   "ui:vehicleLabel": { "vi": "Chọn xe", "en": "Choose a car" },
   "ui:freeDriveMapLabel": { "vi": "Bản đồ lái tự do", "en": "Free drive map" },

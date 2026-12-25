@@ -42,7 +42,8 @@ export const SHOTS = [
   },
   {
     id: 'menu-setup', group: 'ui', state: 'menu', args: { select: 4, map: 'two-way' },
-    window: [1024, 1700], crop: '.setup-panel', width: 800,
+    // The whole menu fits in this height, so nothing has to scroll.
+    window: [1024, 2300], crop: '.free-drive-panel', width: 800,
   },
   {
     id: 'gamepad-guide', group: 'ui', state: 'help', window: PAGE,

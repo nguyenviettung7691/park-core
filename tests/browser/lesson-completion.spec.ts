@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, enterLessonMenu } from '../ui-journey';
 import type { StageId, VehicleId } from '../../src/contracts';
 import { lessonGear } from '../../src/lessons/lesson-direction';
 import { scenarios } from '../../src/lessons/scenarios';
@@ -23,7 +23,7 @@ async function openMenuAfterReload(page: Page) {
 async function startStage(
   page: Page, vehicleId: VehicleId, stageId: StageId, capture?: (name: string) => Promise<void>,
 ) {
-  await page.locator('#vehicle').selectOption(vehicleId);
+  await choose(page, 'vehicle', vehicleId);
   for (const other of STAGE_IDS) {
     const choice = page.locator(`[data-stage-id="${other}"]`);
     if (STAGE_IDS.indexOf(other) <= STAGE_IDS.indexOf(stageId)) await expect(choice).not.toHaveAttribute('data-locked', 'true');

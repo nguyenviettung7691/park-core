@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
-import { enterLessonMenu, openSettings, closeSettings } from '../ui-journey';
+import { choose, closeSettings, enterLessonMenu, freeDriveStart, openSettings, startFreeDrive } from '../ui-journey';
 import { untilSimulated, waitForAnimationFrames, waitForFrames } from './frames';
 import { vi } from '../../src/messages';
 
@@ -21,7 +21,7 @@ declare global {
 async function open(page: Page) {
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#simulation')).toBeFocused();
   await expect(page.locator('#telemetry')).toBeVisible();
 }
@@ -108,7 +108,7 @@ async function checkFreshViewport(browser: Browser, url: string, width: number, 
     await installAudioMock(page);
     await page.goto(url);
     await enterLessonMenu(page);
-    await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+    await startFreeDrive(page);
     await waitForPointerLock(page);
     const canvas = page.locator('#simulation');
     await expect(canvas).toHaveAttribute('data-engine', /three\.js/i);
@@ -281,9 +281,9 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   });
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
-  await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
-  await expect(page.getByRole('button', { name: 'Lái tự do', exact: true })).toBeDisabled();
+  await choose(page, 'input-source', 'gamepad');
+  await choose(page, 'input-device', '0');
+  await expect(freeDriveStart(page)).toBeDisabled();
   await page.getByRole('button', { name: 'Hiệu chuẩn thiết bị', exact: true }).click();
   const capture = page.locator('[data-calibration-capture]');
   for (const value of [-1, 0, 1]) {
@@ -303,7 +303,7 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   for (let step = 0; step < 14; step++) await skip.click();
   await expect(page.locator('[data-calibration-step]')).toHaveText(vi.lookSetupComplete);
   await page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true }).click();
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#telemetry')).toBeVisible();
   await setButton(page, 6, 1);
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
@@ -330,7 +330,7 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
     window.dispatchEvent(event);
   });
   await expect(resume).toBeDisabled();
-  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('keyboard');
+  await choose(page, 'input-source', 'keyboard');
   await expect(resume).toBeEnabled();
   await resume.click();
   await waitForPointerLock(page);
@@ -351,8 +351,8 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   });
   await page.goto('/');
   await enterLessonMenu(page);
-  await page.getByLabel('Nguồn điều khiển', { exact: true }).selectOption('gamepad');
-  await page.getByLabel('Thiết bị', { exact: true }).selectOption('0');
+  await choose(page, 'input-source', 'gamepad');
+  await choose(page, 'input-device', '0');
   await page.locator('[data-controller-profile="xbox-series-x"]').click();
   // Each required movement check needs the control seen at rest first, registers the hold (the
   // instruction turns to "release"), then advances once the control is back at rest.
@@ -378,7 +378,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   expect(savedEntries).toHaveLength(1);
   expect(savedEntries[0]).toMatchObject({ headlightsButton: 10 });
   expect(savedEntries[0]).not.toHaveProperty('wipersButton');
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await expect(page.locator('#telemetry')).toBeVisible();
   const gear = page.locator('[data-telemetry="gear"]');
   await expect(gear).toHaveText('P');
@@ -433,7 +433,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await page.goto('/');
   await enterLessonMenu(page);
   expect(await page.evaluate(() => window.testAudioStats.contexts)).toBe(0);
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await waitForPointerLock(page);
   await expect.poll(() => page.evaluate(() => window.testAudioStats.resumes)).toBe(1);
   await keyboardDrive(page);
@@ -514,7 +514,7 @@ test('keeps visual proximity warnings when AudioContext is unavailable', async (
   await page.goto('/');
   await enterLessonMenu(page);
   expect(await page.evaluate(() => window.testAudioStats.contexts)).toBe(0);
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await startFreeDrive(page);
   await waitForPointerLock(page);
   await expect(page.locator('#status-message')).toContainText('Âm thanh cảnh báo không khả dụng');
   await keyboardDrive(page);
@@ -829,7 +829,7 @@ test('repeatedly opens and closes the preview without uncaught errors', async ({
   await page.goto('/');
   await enterLessonMenu(page);
   for (let cycle = 0; cycle < 3; cycle++) {
-    await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+    await startFreeDrive(page);
     await waitForPointerLock(page);
     await expect(page.locator('#telemetry')).toBeVisible();
     await page.keyboard.press('Escape');

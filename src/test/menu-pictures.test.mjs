@@ -15,7 +15,7 @@ const pictures = [
   ...ENVIRONMENT_IDS.map((id) => ({ name: `map-${id}`, url: mapPictureUrl(id), model: `/assets/environments/${id}.glb` })),
   ...VEHICLES.map((id) => ({ name: `car-${id}`, url: carPictureUrl(id), model: `/assets/vehicles/${id}.glb` })),
 ];
-const recorded = () => JSON.parse(readFileSync(served('/assets/menu/pictures.json'), 'utf8'));
+const recorded = () => JSON.parse(readFileSync(resolve(root, 'tools/menu-pictures.json'), 'utf8'));
 
 describe('menu pictures', () => {
   it('has one for every map and car, and no other', () => {

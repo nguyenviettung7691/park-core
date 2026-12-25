@@ -10,7 +10,7 @@ Bạn chỉ làm việc này một lần, khi còn mạng.
 2. Chờ tới khi dòng {ui:offlineReady} hiện ra. Nếu chờ lâu mà chưa thấy, tải lại trang.
 3. Lần sau, mở đúng địa chỉ đó bằng cùng trình duyệt. Không có mạng vẫn lái được.
 
-Tài liệu này cũng được lưu cùng. Khi mất mạng, bạn vẫn mở được bằng nút {ui:guideVi} ở cuối màn hình chính.
+Tài liệu này cũng được lưu cùng. Khi mất mạng, bạn vẫn mở được bằng nút {ui:guideVi} ở đầu màn hình chính.
 
 > Đừng dùng cửa sổ ẩn danh. Khi bạn đóng cửa sổ đó, trình duyệt xóa hết những gì đã lưu.
 

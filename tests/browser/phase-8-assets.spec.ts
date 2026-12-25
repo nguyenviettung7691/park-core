@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { scenarios } from '../../src/lessons/scenarios';
 import { STAGE_IDS } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
-import { closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
+import { choose, closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
 import type {} from './fixtures/phase-8';
 import { openCapture } from './capture-page';
 
@@ -189,7 +189,7 @@ test('captures the real updated menu and chase view', async ({ page }, info) => 
   await page.goto('/');
   await enterLessonMenu(page);
   await page.screenshot({ path: info.outputPath('app-menu.png') });
-  await page.getByLabel('Chọn xe').selectOption('cuv');
+  await choose(page, 'vehicle', 'cuv');
   await openSettings(page, 'view');
   await page.locator('#camera-mode').selectOption('chase');
   await page.locator('#overhead-view').check();

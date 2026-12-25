@@ -6,7 +6,7 @@ import type { SettingsSaveV1, SettingsTab } from '../../src/runtime-types';
 import type { TimeOfDay, Weather } from '../../src/world/weather/conditions';
 import { openCapture } from '../browser/capture-page';
 import { calibrateThroughUi, driveLesson, installObservationAndPad } from '../browser/lesson-driver';
-import { openSettings } from '../ui-journey';
+import { choose, openSettings, startFreeDrive } from '../ui-journey';
 
 /* Brings a fresh page to each state the user guide pictures (#3). */
 
@@ -122,8 +122,8 @@ const calibration: State = async (page, args) => {
   }, mode === 'manual');
   await openMenu(page);
   await openSettings(page, 'input');
-  await page.locator('#input-source').selectOption('gamepad');
-  await page.locator('#input-device').selectOption('0');
+  await choose(page, 'input-source', 'gamepad');
+  await choose(page, 'input-device', '0');
   if (mode === 'profile') await page.locator('[data-controller-profile="xbox-series-x"]').click();
   else await page.locator('#calibrate-device').click();
   await expect(page.locator('.calibration')).toBeVisible();
@@ -219,7 +219,7 @@ const drive: State = async (page, args) => {
     progress: { lastFreeDriveMap: map, lastTimeOfDay: time, lastWeather: weather },
     settings: changes,
   });
-  await beginDrive(page, () => press(page, vi.freeDrive));
+  await beginDrive(page, () => startFreeDrive(page));
   if (gear) await engage(page, gear);
   for (const [key, seconds] of keys) await hold(page, key, seconds);
   if (look) {

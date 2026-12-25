@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterLessonMenu } from '../ui-journey';
+import { choose, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import { STAGE_IDS } from '../../src/lessons/stage-ids';
 
 test('all vehicle and environment assets load and render through WebGL', async ({ page }) => {
@@ -37,10 +37,12 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
       return response;
     };
   });
-  let sedanAttempts = 0;
+  // Only the drive's first request fails: the menu loads the same model for its turning car (#133).
+  let failSedan = false;
   await page.route('**/assets/vehicles/sedan.glb', async (route) => {
-    sedanAttempts++;
-    if (sedanAttempts === 1) await route.abort();
+    const fail = failSedan;
+    failSedan = false;
+    if (fail) await route.abort();
     else await route.continue();
   });
   await page.goto('/');
@@ -60,8 +62,8 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   await expect(page.locator('#start-stage')).toBeEnabled();
   await expect(page.getByRole('button', { name: /ghi nhận thành công/i })).toHaveCount(0);
 
-  await page.getByLabel('Chọn xe').selectOption('cuv');
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await choose(page, 'vehicle', 'cuv');
+  await startFreeDrive(page);
   await expect(page.locator('#screen-layer [role="status"]')).toContainText('Đang chuẩn bị');
   await expect.poll(() => requests).toContain('/assets/vehicles/cuv.glb');
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
@@ -69,8 +71,10 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   await expect(page.locator('[data-stage-id="2"]')).toHaveAttribute('data-locked', 'true');
   await expect(page.getByRole('heading', { name: 'Park-Core', exact: true })).toBeVisible();
 
-  await page.getByLabel('Chọn xe').selectOption('sedan');
-  await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+  await choose(page, 'vehicle', 'sedan');
+  await expect(page.locator('[data-car-preview]')).toHaveAttribute('data-live', '');
+  failSedan = true;
+  await startFreeDrive(page);
   await expect(page.getByRole('alert')).toContainText('Không thể tải mẫu xe');
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
   await expect(page.locator('#simulation')).toBeVisible();
@@ -84,7 +88,7 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
     await expect(page.locator('#simulation')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Lái tự do', exact: true }).click();
+    await startFreeDrive(page);
     await expect(page.locator('#simulation')).toBeVisible();
     await expect(page.locator('#telemetry')).toBeVisible();
   }

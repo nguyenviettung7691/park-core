@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { guideUrl } from '../../src/guide-files';
 import { vi } from '../../src/messages';
-import { closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
+import { choose, closeSettings, enterLessonMenu, openSettings, startFreeDrive } from '../ui-journey';
 import { startReleaseServer, type ReleaseServer } from './release-server';
 
 // Offline use and updates (#4) on the real production build and service worker.
@@ -55,7 +55,7 @@ async function drive(page: Page, kind: 'lesson' | 'free') {
     await page.getByRole('button', { name: 'Bắt đầu bài học', exact: true }).click();
     await page.getByRole('button', { name: 'Bắt đầu lái', exact: true }).click();
   } else {
-    await page.getByRole('button', { name: vi.freeDrive, exact: true }).click();
+    await startFreeDrive(page);
   }
   await expect(page.locator('#simulation')).toBeVisible({ timeout: 60_000 });
 }
@@ -175,7 +175,7 @@ test('an update is offered in the menu and replaces the whole release', async ({
 test('an update keeps saved data', async ({ page }) => {
   await openApp(page);
   await waitReady(page);
-  await page.locator('#vehicle').selectOption('cuv');
+  await choose(page, 'vehicle', 'cuv');
   // History opens its database at the app's own version; then seed one raw record.
   await page.getByRole('button', { name: vi.openHistory, exact: true }).click();
   await expect(page.locator('main[data-screen^="history-list"]')).toBeVisible();
