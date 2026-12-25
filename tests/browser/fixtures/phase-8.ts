@@ -182,9 +182,9 @@ const peakPoses: Partial<Record<EnvironmentId, readonly (GroundPose & {
   // In the cross lane, looking back along it.
   alley: [{ id: 'cross-lane-peak', x: -2.4, y: 0, z: -2, yawRad: Math.PI / 2 }],
   // On L1, from the head of the lanes south over the whole building: every deck's cars count, seen or not.
-  // On the roof, from the south of aisle B north-west over the whole deck.
+  // On the roof, from the north end of aisle B south-west over the whole deck.
   carpark: [{ id: 'l1-peak', x: 5.9, y: 2.8, z: -19.6, yawRad: Math.PI },
-    { id: 'roof-peak', x: 9.7, y: 5.6, z: 6.5, yawRad: Math.PI / 4 }],
+    { id: 'roof-peak', x: 9.7, y: 5.6, z: -16.6, yawRad: 2.83 }],
   // Down the whole road from its west end. A learner still at the start would hold the +X car back.
   'two-way': [{ id: 'west-peak', x: -23.5, y: 0, z: -1.6, yawRad: -Math.PI / 2,
     metAt: { x: 20, y: 0, z: -8.7, yawRad: Math.PI / 2 } }],

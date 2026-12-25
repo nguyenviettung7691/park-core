@@ -164,7 +164,7 @@ for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '
 // drives up across the south aisle as they come through. The alley in a night storm: 72 calls in the
 // cross lane as the car and two walkers come up behind. The two-way street and the park: 83 calls each,
 // from the west end down the whole road with five actors out. The car park: 95 calls on L1, looking south,
-// and 96 on the roof, looking north-west; 81 at the start, by day, with the camera turned to the north-east.
+// and 97 on the roof, looking south-west; 81 at the start, by day, with the camera turned to the north-east.
 const busiestPlaces = [
   { environment: 'roadside', pose: 'north-end', conditions: '&time=night&rain=storm', atS: 88, yawRad: -2.8, actors: 5 },
   { environment: 'garage', pose: 'spawn', conditions: '&time=daytime', atS: 160, yawRad: 0, actors: 4 },
