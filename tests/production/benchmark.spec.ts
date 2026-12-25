@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { standInEnv } from '../../tools/quiet-browser';
+import { installStandInLock } from '../../tools/stand-in-lock';
 
 test.use({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
 
@@ -47,6 +49,8 @@ test('built benchmark page serves its assets and blocks start without metadata',
 
 test('resizing during warm-up interrupts the case instead of measuring', async ({ page, browserName }) => {
   test.setTimeout(90000);
+  // The resize would confine the developer's cursor (#136). The built app has no stand-in of its own.
+  if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
   await page.goto('/benchmark.html');
   await fillCiMetadata(page, browserName);
   await beginCase(page);

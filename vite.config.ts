@@ -2,6 +2,7 @@ import pkg from './package.json' with { type: 'json' };
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 import { guidePdfs } from './tools/guide/vite-plugin.ts';
+import { standInLock } from './tools/stand-in-lock.ts';
 
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 
@@ -17,7 +18,7 @@ export default defineConfig({
   },
   // Offline use (#4): a generated service worker saves every built file. It is active only in
   // the production build; src/pwa/offline.ts registers it.
-  plugins: [guidePdfs(), VitePWA({
+  plugins: [guidePdfs(), process.env.PARK_CORE_STAND_IN_LOCK === '1' && standInLock(), VitePWA({
     strategies: 'generateSW',
     registerType: 'prompt',
     injectRegister: false,

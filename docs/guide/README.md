@@ -12,7 +12,7 @@ For whoever changes the guide, person or agent. No page of the guide is made fro
 ## Commands
 
 - `npm run guide:build` retakes outdated pictures, prints the PDFs and updates the lock. Commit all of it.
-  Add `-- --channel chrome` to use installed Chrome, or `-- --all` to redo everything.
+  Add `-- --all` to redo everything.
 - `npm run guide:check` needs no browser. It says what is outdated, missing or misspelt.
 
 After a build, look at the printed pages that changed: each lesson and the control card must stay on one page.
