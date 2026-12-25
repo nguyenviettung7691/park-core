@@ -134,7 +134,8 @@ test('the obstacles switch takes the basement\'s parked cars out of the way', as
   // Out of the starting bay, round the pillar and through a row of bays with one parked car in it.
   const parked = basementLayout.props.find(({ kind, x, z }) => kind === 'parked-car' && x === 6.4 && z === 4.6)!;
   const { x, z } = basementLayout.spawn;
-  const line = [[x, z], [-15.5, z], [-11.4, parked.z], [12, parked.z]] as const;
+  // It ends well short of the pillar beyond, as a slow runner sees the end late.
+  const line = [[x, z], [-15.5, z], [-11.4, parked.z], [10, parked.z]] as const;
   const obstacles = page.locator('#world-obstacles');
   await expect(obstacles).toBeEnabled();
   await expect(obstacles).toBeChecked();
@@ -171,12 +172,13 @@ const mapEnds: readonly {
   { id: 'alley', by: 'the gateway ahead of the start', corners: [[-12.35, 16], [-12.35, 4], [-12, 0], [-12, -14]], pace: TIGHT_LANES,
     end: { x: [-13, -11], z: [-9, -5.5] } },
   { id: 'alley', by: 'the gateway at the end of the lanes',
-    // Wide round both corners, where the houses stand back for it.
-    corners: [[-12.35, 16], [-12.35, 5], [-12.5, 3], [-12.5, -2.5], [-4, -1.9], [0, -1.5], [12.55, -1.45], [12.4, -8],
-      [12.35, -24]], pace: TIGHT_LANES,
+    // Wide round both corners, where the houses stand back for it, and mid-lane between them until the bay.
+    corners: [[-12.35, 16], [-12.35, 4.3], [-12.7, 2.8], [-12.7, -2.7], [-4.7, -2.05], [2.2, -2.05], [6.4, -1.15],
+      [12.4, -1.15], [12.4, -24]], pace: TIGHT_LANES,
     end: { x: [11.4, 13.2], z: [-18.8, -15.5] } },
   { id: 'two-way', by: 'the far end of the road',
-    corners: [[-24, 1.5], [-19, 1.5], [-14, -0.2], [18, -0.2], [23, 1.5], [34, 1.5]], end: { x: [25.5, 29], z: [0.5, 2.5] } },
+    // Well out round the parked cars, then back into the lane.
+    corners: [[-24, 1.5], [-19, 1.5], [-14, -0.8], [18, -0.8], [23, 1], [34, 1]], end: { x: [25.5, 29], z: [0.5, 2.5] } },
   { id: 'two-way', by: 'the road behind the start, backwards', end: { x: [-29, -25.5], z: [1, 2] } },
   { id: 'park', by: 'the far end of the road', corners: [[-25, 1.25], [34, 1.25]], end: { x: [25.5, 29], z: [0.5, 2] } },
   { id: 'park', by: 'the road behind the start, backwards', end: { x: [-29, -25.5], z: [0.7, 1.8] } },
@@ -211,14 +213,16 @@ test('driving over the park\'s grass to its edge stops the drive there', async (
   await openMenuWithPad(page);
   await pickQuietMap(page, 'park');
   await startFreeDrive(page, 'park');
-  // Off the road between two trees, then along the grass to the fence beside the pavilion.
-  const { paused, positionM: [x, , z] } = await driveFreely(page,
-    [[-25, 1.25], [13.5, 1.25], [18.65, 6.4], [34, 6.4]], 40);
+  // Off the road over the lay-by, then up the open grass beside the footpath to the northern hedge: nothing
+  // stands close to the way there, so late readings on a slow runner cannot swing the car into anything.
+  const { paused, positionM: [x, , z] } = await driveFreely(page, [[-25, 1.25], [1.5, 1.25], [1.5, 24]], 40);
   expect(paused).toBe('contact');
   await expect(page.locator('#status-message')).toHaveText(vi.contactStop);
-  expect(x).toBeGreaterThan(25.5);
-  expect(x).toBeLessThan(29.35);
-  expect(z).toBeGreaterThan(5);
+  // Nose against the hedge (its near side is at z = 19), past every tree beside the way.
+  expect(x).toBeGreaterThan(0.5);
+  expect(x).toBeLessThan(2.5);
+  expect(z).toBeGreaterThan(16);
+  expect(z).toBeLessThan(17.5);
   expect(errors).toEqual([]);
 });
 

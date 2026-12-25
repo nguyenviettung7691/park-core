@@ -34,4 +34,17 @@ describe('the free drive of the browser tests', () => {
     target.dispatchEvent(new CustomEvent('park-core:observation', { detail }));
     await expect(drive).resolves.toEqual({ paused: 'contact', positionM: [] });
   });
+
+  it('gives the place of the stop, not of the last reading before it', async () => {
+    const target = Object.assign(page(null), { __parkCoreRenderStats: () => ({ simulationS: 5.8 }) });
+    const drive = runFreeDrive(plan);
+    // Heading +X at 3 m/s, last read 0.8 simulated seconds before the contact.
+    const telemetry = { simulationTimeS: 5, headingRad: -Math.PI / 2, signedSpeedMps: 3, pose: { positionM: [10, 0.5, 2] } };
+    for (const detail of [{ kind: 'telemetry', telemetry }, { kind: 'paused', reason: 'contact' }]) {
+      target.dispatchEvent(new CustomEvent('park-core:observation', { detail }));
+    }
+    const { paused, positionM } = await drive;
+    expect(paused).toBe('contact');
+    [12.4, 0.5, 2].forEach((at, i) => expect(positionM[i]).toBeCloseTo(at, 9));
+  });
 });

@@ -13,8 +13,11 @@ const SPACING_M = 0.1;
 /** How a drive takes its line. Both cars can turn in about 4.1 m. */
 export interface DrivePace { readonly speedMps: number; readonly lookaheadM: number; readonly cornerRadiusM: number }
 const OPEN_ROAD: DrivePace = { speedMps: 3, lookaheadM: 3, cornerRadiusM: 4.8 };
-/** For lanes and gateways with a hand's breadth to spare: slower, closer to the line and nearly at full lock. */
-export const TIGHT_LANES: DrivePace = { speedMps: 2, lookaheadM: 1.5, cornerRadiusM: 4.3 };
+/**
+ * For lanes and gateways with a hand's breadth to spare: slower, closer to the line and nearly at full lock.
+ * It looks further ahead than it drives in 0.8 s: with less, readings that far apart make it weave.
+ */
+export const TIGHT_LANES: DrivePace = { speedMps: 1.8, lookaheadM: 1.9, cornerRadiusM: 4.3 };
 const SHIFT_TO_DRIVE = ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft'];
 const SHIFT_TO_REVERSE = ['ArrowRight', 'ArrowDown', 'ArrowLeft'];
 
