@@ -37,6 +37,37 @@ test('visual lesson goal remains a briefing until the learner explicitly starts'
   await expect(page.getByRole('button', { name: vi.resumeLesson, exact: true })).toBeVisible();
 });
 
+test('pause help and settings contain focus and never resume driving on close', { tag: '@smoke' }, async ({ page }) => {
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await page.locator('#start-stage').click();
+  await page.getByRole('button', { name: vi.startDriving, exact: true }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.pointerLockElement))).toBe(true);
+  await expect(page.locator('#view-controls')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: vi.help, exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const first = dialog.getByRole('button').first();
+  const last = dialog.getByRole('button').last();
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: vi.help, exact: true })).toBeFocused();
+  await openSettings(page, 'view');
+  await expect(page.locator('#simulation')).toHaveJSProperty('inert', true);
+  await page.locator('#camera-mode').selectOption('chase');
+  await closeSettings(page);
+  await expect(page.getByRole('button', { name: vi.settingsTitle, exact: true })).toBeFocused();
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await openSettings(page, 'view');
+  await expect(page.locator('#camera-mode')).toHaveValue('chase');
+});
+
 test('footer information opens, scrolls and returns focus at 1024 x 768', { tag: '@smoke' }, async ({ page }) => {
   const viewport = { width: 1024, height: 768 };
   await page.setViewportSize(viewport);
@@ -73,37 +104,6 @@ test('footer information opens, scrolls and returns focus at 1024 x 768', { tag:
     await page.keyboard.press('Escape');
     await expect(item).toBeFocused();
   }
-});
-
-test('pause help and settings contain focus and never resume driving on close', { tag: '@smoke' }, async ({ page }) => {
-  await page.goto('/');
-  await enterLessonMenu(page);
-  await page.locator('#start-stage').click();
-  await page.getByRole('button', { name: vi.startDriving, exact: true }).click();
-  await expect.poll(() => page.evaluate(() => Boolean(document.pointerLockElement))).toBe(true);
-  await expect(page.locator('#view-controls')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: vi.help, exact: true }).focus();
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  const first = dialog.getByRole('button').first();
-  const last = dialog.getByRole('button').last();
-  await first.focus();
-  await page.keyboard.press('Shift+Tab');
-  await expect(last).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(first).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: vi.help, exact: true })).toBeFocused();
-  await openSettings(page, 'view');
-  await expect(page.locator('#simulation')).toHaveJSProperty('inert', true);
-  await page.locator('#camera-mode').selectOption('chase');
-  await closeSettings(page);
-  await expect(page.getByRole('button', { name: vi.settingsTitle, exact: true })).toBeFocused();
-  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
-  await openSettings(page, 'view');
-  await expect(page.locator('#camera-mode')).toHaveValue('chase');
 });
 
 for (const [width, height] of [[1440, 900], [1024, 768]]) {
