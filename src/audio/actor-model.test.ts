@@ -9,7 +9,7 @@ const listener: Listener = { positionM: [0, 0, 0], headingRad: 0 };
 
 function pose(id: string, kind: ActorPose['kind'], x: number, z: number, visible = true): ActorPose {
   return {
-    id, kind, visible, positionM: [x, 0, z], yawRad: 0, braking: false, strideM: 0, steerRad: 0, indicator: 'off',
+    id, kind, visible, positionM: [x, 0, z], yawRad: 0, pitchRad: 0, braking: false, strideM: 0, steerRad: 0, indicator: 'off',
   };
 }
 

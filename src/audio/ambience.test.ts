@@ -10,7 +10,10 @@ import {
   AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, MARKET_PEAK_GAIN,
   RAIN_PEAK_GAIN, ROOM_PEAK_GAIN, ROOSTER_PEAK_GAIN, SHELTER_OUTDOOR_SCALE, THUNDER_PEAK_GAIN,
   HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, TRAFFIC_PEAK_GAIN, VENDOR_PEAK_GAIN, WIND_PEAK_GAIN,
+  CHIME_PEAK_GAIN, DOOR_PEAK_GAIN, DRIP_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, FANS_PEAK_GAIN,
+  SHELTER_GATE_SCALE, SQUEAK_PEAK_GAIN,
 } from './mix';
+import { synthChime, synthDoor, synthDrip, synthEchoBike, synthSqueak } from './voices/basement';
 import { synthBird } from './voices/birds';
 import { BED_SPECS } from './voices/beds';
 import { createVoiceKit, type VoiceKit } from './voices/core';
@@ -301,6 +304,39 @@ describe('createAmbienceSounds beds', () => {
   });
 });
 
+describe('basement beds', () => {
+  const inBasement = (nearOutside: number): AmbienceFrame =>
+    ({ ...frame('garage', 'storm', 'noon', true), nearOutside });
+
+  it('runs the fans with a steady 100 Hz tone, and trades them for the street up the ramp', () => {
+    const { ctx, bus, sounds } = setup();
+    sounds.update(inBasement(0), 0.016);
+    const below = bedTargets(ctx, bus);
+    // rain, wind, air, room, traffic, fans.
+    expect(below).toHaveLength(6);
+    expect(below[5]).toBeCloseTo(FANS_PEAK_GAIN, 12);
+    expect(below[4]).toBeCloseTo(TRAFFIC_PEAK_GAIN * SHELTER_OUTDOOR_SCALE, 12);
+    expect(ctx.oscillators.filter((o) => o.frequency.value === 100)).toHaveLength(1);
+    const before = counts(ctx);
+    sounds.update(inBasement(1), 0.016);
+    const above = bedTargets(ctx, bus);
+    expect(above[5]).toBeCloseTo(FANS_PEAK_GAIN * 0.3, 12);
+    expect(above[4]).toBeCloseTo(TRAFFIC_PEAK_GAIN * SHELTER_GATE_SCALE, 12);
+    expect(above[0]).toBeCloseTo(RAIN_PEAK_GAIN * SHELTER_GATE_SCALE, 12);
+    expect(counts(ctx)).toEqual(before);
+  });
+
+  it('dispose() stops the fans and their tone', () => {
+    const { ctx, sounds } = setup();
+    sounds.update(inBasement(0), 0.016);
+    sounds.dispose();
+    for (const n of [...ctx.sources, ...ctx.oscillators]) {
+      expect(n.stop).toHaveBeenCalledTimes(1);
+      expect(n.disconnect).toHaveBeenCalledTimes(1);
+    }
+  });
+});
+
 type Kind = keyof AmbienceOneShots;
 interface Play { kind: Kind; peak: number; delayS: number }
 
@@ -317,6 +353,8 @@ function recorder(random: () => number = () => 0) {
   const oneShots: AmbienceOneShots = {
     thunder: stub('thunder'), rooster: stub('rooster'), bird: stub('bird'), bark: stub('bark'),
     horn: stub('horn'), motorbike: stub('motorbike'), vendor: stub('vendor'),
+    echoBike: stub('echoBike'), squeak: stub('squeak'), door: stub('door'), chime: stub('chime'),
+    drip: stub('drip'),
   };
   const sounds = createAmbienceSounds(kit, random, oneShots);
   const of = (kind: Kind) => plays.filter((p) => p.kind === kind);
@@ -336,6 +374,8 @@ describe('createAmbienceSounds one-shots', () => {
     expect(synthOneShots).toEqual({
       thunder: synthThunder, rooster: synthRooster, bird: synthBird, bark: synthBark,
       horn: synthHorn, motorbike: synthMotorbike, vendor: synthVendor,
+      echoBike: synthEchoBike, squeak: synthSqueak, door: synthDoor, chime: synthChime,
+      drip: synthDrip,
     });
   });
 
@@ -486,6 +526,77 @@ describe('createAmbienceSounds one-shots', () => {
     expect(covered.of(kind)[0]!.peak).toBeCloseTo(peak * SHELTER_OUTDOOR_SCALE, 12);
   });
 
+  const BASEMENT: AmbienceFrame = { ...frame('garage', 'clear', 'noon', true), nearOutside: 0 };
+
+  it.each([
+    ['echoBike', 20, ECHO_BIKE_PEAK_GAIN],
+    ['squeak', 30, SQUEAK_PEAK_GAIN],
+    ['door', 25, DOOR_PEAK_GAIN],
+    ['chime', 40, CHIME_PEAK_GAIN],
+    ['drip', 8, DRIP_PEAK_GAIN],
+  ] as const)('%s plays each gap at full peak below, 0.3 of it at street level, and silence() restarts it',
+    (kind, gapS, peak) => {
+      const { sounds, of, run } = recorder();
+      sounds.update(BASEMENT, 0.05);
+      run(BASEMENT, gapS - 0.5);
+      expect(of(kind)).toHaveLength(0);
+      run(BASEMENT, 1);
+      expect(of(kind)).toHaveLength(1);
+      expect(of(kind)[0]!.peak).toBeCloseTo(peak, 12);
+      sounds.silence();
+      sounds.update(BASEMENT, 0.05);
+      run(BASEMENT, gapS - 0.5);
+      expect(of(kind)).toHaveLength(1);
+      run(BASEMENT, 1);
+      expect(of(kind)).toHaveLength(2);
+
+      const above = recorder();
+      above.run({ ...BASEMENT, nearOutside: 1 }, gapS + 1);
+      expect(above.of(kind)[0]!.peak).toBeCloseTo(peak * 0.3, 12);
+    });
+
+  it('lets thunder in up the ramp', () => {
+    for (const [nearOutside, scale] of [[0, SHELTER_OUTDOOR_SCALE], [1, SHELTER_GATE_SCALE]] as const) {
+      const { of, run } = recorder();
+      run({ ...frame('garage', 'storm', 'noon', true), nearOutside }, 11);
+      expect(of('thunder')[0]!.peak).toBeCloseTo(THUNDER_PEAK_GAIN * scale, 12);
+    }
+  });
+
+  // Recorded before the basement's sounds were added: a new kind must not draw from the shared
+  // random stream on a map that does not play it.
+  it.each([
+    ['roadside', 'heavy-rain', 20, 'bird@16.8 rooster@42.7 bird@45.1 thunder@61.3 horn@69.3 bird@73.8 ' +
+      'motorbike@88.7 rooster@105.3 bird@108.3'],
+    ['alley', 'heavy-rain', 16, 'rooster@42.5 bark@54.3 bark@54.3+0.40 bark@76.5 bark@76.5+0.32 ' +
+      'bark@76.5+0.65 thunder@86.8 rooster@100.6'],
+    ['two-way', 'storm', 14, 'thunder@27.2 thunder@38.3 thunder@49.7 rooster@58.1 thunder@79.4 ' +
+      'thunder@100.1 thunder@119.2'],
+    ['park', 'heavy-rain', 13, 'bird@36.4 rooster@42.5 bird@60.5 bird@77.3 rooster@85.2 thunder@86.8 bird@116.9'],
+    ['carpark', 'storm', 12, 'thunder@28.6 rooster@42.5 thunder@55.8 thunder@66.9 thunder@78.3 ' +
+      'rooster@100.6 thunder@108.0'],
+  ] as const)('keeps the random sequence of %s', (environmentId, weather, draws, sequence) => {
+    let seed = 7;
+    let drawn = 0;
+    const { sounds, plays } = recorder(() => {
+      drawn += 1;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    });
+    // As the preview sends it: every map's frame carries a height.
+    const f = { ...frame(environmentId, weather, 'daybreak', environmentId === 'carpark'), nearOutside: 0 };
+    const heard: string[] = [];
+    for (let i = 0; i < 1200; i += 1) {
+      const before = plays.length;
+      sounds.update(f, 0.1);
+      for (const { kind, delayS } of plays.slice(before)) {
+        heard.push(`${kind}@${(i / 10).toFixed(1)}${delayS ? `+${delayS.toFixed(2)}` : ''}`);
+      }
+    }
+    expect(heard.join(' ')).toBe(sequence);
+    expect(drawn).toBe(draws);
+  });
+
   it('a bark event plays barkCount barks 0.25 to 0.4 s apart', () => {
     for (const r of [0, 0.5, 0.99]) {
       const { of, run } = recorder(() => r);
@@ -544,6 +655,7 @@ describe('createAmbienceSounds one-shots', () => {
     const sounds = createAmbienceSounds(kit, () => 0, {
       thunder: careless, rooster: careless, bird: careless, bark: careless,
       horn: careless, motorbike: careless, vendor: careless,
+      echoBike: careless, squeak: careless, door: careless, chime: careless, drip: careless,
     });
     sounds.update(STORM, 0.05);
     for (let i = 0; i < 220; i += 1) sounds.update(STORM, 0.05);

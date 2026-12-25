@@ -9,7 +9,7 @@ import {
 } from './metrics';
 
 export const REPORT_SCHEMA_VERSION = 1;
-export const WORKLOAD_VERSION = 1;
+export const WORKLOAD_VERSION = 2;
 export const REQUIRED_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 export const REQUIRED_REFRESH_HZ = 60;
 export const MAX_INVALID_ATTEMPTS = 20;
@@ -111,7 +111,7 @@ export interface CaseReport {
 }
 export interface BenchmarkReport {
   readonly schemaVersion: 1;
-  readonly workloadVersion: 1;
+  readonly workloadVersion: 2;
   readonly generatedAt: string;
   readonly buildRevision: string;
   readonly timing: MeasurementTiming;
@@ -259,7 +259,8 @@ export function buildReport(input: {
     workload: {
       environment: 'garage', spawn: 'sandbox', gear: 'P', parkingBrake: true,
       drawingBuffer: REQUIRED_DRAWING_BUFFER, settings: sharedSettings,
-      note: 'Stationary sampled Garage views; not a proven worst-case view. Audio muted.',
+      note: 'Stationary sampled Garage views; not a proven worst-case view. Audio muted. ' +
+        'Basement rebuilt in version 2; not comparable with version 1.',
     },
     targets: { p95MaxMs: TARGET_P95_MS, meanFpsMin: TARGET_MEAN_FPS, totalLossS: 0 },
     referenceMachine: REFERENCE_MACHINE,

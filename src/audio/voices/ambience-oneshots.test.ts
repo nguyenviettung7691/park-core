@@ -4,7 +4,9 @@ import type { AmbienceOneShot } from '../ambience';
 import {
   AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, HORN_PEAK_GAIN, MAX_ONE_SHOTS,
   MOTORBIKE_PEAK_GAIN, ROOSTER_PEAK_GAIN, THUNDER_PEAK_GAIN, VENDOR_PEAK_GAIN,
+  CHIME_PEAK_GAIN, DOOR_PEAK_GAIN, DRIP_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN,
 } from '../mix';
+import { synthChime, synthDoor, synthDrip, synthEchoBike, synthSqueak } from './basement';
 import { synthBird } from './birds';
 import { createVoiceKit, type VoiceKit } from './core';
 import { synthBark } from './dog';
@@ -30,6 +32,11 @@ const VOICES: ReadonlyArray<[string, AmbienceOneShot, number]> = [
   ['horn', synthHorn, HORN_PEAK_GAIN],
   ['motorbike', synthMotorbike, MOTORBIKE_PEAK_GAIN],
   ['vendor', synthVendor, VENDOR_PEAK_GAIN],
+  ['echo bike', synthEchoBike, ECHO_BIKE_PEAK_GAIN],
+  ['squeak', synthSqueak, SQUEAK_PEAK_GAIN],
+  ['door', synthDoor, DOOR_PEAK_GAIN],
+  ['chime', synthChime, CHIME_PEAK_GAIN],
+  ['drip', synthDrip, DRIP_PEAK_GAIN],
 ];
 
 type Ctx = RecordingContext;
@@ -128,7 +135,8 @@ describe('ambience one-shot voices under the shared cap', () => {
   });
 
   it('oscillator-envelope voices are tracked so tailS covers them', () => {
-    for (const voice of [synthRooster, synthBird, synthMotorbike, synthVendor]) {
+    for (const voice of [synthRooster, synthBird, synthMotorbike, synthVendor, synthEchoBike, synthChime,
+      synthDrip]) {
       const { ctx, kit } = setup();
       voice.play(kit, 0.02, 0.5);
       const stops = ctx.oscillators.map((o) => o.stop.mock.calls[0]![0] as number);
@@ -272,6 +280,88 @@ describe('voice shapes', () => {
     expect(first[1]).toHaveLength(3);
     first[1]!.forEach((c, i) => expect(c[0]).not.toBe(first[0]![i]![0]));
     expect(phrase()).toEqual(first);
+  });
+
+  /** Highest level of each envelope a voice builds, in creation order. */
+  const envelopePeaks = (ctx: Ctx) => ctx.gains.slice(2)
+    .filter((g) => g.gain.exponentialRampToValueAtTime.mock.calls.length > 0)
+    .map((g) => Math.max(...[...g.gain.setValueAtTime.mock.calls,
+      ...g.gain.linearRampToValueAtTime.mock.calls].map((c) => c[0] as number)));
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const startsS = (nodes: ReadonlyArray<{ start: { mock: { calls: unknown[][] } } }>) =>
+    nodes.map((n) => n.start.mock.calls[0]![0] as number);
+  /** Every pitch an oscillator is set or glides to. */
+  const pitches = (ctx: Ctx) => ctx.oscillators.flatMap(({ frequency: f }) =>
+    [f.setValueAtTime, f.linearRampToValueAtTime, f.exponentialRampToValueAtTime]
+      .flatMap((fn) => fn.mock.calls.map((c) => c[0] as number)));
+
+  it('echo bike: a pass and two quieter repeats 0.16 and 0.34 s later, together within the peak', () => {
+    const { ctx, kit } = setup();
+    synthEchoBike.play(kit, ECHO_BIKE_PEAK_GAIN, 1);
+    const starts = startsS(ctx.oscillators);
+    expect(starts).toHaveLength(3);
+    [1, 1.16, 1.34].forEach((t, i) => expect(starts[i]).toBeCloseTo(t, 9));
+    const [first, second, third] = envelopePeaks(ctx);
+    expect(second).toBeLessThan(first!);
+    expect(third).toBeLessThan(second!);
+    // Three quarters of the peak: the filtered sawtooth overshoots its envelope.
+    expect(sum(envelopePeaks(ctx))).toBeCloseTo(ECHO_BIKE_PEAK_GAIN * 0.75, 9);
+  });
+
+  it('squeak: one 0.25 s glide from 640 to 520 Hz with noise', () => {
+    const { ctx, kit } = setup();
+    synthSqueak.play(kit, SQUEAK_PEAK_GAIN, 0);
+    expect(ctx.oscillators).toHaveLength(1);
+    expect(ctx.sources).toHaveLength(1);
+    const osc = ctx.oscillators[0]!;
+    expect(osc.type).toBe('sine');
+    expect(osc.stop.mock.calls[0]![0]).toBeCloseTo(0.25, 9);
+    expect(osc.frequency.setValueAtTime.mock.calls[0]![0]).toBe(640);
+    expect(osc.frequency.exponentialRampToValueAtTime.mock.calls[0]![0]).toBeCloseTo(520, 9);
+  });
+
+  it('door: a low thump and a shorter click, together within the peak', () => {
+    const { ctx, kit } = setup();
+    synthDoor.play(kit, DOOR_PEAK_GAIN, 0);
+    expect(ctx.sources).toHaveLength(2);
+    const [thumpS, clickS] = ctx.sources.map((s) =>
+      (s.stop.mock.calls[0]![0] as number) - (s.start.mock.calls[0]![0] as number));
+    expect(clickS).toBeLessThan(thumpS! / 3);
+    expect(Math.max(...pitches(ctx))).toBeLessThanOrEqual(120);
+    expect(sum(envelopePeaks(ctx))).toBeLessThanOrEqual(DOOR_PEAK_GAIN + 1e-12);
+  });
+
+  it('chime: two soft sine notes, 523 then 392 Hz, one after the other', () => {
+    const { ctx, kit } = setup();
+    synthChime.play(kit, CHIME_PEAK_GAIN, 0);
+    expect(ctx.oscillators.map((o) => o.type)).toEqual(['sine', 'sine']);
+    expect([...new Set(pitches(ctx))]).toEqual([523, 392]);
+    expect(Math.max(...pitches(ctx))).toBeLessThanOrEqual(530);
+    expect(startsS(ctx.oscillators)[1]!)
+      .toBeGreaterThanOrEqual(ctx.oscillators[0]!.stop.mock.calls[0]![0] as number);
+  });
+
+  it('drip: a 60 ms sine falling 700 to 450 Hz and one faint repeat', () => {
+    const { ctx, kit } = setup();
+    synthDrip.play(kit, DRIP_PEAK_GAIN, 0);
+    expect(ctx.oscillators).toHaveLength(2);
+    for (const osc of ctx.oscillators) {
+      const startS = osc.start.mock.calls[0]![0] as number;
+      expect((osc.stop.mock.calls[0]![0] as number) - startS).toBeCloseTo(0.06, 9);
+      expect(osc.frequency.setValueAtTime.mock.calls[0]![0]).toBe(700);
+      expect(osc.frequency.exponentialRampToValueAtTime.mock.calls[0]![0]).toBe(450);
+    }
+    const [first, repeat] = envelopePeaks(ctx);
+    expect(repeat).toBeLessThan(first! / 2);
+    expect(startsS(ctx.oscillators)[1]!).toBeGreaterThan(0.06);
+  });
+
+  it('no basement voice has a tone near the 880 Hz sensor beep', () => {
+    for (const voice of [synthEchoBike, synthSqueak, synthDoor, synthChime, synthDrip]) {
+      const { ctx, kit } = setup();
+      voice.play(kit, 0.01, 0);
+      for (const hz of pitches(ctx)) expect(hz).toBeLessThan(780);
+    }
   });
 
   it('bark: short low-passed noise with a 300 to 500 Hz body', () => {

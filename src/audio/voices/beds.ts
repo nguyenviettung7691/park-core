@@ -23,9 +23,11 @@ export interface BedLfo {
 export interface BedSpec {
   readonly layers: readonly BedLayer[];
   readonly lfos: readonly BedLfo[];
+  /** A steady sine mixed into the bed output. */
+  readonly tone?: { readonly hz: number; readonly gain: number };
 }
 
-export type BedKind = 'rain' | 'wind' | 'air' | 'market' | 'room' | 'traffic';
+export type BedKind = 'rain' | 'wind' | 'air' | 'market' | 'room' | 'traffic' | 'fans';
 
 export const BED_SPECS: Readonly<Record<BedKind, BedSpec>> = {
   /** Broadband hiss plus a brighter patter band that swells. */
@@ -75,6 +77,13 @@ export const BED_SPECS: Readonly<Record<BedKind, BedSpec>> = {
     // only because of the 250 Hz low-pass (measured maximum 0.019).
     layers: [{ filter: 'lowpass', hz: 250, q: 0.5, gain: 1.5 }],
     lfos: [{ layer: 0, param: 'gain', rateHz: 0.09, depth: 0.5 }],
+  },
+  /** Ventilation fans: a steady low rush of air with the faint hum of their motors. */
+  fans: {
+    // Layer and tone together reach at most 0.87: the 180 Hz low-pass leaves a quarter of the noise.
+    layers: [{ filter: 'lowpass', hz: 180, q: 0.5, gain: 3 }],
+    lfos: [],
+    tone: { hz: 100, gain: 0.1 },
   },
 };
 
@@ -130,6 +139,18 @@ export function createBed(kit: VoiceKit, spec: BedSpec, random: () => number = M
     osc.start(t0);
     oscillators.push(osc);
     nodes.push(osc, depth);
+  }
+  if (spec.tone) {
+    const osc = context.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(spec.tone.hz, t0);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(spec.tone.gain, t0);
+    osc.connect(gain);
+    gain.connect(output);
+    osc.start(t0);
+    oscillators.push(osc);
+    nodes.push(osc, gain);
   }
   // A random start point so beds built in the same frame do not play correlated noise.
   const duration = kit.noise.duration;

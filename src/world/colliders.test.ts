@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EnvironmentId } from '../contracts';
-import { profiles } from '../vehicle/profiles';
-import {
-  addColliderBoxes, collidersForEnvironment, createWorld, prototypeSpawn, sandboxSpawn,
-} from './colliders';
+import { addColliderBoxes, collidersForEnvironment, createWorld } from './colliders';
 import { boxQuaternion } from './oriented-box';
-
-describe('the garage, which has no layout', () => {
-  it('keeps its hand-authored colliders', () => {
-    expect(collidersForEnvironment('garage').map((box) => box.id)).toContain('garage-back-wall');
-  });
-
-  it('spawns free drive at the prototype pose', () => {
-    expect(sandboxSpawn('garage', profiles.sedan)).toEqual(prototypeSpawn(profiles.sedan));
-  });
-});
 
 describe('tilted colliders', () => {
   it('gives a pitched box the yaw-then-pitch body quaternion', () => {
@@ -35,8 +22,8 @@ describe('tilted colliders', () => {
     }
   });
 
-  it('leaves every existing environment free of pitchRad keys', () => {
-    const ids: EnvironmentId[] = ['garage', 'roadside', 'alley', 'two-way', 'park'];
+  it('leaves every map without ramps free of pitchRad keys', () => {
+    const ids: EnvironmentId[] = ['roadside', 'alley', 'two-way', 'park'];
     for (const id of ids) {
       for (const box of collidersForEnvironment(id)) expect('pitchRad' in box).toBe(false);
     }
