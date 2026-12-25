@@ -18,7 +18,7 @@ Everything starts here: choosing a lesson or a car, preparing for free drive and
 
 ## The buttons at the bottom of the page
 
-The rest of Park-Core is behind four buttons and two links at the bottom of the page.
+The rest of Park-Core is behind four buttons and two links at the bottom of the page. The small buttons below them open information about the licence, the disclaimer, security, privacy and the app. Beside those is a link to the source code on GitHub.
 
 | Button | Opens |
 |---|---|

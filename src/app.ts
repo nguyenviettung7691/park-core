@@ -832,6 +832,12 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         drawScreen();
         break;
       }
+      case 'open-info':
+        if (!atMenu()) return;
+        overlayFocusLabel = document.activeElement?.textContent ?? null;
+        view = { ...view, overlay: { kind: 'info', topic: action.topic } };
+        drawScreen();
+        break;
       case 'open-settings': {
         if (view.preview === 'running' || view.calibrating) return;
         const overlay = view.overlay;

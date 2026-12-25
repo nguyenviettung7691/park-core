@@ -63,6 +63,9 @@ export function createPopupFrame(
   return { body, context };
 }
 
+/** A popup whose text may hold no controls makes its scrolling body a stop, so the keyboard can scroll it. */
+const SCROLL_STOP = '.popup-body[tabindex="0"]';
+
 /** Escape calls `onEscape`; Tab / Shift+Tab wrap focus within `screen`. */
 export function trapFocus(screen: HTMLElement, onEscape: () => void, signal: AbortSignal): void {
   screen.addEventListener('keydown', (event) => {
@@ -70,11 +73,15 @@ export function trapFocus(screen: HTMLElement, onEscape: () => void, signal: Abo
       event.preventDefault(); event.stopPropagation();
       onEscape();
     } else if (event.key === 'Tab') {
-      const focusable = [...screen.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const focusable = [...screen.querySelectorAll<HTMLElement>(`${FOCUSABLE}, ${SCROLL_STOP}`)];
       const first = focusable[0]; const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      // The last stop, or past it: a focused title (tabindex -1) is in no list.
+      const atEnd = active === last || (active && last && screen.contains(active)
+        && Boolean(last.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (event.shiftKey && active === first) {
         event.preventDefault(); last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && atEnd) {
         event.preventDefault(); first?.focus();
       }
     }
