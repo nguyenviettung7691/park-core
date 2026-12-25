@@ -8,12 +8,14 @@ import { SHELTER_GATE_SCALE, SHELTER_OUTDOOR_SCALE } from './mix';
 import { TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather } from '../world/weather/conditions';
 
 const levelsOut = (): AmbienceLevels => ({
-  rain: 9, wind: 9, air: 9, market: 9, room: 9, traffic: 9, fans: 9,
+  rain: 9, wind: 9, air: 9, market: 9, room: 9, traffic: 9, fans: 9, cicadas: 9, crickets: 9,
+  leaves: 9,
 });
 const planOut = (): OneShotPlan => ({
   thunder: [1, 1], thunderLevel: 9, rooster: [1, 1], birds: [1, 1], barks: [1, 1],
   horns: [1, 1], motorbikes: [1, 1], vendor: [1, 1],
   echoBikes: [1, 1], squeaks: [1, 1], doors: [1, 1], chimes: [1, 1], drips: [1, 1],
+  kitchens: [1, 1], televisions: [1, 1], schoolBells: [1, 1], children: [1, 1], frogs: [1, 1],
 });
 const frame = (
   environmentId: EnvironmentId, weather: Weather = 'clear', timeOfDay: TimeOfDay = 'noon',
@@ -183,12 +185,12 @@ describe('street ambience', () => {
     }
   });
 
-  it('adds nothing to the other maps and leaves the two-way market as it was', () => {
-    for (const env of ['park', 'alley', 'garage', 'carpark', 'two-way'] as const) {
+  it('adds nothing to the indoor maps and the car park', () => {
+    for (const env of ['garage', 'carpark'] as const) {
       for (const w of WEATHERS) for (const t of TIMES_OF_DAY) {
         const l = levels(frame(env, w, t));
         expect(l.traffic).toBe(0);
-        expect(l.market).toBe(env === 'two-way' && t !== 'night' ? 1 : 0);
+        expect(l.market).toBe(0);
         expect(plan(frame(env, w, t))).toMatchObject({ horns: null, motorbikes: null, vendor: null });
       }
     }
@@ -269,6 +271,108 @@ describe('basement ambience', () => {
   });
 });
 
+describe('outdoor map ambience', () => {
+  type Gap = readonly [number, number] | null;
+  interface Row {
+    env: 'alley' | 'two-way' | 'park';
+    time: TimeOfDay;
+    /** In dry weather, before the weather rules below. */
+    traffic: number; cicadas: number; crickets: number; frogs: Gap;
+    motorbikes: Gap; horns: Gap; vendor: Gap;
+    kitchens: Gap; televisions: Gap; schoolBells: Gap; children: Gap;
+  }
+  const quiet = {
+    cicadas: 0, crickets: 0, frogs: null, motorbikes: null, horns: null, vendor: null,
+    kitchens: null, televisions: null, schoolBells: null, children: null,
+  };
+  const alley = (time: TimeOfDay, traffic: number, televisions: Gap): Row => ({
+    ...quiet, env: 'alley', time, traffic: 0.3 * traffic, motorbikes: [40, 90], vendor: [60, 140],
+    kitchens: [25, 70], televisions,
+  });
+  const twoWay = (time: TimeOfDay, traffic: number): Row => ({
+    ...quiet, env: 'two-way', time, traffic: 0.8 * traffic, motorbikes: [12, 35], horns: [25, 70],
+    vendor: [45, 110],
+  });
+  const school = (time: TimeOfDay): Row =>
+    ({ ...twoWay(time, 1), schoolBells: [120, 240], children: [20, 60] });
+  const park = (time: TimeOfDay, traffic: number, cicadas = 0): Row =>
+    ({ ...quiet, env: 'park', time, traffic: 0.2 * traffic, cicadas });
+
+  const ROWS: Row[] = [
+    alley('daybreak', 0.7, [40, 100]),
+    alley('daytime', 1, [40, 100]),
+    alley('noon', 1, [40, 100]),
+    alley('afternoon', 1, [40, 100]),
+    alley('sunset', 0.7, [20, 60]),
+    {
+      ...alley('night', 0.35, [20, 60]), crickets: 0.6, motorbikes: [90, 180], vendor: null,
+      kitchens: null,
+    },
+    twoWay('daybreak', 0.7),
+    school('daytime'),
+    school('noon'),
+    school('afternoon'),
+    twoWay('sunset', 0.7),
+    { ...twoWay('night', 0.35), motorbikes: [40, 90], horns: [90, 180], vendor: null },
+    park('daybreak', 0.7),
+    park('daytime', 1),
+    park('noon', 1, 1),
+    park('afternoon', 1, 1),
+    park('sunset', 0.7),
+    { ...park('night', 0.35), crickets: 1, frogs: [6, 20] },
+  ];
+
+  it.each(ROWS)('$env at $time', (row) => {
+    for (const w of WEATHERS) {
+      const wet = w === 'light-rain' || w === 'heavy-rain' || w === 'storm';
+      const storm = w === 'storm';
+      const l = levels(frame(row.env, w, row.time));
+      expect(l.traffic).toBeCloseTo(row.traffic, 9);
+      expect(l.cicadas).toBe(wet ? 0 : row.cicadas);
+      expect(l.crickets).toBe(storm ? 0 : row.crickets);
+      expect(l.leaves).toBeCloseTo(row.env === 'park' ? Math.min(1, 2 * l.wind) : 0, 9);
+      const covered = levels(frame(row.env, w, row.time, true));
+      for (const kind of ['traffic', 'cicadas', 'crickets'] as const) {
+        expect(covered[kind]).toBeCloseTo(l[kind] * SHELTER_OUTDOOR_SCALE, 9);
+      }
+
+      const p = plan(frame(row.env, w, row.time));
+      // The two-way street's motorbikes thin out in a downpour, as the one-way street's do.
+      const downpour = w === 'heavy-rain' || storm;
+      expect(p.motorbikes).toEqual(row.env === 'two-way' && downpour ? [40, 90] : row.motorbikes);
+      expect(p.horns).toEqual(row.horns);
+      expect(p.vendor).toEqual(wet ? null : row.vendor);
+      expect(p.kitchens).toEqual(row.kitchens);
+      expect(p.televisions).toEqual(row.televisions);
+      expect(p.schoolBells).toEqual(row.schoolBells);
+      expect(p.children).toEqual(wet ? null : row.children);
+      const rainFrogs = row.env === 'park' && (w === 'light-rain' || w === 'heavy-rain');
+      expect(p.frogs).toEqual(storm ? null : rainFrogs ? [6, 20] : row.frogs);
+    }
+  });
+
+  it('rustles the leaves at twice the wind, and no more than full', () => {
+    expect(levels(frame('park', 'clear')).leaves).toBeCloseTo(0.2, 9);
+    expect(levels(frame('park', 'storm')).leaves).toBe(1);
+  });
+
+  it('adds none of the new sounds to the one-way street, the basement or the car park', () => {
+    for (const env of ['roadside', 'garage', 'carpark'] as const) {
+      for (const w of WEATHERS) for (const t of TIMES_OF_DAY) for (const c of [false, true]) {
+        for (const near of [undefined, 0.5]) {
+          const f = { ...frame(env, w, t, c), nearOutside: near };
+          expect(levels(f)).toMatchObject({ cicadas: 0, crickets: 0, leaves: 0 });
+          expect(plan(f)).toMatchObject({
+            kitchens: null, televisions: null, schoolBells: null, children: null, frogs: null,
+          });
+        }
+      }
+    }
+    expect(levels(frame('carpark', 'clear', 'noon')).traffic).toBe(0);
+    expect(levels(frame('roadside', 'clear', 'noon')).traffic).toBe(1);
+  });
+});
+
 describe('gap and bark helpers', () => {
   it('maps random to the range ends and null to Infinity', () => {
     expect(nextGapS([10, 30], () => 0)).toBe(10);
@@ -297,12 +401,16 @@ describe('bad input', () => {
   ];
   it('returns zero levels and a null plan', () => {
     for (const f of bad) {
-      expect(levels(f)).toEqual({ rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0, fans: 0 });
+      expect(levels(f)).toEqual({
+        rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0, fans: 0, cicadas: 0, crickets: 0,
+        leaves: 0,
+      });
       const p = plan(f);
       expect(p).toMatchObject({
         thunder: null, rooster: null, birds: null, barks: null,
         horns: null, motorbikes: null, vendor: null,
         echoBikes: null, squeaks: null, doors: null, chimes: null, drips: null,
+        kitchens: null, televisions: null, schoolBells: null, children: null, frogs: null,
       });
       expect(p.thunderLevel).toBe(0);
     }

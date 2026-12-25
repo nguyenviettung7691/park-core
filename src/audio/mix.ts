@@ -82,6 +82,20 @@ export const DOOR_PEAK_GAIN = 0.025;
 /** Clearly softer than the sensor's beep, as well as lower. */
 export const CHIME_PEAK_GAIN = 0.012;
 export const DRIP_PEAK_GAIN = 0.01;
+/**
+ * The alley, two-way street and park; provisional until a listening pass. Each is the level before the
+ * cabin low-pass (AMBIENCE_CABIN_CUTOFF_HZ), about what is heard of a low sound. The insect beds gain
+ * what it takes from them, so theirs is the level heard (see voices/insects.ts); the kitchen's clinks,
+ * at 1.75 to 2.6 kHz, do not, and are heard well below its peak.
+ */
+export const CICADAS_PEAK_GAIN = 0.02;
+export const CRICKETS_PEAK_GAIN = 0.015;
+export const LEAVES_PEAK_GAIN = 0.02;
+export const KITCHEN_PEAK_GAIN = 0.015;
+export const TELEVISION_PEAK_GAIN = 0.012;
+export const SCHOOL_BELL_PEAK_GAIN = 0.015;
+export const CHILDREN_PEAK_GAIN = 0.015;
+export const FROG_PEAK_GAIN = 0.015;
 export const AMBIENCE_CABIN_CUTOFF_HZ = 1200;
 /** Outdoor ambience scale when the map is covered; approached with a time constant. */
 export const SHELTER_OUTDOOR_SCALE = 0.1;
@@ -99,7 +113,8 @@ export const VOICE_PEAKS: readonly number[] = [
   THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
   TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
   FANS_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN,
-  DRIP_PEAK_GAIN,
+  DRIP_PEAK_GAIN, CICADAS_PEAK_GAIN, CRICKETS_PEAK_GAIN, LEAVES_PEAK_GAIN, KITCHEN_PEAK_GAIN,
+  TELEVISION_PEAK_GAIN, SCHOOL_BELL_PEAK_GAIN, CHILDREN_PEAK_GAIN, FROG_PEAK_GAIN,
 ];
 
 /** Most one-shot bursts scheduled at once; the rest of a crowded frame is dropped. */

@@ -129,16 +129,16 @@ phase-8 fixture with sedan and CUV at 1280x720, with the map's props and its
 free-drive ambient actors, captures overview, environment, whole-map overhead,
 props, chase, driver, driver-left/right and rear-mirror shots, and fails on
 page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
-and chase). A map with `reviewPoses` in its layout (the multi-storey `carpark`,
-the one-way `roadside` street and the basement, `garage`) also gets captures at each pose: the fixture settles the car there in P with the parking brake (`pose=<id>`), and
-the spec captures chase, driver and `overhead-inset` (the in-game overhead
+and chase). A map with `reviewPoses` in its layout, as all six have, also gets
+captures at each pose: the fixture settles the car there in P with the parking
+brake (`pose=<id>`), and the spec captures chase, driver and `overhead-inset` (the in-game overhead
 inset at full size, whose near plane stops under the deck above) and gates
 that pose's main pass too. `busiestAtS` in the spec lists a map's busiest moments
 per pose, which are gated in a storm at night: find them by stepping the actors
 through at least one full traffic cycle in one page (`stepActors`), and again
 after changing the map's art, props or traffic. `picturesAtS` and `picturesPose` move a map's
 pictures to another moment or place when the measured one does not suit them, as in the
-basement. The spec is skipped without the
+basement and the park. The spec is skipped without the
 review environment variables.
 
 > [!NOTE]

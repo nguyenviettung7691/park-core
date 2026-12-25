@@ -1,7 +1,8 @@
 /**
  * Weather, time-of-day and map ambience: looping noise beds built lazily on the first frame that
  * needs each one, plus scheduled one-shots (thunder, rooster, birds, barks, street horns,
- * motorbikes and vendor calls, and the basement's motorbikes, tyres, doors, lift and drips), all
+ * motorbikes and vendor calls, the basement's motorbikes, tyres, doors, lift and drips, and the
+ * alley's kitchens and televisions, the school's bell and children, and the park's frogs), all
  * heard through one shared cabin low-pass on the driving bus.
  */
 import {
@@ -9,7 +10,9 @@ import {
   type AmbienceLevels, type GapRange, type OneShotPlan,
 } from './ambience-model';
 import {
-  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, CHIME_PEAK_GAIN,
+  AIR_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, BARK_PEAK_GAIN, BIRD_PEAK_GAIN, CHILDREN_PEAK_GAIN,
+  CHIME_PEAK_GAIN, CICADAS_PEAK_GAIN, CRICKETS_PEAK_GAIN, FROG_PEAK_GAIN, KITCHEN_PEAK_GAIN,
+  LEAVES_PEAK_GAIN, SCHOOL_BELL_PEAK_GAIN, TELEVISION_PEAK_GAIN,
   DOOR_PEAK_GAIN, DRIP_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, FANS_PEAK_GAIN, HORN_PEAK_GAIN,
   MARKET_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, RAIN_PEAK_GAIN, ROOM_PEAK_GAIN, ROOSTER_PEAK_GAIN,
   SQUEAK_PEAK_GAIN, THUNDER_PEAK_GAIN, TRAFFIC_PEAK_GAIN, VENDOR_PEAK_GAIN, WIND_PEAK_GAIN,
@@ -19,6 +22,10 @@ import { BED_SPECS, createBed, type Bed, type BedKind } from './voices/beds';
 import { synthBird } from './voices/birds';
 import type { VoiceKit } from './voices/core';
 import { synthBark } from './voices/dog';
+import { synthFrogs } from './voices/insects';
+import {
+  synthChildren, synthKitchen, synthSchoolBell, synthTelevision,
+} from './voices/neighbourhood';
 import { synthRooster } from './voices/rooster';
 import { synthHorn, synthMotorbike, synthVendor } from './voices/street';
 import { synthThunder } from './voices/thunder';
@@ -29,13 +36,15 @@ const TIME_CONSTANT_S = 0.4;
 const SILENCE_TIME_CONSTANT_S = 0.01;
 
 const BED_KINDS: readonly BedKind[] = [
-  'rain', 'wind', 'air', 'market', 'room', 'traffic', 'fans',
+  'rain', 'wind', 'air', 'market', 'room', 'traffic', 'fans', 'cicadas', 'crickets',
+  'leaves',
 ];
 
 const PEAKS: Readonly<Record<BedKind, number>> = {
   rain: RAIN_PEAK_GAIN, wind: WIND_PEAK_GAIN, air: AIR_PEAK_GAIN,
   market: MARKET_PEAK_GAIN, room: ROOM_PEAK_GAIN, traffic: TRAFFIC_PEAK_GAIN,
-  fans: FANS_PEAK_GAIN,
+  fans: FANS_PEAK_GAIN, cicadas: CICADAS_PEAK_GAIN, crickets: CRICKETS_PEAK_GAIN,
+  leaves: LEAVES_PEAK_GAIN,
 };
 
 export interface AmbienceSounds {
@@ -67,6 +76,11 @@ export interface AmbienceOneShots {
   door: AmbienceOneShot;
   chime: AmbienceOneShot;
   drip: AmbienceOneShot;
+  kitchen: AmbienceOneShot;
+  television: AmbienceOneShot;
+  schoolBell: AmbienceOneShot;
+  children: AmbienceOneShot;
+  frogs: AmbienceOneShot;
 }
 
 /** The default registry: every one-shot synthesised. A sample player would replace an entry. */
@@ -74,7 +88,8 @@ export const synthOneShots: AmbienceOneShots = {
   thunder: synthThunder, rooster: synthRooster, bird: synthBird, bark: synthBark,
   horn: synthHorn, motorbike: synthMotorbike, vendor: synthVendor,
   echoBike: synthEchoBike, squeak: synthSqueak, door: synthDoor, chime: synthChime,
-  drip: synthDrip,
+  drip: synthDrip, kitchen: synthKitchen, television: synthTelevision,
+  schoolBell: synthSchoolBell, children: synthChildren, frogs: synthFrogs,
 };
 
 /** One-shot timers advance at most this much per frame, so a long pause fires no backlog. */
@@ -91,20 +106,25 @@ export function createAmbienceSounds(
   kit: VoiceKit, random: () => number = Math.random, oneShots: AmbienceOneShots = synthOneShots,
 ): AmbienceSounds {
   const { context } = kit;
-  const levels: AmbienceLevels = { rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0, fans: 0 };
+  const levels: AmbienceLevels = {
+    rain: 0, wind: 0, air: 0, market: 0, room: 0, traffic: 0, fans: 0,
+    cicadas: 0, crickets: 0, leaves: 0,
+  };
   const plan: OneShotPlan = {
     thunder: null, thunderLevel: 0, rooster: null, birds: null, barks: null,
     horns: null, motorbikes: null, vendor: null,
     echoBikes: null, squeaks: null, doors: null, chimes: null, drips: null,
+    kitchens: null, televisions: null, schoolBells: null, children: null, frogs: null,
   };
   /** Seconds until each kind's next one-shot; NaN when not scheduled (next frame starts a gap). */
   const timers: Record<Scheduled, number> = {
     thunder: NaN, rooster: NaN, birds: NaN, barks: NaN, horns: NaN, motorbikes: NaN, vendor: NaN,
     echoBikes: NaN, squeaks: NaN, doors: NaN, chimes: NaN, drips: NaN,
+    kitchens: NaN, televisions: NaN, schoolBells: NaN, children: NaN, frogs: NaN,
   };
   const beds: Record<BedKind, Bed | null> = {
     rain: null, wind: null, air: null, market: null, room: null, traffic: null,
-    fans: null,
+    fans: null, cicadas: null, crickets: null, leaves: null,
   };
   /** Beds feed the master, the master the cabin low-pass, the cabin the bus; built on first use. */
   let master: GainNode | null = null;
@@ -123,7 +143,8 @@ export function createAmbienceSounds(
     timers.thunder = NaN; timers.rooster = NaN; timers.birds = NaN; timers.barks = NaN;
     timers.horns = NaN; timers.motorbikes = NaN; timers.vendor = NaN;
     timers.echoBikes = NaN; timers.squeaks = NaN; timers.doors = NaN; timers.chimes = NaN;
-    timers.drips = NaN;
+    timers.drips = NaN; timers.kitchens = NaN; timers.televisions = NaN;
+    timers.schoolBells = NaN; timers.children = NaN; timers.frogs = NaN;
   }
 
   /** Counts one kind down by `stepS`; true (at most once per frame) when it is due. */
@@ -177,6 +198,19 @@ export function createAmbienceSounds(
         playOne(oneShots.bark, BARK_PEAK_GAIN * shelter, delayS);
       }
     }
+    if (due('kitchens', plan.kitchens, stepS)) {
+      playOne(oneShots.kitchen, KITCHEN_PEAK_GAIN * shelter, 0);
+    }
+    if (due('televisions', plan.televisions, stepS)) {
+      playOne(oneShots.television, TELEVISION_PEAK_GAIN * shelter, 0);
+    }
+    if (due('schoolBells', plan.schoolBells, stepS)) {
+      playOne(oneShots.schoolBell, SCHOOL_BELL_PEAK_GAIN * shelter, 0);
+    }
+    if (due('children', plan.children, stepS)) {
+      playOne(oneShots.children, CHILDREN_PEAK_GAIN * shelter, 0);
+    }
+    if (due('frogs', plan.frogs, stepS)) playOne(oneShots.frogs, FROG_PEAK_GAIN * shelter, 0);
     // The basement's own, heard indoors: shelter does not touch them, nearing the street does.
     const indoor = indoorScale(frame);
     if (due('echoBikes', plan.echoBikes, stepS)) {

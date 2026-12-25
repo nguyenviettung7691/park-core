@@ -14,10 +14,15 @@ import {
   THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
   TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
   FANS_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN,
-  DRIP_PEAK_GAIN,
+  DRIP_PEAK_GAIN, AMBIENCE_CABIN_CUTOFF_HZ, CHILDREN_PEAK_GAIN, CICADAS_PEAK_GAIN,
+  CRICKETS_PEAK_GAIN, FROG_PEAK_GAIN, KITCHEN_PEAK_GAIN, LEAVES_PEAK_GAIN, SCHOOL_BELL_PEAK_GAIN,
+  TELEVISION_PEAK_GAIN,
 } from './mix';
 import { indoorScale, shelterScale } from './ambience-model';
 import { MAX_CAR_VOICES } from './actor-model';
+import { BED_SPECS } from './voices/beds';
+import { noiseBuffer } from './voices/core';
+import { RecordingContext } from '../test/fake-audio';
 
 const DT = 1 / 120;
 
@@ -202,6 +207,47 @@ describe('scrub model', () => {
   });
 });
 
+/** A Web Audio biquad run over `input`; `q` is in dB for a low-pass, as the Web Audio API has it. */
+function biquad(input: Float32Array, type: 'lowpass' | 'bandpass', hz: number, q: number, rate: number) {
+  const w = 2 * Math.PI * hz / rate;
+  const alpha = Math.sin(w) / (2 * (type === 'lowpass' ? 10 ** (q / 20) : q));
+  const low = (1 - Math.cos(w)) / 2;
+  const [b0, b1, b2] = type === 'lowpass' ? [low, 2 * low, low] : [alpha, 0, -alpha];
+  const [a0, a1, a2] = [1 + alpha, -2 * Math.cos(w), 1 - alpha];
+  const out = new Float32Array(input.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    const x = input[i]!;
+    const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+    out[i] = y;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+  }
+  return out;
+}
+
+describe('insect and leaf beds heard through the cabin', () => {
+  it.each(['cicadas', 'crickets', 'leaves'] as const)('%s reach about their peak and no more', (kind) => {
+    const spec = BED_SPECS[kind];
+    for (const rate of [44100, 48000]) {
+      const context = Object.assign(new RecordingContext(), { sampleRate: rate });
+      const noise = noiseBuffer(context as unknown as AudioContext).getChannelData(0);
+      // Each layer at the top of its swell or chirp, then the cabin (its Q is the default, 1).
+      const sum = new Float32Array(noise.length);
+      spec.layers.forEach((layer, n) => {
+        const depth = spec.lfos.filter((l) => l.layer === n && l.param === 'gain')
+          .reduce((a, l) => a + l.depth, 0);
+        const band = biquad(noise, layer.filter as 'bandpass', layer.hz, layer.q, rate);
+        for (let i = 0; i < band.length; i += 1) sum[i]! += band[i]! * (layer.gain + depth);
+      });
+      const heard = biquad(sum, 'lowpass', AMBIENCE_CABIN_CUTOFF_HZ, 1, rate);
+      const max = heard.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+      // The bed output is the peak constant, so 1 here is exactly that peak.
+      expect(max).toBeLessThanOrEqual(1);
+      expect(max).toBeGreaterThan(0.7);
+    }
+  });
+});
+
 describe('driving mix', () => {
   it('driving voices stay 6 dB under the beep while ducked', () => {
     const bus = drivingBusGain(1, false, 1, true);
@@ -222,7 +268,8 @@ describe('driving mix', () => {
       THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
       TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
       FANS_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN,
-      DRIP_PEAK_GAIN,
+      DRIP_PEAK_GAIN, CICADAS_PEAK_GAIN, CRICKETS_PEAK_GAIN, LEAVES_PEAK_GAIN, KITCHEN_PEAK_GAIN,
+      TELEVISION_PEAK_GAIN, SCHOOL_BELL_PEAK_GAIN, CHILDREN_PEAK_GAIN, FROG_PEAK_GAIN,
     ]) {
       expect(VOICE_PEAKS).toContain(peak);
     }
@@ -255,6 +302,17 @@ describe('driving mix', () => {
       expect((ROOM_PEAK_GAIN + fromOutside * shelterScale(frame) + inside * indoorScale(frame)) *
         DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
     }
+    // The busiest alley, two-way and park sets, every bed and one-shot at its full peak.
+    for (const set of [
+      [AIR_PEAK_GAIN, TRAFFIC_PEAK_GAIN, CRICKETS_PEAK_GAIN, BARK_PEAK_GAIN, ROOSTER_PEAK_GAIN,
+        MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN, KITCHEN_PEAK_GAIN, TELEVISION_PEAK_GAIN],
+      [AIR_PEAK_GAIN, MARKET_PEAK_GAIN, TRAFFIC_PEAK_GAIN, ROOSTER_PEAK_GAIN, HORN_PEAK_GAIN,
+        MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN, SCHOOL_BELL_PEAK_GAIN, CHILDREN_PEAK_GAIN],
+      [AIR_PEAK_GAIN, TRAFFIC_PEAK_GAIN, LEAVES_PEAK_GAIN, CICADAS_PEAK_GAIN, CRICKETS_PEAK_GAIN,
+        BIRD_PEAK_GAIN, ROOSTER_PEAK_GAIN, FROG_PEAK_GAIN],
+    ]) {
+      expect(set.reduce((a, b) => a + b, 0) * DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    }
     // Ambience stays under the learner's engine at idle: each tonal one-shot peak is at most
     // the idle gain (thunder is rare and mostly sub-bass, so it may exceed it). Values are
     // provisional; a listening pass will retune them.
@@ -262,6 +320,8 @@ describe('driving mix', () => {
       BIRD_PEAK_GAIN, ROOSTER_PEAK_GAIN, BARK_PEAK_GAIN,
       HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
       ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN, DRIP_PEAK_GAIN,
+      KITCHEN_PEAK_GAIN, TELEVISION_PEAK_GAIN, SCHOOL_BELL_PEAK_GAIN, CHILDREN_PEAK_GAIN,
+      FROG_PEAK_GAIN,
     ]) {
       expect(peak).toBeLessThanOrEqual(ENGINE_IDLE_GAIN);
     }

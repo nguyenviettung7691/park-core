@@ -52,7 +52,8 @@ export const SOURCE_GROUPS = {
 
 /** The capture code, its settings and the helpers it runs, which every picture depends on. */
 export const CAPTURE_SOURCES = [
-  'playwright.guide.config.ts', 'tests/guide/**', 'tests/browser/capture-page.ts', 'tests/browser/lesson-driver.ts', 'tests/ui-journey.ts',
+  'playwright.guide.config.ts', 'tests/guide/**', 'tests/browser/capture-page.ts', 'tests/browser/lesson-driver.ts',
+  'tests/browser/steering.ts', 'tests/ui-journey.ts',
   'src/test/wheel-stop-pose.ts',
 ];
 

@@ -11,6 +11,9 @@ import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
 import { balcony, shopFront, shopSign, UPPER_Y } from './shop-houses.mjs';
 import {
+  airConditioner, awning, cable, doorCanopy, flag, hangingBalcony, ribbon, shopInside, windowAt,
+} from './street-details.mjs';
+import {
   block, boardFrame, boxFaces, disc, frameOf, ground, lettering, rangesOf, rect, recess, solidFaces,
   stackedLettering, wallAround,
 } from './wall-art.mjs';
@@ -214,122 +217,6 @@ function curb(solid) {
 
 // --- Houses ----------------------------------------------------------------------------------
 
-/** A window with a sill: dark panes, or lit ones when `lit` is there to collect them. */
-function windowAt(frame, s, [y0, y1], widthM, solidParts, lit) {
-  const h = widthM / 2;
-  solidParts.push(rect(frame, [s - h, s + h], [y0, y1], 0.015, palette.windowFrame));
-  for (const side of [-1, 1]) {
-    const pane = [s + side * (h / 2) - h / 2 + 0.05, s + side * (h / 2) + h / 2 - 0.05];
-    (lit ?? solidParts).push(rect(frame, pane, [y0 + 0.07, y1 - 0.07], 0.03,
-      lit ? palette.windowWarm : palette.glass));
-  }
-  solidParts.push(...block(frame, [s - h - 0.06, s + h + 0.06], [y0 - 0.08, y0], [0, W], palette.coping));
-}
-
-/** What stands in an open shop: shelves of goods, a food counter and tables, or a dressed window. */
-function shopInside(frame, kind, [s0, s1], depthM, variant) {
-  const faces = [];
-  const width = s1 - s0, mid = (s0 + s1) / 2, back = -depthM;
-  const pick = (i) => GOODS[(variant + i * 3 + (i >> 2)) % GOODS.length];
-  // A tube lamp under the ceiling.
-  faces.push(...block(frame, [mid - width * 0.3, mid + width * 0.3], [2.5, 2.6], [back + 0.45, back + 0.6],
-    palette.trafficWhite));
-  if (kind === 'goods') {
-    const items = Math.max(4, Math.round(width / 0.62));
-    for (const [row, y] of [0.45, 1.05, 1.65].entries()) {
-      faces.push(rect(frame, [s0 + 0.08, s1 - 0.08], [y - 0.06, y], back + 0.32, palette.shelf));
-      for (let i = 0; i < items; i++) {
-        const step = (width - 0.2) / items, s = s0 + 0.1 + i * step;
-        const tall = 0.24 + ((variant + i * 5 + row * 3) % 4) * 0.06;
-        faces.push(rect(frame, [s + 0.03, s + step - 0.03], [y, y + tall], back + 0.3, pick(i + row * 5)));
-      }
-    }
-    // Crates by the door.
-    for (const [i, side] of [-1, 1].entries()) {
-      const at = mid + side * (width / 2 - 0.5);
-      faces.push(...block(frame, [at - 0.4, at + 0.4], [0.13, 0.62], [-0.6, -0.08], palette.goods),
-        rect(frame, [at - 0.33, at + 0.33], [0.4, 0.74], -0.3, pick(i + 11)));
-    }
-  } else if (kind === 'food') {
-    faces.push(
-      ...block(frame, [s0 + 0.15, mid + 0.1], [0.13, 1.05], [-0.75, -0.2], palette.signRed),
-      ...block(frame, [s0 + 0.2, mid], [1.05, 1.5], [-0.7, -0.3], palette.glass),
-      rect(frame, [s0 + 0.28, mid - 0.08], [1.1, 1.3], -0.29, palette.awningOrange),
-      rect(frame, [mid + 0.2, s1 - 0.2], [1.45, 2.15], back + 0.03, palette.gateMetal),
-    );
-    for (const y of [1.6, 1.78, 1.96]) {
-      faces.push(rect(frame, [mid + 0.32, s1 - 0.45], [y, y + 0.06], back + 0.05, palette.signText));
-    }
-    const table = (mid + 0.2 + s1) / 2;
-    faces.push(...block(frame, [table - 0.35, table + 0.35], [0.66, 0.74], [-1, -0.4], palette.metal));
-    for (const side of [-1, 1]) {
-      faces.push(...block(frame, [table + side * 0.5 - 0.13, table + side * 0.5 + 0.13], [0.13, 0.45],
-        [-0.85, -0.6], palette.stoolBlue));
-    }
-  } else {
-    // Clothes on stands behind the glazing bars, on a plinth.
-    faces.push(...block(frame, [s0, s1], [0.13, 0.5], [back, -0.12], palette.shelf));
-    const shown = 4;
-    for (let i = 0; i < shown; i++) {
-      const s = s0 + (i + 0.5) * width / shown, w = -0.3, color = pick(i * 2);
-      const at = (r, y) => frame.at(s + r, y, w);
-      faces.push({ color, points: [at(-0.26, 0.65), at(0.26, 0.65), at(0.14, 1.3), at(-0.14, 1.3)] },
-        { color, points: [at(-0.14, 1.3), at(0.14, 1.3), at(0.2, 1.75), at(-0.2, 1.75)] },
-        rect(frame, [s - 0.07, s + 0.07], [1.79, 1.99], w, palette.plasterOchre));
-    }
-  }
-  return faces;
-}
-
-/** A sloped striped awning over a shop, from the wall out to 1.1 m. */
-function awning(frame, [s0, s1], color) {
-  const { at } = frame, out = 1.1;
-  const stripes = Math.max(4, Math.round((s1 - s0) / 0.55)), step = (s1 - s0) / stripes;
-  const faces = [];
-  for (let i = 0; i < stripes; i++) {
-    const [a, b] = [s0 + i * step, s0 + (i + 1) * step];
-    const stripe = i % 2 === 0 ? color : palette.awningWhite;
-    faces.push({ color: stripe, points: [at(a, 2.52, out), at(b, 2.52, out), at(b, 2.98, 0), at(a, 2.98, 0)] },
-      rect(frame, [a, b], [2.34, 2.52], out, stripe));
-  }
-  for (const s of [s0, s1]) {
-    const points = [at(s, 2.52, 0), at(s, 2.52, out), at(s, 2.98, 0)];
-    faces.push({ color, points: s === s0 ? points : points.reverse() });
-  }
-  return faces;
-}
-
-/** A balcony 0.8 m over the pavement with a barred railing and pot plants. */
-function hangingBalcony(frame, [s0, s1], variant) {
-  const out = 0.8, floor = 3.98, top = floor + 0.95;
-  const color = [palette.gateMetal, palette.metal, palette.trafficWhite][variant % 3];
-  const faces = block(frame, [s0, s1], [floor - 0.14, floor], [0, out], palette.coping);
-  for (const y of [top, floor + 0.12]) {
-    faces.push(rect(frame, [s0, s1], [y - 0.05, y], out - 0.03, color));
-    for (const [s, sign] of [[s0, -1], [s1, 1]]) faces.push(sideRect(frame, s, sign, [0, out - 0.03], [y - 0.05, y], color));
-  }
-  const bars = Math.round((s1 - s0) / 0.32);
-  for (let i = 0; i <= bars; i++) {
-    const s = s0 + 0.015 + i * (s1 - s0 - 0.03) / bars;
-    faces.push(rect(frame, [s - 0.015, s + 0.015], [floor, top], out - 0.035, color));
-  }
-  for (const [s, sign] of [[s0, -1], [s1, 1]]) {
-    for (const w of [0.2, 0.42]) faces.push(sideRect(frame, s, sign, [w - 0.015, w + 0.015], [floor, top], color));
-  }
-  for (const t of variant % 2 ? [0.2, 0.36] : [0.72]) {
-    const s = s0 + t * (s1 - s0);
-    faces.push(...block(frame, [s - 0.13, s + 0.13], [floor, floor + 0.28], [0.4, 0.66], palette.pot),
-      ...block(frame, [s - 0.24, s + 0.24], [floor + 0.28, floor + 0.75], [0.3, 0.74], palette.leaf));
-  }
-  return faces;
-}
-
-/** An upright rectangle square to the wall at `s`, facing along it (`sign` +1: to the right). */
-function sideRect({ at }, s, sign, [w0, w1], [y0, y1], color) {
-  const points = [at(s, y0, w1), at(s, y0, w0), at(s, y1, w0), at(s, y1, w1)];
-  return { color, points: sign > 0 ? points : points.reverse() };
-}
-
 /** A lit box sign standing out from the wall, read by drivers coming up the street and going away. */
 function hangingSign(frame, s, text, [board, ink], lit, overhead) {
   const word = text.replace(' ', '');
@@ -349,31 +236,6 @@ function hangingSign(frame, s, text, [board, ink], lit, overhead) {
 const backOfSign = ({ at }, s, [y0, y1], w, color) =>
   ({ color, points: [at(s + 0.05, y0, w), at(s - 0.05, y0, w), at(s - 0.05, y1, w), at(s + 0.05, y1, w)] });
 
-/** The national flag on a short pole over a shop front. */
-function flag(frame, s) {
-  const y = 3.9, faces = [];
-  const [x, , z] = frame.at(s, 0, 0);
-  const [ox, , oz] = frame.at(s, 0, 1);
-  const [dx, dz] = [ox - x, oz - z];
-  const tip = [x + dx * 0.95, y + 1.0, z + dz * 0.95];
-  faces.push(...ribbon([x, y, z], tip, 0.035, palette.polePale));
-  // The cloth hangs from the pole, square to the street, so that drivers see it.
-  const at = (u, v) => [x + dx * (0.35 + 0.6 * u), y + 0.33 + 0.66 * u - 0.75 * v, z + dz * (0.35 + 0.6 * u)];
-  faces.push({ color: palette.flagRed, points: [at(0, 1), at(1, 1), at(1, 0), at(0, 0)] });
-  for (const side of [-0.012, 0.012]) {
-    const star = Array.from({ length: 10 }, (_, i) => {
-      const angle = Math.PI * i / 5, r = i % 2 === 0 ? 0.17 : 0.07;
-      const [px, py, pz] = at(0.5, 0.5);
-      return [px + dx * Math.sin(angle) * r, py + Math.cos(angle) * r, pz + dz * Math.sin(angle) * r + side];
-    });
-    const center = at(0.5, 0.5).map((value, axis) => value + (axis === 2 ? side : 0));
-    for (let i = 0; i < 10; i += 2) {
-      faces.push({ color: palette.flagYellow, points: [center, star[(i + 9) % 10], star[i], star[i + 1]] });
-    }
-  }
-  return faces;
-}
-
 /** Outside walls and roof of a house without the street front, which its caller draws. */
 function houseShell(solid, front, color, roof) {
   const [xs, [, topM], zs] = rangesOf(solid);
@@ -389,21 +251,6 @@ const copingAndGrime = (frame, topM, grime = true) => [
   ...block(frame, [-frame.half, frame.half], [topM - 0.28, topM], [0, W], palette.coping),
   ...grime ? [rect(frame, [-frame.half, frame.half], [0, 0.35], 0.01, palette.grime)] : [],
 ];
-
-/** A small tin roof over a door, a sloped slab 0.08 m thick. */
-export function doorCanopy({ at }, s, color) {
-  const [s0, s1] = [s - 0.85, s + 0.85];
-  const edge = (side) => ({ low: at(side, 2.34, 0.7), front: at(side, 2.42, 0.7), top: at(side, 2.7, 0),
-    foot: at(side, 2.62, 0) });
-  const [left, right] = [edge(s0), edge(s1)];
-  return [
-    [left.front, right.front, right.top, left.top],
-    [left.low, right.low, right.front, left.front],
-    [left.foot, right.foot, right.low, left.low],
-    [left.foot, left.low, left.front, left.top],
-    [right.low, right.foot, right.top, right.front],
-  ].map((points) => ({ color, points }));
-}
 
 /** A plain house wall on the quieter streets: coping, one door and two windows. */
 function plainWall(solid, axis, sign, variant, out, doorS = null) {
@@ -528,11 +375,6 @@ function shopHouse(solid, { index, hidden, shop: [name, word, colors, kind] }, o
   return faces;
 }
 
-const airConditioner = (frame, s, y) => [
-  ...block(frame, [s - 0.4, s + 0.4], [y, y + 0.52], [0.04, 0.36], palette.windowFrame),
-  rect(frame, [s - 0.3, s + 0.12], [y + 0.07, y + 0.45], 0.365, palette.shutterSlat),
-];
-
 /** A steel water tank lying on a frame at the street end of the roof. */
 function waterTank(solid) {
   const [[x0, x1], [, topM], [z0, z1]] = rangesOf(solid);
@@ -553,24 +395,6 @@ function waterTank(solid) {
 }
 
 // --- Street furniture ------------------------------------------------------------------------
-
-/** A thin strip between two points, as an upright and a level ribbon crossing. */
-function ribbon(a, b, thickM, color) {
-  const h = thickM / 2, length = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
-  const [nx, nz] = [-(b[2] - a[2]) / length * h, (b[0] - a[0]) / length * h];
-  return [
-    { color, points: [[a[0], a[1] - h, a[2]], [b[0], b[1] - h, b[2]], [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]]] },
-    { color, points: [[a[0] - nx, a[1], a[2] - nz], [a[0] + nx, a[1], a[2] + nz], [b[0] + nx, b[1], b[2] + nz],
-      [b[0] - nx, b[1], b[2] - nz]] },
-  ];
-}
-
-/** A cable drooping between two points in three straight pieces. */
-function cable(a, b, droopM, thickM) {
-  const at = (t, drop) => a.map((value, axis) => value + (b[axis] - value) * t - (axis === 1 ? drop : 0));
-  const points = [a, at(0.3, droopM), at(0.7, droopM), b];
-  return points.slice(1).flatMap((to, i) => ribbon(points[i], to, thickM, palette.cable));
-}
 
 /**
  * Concrete power pole with a crossarm, meter boxes and a street lamp. The overhead view looks down

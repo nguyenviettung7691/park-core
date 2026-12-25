@@ -55,7 +55,11 @@ export class RecordingContext {
   createOscillator() { const node = new FakeOscillator(); this.oscillators.push(node); return node; }
   createBufferSource() { const node = new FakeSource(); this.sources.push(node); return node; }
   createStereoPanner() { const node = new FakePanner(); this.panners.push(node); return node; }
-  createBuffer(_channels: number, length: number) {
+  createBuffer(_channels: number, length: number, sampleRate: number) {
+    // A browser need only support 8000 to 96000 Hz; Firefox throws below 8000.
+    if (!(sampleRate >= 8000 && sampleRate <= 96000)) {
+      throw new DOMException(`Unsupported sample rate: ${sampleRate}`, 'NotSupportedError');
+    }
     const data = new Float32Array(length);
     return { length, getChannelData: () => data };
   }
@@ -75,7 +79,8 @@ export function drivingNodes(beep: { gainNode: unknown; oscillator: unknown }) {
     createGain: () => (gains++ === 0 ? beep.gainNode : driving.createGain()),
     createOscillator: () => (oscillators++ === 0 ? beep.oscillator : driving.createOscillator()),
     createBiquadFilter: () => driving.createBiquadFilter(),
-    createBuffer: (channels: number, length: number) => driving.createBuffer(channels, length),
+    createBuffer: (channels: number, length: number, sampleRate: number) =>
+      driving.createBuffer(channels, length, sampleRate),
     createBufferSource: () => driving.createBufferSource(),
     createStereoPanner: () => driving.createStereoPanner(),
   };

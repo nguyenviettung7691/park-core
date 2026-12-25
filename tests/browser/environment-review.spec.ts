@@ -21,13 +21,13 @@ const vehicles = ['sedan', 'cuv'] as const;
 const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
-const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 26, 'two-way': 22, park: 12, carpark: 14 };
+const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 72, 'two-way': 52, park: 72, carpark: 14 };
 /**
  * When the pictures are taken, where the measured moment does not suit them: the basement's cars queue
  * behind a learner who stands still, and their headlights wash the picture out. At 10 s none is within
- * 17 m of any review pose.
+ * 17 m of any review pose. In the park, the car is just coming in round the eastern bend at 16 s.
  */
-const picturesAtS: Record<string, number> = { garage: 10 };
+const picturesAtS: Record<string, number> = { garage: 10, park: 16 };
 /** Where the whole-map pictures are taken, if not at the start: the basement's backs onto a wall, which fills the mirror. */
 const picturesPose: Record<string, string> = { garage: '&pose=lesson-area' };
 /**
@@ -53,6 +53,48 @@ const busiestAtS: Record<string, Record<string, readonly number[]>> = {
     'exit-street': [17.5, 146, 154],
     'back-street': [18, 53, 147.5],
     'return-street': [9, 52, 79.5],
+  },
+  // The car is on its way through while two walkers are out.
+  alley: {
+    'lane-a': [73, 74, 133],
+    'gateway-in': [12, 73, 75],
+    'yard-west': [15, 75, 76],
+    'cross-lane': [15, 64, 74],
+    bay: [20, 73, 74],
+    'dead-end': [69, 73, 74],
+    'lane-c': [21, 23, 90],
+    'gateway-out': [25, 28, 88],
+    'lane-c-back': [28, 89, 150],
+    'lane-a-back': [70, 73, 74],
+  },
+  // The car heading -X goes by, or waits behind the learner, while up to three walkers are out.
+  'two-way': {
+    'west-shops': [61, 62, 92],
+    'mid-block': [22, 89, 90],
+    'parked-row': [44, 50, 124],
+    'school-gate': [22, 24, 142],
+    zebra: [44, 50, 86],
+    'bus-stop': [24, 54, 84],
+    'east-end': [54, 84, 92],
+    'east-back': [54, 94, 174],
+    'row-back': [22, 61, 92],
+    'west-end': [52, 99, 172],
+    'school-yard': [64, 65, 124],
+  },
+  // The car goes by, or waits behind the learner, while up to three walkers are out.
+  park: {
+    'west-lane': [62, 65, 162],
+    'lay-by-north': [44, 58, 158],
+    footpath: [79, 129, 179],
+    'east-end': [71, 121, 171],
+    'east-lane': [56, 106, 156],
+    'lay-by-south': [61, 111, 161],
+    'west-end': [45, 48, 145],
+    pond: [37, 87, 137],
+    pavilion: [79, 129, 179],
+    banyan: [60, 62, 160],
+    temple: [42, 92, 142],
+    'hedge-gap': [41, 91, 141],
   },
 };
 /** Captures at each of the map's `reviewPoses` (floors of a car park, places along a street). */

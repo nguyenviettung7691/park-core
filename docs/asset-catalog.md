@@ -16,9 +16,9 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 | [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 7,486 | 555,176 |
 | [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,004,652 |
 | [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,166,232 |
-| [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 40 | 16,568 | 1,304,028 |
-| [Two-way street](../public/assets/environments/two-way.glb) | 60 x 6 x 30 | 15,116 | 1,191,732 |
-| [Park](../public/assets/environments/park.glb) | 60 x 8 x 40 | 8,042 | 743,060 |
+| [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,008 |
+| [Two-way street](../public/assets/environments/two-way.glb) | 88 x 8 x 52 | 28,234 | 2,246,756 |
+| [Park](../public/assets/environments/park.glb) | 92 x 8 x 52 | 29,682 | 2,680,736 |
 | [Car park](../public/assets/environments/carpark.glb) | 36 x 8 x 44 | 6,764 | 546,240 |
 
 Triangle counts include hidden parts, such as unlit lamps. Approved file hashes (SHA-256):
@@ -29,9 +29,9 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 | CUV | `13db6fc2a2676d9e0d177b3abe8281a1c9ba16bbb029f6b3b5e4179895e7757a` |
 | Basement | `ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` |
 | One-way street | `e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` |
-| Alley | `65705eb60c584402fa420fc43265c065a8ea84d50f41dba96f00a0c92905ea51` |
-| Two-way street | `70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845` |
-| Park | `d1f19a819542f25ad83d09f86bd5955e1fc4f2b054d3a01fcfec1bfe58c9bb7b` |
+| Alley | `24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8` |
+| Two-way street | `c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784` |
+| Park | `285b1e9a7ad807e4e4851f1c1fd91662acd5cfdfcea7aefa7de63e4285aafdb6` |
 | Car park | `413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11` |
 
 ## Cars
@@ -112,9 +112,16 @@ Pictures of all six maps are in [features](features.md#free-drive).
 - **One-way street:** a Vietnamese shopping street with two 2.9 m lanes, parking bays at the right
   curb, a crossing and a loop round a block. It has open shops with painted signs, stalls,
   cafes, trees, poles and cables. Curbs are 0.11 m high and 0.3 m wide.
-- **Alley:** narrow lanes between houses and walls, with parked cars and motorbikes.
-- **Two-way street:** shops, curbs, a crossing, parked cars and motorbikes.
-- **Park:** a country road with gravel lay-bys, trees, hedges, benches, rocks and branches.
+- **Alley:** a Vietnamese *ngõ* of three 3.2 m lanes in a Z, between house fronts with shutters,
+  gates, balconies and painted numbers. It has washing lines, cables, plants, a tea stall, a small
+  shrine, a parked car and motorbikes. Traffic uses a gateway at each end.
+- **Two-way street:** a Vietnamese shopping street with two 3 m lanes and side streets at both ends.
+  It has painted signs, awnings, stalls, food carts, trees, poles and cables, a bus stop, a
+  crossing, parked cars and motorbikes, and a school with a gate, yard and banners.
+- **Park:** a 5 m road through a Vietnamese park, with two gravel lay-bys and a footpath across. It
+  has many kinds of trees, bamboo, a lotus pond with a fishing platform, a pavilion, a drinks cart,
+  exercise frames, benches, lamps and a temple gate. Rocks, stones, branches and litter lie by the
+  road.
 - **Car park:** three decks joined by ramps, with angled bays, pillars and parapets.
 
 Every map also carries a hidden `PedestrianTemplate`, a 1.7 m adult whose arms and legs
@@ -123,6 +130,12 @@ move. Obstacles such as motorbikes and rocks are templates that the app copies i
 | Basement details | One-way street details |
 |---|---|
 | ![Basement pillar with its row letter and hazard stripes, parked cars, a hose cabinet and pipes](images/environments/garage-details.png) | ![Shop fronts with painted signs, awnings and goods beside the parking bays](images/environments/roadside-details.png) |
+
+| Map | From above | At street level |
+|---|---|---|
+| Alley | ![Alley roofs of tile and sheet metal, with cables, balconies and a striped awning](images/environments/alley-overview.png) | ![Alley lane with a walker, parked motorbikes, house number 37 and the shut gate](images/environments/alley-details.png) |
+| Two-way street | ![Two-way street looking towards the crossing: shop signs, the school banner and parked cars](images/environments/two-way-overview.png) | ![Two-way street from behind the car: a parking gap, stalls, a warning sign and a food cart](images/environments/two-way-details.png) |
+| Park | ![Park road with a lay-by, the footpath, trees, lamp posts and the pavilion](images/environments/park-overview.png) | ![Lotus pond with its warning sign and fishing platform, beside bamboo](images/environments/park-details.png) |
 
 ![CUV on the one-way street, seen from the overhead camera](images/environments/overhead.png)
 
@@ -144,8 +157,9 @@ its simple box collider, so contact is with the box, not the curved body.
 
 The highest main-view count found in free drive is 96, on the one-way street in a storm at night
 with every lamp lit and a mirror picked for adjustment. In the basement it is 92, by day in the
-south aisle. In lessons 4, 8 and 9, the storm review found at most 64, and in lessons 1, 2 and 6
-the highest is 63. These are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not
+south aisle. At night in a storm it is 83 on the two-way street and in the park, and 72 in the
+alley. In lessons 4 and 9, the storm review found at most 64, and in lessons 1, 2 and 6 the highest
+is 63. At the start of lessons 3, 5 and 8 it is 58, 55 and 57. These are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not
 included. These counts are not a frame-rate measurement.
 
 ## Provenance and licence

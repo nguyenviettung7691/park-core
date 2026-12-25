@@ -215,9 +215,10 @@ There are six maps. Each is described once in `src/world/maps`, which produces b
 and its model. Physics boxes never come from a visible mesh at runtime.
 
 The one-way street keeps the id `roadside` and the basement the id `garage`, so older saves still
-work. Unseen boundaries stop the learner at both ends of the street and just outside the
-basement's two gateways; the parking sensors do not report them. The map's own parked cars
-inside the lesson area appear only in free drive.
+work. Unseen boundaries stop the learner where traffic comes and goes: at the road ends of both
+streets and the park, and in the gateways of the basement and the alley. The parking sensors do not
+report them. On the one-way street and in the basement, the map's own parked cars inside the lesson
+area appear only in free drive.
 
 Weather and time of day are in `src/world/weather`. Rain reduces tyre grip and fog and rain
 shorten the view. The basement and the car park's covered decks stay dry.
@@ -226,7 +227,9 @@ Road users are scripted, not intelligent. Lesson road users start on lesson even
 drive they repeat a schedule: walkers yield or go depending on the gap, and cars slow for corners and weather and brake for the learner. On the one-way street, a
 blocked car may overtake a stopped learner between fixed points, once the other lane is clear. In
 the basement, blocked cars always wait, and cars follow the ramps by a floor profile
-(`src/world/floor-profile.ts`). The rules are in `src/world/actors.ts`.
+(`src/world/floor-profile.ts`). In the alley, the two-way street and the park, they wait too, but a
+car held nose to nose with the learner backs out along its route. Walkers there leave only at an end
+of their route: held again on the way back, they turn round. The rules are in `src/world/actors.ts`.
 
 ## Lessons, parking and outcomes
 

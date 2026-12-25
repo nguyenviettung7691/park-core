@@ -127,7 +127,7 @@ export function reviewAssets({ vehicle, candidate = projectRoot, out, baseline }
     report.assets = checkAssets(resolve(candidate), [vehicle]);
     // An unapproved feature must stay an opt-in generator option, so the checked-in sync test
     // (public GLBs vs default generation) holds before and after promotion.
-    run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
+    run(vitestCli(), ['run', 'src/world/generate-assets',
       'src/world/assets.test.mjs', 'src/world/head-clearance.test.ts', 'src/vehicle/asset-contract.test.ts',
       'src/views/views.test.ts', 'src/render/parked-vehicle.test.ts']);
     run(playwrightCli(), ['test', 'asset-review.spec.ts', 'rain-review.spec.ts',
@@ -167,9 +167,9 @@ export const mapModules = { garage: 'basement', roadside: 'oneWay', alley: 'alle
 export const environmentReviewNotes = {
   garage: 'The one-way loop and the two 1:8 ramps joined at street level; headroom under the 3 m ceiling and where it steps up over the ramps; the gateways and the street seen past them by day and at night; the motorbike area, lift lobby and stairs; and the open middle of the floor, where the lessons run.',
   roadside: 'Arrows, one-way and no-entry signs against the direction of travel (up the main street, then clockwise round the block); the shop signs (all invented); how full the middle of the street looks with the lesson-area bays; the plainer back street and schoolyard; the drooping cables.',
-  alley: 'Corner set-back yards: the houses on the outside of both Z corners stand back 1.2-1.4 m so a car can turn in one go; check they read as small yards, plus the motorbike rows on lanes A and C and the parked car in the cross-lane bay.',
-  'two-way': 'The passing car and the parked row: three cars bumper to bumper on the north kerb with two 7 m gaps, the ambient cars on the right-hand lanes, the zebra at x = 20 and the sidewalk motorbikes.',
-  park: 'The two gravel lay-bys (north at x = -10..4, south at x = 8..22) and the scattered props: boulders on the verge edges, stones, branches and litter on the verges and road edges, the footpath with its benches.',
+  alley: 'Corner set-back yards: the houses on the outside of both Z corners stand back 1.2-1.4 m so a car can turn in one go; check they read as small yards, with the tea stall and the shrine in them, plus the motorbike rows on lanes A and C, the parked car in the cross-lane bay, and that washing, cables and signs are readable but hang clear of the car and of lesson 5\'s spots seen from above.',
+  'two-way': 'The parked row and the school: three cars at the +Z kerb with two 7 m gaps that stay clear of new furniture and of anything hanging over them seen from above, oncoming cars still in plain sight past the stalls, trees and bus stop, the zebra at x = 20 with the school gate, its banner and railings, both bends with no bare end or sky gap, and signs that read the right way.',
+  park: 'The two gravel lay-bys (north at x = -10..4, south at x = 8..22), clear of new furniture and of branches seen from above; the lotus pond, whose stone edge stops a car; the pavilion, the juice cart under the banyan and the exercise corner; both bends between the bamboo and both hedge gaps, with no bare end, sky gap or car seen to appear; the temple gate and the trees past the hedges; and signs that read the right way.',
   carpark: 'The stacked 1:8 ramps in the walled west strip (lane 3.6 m) and their joins at each deck, headroom under L1 and L2 on every deck and ramp, the corner pillars round each 90-degree turn, the 60-degree bays and the three parked cars (one per deck), the stair core, the barrier housing at the entrance, and the floor numbers and arrows.',
 };
 
@@ -203,6 +203,29 @@ ${rows.map(({ id, report, metrics }) => {
 <p>Each map folder holds <code>report.json</code> (automated result, source hashes), <code>metrics.json</code> and the browser artifacts.</p>`);
 }
 
+/** The source files whose hashes an environment's review records, and which must not change during it. */
+export function environmentSourceFiles(environment) {
+  const module = mapModules[environment];
+  // A large map's design is split into files named after it (`basement-hung.mjs`).
+  const mapFiles = module ? [`src/world/maps/${module}.ts`,
+    ...readdirSync(join(projectRoot, 'tools', 'asset-designs'))
+      .filter((file) => file === `${module}.mjs` || file.startsWith(`${module}-`))
+      .map((file) => `tools/asset-designs/${file}`)] : [];
+  return ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
+    'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
+    'src/world/floor-profile.ts', 'src/world/colliders.ts', 'src/world/assets.ts',
+    'tools/asset-designs/environments.mjs',
+    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/shop-houses.mjs',
+    'tools/asset-designs/wall-art.mjs', 'tools/asset-designs/street-details.mjs',
+    'tools/asset-designs/house-fronts.mjs', 'tools/asset-designs/hidden-faces.mjs',
+    'tools/asset-designs/props.mjs',
+    'tools/asset-designs/pedestrian.mjs',
+    'tools/asset-designs/palette.mjs', 'tools/asset-geometry.mjs', 'tools/generate-assets.mjs',
+    'tools/asset-workflow.mjs', 'src/render/asset-scene.ts', 'src/render/props-scene.ts',
+    'src/render/actors-scene.ts', 'src/views/cameras.ts', 'tests/browser/fixtures/phase-8.ts',
+    'tests/browser/environment-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
+}
+
 /**
  * Reviews one environment GLB from a candidate root into `<out>/<id>/` (which must be fresh), then
  * rewrites the combined `<out>/index.html`, so several maps can share one review root.
@@ -219,23 +242,7 @@ export function reviewEnvironment({ environment, candidate, out }) {
     throw new Error('Review output must be empty; choose a fresh directory to avoid stale evidence');
   }
   mkdirSync(output, { recursive: true });
-  const module = mapModules[environment];
-  // A large map's design is split into files named after it (`basement-hung.mjs`).
-  const mapFiles = module ? [`src/world/maps/${module}.ts`,
-    ...readdirSync(join(projectRoot, 'tools', 'asset-designs'))
-      .filter((file) => file === `${module}.mjs` || file.startsWith(`${module}-`))
-      .map((file) => `tools/asset-designs/${file}`)] : [];
-  const sourceFiles = ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
-    'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
-    'src/world/floor-profile.ts', 'src/world/colliders.ts', 'src/world/assets.ts',
-    'tools/asset-designs/environments.mjs',
-    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/shop-houses.mjs',
-    'tools/asset-designs/wall-art.mjs', 'tools/asset-designs/props.mjs',
-    'tools/asset-designs/pedestrian.mjs',
-    'tools/asset-designs/palette.mjs', 'tools/asset-geometry.mjs', 'tools/generate-assets.mjs',
-    'tools/asset-workflow.mjs', 'src/render/asset-scene.ts', 'src/render/props-scene.ts',
-    'src/render/actors-scene.ts', 'src/views/cameras.ts', 'tests/browser/fixtures/phase-8.ts',
-    'tests/browser/environment-review.spec.ts', 'playwright.config.ts', 'package-lock.json'];
+  const sourceFiles = environmentSourceFiles(environment);
   const report = { version: 1, environment, automated: 'running', visualApproval: 'pending',
     performance: 'unverified',
     sourceHashes: Object.fromEntries(sourceFiles.map((path) =>
@@ -243,7 +250,7 @@ export function reviewEnvironment({ environment, candidate, out }) {
     assets: [], error: null };
   try {
     report.assets = checkAssets(resolve(candidate), [environment]);
-    run(vitestCli(), ['run', 'src/world/generate-assets.test.mjs',
+    run(vitestCli(), ['run', 'src/world/generate-assets',
       'src/world/assets.test.mjs', 'src/world/props.test.ts', 'src/world/actor-schedules.test.ts',
       'src/world/maps/']);
     run(playwrightCli(), ['test', 'environment-review.spec.ts',

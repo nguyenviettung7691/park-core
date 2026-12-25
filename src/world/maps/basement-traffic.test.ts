@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActorDefinition, GroundPoint, Vec3Data } from '../../contracts';
+import type { ActorDefinition, GroundPoint } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { GARAGE_CAR_MPS } from '../actor-schedules';
 import {
@@ -9,7 +9,7 @@ import { actorBoxes, actorPoses, createActorWorld, MAX_AMBIENT_ACTIVE, stepActor
 import { collidersForEnvironment, collidersForScenario } from '../colliders';
 import { floorHeightAt } from '../floor-profile';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
-import { bottomSurfaceY, rayOrientedBoxDistance } from '../oriented-box';
+import { bottomSurfaceY } from '../oriented-box';
 import { scenarios } from '../../lessons/scenarios';
 import { basement, basementCrossings, basementDoors, basementFloor, basementLayout } from './basement';
 import {
@@ -17,6 +17,7 @@ import {
   onceEach, shortCar, simulate,
 } from './basement-traffic-test-utils';
 import { blockingColliders, colliderPolygon, verticalExtent } from './layout-test-utils';
+import { firstSightOfEnds, reachablePlaces } from './sight-lines';
 
 const byVehicle = Object.values(profiles).map((profile) => [profile.id, profile] as const);
 const walkers = garageEntries.filter(({ actor }) => actor.kind === 'pedestrian').map(({ actor }) => actor);
@@ -150,23 +151,11 @@ describe('basement routes', () => {
   });
 
   it('starts and ends every car out of sight of any place the learner can drive', () => {
-    const solids = collidersForEnvironment('garage').filter(({ boundary }) => !boundary);
-    // The street front hides nearly every line of sight, so it is tried first.
-    const front = solids.find(({ id }) => id === 'garage-front')!;
-    const blockers = [front, ...solids.filter((box) => box !== front)];
-    const obstacles = solids.filter(({ kind }) => kind === 'obstacle')
+    const obstacles = collidersForEnvironment('garage')
+      .filter(({ kind, boundary }) => kind === 'obstacle' && !boundary)
       .map((box) => ({ polygon: colliderPolygon(box), extent: verticalExtent(box) }));
-    const corners = garageCars.flatMap((car) => {
-      const boxes = boxesAlong(car);
-      return [boxes[0]!, boxes.at(-1)!].flatMap(boxCorners);
-    });
-    /** Whether some solid stands between the eye and the point. */
-    const hidden = (eye: Vec3Data, at: Vec3Data): boolean => {
-      const direction: Vec3Data = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
-      const lengthM = Math.hypot(...direction);
-      return blockers.some((box) => rayOrientedBoxDistance(eye, direction, lengthM, box) !== null);
-    };
-    let eyes = 0;
+    // Wherever a driver's head fits, even where no car gets to, such as between two parked cars.
+    const places: { x: number; y: number; z: number }[] = [];
     for (let x = -25.5; x <= 25.5; x += 0.5) {
       for (let z = -34; z <= 20; z += 0.5) {
         const y = floorAt(x, z);
@@ -174,17 +163,19 @@ describe('basement routes', () => {
         const head = orientedRectangle([x, 0, z], 0.3, 0.3, 0);
         if (obstacles.some(({ polygon, extent: [low, high] }) => high > y + 0.15 && low < y + 1.7
           && polygonsOverlap(head, polygon))) continue;
-        for (const heightM of [1.1, 1.4, 1.7]) {
-          eyes += 1;
-          const seen = corners.find((corner) => !hidden([x, y + heightM, z], corner));
-          if (seen !== undefined) {
-            expect.fail(`(${seen.map((m) => m.toFixed(2))}) is in sight from (${x}, ${heightM}, ${z})`);
-          }
-        }
+        places.push({ x, y, z });
       }
     }
-    expect(eyes).toBeGreaterThan(15_000);
-  }, 60_000);
+    expect(places.length).toBeGreaterThan(5_000);
+    const reached = reachablePlaces(basementLayout, 0.5);
+    expect(reached.length).toBeGreaterThan(5_000);
+    const offFloor = reached.filter(({ x, y, z }) => Math.abs(y - floorAt(x, z)) > 1e-6);
+    expect(offFloor).toEqual([]);
+    for (const car of garageCars) {
+      // The chase camera of a learner facing in from a gateway does see the street's ends.
+      expect(firstSightOfEnds(basementLayout, car, [...places, ...reached], { chase: false }), car.id).toBeNull();
+    }
+  });
 
   it('takes walkers across the cars\' way only at the crossings, and never onto a ramp', () => {
     const lanes = garageCars.flatMap((car) => boxesAlong(car).filter((_box, i) => i % 10 === 0).map(boxPolygon));

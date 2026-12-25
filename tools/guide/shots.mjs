@@ -121,12 +121,16 @@ export const SHOTS = [
   },
   { id: 'history', group: 'ui', state: 'history', window: PAGE, crop: '.history-list', width: 800 },
   ...[
-    // At each of these times the map's people and cars are in view.
+    // At each of these times the map's people and cars are in view. The main menu shows its pictures nearly
+    // square: `menu` is its own view of a map that is too long for that, with the long side upright.
     { map: 'garage', actorsAtS: 20, from: [11, 84, -7], at: [0.5, 0, -7] },
     { map: 'roadside', actorsAtS: 20, from: [-24, 76, 46], at: [11, 0, 2] },
-    { map: 'alley', actorsAtS: 26, from: [0, 68, 16], at: [0, 0, 1.5] },
-    { map: 'two-way', actorsAtS: 22, from: [39.5, 48, -46], at: [1, 0, -2.5] },
-    { map: 'park', actorsAtS: 12, from: [41, 49, -51], at: [2, 0, -4.5] },
+    { map: 'alley', actorsAtS: 29, from: [2, 64, 0], at: [-0.5, 0, 0],
+      menu: { from: [1, 85, 17], at: [1, 0, 1] } },
+    { map: 'two-way', actorsAtS: 58, from: [0, 84, -34], at: [0, 0, -1.5],
+      menu: { from: [-60, 103, 0], at: [-5.5, 0, 0] } },
+    { map: 'park', actorsAtS: 28, from: [0, 80, -46], at: [0, 0, -1.5],
+      menu: { from: [-63, 107, 0], at: [-6, 0, 0] } },
     { map: 'carpark', actorsAtS: 14, from: [36, 41, 44], at: [0.5, 0, 2] },
   ].map((view) => /** @type {const} */ ({
     id: `map-${view.map}`, group: 'fixture', state: 'mapOverview', args: view, window: [800, 500], width: 640,

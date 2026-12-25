@@ -26,7 +26,7 @@ const listener: Listener = { positionM: [0, 0, 0], headingRad: 0 };
 function car(id: string, x: number, z: number, extra: Partial<ActorPose> = {}): ActorPose {
   return {
     id, kind: 'car', visible: true, positionM: [x, 0, z], yawRad: 0, pitchRad: 0, braking: false,
-    strideM: 0, steerRad: 0, indicator: 'off', ...extra,
+    strideM: 0, steerRad: 0, indicator: 'off', reversing: false, ...extra,
   };
 }
 

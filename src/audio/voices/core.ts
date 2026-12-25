@@ -114,3 +114,40 @@ export function createVoiceKit(context: AudioContext, bus: AudioNode): VoiceKit 
     endS() { return latestEndS; },
   };
 }
+
+export interface ToneNote {
+  /** A sine by default. */
+  readonly type?: OscillatorType;
+  readonly fromHz: number;
+  readonly toHz: number;
+  readonly peak: number;
+  readonly delayS: number;
+  readonly attackS: number;
+  readonly durationS: number;
+}
+
+/** One gliding note with its own envelope, so not counted against MAX_ONE_SHOTS. */
+export function toneNote(
+  kit: VoiceKit, { type = 'sine', fromHz, toHz, peak, delayS, attackS, durationS }: ToneNote,
+) {
+  const { context } = kit;
+  const start = context.currentTime + delayS;
+  const end = start + durationS;
+  const osc = context.createOscillator();
+  const gain = context.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(fromHz, start);
+  osc.frequency.exponentialRampToValueAtTime(toHz, end);
+  gain.gain.setValueAtTime(SILENT, start);
+  gain.gain.linearRampToValueAtTime(peak, start + attackS);
+  gain.gain.exponentialRampToValueAtTime(SILENT, end);
+  osc.connect(gain);
+  gain.connect(kit.bus);
+  osc.onended = () => {
+    osc.disconnect();
+    gain.disconnect();
+  };
+  osc.start(start);
+  osc.stop(end);
+  kit.track(end);
+}

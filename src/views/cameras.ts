@@ -37,9 +37,11 @@ import type { LookPose } from './look';
 
 const MIRROR_INTERVAL_MS = 1000 / 15;
 const OVERHEAD_INTERVAL_MS = 1000 / 30;
-const CAMERA_COLLISION_MARGIN_M = 0.2;
+export const CAMERA_COLLISION_MARGIN_M = 0.2;
 const CHASE_RESTORE_SECONDS = 0.4;
 const CHASE_OFFSET_LOCAL = new Vector3(0, 2.5, 5);
+export const LOOK_DOWN_LIMIT_RAD = 45 * Math.PI / 180;
+export const LOOK_UP_LIMIT_RAD = 35 * Math.PI / 180;
 const VIEW_LAYERS = (1 << 0) | (1 << MIRROR_EXCLUDED_LAYER) | (1 << OVERHEAD_EXCLUDED_LAYER);
 const MIRROR_LAYERS = VIEW_LAYERS & ~(1 << MIRROR_EXCLUDED_LAYER);
 const OVERHEAD_LAYERS = VIEW_LAYERS & ~(1 << OVERHEAD_EXCLUDED_LAYER);
@@ -210,6 +212,18 @@ export function overheadNearM(
     heightAboveM - (ceiling - car[1]) + OVERHEAD_CEILING_MARGIN_M);
 }
 
+const chaseLook = new Quaternion();
+
+/** Writes to `out` the whole chase arm, from the car's centre to the camera, for a car and a look. */
+export function chaseOffset(
+  out: Vector3, vehicleRotation: Quaternion, lookYawRad: number, lookPitchRad: number,
+): Vector3 {
+  return out.copy(CHASE_OFFSET_LOCAL)
+    .applyQuaternion(chaseLook.setFromAxisAngle(LOCAL_UP, lookYawRad))
+    .applyQuaternion(chaseLook.setFromAxisAngle(LOCAL_RIGHT, lookPitchRad))
+    .applyQuaternion(vehicleRotation);
+}
+
 /** Distance along the chase arm from `target` to `desired` to the first occluder, or null. */
 export function chaseArmHitM(
   boxes: readonly ColliderBox[], target: Vec3Data, desired: Vec3Data,
@@ -377,7 +391,7 @@ export function createViews(
 
   function setPose(yawRad: number, pitchRad: number) {
     yaw = Math.max(-LOOK_RIGHT_LIMIT_RAD, Math.min(LOOK_LEFT_LIMIT_RAD, yawRad));
-    pitch = Math.max(-45 * Math.PI / 180, Math.min(35 * Math.PI / 180, pitchRad));
+    pitch = Math.max(-LOOK_DOWN_LIMIT_RAD, Math.min(LOOK_UP_LIMIT_RAD, pitchRad));
   }
 
   function updateDriverCamera() {
@@ -396,12 +410,7 @@ export function createViews(
 
   function updateChaseCamera(nowMs: number) {
     target.copy(assets.vehicle.position);
-    yawRotation.setFromAxisAngle(upAxis, yaw);
-    pitchRotation.setFromAxisAngle(rightAxis, pitch);
-    offset.copy(CHASE_OFFSET_LOCAL)
-      .applyQuaternion(yawRotation)
-      .applyQuaternion(pitchRotation)
-      .applyQuaternion(assets.vehicle.quaternion);
+    chaseOffset(offset, assets.vehicle.quaternion, yaw, pitch);
     desired.copy(target).add(offset);
     const hit = closestChaseHit(target, desired, boxes);
     const desiredArmM = hit === null

@@ -16,8 +16,9 @@ const CARS = ['sedan', 'cuv'];
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = join(root, 'public/assets/menu');
 
-/** The user guide's views of the maps from above, wider than the guide prints them. */
+/** The user guide's views of the maps from above, wider than the guide prints them, and with the `menu` views. */
 async function takeMaps() {
+  process.env.MENU_VIEWS = '1';
   const studio = openStudio({ root });
   try {
     return await studio.takePictures(SHOTS.filter(({ state }) => state === 'mapOverview')
