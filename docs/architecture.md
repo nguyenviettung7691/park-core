@@ -216,12 +216,14 @@ and its model. Physics boxes never come from a visible mesh at runtime.
 
 The one-way street keeps the id `roadside` and the basement the id `garage`, so older saves still
 work. Unseen boundaries stop the learner where traffic comes and goes: at the road ends of both
-streets and the park, and in the gateways of the basement and the alley. The parking sensors do not
-report them. On the one-way street and in the basement, the map's own parked cars inside the lesson
-area appear only in free drive.
+streets and the park, and in the gateways of the basement, the alley and the car park. The parking
+sensors do not report them. On the one-way street, in the basement and in the car park, the map's own
+parked vehicles in or near the lesson area appear only in free drive. In the car park, walls differ too:
+a solid marked `only` stands, and is drawn, in lessons alone. There it is the lowered barrier at the way in
+and the wall that closes the way to the east ramps.
 
 Weather and time of day are in `src/world/weather`. Rain reduces tyre grip and fog and rain
-shorten the view. The basement and the car park's covered decks stay dry.
+shorten the view. The basement stays dry, and so does the car park wherever a deck or ramp is overhead.
 
 Road users are scripted, not intelligent. Lesson road users start on lesson events. In free
 drive they repeat a schedule: walkers yield or go depending on the gap, and cars slow for corners and weather and brake for the learner. On the one-way street, a
@@ -229,7 +231,10 @@ blocked car may overtake a stopped learner between fixed points, once the other 
 the basement, blocked cars always wait, and cars follow the ramps by a floor profile
 (`src/world/floor-profile.ts`). In the alley, the two-way street and the park, they wait too, but a
 car held nose to nose with the learner backs out along its route. Walkers there leave only at an end
-of their route: held again on the way back, they turn round. The rules are in `src/world/actors.ts`.
+of their route: held again on the way back, they turn round. In the car park, cars wait as in the
+basement. Their paths carry their own heights (`pathY`), so cars on different decks never block or
+touch each other or the learner, and one car circles the middle deck without end (`circuit`). The rules
+are in `src/world/actors.ts`.
 
 ## Lessons, parking and outcomes
 

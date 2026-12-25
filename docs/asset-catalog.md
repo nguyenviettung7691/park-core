@@ -19,7 +19,7 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 | [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,008 |
 | [Two-way street](../public/assets/environments/two-way.glb) | 88 x 8 x 52 | 28,234 | 2,246,756 |
 | [Park](../public/assets/environments/park.glb) | 92 x 8 x 52 | 29,682 | 2,680,736 |
-| [Car park](../public/assets/environments/carpark.glb) | 36 x 8 x 44 | 6,764 | 546,240 |
+| [Car park](../public/assets/environments/carpark.glb) | 56 x 9 x 68 | 28,913 | 2,242,576 |
 
 Triangle counts include hidden parts, such as unlit lamps. Approved file hashes (SHA-256):
 
@@ -32,7 +32,7 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 | Alley | `24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8` |
 | Two-way street | `c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784` |
 | Park | `285b1e9a7ad807e4e4851f1c1fd91662acd5cfdfcea7aefa7de63e4285aafdb6` |
-| Car park | `413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11` |
+| Car park | `b94c0e172ee81025be39fdd9f0128bc5ad49078731be06f7a81754c39b75fb9e` |
 
 ## Cars
 
@@ -122,7 +122,11 @@ Pictures of all six maps are in [features](features.md#free-drive).
   has many kinds of trees, bamboo, a lotus pond with a fishing platform, a pavilion, a drinks cart,
   exercise frames, benches, lamps and a temple gate. Rocks, stones, branches and litter lie by the
   road.
-- **Car park:** three decks joined by ramps, with angled bays, pillars and parapets.
+- **Car park:** three decks of 36 x 44 m, 2.8 m apart, with two 1:8 ramps up on the west side and two
+  down on the east side. Each deck has a colour, numbered angled bays, crossings and one-way arrows,
+  with pipes, lamps, signs, hose cabinets and round mirrors. It has parked cars and motorbikes, a stair
+  and lift core, ticket windows, and houses and a street with shops around it. `LessonOnly` and
+  `FreeDriveOnly` hold what stands in one mode alone, such as the lowered barrier.
 
 Every map also carries a hidden `PedestrianTemplate`, a 1.7 m adult whose arms and legs
 move. Obstacles such as motorbikes and rocks are templates that the app copies into place.
@@ -131,11 +135,12 @@ move. Obstacles such as motorbikes and rocks are templates that the app copies i
 |---|---|
 | ![Basement pillar with its row letter and hazard stripes, parked cars, a hose cabinet and pipes](images/environments/garage-details.png) | ![Shop fronts with painted signs, awnings and goods beside the parking bays](images/environments/roadside-details.png) |
 
-| Map | From above | At street level |
+| Map | From above | At driving level |
 |---|---|---|
 | Alley | ![Alley roofs of tile and sheet metal, with cables, balconies and a striped awning](images/environments/alley-overview.png) | ![Alley lane with a walker, parked motorbikes, house number 37 and the shut gate](images/environments/alley-details.png) |
 | Two-way street | ![Two-way street looking towards the crossing: shop signs, the school banner and parked cars](images/environments/two-way-overview.png) | ![Two-way street from behind the car: a parking gap, stalls, a warning sign and a food cart](images/environments/two-way-details.png) |
 | Park | ![Park road with a lay-by, the footpath, trees, lamp posts and the pavilion](images/environments/park-overview.png) | ![Lotus pond with its warning sign and fishing platform, beside bamboo](images/environments/park-details.png) |
+| Car park | ![Car park roof with angled bays, parked cars and motorbikes, and a car on the ramp down past a no-entry sign](images/environments/carpark-overview.png) | ![Middle deck of the car park: pillars marked L1, numbered bays, parked cars and a CUV driving away](images/environments/carpark-details.png) |
 
 ![CUV on the one-way street, seen from the overhead camera](images/environments/overhead.png)
 
@@ -157,10 +162,11 @@ its simple box collider, so contact is with the box, not the curved body.
 
 The highest main-view count found in free drive is 96, on the one-way street in a storm at night
 with every lamp lit and a mirror picked for adjustment. In the basement it is 92, by day in the
-south aisle. At night in a storm it is 83 on the two-way street and in the park, and 72 in the
-alley. In lessons 4 and 9, the storm review found at most 64, and in lessons 1, 2 and 6 the highest
-is 63. At the start of lessons 3, 5 and 8 it is 58, 55 and 57. These are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not
-included. These counts are not a frame-rate measurement.
+south aisle. At night in a storm it is 95 in the car park, 83 on the two-way street and in the
+park, and 72 in the alley. In lessons 4 and 9, the storm review found at most 64, and in lessons
+1, 2 and 6 the highest is 63. At the start of lessons 3, 5 and 8 it is 58, 55 and 57, and in
+lesson 7 at most 65. These are the highest found, not proven maximums. Mirrors and the overhead
+view cost extra and are not included. These counts are not a frame-rate measurement.
 
 ## Provenance and licence
 

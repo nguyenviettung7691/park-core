@@ -1,4 +1,7 @@
 [
+  { "edition": 4, "date": "2026-12-25", "ticket": 117,
+    "vi": "Làm lại bãi đỗ xe nhiều tầng: có thêm dốc riêng để đi xuống, ô tô chạy một chiều qua các tầng, và một con phố bên ngoài.",
+    "en": "The multi-storey car park is rebuilt: separate ramps to drive down, cars going one way through the levels, and a street outside." },
   { "edition": 3, "date": "2026-12-25", "ticket": 117,
     "vi": "Làm lại ngõ hẹp, đường hai chiều và công viên: xe ở đó chờ khi bạn chắn đường, và chuyến lái dừng ở cuối bản đồ.",
     "en": "The alley, two-way street and park are rebuilt: cars there wait when you block the way, and the drive stops at the ends of the map." },
