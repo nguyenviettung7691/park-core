@@ -218,9 +218,9 @@ The one-way street keeps the id `roadside` and the basement the id `garage`, so 
 work. Unseen boundaries stop the learner where traffic comes and goes: at the road ends of both
 streets and the park, and in the gateways of the basement, the alley and the car park. The parking
 sensors do not report them. On the one-way street, in the basement and in the car park, the map's own
-parked vehicles in or near the lesson area appear only in free drive. In the car park, walls differ too:
-a solid marked `only` stands, and is drawn, in lessons alone. There it is the lowered barrier at the way in
-and the wall that closes the way to the east ramps.
+parked vehicles in or near the lesson area appear only in free drive. A map's solids can also be
+limited to one mode (`only`). In the car park, the lowered barrier at the way in and the wall that
+closes the way to the east ramps stand in lessons alone.
 
 Weather and time of day are in `src/world/weather`. Rain reduces tyre grip and fog and rain
 shorten the view. The basement stays dry, and so does the car park wherever a deck or ramp is overhead.
