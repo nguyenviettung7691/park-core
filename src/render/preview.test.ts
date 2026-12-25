@@ -6,9 +6,11 @@ import {
   Vector4,
   Matrix4,
 } from 'three';
+import * as ambienceModel from '../audio/ambience-model';
 import * as clockModule from '../clock';
 import { DEFAULT_WORLD_ELEMENTS, type WorldElements } from '../world/world-elements';
 import { basement } from '../world/maps/basement';
+import { CARPARK_FLOORS_Y } from '../world/maps/carpark';
 import { mapLayouts } from '../world/maps/index';
 import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
@@ -314,6 +316,54 @@ describe('driving soundscape in the preview', () => {
     expect(context.gains[2]!.gain.value).toBeGreaterThan(0);
     p.dispose();
   });
+
+  it.each(['sedan', 'cuv'] as const)(
+    'opens the car park\'s street sound up for a %s near an edge, on the ramp up and on the roof', async (vehicleId) => {
+      const f = fixture();
+      const { options: gamepad } = gamepadOptions();
+      const p = startPreview(f.canvas, f.container, f.events, {
+        ...gamepad, vehicleId, environmentId: 'carpark',
+        worldElements: { pedestrians: false, cars: false, obstacles: false },
+        conditions: { timeOfDay: 'noon', weather: 'clear' },
+      }, f.deps);
+      await unlock(p);
+      // What the sound model is asked, and answers, inside the running soundscape.
+      const heard: { nearOutside: number | undefined; covered: boolean; traffic: number; fans: number }[] = [];
+      const real = ambienceModel.ambienceLevels;
+      vi.spyOn(ambienceModel, 'ambienceLevels').mockImplementation((frame, out) => {
+        const { traffic, fans } = real(frame, out);
+        heard.push({ nearOutside: frame.nearOutside, covered: frame.covered, traffic, fans });
+        return out;
+      });
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+      let time = 0;
+      const standAt = (x: number, floorY: number, z: number) => {
+        body.position.set(x, floorY + profiles[vehicleId].centerOfMassHeightM, z);
+        body.quaternion.set(0, 0, 0, 1);
+        body.velocity.setZero();
+        body.angularVelocity.setZero();
+        heard.length = 0;
+        f.frame(time += 20);
+        f.frame(time += 20);
+        return heard.at(-1)!;
+      };
+      const [ground, first, roof] = CARPARK_FLOORS_Y;
+      const middle = standAt(9.7, ground, 0);
+      expect(middle).toMatchObject({ covered: true, fans: 0 });
+      expect(middle.nearOutside).toBeCloseTo(0, 2);
+      expect(middle.traffic).toBeCloseTo(0.08, 2);
+      const byTheEdge = standAt(-5.9, ground, 17.75);
+      expect(byTheEdge.covered).toBe(true);
+      expect(byTheEdge.nearOutside).toBeCloseTo(0.5, 2);
+      expect(byTheEdge.traffic).toBeCloseTo(0.8 * 0.35, 2);
+      const atTheRamp = standAt(-15.45, first, 13.2);
+      expect(atTheRamp.covered).toBe(true);
+      expect(atTheRamp.nearOutside).toBeCloseTo(0.75, 2);
+      expect(standAt(9.7, roof, 0)).toEqual({ covered: false, nearOutside: 1, traffic: 0.8, fans: 0 });
+      p.dispose();
+    });
 
   it('applies the driving volume setting without touching the beep', async () => {
     const f = fixture();

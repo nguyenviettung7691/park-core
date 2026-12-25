@@ -59,8 +59,10 @@ export const carparkDownRamps = {
 } as const;
 const [DOWN_IN, DOWN_OUT] = carparkDownRamps.laneX;
 
-/** The outline of the building over L0, with the east strip's outer face. */
-export const carparkBuilding = { halfX: HALF_X, halfZ: HALF_Z, stripX: DOWN_OUT + EDGE_M } as const;
+/** The outline of the building over L0, with the thickness of its edges and the east strip's outer face. */
+export const carparkBuilding = {
+  halfX: HALF_X, halfZ: HALF_Z, edgeM: EDGE_M, stripX: DOWN_OUT + EDGE_M,
+} as const;
 const { stripX: STRIP_X } = carparkBuilding;
 
 /**

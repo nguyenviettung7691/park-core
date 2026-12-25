@@ -79,16 +79,39 @@ export function isCovered(environmentId: EnvironmentId, point: Vec3Data): boolea
 /** Slack at each end of the climb, over the few millimetres a level car moves on its springs. */
 const LEVEL_SLACK_M = 0.1;
 
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+/** The street is not heard under the car park's decks this far from every open edge. */
+const OPEN_EDGE_REACH_M = 8;
+
 /**
- * How near the street a car under cover is: 0 on the basement's parking floor and 1 at street
- * level, even along the ramps between; 0 on every other map. `point` is on the ground under the
- * car: a car's centre of mass less its height above the ground.
+ * 1 in the open, and under cover less with the distance from the nearest open edge. Past the edges,
+ * in the east strip, the gateways and the passage, it stays 1. On L1 the deck above also ends at the
+ * foot of the upper west ramp, so a car comes out there as evenly as it does at an edge.
+ */
+function carparkNearOutside(x: number, y: number, z: number): number {
+  if (!carpark(x, y, z)) return 1;
+  const { halfX, halfZ, edgeM } = carparkBuilding;
+  let insideM = Math.min(halfX - edgeM - Math.abs(x), halfZ - edgeM - Math.abs(z));
+  if (!under(y, CARPARK_FLOORS_Y[1])) {
+    const { footZ, laneX } = carparkRamps;
+    insideM = Math.min(insideM, Math.hypot(Math.max(0, x - laneX[1]), z - footZ));
+  }
+  return clamp01(1 - insideM / OPEN_EDGE_REACH_M);
+}
+
+/**
+ * How near the street a car is. In the basement: 0 on the parking floor and 1 at street level, even
+ * along the ramps between. In the car park: 0 deep under the decks, 1 at the open edges and in the
+ * open. 0 on every other map. `point` is on the ground under the car: a car's centre of mass less
+ * its height above the ground.
  */
 export function nearOutside(environmentId: EnvironmentId, point: Vec3Data): number {
-  const y = point[1];
-  if (environmentId !== 'garage' || !Number.isFinite(y)) return 0;
-  const climbed = (y - LEVEL_SLACK_M) / (basement.topY - 2 * LEVEL_SLACK_M);
-  return Math.min(1, Math.max(0, climbed));
+  const [x, y, z] = point;
+  if (!Number.isFinite(y)) return 0;
+  if (environmentId === 'carpark') return carparkNearOutside(x, y, z);
+  if (environmentId !== 'garage') return 0;
+  return clamp01((y - LEVEL_SLACK_M) / (basement.topY - 2 * LEVEL_SLACK_M));
 }
 
 /** True when the whole drivable map is under cover (the garage). */
