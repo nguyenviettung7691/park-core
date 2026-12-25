@@ -4,14 +4,15 @@ import { environmentDimensions } from '../../src/world/environments.ts';
 import { templatesFor } from '../../src/world/props.ts';
 import { oneWayStreet } from '../../src/world/maps/oneWay.ts';
 import {
-  DECOR_MAX_M, blob, hashOf, mergeChecked, panelBox, sideFaces, solidsMeshName,
+  DECOR_MAX_M, blob, hashOf, laneArrow, mergeChecked, panelBox, sideFaces, solidsMeshName,
 } from './layout-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
 import { balcony, shopFront, shopSign, UPPER_Y } from './shop-houses.mjs';
 import {
-  block, boardFrame, frameOf, lettering, rect, recess, stackedLettering, wallAround,
+  block, boardFrame, boxFaces, disc, frameOf, ground, lettering, rangesOf, rect, recess, solidFaces,
+  stackedLettering, wallAround,
 } from './wall-art.mjs';
 
 // Original low-poly one-way Vietnamese shopping street (issue #117). Shop-houses with open, lit
@@ -68,22 +69,6 @@ const EATERIES = [
   ['BÚN CHẢ', 'BÚN', 'yellow', 'food'], ['TRÀ ĐÁ', 'TRÀ', 'cream', 'food'],
   ['CƠM TẤM', 'CƠM', 'orange', 'food'], ['BÁNH MÌ', 'BÁNH MÌ', 'red', 'food'],
 ];
-
-/** A flat patch on the ground over x0..x1, z0..z1. */
-const ground = ([x0, x1], [z0, z1], y, color) =>
-  ({ color, points: [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]] });
-
-/** The top and all four sides of a box over x0..x1, z0..z1. */
-const boxFaces = ([x0, x1], [y0, y1], [z0, z1], color, topColor = color) => [
-  ...block(boardFrame((x0 + x1) / 2, z0, 2, 1), [(x0 - x1) / 2, (x1 - x0) / 2], [y0, y1], [0, z1 - z0], color)
-    .map((face, i) => (i === 1 ? { ...face, color: topColor } : face)),
-  rect(boardFrame((x0 + x1) / 2, z0, 2, -1), [(x0 - x1) / 2, (x1 - x0) / 2], [y0, y1], 0, color),
-];
-
-/** A solid's x, y and z ranges. */
-const rangesOf = ({ centerM, halfExtentsM }) =>
-  centerM.map((center, axis) => [center - halfExtentsM[axis], center + halfExtentsM[axis]]);
-const solidFaces = (solid, color, topColor) => boxFaces(...rangesOf(solid), color, topColor);
 
 /** The street side of a solid beside the main street. */
 const streetFrame = (solid) => frameOf(solid, 0, solid.centerM[0] > 0 ? -1 : 1);
@@ -182,30 +167,6 @@ export const oneWayArrows = [
   { x: 14, z: middle(returnStreetZ), yawRad: Math.PI / 2, turn: 'right' },
 ];
 
-/** An arrow 4 m long, centred on its point. */
-function arrow({ x, z, yawRad, turn }) {
-  const [cos, sin] = [Math.cos(yawRad), Math.sin(yawRad)];
-  // (r, f): metres right of and ahead of the middle, as the driver sees it.
-  const at = ([r, f]) => [x + r * cos - f * sin, Y.paint, z - r * sin - f * cos];
-  const shape = (...points) => ({ color: palette.roadWhite, points: points.map(at) });
-  if (turn === 'right') {
-    return [
-      shape([-0.34, -2], [-0.16, -2], [-0.16, 1.3], [-0.34, 1.3]),
-      shape([-0.16, 0.85], [0.2, 0.85], [0.2, 1.3], [-0.16, 1.3]),
-      shape([0.2, 0.3], [0.8, 1.075], [0.2, 1.85]),
-    ];
-  }
-  const parts = [
-    shape([-0.09, -2], [0.09, -2], [0.09, 0.6], [-0.09, 0.6]),
-    shape([-0.42, 0.6], [0.42, 0.6], [0, 2]),
-  ];
-  if (turn === 'ahead-right') {
-    parts.push(shape([0.09, -1.1], [0.55, -0.5], [0.55, -0.2], [0.09, -0.75]),
-      shape([0.55, -0.95], [1, -0.35], [0.55, 0.25]));
-  }
-  return parts;
-}
-
 /** Painted outline of a bay, open where the kerb closes it. */
 function bay({ centerM: [x, , z], halfWidthM: hw, halfLengthM: hl }) {
   const line = 0.05;
@@ -221,7 +182,7 @@ const inLessonArea = ({ centerM: [, , z] }) => z > oneWayStreet.lessonZ[0] && z 
 /** The dashed lane line (broken at the zebra), the lane arrows, the zebra and the outer bays. */
 function roadMarkings(layout, [, , dimZ]) {
   const { laneLineX, zebraZ, zebraHalfWidthM, kerbX } = oneWayStreet;
-  const faces = oneWayArrows.flatMap(arrow);
+  const faces = oneWayArrows.flatMap((at) => laneArrow(at, () => Y.paint, palette.roadWhite));
   for (let z = -dimZ / 2 + 1; z + 2 < dimZ / 2; z += 5) {
     if (z + 2 > zebraZ - zebraHalfWidthM - 1 && z < zebraZ + zebraHalfWidthM + 1) continue;
     faces.push(ground([laneLineX - 0.075, laneLineX + 0.075], [z, z + 2], Y.paint, palette.roadWhite));
@@ -686,10 +647,6 @@ function bin(solid) {
     ...[zs[0] + 0.02, zs[1] - 0.14].flatMap((z) => boxFaces([xs[0] + 0.02, xs[0] + 0.14], [0, 0.14], [z, z + 0.12], palette.tire)),
   ];
 }
-
-/** A disc facing out of a board. */
-const disc = ({ at }, y, r, w, color, points = 16) => ({ color, points: Array.from({ length: points }, (_, i) =>
-  at(Math.cos(i * 2 * Math.PI / points) * r, y + Math.sin(i * 2 * Math.PI / points) * r, w)) });
 
 /** Which way each traffic sign faces: [axis, sign] of the side a driver reads. */
 const SIGN_FACES = {

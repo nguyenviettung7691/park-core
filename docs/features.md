@@ -9,12 +9,12 @@ Nine lessons are taken in order. Finishing one unlocks the next, with either car
 
 | # | Lesson | Map | Time and weather | Level |
 |---|---|---|---|---|
-| 1 | Forward into a bay | Garage | morning, clear | easy |
-| 2 | Reverse into a bay | Garage | noon, clear | easy |
+| 1 | Forward into a bay | Basement | morning, clear | easy |
+| 2 | Reverse into a bay | Basement | noon, clear | easy |
 | 3 | Forward into a lay-by | Park | daybreak, cloudy | easy |
 | 4 | Parallel park at the curb | One-way street | afternoon, light rain | easy |
 | 5 | Parallel park in a narrow alley | Alley | sunset, fog | medium |
-| 6 | Reverse into a narrow bay | Garage | night, clear | medium |
+| 6 | Reverse into a narrow bay | Basement | night, clear | medium |
 | 7 | Forward into an angled bay | Car park | afternoon, cloudy | medium |
 | 8 | Parallel park at the curb of a two-way street | Two-way street | night, heavy rain | hard |
 | 9 | Parallel park with an adapted approach | One-way street | sunset, storm | hard |
@@ -53,9 +53,9 @@ this device.
 
 *Lái tự do* opens any map without a lesson. It does not unlock lessons.
 
-| Garage, *Hầm gửi xe B1* | One-way street, *Đường 1 chiều* |
+| Basement, *Hầm gửi xe B1* | One-way street, *Đường 1 chiều* |
 |---|---|
-| ![Underground garage with marked bays and numbered pillars](images/maps/garage.png) | ![One-way shopping street seen from above, with the loop round its block](images/maps/roadside.png) |
+| ![Basement car park with its ceiling hidden: numbered bays, one-way aisles, the ramp up and the street beyond](images/maps/garage.png) | ![One-way shopping street seen from above, with the loop round its block](images/maps/roadside.png) |
 
 | Alley, *Ngõ hẹp* | Two-way street, *Đường hai chiều* |
 |---|---|
@@ -64,6 +64,10 @@ this device.
 | Park, *Công viên – đường quê* | Car park, *Bãi đỗ xe nhiều tầng* |
 |---|---|
 | ![Park road with gravel lay-bys and trees, seen from above](images/maps/park.png) | ![Multi-storey car park with angled bays, seen from above](images/maps/carpark.png) |
+
+The basement is about 42 x 53 m and driven one way, clockwise. One 1:8 ramp climbs 3 m to a
+covered lane at street level, and another comes back down. The sound of the street grows up the
+ramps. Driving out through a gateway stops the drive.
 
 The one-way street is about 100 m long, with two lanes and a loop round a block. Driving past
 either end stops the drive.
@@ -76,8 +80,8 @@ The menu remembers the chosen map, conditions and world switches.
 
 **Time and weather.** *Thời điểm* offers daybreak, morning, noon, afternoon, sunset and
 night. *Thời tiết* offers clear, cloudy, fog, light rain, heavy rain and storm. Rain makes the
-road slippery, and rain and fog shorten the view. The garage and the car park's covered decks
-stay dry. The driving screen reminds the learner about headlights and wipers when needed.
+road slippery, and rain and fog shorten the view. The basement and the car park's covered
+decks stay dry. The driving screen reminds the learner about headlights and wipers when needed.
 
 | Cloudy sunset | Night with headlights |
 |---|---|
@@ -88,7 +92,7 @@ stay dry. The driving screen reminds the learner about headlights and wipers whe
 | ![One-way street in fog, the far end fading out](images/weather/fog.png) | ![Rain on the windscreen in a storm, the wipers in mid-sweep](images/weather/storm.png) |
 
 **World switches.** Under *Thế giới*, pedestrians, moving cars and obstacles can each be
-turned off. The garage has no obstacles, so that switch is disabled there.
+turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixed furniture stays.
 
 **Other road users.** Cars use their lights and indicators, slow for corners and bad weather,
 and brake for the learner. Walkers keep to sidewalks and walls, and cross the
@@ -97,7 +101,9 @@ step aside or wait; they walk on when it is slow or far away, and walk round a s
 
 On the one-way street, cars wait behind a stopped learner. On the middle of the main street, the
 first car overtakes when the other lane is clear. On the two-way street, one car gives way to the
-other beside the parked row.
+other beside the parked row. In the basement, cars come in from the street down one ramp and
+leave up the other. They wait behind a stopped learner for as long as it takes. Where aisles
+meet on the east side, cars about to join also give way to the learner.
 
 | Daytime | Night |
 |---|---|
@@ -223,7 +229,7 @@ paused drive.
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download is about 9 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download is about 10 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
 
 When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
 ngay*. It never interrupts a drive, and saved progress is kept.

@@ -4,7 +4,7 @@ import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { DEFAULT_WORLD_ELEMENTS } from '../world-elements';
 import type { MapLayout } from './layout';
 
-// A hand-built layout standing in for the garage, to exercise the layout path before Tasks 3-5.
+// A small hand-built layout standing in for the garage's, to exercise the layout path alone.
 vi.mock('./index', () => {
   const layout: MapLayout = {
     id: 'garage',
@@ -27,7 +27,7 @@ vi.mock('./index', () => {
 describe('layout-driven environments', () => {
   it('collides the map ground, layout solids, boundaries, then solid props', () => {
     expect(collidersForEnvironment('garage')).toEqual([
-      { id: 'garage-ground', kind: 'ground', centerM: [0, -0.12, 0], halfExtentsM: [15, 0.12, 15], yawRad: 0 },
+      { id: 'garage-ground', kind: 'ground', centerM: [0, -0.12, 0], halfExtentsM: [26, 0.12, 42], yawRad: 0 },
       { id: 'garage-house', kind: 'obstacle', centerM: [5, 3, -5], halfExtentsM: [2, 3, 4], yawRad: 0.25 },
       { id: 'garage-map-end', kind: 'obstacle', centerM: [0, 1, -15], halfExtentsM: [15, 1, 0.1],
         yawRad: 0, boundary: true },

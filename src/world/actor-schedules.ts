@@ -5,6 +5,7 @@ import type {
   ActorSchedule,
   AmbientActorEntry,
   EnvironmentId,
+  FloorProfile,
   GroundPoint,
   OrientedRegion,
   PedestrianYield,
@@ -14,6 +15,7 @@ import type {
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { rulesForScenario } from './actors';
+import { basement, basementCrossings, basementDoors, basementFloor } from './maps/basement';
 import { oneWayStreet } from './maps/oneWay';
 import { DEFAULT_WORLD_ELEMENTS, filterAmbient, type WorldElements } from './world-elements';
 
@@ -61,17 +63,24 @@ export function car(
   detour: ActorDetour,
   options: {
     readonly floorY?: number;
+    readonly floor?: FloorProfile;
     readonly model?: VehicleId;
     readonly giveWayM?: readonly [fromM: number, toM: number];
     readonly giveWayCurrentOnly?: boolean;
+    readonly furtherGiveWays?: ActorDefinition['furtherGiveWays'];
+    readonly giveWayToLearner?: boolean;
   } = {},
 ): ActorDefinition {
-  const { floorY, model = 'sedan', giveWayM, giveWayCurrentOnly } = options;
+  const { floorY, floor, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays,
+    giveWayToLearner } = options;
   return {
     id, kind: 'car', halfExtentsM: NPC_CAR_HALF_EXTENTS_M[model], path, cruiseMps, detour, model,
     ...(floorY === undefined ? {} : { floorY }),
+    ...(floor === undefined ? {} : { floor }),
     ...(giveWayM === undefined ? {} : { giveWayM }),
     ...(giveWayCurrentOnly === undefined ? {} : { giveWayCurrentOnly }),
+    ...(furtherGiveWays === undefined ? {} : { furtherGiveWays }),
+    ...(giveWayToLearner === undefined ? {} : { giveWayToLearner }),
   };
 }
 
@@ -136,11 +145,11 @@ const laneRoute = (x: number): readonly GroundPoint[] => [[x, STREET_END_Z], [x,
 const LOOP_CORNER_M = 5.5;
 
 /** A quarter turn to the right about (cx, cz), from facing fromYawRad, in 15 degree steps. */
-function rightTurn(cx: number, cz: number, fromYawRad: number): readonly GroundPoint[] {
+function rightTurn(cx: number, cz: number, fromYawRad: number, radiusM = LOOP_CORNER_M): readonly GroundPoint[] {
   return Array.from({ length: 7 }, (_, i): GroundPoint => {
     const yawRad = fromYawRad - i * Math.PI / 12;
     // The car is to the left of the centre it turns about.
-    return [cx - LOOP_CORNER_M * Math.cos(yawRad), cz + LOOP_CORNER_M * Math.sin(yawRad)];
+    return [cx - radiusM * Math.cos(yawRad), cz + radiusM * Math.sin(yawRad)];
   });
 }
 
@@ -194,6 +203,106 @@ function pathLengthM(path: readonly GroundPoint[]): number {
     sum + Math.hypot(x - path[i]![0], z - path[i]![1]), 0);
 }
 
+/** Turning radius of the basement cars' corners. */
+const GARAGE_CORNER_M = 5;
+/** Quarter turns to the right at each of these corners of the driving lines, from facing fromYawRad. */
+const rightCorners = (fromYawRad: number, corners: readonly GroundPoint[]): readonly GroundPoint[] =>
+  corners.flatMap(([x, z], i) => {
+    const yawRad = fromYawRad - i * Math.PI / 2;
+    const cos = Math.cos(yawRad), sin = Math.sin(yawRad);
+    return rightTurn(x + GARAGE_CORNER_M * (cos + sin), z + GARAGE_CORNER_M * (cos - sin), yawRad,
+      GARAGE_CORNER_M);
+  });
+
+type GarageRoute = Pick<ActorDefinition, 'path' | 'giveWayM' | 'furtherGiveWays' | 'giveWayToLearner'>;
+
+/**
+ * The basement's three routes, clockwise from the street and back to it: once round the floor by the
+ * north aisle, straight through by the south aisle, and once round by the cross aisle. The two that go
+ * round join the south aisle from the east aisle, where cars from the ramp down come across: they give
+ * way there until they have turned in, and to a learner on the lane they join as well.
+ */
+const [GARAGE_LONG, GARAGE_SHORT, GARAGE_CROSS] = ((): readonly [GarageRoute, GarageRoute, GarageRoute] => {
+  const { upLineX, downLineX, westLineX, eastLineX, northLineZ, crossLineZ, southLineZ, streetLineZ } = basement;
+  /** Behind the street front, between the gateways: no car is seen to appear or vanish. */
+  const endX = 5.5;
+  const arrive: readonly GroundPoint[] = [[endX, streetLineZ],
+    ...rightCorners(-Math.PI / 2, [[downLineX, streetLineZ], [downLineX, southLineZ]])];
+  const leave: readonly GroundPoint[] = [
+    ...rightCorners(Math.PI / 2, [[upLineX, southLineZ], [upLineX, streetLineZ]]), [-endX, streetLineZ]];
+  /** Up the west aisle and into the aisle at z. */
+  const toEastward = (z: number): readonly GroundPoint[] =>
+    [...arrive, ...rightCorners(Math.PI / 2, [[westLineX, southLineZ], [westLineX, z]])];
+  const joinSouth = rightCorners(-Math.PI, [[eastLineX, southLineZ]]);
+
+  const longToCorner: readonly GroundPoint[] = [...toEastward(northLineZ),
+    ...rightCorners(-Math.PI / 2, [[eastLineX, northLineZ]]), joinSouth[0]!];
+  const longToSouth = [...longToCorner, ...joinSouth.slice(1)];
+  /**
+   * Waiting here, just into the corner, the car's front is not yet in the south aisle's traffic, and
+   * past here it is: a car held just past its line is seen by those that keep the junction clear.
+   */
+  const JOIN_LINE_M = 1.4;
+
+  /** In the cross aisle, far enough back that walkers may cross in front of a car waiting here. */
+  const crossToLine: readonly GroundPoint[] = [...toEastward(crossLineZ), [2.5, crossLineZ]];
+  const crossToCorner = [...crossToLine, ...rightCorners(-Math.PI / 2, [[eastLineX, crossLineZ]])];
+  const crossToSouth = [...crossToCorner, ...joinSouth];
+  /**
+   * Coming from the ramp down, every car waits here while another is in the junction, short of where
+   * that one's tail swings through. Drawn up any closer, it would hold the other for good.
+   */
+  const keepClear = { currentOnly: true, stretchM: [pathLengthM([...arrive, [15.9, southLineZ]]),
+    pathLengthM([...arrive, [eastLineX - GARAGE_CORNER_M, southLineZ]])] } as const;
+  return [
+    { path: [...longToSouth, ...leave], furtherGiveWays: [keepClear], giveWayToLearner: true,
+      giveWayM: [pathLengthM(longToCorner) + JOIN_LINE_M, pathLengthM(longToSouth)] },
+    { path: [...arrive, ...leave], furtherGiveWays: [keepClear] },
+    // One stretch for both of its junctions: the east aisle's traffic, then the south aisle's. Held
+    // on the way to the second, it looks again there.
+    { path: [...crossToSouth, ...leave], giveWayToLearner: true,
+      giveWayM: [pathLengthM(crossToLine), pathLengthM(crossToSouth)],
+      furtherGiveWays: [keepClear, { currentOnly: false, stretchM: [
+        pathLengthM([...crossToCorner, joinSouth[0]!]) + JOIN_LINE_M, pathLengthM(crossToSouth)] }] },
+  ];
+})();
+
+/** The gateway in and the head of the ramp down: no car sets off while the learner stands there. */
+const RAMP_IN_AREA: OrientedRegion = (() => {
+  const x = [basement.frontX[1], basement.downLaneX[1]] as const, z = [basement.endZ, -20] as const;
+  return {
+    centerM: [middle(x), basement.topY, middle(z)], halfWidthM: (x[1] - x[0]) / 2,
+    halfLengthM: (z[1] - z[0]) / 2, headingRad: 0,
+  };
+})();
+
+function garageCar(id: string, { path, ...giveWays }: GarageRoute, startS: number, periodS: number,
+  model: VehicleId = 'sedan'): AmbientActorEntry {
+  return ambient(car(id, path, GARAGE_CAR_MPS, waitDetour, {
+    floor: basementFloor, model, ...giveWays,
+  }), startS, periodS, RAMP_IN_AREA);
+}
+
+/** The walkers' line along the service rooms, between them and the south aisle's cars. */
+const WALL_LINE_Z = 19.6;
+const { south: { x: southX }, cross: { x: innerX } } = basementCrossings;
+const doorOf = (id: string) => basementDoors.find((door) => door.id === id)!;
+/** Just outside a door, asideM to +X of its middle. */
+const doorStep = (id: string, asideM = 0): GroundPoint => {
+  const { x, z, facing } = doorOf(id);
+  return [x + asideM, z + facing * 0.4];
+};
+const [bikesX, lobbyX, stairsX, northX] = ['bikes', 'lobby', 'stairs', 'north']
+  .map((id) => doorOf(id).x) as [number, number, number, number];
+/** Walkers use the lobby door side by side, this far apart: nobody meets one coming the other way. */
+const LOBBY_LANE_M = 0.6;
+/** Crossing an aisle: no walking round a stopped learner among the cars; back to the door instead. */
+const IN_LANE = crossing([0, 0]);
+/** The walkers' line past the middle bays and the lesson pillars. */
+const BAYS_LINE_X = 10.1;
+/** Beside the middle bays and the lesson pillars, with the east aisle's cars on the right. */
+const BESIDE_BAYS = along('left', 0.4, [0.44, 1.1]);
+
 /** An ambient walker: the yield rule for each path segment, its first start and its period. */
 function walker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
   startS: number, periodS: number, floorY?: number): AmbientActorEntry {
@@ -210,19 +319,31 @@ function walker(id: string, path: readonly GroundPoint[], yields: readonly Pedes
 // that far): a walker held by a stopped learner walks round only within it, else turns back.
 export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientActorEntry[]>> =
   Object.freeze({
-    // Underground garage, open to the south (+Z): walkers along the side and back walls, crossing
-    // the car's aisle (z = -1) beside its ends (the car's boxes stop 0.15 m short of them).
+    // Basement car park: cars come from the street by the ramp down, go round the floor by the north
+    // aisle, straight through or round by the cross aisle, and leave by the ramp up. Only the learner
+    // drives the top lane. Held cars wait: there is no room to pass, and turning back would be against
+    // the one-way traffic. Walkers go from door to door, along the service rooms' wall (z = 19.6) or
+    // beside the middle bays, and cross aisles only at `basementCrossings`; walkers going opposite
+    // ways never share a line. Here `roomM` also ends at the cars' lanes, where a walker rounding a
+    // learner would step out in front of them. The starts and periods never have more than five
+    // actors out together, or a start waiting for the cap, while no learner is in the way.
     garage: Object.freeze([
-      walker('ped-garage-ambient', [[-13.8, 14.2], [-13.8, 0.3], [-13.8, -2.3], [-13.8, -13.8]],
-        [along('left', 0.4, [0.48, 4.12]), crossing([0.48, OPEN_M]),
-          along('left', 0.4, [0.48, 4.12])], 5, 30),
-      ambient(car('car-garage-ambient', [[-11.1, -1], [11.1, -1]], GARAGE_CAR_MPS, turnBack),
-        20, 40),
-      walker('ped-garage-right', [[13.8, -13.8], [13.8, -2.3], [13.8, 0.3], [13.8, 14.2]],
-        [along('left', 0.4, [0.48, 4.12]), crossing([0.48, OPEN_M]),
-          along('left', 0.4, [0.48, 4.12])], 35, 60),
-      walker('ped-garage-back', [[-12.5, -13.8], [12.5, -13.8]],
-        [along('left', 0.4, [0.48, OPEN_M])], 40, 60),
+      garageCar('car-garage-long', GARAGE_LONG, 3, 180),
+      garageCar('car-garage-short', GARAGE_SHORT, 50, 90, 'cuv'),
+      garageCar('car-garage-cross', GARAGE_CROSS, 95, 180),
+      walker('ped-garage-bikes', [doorStep('lobby', -LOBBY_LANE_M), [lobbyX - LOBBY_LANE_M, WALL_LINE_Z],
+        [bikesX + 8, WALL_LINE_Z], [bikesX, WALL_LINE_Z], doorStep('bikes')],
+      [crossing([OPEN_M, 0.6]), along('left', 0.4, [0.44, 1]), crossing([0.44, 1]), crossing([0.39, 0.39])],
+      6, 90),
+      // Past the lesson pillars at x = 9 on the east aisle's side, and between them and the bays to cross.
+      walker('ped-garage-north', [doorStep('lobby'), [southX, 13.7], [BAYS_LINE_X, 10.5],
+        [BAYS_LINE_X, 6.8], [innerX, 2.6], [innerX, -4.6], [BAYS_LINE_X, -6.8], [BAYS_LINE_X, -10.5],
+        [innerX, -13.7], [innerX, -20.5], [northX, -23], doorStep('north')],
+      [IN_LANE, BESIDE_BAYS, BESIDE_BAYS, BESIDE_BAYS, IN_LANE, BESIDE_BAYS, BESIDE_BAYS, BESIDE_BAYS,
+        IN_LANE, crossing([1.7, 2.9]), crossing([3.1, 2.9])], 25, 120),
+      walker('ped-garage-stairs', [doorStep('stairs'), [stairsX, WALL_LINE_Z],
+        [lobbyX + LOBBY_LANE_M, WALL_LINE_Z], doorStep('lobby', LOBBY_LANE_M)],
+      [crossing([OPEN_M, OPEN_M]), along('left', 0.4, [0.69, 1]), crossing([OPEN_M, OPEN_M])], 70, 90),
     ]),
     // One way, towards -Z, entering and leaving past the end boundaries: a car in each lane, 6 s
     // apart, and one that leaves the right lane by the exit street, goes round the block and drives

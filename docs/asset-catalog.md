@@ -14,7 +14,7 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 |---|---|---:|---:|
 | [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 6,896 | 516,828 |
 | [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 7,486 | 555,176 |
-| [Garage](../public/assets/environments/garage.glb) | 30 x 6 x 30 | 2,692 | 231,672 |
+| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,004,652 |
 | [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,166,232 |
 | [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 40 | 16,568 | 1,304,028 |
 | [Two-way street](../public/assets/environments/two-way.glb) | 60 x 6 x 30 | 15,116 | 1,191,732 |
@@ -27,7 +27,7 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 |---|---|
 | Sedan | `ee1dbcf1b7e6266f18a2a9e130dacf14d8aff13fab9eda811eb95053db632fd3` |
 | CUV | `13db6fc2a2676d9e0d177b3abe8281a1c9ba16bbb029f6b3b5e4179895e7757a` |
-| Garage | `dde9f7489ae433dd00cc1644d0fe011a0cafa2aaae638c50b063d5f630eb93cc` |
+| Basement | `ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` |
 | One-way street | `e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` |
 | Alley | `65705eb60c584402fa420fc43265c065a8ea84d50f41dba96f00a0c92905ea51` |
 | Two-way street | `70a0afabbafb7ea2315bd54fc5954c955c7affab0dfdfed79ec8fe296aadd845` |
@@ -104,7 +104,9 @@ The inside glass is 0.24 x 0.06 m and the side glass 0.22 x 0.13 m.
 
 Pictures of all six maps are in [features](features.md#free-drive).
 
-- **Garage:** marked bays, numbered pillars with guards, ceiling lamps and pipes. The
+- **Basement:** a Vietnamese basement car park of about 42 x 53 m under a 3 m ceiling, with 51
+  numbered bays, one-way aisles and two 1:8 ramps to a covered lane at street level. It has a
+  motorbike area, a lift lobby, stairs, pipes, signs, hose cabinets and round mirrors. The
   `Ceiling` is hidden only from the overhead view. `WheelStopTemplate`, 1.8 x 0.11 x 0.15 m,
   is copied for each wheel stop in a lesson.
 - **One-way street:** a Vietnamese shopping street with two 2.9 m lanes, parking bays at the right
@@ -118,9 +120,9 @@ Pictures of all six maps are in [features](features.md#free-drive).
 Every map also carries a hidden `PedestrianTemplate`, a 1.7 m adult whose arms and legs
 move. Obstacles such as motorbikes and rocks are templates that the app copies into place.
 
-| Garage details | One-way street details |
+| Basement details | One-way street details |
 |---|---|
-| ![Garage pillar with its number, guard and hazard stripes](images/environments/garage-details.png) | ![Shop fronts with painted signs, awnings and goods beside the parking bays](images/environments/roadside-details.png) |
+| ![Basement pillar with its row letter and hazard stripes, parked cars, a hose cabinet and pipes](images/environments/garage-details.png) | ![Shop fronts with painted signs, awnings and goods beside the parking bays](images/environments/roadside-details.png) |
 
 ![CUV on the one-way street, seen from the overhead camera](images/environments/overhead.png)
 
@@ -141,8 +143,9 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, lesson | 140 |
 
 The highest main-view count found in free drive is 96, on the one-way street in a storm at night
-with every lamp lit and a mirror picked for adjustment. In lessons 4, 8 and 9, the storm review
-found at most 64. These are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not
+with every lamp lit and a mirror picked for adjustment. In the basement it is 92, by day in the
+south aisle. In lessons 4, 8 and 9, the storm review found at most 64, and in lessons 1, 2 and 6
+the highest is 63. These are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not
 included. These counts are not a frame-rate measurement.
 
 ## Provenance and licence

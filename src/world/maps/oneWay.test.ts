@@ -516,8 +516,10 @@ describe('one-way street traffic', () => {
         (timeS) => (leaves && timeS >= LEAVES_S ? away : learner), seconds, place, false, speedScale);
       expect(peak).toBeLessThanOrEqual(MAX_AMBIENT_ACTIVE);
       if (place === 'away') {
-        // At full speed no start waits for a place under the cap: no more than five actors are ever due
-        // together, and each finishes three times. Slower cars stay longer, so there a start may wait.
+        // Two checks hold only at full speed: no start waits for a place under the cap, as no more than
+        // five actors are ever due together, and every actor finishes three times. At half speed cars
+        // stay longer, so a start does wait; and that run is 480 s, not 600 s, too short for the walker
+        // round the block, due every 180 s, to finish a third time.
         if (speedScale === 1) {
           expect(latestStartS).toBeLessThan(2 * DT);
           for (const [actorId, times] of finishedAtS) expect(times.length, actorId).toBeGreaterThanOrEqual(3);

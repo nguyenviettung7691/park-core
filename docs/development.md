@@ -59,8 +59,9 @@ The target is 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS an
 simulation time. It has not been measured on reference hardware, and no minimum computer has
 been set.
 
-`/benchmark.html` runs four fixed cases, both cars in the inside and chase views, for about
-five minutes:
+`/benchmark.html` runs four fixed cases in the basement, both cars in the inside and chase views,
+for about five minutes. The basement was rebuilt for workload version 2, so do not compare its
+reports with version 1:
 
 1. Use a 60 Hz display, 100% zoom and a 2560x1440 drawing area.
 2. Fill in the computer, graphics driver, browser and refresh rate, and confirm the zoom.

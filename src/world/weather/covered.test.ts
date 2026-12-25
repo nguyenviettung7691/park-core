@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CARPARK_FLOORS_Y, carparkRamps } from '../maps/carpark';
 import { environmentDimensions } from '../environments';
-import { coversWholeMap, isCovered } from './covered';
+import { basement, basementFloor } from '../maps/basement';
+import { floorHeightAt } from '../floor-profile';
+import { coversWholeMap, isCovered, nearOutside } from './covered';
 
 describe('isCovered', () => {
   it('covers the whole garage and nothing outside its bounds', () => {
@@ -54,6 +56,49 @@ describe('isCovered', () => {
     it('still covers L1 just off the strip beside the upper ramp', () => {
       expect(isCovered('carpark', [laneX[1] + 1, CARPARK_FLOORS_Y[1] + 1.2, 0])).toBe(true);
     });
+  });
+});
+
+describe('nearOutside', () => {
+  const { upLineX, downLineX, topLineZ, southLineZ, rampZ: [headZ, footZ], topY } = basement;
+  const onFloor = (x: number, z: number) =>
+    nearOutside('garage', [x, floorHeightAt(basementFloor, x, z), z]);
+
+  it('is 0 on the parking floor, half way up each ramp 0.5, and 1 on the top lane', () => {
+    expect(nearOutside('garage', [0, 0, 0])).toBe(0);
+    for (const x of [upLineX, downLineX]) {
+      expect(onFloor(x, southLineZ)).toBe(0);
+      expect(onFloor(x, (headZ + footZ) / 2)).toBeCloseTo(0.5, 9);
+      expect(onFloor(x, topLineZ)).toBe(1);
+    }
+    expect(onFloor(0, topLineZ)).toBe(1);
+  });
+
+  it('never flickers with the few millimetres a car moves on its springs', () => {
+    for (const bobM of [-0.03, -0.006, 0.006, 0.03]) {
+      expect(nearOutside('garage', [0, bobM, 0])).toBe(0);
+      expect(nearOutside('garage', [0, topY + bobM, topLineZ])).toBe(1);
+    }
+  });
+
+  it.each([['up', upLineX], ['down', downLineX]] as const)(
+    'rises evenly along the %s ramp, by less than 0.05 a metre', (_name, x) => {
+      const stepM = 0.25;
+      let last = onFloor(x, southLineZ);
+      for (let z = southLineZ - stepM; z >= topLineZ; z -= stepM) {
+        const next = onFloor(x, z);
+        expect(next).toBeGreaterThanOrEqual(last);
+        expect(next - last).toBeLessThan(0.05 * stepM);
+        last = next;
+      }
+      expect(last).toBe(1);
+    });
+
+  it('is 0 on every other map, at any height, and for a height that is not a number', () => {
+    for (const id of ['roadside', 'alley', 'two-way', 'park', 'carpark'] as const) {
+      for (const y of [0, 1.5, 3, 6]) expect(nearOutside(id, [0, y, 0])).toBe(0);
+    }
+    expect(nearOutside('garage', [0, NaN, 0])).toBe(0);
   });
 });
 

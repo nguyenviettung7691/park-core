@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StageId } from '../contracts';
+import type { GroundPoint, StageId, Vec3Data } from '../contracts';
 import { collidersForEnvironment } from '../world/colliders';
 import { orientedRectangle } from '../world/footprint';
 import { profiles } from '../vehicle/profiles';
@@ -64,6 +64,89 @@ describe('authored lesson scenarios', () => {
         expect(last.required, `stage ${scenario.stageId}`).toContainEqual({ kind: 'hazard', on: false });
         expect(messages[last.instructionKey]).toContain('({hazard})');
       }
+    });
+  });
+
+  // The basement (issue #117) was rebuilt round these lessons: what they ask must not move with it.
+  describe('the basement lessons, exactly as they were before its rebuild', () => {
+    const region = (centerM: Vec3Data, halfWidthM: number, halfLengthM: number, headingRad: number) =>
+      ({ centerM, halfWidthM, halfLengthM, headingRad });
+    const spawns = (x: number, z: number, yawRad: number) => ({
+      sedan: { positionM: [x, 0.52, z], yawRad }, cuv: { positionM: [x, 0.62, z], yawRad },
+    });
+    const obstacle = (id: string, centerM: Vec3Data, halfExtentsM: Vec3Data) =>
+      ({ id, kind: 'obstacle', centerM, halfExtentsM, yawRad: 0 });
+    const stop = (id: string, x: number, z: number) =>
+      ({ id, kind: 'wheel-stop', centerM: [x, 0.055, z], halfExtentsM: [0.9, 0.055, 0.075], yawRad: 0 });
+    const target = (area: ReturnType<typeof region>, headingToleranceDeg: number) => ({
+      region: area, insetM: 0.05, stationaryDwellS: 2, curbId: null, curbGapRangeM: null,
+      headingToleranceRad: headingToleranceDeg * Math.PI / 180,
+    });
+    const walker = (id: string, path: readonly GroundPoint[]) => ({
+      id, kind: 'pedestrian', halfExtentsM: [0.25, 0.85, 0.25], path, cruiseMps: 1.4,
+      detour: { kind: 'turn-back' },
+    });
+    const drivingBounds = region([0, 0, 0], 8.5, 13.5, 0);
+    const pinned = {
+      1: {
+        spawnByVehicle: spawns(0, 9, 0), drivingBounds,
+        regions: { setup: region([0, 0, 9], 3, 2.5, 0), target: region([0, 0, -5], 1.5, 3, 0) },
+        target: target(region([0, 0, -5], 1.5, 3, 0), 8),
+        actors: [{
+          actor: walker('ped-stage1-aisle', [[-1.9, 14.2], [-1.9, 2], [-9, 2]]),
+          trigger: 'moving-off', delayS: 0, checkMoment: 'moving-off', side: 'left',
+        }],
+        obstacles: [
+          obstacle('stage1-parked-left', [-3.4, 0.8, -5], [0.9, 0.8, 2.2]),
+          obstacle('stage1-parked-right', [3.4, 0.8, -5], [0.9, 0.8, 2.2]),
+          stop('stage1-wheel-stop', 0, -6.7),
+        ],
+        conditions: { timeOfDay: 'daytime', weather: 'clear' }, strictness: 'easy',
+      },
+      2: {
+        spawnByVehicle: spawns(0, 10, Math.PI), drivingBounds,
+        regions: {
+          setup: region([0, 0, 10], 3, 2.5, Math.PI), target: region([0, 0, -7], 1.4, 2.75, Math.PI),
+        },
+        target: target(region([0, 0, -7], 1.4, 2.75, Math.PI), 8),
+        actors: [{
+          actor: walker('ped-stage2-crossing', [[-9, -3], [9, -3]]),
+          trigger: 'reverse-selected', delayS: 1.5, checkMoment: 'reverse', side: 'rear',
+        }],
+        obstacles: [
+          obstacle('stage2-parked-left', [-3.2, 0.8, -7], [0.8, 0.8, 2.2]),
+          obstacle('stage2-parked-right', [3.2, 0.8, -7], [0.8, 0.8, 2.2]),
+          stop('stage2-wheel-stop', 0, -8.6),
+        ],
+        conditions: { timeOfDay: 'noon', weather: 'clear' }, strictness: 'easy',
+      },
+      6: {
+        spawnByVehicle: spawns(5.4, 9, Math.PI), drivingBounds,
+        regions: {
+          setup: region([5.4, 0, 9], 2.5, 2.5, Math.PI), target: region([5.4, 0, -7], 1.3, 2.65, Math.PI),
+        },
+        target: target(region([5.4, 0, -7], 1.3, 2.65, Math.PI), 6),
+        actors: [{
+          actor: {
+            id: 'car-stage4-aisle', kind: 'car', halfExtentsM: [1.06, 0.725, 2.3],
+            path: [[-12.2, -1], [12.2, -1]], cruiseMps: 2.78, detour: { kind: 'turn-back' }, model: 'sedan',
+          },
+          trigger: 'reverse-selected', delayS: 0, checkMoment: 'reverse', side: 'rear',
+        }],
+        obstacles: [
+          obstacle('stage4-adjacent-vehicle', [2.7, 0.8, -7], [0.7, 0.8, 2.1]),
+          stop('stage4-wheel-stop', 5.4, -8.6),
+        ],
+        conditions: { timeOfDay: 'night', weather: 'clear' }, strictness: 'medium',
+      },
+    };
+
+    it.each([1, 2, 6] as const)('lesson %i', (stageId) => {
+      const { spawnByVehicle, drivingBounds: bounds, regions, target: goal, actors, obstacles,
+        conditions, strictness, environmentId } = authoredScenarios[stageId];
+      expect(environmentId).toBe('garage');
+      expect({ spawnByVehicle, drivingBounds: bounds, regions, target: goal, actors, obstacles,
+        conditions, strictness }).toEqual(pinned[stageId]);
     });
   });
 

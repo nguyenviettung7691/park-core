@@ -1,6 +1,6 @@
 import { boxGeometry } from './asset-geometry.mjs';
 import { authorVehicle } from './asset-designs/vehicles.mjs';
-import { authorGarage } from './asset-designs/environments.mjs';
+import { authorBasement } from './asset-designs/basement.mjs';
 import { authorOneWay } from './asset-designs/oneWay.mjs';
 import { authorAlley } from './asset-designs/alley.mjs';
 import { authorTwoWay } from './asset-designs/twoWay.mjs';
@@ -15,6 +15,7 @@ import { profiles } from '../src/vehicle/profiles.ts';
 import { deriveVehicleAssetContract, MIRROR_HOUSING } from '../src/vehicle/asset-contract.ts';
 import { oneWayLayout } from '../src/world/maps/oneWay.ts';
 import { alleyLayout } from '../src/world/maps/alley.ts';
+import { basementLayout } from '../src/world/maps/basement.ts';
 import { twoWayLayout } from '../src/world/maps/twoWay.ts';
 import { parkLayout } from '../src/world/maps/park.ts';
 import { carparkLayout } from '../src/world/maps/carpark.ts';
@@ -95,6 +96,7 @@ export const CANDIDATE_ENVIRONMENT_IDS = /** @type {string[]} */ ([]);
 /** Layout maps' art: each author draws its map from the same layout the runtime collides. */
 export const layoutAuthors = {
   roadside: (writer, options) => authorOneWay(writer, oneWayLayout, options),
+  garage: (writer, options) => authorBasement(writer, basementLayout, options),
   alley: (writer, options) => authorAlley(writer, alleyLayout, options),
   'two-way': (writer, options) => authorTwoWay(writer, twoWayLayout, options),
   park: (writer, options) => authorPark(writer, parkLayout, options),
@@ -200,8 +202,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
   const root = addNode(`${assetId} asset`, null, { extras: { dimensionsM, origin } });
   const writer = { root, addNode, addMesh, box };
   if (vehicleNames.has(assetId)) authorVehicle(writer, assetId, authoringProfile(assetId, options));
-  else if (layoutAuthors[assetId]) layoutAuthors[assetId](writer, { pedestrians: options.pedestrians });
-  else authorGarage(writer, { pedestrians: options.pedestrians });
+  else layoutAuthors[assetId](writer, { pedestrians: options.pedestrians });
 
   const binary = Buffer.concat(binaryParts);
   const json = {
