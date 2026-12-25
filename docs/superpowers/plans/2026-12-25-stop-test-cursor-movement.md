@@ -56,7 +56,19 @@
 - [ ] **Step 4: Run** `npm run guide:check`. Expected: PASS, no picture outdated.
 - [ ] **Step 5: Commit.**
 
-### Task 3: Proof
+### Task 3: The stand-in lock
 
-- [ ] **Step 1:** Run a pointer lock test of `driving.spec.ts` while recording the cursor and its confinement. Expected: never confined. Run it in installed Chrome with the override as the control. Expected: confined.
+Added after Task 2: the headless shell confines the cursor on a screenshot or resize during a drive.
+
+**Files:**
+- Create: `tools/stand-in-lock.ts` (`installStandInLock(): void`, `standInLock(): Plugin`)
+- Modify: `tools/quiet-browser.ts` (`standInEnv(env): Record<string, string>`), `vite.config.ts`, `playwright.config.ts`, `playwright.guide.config.ts`, `tests/production/benchmark.spec.ts`
+- Test: `src/test/stand-in-lock.test.mjs`, `src/test/quiet-browser.test.ts`
+
+- [ ] **Step 1: Write the failing tests:** first script of the page and never in a build; the event before the promise; one event per release; no element that left the page; on locally, off on GitHub and with the override.
+- [ ] **Step 2: Implement and run them.** Expected: PASS.
+
+### Task 4: Proof
+
+- [ ] **Step 1:** Run the browser suite, the production tests and the guide build while recording the cursor's confinement. Expected: none.
 - [ ] **Step 2:** Run the full unit suite, typecheck, build and the browser suite. The change touches `playwright.config.ts`, so `test:affected` selects everything: label the PR `full-tests`.

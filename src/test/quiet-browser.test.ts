@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import guideConfig from '../../playwright.guide.config.ts';
 import productionConfig from '../../playwright.production.config.ts';
 import browserConfig from '../../playwright.config.ts';
-import { cursorProblems, gpuArgs, quietSetup } from '../../tools/quiet-browser.ts';
+import { cursorProblems, gpuArgs, quietSetup, standInEnv } from '../../tools/quiet-browser.ts';
 
 const project = (use: object) => [{ name: 'chromium', use }];
 
@@ -40,6 +40,19 @@ describe('the cursor guard', () => {
   ])('is the global setup of %s', (_, config) => {
     expect(config.globalSetup).toBe(quietSetup);
   });
+});
+
+describe('the stand-in pointer lock', () => {
+  it('is on for local runs, off on GitHub and for a person who wants the real cursor', () => {
+    expect(standInEnv({ CI: '1' })).toEqual({ PARK_CORE_STAND_IN_LOCK: '1' });
+    expect(standInEnv({ GITHUB_ACTIONS: 'true' })).toEqual({});
+    expect(standInEnv({ PARK_CORE_REAL_CURSOR: '1' })).toEqual({});
+  });
+
+  it.each([['playwright.config.ts', browserConfig], ['playwright.guide.config.ts', guideConfig]])(
+    'reaches the development server of %s', (_, config) => {
+      expect(config.webServer).toMatchObject({ env: standInEnv() });
+    });
 });
 
 describe('the GPU arguments', () => {

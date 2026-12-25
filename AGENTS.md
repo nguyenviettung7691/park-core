@@ -28,17 +28,19 @@ full suite.
 
 # Keep the cursor free
 
-The developer works on this computer while tests run. A drive takes pointer lock, and any browser with a real window,
-even installed Chrome in headless mode, then moves the real mouse cursor and confines it. Playwright's headless shell
-does not.
+The developer works on this computer while tests run. A drive takes pointer lock. Installed Chrome, even in headless
+mode, then moves the real mouse cursor and confines it. Playwright's headless shell also confines it, on every screenshot
+or resize during a drive.
 - Run browser tests and picture builds with the repo's configs as they are: no `--headed`, no `channel`. A guard
-  (`tools/quiet-browser.ts`) stops a run that breaks this. If the browser is missing, ask to run
+  (`tools/quiet-browser.ts`) stops a run that breaks this. Outside CI the configs also give pages a stand-in for pointer
+  lock (`tools/stand-in-lock.ts`); CI tests the real one. If the browser is missing, ask to run
   `npx playwright install chromium --only-shell`; do not fall back to installed Chrome.
-- In a one-off script, use `chromium.launch()` with no `channel`. On Windows add `args: ['--use-angle=d3d11']` to
-  draw on the GPU.
+- In a one-off script, use `chromium.launch()` with no `channel`, and start the development server with
+  `PARK_CORE_STAND_IN_LOCK=1` in its environment. Without that server, call `page.addInitScript(installStandInLock)`.
+  On Windows add `args: ['--use-angle=d3d11']` to draw on the GPU.
 - Do not start a drive in a visible browser (the desktop app's browser pane, Claude in Chrome, the Playwright plugin)
   or use computer use for this app, unless the developer asks for it. Reading a page there is fine.
-- `PARK_CORE_REAL_CURSOR=1` turns the guard off. Only the developer decides to use it.
+- `PARK_CORE_REAL_CURSOR=1` turns the guard and the stand-in off. Only the developer decides to use it.
 
 # User guide
 

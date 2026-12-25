@@ -221,9 +221,10 @@ npx playwright install chromium --only-shell
 npm run test:browser
 ```
 
-The shell leaves your mouse alone. Installed Chrome and `--headed` runs take the real cursor during
-a drive, so the Playwright configs refuse them. To watch a test, install the full browser
-(`npx playwright install chromium`), set `PARK_CORE_REAL_CURSOR=1` and add `-- --headed`.
+Local runs leave your mouse alone: the pages get a stand-in for pointer lock, which CI tests for
+real, and the Playwright configs refuse installed Chrome and `--headed`. To watch a test with the real
+lock, install the full browser (`npx playwright install chromium`), set `PARK_CORE_REAL_CURSOR=1` and
+add `-- --headed`.
 
 CI runs the six `@smoke` browser checks (onboarding, lesson startup,
 pause/settings safety, keyboard driving, gamepad calibration/disconnection,

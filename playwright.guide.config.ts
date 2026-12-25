@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { gpuArgs, quietSetup } from './tools/quiet-browser.ts';
+import { gpuArgs, quietSetup, standInEnv } from './tools/quiet-browser.ts';
 
 /* The user guide's capture run (#3): tests/guide/shots.spec.ts. */
 
@@ -29,5 +29,6 @@ export default defineConfig({
     command: 'npm run dev -- --port 4175 --strictPort',
     url: baseURL,
     reuseExistingServer: false,
+    env: standInEnv(),
   },
 });
