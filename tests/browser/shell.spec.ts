@@ -146,7 +146,8 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   await expect(page.getByRole('button', { name: 'Tải lại trang', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   await open.click();
-  await expect(page.locator('#simulation')).toBeVisible();
+  // The canvas shows before the drive runs, and Escape does nothing until it does.
+  await expect(page.locator('#telemetry')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
