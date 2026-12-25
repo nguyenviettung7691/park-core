@@ -89,6 +89,46 @@ describe('walkers right beside each other, or a car', () => {
     expect(starts).toBe(40);
   });
 
+  it('two held side by side by a car across their ways do not wait for each other', () => {
+    // There is no room between them to turn in: the earlier goes back, and the later round the car.
+    const acrossBoth = poseLearner(profiles.sedan, 0, 4, Math.PI / 2);
+    for (const besideM of [0.52, 0.55, 0.6, 0.7]) {
+      const sideBySide = [0, besideM].map((x, i): ActorDefinition => ({ ...walker(`ped-${i}`, [[x, -15], [x, 15]]),
+        yields: [{ kind: 'crossing', roomM: [9, 9] }] }));
+      const end = walk(sideBySide.map((one) => [one, 0] as const), acrossBoth, 60, `${besideM} m apart`);
+      expect(leftAt(end), `${besideM} m apart`).toEqual([besideM < 0.56 ? 'start' : 'end', 'end']);
+    }
+  });
+
+  it('one that turns to walk round the learner does not turn into the learner', () => {
+    // The learner has come up to within 1 cm of its side, aslant, while it stood: its corners have no room to turn.
+    let besideS = 0;
+    for (const aslant of [-0.4, -0.2, -0.05, 0.05, 0.2, 0.4]) {
+      for (const side of [-1, 1]) {
+        const round: ActorDefinition = { ...walker('ped-round', [[0, 12], [0, -12]]), yields: [{ kind: 'crossing', roomM: [9, 9] }] };
+        let state = createActorWorld({ kind: 'ambient', entries: [{ actor: round, startS: 0, periodS: 1000 }] }, 'realistic');
+        state = { ...state, cursors: state.cursors.map((cursor) => ({ ...cursor, activeSinceS: 0, cycle: 0, speedMps: 0, distanceM: 12 })) };
+        const box = orientedRectangle([0, 0, 0], 0.25, 0.25, 0);
+        // As near as 1 cm lets it, coming from the side.
+        let learnerNow = away;
+        for (let x = 4; x > 0; x -= 0.01) {
+          const nearer = poseLearner(profiles.sedan, side * x, 0, aslant);
+          if (polygonsOverlap(box, nearer.footprint)) break;
+          learnerNow = nearer;
+        }
+        const name = `aslant by ${aslant} rad at x ${side > 0 ? '>' : '<'} 0`;
+        for (let i = 0; i < 60 / DT && !state.cursors[0]!.finished; i += 1) {
+          const result = stepActors(state, { ...learnerNow }, DT);
+          state = result.state;
+          expect(result.contactId, `${name} at ${actorTimeS(state).toFixed(2)} s`).toBeNull();
+          besideS += state.cursors[0]!.learnerHeld ? DT : 0;
+        }
+        expect(leftAt(state), name).not.toContain(null);
+      }
+    }
+    expect(besideS).toBeGreaterThan(30);
+  });
+
   it('one that turns to walk round the learner does not turn into one going by', () => {
     // It stands before the learner for 10 s, then turns by 75 degrees where it is. The other goes by 0.52 m beside it,
     // to or from a door away from the learner.

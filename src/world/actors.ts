@@ -1195,13 +1195,13 @@ function inCorridorOf(other: ActorFrame, box: Float64Array): boolean {
 }
 
 /**
- * Turning on the spot on to `path` at distanceM, the frame's box would reach into the way of another
- * actor that is clear of it as it stands: one going by could not stop for it any more.
+ * Turning on the spot on to `path` at distanceM, the frame's box would reach into the way of this other
+ * actor, which is clear of it as it stands: one going by could not stop for it any more.
  */
 function turnsIntoAnother(frame: ActorFrame, frames: readonly (ActorFrame | undefined)[],
-  path: PathGeometry, distanceM: number): boolean {
+  path: PathGeometry, distanceM: number): ActorFrame | undefined {
   writeBox(turnedBox, 0, frame.definition, path, distanceM, 0);
-  return frames.some((other) => other !== undefined && other !== frame
+  return frames.find((other) => other !== undefined && other !== frame
     && sameActorFloor(frame.definition, other.definition)
     && inCorridorOf(other, turnedBox) && !inCorridorOf(other, frame.boxes));
 }
@@ -1392,6 +1392,9 @@ type RoomAhead = (spanM: number) => readonly [number, number];
  * footprint by WALK_ROUND_MARGIN_M, and stay out until past the footprint's far end. It goes to
  * the authored step-aside side when that clears within the room there over the whole walk-round,
  * else to the other side when that does; null when neither does (the walker turns back instead).
+ * One that turns round when held, and stands so close to the learner that turning steeply would take a
+ * corner of its box into it, walks straight out to the side: a quarter turn takes no more room. It does
+ * not go to a side where the learner is in the way of that.
  */
 function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distanceM: number,
   sideLateralM: number, roomAhead: RoomAhead, routeOffsetM: number | null,
@@ -1413,12 +1416,19 @@ function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distance
   const clearM = (sign: number) => (sign > 0 ? leftM : rightM) + halfWidthM + WALK_ROUND_MARGIN_M;
   for (const sign of [authored, -authored]) {
     const lateralM = sign * Math.max(clearM(sign), sign === authored ? Math.abs(sideLateralM) : 0);
-    const outM = Math.abs(lateralM) / Math.tan(WALK_ROUND_OUT_YAW_RAD);
-    const holdM = Math.max(STEP_ASIDE_HOLD_M, aheadM + halfLengthM + WALK_ROUND_MARGIN_M - outM);
-    const room = roomAhead(outM + holdM + detourTransitionM(lateralM));
-    if (Math.abs(lateralM) > (sign > 0 ? room[0] : room[1]) + 1e-9) continue;
-    return stepAsidePath(path, distanceM, lateralM, holdM,
-      { kind: 'round', sideLateralM, routeOffsetM, outM, toEnd: turnsRound(definition) });
+    const goingOut = (outM: number): PathGeometry | null => {
+      const holdM = Math.max(STEP_ASIDE_HOLD_M, aheadM + halfLengthM + WALK_ROUND_MARGIN_M - outM);
+      const room = roomAhead(outM + holdM + detourTransitionM(lateralM));
+      if (Math.abs(lateralM) > (sign > 0 ? room[0] : room[1]) + 1e-9) return null;
+      return stepAsidePath(path, distanceM, lateralM, holdM,
+        { kind: 'round', sideLateralM, routeOffsetM, outM, toEnd: turnsRound(definition) });
+    };
+    const steep = goingOut(Math.abs(lateralM) / Math.tan(WALK_ROUND_OUT_YAW_RAD));
+    if (steep === null) continue;
+    if (!turnsRound(definition) || !overlapsLearner(definition, steep, 0, 0)) return steep;
+    const square = goingOut(0);
+    if (square !== null && !corridorBlocked(definition, square, 0, square.aside!.fromM, learnerScratch.points, 0,
+      learnerScratch.count, learnerScratch.bounds)) return square;
   }
   return null;
 }
@@ -1815,7 +1825,8 @@ function advanceActor(
   // - a detouring actor yields only to other actors' current boxes (never to projections), but for the
   //   exceptions below, and a detourer held BLOCKED_WAIT_S simply finishes. One that turns round
   //   (turnsRound) turns instead, on its way back after BLOCKED_ON_WAY_BACK_WAIT_S: turned round, it no
-  //   longer faces what held it, or, if they stand in each other, its way leads out;
+  //   longer faces what held it, or, if they stand in each other, its way leads out. It waits for the
+  //   room to turn in, but of two standing side by side the earlier entry goes back without it;
   // - except that a passing car also yields to the projection of an actor clearing its path, which
   //   will not stop for it;
   // - a car keeps off the whole way back of a reversing car (a detourer), not only its projection:
@@ -2010,11 +2021,14 @@ function advanceActor(
     || (giveWay && giveWayS >= GIVE_WAY_MAX_S - TIME_EPSILON_S);
   if (!finished && (waited || timedOut)) {
     // A walker that turns round when held lets one going by pass first, and turns the moment it can.
-    const waitsToTurn = (onto: PathGeometry, atM: number) => own !== undefined && turnsRound(definition)
-      && turnsIntoAnother(own, frames, onto, atM);
+    const inWayOfTurn = (onto: PathGeometry, atM: number) => own !== undefined && turnsRound(definition)
+      ? turnsIntoAnother(own, frames, onto, atM) : undefined;
     const turnRound = (): ActorAdvance => {
       const turned = turnedRound(definition, state.paths[index], path, cursor, distanceM);
-      if (waitsToTurn(turned.detour ?? state.paths[index], turned.distanceM)) return { cursor: moved, nearMiss, contact };
+      const onto = turned.detour ?? state.paths[index];
+      // At a bend its box turns by less than half a turn, and may not have the room for it.
+      if (inWayOfTurn(onto, turned.distanceM) !== undefined
+        || (!contact && overlapsLearner(definition, onto, turned.distanceM, 0))) return { cursor: moved, nearMiss, contact };
       return {
         cursor: {
           ...moved, ...turned, speedMps: 0, blockedS: 0, yieldS: 0, giveWayS: 0, walkOnAtEdge: false,
@@ -2035,7 +2049,14 @@ function advanceActor(
         const round = walkRoundPath(definition, path, distanceM, sideLateralM,
           roomAheadOf(yields, state.paths[index], cursor, path), routeOffsetOf(cursor, path));
         if (round === null && turnsRound(definition)) return turnRound();
-        if (round !== null && waitsToTurn(round, 0)) return { cursor: moved, nearMiss, contact };
+        const inWay = round === null ? undefined : inWayOfTurn(round, 0);
+        if (inWay !== undefined) {
+          // One that stands there too may be waiting for this one: the earlier entry goes back, which takes no
+          // room beside it, and the later goes round once it has. A car may stand as long as the learner does.
+          const standsThere = state.cursors[inWay.index].speedMps < STOPPED_SPEED_MPS;
+          return standsThere && (inWay.definition.kind === 'car' || index < inWay.index)
+            ? turnRound() : { cursor: moved, nearMiss, contact };
+        }
         // Blocked again after turning back: leave, as any other twice-blocked actor does.
         if (round === null && cursor.detour !== null && !cursor.stepAside) {
           return { cursor: { ...moved, finished: true }, nearMiss, contact };
