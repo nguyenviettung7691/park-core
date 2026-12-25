@@ -26,12 +26,26 @@ full suite.
   software GL is slow. Wait on simulated time (`untilSimulated`, `untilText` in driving.spec), never a wall-clock
   `timeout:`, for anything the drive produces.
 
+# Keep the cursor free
+
+The developer works on this computer while tests run. A drive takes pointer lock, and any browser with a real window,
+even installed Chrome in headless mode, then moves the real mouse cursor and confines it. Playwright's headless shell
+does not.
+- Run browser tests and picture builds with the repo's configs as they are: no `--headed`, no `channel`. A guard
+  (`tools/quiet-browser.ts`) stops a run that breaks this. If the browser is missing, ask to run
+  `npx playwright install chromium --only-shell`; do not fall back to installed Chrome.
+- In a one-off script, use `chromium.launch()` with no `channel`. On Windows add `args: ['--use-angle=d3d11']` to
+  draw on the GPU.
+- Do not start a drive in a visible browser (the desktop app's browser pane, Claude in Chrome, the Playwright plugin)
+  or use computer use for this app, unless the developer asks for it. Reading a page there is fine.
+- `PARK_CORE_REAL_CURSOR=1` turns the guard off. Only the developer decides to use it.
+
 # User guide
 
 The PR that changes what a learner sees or does also updates the user guide in `docs/guide`.
 [docs/guide/README.md](docs/guide/README.md) says how: tokens, pictures, and what the check does not notice.
 - Update the text in `docs/guide/vi` and `docs/guide/en`, and add a row at the top of `docs/guide/changelog.json`.
-- Run `npm run guide:build` (add `-- --channel chrome` to use installed Chrome) and commit the result.
+- Run `npm run guide:build` and commit the result.
 - `npm run guide:check` fails a PR whose guide is stale or misses a lesson, map or control. A PR that changes
   nothing the guide depends on only gets warnings. The check cannot judge wording, so read the affected topic
   yourself.

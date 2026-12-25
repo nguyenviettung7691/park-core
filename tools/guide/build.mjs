@@ -1,8 +1,7 @@
 /*
  * `npm run guide:build`: retakes the user guide's outdated pictures, prints its outdated PDFs and
  * records their fingerprints (#3).
- * `--all` retakes and reprints everything. `--channel chrome` uses installed Chrome instead of
- * Playwright's Chromium.
+ * `--all` retakes and reprints everything.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -130,19 +129,18 @@ export async function build({ root, facts, shots = SHOTS, studio, all = false, l
 
 /**
  * The browser, started when first needed.
- * @param {{ root: string, channel?: string, launch?: (options: { channel?: string }) => Promise<any> }} options
+ * @param {{ root: string, launch?: () => Promise<any> }} options
  * @returns {Studio & { close: () => Promise<void> }}
  */
-export function openStudio({ root, channel, launch = (options) => chromium.launch(options) }) {
+export function openStudio({ root, launch = () => chromium.launch() }) {
   let browser;
   const start = async () => {
     try {
-      browser ??= await launch({ channel });
+      browser ??= await launch();
     } catch (error) {
-      // Playwright's message goes on with a drawing and advice that leaves out --channel.
+      // Playwright's message goes on with a drawing.
       throw new GuideError(`the browser could not be started: ${error.message.split('\n')[0]}. `
-        + 'Run `npx playwright install chromium`, or use installed Chrome: '
-        + '`npm run guide:build -- --channel chrome`');
+        + 'Run `npx playwright install chromium --only-shell`');
     }
     return browser;
   };
@@ -158,7 +156,6 @@ export function openStudio({ root, channel, launch = (options) => chromium.launc
         ...process.env,
         GUIDE_OUT: folder,
         GUIDE_SHOTS: shots.map(({ id }) => id).join(','),
-        GUIDE_CHANNEL: channel ?? '',
       },
     });
     if (error) throw error;
@@ -272,8 +269,8 @@ export function finishPdf(bytes, facts, name) {
 
 if (isMain(import.meta.url)) {
   const root = fileURLToPath(new URL('../..', import.meta.url));
-  const { values } = parseArgs({ options: { all: { type: 'boolean' }, channel: { type: 'string' } } });
-  const studio = openStudio({ root, channel: values.channel });
+  const { values } = parseArgs({ options: { all: { type: 'boolean' } } });
+  const studio = openStudio({ root });
   try {
     await build({ root, facts: await loadAppFacts(root), studio, all: values.all });
   } catch (error) {

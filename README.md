@@ -214,12 +214,16 @@ npm run typecheck
 npm run build
 ```
 
-Browser automation uses Chromium. Install it once, then run browser checks:
+Browser automation uses Playwright's headless shell. Install it once, then run browser checks:
 
 ```powershell
-npx playwright install chromium
+npx playwright install chromium --only-shell
 npm run test:browser
 ```
+
+The shell leaves your mouse alone. Installed Chrome and `--headed` runs take the real cursor during
+a drive, so the Playwright configs refuse them. To watch a test, install the full browser
+(`npx playwright install chromium`), set `PARK_CORE_REAL_CURSOR=1` and add `-- --headed`.
 
 CI runs the six `@smoke` browser checks (onboarding, lesson startup,
 pause/settings safety, keyboard driving, gamepad calibration/disconnection,
