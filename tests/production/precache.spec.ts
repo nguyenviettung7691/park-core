@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { GUIDE_FILES } from '../../src/guide-files';
 
 // Offline use (#4) depends on the generated service worker saving every built file, and on
 // stable-named files (GLBs, fonts, HTML) carrying a content fingerprint so a changed file
@@ -33,6 +34,11 @@ test('every built file is saved for offline use or listed as excluded', () => {
   const distFiles = listFiles(DIST);
   expect([...entries.keys()].sort()).toEqual(distFiles.filter((file) => !NOT_SAVED.test(file)).sort());
   expect([...entries.keys()].filter((file) => file.endsWith('.glb'))).toHaveLength(8);
+});
+
+test('both user guides are saved for offline use', () => {
+  const saved = [...precacheEntries().keys()].filter((file) => file.endsWith('.pdf'));
+  expect(saved.sort()).toEqual(Object.values(GUIDE_FILES).map((name) => `guide/${name}`).sort());
 });
 
 test('files with stable names are fingerprinted by content', () => {

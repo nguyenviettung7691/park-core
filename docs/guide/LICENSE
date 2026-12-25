@@ -1,0 +1,20 @@
+Park-Core user guide
+Copyright (c) 2026 Park-Core contributors
+
+The text, page design and cover drawing of the guide are MIT licensed: see
+LICENSE at the root of the repository.
+
+The original 3D artwork depicted in the screenshots (images/ and the pictures
+inside the PDFs) is licensed under Creative Commons Attribution-NonCommercial
+4.0 International (CC BY-NC 4.0):
+https://creativecommons.org/licenses/by-nc/4.0/
+https://creativecommons.org/licenses/by-nc/4.0/legalcode.en
+
+Attribution: Park-Core contributors, Park-Core Phase 8 original artwork.
+Source: https://github.com/nguyenviettung7691/park-core
+Indicate changes and retain attribution and the license link when adapting
+or sharing, for noncommercial purposes only. This summary does not replace
+the legal code. No additional restrictions apply.
+
+Application code and interface code remain MIT. Their license does not
+override the noncommercial license of depicted artwork.
