@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { profiles } from '../vehicle/profiles';
-import { vehicleFootprint } from '../vehicle/geometry';
 import { ambientSchedules, car, pedestrian, ROADSIDE_CAR_MPS, turnBackDetour } from './actor-schedules';
 import {
   activeActorCount, actorBoxes, actorPoses, createActorWorld, stepActors, BLOCKED_WAIT_S,
   HELD_BY_LEARNER_MAX_S, MAX_AMBIENT_ACTIVE, sensorBoxes, type LearnerState,
 } from './actors';
-import { sandboxSpawn } from './colliders';
 import { polygonsOverlap } from './footprint';
 import {
-  DT, vehicles, parked, boxPolygon, sandboxWorld, prototypeLearner, poseLearner,
+  DT, vehicles, parked, boxPolygon, sandboxWorld, spawnLearner, poseLearner,
 } from './actor-schedules-test-utils';
 
 describe('actor schedules', () => {
@@ -20,15 +18,10 @@ describe('actor schedules', () => {
         for (const environmentId of ['garage', 'roadside'] as const) {
           const lcm = ambientSchedules[environmentId].map(({ periodS }) => periodS)
             .reduce((a, b) => (a * b) / gcd(a, b));
-          const learner = (): LearnerState => ({
-            footprint: vehicleFootprint({
-              positionM: sandboxSpawn(environmentId, profile).positionM, rotation: [0, 0, 0, 1],
-            }, profile),
-            headingRad: 0, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
-          });
+          const learner = spawnLearner(environmentId, profile);
           let state = sandboxWorld(environmentId);
           for (let i = 0; i < lcm / DT; i += 1) {
-            const step = stepActors(state, learner(), DT);
+            const step = stepActors(state, { ...learner }, DT);
             state = step.state;
             // Contact stops a free drive (#116), so waiting at the spawn must stay safe.
             if (step.contactId !== null) {
@@ -53,7 +46,7 @@ describe('actor schedules', () => {
         let state = sandboxWorld(environmentId);
         let peak = 0;
         for (let i = 0; i < 240 / DT; i += 1) {
-          state = stepActors(state, prototypeLearner(), DT).state;
+          state = stepActors(state, { ...spawnLearner(environmentId) }, DT).state;
           peak = Math.max(peak, activeActorCount(state));
         }
         expect(peak, environmentId).toBeLessThanOrEqual(MAX_AMBIENT_ACTIVE);
@@ -101,10 +94,10 @@ describe('actor schedules', () => {
       }
     }, 60_000);
 
-    const holdRun = (environmentId: 'garage' | 'roadside', carId: string, seconds: number,
-      learnerAt: (timeS: number) => LearnerState) => {
-      const index = ambientSchedules[environmentId].findIndex(({ actor }) => actor.id === carId);
-      let state = sandboxWorld(environmentId);
+    /** The alley's car, which turns back from whoever holds it too long. */
+    const holdRun = (seconds: number, learnerAt: (timeS: number) => LearnerState) => {
+      const index = ambientSchedules.alley.findIndex(({ actor }) => actor.id === 'car-alley-ambient');
+      let state = sandboxWorld('alley');
       let heldAtS: number | null = null;
       let detourAtS: number | null = null;
       let contacts = 0;
@@ -131,8 +124,8 @@ describe('actor schedules', () => {
     it('a learner creeping in place in a car lane holds the car at most HELD_BY_LEARNER_MAX_S', () => {
       expect(HELD_BY_LEARNER_MAX_S).toBe(10);
       for (const speed of [0.25, 0.5]) {
-        const { heldAtS, detourAtS, contacts } = holdRun('garage', 'car-garage-ambient', 60,
-          () => moving(poseLearner(profiles.sedan, 0, -1), speed));
+        const { heldAtS, detourAtS, contacts } = holdRun(60,
+          () => moving(poseLearner(profiles.sedan, 0, -2.53), speed));
         expect(contacts, `${speed} m/s`).toBe(0);
         expect(heldAtS, `${speed} m/s`).not.toBeNull();
         expect(detourAtS, `${speed} m/s`).not.toBeNull();
@@ -143,11 +136,11 @@ describe('actor schedules', () => {
     it('a learner rocking in front of a car holds it at most HELD_BY_LEARNER_MAX_S', () => {
       for (const [amplitudeM, speed] of [[0.4, 0.5], [0.4, 1.0], [1.2, 1.0], [1.2, 1.5], [3, 1.5]] as const) {
         const label = `+-${amplitudeM} m at ${speed} m/s`;
-        // Garage: the car drives +x along z = -1; the learner straddles its lane at x = 0 and rocks
-        // back and forth across it (z centre -1 - a .. -1 + a), so the corridor never clears.
-        const { heldAtS, detourAtS, contacts } = holdRun('garage', 'car-garage-ambient', 60,
+        // Alley: the car drives +x along z = -2.53; the learner straddles its lane at x = 0 and rocks
+        // back and forth across it (z centre -2.53 - a .. -2.53 + a), so the corridor never clears.
+        const { heldAtS, detourAtS, contacts } = holdRun(60,
           (timeS) => moving(poseLearner(profiles.sedan, 0,
-            -1 - amplitudeM + rock(timeS, amplitudeM, speed)), speed));
+            -2.53 - amplitudeM + rock(timeS, amplitudeM, speed)), speed));
         expect(contacts, label).toBe(0);
         expect(heldAtS, label).not.toBeNull();
         expect(detourAtS, label).not.toBeNull();
@@ -155,13 +148,13 @@ describe('actor schedules', () => {
       }
     });
 
-    it('a learner slowly crossing the garage aisle is waited for (no early detour)', () => {
+    it('a learner slowly crossing the alley is waited for (no early detour)', () => {
       for (const speed of [0.3, 0.5]) { // above the 0.2 m/s "stopped" threshold
-        // Rear already in the lane at z = -3.5 (x = 0), reversing +z from 18 s (heading 0 faces -z);
-        // clears the lane (z centre beyond about 2 m) long after the car arrives at about 22 s.
-        const startZ = -3.5;
+        // Rear already in the lane at z = -5 (x = 0), reversing +z from 18 s (heading 0 faces -z);
+        // clears the lane (z centre beyond about 0.5 m) long after the car arrives at about 22 s.
+        const startZ = -5;
         const zAt = (timeS: number) => (timeS < 18 ? startZ : startZ + (timeS - 18) * speed);
-        const { heldAtS, detourAtS, contacts } = holdRun('garage', 'car-garage-ambient', 60,
+        const { heldAtS, detourAtS, contacts } = holdRun(60,
           (timeS) => moving(poseLearner(profiles.sedan, 0, zAt(timeS)), -speed));
         const label = `${speed} m/s`;
         expect(contacts, label).toBe(0);
@@ -174,7 +167,9 @@ describe('actor schedules', () => {
 
     it('an ambient actor does not start into a learner parked on its first stretch', () => {
       const cases = [
-        { environmentId: 'garage', x: -9, z: -1, actorId: 'car-garage-ambient', leaveS: 30 },
+        { environmentId: 'alley', x: -6, z: -2.53, actorId: 'car-alley-ambient', leaveS: 30 },
+        // Outside the lobby door (basement-traffic.test.ts has the cars, which start upstairs).
+        { environmentId: 'garage', x: 9.8, z: 17.2, actorId: 'ped-garage-north', leaveS: 40 },
         { environmentId: 'roadside', x: -2.6, z: 55, actorId: 'car-roadside-left', leaveS: 15 },
       ] as const;
       for (const profile of vehicles) {
@@ -203,9 +198,10 @@ describe('actor schedules', () => {
       type Case = { environmentId: 'garage' | 'roadside'; x: number; z: number; leaveS: number;
         speed?: number; seconds: number };
       const cases: Case[] = [
-        // A learner on the start of the left-wall walker's path (-13.9, 14.2).
-        ...[15, 20, 25, 30, 32].map((leaveS) => ({
-          environmentId: 'garage' as const, x: -13.4, z: 12, leaveS, seconds: 80 })),
+        // A learner outside the lobby door, where the basement's walkers come out, and on into
+        // their next starts.
+        ...[15, 25, 30, 60, 100, 146].map((leaveS) => ({
+          environmentId: 'garage' as const, x: 9.3, z: 17.8, leaveS, seconds: 200 })),
         { environmentId: 'roadside', x: -2.6, z: 55, leaveS: 20, seconds: 60 },
         // A learner holding car-roadside-left in its lane (creeping in place) across period boundaries.
         { environmentId: 'roadside', x: -2.6, z: 0, leaveS: 70, speed: 0.5, seconds: 80 },
@@ -277,7 +273,7 @@ describe('actor schedules', () => {
         const first = Math.round((sampleAtS + lcm) / DT);
         const second = Math.round((sampleAtS + 2 * lcm) / DT);
         for (let i = 1; i <= second; i += 1) {
-          state = stepActors(state, prototypeLearner(), DT).state;
+          state = stepActors(state, { ...spawnLearner(environmentId) }, DT).state;
           if (i === first || i === second) samples.push(actorPoses(state));
         }
         expect(samples[1].length).toBe(samples[0].length);

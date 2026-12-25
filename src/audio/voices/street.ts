@@ -37,7 +37,8 @@ const PASS_HEADROOM = 0.75;
 /**
  * One motorbike going by: a sawtooth engine note whose level and pitch rise to the middle and fall
  * away. Its own envelope, so not counted against MAX_ONE_SHOTS; gaps of 12 s or more for a 1.8 s
- * pass bound it to one at a time.
+ * pass bound the street to one at a time. The basement's synthEchoBike plays three overlapping, the
+ * pass and two quieter repeats, whose peaks add up to no more than one pass.
  */
 export const synthMotorbike: AmbienceOneShot = {
   play(kit, peak, delayS) {

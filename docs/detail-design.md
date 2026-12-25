@@ -1039,9 +1039,10 @@ at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS and zero loss. 144 Hz stay
 an optional aspiration. The minimum PC is undetermined and is never inferred from
 a reference result.
 
-**Workload v1.** Four fixed cases (Sedan and CUV, each in driver and chase view),
+**Workload v2.** Four fixed cases (Sedan and CUV, each in driver and chase view),
 10 s warm-up plus 60 s measurement each (about 5 minutes per browser). Garage
-environment, all mirrors, sensors, overhead and trajectory aids on, full
+environment (the basement as rebuilt for issue #117, so results are not comparable
+with version 1), all mirrors, sensors, overhead and trajectory aids on, full
 resolution, audio muted, gear P with parking brake, driver FOV 60. Mirrors and
 the overhead camera render at their capped rates, so frame intervals sample
 those views only on frames where they update.

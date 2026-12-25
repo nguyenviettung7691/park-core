@@ -27,8 +27,8 @@ async function open(page: Page) {
 }
 
 async function waitForPointerLock(page: Page) {
-  await expect.poll(() => page.evaluate(() =>
-    document.pointerLockElement === document.querySelector('#simulation'))).toBe(true);
+  // The id, not the element: before the canvas exists both sides of a comparison would be null.
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('simulation');
 }
 
 async function installAudioMock(page: Page, unavailable = false) {
@@ -149,12 +149,53 @@ async function keyboardDrive(page: Page, { fromPark = true } = {}) {
   await page.keyboard.up('s');
 }
 
-// Idle creep in D reaches the garage wall's sensor range after about 20 s of drive time.
-async function creepToWall(page: Page) {
+/**
+ * Idle creep in D out of the basement's starting bay. The rear sensors read the wall behind the bay
+ * from the start, so wait until they have lost it: between there and the pillar nothing is in range.
+ */
+async function creepOutOfBay(page: Page) {
+  await untilSimulated(page, 30, async () => await page.locator('#proximity').textContent() === '2.5m+',
+    'the wall behind the starting bay out of sensor range');
+}
+
+/**
+ * Creeps on until the front sensors read the pillar across the aisle, which stands between two rays until
+ * 0.7 m, and stops there with S held. The page itself presses S in the frame that shows the reading: at the
+ * few frames a second of CI's software GL, one look from here takes about half a simulated second, and the
+ * car reaches the pillar in less than two of them.
+ */
+async function creepToPillar(page: Page) {
+  const outcome = await page.evaluate((limitS) => new Promise<string>((resolve) => {
+    const stats = () => (window as unknown as {
+      __parkCoreRenderStats?: () => { simulationS: number };
+    }).__parkCoreRenderStats?.().simulationS;
+    const startS = stats() ?? 0;
+    const seen: string[] = [];
+    const look = () => {
+      const reading = document.querySelector('#proximity')?.textContent ?? '';
+      const nowS = stats();
+      if (seen.at(-1) !== reading) seen.push(reading);
+      if (/\d\.\dm$/.test(reading)) {
+        document.querySelector('#simulation')!.dispatchEvent(
+          new KeyboardEvent('keydown', { code: 'KeyS', key: 's', bubbles: true, cancelable: true }));
+        resolve('braked');
+      } else if (nowS === undefined || nowS - startS > limitS) {
+        resolve(`${nowS === undefined ? 'the drive ended' : 'no reading in time'} after ${seen.join(', ')}`);
+      } else requestAnimationFrame(look);
+    };
+    look();
+  }), 30);
+  expect(outcome).toBe('braked');
+  await page.keyboard.down('s');
+  await untilText(page, '[data-telemetry="speed"]', /^0 km\/h$/, 10, 'the car stopped at the pillar');
   const proximity = page.locator('#proximity');
-  await untilSimulated(page, 30, async () => /\d\.\dm$/.test(await proximity.textContent() ?? ''),
-    'the sensors card reading a distance');
   await expect(proximity).toContainText(/\d\.\dm/);
+  await expect(proximity.locator('g[data-end="front"] path:not([data-band="clear"])')).toHaveCount(1);
+}
+
+/** Forgets the beeps so far (installAudioMock), to tell the ones that follow from the bay's own. */
+async function forgetBeeps(page: Page) {
+  await page.evaluate(() => { window.testAudioStats.gainValues.length = 0; });
 }
 
 /**
@@ -261,7 +302,7 @@ test('real contact stops the prototype until Reset or Menu', async ({ page }) =>
   await open(page);
   await keyboardDrive(page);
   await page.keyboard.down('w');
-  await untilText(page, '#status-message', 'Xe đã chạm', 20, 'the car touching the wall');
+  await untilText(page, '#status-message', 'Xe đã chạm', 20, 'the car touching the pillar');
   await page.keyboard.up('w');
   await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Đặt lại xe', exact: true })).toBeVisible();
@@ -437,8 +478,9 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await waitForPointerLock(page);
   await expect.poll(() => page.evaluate(() => window.testAudioStats.resumes)).toBe(1);
   await keyboardDrive(page);
-  await creepToWall(page);
-  await page.keyboard.down('s');
+  await creepOutOfBay(page);
+  await forgetBeeps(page);
+  await creepToPillar(page);
   await expect(page.locator('#telemetry')).toContainText('0 km/h');
   await page.keyboard.press('Space');
   await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
@@ -475,12 +517,14 @@ test('keeps the sensors silhouette and distance visible while warnings are muted
   await openSettings(page, 'audio');
   await page.getByLabel('Tắt toàn bộ âm thanh', { exact: true }).check();
   await expect(page.locator('#mute-audio')).toBeChecked();
+  // The wall behind the starting bay beeps until the sound is muted.
+  await forgetBeeps(page);
   await closeSettings(page);
   await page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true }).click();
   await waitForPointerLock(page);
   await keyboardDrive(page);
-  await creepToWall(page);
-  await page.keyboard.down('s');
+  await creepOutOfBay(page);
+  await creepToPillar(page);
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   await page.keyboard.press('Space');
@@ -507,7 +551,7 @@ test('keeps the sensors silhouette and distance visible while warnings are muted
 });
 
 test('keeps visual proximity warnings when AudioContext is unavailable', async ({ page }) => {
-  test.setTimeout(45000);
+  test.setTimeout(6 * 60_000); // hang guard: the creep below is simulated-time bound
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installAudioMock(page, true);
@@ -518,9 +562,8 @@ test('keeps visual proximity warnings when AudioContext is unavailable', async (
   await waitForPointerLock(page);
   await expect(page.locator('#status-message')).toContainText('Âm thanh cảnh báo không khả dụng');
   await keyboardDrive(page);
-  await page.keyboard.down('w');
-  await untilText(page, '#proximity', /\d\.\dm/, 25, 'the sensors card reading a distance');
-  await page.keyboard.up('w');
+  await creepOutOfBay(page);
+  await creepToPillar(page);
   await expect(page.locator('#proximity')).toBeVisible();
   expect(errors).toEqual([]);
 });

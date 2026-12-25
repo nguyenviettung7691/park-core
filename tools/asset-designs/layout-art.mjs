@@ -186,6 +186,37 @@ export function blob([ox, , oz], [x, y, z], [rx, ry, rz], color, segments = 7) {
   return facesGeometry(faces);
 }
 
+/**
+ * Faces of a painted lane arrow 4 m long, centred on ground point (x, z). Yaw 0 points along -Z and
+ * turns left as it grows, like a car's. `turn` is 'ahead', 'ahead-right' or 'right'; `heightAt(x, z)`
+ * is the height of the paint.
+ */
+export function laneArrow({ x, z, yawRad, turn }, heightAt, color) {
+  const [cos, sin] = [Math.cos(yawRad), Math.sin(yawRad)];
+  // (r, f): metres right of and ahead of the middle, as the driver sees it.
+  const at = ([r, f]) => {
+    const [px, pz] = [x + r * cos - f * sin, z - r * sin - f * cos];
+    return [px, heightAt(px, pz), pz];
+  };
+  const shape = (...points) => ({ color, points: points.map(at) });
+  if (turn === 'right') {
+    return [
+      shape([-0.34, -2], [-0.16, -2], [-0.16, 1.3], [-0.34, 1.3]),
+      shape([-0.16, 0.85], [0.2, 0.85], [0.2, 1.3], [-0.16, 1.3]),
+      shape([0.2, 0.3], [0.8, 1.075], [0.2, 1.85]),
+    ];
+  }
+  const parts = [
+    shape([-0.09, -2], [0.09, -2], [0.09, 0.6], [-0.09, 0.6]),
+    shape([-0.42, 0.6], [0.42, 0.6], [0, 2]),
+  ];
+  if (turn === 'ahead-right') {
+    parts.push(shape([0.09, -1.1], [0.55, -0.5], [0.55, -0.2], [0.09, -0.75]),
+      shape([0.55, -0.95], [1, -0.35], [0.55, 0.25]));
+  }
+  return parts;
+}
+
 /** Small deterministic hash of a string, for picking colours and facade variants. */
 export function hashOf(text) {
   let hash = 7;

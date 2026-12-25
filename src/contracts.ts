@@ -209,6 +209,16 @@ export type PedestrianYield =
   }
   | { readonly kind: 'crossing'; readonly roomM?: readonly [left: number, right: number] };
 
+/** Flat or evenly sloping rectangle of floor, x and z ascending: y[0] at z[0], y[1] at z[1]. */
+export interface FloorPatch {
+  readonly x: readonly [number, number];
+  readonly z: readonly [number, number];
+  readonly y: readonly [number, number];
+}
+
+/** First patch containing the point wins; outside every patch the floor is 0. One floor per place. */
+export type FloorProfile = readonly FloorPatch[];
+
 export interface ActorDefinition {
   readonly id: string;
   readonly kind: ActorKind;
@@ -220,12 +230,15 @@ export interface ActorDefinition {
   readonly detour: ActorDetour;
   /** Floor height the actor walks or drives on; absent = ground level (0). */
   readonly floorY?: number;
+  /** The sloping floor the actor follows, instead of `floorY` (never both). */
+  readonly floor?: FloorProfile;
   /** Cars only: the vehicle model this NPC is drawn and boxed as. */
   readonly model?: VehicleId;
   /**
    * Cars only: a narrow stretch of this actor's own path, as distances [fromM, toM] along it.
    * Before it has reached fromM the actor stops short of the stretch while another car is in it
-   * or will be by the time this actor crosses; once inside it never stops for this rule.
+   * or will be by the time this actor crosses; once inside it never stops for this rule. A car that
+   * would first come up to this one where it waits does not count: it queues behind.
    * Of two cars sharing a pinch, one gives way in full; the other carries `giveWayCurrentOnly`.
    */
   readonly giveWayM?: readonly [fromM: number, toM: number];
@@ -235,6 +248,23 @@ export interface ActorDefinition {
    * never waits once inside, so the two cannot wait for each other.
    */
   readonly giveWayCurrentOnly?: boolean;
+  /**
+   * Cars only: further stretches, each as `giveWayM` and `giveWayCurrentOnly`. For a car that passes
+   * a junction more than once, letting others out on one lap and giving way there on the next.
+   */
+  readonly furtherGiveWays?: readonly {
+    readonly stretchM: readonly [fromM: number, toM: number]; readonly currentOnly: boolean;
+  }[];
+  /**
+   * Cars that give way in full (`giveWayM`, `furtherGiveWays` that are not `currentOnly`): at those
+   * stretches the car, still short of its line, also waits for the learner: one standing in the
+   * stretch, or one that at its present speed would be in it before the car has cleared it. The
+   * learner is taken to drive on along the route of a scheduled car when it is on one and going the
+   * same way, else straight on. One coming up behind the car does not count, nor does one standing
+   * short of the stretch. Once past its line the car only brakes for a learner in its path.
+   * Absent: cars wait for each other alone.
+   */
+  readonly giveWayToLearner?: boolean;
   /** Ambient pedestrians: how each path segment yields, one entry per segment. */
   readonly yields?: readonly PedestrianYield[];
 }

@@ -19,11 +19,12 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const out = join(root, 'public/assets/menu');
 const { values: { channel } } = parseArgs({ options: { channel: { type: 'string' } } });
 
-/** The user guide's views of the maps from above. */
+/** The user guide's views of the maps from above, wider than the guide prints them. */
 async function takeMaps() {
   const studio = openStudio({ root, channel });
   try {
-    return await studio.takePictures(SHOTS.filter(({ state }) => state === 'mapOverview'));
+    return await studio.takePictures(SHOTS.filter(({ state }) => state === 'mapOverview')
+      .map((shot) => ({ ...shot, width: shot.window[0] })));
   } finally {
     await studio.close();
   }

@@ -7,12 +7,17 @@ import type { EnvironmentId } from '../contracts';
 import {
   isTimeOfDay, isWeather, rainStrength, type Conditions, type TimeOfDay, type Weather,
 } from '../world/weather/conditions';
-import { SHELTER_OUTDOOR_SCALE } from './mix';
+import { SHELTER_GATE_SCALE, SHELTER_OUTDOOR_SCALE } from './mix';
 
 export interface AmbienceFrame {
   readonly environmentId: EnvironmentId;
   readonly conditions: Conditions;
   readonly covered: boolean;
+  /**
+   * How near the street the car is under cover, 0..1 (`nearOutside` in covered.ts). Absent counts
+   * as 0 for shelter; the basement's own sounds play only where it is given.
+   */
+  readonly nearOutside?: number;
 }
 
 /** Each 0..1 and finite; the voices multiply these by their peak gains. */
@@ -23,6 +28,7 @@ export interface AmbienceLevels {
   market: number;
   room: number;
   traffic: number;
+  fans: number;
 }
 
 export type GapRange = readonly [minS: number, maxS: number] | null;
@@ -36,6 +42,11 @@ export interface OneShotPlan {
   horns: GapRange;
   motorbikes: GapRange;
   vendor: GapRange;
+  echoBikes: GapRange;
+  squeaks: GapRange;
+  doors: GapRange;
+  chimes: GapRange;
+  drips: GapRange;
 }
 
 /** Room tone level in a garage or carpark when the car is not under cover. */
@@ -55,6 +66,17 @@ const MOTORBIKE_GAP: GapRange = [12, 35];
 /** Fewer motorbikes at night and in heavy rain or storm. */
 const MOTORBIKE_GAP_QUIET: GapRange = [40, 90];
 const VENDOR_GAP: GapRange = [45, 110];
+const ECHO_BIKE_GAP_DAY: GapRange = [20, 50];
+const ECHO_BIKE_GAP_NIGHT: GapRange = [60, 120];
+const SQUEAK_GAP_DAY: GapRange = [30, 80];
+const SQUEAK_GAP_NIGHT: GapRange = [120, 240];
+const DOOR_GAP_DAY: GapRange = [25, 70];
+const DOOR_GAP_NIGHT: GapRange = [90, 180];
+const CHIME_GAP_DAY: GapRange = [40, 90];
+const CHIME_GAP_NIGHT: GapRange = [120, 240];
+const DRIP_GAP: GapRange = [8, 25];
+/** Share of the basement's own sounds lost by street level. */
+const INDOOR_FADE = 0.7;
 /** Shop-street chatter that carries on through heavy rain or storm. */
 const STREET_MARKET_WET_LEVEL = 0.3;
 
@@ -120,28 +142,54 @@ function airByTime(timeOfDay: TimeOfDay): number {
 function valid(frame: AmbienceFrame): boolean {
   const conditions = frame?.conditions;
   return isEnvironment(frame?.environmentId) && typeof frame.covered === 'boolean' &&
-    isWeather(conditions?.weather) && isTimeOfDay(conditions?.timeOfDay);
+    isWeather(conditions?.weather) && isTimeOfDay(conditions?.timeOfDay) &&
+    (frame.nearOutside === undefined || Number.isFinite(frame.nearOutside));
+}
+
+function nearStreet({ nearOutside }: AmbienceFrame): number {
+  return nearOutside !== undefined && Number.isFinite(nearOutside)
+    ? Math.min(1, Math.max(0, nearOutside)) : 0;
+}
+
+/** How much of the outdoors is heard: all of it in the open, more under cover near the street. */
+export function shelterScale(frame: AmbienceFrame): number {
+  if (frame.covered !== true) return 1;
+  return SHELTER_OUTDOOR_SCALE + (SHELTER_GATE_SCALE - SHELTER_OUTDOOR_SCALE) * nearStreet(frame);
+}
+
+/** How much of the basement's own sounds is heard: all of it below, less near the street. */
+export function indoorScale(frame: AmbienceFrame): number {
+  return 1 - INDOOR_FADE * nearStreet(frame);
+}
+
+/** The basement's own sounds play only in a frame that says how high the car is. */
+function basementHeard(frame: AmbienceFrame): boolean {
+  return frame.environmentId === 'garage' && frame.nearOutside !== undefined;
 }
 
 export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): AmbienceLevels {
   out.rain = 0; out.wind = 0; out.air = 0; out.market = 0; out.room = 0; out.traffic = 0;
+  out.fans = 0;
   if (!valid(frame)) return out;
   const { weather, timeOfDay } = frame.conditions;
   const env = frame.environmentId;
-  const shelter = frame.covered ? SHELTER_OUTDOOR_SCALE : 1;
+  const shelter = shelterScale(frame);
+  const inBasement = basementHeard(frame);
   out.rain = rainStrength(weather) * shelter;
   out.wind = windByWeather(weather) * openness(env) * shelter;
   out.air = airByTime(timeOfDay) * shelter;
   out.market = marketLevel(env, frame.conditions) * shelter;
-  out.traffic = env === 'roadside' ? trafficByTime(timeOfDay) * shelter : 0;
+  out.traffic = env === 'roadside' || inBasement ? trafficByTime(timeOfDay) * shelter : 0;
   // The enclosed hum is full under cover and faint where the driver is out in the open.
   out.room = env === 'garage' || env === 'carpark' ? (frame.covered ? 1 : ROOM_OPEN_LEVEL) : 0;
+  out.fans = inBasement ? indoorScale(frame) : 0;
   return out;
 }
 
 export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan {
   out.thunder = null; out.thunderLevel = 0; out.rooster = null; out.birds = null; out.barks = null;
   out.horns = null; out.motorbikes = null; out.vendor = null;
+  out.echoBikes = null; out.squeaks = null; out.doors = null; out.chimes = null; out.drips = null;
   if (!valid(frame)) return out;
   const { weather, timeOfDay } = frame.conditions;
   const env = frame.environmentId;
@@ -164,6 +212,14 @@ export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan
     out.horns = night ? HORN_GAP_NIGHT : HORN_GAP_DAY;
     out.motorbikes = night || downpour(weather) ? MOTORBIKE_GAP_QUIET : MOTORBIKE_GAP;
     if (!night && rainStrength(weather) === 0) out.vendor = VENDOR_GAP;
+  }
+  if (basementHeard(frame)) {
+    const night = timeOfDay === 'night';
+    out.echoBikes = night ? ECHO_BIKE_GAP_NIGHT : ECHO_BIKE_GAP_DAY;
+    out.squeaks = night ? SQUEAK_GAP_NIGHT : SQUEAK_GAP_DAY;
+    out.doors = night ? DOOR_GAP_NIGHT : DOOR_GAP_DAY;
+    out.chimes = night ? CHIME_GAP_NIGHT : CHIME_GAP_DAY;
+    out.drips = DRIP_GAP;
   }
   return out;
 }

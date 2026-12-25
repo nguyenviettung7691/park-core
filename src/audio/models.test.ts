@@ -13,7 +13,10 @@ import {
   RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
   THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
   TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
+  FANS_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN,
+  DRIP_PEAK_GAIN,
 } from './mix';
+import { indoorScale, shelterScale } from './ambience-model';
 import { MAX_CAR_VOICES } from './actor-model';
 
 const DT = 1 / 120;
@@ -218,6 +221,8 @@ describe('driving mix', () => {
       RAIN_PEAK_GAIN, WIND_PEAK_GAIN, AIR_PEAK_GAIN, MARKET_PEAK_GAIN, ROOM_PEAK_GAIN,
       THUNDER_PEAK_GAIN, ROOSTER_PEAK_GAIN, BIRD_PEAK_GAIN, BARK_PEAK_GAIN,
       TRAFFIC_PEAK_GAIN, HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
+      FANS_PEAK_GAIN, ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN,
+      DRIP_PEAK_GAIN,
     ]) {
       expect(VOICE_PEAKS).toContain(peak);
     }
@@ -236,12 +241,27 @@ describe('driving mix', () => {
     expect((AIR_PEAK_GAIN + MARKET_PEAK_GAIN + TRAFFIC_PEAK_GAIN + BIRD_PEAK_GAIN +
       ROOSTER_PEAK_GAIN + HORN_PEAK_GAIN + MOTORBIKE_PEAK_GAIN + VENDOR_PEAK_GAIN) * DUCK_FACTOR)
       .toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    // The busiest basement set, a daybreak storm with every bed and one-shot at once, at each
+    // height of the ramps (wind is at 0.3 there: the map is enclosed).
+    for (const nearOutside of [0, 0.25, 0.5, 0.75, 1]) {
+      const frame = {
+        environmentId: 'garage', conditions: { timeOfDay: 'daybreak', weather: 'storm' },
+        covered: true, nearOutside,
+      } as const;
+      const fromOutside = RAIN_PEAK_GAIN + WIND_PEAK_GAIN * 0.3 + AIR_PEAK_GAIN + TRAFFIC_PEAK_GAIN +
+        THUNDER_PEAK_GAIN + ROOSTER_PEAK_GAIN;
+      const inside = FANS_PEAK_GAIN + ECHO_BIKE_PEAK_GAIN + SQUEAK_PEAK_GAIN + DOOR_PEAK_GAIN +
+        CHIME_PEAK_GAIN + DRIP_PEAK_GAIN;
+      expect((ROOM_PEAK_GAIN + fromOutside * shelterScale(frame) + inside * indoorScale(frame)) *
+        DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    }
     // Ambience stays under the learner's engine at idle: each tonal one-shot peak is at most
     // the idle gain (thunder is rare and mostly sub-bass, so it may exceed it). Values are
     // provisional; a listening pass will retune them.
     for (const peak of [
       BIRD_PEAK_GAIN, ROOSTER_PEAK_GAIN, BARK_PEAK_GAIN,
       HORN_PEAK_GAIN, MOTORBIKE_PEAK_GAIN, VENDOR_PEAK_GAIN,
+      ECHO_BIKE_PEAK_GAIN, SQUEAK_PEAK_GAIN, DOOR_PEAK_GAIN, CHIME_PEAK_GAIN, DRIP_PEAK_GAIN,
     ]) {
       expect(peak).toBeLessThanOrEqual(ENGINE_IDLE_GAIN);
     }

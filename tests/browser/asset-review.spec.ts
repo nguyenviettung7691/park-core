@@ -20,6 +20,8 @@ const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const shots: Shot[] = ['front', 'rear', 'side', 'driver-neutral', 'driver', 'driver-left',
   'driver-right', 'mirror-rear', 'mirror-left', 'mirror-right', 'overhead', 'alignment', 'steering'];
+/** Where the mirrors have something to show: the basement's starting bay backs onto a wall. */
+const mirrorPose = (environment: string) => environment === 'garage' ? '&pose=lesson-area' : '';
 const mirrorIds: MirrorId[] = ['rear', 'left', 'right'];
 
 function assertLandmarks(result: { left: number[]; right: number[] }) {
@@ -50,7 +52,7 @@ for (const vehicle of vehicles) for (const environment of ['garage', 'roadside']
         served++;
         await route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes });
       });
-      await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}`,
+      await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}${mirrorPose(environment)}`,
         { beforeRetry: () => { served = 0; errors.length = 0; } });
       const ready = await page.evaluate(() => Boolean(window.phase8Capture?.ready));
       if (!ready && variant === 'baseline') {
@@ -209,7 +211,7 @@ for (const vehicle of vehicles) {
         ? resolve(process.env.PARK_CORE_REVIEW_CANDIDATE) : process.cwd();
       const bytes = readFileSync(join(root, 'public', 'assets', 'vehicles', `${vehicle}.glb`));
       await serve(bytes);
-      await open('environment=garage');
+      await open(`environment=garage${mirrorPose('garage')}`);
       const captures: object[] = [];
       for (const [seatName, seat] of Object.entries(seats)) {
         for (const [look, angles] of Object.entries(seatLooks)) {

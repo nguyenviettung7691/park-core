@@ -393,6 +393,28 @@ export function rearAxleRoute(stageId: StageId, profile: VehicleProfile): Vec3Da
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+/**
+ * Pure pursuit with the rear axle along `route`: moves `near` on to the route point nearest the axle
+ * and steers for the point `lookaheadSamples` further on, or for the last one near the route's end.
+ */
+export function steerAlong(
+  route: readonly Vec3Data[], near: number, { pose, headingRad }: VehicleTelemetry, profile: VehicleProfile,
+  lookaheadSamples: number,
+): { readonly near: number; readonly axis: number } {
+  const rear = rearAxleCenter(pose, profile);
+  const distanceM = ([x, , z]: Vec3Data) => Math.hypot(x - rear[0], z - rear[2]);
+  while (near < route.length - 1 && distanceM(route[near + 1]) <= distanceM(route[near])) near++;
+  const look = route[Math.min(route.length - 1, near + lookaheadSamples)];
+  const dx = look[0] - rear[0], dz = look[2] - rear[2];
+  const lateral = dx * Math.cos(headingRad) - dz * Math.sin(headingRad);
+  const delta = Math.atan(profile.wheelbaseM * 2 * lateral / Math.max(dx * dx + dz * dz, 0.25));
+  const wheel = clamp(delta * profile.steeringRatio / profile.steeringWheelLockRad, -1, 1);
+  // Calibrated axis: +1 steers right; normalisation removes a 2% dead zone.
+  const axis = Math.abs(wheel) < 1e-3 ? 0
+    : Math.sign(wheel) * (STEERING_DEAD_ZONE + (1 - STEERING_DEAD_ZONE) * Math.abs(wheel));
+  return { near, axis };
+}
 const fmt = (values: readonly number[]) => values.map((v) => v.toFixed(2)).join(',');
 
 function describe(stageId: StageId, vehicleId: VehicleId, phase: string, snap: ObservationSnapshot, extra = ''): string {
@@ -627,16 +649,9 @@ export async function driveLesson(
       continue;
     }
 
-    while (near < route.length - 1 &&
-      Math.hypot(route[near + 1][0] - rear[0], route[near + 1][2] - rear[2])
-      <= Math.hypot(route[near][0] - rear[0], route[near][2] - rear[2])) near++;
-    const look = route[Math.min(route.length - 1, near + LOOKAHEAD_SAMPLES)];
-    const dx = look[0] - rear[0], dz = look[2] - rear[2];
-    const lateral = dx * Math.cos(tel.headingRad) - dz * Math.sin(tel.headingRad);
-    const delta = Math.atan(profile.wheelbaseM * 2 * lateral / Math.max(dx * dx + dz * dz, 0.25));
-    const wheel = clamp(delta * profile.steeringRatio / profile.steeringWheelLockRad, -1, 1);
-    // Calibrated axis: +1 steers right; normalisation removes a 2% dead zone.
-    const axis = Math.abs(wheel) < 1e-3 ? 0 : Math.sign(wheel) * (STEERING_DEAD_ZONE + (1 - STEERING_DEAD_ZONE) * Math.abs(wheel));
+    const steered = steerAlong(route, near, tel, profile, LOOKAHEAD_SAMPLES);
+    near = steered.near;
+    const { axis } = steered;
 
     if (phase === 'drive' && snap.actorsActive > 0) {
       // Yield to scripted actors: wait on the brake until every one has gone.

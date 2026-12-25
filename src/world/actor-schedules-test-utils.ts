@@ -1,12 +1,14 @@
-import type { StageId, VehicleProfile } from '../contracts';
+import type { EnvironmentId, StageId, Vec3Data, VehicleProfile } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { STAGE_IDS } from '../lessons/stage-ids';
 import { profiles } from '../vehicle/profiles';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { car, scheduleForMode } from './actor-schedules';
 import { createActorWorld, stepActors, type ActorWorldState, type LearnerState } from './actors';
-import { prototypeSpawn } from './colliders';
+import { sandboxSpawn } from './colliders';
 import { orientedRectangle } from './footprint';
+import { toBoxWorld, type OrientedBox } from './oriented-box';
+import { convexHull } from './pedestrian-gap';
 
 /** Shared helpers for the actor-schedule test files (split for parallel runs, #69). */
 export const DT = 1 / 120;
@@ -58,21 +60,30 @@ export function lessonWorld(stageId: StageId) {
   return createActorWorld(schedule, rules, { forceTriggersAtS: 0 });
 }
 
-export const boxPolygon = (box: { centerM: readonly [number, number, number];
-  halfExtentsM: readonly [number, number, number]; yawRad: number }) =>
-  orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad);
+const SIGNS = [-1, 1] as const;
+/** The eight corners of a box as it stands, tilted or level. */
+export const boxCorners = (box: OrientedBox): readonly Vec3Data[] =>
+  SIGNS.flatMap((x) => SIGNS.flatMap((y) => SIGNS.map((z) => toBoxWorld(box,
+    [x * box.halfExtentsM[0], y * box.halfExtentsM[1], z * box.halfExtentsM[2]]))));
 
-export const sandboxWorld = (environmentId: 'garage' | 'roadside') => {
+/**
+ * What a box covers in plan. A car on a slope leans: its roof reaches further one way than its
+ * floor, so it covers the outline of all eight corners.
+ */
+export const boxPolygon = (box: OrientedBox): readonly Vec3Data[] => (box.pitchRad
+  ? convexHull(boxCorners(box).map(([x, , z]) => [x, z] as const)).map(([x, z]) => [x, 0, z])
+  : orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
+
+export const sandboxWorld = (environmentId: EnvironmentId) => {
   const { schedule, rules } = scheduleForMode({ kind: 'sandbox', environmentId });
   return createActorWorld(schedule, rules);
 };
-export const prototypeLearner = (): LearnerState => ({
-  footprint: vehicleFootprint({
-    positionM: prototypeSpawn(profiles.sedan).positionM,
-    rotation: [0, 0, 0, 1],
-  }, profiles.sedan),
-  headingRad: 0, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
-});
+
+/** A learner who has not set off yet in free drive. */
+export function spawnLearner(environmentId: EnvironmentId, profile: VehicleProfile = profiles.sedan): LearnerState {
+  const { positionM: [x, , z], yawRad } = sandboxSpawn(environmentId, profile);
+  return poseLearner(profile, x, z, yawRad);
+}
 
 export const poseLearner = (profile: VehicleProfile, x: number, z: number, yawRad = 0): LearnerState => ({
   footprint: vehicleFootprint({

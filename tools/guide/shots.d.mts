@@ -11,7 +11,7 @@ export interface Shot {
   readonly margin?: number;
   readonly zoom?: 2;
   readonly markers?: readonly Marker[];
-  readonly width: 1280 | 800;
+  readonly width: 1280 | 800 | 640;
 }
 
 export const SHOTS: readonly Shot[];

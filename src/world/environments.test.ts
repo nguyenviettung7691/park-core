@@ -16,7 +16,7 @@ describe('environment catalogue', () => {
   });
 
   it('keeps the shipped environment dimensions', () => {
-    expect(environmentDimensions.garage).toEqual([30, 6, 30]);
+    expect(environmentDimensions.garage).toEqual([52, 7, 84]);
     expect(environmentDimensions.roadside).toEqual([76, 8, 120]);
     expect(environmentDimensions.alley).toEqual([40, 8, 40]);
     expect(environmentDimensions['two-way']).toEqual([60, 6, 30]);
@@ -28,8 +28,8 @@ describe('environment catalogue', () => {
     expect(ENVIRONMENT_IDS).toEqual(['garage', 'roadside', 'alley', 'two-way', 'park', 'carpark']);
   });
 
-  it('spawns free drive at the sandbox pose', () => {
+  it('spawns free drive in the basement at its start bay', () => {
     expect(sandboxSpawn('garage', profiles.cuv))
-      .toEqual({ positionM: [0, profiles.cuv.centerOfMassHeightM, 4], yawRad: 0 });
+      .toEqual({ positionM: [-17.8, profiles.cuv.centerOfMassHeightM, 7.5], yawRad: -Math.PI / 2 });
   });
 });

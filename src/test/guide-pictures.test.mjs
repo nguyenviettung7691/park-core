@@ -183,7 +183,8 @@ describe('SHOTS', () => {
   it.each(SHOTS)('$id is well formed', (shot) => {
     expect(['ui', 'drive', 'fixture']).toContain(shot.group);
     expect(Object.keys(STATES)).toContain(shot.state);
-    expect([1280, 800]).toContain(shot.width);
+    // The maps are printed two in a row, so they need fewer pixels.
+    expect(shot.id.startsWith('map-') ? [640] : [1280, 800]).toContain(shot.width);
     expect(shot.window).toEqual([expect.any(Number), expect.any(Number)]);
     if (shot.zoom !== undefined) expect(shot.zoom).toBe(2);
     if (shot.crop !== undefined) expect(shot.crop).toEqual(selector);

@@ -2,7 +2,7 @@ import { vi } from '../messages';
 import type { ScreenContext } from '../runtime-types';
 import { ENVIRONMENT_IDS } from '../world/environments';
 import { TIMES_OF_DAY, WEATHERS } from '../world/weather/conditions';
-import { hasObstacles, type WorldElements } from '../world/world-elements';
+import type { WorldElements } from '../world/world-elements';
 import { renderChoices } from './choice-tiles';
 import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from './condition-labels';
 import type { MainMenuDeps } from './main-menu';
@@ -90,11 +90,6 @@ export function renderFreeDrivePanel(parent: HTMLElement, context: ScreenContext
     input.addEventListener('change', () => {
       onAction({ type: 'select-world-elements', elements: { ...elements, [key]: input.checked } });
     }, { signal });
-    if (key === 'obstacles' && !hasObstacles(map)) {
-      input.disabled = true;
-      el('p', 'helper-note', world, vi.noObstaclesNote).id = 'world-obstacles-note';
-      input.setAttribute('aria-describedby', 'world-obstacles-note');
-    }
   }
 
   const start = el('button', 'primary-action start-free-drive', settings);

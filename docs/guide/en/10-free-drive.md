@@ -6,7 +6,7 @@ No lessons and no results, just you and the car. Free drive does not unlock less
 
 You choose the map, the time of day, the weather and what is on the road under {ui:freeDrive}, as shown in [chapter 3](03-main-menu.md).
 
-1. When you have chosen, press {ui:freeDrive}.
+1. When you have chosen, press {ui:startFreeDrive}.
 2. Fasten your seat belt, change gear and drive as in the lessons.
 3. To go back to where you started, press {key:pause} and choose {ui:resetPreview}.
 4. To change the map, press {key:pause}, choose {ui:closePreview}, then choose again.
@@ -19,19 +19,19 @@ Three switches under {ui:worldElementsLabel} decide what is on the road. For qui
 |---|---|
 | {ui:worldPedestrians} | People walk about on every map |
 | {ui:worldCars} | Cars drive around, except in {map:carpark} |
-| {ui:worldObstacles} | There are extra motorbikes and parked cars, or rocks and branches in the park. You cannot use this switch in {map:garage} |
+| {ui:worldObstacles} | There are extra motorbikes and parked cars, or rocks and branches in the park |
 
 People and cars try to avoid you, but not always in time:
 
 - Pedestrians stop and wait, or step aside, when your car comes. If your car blocks their way, they walk round you or turn back.
-- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back. In {map:roadside}, it waits behind you instead, and overtakes only in the middle part of the street.
-- In rain and fog, all the cars drive more slowly.
+- Cars brake when you are in front of them. If you block the way for a few seconds, the car turns round and drives back. In {map:garage}, it waits behind you until you move on. In {map:roadside}, it also waits, and overtakes only in the middle part of the street.
+- In rain and fog, all the cars drive more slowly, except in {map:garage}.
 
 ## Six maps
 
 Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roadside}, {map:two-way} or {map:park}. For tight spaces, choose {map:alley}. All the pictures are seen from above.
 
-{shot:map-garage | Wide, flat and indoors, with marked bays and four pillars. Good for reversing straight.}
+{shot:map-garage | Wide, indoors and one-way, with two ramps, many pillars and marked bays. Good for reversing into a bay.}
 
 {shot:map-roadside | A shopping street about 100 m long, with two one-way lanes and a loop round a block. Good for parallel parking.}
 
@@ -73,7 +73,7 @@ Rain makes the road more slippery, so the car takes longer to stop. Rain and fog
 
 ## After a collision
 
-The drive stops when the body of the car touches a person, another car or an obstacle, or you pass either end of {map:roadside}. You cannot drive on from there.
+The drive stops when the body of the car touches a person, another car or an obstacle, or you drive out of {map:garage} or past either end of {map:roadside}. You cannot drive on from there.
 
 {shot:contact | The car has just hit the back of a parked car. The message says that it touched an obstacle or the ground.}
 

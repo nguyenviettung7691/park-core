@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CONTACT_STOP_KEYS } from '../../src/contact-stop';
 import { vi } from '../../src/messages';
+import { basement, basementLayout } from '../../src/world/maps/basement';
 import { choose, chosen, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import type {} from './fixtures/phase-8';
 import { openCapture } from './capture-page';
 import { untilSimulated, waitForSimulation } from './frames';
-import { useLightGraphics } from './lesson-driver';
+import { driveFreely, openMenuWithPad } from './free-drive-driver';
+import { ensureGamepadReady, useLightGraphics } from './lesson-driver';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -70,6 +72,91 @@ test('the one-way street loads under its name and stays within 100 main-pass dra
   // At the spawn, then from the south end looking down the full street.
   await expectWithinDrawBudget(page, 'roadside');
   await expectWithinDrawBudget(page, 'roadside', 'south-end');
+  expect(errors).toEqual([]);
+});
+
+test('the basement loads under its name and stays within 100 main-pass draw calls at the spawn, in the south aisle and on the top lane', { tag: '@smoke' }, async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await enterLessonMenu(page);
+  // From another map, so that the pick itself is what loads the basement.
+  await choose(page, 'free-drive-map', 'park');
+  await page.locator('#free-drive-map').getByRole('radio', { name: 'Hầm gửi xe B1', exact: true }).check();
+  await expect(chosen(page, 'free-drive-map')).toHaveValue('garage');
+  expect(await driveOn(page, 'garage')).toEqual(['garage']);
+  // Without traffic; phase-8-assets.spec.ts gates the same places at their busiest.
+  await expectWithinDrawBudget(page, 'garage');
+  await expectWithinDrawBudget(page, 'garage', 'south-aisle');
+  await expectWithinDrawBudget(page, 'garage', 'top-lane');
+  expect(errors).toEqual([]);
+});
+
+/** Picks the basement with nothing moving in it, which makes a drive there repeatable. */
+async function pickQuietBasement(page: Page) {
+  await choose(page, 'free-drive-map', 'garage');
+  for (const id of ['world-cars', 'world-pedestrians']) {
+    await page.locator(`label[for="${id}"]`).click();
+    await expect(page.locator(`#${id}`)).not.toBeChecked();
+  }
+}
+
+test('driving up the ramp and out of the basement stops the drive with the map-end message', async ({ page }) => {
+  // About 30 s of driving, bounded in simulated time below; software GL runs it several times slower.
+  test.setTimeout(8 * 60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openMenuWithPad(page);
+  await pickQuietBasement(page);
+  await driveOn(page, 'garage');
+  const { westLineX, southLineZ, upLineX, topY, endZ } = basement;
+  const { x, z } = basementLayout.spawn;
+  // Out of the starting bay, back to the south aisle, up the ramp and straight on through the gateway.
+  const end = await driveFreely(page,
+    [[x, z], [westLineX, z], [westLineX, southLineZ], [upLineX, southLineZ], [upLineX, endZ - 5]], 60);
+  expect(end.paused).toBe('contact');
+  await expect(page.locator('#status-message')).toHaveText(vi.contactStopMapEnd);
+  expect(vi.contactStopMapEnd).toMatch(/^Hết khu vực lái/);
+  // At street level, with the nose at the boundary.
+  expect(end.positionM[1]).toBeGreaterThan(topY);
+  expect(end.positionM[2]).toBeLessThan(endZ + 3);
+  await expect(page.getByRole('button', { name: 'Đặt lại xe', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the obstacles switch takes the basement\'s parked cars out of the way', async ({ page }) => {
+  // Two drives of about 10 s, bounded in simulated time below.
+  test.setTimeout(8 * 60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openMenuWithPad(page);
+  await pickQuietBasement(page);
+  // Out of the starting bay, round the pillar and through a row of bays with one parked car in it.
+  const parked = basementLayout.props.find(({ kind, x, z }) => kind === 'parked-car' && x === 6.4 && z === 4.6)!;
+  const { x, z } = basementLayout.spawn;
+  const line = [[x, z], [-15.5, z], [-11.4, parked.z], [12, parked.z]] as const;
+  const obstacles = page.locator('#world-obstacles');
+  await expect(obstacles).toBeEnabled();
+  await expect(obstacles).toBeChecked();
+  await driveOn(page, 'garage');
+  const blocked = await driveFreely(page, line, 30);
+  expect(blocked.paused).toBe('contact');
+  await expect(page.locator('#status-message')).toHaveText(vi.contactStop);
+  // Nose against the parked car's side of the bay, not some wall or pillar.
+  expect(blocked.positionM[0]).toBeGreaterThan(parked.x - 4.5);
+  expect(blocked.positionM[0]).toBeLessThan(parked.x - 2);
+
+  await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
+  await page.locator('label[for="world-obstacles"]').click();
+  await expect(obstacles).not.toBeChecked();
+  // Observations count from 0 in each drive, and the pad's listener wants them rising: a fresh page.
+  await page.reload();
+  await ensureGamepadReady(page);
+  await expect(obstacles).not.toBeChecked();
+  await driveOn(page, 'garage');
+  const free = await driveFreely(page, line, 30);
+  expect(free.paused).toBeNull();
+  expect(free.positionM[0]).toBeGreaterThan(parked.x + 2);
   expect(errors).toEqual([]);
 });
 
