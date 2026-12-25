@@ -148,7 +148,7 @@ from Help.
   persist in the browser.
 - **Offline use:** After one complete online visit, the whole app works without
   internet: every lesson, map and vehicle, Settings, Help, History, calibration and
-  the benchmark. The download (about 17.2 MB) runs in the background after the app has
+  the benchmark. The download (about 17.3 MB) runs in the background after the app has
   loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
   new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.
