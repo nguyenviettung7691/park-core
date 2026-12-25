@@ -118,6 +118,8 @@ declare global {
     lessonPad: PadState & { id: string; index: number; connected: boolean; mapping: string; timestamp: number };
     parkObs: {
       poll(input: PollInput): Promise<ObservationSnapshot>;
+      /** What the app is paused for at this moment, or null. */
+      pausedFor(): string | null;
     };
   }
 }
@@ -175,6 +177,7 @@ export async function installObservationAndPad(page: Page): Promise<void> {
     });
 
     window.parkObs = {
+      pausedFor: () => paused,
       async poll({ steering, throttle, brake, buttons }) {
         const pad = window.lessonPad;
         const set = (index: number, value: number) => {

@@ -204,7 +204,8 @@ export type Stand = readonly [label: string, x: number, z: number, yawRad: numbe
 /**
  * Runs a map's traffic for 600 s with a learner standing in one place for the first half and gone for
  * the second. Fails, besides on what `runTraffic` fails on, unless at most five actors are out at
- * once and every one flows once the learner is gone.
+ * once and every one flows once the learner is gone: cars get to the end of their route each time, and
+ * walkers, whom two cars may send back to the door they came from, more often than not.
  */
 export function runStand(environmentId: EnvironmentId, profile: VehicleProfile,
   [label, x, z, yawRad]: Stand): TrafficRun {
@@ -213,9 +214,11 @@ export function runStand(environmentId: EnvironmentId, profile: VehicleProfile,
     (atS) => (atS < 300 ? learnerAtPose(profile, x, z, yawRad) : away(profile)), 600, name);
   expect(run.peak, name).toBeLessThanOrEqual(5);
   for (const { actor: { id, kind }, periodS } of ambientSchedules[environmentId]) {
-    // A walker held too long between two cars goes back to its door, and comes again.
-    const gone = [...run.finishedAtS.get(id)!, ...(kind === 'pedestrian' ? run.wentBackAtS.get(id)! : [])];
-    expect(gone.filter((atS) => atS > 300).length, `${name}: ${id} flows once the learner is gone`)
+    const [gotThere, wentBack] = [run.finishedAtS, run.wentBackAtS].map((leftAtS) =>
+      leftAtS.get(id)!.filter((atS) => atS > 300).length) as [number, number];
+    const label = `${name}: ${id}, there ${gotThere} times and back ${wentBack} once the learner is gone`;
+    if (kind === 'pedestrian') expect(gotThere, label).toBeGreaterThan(wentBack);
+    expect(kind === 'pedestrian' ? gotThere + wentBack : gotThere, label)
       .toBeGreaterThanOrEqual(Math.floor(300 / periodS) - 1);
   }
   return run;

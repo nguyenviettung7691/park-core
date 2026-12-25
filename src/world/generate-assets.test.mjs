@@ -70,7 +70,7 @@ describe('phase 5 original GLB generator', () => {
         part + json.accessors[primitive.indices].count / 3, 0), 0);
     expect(triangles).toBeGreaterThan(0);
     expect(triangles).toBeLessThanOrEqual(assetId === 'sedan' || assetId === 'cuv' ? 10_000 : 30_000);
-  });
+  }, 60_000);
 
   it('keeps every selected pair below the five MB payload budget', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-payload-'));

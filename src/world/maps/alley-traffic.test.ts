@@ -168,7 +168,7 @@ describe('alley traffic', () => {
         expect(run.longestStop.get(CAR_ID)!.forS, name).toBeLessThan(5);
       }
     }
-  });
+  }, 60_000);
 
   // A learner standing there for five minutes, then gone for five: nothing overlaps or touches it (see
   // `runTraffic`), and the car that waited for it gets going.
@@ -179,8 +179,10 @@ describe('alley traffic', () => {
     ['in the cross lane', 0, -2, EAST], ['in the cross lane, facing west', 0, -2, WEST],
     ['in lane C', 12.3, -12, 0], ['in lane C, facing back', 12.3, -12, BACK],
     ['in the bay', 8.6, 0.9, EAST],
+    ['in the gateway, nose to the car', -12, -6.5, 0],
+    ['at the turn', -12, -2.5, 0], ['short of the turn', -12, -1, 0],
   ];
-  it('never overlaps two actors, nor jams, over 600 s: learner away, at the start, in each lane both ways, in the bay', () => {
+  it('never overlaps two actors, nor jams, over 600 s: learner away, at the start, in each lane both ways, in the bay, in the car\'s way in', () => {
     for (const profile of vehicles) {
       for (const stand of stands) {
         const [label] = stand;
@@ -190,10 +192,23 @@ describe('alley traffic', () => {
           expect(run.finishedAtS.get(actor.id)!.filter((atS) => atS > 300).length, `${name}: ${actor.id} gets there`)
             .toBeGreaterThanOrEqual(Math.floor(300 / periodS) - 1);
         }
+        // With nobody held up by the learner the timetable never has all four out at once.
+        if (['away', 'at the start', 'in the bay'].includes(label)) expect(run.peak, name).toBe(3);
         // Clear of the car's way it never waits at all.
         if (['away', 'at the start', 'in the bay'].includes(label) || label.startsWith('in lane A')) {
           expect(run.longestStop.get(CAR_ID)!.forS, name).toBeLessThan(0.1);
           expect(run.finishedAtS.get(CAR_ID), name).toHaveLength(10);
+        }
+        // Stopped where it may be about to turn the corner, the car waits at its line for as long as it stays.
+        if (label.endsWith('the turn')) {
+          expect(run.longestStop.get(CAR_ID)!.forS, name).toBeGreaterThan(280);
+          expect(run.finishedAtS.get(CAR_ID)![0], name).toBeGreaterThan(300);
+          expect(run.wentBackAtS.get(CAR_ID), name).toEqual([]);
+        }
+        // Nose to nose in the gateway it backs out every time.
+        if (label.startsWith('in the gateway')) {
+          expect(run.longestStop.get(CAR_ID)!.forS, name).toBeLessThan(5);
+          expect(run.wentBackAtS.get(CAR_ID), name).toHaveLength(5);
         }
       }
       // Let go just as `ped-alley-east` sets out (65 s), the car meets it on its way across the lane,

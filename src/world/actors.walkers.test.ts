@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActorDefinition } from '../contracts';
 import { profiles } from '../vehicle/profiles';
-import { car as npcCar, waitDetour } from './actor-schedules';
+import { car as npcCar, turnBackDetour, turnRoundDetour, waitDetour } from './actor-schedules';
 import { DT, poseLearner } from './actor-schedules-test-utils';
 import {
   actorBoxes, actorPoses, actorTimeS, BLOCKED_WAIT_S, createActorWorld, stepActors, type ActorWorldState,
@@ -12,73 +12,81 @@ import { away, leftAt, walk, walker } from './actors.walkers-test-utils';
 // Apart from `actors.test.ts` to run beside it.
 describe('walkers who meet', () => {
   // Each case is one the wandering learner (`actor-schedules.sweep-wander*.test.ts`) ran into.
-  it.each([
-    ['on a straight line', [[0, -15], [0, 15]]],
-    ['round a corner', [[-9, -6], [0, -6], [0, 15]]],
-  ] as const)('one turned back by the learner stops short of one coming after it (%s)', (_name, path) => {
-    // Across the way at z = 8, with no room to walk round: the first turns back into the second.
-    const across = poseLearner(profiles.sedan, 0, 8, Math.PI / 2);
-    for (let startS = 5; startS <= 25; startS += 0.5) {
-      let turnedBack = false, nearestM = Infinity;
-      const turns = [0, 0], wasBack = [false, false];
-      const end = walk([[walker('ped-a', path), 0], [walker('ped-b', path), startS]], across, 70, `after ${startS} s`,
-        (state) => {
-          turnedBack ||= state.cursors[0].detour !== null;
-          state.cursors.forEach(({ detour }, i) => {
-            if (wasBack[i] !== (detour !== null)) turns[i]! += 1;
-            wasBack[i] = detour !== null;
+  describe.each([
+    ['leave when held again', turnBackDetour], ['turn round when held again', turnRoundDetour],
+  ] as const)('who %s', (_detour, detour) => {
+    it.each([
+      ['on a straight line', [[0, -15], [0, 15]]],
+      ['round a corner', [[-9, -6], [0, -6], [0, 15]]],
+    ] as const)('one turned back by the learner stops short of one coming after it (%s)', (_name, path) => {
+      // Across the way at z = 8, with no room to walk round: the first turns back into the second.
+      const across = poseLearner(profiles.sedan, 0, 8, Math.PI / 2);
+      for (let startS = 5; startS <= 25; startS += 0.5) {
+        let turnedBack = false, nearestM = Infinity;
+        const turns = [0, 0], wasBack = [false, false];
+        const end = walk([[walker('ped-a', path, detour), 0], [walker('ped-b', path, detour), startS]], across, 70, `after ${startS} s`,
+          (state) => {
+            turnedBack ||= state.cursors[0].detour !== null;
+            state.cursors.forEach(({ detour }, i) => {
+              if (wasBack[i] !== (detour !== null)) turns[i]! += 1;
+              wasBack[i] = detour !== null;
+            });
+            const [a, b] = actorBoxes(state);
+            if (b !== undefined) nearestM = Math.min(nearestM, Math.hypot(a.centerM[0] - b.centerM[0], a.centerM[2] - b.centerM[2]));
           });
-          const [a, b] = actorBoxes(state);
-          if (b !== undefined) nearestM = Math.min(nearestM, Math.hypot(a.centerM[0] - b.centerM[0], a.centerM[2] - b.centerM[2]));
-        });
-      expect(turnedBack).toBe(true);
-      expect(nearestM, `after ${startS} s: they meet`).toBeLessThan(2);
-      // Nose to nose the one on its way out gives in, so neither goes to and fro.
-      expect(turns, `after ${startS} s`).toEqual([1, 1]);
-      expect(leftAt(end), `after ${startS} s: both get away, back where they came from`).toEqual(['start', 'start']);
-    }
-  }, 60_000);
+        expect(turnedBack).toBe(true);
+        expect(nearestM, `after ${startS} s: they meet`).toBeLessThan(2);
+        expect(end.cursors.every(({ finished }) => finished), `after ${startS} s: both get away`).toBe(true);
+        if (detour !== turnRoundDetour) continue;
+        // Nose to nose the one on its way out gives in, so neither goes to and fro.
+        expect(turns, `after ${startS} s`).toEqual([1, 1]);
+        expect(leftAt(end), `after ${startS} s: back where they came from`).toEqual(['start', 'start']);
+      }
+    }, 60_000);
 
-  it('one coming out of a door waits for one about to pass it', () => {
-    // The door is beside the way of the first, who passes it at 7.1 s.
-    for (let startS = 5; startS <= 9; startS += 0.05) {
-      const end = walk([[walker('ped-door', [[0, -0.36], [0, 12]]), startS], [walker('ped-passing', [[-10, 0], [10, 0]]), 0]],
-        away, 30, `out at ${startS.toFixed(2)} s`);
-      expect(leftAt(end)).toEqual(['end', 'end']);
-      expect(end.cursors.map(({ detour }) => detour)).toEqual([null, null]);
-    }
-  }, 60_000);
+    it('one coming out of a door waits for one about to pass it', () => {
+      // The door is beside the way of the first, who passes it at 7.1 s.
+      for (let startS = 5; startS <= 9; startS += 0.05) {
+        const end = walk([[walker('ped-door', [[0, -0.36], [0, 12]], detour), startS],
+          [walker('ped-passing', [[-10, 0], [10, 0]], detour), 0]],
+          away, 30, `out at ${startS.toFixed(2)} s`);
+        expect(leftAt(end)).toEqual(['end', 'end']);
+        expect(end.cursors.map(({ detour }) => detour)).toEqual([null, null]);
+      }
+    }, 60_000);
 
-  it('two on their ways back do not walk into each other where those cross', () => {
-    // Both routes cross at (0, 0) and end behind the learner, who turns both back.
-    const learnerNow = poseLearner(profiles.sedan, 4, 10, Math.PI / 2);
-    for (let startS = 4; startS <= 10; startS += 0.1) {
-      let bothTurnedBack = false;
-      const end = walk([[walker('ped-a', [[-8, 0], [6, 0], [6, 14]]), 3], [walker('ped-b', [[0, -8], [0, 6], [3, 8], [3, 14]]), 3 + startS]],
-        learnerNow, 70, `${startS.toFixed(1)} s later`, (state) => {
-          bothTurnedBack ||= state.cursors.every(({ detour, finished }) => detour !== null && !finished);
-        });
-      expect(bothTurnedBack).toBe(true);
-      expect(leftAt(end)).toEqual(['start', 'start']);
-    }
-  }, 60_000);
+    it('two on their ways back do not walk into each other where those cross', () => {
+      // Both routes cross at (0, 0) and end behind the learner, who turns both back.
+      const learnerNow = poseLearner(profiles.sedan, 4, 10, Math.PI / 2);
+      for (let startS = 4; startS <= 10; startS += 0.1) {
+        let bothTurnedBack = false;
+        const end = walk([[walker('ped-a', [[-8, 0], [6, 0], [6, 14]], detour), 3],
+          [walker('ped-b', [[0, -8], [0, 6], [3, 8], [3, 14]], detour), 3 + startS]],
+          learnerNow, 70, `${startS.toFixed(1)} s later`, (state) => {
+            bothTurnedBack ||= state.cursors.every(({ detour, finished }) => detour !== null && !finished);
+          });
+        expect(bothTurnedBack).toBe(true);
+        expect(leftAt(end)).toEqual(['start', 'start']);
+      }
+    }, 60_000);
 
-  it('one stepping aside does not slow down for one doing the same just behind and beside it', () => {
-    const aside = (id: string, x: number, fromZ: number, lateralM: number): ActorDefinition => ({
-      ...walker(id, [[x, fromZ], [x, -20]]), yields: [{ kind: 'along', side: 'right', lateralM, roomM: [1, 4] }],
+    it('one stepping aside does not slow down for one doing the same just behind and beside it', () => {
+      const aside = (id: string, x: number, fromZ: number, lateralM: number): ActorDefinition => ({
+        ...walker(id, [[x, fromZ], [x, -20]], detour), yields: [{ kind: 'along', side: 'right', lateralM, roomM: [1, 4] }],
+      });
+      // A learner nosing towards them from the left for 4 s, then gone.
+      const nosing: LearnerState = { ...poseLearner(profiles.sedan, -3.2, 0, -Math.PI / 2), signedSpeedMps: 1, gear: 'D',
+        parkingBrake: false };
+      let state = createActorWorld({ kind: 'ambient', entries: [aside('ped-behind', -0.6, 10.8, 0.5),
+        aside('ped-front', 0, 10, 0.4)].map((definition) => ({ actor: definition, startS: 0, periodS: 1000 })) }, 'realistic');
+      let bothAside = false;
+      for (let i = 0; i < 16 / DT; i += 1) {
+        state = stepActors(state, i < 4 / DT ? nosing : away, DT).state;
+        bothAside ||= state.cursors.every(({ stepAside }) => stepAside);
+        expect(state.cursors[1].speedMps, `at ${actorTimeS(state).toFixed(2)} s`).toBeCloseTo(1.4, 6);
+      }
+      expect(bothAside).toBe(true);
     });
-    // A learner nosing towards them from the left for 4 s, then gone.
-    const nosing: LearnerState = { ...poseLearner(profiles.sedan, -3.2, 0, -Math.PI / 2), signedSpeedMps: 1, gear: 'D',
-      parkingBrake: false };
-    let state = createActorWorld({ kind: 'ambient', entries: [aside('ped-behind', -0.6, 10.8, 0.5),
-      aside('ped-front', 0, 10, 0.4)].map((definition) => ({ actor: definition, startS: 0, periodS: 1000 })) }, 'realistic');
-    let bothAside = false;
-    for (let i = 0; i < 16 / DT; i += 1) {
-      state = stepActors(state, i < 4 / DT ? nosing : away, DT).state;
-      bothAside ||= state.cursors.every(({ stepAside }) => stepAside);
-      expect(state.cursors[1].speedMps, `at ${actorTimeS(state).toFixed(2)} s`).toBeCloseTo(1.4, 6);
-    }
-    expect(bothAside).toBe(true);
   });
 
   describe('one held again on its way back', () => {

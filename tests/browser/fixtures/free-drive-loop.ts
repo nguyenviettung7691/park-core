@@ -67,5 +67,8 @@ export function runFreeDrive({ route, speedMps, lookaheadSamples, limitS, hangMs
       press(axis, Math.min(1, Math.max(0, 2 * (speedMps - alongMps))), alongMps > speedMps + 0.5 ? 0.3 : 0);
     };
     window.addEventListener('park-core:observation', onObservation);
+    // A pause between the caller's last look and this listener sends no event any more.
+    const paused = window.parkObs.pausedFor();
+    if (paused !== null) finish(() => reject(new Error(`paused (${paused}) before the drive began`)));
   });
 }

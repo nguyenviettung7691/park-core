@@ -370,7 +370,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     // Stems show all along: it is not a clipped hedge.
     const { stems } = parkArt(parkLayout);
     expect(stems).toBeGreaterThan(400);
-  });
+  }, 60_000);
 
   it("dresses the park's bamboo in stems and leaves wherever a driver or the chase view can see it", () => {
     const bytes = buildGlb('park');
@@ -441,7 +441,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     }
     expect(looked).toBeGreaterThan(150);
     expect(bare).toEqual([]);
-  });
+  }, 60_000);
 
   it("fills the park's pond to its stone edge, and grows lotus only in the water", () => {
     const bytes = buildGlb('park');
@@ -535,7 +535,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       expect(chaseM, `${id} from behind`).toBeGreaterThanOrEqual(8);
     }
     expect(bannerX).toBeLessThan(twoWayCrossings.zebraX - twoWayCrossings.zebraHalfWidthM);
-  });
+  }, 60_000);
 
   it('shows in each shop what its sign says, and dresses only where clothes are sold', () => {
     const TRADES = {

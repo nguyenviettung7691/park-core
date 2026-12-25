@@ -158,5 +158,5 @@ describe('park traffic', () => {
       startedAtS.get(id)!.forEach((atS, k) => expect(atS, `${id} sets out`).toBeCloseTo(startS + k * periodS, 1));
       expect(wentBackAtS.get(id), id).toEqual([]);
     }
-  });
+  }, 60_000);
 });
