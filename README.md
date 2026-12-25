@@ -127,7 +127,7 @@ Vietnamese.
 
   ![Two-way street at night: an oncoming NPC CUV with its headlamps on, true to size with its wheels showing](docs/images/npc/night-traffic.png)
 
-  ![Alley: two walkers stepped aside against the house wall as the learner's car passes](docs/images/npc/step-aside.png)
+  ![Alley: a walker stepped aside against the house wall as the learner's car comes up the lane](docs/images/npc/step-aside.png)
 - **Vehicle physics:** Tyres meet 0.11 m roadside curbs and 0.11 m garage wheel
   stops through tyre-edge contact; touching a curb is a lesson warning and
   climbing one fails. Telemetry-driven exterior brake, reverse and indicator lamps
