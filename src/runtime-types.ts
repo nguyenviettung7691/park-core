@@ -1,3 +1,4 @@
+import type { InfoTopic } from './ui/info-content';
 import type * as THREE from 'three';
 import type { ControllerProfileId } from './input/profiles';
 import type { MirrorId, MirrorSpec } from './vehicle/asset-contract';
@@ -191,6 +192,7 @@ export type ScreenAction =
   | { readonly type: 'tutorial-go'; readonly step: OnboardingStep }
   | { readonly type: 'preview-stage'; readonly stageId: StageId }
   | { readonly type: 'open-settings'; readonly tab: SettingsTab }
+  | { readonly type: 'open-info'; readonly topic: InfoTopic }
   | { readonly type: 'start'; readonly stageId: StageId; readonly vehicleId: VehicleId }
   | { readonly type: 'start-driving' }
   | { readonly type: 'free-drive' }
@@ -240,7 +242,8 @@ export type OverlayReturn = { readonly kind: ShellOrigin }
 export type ShellOverlay =
   | { readonly kind: 'onboarding'; readonly step: OnboardingStep; readonly origin: ShellOrigin }
   | { readonly kind: 'settings'; readonly tab: SettingsTab; readonly returnTo: OverlayReturn }
-  | { readonly kind: 'help'; readonly origin: ShellOrigin };
+  | { readonly kind: 'help'; readonly origin: ShellOrigin }
+  | { readonly kind: 'info'; readonly topic: InfoTopic };
 
 export interface ShellView {
   readonly overlay?: ShellOverlay;

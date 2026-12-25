@@ -2500,6 +2500,85 @@ a.guide-link {
   }
 }
 
+/* ---------- Main-menu information (#131) ---------- */
+.menu-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.menu-info .menu-info-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.menu-info .menu-info-item:hover,
+.menu-info .menu-info-item:focus-visible {
+  color: var(--text-strong);
+}
+
+/* Decorative: the link's hidden text already says it opens a new tab. */
+.menu-info a.menu-info-item::after {
+  content: '↗' / '';
+}
+
+.menu-info-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.info-title:focus {
+  outline: none;
+}
+
+/* Inside the edge: the popup clips anything drawn around its body. */
+.popup-body[role='region']:focus-visible {
+  outline-offset: -2px;
+}
+
+.info-card p,
+.info-list {
+  margin: 0;
+  color: var(--text-body);
+}
+
+.info-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.25rem;
+}
+
+.info-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+/* Positioned, so the hidden "new tab" text stays inside the link and cannot add scroll height. */
+.info-link {
+  position: relative;
+  color: var(--accent-300);
+  text-underline-offset: 3px;
+}
+
+.info-link:hover {
+  color: var(--text-strong);
+}
+
 /* ---------- App popups (UI batch 03) ---------- */
 #screen-layer .app-popup {
   width: min(100%, 780px);
