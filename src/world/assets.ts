@@ -11,6 +11,7 @@ import type {
 } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { environmentDimensions, isEnvironmentId } from './environments';
+import type { DriveKind } from './maps/layout';
 import { mapLayouts } from './maps/index';
 import { templatesFor } from './props';
 import { deriveVehicleAssetContract, vehicleNodeNames } from '../vehicle/asset-contract';
@@ -332,6 +333,17 @@ function validateVehicleScene(root: Group, vehicle: VehicleId) {
   }
 }
 
+/** Optional nodes holding what a layout's `only` solids draw, by the mode that shows them. */
+const DRIVE_NODES: Readonly<Record<DriveKind, string>> = { lesson: 'LessonOnly', 'free-drive': 'FreeDriveOnly' };
+
+/** Shows what stands only in lessons or only in free drive, on maps that have any. */
+export function showDriveNodes(environment: Object3D, drive: DriveKind): void {
+  for (const [kind, name] of Object.entries(DRIVE_NODES)) {
+    const node = environment.getObjectByName(name);
+    if (node) node.visible = kind === drive;
+  }
+}
+
 function validateEnvironment(
   document: GlbDocument,
   environment: EnvironmentId,
@@ -347,6 +359,11 @@ function validateEnvironment(
     if (ceiling?.length !== 1 || pillars?.length !== 1 ||
         !document.nodes![ceiling[0]!]!.children?.length) {
       throw failure('environment', 'invalid-contract');
+    }
+  }
+  for (const name of Object.values(DRIVE_NODES)) {
+    if ((names.get(name)?.length ?? 0) > 1) {
+      throw failure('environment', 'invalid-contract', new Error(`Expected at most one ${name}`));
     }
   }
   validateDimensions(root, environmentDimensions[environment], 'environment');
@@ -492,6 +509,7 @@ async function loadAsset(
     } else {
       if (!isEnvironmentId(id)) throw failure(resource, 'invalid-contract');
       validateEnvironmentScene(root, id);
+      showDriveNodes(root, 'free-drive');
       // Optional: the actors scene clones the pedestrian when present, else uses its placeholder.
       const pedestrian = root.getObjectByName('PedestrianTemplate');
       if (pedestrian) pedestrian.visible = false;

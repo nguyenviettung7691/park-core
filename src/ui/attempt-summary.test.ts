@@ -61,6 +61,13 @@ describe('attempt summary', () => {
     expect(obstacleLabel('carpark-parapet-l0-east')).toBe(vi.obstacleParapet);
     expect(obstacleLabel('carpark-ramp-1-parapet')).toBe(vi.obstacleParapet);
     expect(obstacleLabel('carpark-ramp-1')).toBe(vi.obstacleRamp);
+    expect(obstacleLabel('carpark-ramp-down-2')).toBe(vi.obstacleRamp);
+    expect(obstacleLabel('carpark-ramp-down-2-parapet')).toBe(vi.obstacleParapet);
+    expect(obstacleLabel('carpark-parapet-l0-east-lesson')).toBe(vi.obstacleParapet);
+    expect(obstacleLabel('carpark-ramp-down-end-wall')).toBe(vi.obstacleCarparkWall);
+    expect(obstacleLabel('carpark-front-over-in')).toBe(vi.obstacleBuilding);
+    expect(obstacleLabel('carpark-house-over')).toBe(vi.obstacleBuilding);
+    expect(obstacleLabel('carpark-end-out')).toBe(vi.obstacleMapEnd);
     expect(obstacleLabel('carpark-slab-l1-main')).toBe(vi.obstacleDeck);
     expect(obstacleLabel('carpark-ramp-wall')).toBe(vi.obstacleCarparkWall);
     expect(obstacleLabel('carpark-core')).toBe(vi.obstacleStairCore);

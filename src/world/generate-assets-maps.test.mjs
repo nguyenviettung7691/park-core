@@ -102,13 +102,16 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   };
   /** All that grows in the park is a mesh of its own: together they would have too many corners for one. */
   const GREENERY = ['bamboo', 'banyan', 'grove', 'hedge', 'lotus', 'plants', 'shrub', 'tree-trunk'];
-  const drawnAs = (id, art) => {
+  const drawnAs = (id, art, only) => {
+    // What stands in lessons alone is a mesh of its own, under the node that hides it otherwise.
+    if (only) return only;
     if (id === 'park' && GREENERY.includes(art)) return 'greenery';
     const [name, arts] = DRAWN_TOGETHER[id] ?? [null, []];
     return arts.includes(art) ? name : art;
   };
   /** The node each mesh of solids hangs under: the loader keeps the basement's ceiling out of the overhead inset. */
-  const parentOf = (id, art) => (id === 'garage' && { pillar: 'Pillars', ceiling: 'Ceiling' }[art]) || 'WallsAndCurbs';
+  const parentOf = (id, art) => (id === 'garage' && { pillar: 'Pillars', ceiling: 'Ceiling' }[art])
+    || { lesson: 'LessonOnly' }[art] || 'WallsAndCurbs';
   const solidsName = (art) =>
     `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
   const promotedLayouts = { garage: basementLayout, roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
@@ -142,7 +145,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   it.each(Object.keys(layouts))('draws the %s solids at exactly their boxes, one mesh per art class', (id) => {
     const bytes = buildGlb(id);
     const json = readGlbBytes(bytes);
-    const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art));
+    const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art, solid.only));
     // One merged mesh per art class: few draw calls for the static art.
     const parents = json.nodes.flatMap((node) => (node.children ?? [])
       .map((index) => [json.nodes[index].name, node.name])).filter(([name]) => name.endsWith('Solids'));
@@ -208,6 +211,16 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       const floor = Math.max(...floors.filter((f) => f <= y));
       expect(y - floor, `beam vertex at ${y}`).toBeGreaterThanOrEqual(profiles.cuv.bodySizeM[1] + 0.15);
     }
+  });
+
+  it('raises the carpark barrier arm over 2.2 m for free drive, across the way in', () => {
+    const bytes = buildGlb('carpark');
+    const json = readGlbBytes(bytes);
+    expect(childNames(json, 'FreeDriveOnly')).toEqual(['RaisedArm']);
+    const lane = meshPositions(json, bytes, 'RaisedArm').filter(([x]) => x > 7.5);
+    expect(Math.min(...lane.map(([, y]) => y))).toBeGreaterThan(2.2);
+    expect(Math.max(...lane.map(([, y]) => y))).toBeLessThan(2.55);
+    expect(Math.max(...lane.map(([x]) => x))).toBeGreaterThan(11);
   });
 
   it.each(Object.keys(layouts))('writes the candidate %s only where --environment --out points, mirroring the repo layout', (id) => {

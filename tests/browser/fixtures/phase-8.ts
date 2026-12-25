@@ -25,7 +25,7 @@ import { createVehicleRig } from '../../../src/vehicle/rig';
 import { engagedGear, seatedAt, type ShifterState } from '../../../src/vehicle/shifter';
 import { TYRE_HALF_WIDTH_M } from '../../../src/vehicle/tyre-edges';
 import { createViews } from '../../../src/views/cameras';
-import { loadSceneAssets } from '../../../src/world/assets';
+import { loadSceneAssets, showDriveNodes } from '../../../src/world/assets';
 import { environmentDimensions, isEnvironmentId } from '../../../src/world/environments';
 import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
@@ -278,6 +278,7 @@ async function setup() {
       parkingDwellS: 0, acknowledgedStepIds: [] });
     // Mirrors the preview: some maps' lessons hide the generic bays for their own.
     assets.environment.getObjectByName('ParkingMarkings')!.visible = showsBaysInLessons(environment);
+    showDriveNodes(assets.environment, 'lesson');
   }
   const placements = mapLayouts[environment]?.props ?? [];
   const props = createPropsScene(scenario ? lessonProps(placements) : placements,

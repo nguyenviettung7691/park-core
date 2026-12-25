@@ -1,7 +1,9 @@
 import type { EnvironmentId, Vec3Data } from '../../contracts';
 import { environmentDimensions } from '../environments';
 import { basement } from '../maps/basement';
-import { CARPARK_FLOORS_Y, carparkRamps } from '../maps/carpark';
+import {
+  CARPARK_FLOORS_Y, CARPARK_SLAB_M, carparkBuilding, carparkDownRamps, carparkRamps, carparkStreet,
+} from '../maps/carpark';
 
 /** True when a map-space point (maps are centred on the origin) is sheltered. */
 type Shelter = (x: number, y: number, z: number) => boolean;
@@ -17,17 +19,33 @@ const garage: Shelter = (x, y, z) =>
   inFootprint('garage', x, z) && y < environmentDimensions.garage[1];
 
 /**
- * The car park: L0 and L1 sit under the L2 slab, which spans the whole 36 x 44 m footprint except
- * the west ramp strip. In the strip the only cover is the upper ramp (L1 to L2) itself, so a car
- * on the lower ramp drives under it while a car on the upper ramp is out in the weather.
+ * Under a deck or ramp whose top is at `topY`. A car driving on it has just that height, give or
+ * take rounding (0.09 m less where it tips over a ramp's head), so what counts is the underside.
+ */
+const under = (y: number, topY: number): boolean => y < topY - CARPARK_SLAB_M;
+
+/**
+ * The car park: L0 and L1 sit under the L2 slab, which spans the whole 36 x 44 m building except
+ * the west ramp strip. In each strip the only cover is the upper ramp (L1 to L2) itself, so a car
+ * on the lower ramp drives under it while a car on the upper ramp is out in the weather. So is one
+ * on the L1 landing at the foot of the east strip. On the street only the gateways and the passage
+ * under the building across it are covered.
  */
 const carpark: Shelter = (x, y, z) => {
-  if (!inFootprint('carpark', x, z) || y >= CARPARK_FLOORS_Y[2]) return false;
-  const { footZ, headZ, laneX, grade } = carparkRamps;
-  const inRampStrip = x < laneX[1] && z > headZ && z < footZ;
-  if (!inRampStrip) return true;
-  const upperRampY = CARPARK_FLOORS_Y[1] + (footZ - z) * grade;
-  return y < upperRampY;
+  const [, l1, l2] = CARPARK_FLOORS_Y;
+  const { halfX, halfZ, stripX } = carparkBuilding;
+  if (!inFootprint('carpark', x, z)) return false;
+  if (z > halfZ) {
+    const { frontZ, roadZ, tunnelX, passageM, gatewayM } = carparkStreet;
+    return z <= frontZ[1] ? y < gatewayM : z <= roadZ[1] && x <= tunnelX && y < passageM;
+  }
+  if (z < -halfZ || x < -halfX || x > stripX) return false;
+  const inEastStrip = x > halfX;
+  const { footZ, headZ, grade } = inEastStrip ? carparkDownRamps : carparkRamps;
+  if ((inEastStrip || x < carparkRamps.laneX[1]) && z > headZ && z < footZ) {
+    return under(y, l1 + (footZ - z) * grade);
+  }
+  return under(y, inEastStrip && z >= footZ ? l1 : l2);
 };
 
 const open: Shelter = () => false;

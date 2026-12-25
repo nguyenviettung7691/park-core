@@ -44,6 +44,7 @@ import {
   type ActorPose, type ActorWorldState, type LearnerState,
 } from '../world/actors';
 import { scheduleForMode } from '../world/actor-schedules';
+import { showDriveNodes } from '../world/assets';
 import { mapLayouts, showsBaysInLessons } from '../world/maps/index';
 import { filterProps, lessonProps, type WorldElements } from '../world/world-elements';
 import { vehicleFootprint } from '../vehicle/geometry';
@@ -353,6 +354,7 @@ export function createPreview(
       genericMarkings.visible =
         mode.kind === 'sandbox' || showsBaysInLessons(prototype.environmentId);
     }
+    showDriveNodes(prototype.sceneAssets.environment, mode.kind === 'lesson' ? 'lesson' : 'free-drive');
     let lessonRuntime: LessonRuntime | null = mode.kind === 'lesson'
       ? {
         stageId: mode.scenario.stageId,

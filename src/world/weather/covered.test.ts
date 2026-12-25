@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARPARK_FLOORS_Y, carparkRamps } from '../maps/carpark';
+import { CARPARK_FLOORS_Y, carparkDownRamps, carparkRamps, carparkStreet } from '../maps/carpark';
 import { environmentDimensions } from '../environments';
 import { basement, basementFloor } from '../maps/basement';
 import { floorHeightAt } from '../floor-profile';
@@ -29,6 +29,41 @@ describe('isCovered', () => {
     expect(isCovered('carpark', [w / 2 + 1, 1.2, 0])).toBe(false);
     expect(isCovered('carpark', [0, 1.2, d / 2 + 1])).toBe(false);
   });
+
+  it('leaves the street outside the car park in the rain, but for the passage and the gateways', () => {
+    const { tunnelX, roadZ, frontZ } = carparkStreet;
+    const roadM = (roadZ[0] + roadZ[1]) / 2, frontM = (frontZ[0] + frontZ[1]) / 2;
+    expect(isCovered('carpark', [tunnelX - 1, 1.2, roadM])).toBe(true);
+    expect(isCovered('carpark', [tunnelX + 1, 1.2, roadM])).toBe(false);
+    for (const x of [9.7, 20.3]) expect(isCovered('carpark', [x, 1.2, frontM])).toBe(true);
+    // North and west of the building there is only ground.
+    expect(isCovered('carpark', [0, 1.2, -23])).toBe(false);
+    expect(isCovered('carpark', [-19, 1.2, 0])).toBe(false);
+  });
+
+  it('covers the landings over the east strip only where a deck lies above', () => {
+    const x = 20.3;
+    expect(isCovered('carpark', [x, CARPARK_FLOORS_Y[1], -16])).toBe(true);
+    expect(isCovered('carpark', [x, CARPARK_FLOORS_Y[2], -16])).toBe(false);
+    expect(isCovered('carpark', [x, CARPARK_FLOORS_Y[0], 16])).toBe(true);
+    expect(isCovered('carpark', [x, CARPARK_FLOORS_Y[1], 16])).toBe(false);
+  });
+
+  it.each([['west', carparkRamps], ['east', carparkDownRamps]] as const)(
+    'keeps rain off the lower %s ramp and not off the upper one, at a path\'s exact heights too',
+    (_side, { footZ, headZ, laneX, grade }) => {
+      const x = (laneX[0] + laneX[1]) / 2;
+      for (let step = 1; step < 400; step += 1) {
+        const z = headZ + (footZ - headZ) * step / 400;
+        // As a path works it out, from the head down, which rounds otherwise than from the foot up.
+        const rise = 2.8 - (z - headZ) * grade;
+        // To 0.1 m under: a stiff car's middle sinks into the ramp's top edge.
+        for (const h of [-0.1, -1e-9, 0, 1e-9, 0.5, 1.2]) {
+          expect(isCovered('carpark', [x, rise + h, z]), `lower, z = ${z}, ${h} m up`).toBe(true);
+          expect(isCovered('carpark', [x, 2.8 + rise + h, z]), `upper, z = ${z}, ${h} m up`).toBe(false);
+        }
+      }
+    });
 
   describe('car park ramp strip (no L2 slab over it)', () => {
     const { footZ, headZ, laneX, grade } = carparkRamps;

@@ -820,6 +820,23 @@ describe('preview lifecycle', () => {
     p.dispose();
   });
 
+  it('shows what stands only in lessons, or only in free drive, in that mode alone', () => {
+    const f = fixture();
+    const config = options();
+    const only = ['LessonOnly', 'FreeDriveOnly'].map((name) => {
+      const node = new Group();
+      node.name = name;
+      config.sceneAssets.environment.add(node);
+      return node;
+    });
+    // The same scene goes from one mode to the other and back.
+    for (const mode of [{ kind: 'sandbox' }, { kind: 'lesson', scenario: scenarios[1]! }, { kind: 'sandbox' }] as const) {
+      const p = startPreview(f.canvas, f.container, f.events, config, f.deps, mode);
+      expect(only.map(({ visible }) => visible), mode.kind).toEqual([mode.kind === 'lesson', mode.kind === 'sandbox']);
+      p.dispose();
+    }
+  });
+
   it.each([3, 5] as const)('keeps the map markings for lesson %i on a map environment', (stageId) => {
     const f = fixture();
     const scenario = scenarios[stageId]!;

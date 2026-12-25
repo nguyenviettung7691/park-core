@@ -4,19 +4,24 @@ import type { ColliderBox } from '../../runtime-types';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
 import { RAMP_GRADE, driveOverRamp, type RampDriveOptions } from '../../vehicle/ramp-test-world';
-import { ambientSchedules, scheduleForMode } from '../actor-schedules';
+import { ambientSchedules, car, GARAGE_CAR_MPS, scheduleForMode, turnBackDetour } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../actors';
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { environmentDimensions, PROMOTED_ENVIRONMENT_IDS } from '../environments';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
-import { topSurfaceY } from '../oriented-box';
+import { ceilingAbove, topSurfaceY } from '../oriented-box';
 import { propCollider } from '../props';
-import { CARPARK_FLOORS_Y, carparkBayRows, carparkLayout, carparkRamps } from './carpark';
+import { scenarios } from '../../lessons/scenarios';
+import {
+  CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkBaySlots, carparkDownRamps, carparkLayout, carparkRamps,
+  carparkStartBays, carparkStreet,
+} from './carpark';
 import { mapLayouts } from './index';
 import {
-  colliderPolygon, kinematicPathIsClear, manoeuvre, narrowestGap, roofClearanceM, routeIsClear,
-  spawnIsClear, turningRadius, verticalExtent, type AxlePose, type ManoeuvreLeg,
+  colliderPolygon, footprintAt, kinematicPathIsClear, leastClearance, manoeuvre, narrowestGap, roofClearanceM, routeIsClear,
+  routeSamples, spawnIsClear, turningRadius, verticalExtent, type AxlePose,
 } from './layout-test-utils';
+import { firstSightOfEnds, reachablePlaces } from './sight-lines';
 
 const vehicles = Object.values(profiles);
 const [dimX, dimY, dimZ] = environmentDimensions.carpark;
@@ -32,18 +37,20 @@ const solidsBetween = (low: number, high: number) => colliders().filter((box) =>
 const isAngled = (headingRad: number) =>
   Math.abs(Math.round(headingRad / (Math.PI / 2)) * (Math.PI / 2) - headingRad) > 1e-6;
 const ramps = carparkLayout.solids.filter(({ art }) => art === 'ramp');
+/** Every place a car reaches from the start, worked out once. */
+let places: ReturnType<typeof reachablePlaces> | null = null;
+const reached = () => (places ??= reachablePlaces(carparkLayout, 0.5));
+/** The deck each ramp rises from. */
+const footOf = (id: string) => CARPARK_FLOORS_Y[Number(id.at(-1)) - 1]!;
 const { footZ, headZ, laneX } = carparkRamps;
 
 describe('carpark map layout', () => {
-  it('is registered as a promoted layout map, 36 x 8 x 44 m, with three decks', () => {
-    expect(environmentDimensions.carpark).toEqual([36, 8, 44]);
+  it('is 46 x 9 x 68 m, with every solid and prop inside it', () => {
+    expect(environmentDimensions.carpark).toEqual([46, 9, 68]);
     expect(mapLayouts.carpark).toBe(carparkLayout);
     expect(carparkLayout.id).toBe('carpark');
     expect(PROMOTED_ENVIRONMENT_IDS).toContain('carpark');
     expect(CARPARK_FLOORS_Y).toEqual([0, 2.8, 5.6]);
-  });
-
-  it('keeps every solid, prop placement and actor inside the map and under its height', () => {
     for (const solid of carparkLayout.solids) {
       for (const [x, , z] of colliderPolygon(solid)) expect(inside(x, z), solid.id).toBe(true);
       expect(verticalExtent(solid)[1], solid.id).toBeLessThanOrEqual(dimY + 1e-9);
@@ -68,21 +75,23 @@ describe('carpark map layout', () => {
       expect([2.8, 5.6], slab.id).toContainEqual(Math.round((slab.centerM[1] + slab.halfExtentsM[1]) * 1e9) / 1e9);
     }
     expect(slabs.length).toBeGreaterThanOrEqual(2);
-    expect(ramps).toHaveLength(2);
+    expect(ramps.map(({ id }) => id)).toEqual([
+      'carpark-ramp-1', 'carpark-ramp-2', 'carpark-ramp-down-1', 'carpark-ramp-down-2']);
     for (const ramp of ramps) expect(ramp.kind, ramp.id).toBe('ground');
   });
 
-  it('climbs each ramp at 1:8 or gentler, its top meeting the deck below and above at its ends', () => {
-    const x = (laneX[0] + laneX[1]) / 2;
+  it('slopes 1:8 in the east as in the west, its joins level with each deck', () => {
+    expect(carparkDownRamps).toMatchObject({ footZ, headZ, grade: carparkRamps.grade });
     const others = colliders().filter((box) => box.kind === 'ground' && !box.id.startsWith('carpark-ramp-'));
-    const deckTop = (z: number, near: number) => others.map((box) => topSurfaceY(box, x, z))
+    const deckTop = (x: number, z: number, near: number) => others.map((box) => topSurfaceY(box, x, z))
       .filter((y): y is number => y !== null).find((y) => Math.abs(y - near) < 0.5);
-    ramps.forEach((ramp, i) => {
-      expect(Math.tan(Math.abs(ramp.pitchRad ?? 0)), ramp.id).toBeLessThanOrEqual(RAMP_GRADE + 1e-9);
-      const [below, above] = [CARPARK_FLOORS_Y[i]!, CARPARK_FLOORS_Y[i + 1]!];
+    ramps.forEach((ramp) => {
+      expect(Math.tan(ramp.pitchRad ?? 0), ramp.id).toBeCloseTo(RAMP_GRADE, 9);
+      const x = ramp.centerM[0];
+      const below = footOf(ramp.id), above = below + 2.8;
       const foot = topSurfaceY(ramp, x, footZ)!, head = topSurfaceY(ramp, x, headZ + 1e-6)!;
-      expect(Math.abs(foot - deckTop(footZ + 0.05, below)!), `${ramp.id} foot`).toBeLessThanOrEqual(0.01);
-      expect(Math.abs(head - deckTop(headZ - 0.05, above)!), `${ramp.id} head`).toBeLessThanOrEqual(0.01);
+      expect(Math.abs(foot - deckTop(x, footZ + 0.05, below)!), `${ramp.id} foot`).toBeLessThanOrEqual(0.01);
+      expect(Math.abs(head - deckTop(x, headZ - 0.05, above)!), `${ramp.id} head`).toBeLessThanOrEqual(0.01);
       expect(foot, ramp.id).toBeCloseTo(below, 6);
       expect(head, ramp.id).toBeCloseTo(above, 6);
     });
@@ -94,7 +103,8 @@ describe('carpark map layout', () => {
       if (box.pitchRad) expect(['ground', 'obstacle'], box.id).toContain(box.kind);
     }
     const pitched = carparkLayout.solids.filter(({ pitchRad }) => pitchRad);
-    expect(pitched.map(({ art }) => art).sort()).toEqual(['parapet', 'parapet', 'ramp', 'ramp']);
+    expect(pitched.map(({ art }) => art).sort()).toEqual([
+      ...Array<string>(4).fill('parapet'), ...Array<string>(4).fill('ramp')]);
   });
 
   it('places at most three parked cars, each on a deck, and motorbikes on L0', () => {
@@ -118,37 +128,168 @@ describe('carpark map layout', () => {
     });
 
   it.each(vehicles.map((profile) => [profile.id, profile] as const))(
-    'spawns the %s clear on L0 at the street entrance, facing in',
+    'spawns the %s clear in the middle start bay on L0, facing aisle A',
     (_id, profile: VehicleProfile) => {
       expect(spawnIsClear(carparkLayout, profile)).toBe(true);
       const { x, z, yawRad } = carparkLayout.spawn;
-      expect(yawRad).toBe(0);
-      // Just inside the building line: the rear bumper within 1 m of the south edge.
-      const rearZ = z + profile.frontWeightFraction * profile.wheelbaseM + profile.rearOverhangM;
-      expect(dimZ / 2 - rearZ).toBeLessThan(1);
+      expect(yawRad).toBe(-Math.PI / 2);
+      const [, bay] = carparkStartBays;
+      expect(z).toBe(bay!.centerM[2]);
+      const polygon = footprintAt(profile, x, z, yawRad);
+      const [back, front] = [bay!.centerM[0] - bay!.halfLengthM, bay!.centerM[0] + bay!.halfLengthM];
+      const xs = polygon.map(([px]) => px), zs = polygon.map(([, , pz]) => pz);
+      expect(Math.min(...xs) - back).toBeGreaterThanOrEqual(0.35 - 1e-9);
+      if (profile.id === 'sedan') expect(Math.min(...xs) - back).toBeCloseTo(0.35, 6);
+      expect(Math.max(...xs)).toBeLessThanOrEqual(front);
+      expect(Math.max(...zs.map((pz) => Math.abs(pz - z)))).toBeLessThan(bay!.halfWidthM);
       expect(sandboxSpawn('carpark', profile)).toEqual({
-        positionM: [x, profile.centerOfMassHeightM, z], yawRad: 0,
+        positionM: [x, profile.centerOfMassHeightM, z], yawRad: -Math.PI / 2,
       });
     });
 
+  it('paints the three start bays clear of each other, every angled bay and every car', () => {
+    expect(carparkStartBays.map(({ centerM, halfWidthM, halfLengthM }) =>
+      [centerM[0] - halfLengthM, centerM[0] + halfLengthM, centerM[2], halfWidthM * 2]
+        .map((value) => Math.round(value * 1e6) / 1e6))).toEqual([
+      [-13.1, -8.1, 1.7, 2.7], [-13.1, -8.1, 4.4, 2.7], [-13.1, -8.1, 7.1, 2.7]]);
+    // Lines are 0.1 m wide, centred on the bays' sides.
+    const painted = (bay: (typeof carparkStartBays)[number]) =>
+      orientedRectangle(bay.centerM, bay.halfWidthM + 0.05, bay.halfLengthM + 0.05, bay.headingRad);
+    const row = carparkBayRows.find(({ id }) => id === 'w')!;
+    const overlaps = (slot: number) =>
+      carparkStartBays.some((bay) => polygonsOverlap(painted(bay), painted(carparkBay('w', slot, 0))));
+    // Only the slots in the way went, and only on L0.
+    expect(carparkBaySlots(row, 0)).toEqual(row.slots.filter((slot) => !overlaps(slot)));
+    expect(carparkBaySlots(row, 0)).toEqual([2, 3, 9]);
+    for (const y of [2.8, 5.6]) expect(carparkBaySlots(row, y)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+    for (const other of carparkBayRows.filter(({ id }) => id !== 'w')) {
+      for (const y of CARPARK_FLOORS_Y) expect(carparkBaySlots(other, y)).toHaveLength(10);
+    }
+    for (const prop of carparkLayout.props.filter(({ y }) => !y)) {
+      for (const bay of carparkStartBays) {
+        expect(polygonsOverlap(painted(bay), colliderPolygon(propCollider(prop))), prop.id).toBe(false);
+      }
+    }
+  });
+
   it.each(vehicles.map((profile) => [profile.id, profile] as const))(
-    'stops the %s reversing from the spawn at the lowered barrier arm, before the south edge',
+    'stops the %s backing out of the way in at the unseen end, where the lowered arm was',
     (_id, profile: VehicleProfile) => {
-      const { x, z } = carparkLayout.spawn;
-      const arm = colliders().find(({ id }) => id === 'carpark-barrier-arm')!;
-      expect(arm.kind).toBe('obstacle');
-      // Across the whole street opening (aisle B), from the deck to boom height.
-      const [bottom, top] = verticalExtent(arm);
-      expect(bottom).toBeCloseTo(0, 9);
-      expect(top).toBeGreaterThanOrEqual(0.9);
-      expect(arm.centerM[0] - arm.halfExtentsM[0]).toBeLessThanOrEqual(7.5);
-      expect(arm.centerM[0] + arm.halfExtentsM[0]).toBeGreaterThanOrEqual(11.9);
-      expect(arm.centerM[2] + arm.halfExtentsM[2]).toBeLessThanOrEqual(dimZ / 2);
-      // Straight back from the spawn, the first thing the car meets is the arm, still on the deck.
-      const start: AxlePose = { rear: [x, z + profile.frontWeightFraction * profile.wheelbaseM], heading: [0, -1] };
-      const poses = manoeuvre(profile, start, [['straight', -1]]);
-      expect(kinematicPathIsClear(carparkLayout, profile, poses).firstHit).toMatch(/^carpark-barrier-arm with/);
+      const start: AxlePose = { rear: [9.7, 19], heading: [0, -1] };
+      const poses = manoeuvre(profile, start, [['straight', -2.5]]);
+      expect(kinematicPathIsClear(carparkLayout, profile, poses).firstHit).toMatch(/^carpark-end-in with/);
     });
+
+  it('raises the barrier and opens the east side in free drive only', () => {
+    const byId = (drive: 'free-drive' | 'lesson') =>
+      new Map(collidersForEnvironment('carpark', undefined, drive).map((box) => [box.id, box]));
+    const free = byId('free-drive'), lesson = byId('lesson');
+    const inLessons = ['carpark-barrier-arm', 'carpark-parapet-l0-east-lesson'];
+    const inFreeDrive = ['carpark-end-in', 'carpark-end-out'];
+    // Props differ too: lessons leave the parked cars out.
+    const own = (from: typeof free, other: typeof free) => [...from.keys()].filter((id) =>
+      !other.has(id) && !carparkLayout.props.some((prop) => prop.id === id)).sort();
+    expect(own(lesson, free)).toEqual(inLessons);
+    expect(own(free, lesson)).toEqual(inFreeDrive);
+    for (const id of inFreeDrive) expect(free.get(id)!.boundary, id).toBe(true);
+    const face = (box: ColliderBox) => box.centerM[2] - box.halfExtentsM[2];
+    expect(face(free.get('carpark-end-in')!)).toBeCloseTo(face(lesson.get('carpark-barrier-arm')!), 9);
+    expect(face(free.get('carpark-end-out')!)).toBeCloseTo(carparkStreet.gateZ, 9);
+    // The way out: from the foot of the east strip, as wide as the lane.
+    const out = colliderPolygon(free.get('carpark-end-out')!).map(([x]) => x);
+    expect([Math.min(...out), Math.max(...out)].map((x) => Math.round(x * 1e6) / 1e6)).toEqual([18.25, 22.35]);
+  });
+
+  it('gives lesson 7 the same solids within 6 m of its bounds as before', () => {
+    // id, centre, half extents: what stood there up to 2.55 m, the deck over it, before the ramps down.
+    const before: readonly (readonly [string, readonly number[], readonly number[]])[] = [
+      ['carpark-parapet-l0-east', [17.875, 0.525, 0], [0.125, 0.525, 22]],
+      ['carpark-parapet-l0-south-w', [-5.25, 0.525, 21.875], [12.75, 0.525, 0.125]],
+      ['carpark-parapet-l0-south-e', [14.825, 0.525, 21.875], [2.925, 0.525, 0.125]],
+      ['carpark-pillar-i-se', [7.3, 2.675, 17.25], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-e-sw', [12.1, 2.675, 17.25], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-spine-2', [1.9, 2.675, -8.6603], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-spine-3', [1.9, 2.675, 0], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-spine-4', [1.9, 2.675, 8.6603], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-spine-5', [1.9, 2.675, 17.25], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-e-back-2', [17.55, 2.675, -8.6603], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-e-back-3', [17.55, 2.675, 0], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-e-back-4', [17.55, 2.675, 8.6603], [0.2, 2.675, 0.2]],
+      ['carpark-pillar-e-back-5', [17.55, 2.675, 17.25], [0.2, 2.675, 0.2]],
+      ['carpark-barrier', [7.025, 0.55, 21.45], [0.275, 0.55, 0.3]],
+      ['carpark-barrier-arm', [9.6, 0.5, 21.65], [2.3, 0.5, 0.05]],
+    ];
+    const { centerM, halfWidthM, halfLengthM } = scenarios[7].drivingBounds;
+    const near = collidersForEnvironment('carpark', undefined, 'lesson').filter((box) => {
+      const polygon = colliderPolygon(box);
+      const xs = polygon.map(([x]) => x), zs = polygon.map(([, , z]) => z);
+      return box.kind !== 'ground' && verticalExtent(box)[0] < 2.55
+        && Math.max(...xs) > centerM[0] - halfWidthM - 6 && Math.min(...xs) < centerM[0] + halfWidthM + 6
+        && Math.max(...zs) > centerM[2] - halfLengthM - 6 && Math.min(...zs) < centerM[2] + halfLengthM + 6;
+    });
+    const round = (values: readonly number[]) => values.map((value) => Math.round(value * 1e4) / 1e4);
+    const [east, ...rest] = before;
+    for (const [id, centre, half] of rest) {
+      const box = near.find((candidate) => candidate.id === id);
+      expect([round(box?.centerM ?? []), round(box?.halfExtentsM ?? [])], id).toEqual([centre, half]);
+    }
+    // The east parapet is three pieces now, end to end: together the same face, top and thickness.
+    const pieces = near.filter(({ id }) => /^carpark-parapet-l0-east/.test(id))
+      .sort((a, b) => a.centerM[2] - b.centerM[2]);
+    expect(pieces.map(({ id }) => id)).toEqual(
+      ['carpark-parapet-l0-east', 'carpark-parapet-l0-east-lesson', 'carpark-parapet-l0-east-corner']);
+    let fromZ = east![1][2]! - east![2][2]!;
+    for (const { id, centerM: [x, y, z], halfExtentsM: [hx, hy, hz] } of pieces) {
+      expect(z - hz, id).toBeCloseTo(fromZ, 9);
+      expect([x - hx, y - hy, y + hy], id).toEqual([17.75, 0, 1.05]);
+      expect(x + hx, id).toBeGreaterThanOrEqual(18);
+      fromZ = z + hz;
+    }
+    expect(fromZ).toBeCloseTo(22, 9);
+    // All else that is new stands behind those, outside the building.
+    const known = new Set([...before.map(([id]) => id), ...pieces.map(({ id }) => id)]);
+    for (const box of near.filter(({ id }) => !known.has(id))) {
+      const polygon = colliderPolygon(box);
+      expect(polygon.every(([x]) => x >= 18 - 1e-9) || polygon.every(([, , z]) => z >= 22 - 1e-9), box.id).toBe(true);
+    }
+  });
+
+  it('closes every edge on every deck: no car body gets out except into a boundary', () => {
+    const places = reached();
+    const allowed = ({ x, y, z }: ReturnType<typeof reached>[number]) => Math.abs(z) < 21.75 && x > -17.75 && (x < 17.75
+      // The openings and the strip: landings on L1 and L2, the way out on L0, ramps between.
+      || (x < 22.35 && (y < 5.6 - 1e-6 || z < headZ)));
+    expect(places.filter((place) => !allowed(place))).toEqual([]);
+    // It gets to every deck, both strips and right up to both ways to the street.
+    for (const y of CARPARK_FLOORS_Y) expect(places.some((place) => Math.abs(place.y - y) < 1e-6), `deck ${y}`).toBe(true);
+    for (const x of [9.7, 20.3]) {
+      expect(places.some((place) => Math.abs(place.x - x) < 0.5 && place.y === 0 && place.z > 20), `x = ${x}`).toBe(true);
+    }
+    for (const x of [-15.7, 20.3]) {
+      for (const y of [1.4, 4.2]) {
+        expect(places.some((place) => Math.abs(place.x - x) < 0.5 && Math.abs(place.y - y) < 0.1), `${x}, ${y}`).toBe(true);
+      }
+    }
+  });
+
+  it('leaves 2.2 m of headroom or more on the whole circuit', () => {
+    const boxes = colliders();
+    for (const { x, z, y, yawRad } of routeSamples(carparkLayout.route, 0.25)) {
+      for (const [cx, , cz] of footprintAt(profiles.cuv, x, z, yawRad)) {
+        const floor = Math.max(...boxes.filter(({ kind }) => kind === 'ground')
+          .map((box) => topSurfaceY(box, cx, cz) ?? -Infinity).filter((top) => top < y + 0.5));
+        const ceiling = ceilingAbove(boxes, cx, floor, cz);
+        expect(ceiling === null ? Infinity : ceiling - floor, `(${cx}, ${cz}) on ${y}`).toBeGreaterThanOrEqual(2.2);
+      }
+    }
+  });
+
+  it('hides both ends of a car turning back under the building over the street, from every deck', () => {
+    const { hiddenX: x } = carparkStreet;
+    const actor = car('car-street', [[x, 28.5], [x + 6, 28.5], [x + 6, 25.5], [x, 25.5]], GARAGE_CAR_MPS,
+      turnBackDetour);
+    expect(firstSightOfEnds(carparkLayout, actor, reached())).toBeNull();
+  });
 
   it('runs the route from the spawn up both ramps to the roof and back down to L0', () => {
     const route = carparkLayout.route;
@@ -160,6 +301,12 @@ describe('carpark map layout', () => {
     const floors = ys.filter((y, i) => i === 0 || y !== ys[i - 1]);
     expect(floors).toEqual([0, 2.8, 5.6, 2.8, 0]);
     for (const y of ys) expect([0, 2.8, 5.6]).toContain(y);
+    // Up in the west and down in the east.
+    const slopes = route.slice(1).flatMap(([x, , y = 0], i) => {
+      const rise = y - (route[i]![2] ?? 0);
+      return rise === 0 ? [] : [[Math.sign(x), Math.sign(rise)]];
+    });
+    expect(slopes).toEqual([[-1, 1], [-1, 1], [1, -1], [1, -1]]);
   });
 
   it('narrows to between 3.4 and 4.6 m at its tightest point along the route', () => {
@@ -170,8 +317,9 @@ describe('carpark map layout', () => {
 
   it('drives every aisle one way, the way its bays are angled, on every deck', () => {
     // Aisle A (x = -8.1..-3.7) and aisle B (x = 7.5..11.9): the travel direction along z must match
-    // the forward z of every bay row on the aisle. The cross aisles between A and B: the north one
-    // westbound (B to A), the south one eastbound (A to B).
+    // the forward z of every bay row on the aisle. Between the aisles the south cross aisle runs
+    // eastbound (A to B); outside them the north one runs east and the south one west, from ramp to
+    // aisle A and from aisle B to ramp.
     const aisles = [[-8.1, -3.7], [7.5, 11.9]] as const;
     const route = carparkLayout.route;
     let checked = 0;
@@ -190,9 +338,10 @@ describe('carpark map layout', () => {
           expect(Math.sign(dz), `${deck} vs row ${row.id}`).toBe(Math.sign(-Math.cos(row.headingRad)));
         }
         checked += 1;
-      } else if (Math.abs(dz) < 1e-6 && Math.min(from[0], to[0]) < aisles[1][0]
-        && Math.max(from[0], to[0]) > aisles[0][1]) {
-        expect(Math.sign(dx), deck).toBe(from[1] < 0 ? -1 : 1);
+      } else if (Math.abs(dz) < 1e-6) {
+        const between = Math.min(from[0], to[0]) < aisles[1][0] && Math.max(from[0], to[0]) > aisles[0][1];
+        expect(Math.sign(dx), deck).toBe(between || from[1] < 0 ? 1 : -1);
+        if (between) expect(from[1], deck).toBeGreaterThan(0);
         checked += 1;
       }
     }
@@ -230,38 +379,58 @@ describe('carpark map layout', () => {
 });
 
 describe('carpark turns at full lock', () => {
-  // Rear-axle lines: the ramp lane x = -15.45, aisle A x = -5.9, aisle B x = 9.7, the cross aisles
-  // z = -/+19.5. Each turn centre stands 4.04 m (the sedan's radius) off both lines; the CUV turns
-  // a little tighter on the same legs.
-  type Chain = readonly [name: string, floors: readonly number[], start: AxlePose, legs: readonly ManoeuvreLeg[]];
-  const quarter = (profile: VehicleProfile) => turningRadius(profile) * Math.PI / 2;
-  const chains = (profile: VehicleProfile): readonly Chain[] => {
-    const q = quarter(profile);
-    return [
-      ['L0 in from the street, west and into aisle A', [0], { rear: [9.7, 19], heading: [0, -1] },
-        [['straight', 34.46], ['left', q], ['straight', 7.52], ['left', q], ['straight', 6]]],
-      ['aisle A to the ramp foot', [0, 2.8], { rear: [-5.9, 9], heading: [0, 1] },
-        [['straight', 6.46], ['right', q], ['straight', 1.47], ['right', q], ['straight', 6]]],
-      ['ramp head to aisle A', [2.8, 5.6], { rear: [-15.45, -9], heading: [0, -1] },
-        [['straight', 6.46], ['right', q], ['straight', 1.47], ['right', q], ['straight', 6]]],
-      ['ramp foot east, up aisle B, west to the ramp head', [2.8], { rear: [-15.45, 9], heading: [0, 1] },
-        [['straight', 6.46], ['left', q], ['straight', 17.07], ['left', q], ['straight', 30.92],
-          ['left', q], ['straight', 17.07], ['left', q], ['straight', 6]]],
-      ['ramp foot east to the route end, short of the barrier', [0], { rear: [-15.45, 9], heading: [0, 1] },
-        [['straight', 6.46], ['left', q], ['straight', 13]]],
-      ['roof: down aisle A, east, up aisle B, west to the ramp head', [5.6], { rear: [-5.9, 9], heading: [0, 1] },
-        [['straight', 6.46], ['left', q], ['straight', 7.52], ['left', q], ['straight', 30.92],
-          ['left', q], ['straight', 17.07], ['left', q], ['straight', 6]]],
-    ];
-  };
+  /**
+   * Two quarter turns about one corner, by the sedan's and the CUV's own best line: the rear axle at
+   * the start of the first turn, how far the first turn stops short of square (the second makes it
+   * up), and the straight between them.
+   */
+  type Line = readonly [x: number, z: number, shortRad: number, betweenM: number];
+  type Pair = readonly [name: string, floors: readonly number[], headingZ: 1 | -1, steer: 'left' | 'right',
+    lines: Readonly<Record<string, Line>>];
+  const pairs: readonly Pair[] = [
+    ['aisle A to the west ramp', [0, 2.8], 1, 'right',
+      { sedan: [-5.1, 15.04, -0.39, 2.27], cuv: [-5.7, 15.39, -0.29, 1.87] }],
+    ['west ramp to aisle A', [2.8, 5.6], -1, 'right',
+      { sedan: [-15.95, -15.21, 0.23, 1.87], cuv: [-16.2, -15.31, 0.21, 2.37] }],
+    ['aisle A to aisle B', [5.6], 1, 'left',
+      { sedan: [-6, 15.1, 0, 7.6], cuv: [-6, 15.1, 0, 7.9] }],
+    ['aisle B to the east ramp', [5.6, 2.8], -1, 'right',
+      { sedan: [9.2, -15.1, 0.23, 2.7], cuv: [9.45, -15.35, 0.2, 2.7] }],
+    ['east ramp to aisle B', [2.8, 0], 1, 'right',
+      { sedan: [20.68, 15.2, 0.16, 2.8], cuv: [20.82, 15.3, 0.16, 3.2] }],
+  ];
 
-  it.each(vehicles.flatMap((profile) => chains(profile).flatMap(([name, floors, start, legs]) =>
-    floors.map((floorY) => [profile.id, name, floorY, profile, start, legs] as const))))(
-    'lets the %s drive "%s" on deck %s in one sweep, mirrors included',
-    (_id, _name, floorY, profile, start, legs) => {
-      expect(kinematicPathIsClear(carparkLayout, profile, manoeuvre(profile, start, legs), floorY))
-        .toEqual({ clear: true, firstHit: null });
-    });
+  it('drives every turn of the new circuit at full lock, 0.25 m or more from solids, both cars', () => {
+    for (const profile of vehicles) {
+      const quarter = Math.PI / 2, radiusM = turningRadius(profile);
+      for (const [name, floors, headingZ, steer, lines] of pairs) {
+        const [x, z, shortRad, betweenM] = lines[profile.id]!;
+        const poses = manoeuvre(profile, { rear: [x, z - headingZ * 2], heading: [0, headingZ] }, [['straight', 2],
+          [steer, radiusM * (quarter - shortRad)], ['straight', betweenM], [steer, radiusM * (quarter + shortRad)],
+          ['straight', 4]]);
+        for (const floorY of floors) {
+          const { clearanceM, at } = leastClearance(carparkLayout, profile, poses, () => floorY);
+          expect(clearanceM, `${profile.id}, ${name}, deck ${floorY}: ${at}`).toBeGreaterThanOrEqual(0.25);
+        }
+      }
+    }
+  });
+
+  it('leaves the start bay in one right turn, 0.5 m or more from solids, both cars', () => {
+    const { x, z } = carparkLayout.spawn;
+    for (const profile of vehicles) {
+      const rear = [x - profile.frontWeightFraction * profile.wheelbaseM, z] as const;
+      const poses = manoeuvre(profile, { rear, heading: [1, 0] }, [['straight', 1.4],
+        ['right', turningRadius(profile) * Math.PI / 2], ['straight', 4]]);
+      const { clearanceM, at } = leastClearance(carparkLayout, profile, poses, () => 0);
+      expect(clearanceM, `${profile.id}: ${at}`).toBeGreaterThanOrEqual(0.5);
+      // Inside aisle A at the end, heading south with the traffic.
+      const end = poses.at(-1)!;
+      expect(end.heading[1]).toBeCloseTo(1, 9);
+      expect(end.rear[0]).toBeGreaterThan(-8.1);
+      expect(end.rear[0]).toBeLessThan(-3.7);
+    }
+  });
 });
 
 describe('carpark ramps on the real layout', () => {
@@ -269,31 +438,55 @@ describe('carpark ramps on the real layout', () => {
   // every ramp in a straight line, each join's pitch-rate peak within 1.5x the ground's geometric
   // rate, all four wheels in contact, no contact with anything.
   const idle: InputFrame = { source: 'gamepad', steering: 0, throttle: 0, brake: 0 };
-  const x = -15.45;
-  const cases = (base: number): readonly [string, RampDriveOptions][] => [
-    ['up at full throttle', { start: { x, y: base, z: footZ + 3, yawRad: 0 }, input: { ...idle, throttle: 1 },
-      maxDurationS: 30, until: (s) => s.z < headZ - 4 }],
-    ['down at full throttle', { start: { x, y: base + 2.8, z: headZ - 3, yawRad: Math.PI },
-      input: { ...idle, throttle: 1 }, maxDurationS: 30, until: (s) => s.z > footZ + 4 }],
-    ['down at creep with the brake', { start: { x, y: base + 2.8, z: headZ - 3, yawRad: Math.PI },
-      input: (snap) => ({ ...idle, brake: snap.telemetry.signedSpeedMps > 1.2 ? 0.3 : 0 }),
-      maxDurationS: 60, until: (s) => s.z > footZ + 4 }],
-  ];
+  const lanes = { up: -15.45, down: 20.3 } as const;
+  const south = Math.PI;
+  /** Down at walking pace, stops half way, holds there on the brake for a second and moves off. */
+  const stopAndGo = (): { input: RampDriveOptions['input']; heldM: () => number } => {
+    let fromZ: number | null = null, heldFor = 0, heldM = 0;
+    return {
+      heldM: () => (heldFor >= 120 ? heldM : Infinity),
+      input: ({ telemetry: { signedSpeedMps, pose: { positionM: [, , z] } } }) => {
+        if (Math.abs(z) > 1.5 && fromZ === null) return { ...idle, throttle: signedSpeedMps < 2 ? 1 : 0 };
+        if (heldFor >= 120) return { ...idle, throttle: 1 };
+        if (fromZ === null && Math.abs(signedSpeedMps) < 0.02) fromZ = z;
+        if (fromZ !== null) {
+          heldFor += 1;
+          heldM = Math.max(heldM, Math.abs(z - fromZ));
+        }
+        return { ...idle, brake: 1 };
+      },
+    };
+  };
+  const cases = (x: number, base: number): readonly [string, RampDriveOptions, (() => number)?][] => {
+    const up = { start: { x, y: base, z: footZ + 3, yawRad: 0 }, until: (s: { z: number }) => s.z < headZ - 4 };
+    const down = { start: { x, y: base + 2.8, z: headZ - 3, yawRad: south }, until: (s: { z: number }) => s.z > footZ + 4 };
+    const [stopUp, stopDown] = [stopAndGo(), stopAndGo()];
+    return [
+      ['up at full throttle', { ...up, input: { ...idle, throttle: 1 }, maxDurationS: 30 }],
+      ['down at full throttle', { ...down, input: { ...idle, throttle: 1 }, maxDurationS: 30 }],
+      ['down at creep with the brake', { ...down, maxDurationS: 60,
+        input: (snap) => ({ ...idle, brake: snap.telemetry.signedSpeedMps > 1.2 ? 0.3 : 0 }) }],
+      ['up, stopping and moving off half way', { ...up, input: stopUp.input, maxDurationS: 60 }, stopUp.heldM],
+      ['down, stopping and moving off half way', { ...down, input: stopDown.input, maxDurationS: 60 }, stopDown.heldM],
+    ];
+  };
 
-  it.each(vehicles.flatMap((profile) => [1, 2].flatMap((ramp) =>
-    cases(CARPARK_FLOORS_Y[ramp - 1]!).map(([label, options]) => [profile.id, ramp, label, profile, options] as const))))(
-    'the %s crosses ramp %i joins smoothly %s',
-    (_id, _ramp, _label, profile, options) => {
+  it.each(vehicles.flatMap((profile) => (['up', 'down'] as const).flatMap((strip) => [1, 2].flatMap((ramp) =>
+    cases(lanes[strip], CARPARK_FLOORS_Y[ramp - 1]!).map(([label, options, heldM]) =>
+      [`${profile.id}, ${strip} ramp ${ramp}, ${label}`, profile, options, heldM] as const)))))(
+    'climbs, descends, stops, holds and moves off on all four ramps: %s',
+    (_name, profile, options, heldM) => {
       const boxes: readonly ColliderBox[] = collidersForEnvironment('carpark');
       const r = driveOverRamp(boxes, profile, options);
       expect(r.reachedUntil).toBe(true);
       expect(r.allWheelsContactEveryStep).toBe(true);
       expect(r.groundContacts).toBe(0);
       expect(r.contactIds).toEqual([]);
+      if (heldM) expect(heldM()).toBeLessThan(0.02);
       expect(r.joins.length).toBeGreaterThanOrEqual(2);
       r.joins.forEach((j, i) => {
         expect(j.peakGeometricPitchRateRadps, `join ${i}`).toBeGreaterThan(0);
-        expect(j.peakPitchRateRadps, `join ${i}`).toBeLessThanOrEqual(1.5 * j.peakGeometricPitchRateRadps);
+        if (!heldM) expect(j.peakPitchRateRadps, `join ${i}`).toBeLessThanOrEqual(1.5 * j.peakGeometricPitchRateRadps);
       });
     }, 60_000);
 });
@@ -344,8 +537,8 @@ describe('carpark ambient actors', () => {
     const profile = profiles.cuv;
     const spawn = sandboxSpawn('carpark', profile);
     const learner = (): LearnerState => ({
-      footprint: vehicleFootprint({ positionM: spawn.positionM, rotation: [0, 0, 0, 1] }, profile),
-      headingRad: 0, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
+      footprint: vehicleFootprint({ positionM: spawn.positionM, rotation: [0, Math.sin(spawn.yawRad / 2), 0, Math.cos(spawn.yawRad / 2)] }, profile),
+      headingRad: spawn.yawRad, signedSpeedMps: 0, gear: 'P', parkingBrake: true, indicator: 'off',
     });
     const { schedule, rules } = scheduleForMode({ kind: 'sandbox', environmentId: 'carpark' });
     let state = createActorWorld(schedule, rules);
