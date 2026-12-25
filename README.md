@@ -35,6 +35,14 @@ Vietnamese.
   Fans, echoes and dripping water sound below, and the street grows louder up the ramps.
   *Đường 1 chiều* is a Vietnamese shopping street about 100 m long, with two lanes one way
   and a drivable one-way loop round a block.
+  The narrow alley (*ngõ*) has house fronts, washing lines, cable bundles, a tea stall and a small
+  shrine; dogs, kitchens, televisions, passing motorbikes and a street vendor are heard, and
+  crickets at night. The two-way street has striped awnings, food carts, pavement stalls, a bus
+  stop and a school with its gate and banners; market chatter, traffic and horns are heard, with a
+  school bell and children in the daytime. The park has a lotus pond, a pavilion, exercise frames,
+  a drinks cart, many kinds of trees, bamboo and a temple gate in the distance; birds and leaves in
+  the wind are heard, cicadas at noon and in the afternoon, crickets at night, and frogs at night
+  and in rain. All sounds are synthesised and have no words.
   Free drive offers all six maps chosen from a picker on the main menu and remembered
   with your progress; lessons keep their own environments.
 
@@ -89,8 +97,16 @@ Vietnamese.
   - Their brake and indicator lamps work, and their headlamps glow at night, at sunset,
     at daybreak, in rain or fog, and under cover (the basement and covered decks).
   - They slow for corners and for rain, fog and storms.
-  - On the two-way street, one car gives way to the other at the narrow stretch beside
-    the parked row.
+  - On the two-way street, cars come from and go to side streets at both ends. One gives way
+    to the other at the narrow stretch beside the parked row, and the car heading the other way
+    waits for a learner who is beside the row.
+  - In the alley, a car comes in from a side lane behind the dead end, drives the lesson's way
+    round and leaves by a gateway. It gives way at the corner to a learner about to turn.
+  - In the park, one car drives each way, coming from and going round bends hidden by bamboo.
+  - In the alley, the two-way street and the park, cars wait for a stopped learner. A car that
+    meets the learner nose to nose backs out the way it came. The car that would start behind a
+    learner still at the start of the two-way street or the park stays out of sight. Driving out
+    past a road end or a gateway ends the drive with *Hết khu vực lái*.
   - On the one-way street, cars wait behind a stopped learner. The car at the front of the
     queue overtakes, when the other lane is clear, only a learner stopped on the middle of
     the main street (from just behind the free-drive start to about 26 m ahead of it);
@@ -125,7 +141,7 @@ Vietnamese.
   persist in the browser.
 - **Offline use:** After one complete online visit, the whole app works without
   internet: every lesson, map and vehicle, Settings, Help, History, calibration and
-  the benchmark. The download (about 9.7 MB) runs in the background after the app has
+  the benchmark. The download (about 13.3 MB) runs in the background after the app has
   loaded. The main menu shows *Sẵn sàng dùng ngoại tuyến* once it is complete. When a
   new release has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
   ngay*; it never interrupts a lesson or drive, and saved progress is untouched.

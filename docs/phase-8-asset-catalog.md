@@ -2,7 +2,8 @@
 
 Captured and measured: 2026-11-05; vehicle pictures, payload and render-call
 measurements refreshed for issue #12 on 2026-11-26; pictures that show the basement retaken
-for issue #117 on 2026-12-23, in installed Chrome. These are actual GLTFLoader/WebGL renders,
+for issue #117 on 2026-12-23, and pictures of the alley, two-way street and park added for it on
+2026-12-25, in installed Chrome. These are actual GLTFLoader/WebGL renders,
 not the earlier concept drawings. Artwork uses shaped low-poly geometry,
 vertex colors and unlit materials; there are no image textures, downloaded
 meshes, dynamic shadows or custom shaders.
@@ -131,7 +132,7 @@ mesh, its two arms another, and its lamps stay separate. Raindrops are runtime
 geometry, not part of the GLBs, and one instanced mesh on every wet car.
 Stored triangles: 6,896 (sedan) and 7,486 (CUV), within the 10,000 gate.
 Highest main-pass calls measured by the `rain` review view in a storm at High:
-57 (sedan) and 55 (CUV) of 100 in free drive, on the two-way street 84 s in, and
+57 (sedan) and 55 (CUV) of 100 in free drive, on the two-way street of that time (before issue #117) 84 s in, and
 59, 60 and 64 of 140 in lessons 4, 8 and 9.
 
 The arms were **approved by the developer** by hash and appearance (2026-12-22)
@@ -269,8 +270,11 @@ each fixed eye; this does not establish optical calibration.
 |---|---|---:|---:|---:|
 | [Hầm gửi xe B1](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 24 / 16 | 1,004,652 |
 | [Đường 1 chiều](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 21 / 16 | 2,166,232 |
+| [Alley](../public/assets/environments/alley.glb) (`alley`) | 40 x 8 x 56 | 24,059 | 18 / 13 | 1,894,008 |
+| [Two-way street](../public/assets/environments/two-way.glb) (`two-way`) | 88 x 8 x 52 | 28,234 | 18 / 13 | 2,246,756 |
+| [Park](../public/assets/environments/park.glb) (`park`) | 92 x 8 x 52 | 29,682 | 21 / 16 | 2,680,736 |
 
-Both are below the 30,000-triangle environment gate. Repeated static details
+All are below the 30,000-triangle environment gate. Repeated static details
 are merged into compatible batches rather than separate objects/draw calls.
 
 ### Hầm gửi xe B1
@@ -415,6 +419,60 @@ by the into-face fraction. Until then these thresholds are pinned as measured.
 With that change the roadside GLB's
 triangle count was unchanged and it grew by 4 bytes (to 162,800).
 
+### Alley
+
+The `alley` map (issue #117) is a Vietnamese *ngõ*: two lanes joined by a cross lane, between
+house fronts with shutters, gates, balconies and painted numbers. Washing lines and cable bundles
+hang overhead, and there are potted plants, a tea stall with plastic stools, a small shrine, water
+tanks and air conditioners. A free-drive car comes from a side lane behind the dead end and leaves
+by a gateway; unseen boundaries in the gateways end the drive. One layout
+(`src/world/maps/alley.ts`) drives both the drawing and the collisions. All artwork is original.
+The GLB has 6 drawn meshes, a motorbike template and the pedestrian template.
+
+The most main-pass calls found in free drive (gate 100) is 72, in a night storm with every learner
+lamp lit and a mirror picked for adjustment, in chase view; lesson 5 reaches 55 at its start (gate
+140). These are the highest found in a sweep, not a proven maximum.
+
+![Alley from above: tiled and sheet-metal roofs, cables, balconies and a striped awning](images/phase-8/alley-overview.png)
+
+![Alley lane with a walker, parked motorbikes, house number 37 and the shut gate](images/phase-8/alley-details.png)
+
+### Two-way street
+
+The `two-way` map (issue #117) is a Vietnamese shopping street with one lane each way and side
+streets at both ends. Shops with painted signs, striped awnings and pavement stalls line it, with
+food carts, street trees, power poles with cables, a bus stop, a zebra crossing and a school with
+a gate, a yard and banners. Parked cars and motorbikes are props that the obstacle switch can
+remove. Unseen boundaries at the road ends end the drive. One layout (`src/world/maps/twoWay.ts`)
+drives both the drawing and the collisions. All artwork is original. The GLB has 6 drawn meshes, a
+motorbike template and the pedestrian template.
+
+The most main-pass calls found in free drive (gate 100) is 83, in a night storm with every learner
+lamp lit and a mirror picked for adjustment, in chase view; lesson 8 reaches 57 at its start (gate
+140). These are the highest found in a sweep, not a proven maximum.
+
+![Two-way street from above, looking towards the zebra: shop signs, the school warning banner and parked cars](images/phase-8/two-way-overview.png)
+
+![Two-way street from behind the learner's car: parking bay, stalls, a warning sign and a food cart](images/phase-8/two-way-details.png)
+
+### Park
+
+The `park` map (issue #117) is a road through a Vietnamese park, with a lay-by on each side and a
+footpath across. It has many kinds of trees and palms, a banyan, bamboo, a lotus pond with a
+fishing platform, a pavilion, a drinks cart, exercise frames, benches, lamp posts and a temple gate
+past the hedges. A car drives each way and comes from and goes round bends hidden by bamboo;
+unseen boundaries at the road ends end the drive. One layout (`src/world/maps/park.ts`) drives both
+the drawing and the collisions. All artwork is original. The GLB has 6 drawn meshes, branch,
+litter, rock and stone templates and the pedestrian template.
+
+The most main-pass calls found in free drive (gate 100) is 83, in a night storm with every learner
+lamp lit, in chase view; lesson 3 reaches 58 at its start (gate 140). These are the highest found
+in a sweep, not a proven maximum.
+
+![Park from above: the road, a lay-by, the footpath, trees, lamp posts and the pavilion](images/phase-8/park-overview.png)
+
+![Lotus pond with its warning sign and fishing platform, beside bamboo](images/phase-8/park-details.png)
+
 ### Parked lesson cars and guidance
 
 Every existing lesson obstacle now has a visible stationary car, reusing the
@@ -445,8 +503,15 @@ All GLBs are self-contained and use no external image/buffer resources.
 | Sedan + roadside | 2,683,060 |
 | CUV + garage | 1,559,828 |
 | CUV + roadside | 2,721,408 |
+| Sedan + alley | 2,410,836 |
+| CUV + alley | 2,449,184 |
+| Sedan + two-way | 2,763,584 |
+| CUV + two-way | 2,801,932 |
+| Sedan + park | 3,197,564 |
+| CUV + park | 3,235,912 |
 
-All pairs are below the 5,000,000-byte gate (measured 2026-12-23).
+All pairs are below the 5,000,000-byte gate (measured 2026-12-23; the alley, two-way and park
+pairs 2026-12-25).
 
 The test fixture measures the real view pipeline at a settled spawn with
 driver view, trajectory and overhead enabled, 1280 x 720. Counters are reset

@@ -304,6 +304,22 @@ earlier approvals): garage
 of 100 in free drive (sedan, day, chase view, in the south aisle at x 15, z 17.2, 161 s) and 63 of
 140 in lessons 1, 2 and 6. These are the highest found in a sweep, not a proven maximum.
 
+The issue #117 alley, two-way street and park went through the same gate and are promoted: the
+developer approved all three candidates by hash and captures on 2026-12-25. The public GLBs were
+generated with `node tools\generate-assets.mjs` and match the approved hashes exactly; the other
+three environment GLBs are unchanged. Promoted environment GLB SHA-256 (supersedes every other
+alley, two-way and park hash in this document, above and below; those remain records of earlier
+approvals): alley
+`24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8` (24,059 triangles,
+1,894,008 bytes), two-way
+`c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784` (28,234 triangles,
+2,246,756 bytes) and park
+`285b1e9a7ad807e4e4851f1c1fd91662acd5cfdfcea7aefa7de63e4285aafdb6` (29,682 triangles,
+2,680,736 bytes), each with 6 drawn meshes. Highest free-drive main pass found, with every
+learner lamp lit at night in a storm: 72 calls of 100 in the alley, 83 on the two-way street and
+83 in the park. In lessons 5, 8 and 3 it was 55, 57 and 58 of 140, at each lesson's start. These
+are the highest found in sweeps, not proven maxima.
+
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with
 another run. The review output must be outside the repository or inside
