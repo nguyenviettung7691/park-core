@@ -27,8 +27,9 @@ Vietnamese.
 - **Tutorial-first interface:** Illustrated lesson goals, a stable driving
   coach, paused settings, and constructive recaps with expandable metrics.
 - **Vehicles and scenery:** Distinct original Sedan/CUV artwork, cockpits,
-  six original environments (*Hầm gửi xe B1*, *Đường 1 chiều*, narrow alley, two-way street, park
-  country road and a multi-storey car park with 1:8 ramps), and visible parked lesson vehicles.
+  six original environments (*Hầm gửi xe B1*, *Đường 1 chiều*, narrow alley, two-way street, a road
+  through a Vietnamese park and a multi-storey car park with 1:8 ramps), and visible parked lesson
+  vehicles.
   *Hầm gửi xe B1* is a Vietnamese basement car park of about 42 x 53 m, driven one way
   (clockwise). A 1:8 ramp climbs 3 m to street level and another comes back down, joined at the
   top by a covered lane; driving out through a gateway ends the drive with *Hết khu vực lái*.
@@ -38,8 +39,9 @@ Vietnamese.
   The narrow alley (*ngõ*) has house fronts, washing lines, cable bundles, a tea stall and a small
   shrine; dogs, kitchens, televisions, passing motorbikes and a street vendor are heard, and
   crickets at night. The two-way street has striped awnings, food carts, pavement stalls, a bus
-  stop and a school with its gate and banners; market chatter, traffic and horns are heard, with a
-  school bell and children in the daytime. The park has a lotus pond, a pavilion, exercise frames,
+  stop and a school with its gate and banners; market chatter, traffic, horns and passing
+  motorbikes are heard, with a street vendor by day when it is dry and a school bell and children in
+  the daytime. The park has a lotus pond, a pavilion, exercise frames,
   a drinks cart, many kinds of trees, bamboo and a temple gate in the distance; birds and leaves in
   the wind are heard, cicadas at noon and in the afternoon, crickets at night, and frogs at night
   and in rain. All sounds are synthesised and have no words.
@@ -54,7 +56,7 @@ Vietnamese.
 
   ![Two-way street free-drive map seen from above](docs/images/maps/two-way.png)
 
-  ![Park country-road free-drive map seen from above](docs/images/maps/park.png)
+  ![Free-drive map of a road through a Vietnamese park, seen from above](docs/images/maps/park.png)
 
   ![Multi-storey car park free-drive map seen from above](docs/images/maps/carpark.png)
 - **Time of day and weather:** Free drive adds two main-menu choices, *Thời điểm*
@@ -100,8 +102,9 @@ Vietnamese.
   - On the two-way street, cars come from and go to side streets at both ends. One gives way
     to the other at the narrow stretch beside the parked row, and the car heading the other way
     waits for a learner who is beside the row.
-  - In the alley, a car comes in from a side lane behind the dead end, drives the lesson's way
-    round and leaves by a gateway. It gives way at the corner to a learner about to turn.
+  - In the alley, a car comes out of a hidden side lane through a gateway at the far end of the
+    first lane, drives the lesson's way round and leaves by another gateway. It gives way at the
+    corner to a learner about to turn.
   - In the park, one car drives each way, coming from and going round bends hidden by bamboo.
   - In the alley, the two-way street and the park, cars wait for a stopped learner. A car that
     meets the learner nose to nose backs out the way it came. The car that would start behind a

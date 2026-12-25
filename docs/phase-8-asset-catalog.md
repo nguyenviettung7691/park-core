@@ -424,8 +424,9 @@ triangle count was unchanged and it grew by 4 bytes (to 162,800).
 The `alley` map (issue #117) is a Vietnamese *ngõ*: two lanes joined by a cross lane, between
 house fronts with shutters, gates, balconies and painted numbers. Washing lines and cable bundles
 hang overhead, and there are potted plants, a tea stall with plastic stools, a small shrine, water
-tanks and air conditioners. A free-drive car comes from a side lane behind the dead end and leaves
-by a gateway; unseen boundaries in the gateways end the drive. One layout
+tanks and air conditioners. A free-drive car comes out of a
+hidden side lane through a gateway at the far end of the first lane and leaves by another gateway
+at the far end of the last; unseen boundaries in the two gateways end the drive. One layout
 (`src/world/maps/alley.ts`) drives both the drawing and the collisions. All artwork is original.
 The GLB has 6 drawn meshes, a motorbike template and the pedestrian template.
 
