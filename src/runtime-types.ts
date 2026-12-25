@@ -192,6 +192,7 @@ export type ScreenAction =
   | { readonly type: 'tutorial-go'; readonly step: OnboardingStep }
   | { readonly type: 'preview-stage'; readonly stageId: StageId }
   | { readonly type: 'open-settings'; readonly tab: SettingsTab }
+  | { readonly type: 'open-info'; readonly topic: InfoTopic }
   | { readonly type: 'start'; readonly stageId: StageId; readonly vehicleId: VehicleId }
   | { readonly type: 'start-driving' }
   | { readonly type: 'free-drive' }
