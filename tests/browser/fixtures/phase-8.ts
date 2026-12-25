@@ -316,7 +316,9 @@ async function setup() {
         : { conditions, isCovered: (point) => isCovered(environment, point) });
     const pose = () => {
       const poses = actorPoses(state);
-      scene.update(poses, poses, 1, 0);
+      // As the app draws free drive.
+      scene.update(poses, poses, 1, 0,
+        scenario ? undefined : { root: assets.vehicle, lengthM: profiles[vehicle].bodySizeM[2] });
     };
     pose();
     content.scene.add(scene.group);
