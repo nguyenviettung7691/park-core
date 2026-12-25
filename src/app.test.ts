@@ -415,6 +415,21 @@ describe('menu lesson preview', () => {
     app.dispose();
   });
 
+  it('opens an information popup and returns focus to its footer item', () => {
+    const f = fixture();
+    const app = f.app();
+    const item = [...f.root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent === 'Bảo mật')!;
+    item.focus();
+    item.click();
+    expect(f.root.querySelector('[data-screen="info"] h1')?.textContent).toBe('Bảo mật');
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, code: 'Escape', key: 'Escape' }));
+    expect(f.root.querySelector('[data-screen="menu"]')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe('Bảo mật');
+    app.dispose();
+  });
+
   it('device controls keep keyboard focus across redraws', () => {
     const f = fixture();
     const pad = testGamepad();
@@ -2286,6 +2301,18 @@ describe('offline status and updates (#4)', () => {
     offline.emit({ outdated: true });
     expect(offline.controller.reload).not.toHaveBeenCalled();
     f.click(messages.tutorialBack);
+    expect(offline.controller.reload).toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('an open information popup delays the reload', () => {
+    const f = fixture();
+    const offline = fakeOffline();
+    const app = f.app({ offline: offline.controller });
+    f.click('Bảo mật');
+    offline.emit({ outdated: true });
+    expect(offline.controller.reload).not.toHaveBeenCalled();
+    f.root.querySelector<HTMLButtonElement>('.popup-close')!.click();
     expect(offline.controller.reload).toHaveBeenCalled();
     app.dispose();
   });

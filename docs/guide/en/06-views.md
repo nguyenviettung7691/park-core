@@ -1,0 +1,66 @@
+# Views and mirrors
+
+The hardest part of parking is the places you cannot see directly. This chapter shows you how to look around, use the mirrors and turn on two extra pictures that help you.
+
+## Inside the car and following the car
+
+{ui:driverCamera} shows you what a person in the driver’s seat sees. {ui:chaseCamera} puts you behind the car, where it is easy to see the whole car and the space around it. When a lesson asks you to look around, only looks from the driver’s seat count.
+
+{shot:view-chase | The view that follows the car, on the two-way street.}
+
+You can switch views at any time, even while the car is moving:
+
+1. Press {key:cameraView} to go behind the car. Move the mouse to turn around it.
+2. Press {key:cameraView} again to return to the driver’s seat.
+
+## Look around from the driver’s seat
+
+You can look to both sides, up, down and behind you.
+
+1. Move the mouse towards what you want to see. The view stays where you stop the mouse.
+2. To look through the rear window, move the mouse right until you face backwards.
+3. When you have finished, move the mouse back to look straight ahead.
+
+On a gamepad, use the right stick to look around and press {pad:recenter} to look straight ahead at once. The buttons for quick glances are in [chapter 4](04-controls.md).
+
+> Lost your direction? Press {key:pause}, open {ui:settingsTitle} and choose {ui:recenterView}.
+
+## The three mirrors
+
+The mirrors show you what is behind and beside the car without turning your head. From the driver’s seat, you can see two of them when you look straight ahead.
+
+{shot:mirrors | The two mirrors you can see when you look straight ahead.}
+
+1. **Rear-view mirror.** Looks straight back, through the rear window.
+2. **Left mirror.** Looks along the left side of the car.
+
+The third mirror is on the right, outside the front passenger’s door. Move the mouse right to see it.
+
+## Adjust the mirrors
+
+If a mirror shows too much sky or too much of the car’s side, adjust it as in a real car.
+
+1. Stop the car, then change to P or set the parking brake.
+2. Press {key:mirror} to choose the left mirror. The mirror you are adjusting has a yellow border.
+3. Hold an arrow key. The picture in the mirror moves in that direction.
+4. Press {key:mirror} to go to the right mirror. Move the mouse right to see it.
+5. Press {key:mirror} to go to the rear-view mirror. Press it once more to finish. The screen shows {ui:mirrorAdjustDone}.
+
+On a gamepad, press {pad:mirror} and use the D-pad instead of the arrow keys. While you adjust, the arrow keys and D-pad do not move the gear stick, so finish before you change gear. Each car remembers its own mirror positions.
+
+> Made it worse? Press {ui:resetMirrors} in {ui:settingsTitle}, in the tab {ui:viewTab}.
+
+## 360° camera and path estimate
+
+{ui:aid360} shows the car from above, with about five metres around it on each side. {ui:aidTrajectory} draws on the ground the path the car is likely to take if you keep the steering wheel where it is.
+
+{shot:view-360 | The car is moving forward and steering left, so the path in the small picture curves to the left.}
+
+You turn each one on separately, and press the same key again to turn it off:
+
+1. Press {key:camera360}. The picture from above appears in the bottom right corner, always with the front of the car pointing up.
+2. Press {key:trajectory}, then change to D or R. The path is up to three metres long and is drawn in the direction the car is about to go.
+3. Steer slowly and watch the path change direction.
+4. The pale band is the ground the car will sweep over, mirrors included. When an obstacle is in the way, the band gets shorter or disappears: stop and steer another way. When you reverse, you also see two dark lines, the tracks of the rear wheels.
+
+> The path estimate does not take people or moving cars into account. You still have to look around yourself.

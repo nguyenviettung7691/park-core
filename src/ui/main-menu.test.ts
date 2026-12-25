@@ -3,6 +3,7 @@ import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen, type InputSetup } from './screens';
 import { roadmapColumns } from './main-menu';
+import { INFO_PAGES, INFO_TOPICS, REPO_URL } from './info-content';
 import type { ScreenContext } from '../runtime-types';
 import { menuProgress, vi as messages } from '../messages';
 import { STAGE_IDS } from '../lessons/stage-ids';
@@ -209,10 +210,23 @@ it('notes that weather does not reach the indoor garage, and only there', () => 
     .not.toContain('Bản đồ trong nhà: thời tiết không ảnh hưởng');
 });
 
-it('footer notes stay', () => {
+it('footer keeps the free-drive note and moves the trial notice to the disclaimer', () => {
   const { element } = mount();
-  expect(element.textContent).toContain(messages.sandboxLabel);
-  expect(element.textContent).toContain(messages.menuNotice);
+  expect(element.querySelector('footer.menu-notes')?.textContent).toContain(messages.sandboxLabel);
+  expect(element.textContent).not.toContain(messages.menuNotice);
+});
+
+it('footer opens each information popup and links to GitHub', () => {
+  const { element, action } = mount();
+  const nav = element.querySelector<HTMLElement>('footer .menu-info')!;
+  for (const topic of INFO_TOPICS) {
+    byText(nav, INFO_PAGES[topic].title)!.click();
+    expect(action).toHaveBeenLastCalledWith({ type: 'open-info', topic });
+  }
+  const link = nav.querySelector('a')!;
+  expect(link.href).toBe(REPO_URL);
+  expect(link.textContent).toBe('GitHub, mở trong thẻ mới');
+  expect(nav.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(6);
 });
 
 it('gamepad source shows the gamepad guide in the full controls disclosure', () => {
@@ -294,4 +308,25 @@ it('the install button sits in the menu header', () => {
   const button = element.querySelector<HTMLButtonElement>('.menu-header #install-app');
   expect(button).not.toBeNull();
   expect(button!.hidden).toBe(false);
+});
+
+it('the nav ends with the two guide links, after the four buttons', () => {
+  const { element, action } = mount({}, { ...keyboard, source: 'gamepad', ready: false });
+  const nav = element.querySelector('.menu-nav')!;
+  expect([...nav.children].map((child) => child.tagName))
+    .toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON', 'A', 'A']);
+  const links = [...nav.querySelectorAll('a')];
+  expect(links.map((link) => [link.getAttribute('href'), link.target, link.querySelector('.guide-link-label')?.textContent]))
+    .toEqual([
+      ['/guide/park-core-huong-dan-su-dung.pdf', '_blank', messages.guideVi],
+      ['/guide/park-core-user-guide-en.pdf', '_blank', messages.guideEn],
+    ]);
+  expect(links.map((link) => link.getAttribute('lang'))).toEqual([null, 'en']);
+  for (const link of links) {
+    expect(link.classList.contains('menu-nav-btn')).toBe(true);
+    expect(link.querySelector('svg.menu-nav-icon')).not.toBeNull();
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+  }
+  expect(action).not.toHaveBeenCalled();
 });

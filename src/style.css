@@ -2432,6 +2432,38 @@ svg {
   color: var(--text-muted);
 }
 
+/* The guide links are anchors that look like the buttons beside them (#3). */
+a.guide-link {
+  text-decoration: none;
+}
+
+.menu-nav a.menu-nav-btn {
+  color: var(--color-text);
+}
+
+.popup-actions a.guide-link {
+  min-height: var(--control-min);
+  padding: var(--space-1) var(--space-2);
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--radius);
+}
+
+.popup-actions a.guide-link:hover {
+  border-color: var(--color-accent);
+}
+
+.guide-link-arrow {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.menu-nav .guide-link-arrow {
+  margin-left: auto;
+}
+
 .menu-notes {
   display: grid;
   gap: 8px;
@@ -2466,6 +2498,85 @@ svg {
   .menu-nav .menu-nav-btn {
     transition: none;
   }
+}
+
+/* ---------- Main-menu information (#131) ---------- */
+.menu-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.menu-info .menu-info-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.menu-info .menu-info-item:hover,
+.menu-info .menu-info-item:focus-visible {
+  color: var(--text-strong);
+}
+
+/* Decorative: the link's hidden text already says it opens a new tab. */
+.menu-info a.menu-info-item::after {
+  content: '↗' / '';
+}
+
+.menu-info-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.info-title:focus {
+  outline: none;
+}
+
+/* Inside the edge: the popup clips anything drawn around its body. */
+.popup-body[role='region']:focus-visible {
+  outline-offset: -2px;
+}
+
+.info-card p,
+.info-list {
+  margin: 0;
+  color: var(--text-body);
+}
+
+.info-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.25rem;
+}
+
+.info-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+/* Positioned, so the hidden "new tab" text stays inside the link and cannot add scroll height. */
+.info-link {
+  position: relative;
+  color: var(--accent-300);
+  text-underline-offset: 3px;
+}
+
+.info-link:hover {
+  color: var(--text-strong);
 }
 
 /* ---------- App popups (UI batch 03) ---------- */
