@@ -26,6 +26,8 @@ const MOVING_SPEED_MPS = 0.2;
 const FIRST_STOP_DWELL_S = 0.5;
 const TIME_EPSILON_S = 1e-9;
 const SWEEP_STEP_M = 0.05;
+/** Just past a path's vertex, where the actor's box has turned on to the next segment. */
+const PAST_VERTEX_M = 1e-6;
 const STOPPED_SPEED_MPS = 0.05;
 const OTHER_HORIZON_S = 1.5;
 const OTHER_SAMPLE_M = 0.5;
@@ -1091,7 +1093,11 @@ function actorFrames(state: ActorWorldState): readonly (ActorFrame | undefined)[
   return frames;
 }
 
-/** Builds the frame's own Rule 1 corridor boxes (same samples as corridorBlocked) once per step. */
+/**
+ * Builds the frame's own Rule 1 corridor boxes (same samples as corridorBlocked) once per step. That of a
+ * walker that turns round when held has its box as turned at each vertex too: turning on the spot, its
+ * corners reach further, into what stands right beside it.
+ */
 function ensureCorridor(frame: ActorFrame): void {
   if (frame.corridorBuilt) return;
   const { definition, lookPath: path, distanceM: fromM } = frame;
@@ -1108,6 +1114,12 @@ function ensureCorridor(frame: ActorFrame): void {
   };
   for (let distanceM = fromM; distanceM < end; distanceM += SWEEP_STEP_M) add(distanceM);
   add(Math.max(end, fromM));
+  if (turnsRound(definition)) {
+    for (let i = 1; i < path.points.length - 1; i += 1) {
+      const atM = path.cumulativeM[i];
+      if (atM >= fromM && atM < end) add(atM + PAST_VERTEX_M);
+    }
+  }
   frame.corridorCount = count;
   writeBounds(frame.corridorBounds, frame.corridor, 0, 4 * count);
   frame.corridorBuilt = true;
@@ -1149,6 +1161,49 @@ function isClearing(frame: ActorFrame, other: ActorFrame): boolean {
       && flatOverlap(frame.boxes, 0, 4, other.boxes, 8 * k, 4)) return true;
   }
   return false;
+}
+
+/** The frame's way takes it away from where the other stands. */
+function leadsAway(frame: ActorFrame, other: ActorFrame): boolean {
+  locate(other.path, other.distanceM);
+  const otherX = atX, otherZ = atZ;
+  locate(frame.path, frame.distanceM);
+  const nowM = Math.hypot(atX - otherX, atZ - otherZ);
+  locate(frame.path, frame.distanceM + SWEEP_STEP_M);
+  return Math.hypot(atX - otherX, atZ - otherZ) > nowM;
+}
+
+/**
+ * The two frames' present boxes overlap and the frame is one to walk on out of the other: its way leads
+ * away. Where both do, going the same way side by side they would stay in each other: the earlier entry
+ * goes first. Going different ways, both at once come apart faster. A car stays: it stops for the walker.
+ */
+function walksOutOf(frame: ActorFrame, other: ActorFrame): boolean {
+  return flatOverlap(frame.boxes, 0, 4, other.boxes, 0, 4) && leadsAway(frame, other)
+    && (other.definition.kind === 'car' || frame.index < other.index || !goSameWay(frame, other) || !leadsAway(other, frame));
+}
+
+const turnedBox = new Float64Array(8);
+
+/** The box, the first of its list, meets the stretch another frame looks ahead over, its present box included. */
+function inCorridorOf(other: ActorFrame, box: Float64Array): boolean {
+  ensureCorridor(other);
+  for (let c = 0; c < other.corridorCount; c += 1) {
+    if (flatOverlap(other.corridor, 8 * c, 4, box, 0, 4)) return true;
+  }
+  return false;
+}
+
+/**
+ * Turning on the spot on to `path` at distanceM, the frame's box would reach into the way of another
+ * actor that is clear of it as it stands: one going by could not stop for it any more.
+ */
+function turnsIntoAnother(frame: ActorFrame, frames: readonly (ActorFrame | undefined)[],
+  path: PathGeometry, distanceM: number): boolean {
+  writeBox(turnedBox, 0, frame.definition, path, distanceM, 0);
+  return frames.some((other) => other !== undefined && other !== frame
+    && sameActorFloor(frame.definition, other.definition)
+    && inCorridorOf(other, turnedBox) && !inCorridorOf(other, frame.boxes));
 }
 
 /** Static: the two scheduled paths' swept boxes can never touch (computed once per world). */
@@ -1590,6 +1645,8 @@ const DECISION_RANK: Readonly<Record<GapDecision, number>> = {
  * gapDecision for a walker at distanceM: its box, and its next GAP_LOOKAHEAD_M as the hull of
  * the boxes at each end of every path segment within it. Across a vertex each segment's piece is
  * checked on its own (a hull over the corner would cut it), and the strongest decision wins.
+ * A walker that turns round when held also looks at its box as it stands once turned at the vertex:
+ * its corners reach further there, into a learner standing right beside it.
  */
 function walkerGap(definition: ActorDefinition, path: PathGeometry, distanceM: number,
   learner: LearnerState): GapDecision {
@@ -1606,7 +1663,9 @@ function walkerGap(definition: ActorDefinition, path: PathGeometry, distanceM: n
   };
   for (let i = 1; i < path.points.length - 1; i += 1) {
     const atM = path.cumulativeM[i];
-    if (atM > distanceM && atM < endM) piece(planBox(definition, path, atM));
+    if (atM <= distanceM || atM >= endM) continue;
+    piece(planBox(definition, path, atM));
+    if (turnsRound(definition)) from = [...from, ...planBox(definition, path, atM + PAST_VERTEX_M)];
   }
   piece(planBox(definition, path, endM));
   return decision;
@@ -1747,13 +1806,16 @@ function advanceActor(
       aheadM + passStandoffM(definition, cursor, path), learnerScratch.points, 0,
       learnerScratch.count, learnerScratch.bounds);
   // Rule 1b: other actors in the corridor (never near misses or contacts). Deadlock-free:
-  // - another actor's CURRENT box is always yielded to, whatever the schedule order;
+  // - another actor's CURRENT box is always yielded to, whatever the schedule order, except that of two
+  //   walkers that turn round (turnsRound) and stand in each other, one whose way leads out walks on, as
+  //   does such a walker standing in a car;
   // - its projected boxes (next OTHER_HORIZON_S) only when it is an earlier schedule entry or is
   //   committed (held by the learner, or leaving on a detour), and only while this actor's own box
   //   is not already on the other's path ahead (then stopping would leave it there; keep clearing);
-  // - a detouring actor yields only to other actors' current boxes (never to projections), and
-  //   a detourer held BLOCKED_WAIT_S simply finishes, or, held BLOCKED_ON_WAY_BACK_WAIT_S, turns
-  //   round (turnsRound), so there is no deadlock;
+  // - a detouring actor yields only to other actors' current boxes (never to projections), but for the
+  //   exceptions below, and a detourer held BLOCKED_WAIT_S simply finishes. One that turns round
+  //   (turnsRound) turns instead, on its way back after BLOCKED_ON_WAY_BACK_WAIT_S: turned round, it no
+  //   longer faces what held it, or, if they stand in each other, its way leads out;
   // - except that a passing car also yields to the projection of an actor clearing its path, which
   //   will not stop for it;
   // - a car keeps off the whole way back of a reversing car (a detourer), not only its projection:
@@ -1763,7 +1825,10 @@ function advanceActor(
   // - a walker that turns round when held yields to a car's projection on its detours too, unless it
   //   is already in the car's way: a car cannot stop for one that steps out right in front of it;
   // - where the ways of two walkers on a detour cross, the later entry yields to the earlier one's
-  //   projection too: each looking out for the other's box alone, both would step into the crossing.
+  //   projection too: each looking out for the other's box alone, both would step into the crossing;
+  // - of two walkers that turn round, one with the other on its path ahead, but not on the other's own,
+  //   yields to the other's projection whatever the order: the other is clearing that path, towards it,
+  //   and does not stop.
   // A mutual hold (both boxes in each other's corridors) ends via the Rule 5 detour timer, which
   // 'wait' and 'pass' cars do not have: their routes must not let one arise.
   const own = frames[index];
@@ -1775,14 +1840,16 @@ function advanceActor(
       && state.apart[index * state.cursors.length + other.index]) return false;
     ensureCorridor(own);
     if (boundsApart(own.corridorBounds, 0, other.sweepBounds, 0)) return false;
-    if (corridorMeets(own, other, 0)) return true;
     const walkers = own.definition.kind === 'pedestrian' && other.definition.kind === 'pedestrian';
-    if (walkers && isClearing(own, other) && isClearing(other, own) && corridorsMeet(own, other)) return true;
-    const laterAcross = walkers && other.onDetour && other.index < index && !goSameWay(own, other);
+    const bothTurnRound = walkers && turnsRound(own.definition) && turnsRound(other.definition);
     // It stays here to turn round and walk back over a road, so it looks for cars coming, as on its way out.
     const crossesCar = turnsRound(own.definition) && other.definition.kind === 'car';
-    if (own.onDetour && !laterAcross && !crossesCar && (!passing || !isClearing(other, own))) return false;
-    if (!own.onDetour && !(other.index < index || other.committed)) return false;
+    if (corridorMeets(own, other, 0)) return !((bothTurnRound || crossesCar) && walksOutOf(own, other));
+    if (walkers && isClearing(own, other) && isClearing(other, own) && corridorsMeet(own, other)) return true;
+    const laterAcross = walkers && other.onDetour && other.index < index && !goSameWay(own, other);
+    const comesAtIt = bothTurnRound && !goSameWay(own, other) && isClearing(other, own);
+    if (own.onDetour && !laterAcross && !comesAtIt && !crossesCar && (!passing || !isClearing(other, own))) return false;
+    if (!own.onDetour && !(other.index < index || other.committed || comesAtIt)) return false;
     // A yield-or-go walker also yields to the other's path just ahead of its projection: an
     // actor pulling away from a stop projects almost nothing at first, and a walker brakes late.
     const projectionEnd = yields !== undefined && !own.onDetour ? other.pathEnd
@@ -1942,8 +2009,12 @@ function advanceActor(
   const timedOut = heldS >= HELD_BY_LEARNER_MAX_S - TIME_EPSILON_S
     || (giveWay && giveWayS >= GIVE_WAY_MAX_S - TIME_EPSILON_S);
   if (!finished && (waited || timedOut)) {
+    // A walker that turns round when held lets one going by pass first, and turns the moment it can.
+    const waitsToTurn = (onto: PathGeometry, atM: number) => own !== undefined && turnsRound(definition)
+      && turnsIntoAnother(own, frames, onto, atM);
     const turnRound = (): ActorAdvance => {
       const turned = turnedRound(definition, state.paths[index], path, cursor, distanceM);
+      if (waitsToTurn(turned.detour ?? state.paths[index], turned.distanceM)) return { cursor: moved, nearMiss, contact };
       return {
         cursor: {
           ...moved, ...turned, speedMps: 0, blockedS: 0, yieldS: 0, giveWayS: 0, walkOnAtEdge: false,
@@ -1964,6 +2035,7 @@ function advanceActor(
         const round = walkRoundPath(definition, path, distanceM, sideLateralM,
           roomAheadOf(yields, state.paths[index], cursor, path), routeOffsetOf(cursor, path));
         if (round === null && turnsRound(definition)) return turnRound();
+        if (round !== null && waitsToTurn(round, 0)) return { cursor: moved, nearMiss, contact };
         // Blocked again after turning back: leave, as any other twice-blocked actor does.
         if (round === null && cursor.detour !== null && !cursor.stepAside) {
           return { cursor: { ...moved, finished: true }, nearMiss, contact };
