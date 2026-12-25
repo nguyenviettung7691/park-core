@@ -44,14 +44,14 @@ it('names the history buttons as the app does', () => {
 
 it('links a published build to its commit', () => {
   const sha = '5712fa9'.padEnd(40, '0');
-  const section = versionSection('0.1.0', sha);
-  expect(section.paragraphs).toEqual(['Phiên bản 0.1.0, bản dựng 5712fa9']);
+  const section = versionSection('0.2.0', sha);
+  expect(section.paragraphs).toEqual(['Phiên bản 0.2.0, bản dựng 5712fa9']);
   expect(section.links?.[0]?.href).toBe(`${REPO_URL}/commit/${sha}`);
 });
 
 it('shows a local build without a link', () => {
-  const section = versionSection('0.1.0', 'unavailable');
-  expect(section.paragraphs).toEqual(['Phiên bản 0.1.0, bản dựng cục bộ']);
+  const section = versionSection('0.2.0', 'unavailable');
+  expect(section.paragraphs).toEqual(['Phiên bản 0.2.0, bản dựng cục bộ']);
   expect(section.links).toBeUndefined();
 });
 

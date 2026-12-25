@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -42,4 +43,14 @@ describe('release check', () => {
     expect(run.stdout).toContain('::error::');
     expect(run.stdout).toContain('GITHUB_REF');
   });
+});
+
+it('has notes for the version in package.json, with links that work on a release page', () => {
+  const read = (path) => readFileSync(join(root, path), 'utf8');
+  const { version } = JSON.parse(read('package.json'));
+  const lock = JSON.parse(read('package-lock.json'));
+  expect([lock.version, lock.packages[''].version]).toEqual([version, version]);
+  const links = [...read(`docs/releases/v${version}.md`).matchAll(/\]\(([^)]+)\)/g)].map(([, link]) => link);
+  expect(links.length).toBeGreaterThan(0);
+  expect(links.filter((link) => !link.startsWith('https://'))).toEqual([]);
 });

@@ -3,6 +3,7 @@
 [![Build and deploy](https://github.com/nguyenviettung7691/park-core/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/nguyenviettung7691/park-core/actions/workflows/pages.yml)
 [![Nightly tests](https://github.com/nguyenviettung7691/park-core/actions/workflows/full-tests.yml/badge.svg?branch=main)](https://github.com/nguyenviettung7691/park-core/actions/workflows/full-tests.yml)
 [![Live site](https://img.shields.io/website?url=https%3A%2F%2Fpark-core.nguyenviettung.id.vn&label=live%20site)](https://park-core.nguyenviettung.id.vn/)
+[![Version](https://img.shields.io/github/package-json/v/nguyenviettung7691/park-core?label=version)](https://github.com/nguyenviettung7691/park-core/releases)
 [![Three.js](https://img.shields.io/github/package-json/dependency-version/nguyenviettung7691/park-core/three?logo=threedotjs&label=Three.js)](https://threejs.org/)
 [![cannon-es](https://img.shields.io/github/package-json/dependency-version/nguyenviettung7691/park-core/cannon-es?label=cannon-es)](https://pmndrs.github.io/cannon-es/)
 [![TypeScript](https://img.shields.io/github/package-json/dependency-version/nguyenviettung7691/park-core/dev/typescript?logo=typescript&label=TypeScript)](https://www.typescriptlang.org/)
