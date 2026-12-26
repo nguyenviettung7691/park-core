@@ -302,6 +302,22 @@ describe('driving mix', () => {
       expect((ROOM_PEAK_GAIN + fromOutside * shelterScale(frame) + inside * indoorScale(frame)) *
         DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
     }
+    // The same in the car park, which has no fans or drips. Its roof is in the open, so there, as on
+    // the outdoor maps, the weather's own set (above) is not added to the map's.
+    const carparkInside = ECHO_BIKE_PEAK_GAIN + SQUEAK_PEAK_GAIN + DOOR_PEAK_GAIN + CHIME_PEAK_GAIN;
+    const carparkStreet = AIR_PEAK_GAIN + TRAFFIC_PEAK_GAIN * 0.8 + ROOSTER_PEAK_GAIN;
+    for (const nearOutside of [0, 0.25, 0.5, 0.75, 1]) {
+      const frame = {
+        environmentId: 'carpark', conditions: { timeOfDay: 'daybreak', weather: 'storm' },
+        covered: true, nearOutside,
+      } as const;
+      const fromOutside = RAIN_PEAK_GAIN + WIND_PEAK_GAIN * 0.3 + THUNDER_PEAK_GAIN + carparkStreet;
+      expect((ROOM_PEAK_GAIN + fromOutside * shelterScale(frame) + carparkInside * indoorScale(frame)) *
+        DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
+      const onRoof = { ...frame, covered: false, nearOutside: 1 };
+      expect((ROOM_PEAK_GAIN * 0.3 + carparkStreet * shelterScale(onRoof) + carparkInside * indoorScale(onRoof)) *
+        DUCK_FACTOR).toBeLessThanOrEqual(TONE_GAIN * 0.5);
+    }
     // The busiest alley, two-way and park sets, every bed and one-shot at its full peak.
     for (const set of [
       [AIR_PEAK_GAIN, TRAFFIC_PEAK_GAIN, CRICKETS_PEAK_GAIN, BARK_PEAK_GAIN, ROOSTER_PEAK_GAIN,

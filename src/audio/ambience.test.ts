@@ -674,8 +674,9 @@ describe('createAmbienceSounds one-shots', () => {
       'motorbike@89.2 thunder@90.0 rooster@105.3 thunder@108.4'],
     ['park', 'heavy-rain', 23, 'frogs@7.0 bird@16.4 frogs@26.8 frogs@40.3 frogs@52.7 bird@55.8 ' +
       'rooster@58.1 frogs@66.4 frogs@83.4 thunder@83.6 bird@86.0 frogs@95.3 frogs@106.4 frogs@119.2'],
-    ['carpark', 'storm', 12, 'thunder@28.6 rooster@42.5 thunder@55.8 thunder@66.9 thunder@78.3 ' +
-      'rooster@100.6 thunder@108.0'],
+    ['carpark', 'storm', 24, 'thunder@11.0 door@28.1 echoBike@30.9 squeak@32.7 thunder@40.5 ' +
+      'thunder@62.7 echoBike@64.5 door@77.1 rooster@82.8 thunder@88.3 chime@89.2 squeak@90.1 ' +
+      'echoBike@107.9 thunder@115.4'],
   ] as const)('keeps the random sequence of %s', (environmentId, weather, draws, sequence) => {
     let seed = 7;
     let drawn = 0;

@@ -13,10 +13,10 @@ const { topLineZ, upLineX, downLineX, southLineZ, topY } = basement;
 const LOW_Y = 3, HIGH_Y = 6;
 
 /** Faces of a box by the side they look to; the top, against the ceiling, is left out. */
-const under = (xs, ys, zs, color) => boxFaces(xs, ys, zs, color).filter((_, i) => i !== 1);
+export const under = (xs, ys, zs, color) => boxFaces(xs, ys, zs, color).filter((_, i) => i !== 1);
 
 /** A six-sided pipe along x (`axis` 0) or z (2) round (y, across). */
-function pipe(axis, [from, to], across, y, r, color) {
+export function pipe(axis, [from, to], across, y, r, color) {
   const at = (along, i) => {
     const [side, up] = [across + Math.sin(i * Math.PI / 3) * r, y + Math.cos(i * Math.PI / 3) * r];
     return axis === 0 ? [along, up, side] : [side, up, along];
@@ -33,7 +33,7 @@ const brackets = (zs, [x0, x1], y) => zs.flatMap((z) => under([x0, x1], [y, y + 
     .filter((face, i) => i !== 1))));
 
 /** A tin duct with a seam round it every 2.4 m and a grille on the side air comes out of. */
-function duct(axis, [from, to], [a0, a1], [y0, y1], grille) {
+export function duct(axis, [from, to], [a0, a1], [y0, y1], grille) {
   const box = (along, across, ys, color) => (axis === 0
     ? under(along, ys, across, color) : under(across, ys, along, color));
   const faces = box([from, to], [a0, a1], [y0, y1], palette.ductMetal);
@@ -182,24 +182,25 @@ export const basementSigns = [
   { shows: 'give-way', lane: 'top', x: 19.4, z: topLineZ - 1.6, y: 5.24, axis: 0, sign: -1 },
 ];
 
-/** A block arrow on a sign, pointing up (`ahead`) or to the reader's right, `m` across. */
-function signArrow(frame, turn, s, y, m, w, color) {
-  const shape = (...points) => ({ color, points: points.map(([a, b]) => (turn === 'right'
-    ? frame.at(s + b * m, y - a * m, w) : frame.at(s + a * m, y + b * m, w))) });
+/** A block arrow on a sign, pointing up (`ahead`) or to the reader's `right` or `left`, `m` across. */
+export function signArrow(frame, turn, s, y, m, w, color) {
+  const turned = { right: ([a, b]) => [b, -a], left: ([a, b]) => [-b, a] }[turn] ?? ((point) => point);
+  const shape = (...points) => ({ color, points: points.map(turned).map(([a, b]) => frame.at(s + a * m, y + b * m, w)) });
   return [shape([-0.1, -0.5], [0.1, -0.5], [0.1, 0.02], [-0.1, 0.02]), shape([-0.36, 0], [0.36, 0], [0, 0.5])];
 }
 
-/** A lit box with one line of text for whoever faces it, on two rods. */
-function litBoard(out, { shows, arrow, x, z, y, axis, sign, widthM, heightM = 0.42, colors: [board, ink] }, ceilingY) {
+/** A lit box with one line of text for whoever faces it, on two rods; without a ceiling, on something else. */
+export function litBoard(out, { shows, arrow, x, z, y, axis, sign, widthM, heightM = 0.42, colors: [board, ink],
+  shiftM = arrow ? -0.25 : 0 }, ceilingY) {
   const half = widthM / 2, depth = 0.03;
   const frame = boardFrame(x, z, axis, sign);
   const ranges = axis === 0 ? [[x - depth, x + depth], [y, y + heightM], [z - half, z + half]]
     : [[x - half, x + half], [y, y + heightM], [z - depth, z + depth]];
-  const cap = heightM * 0.5, room = widthM - 0.3 - (arrow ? 0.5 : 0);
+  const cap = heightM * 0.5, room = widthM - 0.3 - 2 * Math.abs(shiftM);
   out.lit.push(...boxFaces(...ranges, board),
-    ...lettering(frame, shows, [arrow ? -0.25 : 0, y + heightM * 0.23], cap, room, depth + 0.004, ink),
+    ...lettering(frame, shows, [shiftM, y + heightM * 0.23], cap, room, depth + 0.004, ink),
     ...arrow ? signArrow(frame, arrow, half - 0.32, y + heightM / 2, heightM * 0.75, depth + 0.004, ink) : []);
-  for (const s of [-half + 0.2, half - 0.2]) {
+  for (const s of ceilingY === undefined ? [] : [-half + 0.2, half - 0.2]) {
     const [px, , pz] = frame.at(s, 0, 0);
     out.hung.push(...under([px - 0.015, px + 0.015], [y + heightM, ceilingY], [pz - 0.015, pz + 0.015], palette.metal));
   }
@@ -221,7 +222,7 @@ function heightBar(out, { shows, x, z, y, axis, sign, widthM }) {
 }
 
 /** A round no-entry sign, or a give-way triangle, on a rod; plain behind. */
-function trafficSign(out, { shows, x, z, y, axis, sign }, ceilingY) {
+export function trafficSign(out, { shows, x, z, y, axis, sign }, ceilingY) {
   const r = 0.33, middle = y + r;
   const front = boardFrame(x, z, axis, sign), back = boardFrame(x, z, axis, -sign);
   if (shows === 'no-entry') {
@@ -235,6 +236,7 @@ function trafficSign(out, { shows, x, z, y, axis, sign }, ceilingY) {
     out.hung.push(triangle(back, 0.33, 0.01, palette.metal));
     out.lit.push(triangle(front, 0.33, 0.01, palette.trafficRed), triangle(front, 0.21, 0.014, palette.flagYellow));
   }
+  if (ceilingY === undefined) return;
   out.hung.push(...under([x - 0.015, x + 0.015], [middle + r * 0.6, ceilingY], [z - 0.008, z + 0.008], palette.metal));
 }
 
@@ -245,23 +247,25 @@ export const basementMirrors = [
   // In front of the pipes along the wall.
   { at: [24.85, 5.6, -26.6], look: [-1, -0.6] },
 ];
-function roundMirrors() {
-  return basementMirrors.flatMap(({ at: [x, y, z], look }) => {
-    const length = Math.hypot(...look), [nx, nz] = look.map((value) => value / length);
-    const frame = (side) => ({ at: (s, up, w) => [x + side * (s * nz + w * nx), up, z + side * (-s * nx + w * nz)] });
-    const glass = [];
-    // A bent picture of the lane: ceiling, walls and floor as three bands.
-    const r = 0.29, bands = [[-1, -0.25, palette.epoxyGreen], [-0.25, 0.3, palette.mirrorGlass], [0.3, 1, palette.lobbyWall]];
-    for (const [low, high, color] of bands) {
-      // Between two angles of the rim, up its right side and down its left.
-      const rim = [0, 1, 2, 3].map((n) => Math.asin(low) + (Math.asin(high) - Math.asin(low)) * n / 3);
-      glass.push({ color, points: [...rim, ...rim.map((angle) => Math.PI - angle).reverse()]
-        .map((angle) => frame(1).at(Math.cos(angle) * r, y + Math.sin(angle) * r, 0.024)) });
-    }
-    return [disc(frame(1), y, 0.36, 0.018, palette.signOrange), disc(frame(-1), y, 0.36, 0, palette.trim), ...glass,
-      ...under([x - 0.02, x + 0.02], [y + 0.3, y > LOW_Y ? HIGH_Y : LOW_Y], [z - 0.02, z + 0.02], palette.metal)];
-  });
+/** A round mirror that looks along [x, z], with a bent picture of the lane: ceiling, walls and floor as three bands. */
+export function roundMirror([x, y, z], look, { rimM = 0.36, glassM = 0.29, floorColor = palette.epoxyGreen } = {}) {
+  const length = Math.hypot(...look), [nx, nz] = look.map((value) => value / length);
+  const frame = (side) => ({ at: (s, up, w) => [x + side * (s * nz + w * nx), up, z + side * (-s * nx + w * nz)] });
+  const glass = [];
+  const bands = [[-1, -0.25, floorColor], [-0.25, 0.3, palette.mirrorGlass], [0.3, 1, palette.lobbyWall]];
+  for (const [low, high, color] of bands) {
+    // Between two angles of the rim, up its right side and down its left.
+    const rim = [0, 1, 2, 3].map((n) => Math.asin(low) + (Math.asin(high) - Math.asin(low)) * n / 3);
+    glass.push({ color, points: [...rim, ...rim.map((angle) => Math.PI - angle).reverse()]
+      .map((angle) => frame(1).at(Math.cos(angle) * glassM, y + Math.sin(angle) * glassM, 0.024)) });
+  }
+  return [disc(frame(1), y, rimM, 0.018, palette.signOrange), disc(frame(-1), y, rimM, 0, palette.trim), ...glass];
 }
+const roundMirrors = () => basementMirrors.flatMap(({ at, look }) => {
+  const [x, y, z] = at;
+  return [...roundMirror(at, look),
+    ...under([x - 0.02, x + 0.02], [y + 0.3, y > LOW_Y ? HIGH_Y : LOW_Y], [z - 0.02, z + 0.02], palette.metal)];
+});
 
 /** Boards that name a place rather than a lane. */
 const PLACES = [{ shows: 'XE MÁY', x: -10, z: 20.5, y: 2.27, axis: 2, sign: -1, widthM: 2, colors: BLUE }];

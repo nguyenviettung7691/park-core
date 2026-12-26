@@ -128,7 +128,7 @@ function bump([x0, x1], [z0, z1]) {
 }
 
 /** A channel with a grating across a lane, or a square gully. */
-function drain([x0, x1], [z0, z1], bars) {
+export function drain([x0, x1], [z0, z1], bars) {
   const step = (x1 - x0) / bars;
   return [patch([x0, x1], [z0, z1], LAYER.drain, palette.cable),
     ...Array.from({ length: bars }, (_, i) => patch([x0 + (i + 0.3) * step, x0 + (i + 0.7) * step],
@@ -136,7 +136,7 @@ function drain([x0, x1], [z0, z1], bars) {
 }
 
 /** Two dark streaks where cars turn right, from `startRad` on round (x, z). */
-function tyreMarks(x, z, startRad, radii = [4.2, 5.75], sweepRad = Math.PI / 2) {
+export function tyreMarks(x, z, startRad, radii = [4.2, 5.75], sweepRad = Math.PI / 2) {
   const steps = 7, at = (r, angle) => {
     const [px, pz] = [x + Math.cos(angle) * r, z + Math.sin(angle) * r];
     return [px, floorAt(px, pz) + LAYER.tyre, pz];
@@ -150,7 +150,7 @@ function tyreMarks(x, z, startRad, radii = [4.2, 5.75], sweepRad = Math.PI / 2) 
 }
 
 /** An uneven damp patch. */
-const damp = (x, z, rx, rz, color) => ({ color, points: Array.from({ length: 18 }, (_, i) => {
+export const damp = (x, z, rx, rz, color) => ({ color, points: Array.from({ length: 18 }, (_, i) => {
   const angle = -2 * Math.PI * i / 18, r = 0.85 + 0.1 * Math.sin(2 * angle + x) + 0.07 * Math.sin(3 * angle + z);
   const [px, pz] = [x + Math.cos(angle) * rx * r, z + Math.sin(angle) * rz * r];
   return [px, floorAt(px, pz) + LAYER.damp, pz];

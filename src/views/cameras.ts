@@ -185,6 +185,8 @@ export function chaseOccluders(
 }
 
 const OVERHEAD_HEIGHT_M = 20;
+/** The overhead inset shows this far ahead, behind and to each side of the car, turned with it. */
+export const OVERHEAD_REACH_M = 5;
 const OVERHEAD_MIN_NEAR_M = 0.1;
 /**
  * How far under the lowest ceiling the overhead inset cuts: past the art-only ceiling beams (at most
@@ -279,7 +281,8 @@ export function createViews(
   const chaseCamera = new PerspectiveCamera(60, 1, 0.1, 100);
   chaseCamera.name = 'chase-camera';
   chaseCamera.layers.mask = VIEW_LAYERS;
-  const overheadCamera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
+  const overheadCamera = new OrthographicCamera(
+    -OVERHEAD_REACH_M, OVERHEAD_REACH_M, OVERHEAD_REACH_M, -OVERHEAD_REACH_M, 0.1, 100);
   overheadCamera.name = 'overhead-camera';
   overheadCamera.layers.mask = OVERHEAD_LAYERS;
   const overlayCamera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);

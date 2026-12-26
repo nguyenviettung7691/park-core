@@ -15,7 +15,7 @@ import { alleyFronts } from '../../tools/asset-designs/alley-fronts.mjs';
 import { palette } from '../../tools/asset-designs/palette.mjs';
 import { twoWayFronts } from '../../tools/asset-designs/twoWay-fronts.mjs';
 import {
-  readGlbBytes, CANOPY_BASE_M, meshPositions, meshTriangles, drawnMeshes, lowestOver,
+  readGlbBytes, CANOPY_BASE_M, meshPositions, meshTriangles, drawnMeshes, lowestOver, floatingParts,
 } from './generate-assets-test-utils.mjs';
 
 describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
@@ -109,38 +109,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     });
 
     it('leaves nothing floating: whatever is drawn is joined on to a wall, a solid or the ground', () => {
-      // An air conditioner hangs 4 cm off its wall, on brackets too small to draw.
-      const JOIN_M = 0.045, CELL_M = 0.5;
-      const boxes = upright.map(({ points }) => [0, 1, 2].map((axis) =>
-        [Math.min(...points.map((point) => point[axis])), Math.max(...points.map((point) => point[axis]))]));
-      const parent = boxes.map((_, i) => i);
-      const root = (i) => {
-        while (parent[i] !== i) i = parent[i] = parent[parent[i]];
-        return i;
-      };
-      const cells = new Map();
-      const solidBoxes = solids.map(({ centerM, halfExtentsM }) => centerM.map((middle, axis) =>
-        [middle - halfExtentsM[axis], middle + halfExtentsM[axis]]));
-      const touch = (a, b) => a.every(([low, high], axis) => low <= b[axis][1] + JOIN_M && high >= b[axis][0] - JOIN_M);
-      const held = new Set();
-      // What is on a building is held by it, and holds nothing: neighbours must not hold each other up in the air.
-      boxes.forEach((box, i) => {
-        if (box[1][0] < JOIN_M || solidBoxes.some((solid) => touch(box, solid))) held.add(i);
-        const [[i0, i1], [j0, j1], [k0, k1]] = box.map(([low, high]) =>
-          [Math.floor((low - JOIN_M) / CELL_M), Math.floor((high + JOIN_M) / CELL_M)]);
-        for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) for (let c = k0; c <= k1; c++) {
-          const key = `${a},${b},${c}`;
-          const cell = cells.get(key) ?? cells.set(key, []).get(key);
-          for (const other of cell) {
-            if (root(other) !== root(i) && touch(boxes[other], box)) parent[root(other)] = root(i);
-          }
-          cell.push(i);
-        }
-      });
-      const heldRoots = new Set([...held].map(root));
-      const floating = boxes.filter((_, i) => !heldRoots.has(root(i)))
-        .map((box) => box.map(([low, high]) => ((low + high) / 2).toFixed(2)).join(', '));
-      expect([...new Set(floating)].slice(0, 10)).toEqual([]);
+      expect(floatingParts(upright, solids).slice(0, 10)).toEqual([]);
     });
   });
 

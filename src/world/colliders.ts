@@ -8,7 +8,7 @@ import type {
 import type { ColliderBox } from '../runtime-types';
 import { environmentDimensions } from './environments';
 import { mapLayouts } from './maps/index';
-import type { MapLayout } from './maps/layout';
+import type { DriveKind, MapLayout } from './maps/layout';
 import { boxQuaternion } from './oriented-box';
 import { propColliders } from './props';
 import {
@@ -47,8 +47,6 @@ function assertLevelEdge(box: ColliderBox): void {
   }
 }
 
-export type DriveKind = 'free-drive' | 'lesson';
-
 /**
  * Layout maps: the flat ground slab (top at y = 0), then the layout solids, the map-end
  * boundaries and the solid props.
@@ -57,18 +55,19 @@ function layoutColliders(
   layout: MapLayout, elements: WorldElements, drive: DriveKind,
 ): readonly ColliderBox[] {
   const props = filterProps(layout.props, elements);
+  const stands = ({ only }: { readonly only?: DriveKind }) => only === undefined || only === drive;
   const [x, , z] = environmentDimensions[layout.id];
   return Object.freeze([
     { id: `${layout.id}-ground`, kind: 'ground', centerM: [0, -0.12, 0],
       halfExtentsM: [x / 2, 0.12, z / 2], yawRad: 0 },
-    ...layout.solids.map(({ id, kind, centerM, halfExtentsM, yawRad, pitchRad }): ColliderBox => {
+    ...layout.solids.filter(stands).map(({ id, kind, centerM, halfExtentsM, yawRad, pitchRad }): ColliderBox => {
       const box: ColliderBox = pitchRad === undefined
         ? { id, kind, centerM, halfExtentsM, yawRad }
         : { id, kind, centerM, halfExtentsM, yawRad, pitchRad };
       assertLevelEdge(box);
       return box;
     }),
-    ...(layout.boundaries ?? []).map(({ id, centerM, halfExtentsM }): ColliderBox =>
+    ...(layout.boundaries ?? []).filter(stands).map(({ id, centerM, halfExtentsM }): ColliderBox =>
       ({ id, kind: 'obstacle', centerM, halfExtentsM, yawRad: 0, boundary: true })),
     ...propColliders(drive === 'lesson' ? lessonProps(props) : props),
   ] satisfies ColliderBox[]);

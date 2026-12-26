@@ -6,7 +6,6 @@ import { join, posix } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, environmentSourceFiles, mapModules, reviewEnvironment } from '../../tools/asset-workflow.mjs';
 import { CANDIDATE_ENVIRONMENT_IDS, buildGlb, layoutAuthors } from '../../tools/generate-assets.mjs';
-import { profiles } from '../vehicle/profiles.ts';
 import { PROP_SPECS, templatesFor } from './props.ts';
 import { environmentDimensions } from './environments.ts';
 import { mapLayouts } from './maps/index.ts';
@@ -99,16 +98,20 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     garage: ['structure', ['bollard', 'booth', 'building', 'cabinet', 'glass', 'rail', 'ramp', 'slab', 'wall']],
     park: ['furniture', ['bench', 'bin', 'cafe', 'cart', 'exercise', 'fence', 'lamp', 'pavilion', 'platform', 'pond', 'sign',
       'temple']],
+    carpark: ['structure', ['bollard', 'building', 'cabinet', 'mirror', 'parapet', 'pillar', 'ramp', 'slab', 'wall']],
   };
   /** All that grows in the park is a mesh of its own: together they would have too many corners for one. */
   const GREENERY = ['bamboo', 'banyan', 'grove', 'hedge', 'lotus', 'plants', 'shrub', 'tree-trunk'];
-  const drawnAs = (id, art) => {
+  const drawnAs = (id, art, only) => {
+    // What stands in lessons alone is a mesh of its own, under the node that hides it otherwise.
+    if (only) return only;
     if (id === 'park' && GREENERY.includes(art)) return 'greenery';
     const [name, arts] = DRAWN_TOGETHER[id] ?? [null, []];
     return arts.includes(art) ? name : art;
   };
   /** The node each mesh of solids hangs under: the loader keeps the basement's ceiling out of the overhead inset. */
-  const parentOf = (id, art) => (id === 'garage' && { pillar: 'Pillars', ceiling: 'Ceiling' }[art]) || 'WallsAndCurbs';
+  const parentOf = (id, art) => (id === 'garage' && { pillar: 'Pillars', ceiling: 'Ceiling' }[art])
+    || { lesson: 'LessonOnly' }[art] || 'WallsAndCurbs';
   const solidsName = (art) =>
     `${art[0].toUpperCase()}${art.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())}Solids`;
   const promotedLayouts = { garage: basementLayout, roadside: oneWayLayout, alley: alleyLayout, 'two-way': twoWayLayout, park: parkLayout,
@@ -142,7 +145,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   it.each(Object.keys(layouts))('draws the %s solids at exactly their boxes, one mesh per art class', (id) => {
     const bytes = buildGlb(id);
     const json = readGlbBytes(bytes);
-    const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art));
+    const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art, solid.only));
     // One merged mesh per art class: few draw calls for the static art.
     const parents = json.nodes.flatMap((node) => (node.children ?? [])
       .map((index) => [json.nodes[index].name, node.name])).filter(([name]) => name.endsWith('Solids'));
@@ -167,8 +170,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         return [0, 2].every((axis) =>
           Math.abs(point[axis] - solid.centerM[axis]) <= solid.halfExtentsM[axis] + reachM);
       };
-      // What the basement, the alley, the two-way street and the park draw off their solids has tests of its own.
-      for (const point of ['garage', 'alley', 'two-way', 'park'].includes(id) ? [] : points) {
+      // What the basement, the alley, the two-way street, the park and the car park draw off their solids has tests of its own.
+      for (const point of ['garage', 'alley', 'two-way', 'park', 'carpark'].includes(id) ? [] : points) {
         expect(solids.some((solid) => within(solid, point, 0.05 + 1e-4) || inCanopy(solid, point)
           || overhead(solid, point)),
           `${name} vertex ${point}`).toBe(true);
@@ -192,22 +195,35 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       alley: '24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8',
       'two-way': 'c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784',
       park: '285b1e9a7ad807e4e4851f1c1fd91662acd5cfdfcea7aefa7de63e4285aafdb6',
-      carpark: '413de90767b391d558cab17a67f8ee46fa9d82283fc10caf3703f91c3028fe11',
+      carpark: 'b94c0e172ee81025be39fdd9f0128bc5ad49078731be06f7a81754c39b75fb9e',
     };
     for (const [id, sha256] of Object.entries(approved)) {
       expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);
     }
   });
 
-  it('hangs the carpark ceiling beams at least CUV height + 0.15 m over each covered deck', () => {
+  it('hangs nothing under the carpark decks lower than 2.2 m over the floor', () => {
     const bytes = buildGlb('carpark');
-    const points = meshPositions(readGlbBytes(bytes), bytes, 'Beams');
+    // The street has no deck, and the east strip, past the building's edge, has decks of its own: `generate-assets-carpark.test.mjs` looks at it too.
+    const points = meshPositions(readGlbBytes(bytes), bytes, 'Overhead').filter(([x, , z]) => x < 17.7 && z < 22);
+    // The beams, which carry the decks, reach lowest.
     expect(points.length).toBeGreaterThan(0);
-    const floors = [0, 2.8];
+    const floors = [0, 2.8, 5.6];
     for (const [, y] of points) {
       const floor = Math.max(...floors.filter((f) => f <= y));
-      expect(y - floor, `beam vertex at ${y}`).toBeGreaterThanOrEqual(profiles.cuv.bodySizeM[1] + 0.15);
+      expect(y - floor, `vertex at ${y}`).toBeGreaterThanOrEqual(CANOPY_BASE_M - 1e-4);
     }
+  });
+
+  it('raises the carpark barrier arm over 2.2 m for free drive, across the way in', () => {
+    const bytes = buildGlb('carpark');
+    const json = readGlbBytes(bytes);
+    expect(childNames(json, 'FreeDriveOnly')).toEqual(['FreeDriveArt']);
+    // Over the lane beside the housing: nothing else hangs there.
+    const lane = meshPositions(json, bytes, 'FreeDriveArt').filter(([x, y, z]) => x > 7.5 && x < 11.95 && y > 0.1 && z > 21.2);
+    expect(Math.min(...lane.map(([, y]) => y))).toBeGreaterThan(2.2);
+    expect(Math.max(...lane.map(([, y]) => y))).toBeLessThan(2.55);
+    expect(Math.max(...lane.map(([x]) => x))).toBeGreaterThan(11);
   });
 
   it.each(Object.keys(layouts))('writes the candidate %s only where --environment --out points, mirroring the repo layout', (id) => {

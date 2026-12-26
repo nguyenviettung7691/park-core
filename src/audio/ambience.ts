@@ -1,7 +1,7 @@
 /**
  * Weather, time-of-day and map ambience: looping noise beds built lazily on the first frame that
  * needs each one, plus scheduled one-shots (thunder, rooster, birds, barks, street horns,
- * motorbikes and vendor calls, the basement's motorbikes, tyres, doors, lift and drips, and the
+ * motorbikes and vendor calls, the indoor maps' motorbikes, tyres, doors, lift and drips, and the
  * alley's kitchens and televisions, the school's bell and children, and the park's frogs), all
  * heard through one shared cabin low-pass on the driving bus.
  */
@@ -211,7 +211,7 @@ export function createAmbienceSounds(
       playOne(oneShots.children, CHILDREN_PEAK_GAIN * shelter, 0);
     }
     if (due('frogs', plan.frogs, stepS)) playOne(oneShots.frogs, FROG_PEAK_GAIN * shelter, 0);
-    // The basement's own, heard indoors: shelter does not touch them, nearing the street does.
+    // The indoor maps' own, heard indoors: shelter does not touch them, nearing the street does.
     const indoor = indoorScale(frame);
     if (due('echoBikes', plan.echoBikes, stepS)) {
       playOne(oneShots.echoBike, ECHO_BIKE_PEAK_GAIN * indoor, 0);

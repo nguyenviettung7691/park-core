@@ -762,6 +762,37 @@ describe('scripted actors', () => {
         expect(waitsFor(at(-14, -35, EAST, 3), giving(), [turnsOff])).toBe(false);
       });
 
+      it('counts both ways a learner on a car\'s route may go on, where one more is named (learnerRoute)', () => {
+        // The other car goes straight on south; the learner may turn east across the stretch instead.
+        const straight = driver([[-12, -70], [-12, 20]], CRUISE, { detour: waitDetour }, 'car-straight');
+        const learnerRoute = { path: [[-12, -70], [-12, -35], [20, -35]] } as const;
+        const southward = at(-12, -44, Math.PI, 3);
+        expect(waitsFor(southward, giving(), [straight])).toBe(false);
+        expect(waitsFor(southward, giving({ learnerRoute }), [straight])).toBe(true);
+        expect(waitsFor(southward, giving({ learnerRoute }))).toBe(true);
+        // Not for one that stands there, nor going the other way, nor on another deck.
+        expect(waitsFor(at(-12, -44, Math.PI), giving({ learnerRoute }))).toBe(false);
+        expect(waitsFor(at(-12, -44, 0, 3), giving({ learnerRoute }))).toBe(false);
+        expect(waitsFor(southward, giving({ pathY: [2.8, 2.8], learnerRoute: { ...learnerRoute, pathY: [2.8, 2.8, 2.8] } })))
+          .toBe(false);
+        expect(() => createActorWorld({ kind: 'ambient', entries: [{ actor: giving({ learnerRoute: { ...learnerRoute, pathY: [0] } }),
+          startS: 0, periodS: 9 }] }, 'realistic')).toThrow(/one height per path point/);
+      });
+
+      it('goes on past a learner who stands short of the stretch with a car queued behind (giveWayPastLearner)', () => {
+        // The other car comes east across the stretch; the learner stands in its lane at x = -12.
+        const queued = driver([[-40, -35], [60, -35]], CRUISE, { detour: waitDetour }, 'car-queued');
+        const laneClear = (input: LearnerState, actor: ActorDefinition) => {
+          const schedule: ActorSchedule = { kind: 'ambient', entries: [{ actor, startS: 12, periodS: 1000 },
+            { actor: queued, startS: 0, periodS: 1000 }] };
+          return gwOf(run(createActorWorld(schedule, 'realistic'), input, 40 * 120)).distanceM > STRETCH[1];
+        };
+        expect(laneClear(at(-12, -35, EAST), giving({ giveWayPastLearner: true }))).toBe(true);
+        expect(laneClear(at(-12, -35, EAST), giving())).toBe(false);
+        // One who creeps on lets the other car through as far as the stretch.
+        expect(laneClear(at(-12, -35, EAST, 1), giving({ giveWayPastLearner: true, giveWayToLearner: undefined }))).toBe(false);
+      });
+
       it('does not count a learner coming up behind it', () => {
         expect(waitsFor(at(0, 8, 0, 2))).toBe(false);
         expect(waitsFor(at(0.8, 8, 0, 2))).toBe(false);

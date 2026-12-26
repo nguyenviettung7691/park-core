@@ -1,7 +1,9 @@
 import type { EnvironmentId, Vec3Data } from '../../contracts';
 import { environmentDimensions } from '../environments';
 import { basement } from '../maps/basement';
-import { CARPARK_FLOORS_Y, carparkRamps } from '../maps/carpark';
+import {
+  CARPARK_FLOORS_Y, CARPARK_SLAB_M, carparkBuilding, carparkDownRamps, carparkRamps, carparkStreet,
+} from '../maps/carpark';
 
 /** True when a map-space point (maps are centred on the origin) is sheltered. */
 type Shelter = (x: number, y: number, z: number) => boolean;
@@ -17,17 +19,33 @@ const garage: Shelter = (x, y, z) =>
   inFootprint('garage', x, z) && y < environmentDimensions.garage[1];
 
 /**
- * The car park: L0 and L1 sit under the L2 slab, which spans the whole 36 x 44 m footprint except
- * the west ramp strip. In the strip the only cover is the upper ramp (L1 to L2) itself, so a car
- * on the lower ramp drives under it while a car on the upper ramp is out in the weather.
+ * Under a deck or ramp whose top is at `topY`. A car driving on it has just that height, give or
+ * take rounding (0.09 m less where it tips over a ramp's head), so what counts is the underside.
+ */
+const under = (y: number, topY: number): boolean => y < topY - CARPARK_SLAB_M;
+
+/**
+ * The car park: L0 and L1 sit under the L2 slab, which spans the whole 36 x 44 m building except
+ * the west ramp strip. In each strip the only cover is the upper ramp (L1 to L2) itself, so a car
+ * on the lower ramp drives under it while a car on the upper ramp is out in the weather. So is one
+ * on the L1 landing at the foot of the east strip. On the street only the gateways and the passage
+ * under the building across it are covered.
  */
 const carpark: Shelter = (x, y, z) => {
-  if (!inFootprint('carpark', x, z) || y >= CARPARK_FLOORS_Y[2]) return false;
-  const { footZ, headZ, laneX, grade } = carparkRamps;
-  const inRampStrip = x < laneX[1] && z > headZ && z < footZ;
-  if (!inRampStrip) return true;
-  const upperRampY = CARPARK_FLOORS_Y[1] + (footZ - z) * grade;
-  return y < upperRampY;
+  const [, l1, l2] = CARPARK_FLOORS_Y;
+  const { halfX, halfZ, stripX } = carparkBuilding;
+  if (!inFootprint('carpark', x, z)) return false;
+  if (z > halfZ) {
+    const { frontZ, roadZ, tunnelX, passageM, gatewayM } = carparkStreet;
+    return z <= frontZ[1] ? y < gatewayM : z <= roadZ[1] && x <= tunnelX && y < passageM;
+  }
+  if (z < -halfZ || x < -halfX || x > stripX) return false;
+  const inEastStrip = x > halfX;
+  const { footZ, headZ, grade } = inEastStrip ? carparkDownRamps : carparkRamps;
+  if ((inEastStrip || x < carparkRamps.laneX[1]) && z > headZ && z < footZ) {
+    return under(y, l1 + (footZ - z) * grade);
+  }
+  return under(y, inEastStrip && z >= footZ ? l1 : l2);
 };
 
 const open: Shelter = () => false;
@@ -61,16 +79,39 @@ export function isCovered(environmentId: EnvironmentId, point: Vec3Data): boolea
 /** Slack at each end of the climb, over the few millimetres a level car moves on its springs. */
 const LEVEL_SLACK_M = 0.1;
 
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+/** The street is not heard under the car park's decks this far from every open edge. */
+const OPEN_EDGE_REACH_M = 8;
+
 /**
- * How near the street a car under cover is: 0 on the basement's parking floor and 1 at street
- * level, even along the ramps between; 0 on every other map. `point` is on the ground under the
- * car: a car's centre of mass less its height above the ground.
+ * 1 in the open, and under cover less with the distance from the nearest open edge. Past the edges,
+ * in the east strip, the gateways and the passage, it stays 1. On L1 the deck above also ends at the
+ * foot of the upper west ramp, so a car comes out there as evenly as it does at an edge.
+ */
+function carparkNearOutside(x: number, y: number, z: number): number {
+  if (!carpark(x, y, z)) return 1;
+  const { halfX, halfZ, edgeM } = carparkBuilding;
+  let insideM = Math.min(halfX - edgeM - Math.abs(x), halfZ - edgeM - Math.abs(z));
+  if (!under(y, CARPARK_FLOORS_Y[1])) {
+    const { footZ, laneX } = carparkRamps;
+    insideM = Math.min(insideM, Math.hypot(Math.max(0, x - laneX[1]), z - footZ));
+  }
+  return clamp01(1 - insideM / OPEN_EDGE_REACH_M);
+}
+
+/**
+ * How near the street a car is. In the basement: 0 on the parking floor and 1 at street level, even
+ * along the ramps between. In the car park: 0 deep under the decks, 1 at the open edges and in the
+ * open. 0 on every other map. `point` is on the ground under the car: a car's centre of mass less
+ * its height above the ground.
  */
 export function nearOutside(environmentId: EnvironmentId, point: Vec3Data): number {
-  const y = point[1];
-  if (environmentId !== 'garage' || !Number.isFinite(y)) return 0;
-  const climbed = (y - LEVEL_SLACK_M) / (basement.topY - 2 * LEVEL_SLACK_M);
-  return Math.min(1, Math.max(0, climbed));
+  const [x, y, z] = point;
+  if (!Number.isFinite(y)) return 0;
+  if (environmentId === 'carpark') return carparkNearOutside(x, y, z);
+  if (environmentId !== 'garage') return 0;
+  return clamp01((y - LEVEL_SLACK_M) / (basement.topY - 2 * LEVEL_SLACK_M));
 }
 
 /** True when the whole drivable map is under cover (the garage). */
