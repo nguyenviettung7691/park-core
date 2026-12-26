@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
+import { buildGlb } from '../../tools/generate-assets.mjs';
 
 // Shared by the `generate-assets*.test.mjs` files: they run side by side, each within 20 s.
 
@@ -19,6 +21,36 @@ export function removeTemporaryRoots() {
 export function generate(root) {
   const result = spawnSync(process.execPath, [generator, root], { encoding: 'utf8' });
   expect(result.status, result.stderr).toBe(0);
+}
+
+let sharedRoot;
+/** A folder with every model, generated once for the tests of a file that only read it. */
+export function generatedRoot() {
+  if (sharedRoot === undefined) {
+    const root = mkdtempSync(join(tmpdir(), 'park-core-generated-'));
+    generate(root);
+    sharedRoot = root;
+  }
+  return sharedRoot;
+}
+
+/** For `afterAll`, in a file that calls `generatedRoot`. */
+export function removeGeneratedRoot() {
+  if (sharedRoot !== undefined) rmSync(sharedRoot, { recursive: true, force: true });
+  sharedRoot = undefined;
+}
+
+const built = new Map();
+/** The model as `buildGlb(assetId)` makes it, built once for the tests of a file: do not write to it. */
+export function builtGlb(assetId) {
+  if (!built.has(assetId)) built.set(assetId, buildGlb(assetId));
+  return built.get(assetId);
+}
+
+/** `toEqual` for whole models: that compares megabytes one element at a time. */
+export function expectSameBytes(actual, expected) {
+  expect(actual.length).toBe(expected.length);
+  expect(actual.equals(expected)).toBe(true);
 }
 
 export function readGlb(path) {

@@ -6,7 +6,7 @@ import { gearLabel, mountHud } from './hud';
 import { mountViewSettings } from './view-settings';
 import type { ScreenContext, ShellView } from '../runtime-types';
 import type {
-  AttemptSummary, CompletedAttemptRecord, SensorSnapshot, VehicleTelemetry,
+  AttemptSummary, CompletedAttemptRecord, SensorSnapshot, StageId, VehicleTelemetry,
 } from '../contracts';
 import { testGamepad } from '../test/gamepad';
 import { choose } from '../test/menu-choices';
@@ -877,6 +877,87 @@ describe('batch 06 HUD corners', () => {
     expect(rows.map((row) => row.dataset.state)).toEqual(Array<string>(total).fill('done'));
     expect(coach.querySelector('p.step-eyebrow')?.textContent).toBe(`Thao tác ${total} / ${total}`);
     hud.dispose();
+  });
+
+  describe('parking hints (#139)', () => {
+    const allDone = (stageId: StageId) => ({
+      stageId, stepIndex: scenarios[stageId].steps.length, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [],
+    });
+    function mounted(stageId: StageId, stepIndex = scenarios[stageId].steps.length) {
+      const element = root();
+      const hud = mountHud(element, vi.fn());
+      hud.setSession('running');
+      hud.updateLesson({ ...allDone(stageId), stepIndex });
+      hud.update(lessonTelemetry(), 'keyboard');
+      const block = () => element.querySelector<HTMLElement>('#lesson-strip .parking-hints')!;
+      return {
+        hud, block, coach: element.querySelector<HTMLElement>('#lesson-strip')!,
+        texts: () => [...block().querySelectorAll('p.parking-hint')].map((node) => node.textContent),
+      };
+    }
+
+    it('shows them in every lesson, during the last step and after every step is ticked', () => {
+      for (const stageId of STAGE_IDS) {
+        for (const stepIndex of [scenarios[stageId].steps.length - 1, scenarios[stageId].steps.length]) {
+          const { hud, texts, block } = mounted(stageId, stepIndex);
+          expect(block().hidden).toBe(true);
+          hud.updateParkingHints(['left-near-line', 'crooked']);
+          expect(block().hidden, `lesson ${stageId}`).toBe(false);
+          expect(texts(), `lesson ${stageId}`).toEqual([messages.parkingLeftNearLine, messages.parkingCrooked]);
+          hud.updateParkingHints([]);
+          expect(block().hidden).toBe(true);
+          expect(texts()).toEqual([]);
+          hud.dispose();
+        }
+      }
+    });
+
+    it('reads out only the hints when only they change, and nothing when nothing changes', async () => {
+      const { hud, block, coach } = mounted(4);
+      expect(block().getAttribute('role')).toBe('status');
+      expect(block().getAttribute('aria-live')).toBe('polite');
+      const list = coach.querySelector('ol.step-list');
+      hud.updateParkingHints(['kerb-far']);
+      expect(coach.querySelector('ol.step-list')).toBe(list);
+      const changes = vi.fn();
+      const observer = new MutationObserver(changes);
+      observer.observe(coach, { subtree: true, childList: true, characterData: true, attributes: true });
+      for (let time = 2; time < 20; time++) {
+        hud.updateParkingHints(['kerb-far']);
+        hud.update(lessonTelemetry({ simulationTimeS: time }), 'keyboard');
+      }
+      expect(observer.takeRecords()).toEqual([]);
+      observer.disconnect();
+      hud.dispose();
+    });
+
+    it('sets the hold-still message apart from the problems', () => {
+      const { hud, block, texts } = mounted(1);
+      hud.updateParkingHints(['crooked']);
+      expect(block().dataset.state).toBe('fix');
+      hud.updateParkingHints(['hold']);
+      expect(block().dataset.state).toBe('hold');
+      expect(texts()).toEqual([messages.parkingHold]);
+      hud.dispose();
+    });
+
+    it('names the engine key of the device in use', () => {
+      const { hud, texts } = mounted(1);
+      hud.updateParkingHints(['engine-off']);
+      expect(texts()).toEqual(['Tắt động cơ (I)']);
+      setDeviceContext(gamepadContext());
+      expect(texts()).toEqual(['Tắt động cơ (R3 + D-pad Phải)']);
+      setDeviceContext(DEFAULT_DEVICE_CONTEXT);
+      hud.dispose();
+    });
+
+    it('drops them with the lesson', () => {
+      const { hud, coach } = mounted(1);
+      hud.updateParkingHints(['crooked']);
+      hud.updateLesson(null);
+      expect(coach.querySelector('.parking-hint')).toBeNull();
+      hud.dispose();
+    });
   });
 
   it('lesson checklist tolerates missing telemetry', () => {

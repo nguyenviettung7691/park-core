@@ -10,18 +10,15 @@ import {
 import { profiles } from '../vehicle/profiles.ts';
 import { windshields } from '../vehicle/asset-contract.ts';
 import {
-  projectRoot, generator, temporaryRoots, removeTemporaryRoots, generate, readGlb, readGlbBytes, assetPath,
-  triangleCount,
+  projectRoot, generator, temporaryRoots, removeTemporaryRoots, readGlbBytes,
+  assetPath, triangleCount, builtGlb, expectSameBytes,
 } from './generate-assets-test-utils.mjs';
 
 describe('phase 5 original GLB generator', () => {
   afterEach(removeTemporaryRoots);
 
   it.each(['sedan', 'cuv'])('includes named vehicle nodes and dimensions for %s', (assetId) => {
-    const root = mkdtempSync(join(tmpdir(), 'park-core-vehicle-'));
-    temporaryRoots.push(root);
-    generate(root);
-    const json = readGlb(assetPath(root, assetId));
+    const json = readGlbBytes(builtGlb(assetId));
     const nodes = json.nodes;
     const names = nodes.map((node) => node.name);
     const requiredNodes = [
@@ -45,7 +42,7 @@ describe('phase 5 original GLB generator', () => {
   it.each(['sedan', 'cuv'])('gives the %s cockpit named, transformable instrument and control parts', (id) => {
     const controls = ['SteeringColumn', 'SteeringWheelPivot', 'SpeedometerNeedle',
       'IndicatorLeftLamp', 'IndicatorRightLamp', 'ParkingBrakeLamp', 'BrakePedal', 'AcceleratorPedal'];
-    const glb = readGlbBytes(buildGlb(id));
+    const glb = readGlbBytes(builtGlb(id));
     const names = glb.nodes.map((node) => node.name);
     for (const name of controls) expect(names).toContain(name);
     // Both consoles have a hand lever since the issue #32 promotion; with { shifter: false } only
@@ -76,7 +73,7 @@ describe('phase 5 original GLB generator', () => {
   it.each(['sedan', 'cuv'])('adds batched exterior lit-lamp nodes under Exterior for %s by default', (id) => {
     // The lamps were approved and promoted (issue #11), so default generation authors them.
     expect(EXTERIOR_LAMPS_DEFAULT).toBe(true);
-    const glb = readGlbBytes(buildGlb(id));
+    const glb = readGlbBytes(builtGlb(id));
     const index = (name) => glb.nodes.findIndex((node) => node.name === name);
     const ancestors = (name) => {
       const chain = [];
@@ -91,7 +88,7 @@ describe('phase 5 original GLB generator', () => {
       expect(glb.nodes[index(name)]?.mesh, name).toBeTypeOf('number');
       expect(ancestors(name), name).toContain('Exterior');
     }
-    expect(buildGlb(id, { lamps: true })).toEqual(buildGlb(id));
+    expectSameBytes(buildGlb(id, { lamps: true }), builtGlb(id));
   });
 
   it.each(['sedan', 'cuv'])('leaves the lit-lamp nodes out of %s with the lamps: false opt-out', (id) => {
@@ -113,10 +110,10 @@ describe('phase 5 original GLB generator', () => {
   it.each(['sedan', 'cuv'])('authors a movable DriverSeat under Cockpit for %s by default', (id) => {
     // The adjustable seat was approved and promoted (issue #23), so default generation authors it.
     expect(DRIVER_SEAT_DEFAULT).toBe(true);
-    expect(buildGlb(id, { driverSeat: true })).toEqual(buildGlb(id));
+    expectSameBytes(buildGlb(id, { driverSeat: true }), builtGlb(id));
     const plain = readGlbBytes(buildGlb(id, { driverSeat: false }));
     expect(plain.nodes.map((node) => node.name)).not.toContain('DriverSeat');
-    const glb = readGlbBytes(buildGlb(id));
+    const glb = readGlbBytes(builtGlb(id));
     const seatIndex = glb.nodes.findIndex((node) => node.name === 'DriverSeat');
     expect(seatIndex).toBeGreaterThan(0);
     expect(glb.nodes.filter((node) => node.name === 'DriverSeat')).toHaveLength(1);
@@ -153,10 +150,10 @@ describe('phase 5 original GLB generator', () => {
   it.each(['sedan', 'cuv'])('authors the gated shifter, gear lamps and lever for %s by default', (id) => {
     // The gated shifter cockpit was approved and promoted (issue #32), so default generation authors it.
     expect(SHIFTER_DEFAULT).toBe(true);
-    expect(buildGlb(id, { shifter: true })).toEqual(buildGlb(id));
+    expectSameBytes(buildGlb(id, { shifter: true }), builtGlb(id));
     const plainNames = readGlbBytes(buildGlb(id, { shifter: false })).nodes.map((node) => node.name);
     for (const name of shifterNodes.slice(0, 5)) expect(plainNames).not.toContain(name);
-    const glb = readGlbBytes(buildGlb(id));
+    const glb = readGlbBytes(builtGlb(id));
     const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
     const cockpit = node('Cockpit');
     for (const name of shifterNodes) {
@@ -237,10 +234,10 @@ describe('phase 5 original GLB generator', () => {
     // The telltales were approved and promoted (issue #64), so default generation authors them;
     // { telltales: false } remains as a programmatic opt-out.
     expect(TELLTALES_DEFAULT).toBe(true);
-    expect(buildGlb(id, { telltales: true })).toEqual(buildGlb(id));
+    expectSameBytes(buildGlb(id, { telltales: true }), builtGlb(id));
     const plainNames = readGlbBytes(buildGlb(id, { telltales: false })).nodes.map((node) => node.name);
     for (const name of telltaleNodes) expect(plainNames).not.toContain(name);
-    const glb = readGlbBytes(buildGlb(id));
+    const glb = readGlbBytes(builtGlb(id));
     const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
     const bounds = (name) => glb.accessors[glb.meshes[node(name).mesh].primitives[0].attributes.POSITION];
     const cockpit = node('Cockpit');
@@ -294,7 +291,7 @@ describe('phase 5 original GLB generator', () => {
 
   it.each(['sedan', 'cuv'])('places the %s windshield contract on the authored glass', (id) => {
     const spec = windshields[id];
-    const vertices = meshVertices(buildGlb(id), 'StaticWindowFaces');
+    const vertices = meshVertices(builtGlb(id), 'StaticWindowFaces');
     for (const [x, y] of [[-spec.halfWidthBottomM, 0], [spec.halfWidthBottomM, 0],
       [spec.halfWidthTopM, spec.heightM], [-spec.halfWidthTopM, spec.heightM]]) {
       const corner = onWindshield(spec, x, y);
@@ -307,8 +304,8 @@ describe('phase 5 original GLB generator', () => {
 
   it.each(['sedan', 'cuv'])('authors two %s wiper arms unless opted out', (id) => {
     expect(WIPER_ARMS_DEFAULT).toBe(true);
-    expect(buildGlb(id, { wiperArms: true })).toEqual(buildGlb(id));
-    const plain = readGlbBytes(buildGlb(id, { wiperArms: false })), bytes = buildGlb(id);
+    expectSameBytes(buildGlb(id, { wiperArms: true }), builtGlb(id));
+    const plain = readGlbBytes(buildGlb(id, { wiperArms: false })), bytes = builtGlb(id);
     const glb = readGlbBytes(bytes), spec = windshields[id];
     const names = (json) => json.nodes.map((node) => node.name);
     for (const name of wiperNodes) expect(names(plain)).not.toContain(name);
@@ -373,10 +370,10 @@ describe('phase 5 original GLB generator', () => {
     // The lamps were approved and promoted (issue #96), so default generation authors them;
     // { secondary: false } remains as a programmatic opt-out.
     expect(SECONDARY_DEFAULT).toBe(true);
-    expect(buildGlb(id, { secondary: true })).toEqual(buildGlb(id));
+    expectSameBytes(buildGlb(id, { secondary: true }), builtGlb(id));
     const plainNames = readGlbBytes(buildGlb(id, { secondary: false })).nodes.map((node) => node.name);
     for (const name of secondaryNodes) expect(plainNames).not.toContain(name);
-    const glb = readGlbBytes(buildGlb(id));
+    const glb = readGlbBytes(builtGlb(id));
     const node = (name) => glb.nodes.find((candidate) => candidate.name === name);
     const bounds = (name) => glb.accessors[glb.meshes[node(name).mesh].primitives[0].attributes.POSITION];
     const cockpit = node('Cockpit');
@@ -431,10 +428,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it.each(['sedan', 'cuv'])('keeps the hood below the driver eye for %s', (assetId) => {
-    const root = mkdtempSync(join(tmpdir(), 'park-core-cockpit-'));
-    temporaryRoots.push(root);
-    generate(root);
-    const json = readGlb(assetPath(root, assetId));
+    const json = readGlbBytes(builtGlb(assetId));
     const parents = new Map();
     json.nodes.forEach((node, parentIndex) =>
       node.children?.forEach((childIndex) => parents.set(childIndex, parentIndex)));
@@ -456,10 +450,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it.each(['sedan', 'cuv'])('keeps cockpit shell geometry inside the body bounds for %s', (assetId) => {
-    const root = mkdtempSync(join(tmpdir(), 'park-core-cockpit-bounds-'));
-    temporaryRoots.push(root);
-    generate(root);
-    const json = readGlb(assetPath(root, assetId));
+    const json = readGlbBytes(builtGlb(assetId));
     const parents = new Map();
     json.nodes.forEach((node, parentIndex) =>
       node.children?.forEach((childIndex) => parents.set(childIndex, parentIndex)));
@@ -482,7 +473,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it.each(['sedan', 'cuv'])('offsets the %s cabin by the eye shift and keeps it inside the body', (assetId) => {
-    const json = readGlbBytes(buildGlb(assetId));
+    const json = readGlbBytes(builtGlb(assetId));
     const parents = new Map();
     json.nodes.forEach((node, parentIndex) =>
       node.children?.forEach((childIndex) => parents.set(childIndex, parentIndex)));

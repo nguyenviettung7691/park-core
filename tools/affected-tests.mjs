@@ -82,7 +82,10 @@ export function changedFiles(git, base) {
   return normalizePaths(calls.flatMap((result) => result.stdout.split('\n')));
 }
 
-/** The node commands to run, in order: unit tests first, then browser tests. */
+/**
+ * The node commands to run, in order: unit tests first, then browser tests. Vitest gets no `--project`, so it also
+ * runs the affected sweeps with every case, which pull requests leave to the nightly run (#146).
+ */
 export function commands(selection, base) {
   const list = [];
   if (selection.unit === 'changed') {

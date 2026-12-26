@@ -6,14 +6,40 @@ import type {
   Vec3Data,
 } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
-import { rotate, vehicleFootprint } from '../vehicle/geometry';
+import { deriveGeometry, rotate, vehicleFootprint } from '../vehicle/geometry';
+import { containsPoint, toRegion } from './region';
 
-const LINEAR_SPEED_LIMIT_MPS = 0.1;
+/** Below this the car counts as standing still. */
+export const LINEAR_SPEED_LIMIT_MPS = 0.1;
 const ANGULAR_SPEED_LIMIT_RADPS = 0.05;
 const GEOMETRY_EPSILON = 1e-8;
 const SAME_FLOOR_TOLERANCE_M = 0.5;
+/** Further off than this the car stands back to front, not at an angle. */
+const BACKWARDS_RAD = 0.75 * Math.PI;
+
+/** Going round the car from its nose, anticlockwise seen from above. */
+const CAR_PARTS = ['front', 'left', 'rear', 'right'] as const;
+type CarPart = typeof CAR_PARTS[number];
+/** The order the reasons are listed in. */
+const LISTED_PARTS: readonly CarPart[] = ['front', 'rear', 'left', 'right'];
+
+/** What is wrong with where the car stands. */
+export type ParkingReason =
+  /** Past the bay's line. */
+  | `${CarPart}-outside`
+  /** Inside the line, but closer to it than the target's inset. */
+  | `${CarPart}-near-line`
+  | 'crooked'
+  /** Too far off the bay's heading as well, but because it faces the other way. */
+  | 'backwards'
+  | 'kerb-near'
+  | 'kerb-far';
 
 export interface ParkingUpdate {
+  /** The middle of the car is in the bay, on the bay's floor. */
+  readonly inBay: boolean;
+  /** Empty when the car stands where the lesson wants it. Says nothing about its speed or controls. */
+  readonly reasons: readonly ParkingReason[];
   readonly eligible: boolean;
   readonly dwellS: number;
   readonly complete: boolean;
@@ -23,27 +49,10 @@ function wrapAngle(angleRad: number): number {
   return Math.atan2(Math.sin(angleRad), Math.cos(angleRad));
 }
 
-function containedInTarget(
-  pose: BodyPose,
-  profile: VehicleProfile,
-  target: ParkingTarget,
-): boolean {
-  const halfWidthM = target.region.halfWidthM - target.insetM;
-  const halfLengthM = target.region.halfLengthM - target.insetM;
-  if (halfWidthM < 0 || halfLengthM < 0) return false;
-  // Same floor: the car's ground-contact height must match the region's floor height.
+/** The car's ground-contact height must match the region's floor height. */
+function onTargetFloor(pose: BodyPose, profile: VehicleProfile, target: ParkingTarget): boolean {
   const groundY = pose.positionM[1] - profile.centerOfMassHeightM;
-  if (Math.abs(groundY - target.region.centerM[1]) > SAME_FLOOR_TOLERANCE_M) return false;
-  const cos = Math.cos(target.region.headingRad);
-  const sin = Math.sin(target.region.headingRad);
-  return vehicleFootprint(pose, profile).every((corner) => {
-    const dx = corner[0] - target.region.centerM[0];
-    const dz = corner[2] - target.region.centerM[2];
-    const localX = cos * dx - sin * dz;
-    const localZ = sin * dx + cos * dz;
-    return Math.abs(localX) <= halfWidthM + GEOMETRY_EPSILON
-      && Math.abs(localZ) <= halfLengthM + GEOMETRY_EPSILON;
-  });
+  return Math.abs(groundY - target.region.centerM[1]) <= SAME_FLOOR_TOLERANCE_M;
 }
 
 function bodyFootprint(pose: BodyPose, profile: VehicleProfile): readonly Vec3Data[] {
@@ -66,6 +75,51 @@ function bodyFootprint(pose: BodyPose, profile: VehicleProfile): readonly Vec3Da
       pose.positionM[2] + rotated[2],
     ];
   });
+}
+
+/** The corners of the body, and the tips of both mirrors at the width the rule counts. */
+function carOutline(pose: BodyPose, profile: VehicleProfile): readonly Vec3Data[] {
+  const mirrorTips = deriveGeometry(profile).mirrors.flatMap(({ centerLocalM, halfExtentsM }) =>
+    [-1, 1].map((end): Vec3Data => {
+      const [x, y, z] = rotate(pose.rotation, [
+        Math.sign(centerLocalM[0]) * profile.mirrorWidthM / 2, 0, centerLocalM[2] + end * halfExtentsM[2],
+      ]);
+      return [pose.positionM[0] + x, pose.positionM[1] + y, pose.positionM[2] + z];
+    }));
+  return [...bodyFootprint(pose, profile), ...mirrorTips];
+}
+
+/**
+ * The parts of the car that break the "whole car inside" rule. The rule itself measures a box as wide
+ * as the mirrors over the car's whole length; whether a part is past the line or only close to it is
+ * read from the real outline, so a rear corner still inside the line is never called outside.
+ */
+function lineReasons(
+  pose: BodyPose, headingRad: number, profile: VehicleProfile, target: ParkingTarget,
+): readonly ParkingReason[] {
+  const { region, insetM } = target;
+  const box = vehicleFootprint(pose, profile).map((corner) => toRegion(corner, region));
+  // Quarter turns from the bay's heading to the car's: which part of the car faces each line.
+  const turns = Math.round(wrapAngle(headingRad - region.headingRad) / (Math.PI / 2));
+  const broken = new Map<CarPart, ParkingReason>();
+  // The bay's lines in the order of CAR_PARTS: front, left, rear, right.
+  ([[1, -1], [0, -1], [1, 1], [0, 1]] as const).forEach(([axis, sign], line) => {
+    const halfM = axis === 0 ? region.halfWidthM : region.halfLengthM;
+    if (box.every((corner) => corner[axis] * sign <= halfM - insetM + GEOMETRY_EPSILON)) return;
+    const outside = carOutline(pose, profile)
+      .some((corner) => toRegion(corner, region)[axis] * sign > halfM + GEOMETRY_EPSILON);
+    const part = CAR_PARTS[(line - turns + 4) % 4];
+    broken.set(part, `${part}-${outside ? 'outside' : 'near-line'}`);
+  });
+  return LISTED_PARTS.flatMap((part) => broken.get(part) ?? []);
+}
+
+/** The finishing rule for the lesson's "in the bay" tick: every part of the car is inside the lines. */
+export function wholeCarInTarget(
+  telemetry: VehicleTelemetry, profile: VehicleProfile, target: ParkingTarget,
+): boolean {
+  return onTargetFloor(telemetry.pose, profile, target)
+    && lineReasons(telemetry.pose, telemetry.headingRad, profile, target).length === 0;
 }
 
 function bodyCurbGapM(
@@ -116,6 +170,17 @@ function bodyCurbGapM(
   return side > 0 ? bodyEdge - innerEdge : innerEdge - bodyEdge;
 }
 
+function curbReason(
+  pose: BodyPose, profile: VehicleProfile, target: ParkingTarget, curb: ColliderBox | null,
+): ParkingReason | null {
+  if (target.curbId === null && target.curbGapRangeM === null) return null;
+  const gapM = curb !== null && curb.id === target.curbId ? bodyCurbGapM(pose, profile, target, curb) : null;
+  // Without its kerb beside the car the rule cannot hold.
+  if (gapM === null || target.curbGapRangeM === null) return 'kerb-far';
+  if (gapM < target.curbGapRangeM[0] - GEOMETRY_EPSILON) return 'kerb-near';
+  return gapM <= target.curbGapRangeM[1] + GEOMETRY_EPSILON ? null : 'kerb-far';
+}
+
 export function updateParking(
   telemetry: VehicleTelemetry,
   profile: VehicleProfile,
@@ -124,35 +189,31 @@ export function updateParking(
   previousDwellS: number,
   deltaS: number,
 ): ParkingUpdate {
-  const headingError = Math.abs(wrapAngle(
-    telemetry.headingRad - target.region.headingRad,
-  ));
-  let curbGapEligible = true;
-  if (target.curbId !== null || target.curbGapRangeM !== null) {
-    curbGapEligible = target.curbId !== null
-      && target.curbGapRangeM !== null
-      && curb !== null
-      && curb.id === target.curbId;
-    if (curbGapEligible && curb && target.curbGapRangeM) {
-      const gapM = bodyCurbGapM(telemetry.pose, profile, target, curb);
-      curbGapEligible = gapM !== null
-        && gapM >= target.curbGapRangeM[0] - GEOMETRY_EPSILON
-        && gapM <= target.curbGapRangeM[1] + GEOMETRY_EPSILON;
-    }
-  }
-  const eligible = containedInTarget(telemetry.pose, profile, target)
-    && headingError <= target.headingToleranceRad + GEOMETRY_EPSILON
+  const { pose, headingRad } = telemetry;
+  const headingError = Math.abs(wrapAngle(headingRad - target.region.headingRad));
+  const facing: ParkingReason | null = headingError <= target.headingToleranceRad + GEOMETRY_EPSILON
+    ? null : headingError > BACKWARDS_RAD ? 'backwards' : 'crooked';
+  const curbProblem = curbReason(pose, profile, target, curb);
+  const reasons: readonly ParkingReason[] = [
+    ...lineReasons(pose, headingRad, profile, target),
+    ...(facing ? [facing] : []),
+    ...(curbProblem ? [curbProblem] : []),
+  ];
+  const onFloor = onTargetFloor(pose, profile, target);
+  const eligible = onFloor
+    && reasons.length === 0
     && telemetry.totalSpeedMps < LINEAR_SPEED_LIMIT_MPS
     && telemetry.angularSpeedRadps < ANGULAR_SPEED_LIMIT_RADPS
     && telemetry.gear === 'P'
     && telemetry.parkingBrake
     // The two seconds count from the moment the engine is off (lesson final step).
-    && !telemetry.ignition
-    && curbGapEligible;
+    && !telemetry.ignition;
   const dwellS = eligible
     ? Math.min(previousDwellS + deltaS, target.stationaryDwellS)
     : 0;
   return {
+    inBay: onFloor && containsPoint(pose.positionM, target.region),
+    reasons,
     eligible,
     dwellS,
     complete: eligible

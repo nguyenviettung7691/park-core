@@ -16,6 +16,7 @@ import { createAttemptTracker, finishAttempt, updateAttemptTracker } from '../le
 import { curbTouchBegan } from '../lessons/edge-warnings';
 import { updateFailure, type FailureEvent } from '../lessons/failure';
 import { updateParking } from '../lessons/parking';
+import { NO_PARKING_HINTS, parkingHints, steadyHints, type ParkingHint } from '../lessons/parking-hints';
 import {
   createObservationState, stepObservation, type ObservationPrompt, type ObservationState,
 } from '../lessons/observation';
@@ -100,6 +101,10 @@ export interface PrototypeOptions {
   readonly conditions: Conditions;
   /** Free-drive world switches; lessons ignore them. */
   readonly worldElements: WorldElements;
+  /** Sandbox only: stands the car here, not at the map's start (the benchmark's fixed views). */
+  readonly startAt?: { readonly x: number; readonly z: number; readonly yawRad: number };
+  /** Numbers in [0, 1) for the rain and the lightning; defaults to Math.random. */
+  readonly random?: () => number;
 }
 export interface PreviewFrameSample {
   readonly completedAtMs: number;
@@ -125,6 +130,8 @@ export interface PreviewEvents {
   onActors?(activeCount: number): void;
   /** Lessons only: the pending observation check changed; null when none (or the attempt ended). */
   onObservationPrompt?(prompt: ObservationPrompt | null): void;
+  /** Lessons only: what stops the parked car from finishing changed; empty when nothing (or the attempt ended). */
+  onParkingHints?(hints: readonly ParkingHint[]): void;
   /** The weather hint for the car's position changed (emitted on change only); null when none. */
   onWeatherHint?(key: MessageKey | null): void;
   /** The driver switched a view from a gamepad or wheel (#141); the app answers with new settings. */
@@ -285,9 +292,12 @@ export function createPreview(
     const rig = createVehicleRig(world, profile, colliderCleanup.idForBody,
       colliderCleanup.edges);
     cleanups.push(() => rig.dispose());
+    const { startAt } = prototype;
     rig.settle(mode.kind === 'lesson'
       ? mode.scenario.spawnByVehicle[prototype.vehicleId]
-      : sandboxSpawn(prototype.environmentId, profile));
+      : startAt
+        ? { positionM: [startAt.x, profile.centerOfMassHeightM, startAt.z], yawRad: startAt.yawRad }
+        : sandboxSpawn(prototype.environmentId, profile));
     let current = rig.snapshot(0);
     let previous = current;
     // A fresh object every step: the actor world keeps the previous one for trigger edges.
@@ -387,6 +397,7 @@ export function createPreview(
       conditions: prototype.conditions,
       rainCount: rainCountFor(prototype.settings.preset),
       profile,
+      random: prototype.random,
     });
     cleanups.push(() => weather.dispose());
     // Before the shader prewarm below, so the beads never compile a program mid-drive.
@@ -398,6 +409,7 @@ export function createPreview(
       environmentId: prototype.environmentId,
       conditions: prototype.conditions,
       preset: prototype.settings.preset,
+      random: prototype.random,
     });
     cleanups.push(() => rainScene.dispose());
     // Weather only reaches a car that is not under cover; checked at the body each physics step.
@@ -470,6 +482,7 @@ export function createPreview(
     // Glances stage the mirrors everywhere; only lessons judge them.
     const look = createLookController(mirrorLookPoses(anchors.driverEyeLocalM, mirrors));
     let seatOffset: SeatOffset = ZERO_SEAT;
+    let hintState = NO_PARKING_HINTS;
     let observation: ObservationState | null = mode.kind === 'lesson'
       ? createObservationState(STRICTNESS[mode.scenario.strictness], mirrors,
         lessonSide(mode.scenario) ?? 'left')
@@ -572,6 +585,12 @@ export function createPreview(
       drivingEvents.length = 0;
     }
 
+    function showParkingHints(next: typeof hintState) {
+      const changed = next.shown !== hintState.shown;
+      hintState = next;
+      if (changed) events.onParkingHints?.(next.shown);
+    }
+
     function completeAttempt(summary: AttemptSummary) {
       if (!lessonEvents) return;
       contactStopped = true;
@@ -584,6 +603,7 @@ export function createPreview(
       rumble.stop();
       releasePointerLock();
       events.onObservationPrompt?.(null);
+      showParkingHints(NO_PARKING_HINTS);
       lessonEvents.onAttemptOutcome(summary);
     }
 
@@ -845,6 +865,9 @@ export function createPreview(
               completeAttempt(finishAttempt(attemptTracker, { outcome: 'success' }));
               return;
             }
+            showParkingHints(steadyHints(hintState, parkingHints(
+              parking, current.telemetry, lessonRuntime.stepIndex >= mode.scenario.steps.length,
+            ), 1 / 120));
           }
         });
         const audioUpdate = audioUpdates.at(-1);

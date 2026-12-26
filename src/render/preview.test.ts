@@ -17,6 +17,8 @@ import { PROP_SPECS, propColliders } from '../world/props';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
 import * as actorsSceneModule from './actors-scene';
+import * as rainSceneModule from './rain-scene';
+import * as weatherSceneModule from './weather-scene';
 import { collidersForEnvironment, collidersForScenario, createWorld } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { calibrationForProfile } from '../input/profiles';
@@ -1179,6 +1181,40 @@ describe('preview lifecycle', () => {
     p.dispose();
   });
 
+  it('tells what stops a parked car from finishing, once per change (#139)', () => {
+    const f = fixture();
+    const onParkingHints = vi.fn();
+    const scenario = { ...scenarios[1]!, steps: [] };
+    const p = startPreview(
+      f.canvas, f.container, { ...f.events, onParkingHints },
+      { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario },
+    );
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    p.enqueue({ type: 'toggle-ignition' });
+    const vehicle = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    const put = (z: number) => {
+      vehicle.position.set(0, vehicle.position.y, z);
+      vehicle.velocity.setZero();
+      vehicle.angularVelocity.setZero();
+    };
+    let step = 0;
+    const run = (steps: number) => { for (const end = step + steps; step < end;) f.frame(++step * 1000 / 120); };
+    // The tail stands out of the bay (its rear line is at z = -2).
+    put(-3);
+    run(120);
+    expect(onParkingHints.mock.calls).toEqual([[['rear-outside']]]);
+    put(-5);
+    run(120);
+    expect(onParkingHints.mock.calls.slice(1)).toEqual([[['hold']]]);
+    // The attempt ends: nothing is left on the card.
+    while (!f.events.onAttemptOutcome.mock.calls.length && step < 600) run(1);
+    expect(f.events.onAttemptOutcome.mock.lastCall?.[0]).toMatchObject({ outcome: 'success' });
+    expect(onParkingHints.mock.calls.slice(2)).toEqual([[[]]]);
+    p.dispose();
+  });
+
   it('freezes lesson parking dwell while a gamepad controller is disconnected', () => {
     const f = fixture();
     const gamepad = gamepadOptions();
@@ -1602,6 +1638,37 @@ describe('preview lifecycle', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('a fixed workload for the benchmark', () => {
+  it('stands the sandbox car where the workload says instead of at the map start', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...mapOptions('roadside'), startAt: { x: -1.15, z: -47, yawRad: Math.PI } }, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    f.frame();
+    f.frame();
+    const { pose, headingRad } = f.events.onTelemetry.mock.lastCall![0];
+    expect(pose.positionM[0]).toBeCloseTo(-1.15, 1);
+    expect(pose.positionM[2]).toBeCloseTo(-47, 1);
+    expect(Math.abs(headingRad)).toBeCloseTo(Math.PI, 1);
+    p.dispose();
+  });
+
+  it('draws the rain and the lightning from the given numbers', () => {
+    const f = fixture();
+    const weather = vi.spyOn(weatherSceneModule, 'createWeatherScene');
+    const rain = vi.spyOn(rainSceneModule, 'createRainScene');
+    const random = vi.fn(() => 0.5);
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...mapOptions('roadside'), conditions: { timeOfDay: 'night', weather: 'storm' }, random }, f.deps);
+    expect(weather.mock.lastCall![0].random).toBe(random);
+    expect(rain.mock.lastCall![0].random).toBe(random);
+    expect(random).toHaveBeenCalled();
+    p.dispose();
   });
 });
 
