@@ -1,9 +1,10 @@
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
 import { createPreview as defaultCreatePreview } from '../render/preview';
+import { vi } from '../messages';
 import type { SceneAssets, SettingsSaveV1 } from '../runtime-types';
+import { npcCarModels, scheduleForMode } from '../world/actor-schedules';
 import { loadSceneAssets as defaultLoadSceneAssets } from '../world/assets';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
-import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import { createMeasurement, type Measurement, type MeasurementTiming } from './metrics';
 import { getGraphicsSuggestions, isReferenceComparable } from './results';
 import {
@@ -17,6 +18,13 @@ declare const __BUILD_REVISION__: string | undefined;
 
 const SHIPPING_TIMING: MeasurementTiming = { warmupMs: 10000, measurementMs: 60000, testOnly: false };
 const MODIFIER_CODES = /^(Shift|Control|Alt|Meta|CapsLock)/;
+const RAIN_SEED = 144;
+
+/** The same numbers from the same seed (Park-Miller), so every run draws the same rain. */
+function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => (state = (state * 48271) % 2147483647) / 2147483647;
+}
 
 export interface BenchmarkPageOptions {
   readonly createPreview?: typeof defaultCreatePreview;
@@ -98,12 +106,19 @@ const FIELDS: readonly { key: string; label: string; hint: string; type?: string
   { key: 'ram', label: 'RAM thực tế', hint: 'Dung lượng và loại RAM' },
   { key: 'os', label: 'Hệ điều hành (kèm bản dựng)', hint: 'Ví dụ: Windows 11 build ...' },
   { key: 'driver', label: 'Phiên bản driver GPU', hint: 'Xem trong trình quản lý driver' },
-  { key: 'browser', label: 'Trình duyệt và phiên bản', hint: 'Chrome hoặc Firefox bản ổn định mới nhất' },
+  { key: 'browser', label: 'Trình duyệt và phiên bản', hint: 'Chrome hoặc Edge bản ổn định mới nhất' },
   { key: 'refresh', label: 'Tần số quét màn hình thực tế (Hz)', hint: 'Phải là 60', type: 'number' },
 ];
 const VEHICLE_LABEL = { sedan: 'Sedan', cuv: 'CUV' } as const;
 const CAMERA_LABEL = { driver: 'góc nhìn người lái', chase: 'camera bám xe' } as const;
-const caseLabel = (c: BenchmarkCase) => `${VEHICLE_LABEL[c.vehicleId]} · ${CAMERA_LABEL[c.cameraMode]}`;
+const PLACE_LABEL = {
+  garage: vi.mapGarage,
+  roadside: `${vi.mapRoadside}, ${vi.timeNight.toLocaleLowerCase('vi')}, ` +
+    vi.weatherStorm.toLocaleLowerCase('vi'),
+} as const;
+const caseLabel = (c: BenchmarkCase) =>
+  `${VEHICLE_LABEL[c.vehicleId]} · ${CAMERA_LABEL[c.cameraMode]} · ${PLACE_LABEL[c.environmentId]}`;
+const CASE_COUNT = BENCHMARK_CASES.length;
 
 type PageState = 'setup' | 'loading' | 'ready' | 'starting' | 'running' | 'closed';
 
@@ -195,10 +210,11 @@ export function createBenchmarkPage(
   const results = element('section', { id: 'benchmark-results', className: 'bm-results' });
   const introduction = embedded
     ? 'Phép đo dùng cài đặt đồ họa hiện đã chọn, không tự thay đổi hay lưu lại gợi ý. ' +
-      'Mỗi lượt gồm 4 tình huống cố định; mỗi tình huống khởi động 10 giây rồi đo 60 giây.'
+      `Mỗi lượt gồm ${CASE_COUNT} tình huống cố định; mỗi tình huống khởi động 10 giây rồi đo 60 giây.`
     : 'Công cụ chẩn đoán dùng cùng bộ mô phỏng thật, không lưu tiến độ học viên. ' +
-      'Mỗi lần chạy gồm 4 tình huống cố định (Sedan/CUV, góc nhìn người lái/camera bám xe), ' +
-      'mỗi tình huống khởi động 10 giây rồi đo 60 giây. Chỉ đo khung hình đã hiển thị và thời gian ' +
+      `Mỗi lần chạy gồm ${CASE_COUNT} tình huống cố định: bốn trong ${vi.mapGarage} (Sedan/CUV, ` +
+      `góc nhìn người lái/camera bám xe) và một trên ${PLACE_LABEL.roadside}. ` +
+      'Mỗi tình huống khởi động 10 giây rồi đo 60 giây. Chỉ đo khung hình đã hiển thị và thời gian ' +
       'vật lý bị bỏ; đây không phải đo hiệu năng GPU.';
   const instructions = embedded
     ? [
@@ -210,7 +226,6 @@ export function createBenchmarkPage(
       'Màn hình đặt ở 60 Hz, trình duyệt ở mức thu phóng 100%, âm thanh tắt.',
       'Cần vùng vẽ thực tế 2560×1440; kích thước khác sẽ bị tính là không hợp lệ.',
       'Trong lúc đo, không chạm chuột, phím hay tay lái; Esc để hủy.',
-      'Chạy riêng một bộ trên Chrome và một bộ trên Firefox.',
     ];
   const intro = element('div', { className: 'bm-intro' },
     element('h1', { textContent: embedded ? 'Đo hiệu năng đồ họa' : 'Park-Core — Kiểm tra hiệu năng' }),
@@ -248,7 +263,7 @@ export function createBenchmarkPage(
     const next = nextCase();
     const retry = next !== null && outcomes.has(next.id);
     start.disabled = state !== 'setup' || next === null;
-    start.textContent = next === null ? 'Đã hoàn tất 4 tình huống'
+    start.textContent = next === null ? `Đã hoàn tất ${CASE_COUNT} tình huống`
       : retry ? `Thử lại: ${caseLabel(next)}`
         : `Tải và chuẩn bị: ${caseLabel(next)}`;
     lock.hidden = state !== 'ready';
@@ -500,11 +515,13 @@ export function createBenchmarkPage(
     setStatus(`Đang tải ${caseLabel(next)}…`);
     let loading: Promise<SceneAssets>;
     try {
-      loading = loadSceneAssets('garage', next.vehicleId, abort.signal, (progress) => {
+      const npcModels = npcCarModels(
+        scheduleForMode({ kind: 'sandbox', environmentId: next.environmentId }).schedule);
+      loading = loadSceneAssets(next.environmentId, next.vehicleId, abort.signal, (progress) => {
         if (id === attempt && state === 'loading') {
-          setStatus(`Đang tải ${progress.resource === 'environment' ? 'bãi đỗ' : 'mẫu xe'}…`);
+          setStatus(`Đang tải ${progress.resource === 'environment' ? 'bản đồ' : 'mẫu xe'}…`);
         }
-      });
+      }, { npcModels });
     } catch (error) {
       loading = Promise.reject(error instanceof Error ? error : new Error(String(error)));
     }
@@ -540,9 +557,11 @@ export function createBenchmarkPage(
     const selectedSettings = embedded ? suiteSettings : undefined;
     try {
       preview = createPreview(canvas, stage, events, {
-        environmentId: 'garage', vehicleId: definition.vehicleId, sceneAssets: owned,
-        conditions: LESSON_CONDITIONS,
+        environmentId: definition.environmentId, vehicleId: definition.vehicleId, sceneAssets: owned,
+        conditions: definition.conditions,
         worldElements: DEFAULT_WORLD_ELEMENTS,
+        startAt: definition.startAt ?? undefined,
+        random: seededRandom(RAIN_SEED),
         source: 'keyboard', gamepadIndex: null, calibration: null, getGamepads: () => [],
         settings: {
           ...workloadSettings(definition.cameraMode),
@@ -570,6 +589,8 @@ export function createBenchmarkPage(
         abandon('Không thể bắt đầu mô phỏng. Hãy thử lại.');
         return;
       }
+      // Once running, as a driver would: the switches apply on the first simulation step.
+      for (const type of definition.switches) current.enqueue({ type });
       const startMs = now();
       measurement = createMeasurement(startMs, timing);
       warmupEndMs = startMs + timing.warmupMs;

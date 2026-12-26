@@ -73,16 +73,50 @@ The target is 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS an
 simulation time. It has not been measured on reference hardware, and no minimum computer has
 been set.
 
-`/benchmark.html` runs four fixed cases in the basement, both cars in the inside and chase views,
-for about five minutes. The basement was rebuilt for workload version 2, so do not compare its
-reports with version 1:
+`/benchmark.html` runs five fixed cases with the traffic running. Each warms up for 10 seconds and
+is measured for 60, so a full run takes about six minutes, and about seven with the loading and
+clicks in between.
 
-1. Use a 60 Hz display, 100% zoom and a 2560x1440 drawing area.
-2. Fill in the computer, graphics driver, browser and refresh rate, and confirm the zoom.
-3. For each case, click to load it, then click again to lock the pointer.
-4. Leave the mouse, keyboard and window alone. Any input, resize or loss of focus makes the
-   case invalid; it can be run again.
-5. Export the JSON report.
+| Case | Map, time and weather | Car and view |
+| --- | --- | --- |
+| 1 to 4 | Basement (`garage`), noon, clear | Sedan and CUV, each inside and chase |
+| 5 | One-way street (`oneWay`, saved as `roadside`), night, storm | Sedan, chase |
+
+In the basement cases the car stands at the map's start. In the fifth it stands across both lanes
+near the south end of the street, with headlights, wipers and hazard lights on, so the whole street
+is ahead and the traffic queues behind it, in the mirrors. Of the places, views and cars tried, it
+is within a percent or two of the most draw calls in a shown frame, mirrors and overhead view
+included. The traffic is the same on every run, and the rain uses the same random numbers.
+
+The report is workload version 3. Do not compare it with version 1 or 2: the basement was rebuilt
+in version 2, and version 3 adds the street and draws each traffic car as its own model, which
+changes the basement cases too.
+
+### Measuring on two computers
+
+Measure the reference computer (the parts are listed in every report) and an ordinary laptop with
+built-in graphics. Each needs a screen of at least 2560x1440 pixels that can run at 60 Hz; a laptop
+with a smaller screen needs an external monitor. Do this on each:
+
+1. On a laptop, plug in the charger. Close other programs and browser tabs.
+2. In Windows **Settings > System > Display**, use the 2560x1440 screen and, under **Advanced
+   display**, set it to 60 Hz.
+3. Update Chrome, and leave **Use graphics acceleration when available** on in its settings.
+4. Open a private window (**Ctrl+Shift+N**), which holds no saved copy of an older version, and go to
+   <https://park-core.nguyenviettung.id.vn/benchmark.html>. Check that the page says five cases
+   (`5 tình huống`). Set the zoom to 100% (**Ctrl+0**) and go full screen (**F11**).
+5. Fill in all seven boxes: processor, graphics chip, memory, Windows version and build, graphics
+   driver version, browser version and `60` for the refresh rate. Tick the box that confirms the zoom.
+6. Press the button that loads the case, then the one that locks the pointer. Take your hands off the
+   mouse and keyboard until the settings page comes back, about 70 seconds later.
+7. Repeat step 6 until the button says all five are done. Any input, resize or loss of focus makes a
+   case invalid; the same button then runs it again.
+8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v3-<time>.json`, lands in Downloads.
+9. Send both files, saying which computer each is from. Attach them to
+   [issue #144](https://github.com/nguyenviettung7691/park-core/issues/144).
+
+If a case will not finish because the drawing area is not 2560x1440, check that the browser is in
+full screen on the right monitor. A missed target is a result too: send the file as it is.
 
 The full measurement is manual and is not part of the automated tests. Do not lower the
 physics rate or hide mirrors to reach the target.

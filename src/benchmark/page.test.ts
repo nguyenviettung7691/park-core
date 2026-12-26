@@ -2,15 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMeasurement } from './metrics';
 import { createBenchmarkPage, downloadJson, type BenchmarkPageOptions } from './page';
-import { buildReport, workloadSettings, type CaseOutcome } from './report';
+import { BENCHMARK_CASES, REFERENCE_MACHINE, buildReport, workloadSettings, type CaseOutcome } from './report';
 import type { SettingsSaveV1 } from '../runtime-types';
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
 import type { SceneAssets } from '../runtime-types';
 
 const TIMING = { warmupMs: 20, measurementMs: 50, testOnly: true } as const;
 const CASES = [
-  ['sedan', 'driver'], ['sedan', 'chase'], ['cuv', 'driver'], ['cuv', 'chase'],
+  ['sedan', 'driver', 'garage'], ['sedan', 'chase', 'garage'], ['cuv', 'driver', 'garage'],
+  ['cuv', 'chase', 'garage'], ['sedan', 'chase', 'roadside'],
 ] as const;
+const STREET_START = { x: -1.15, z: 28, yawRad: 0 };
 
 interface Live {
   events: PreviewEvents;
@@ -31,7 +33,7 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
   };
   const downloads: { name: string; text: string }[] = [];
   const assetsMade: { dispose: ReturnType<typeof vi.fn> }[] = [];
-  const loads: { vehicle: string; environment: string; signal: AbortSignal }[] = [];
+  const loads: { vehicle: string; environment: string; signal: AbortSignal; npcModels: readonly string[] }[] = [];
   const lives: Live[] = [];
   const state = {
     loadGate: null as Promise<void> | null,
@@ -39,8 +41,11 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     createError: null as Error | null,
     lock: true,
   };
-  const loadSceneAssets = vi.fn(async (env: string, vehicle: string, signal: AbortSignal) => {
-    loads.push({ vehicle, environment: env, signal });
+  const loadSceneAssets = vi.fn(async (
+    env: string, vehicle: string, signal: AbortSignal, _progress?: unknown,
+    options?: { npcModels?: readonly string[] },
+  ) => {
+    loads.push({ vehicle, environment: env, signal, npcModels: options?.npcModels ?? [] });
     if (state.loadGate) await state.loadGate;
     if (state.loadError) throw state.loadError;
     const dispose = vi.fn();
@@ -57,6 +62,7 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     const preview = {
       resume: vi.fn(() => true),
       pause: vi.fn(),
+      enqueue: vi.fn(),
       requestPointerLock: vi.fn(async () => state.lock),
       dispose: vi.fn(() => {
         if (!disposed) { disposed = true; assets.dispose(); }
@@ -103,12 +109,18 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
   const finishFrames = (over: Partial<PreviewFrameSample> = {}) => {
     for (const t of [10, 20, 30, 40, 50, 60, 70]) frame(t, over);
   };
+  async function runCases(count: number, over: Partial<PreviewFrameSample> = {}) {
+    for (let index = 0; index < count; index++) {
+      await begin();
+      finishFrames(over);
+    }
+  }
   const report = () => {
     $('benchmark-export').click();
     return JSON.parse(downloads[downloads.length - 1]!.text) as Record<string, any>;
   };
   return {
-    root, page, $, flush, fill, begin, live, lives, frame, finishFrames, report, downloads, state,
+    root, page, $, flush, fill, begin, live, lives, frame, finishFrames, runCases, report, downloads, state,
     environment, assetsMade, loads, loadSceneAssets, createPreview,
     setNow: (value: number) => { nowMs = value; },
   };
@@ -180,16 +192,16 @@ describe('setup validation', () => {
   });
 });
 
-describe('four-case suite', () => {
+describe('five-case suite', () => {
   it('runs the fixed cases in order with the fixed workload and exports a complete test-only report', async () => {
     const h = setup();
     h.fill();
-    for (const [vehicle, camera] of CASES) {
+    for (const [vehicle, camera, environment] of CASES) {
       await h.begin();
       const { prototype } = h.live();
-      expect(h.loads.at(-1)).toMatchObject({ environment: 'garage', vehicle });
+      expect(h.loads.at(-1)).toMatchObject({ environment, vehicle });
       expect(prototype).toMatchObject({
-        environmentId: 'garage', vehicleId: vehicle, source: 'keyboard',
+        environmentId: environment, vehicleId: vehicle, source: 'keyboard',
         settings: {
           version: 1, muted: true, driverFovDeg: 60, cameraMode: camera, overhead: true,
           trajectory: true, resolutionScale: 1, inputSource: 'keyboard',
@@ -198,20 +210,29 @@ describe('four-case suite', () => {
       h.finishFrames();
       expect(h.live().preview.dispose).toHaveBeenCalledTimes(1);
     }
-    expect(h.assetsMade).toHaveLength(4);
+    expect(h.assetsMade).toHaveLength(5);
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 1, workloadVersion: 2, buildRevision: 'abc123',
+      schemaVersion: 2, workloadVersion: 3, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
-      suite: { status: 'complete', completeCases: 4, measuredVerdict: 'ineligible-test-only' },
+      suite: { status: 'complete', completeCases: 5, requiredCases: 5, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
       browser: { userAgent: 'TestAgent/1.0' },
       renderer: { available: true, vendor: 'Vendor', renderer: 'Renderer' },
       display: { devicePixelRatio: 1, viewport: { width: 2560, height: 1440 } },
     });
-    expect(report.workload.note).toContain('Basement rebuilt in version 2; not comparable with version 1.');
-    expect(report.cases.map((c: any) => [c.vehicleId, c.cameraMode])).toEqual(CASES.map((c) => [...c]));
+    expect(report.workload.note).toContain('not comparable with versions 1 and 2');
+    expect(report.cases.map((c: any) => [c.vehicleId, c.cameraMode, c.environmentId]))
+      .toEqual(CASES.map((c) => [...c]));
+    for (const basement of report.cases.slice(0, 4)) {
+      expect(basement).toMatchObject({ timeOfDay: 'noon', weather: 'clear', startAt: null, switches: [] });
+    }
+    expect(report.cases[4]).toMatchObject({
+      id: 'one-way-night-storm', environmentId: 'roadside', timeOfDay: 'night', weather: 'storm',
+      startAt: STREET_START,
+      switches: ['toggle-headlights', 'toggle-wipers', 'toggle-hazard'],
+    });
     const first = report.cases[0];
     expect(first).toMatchObject({
       status: 'complete', verdictEligible: false, verdict: null,
@@ -220,8 +241,64 @@ describe('four-case suite', () => {
     });
     expect(first.samples.intervalMs).toEqual([10, 10, 10, 10, 10]);
     expect(first.samples.completedAtMs).toHaveLength(5);
-    expect(h.$('benchmark-results').querySelectorAll('[data-case-id]')).toHaveLength(4);
+    expect(h.$('benchmark-results').querySelectorAll('[data-case-id]')).toHaveLength(5);
     expect(h.$<HTMLButtonElement>('benchmark-start').disabled).toBe(true);
+    expect(h.$('benchmark-start').textContent).toBe('Đã hoàn tất 5 tình huống');
+  });
+
+  it('runs the fifth case on the one-way street in a storm at night, from one pose with fixed rain', async () => {
+    const h = setup();
+    h.fill();
+    await h.runCases(4);
+    for (const live of h.lives) {
+      expect(live.prototype.conditions).toEqual({ timeOfDay: 'noon', weather: 'clear' });
+      expect(live.prototype.startAt).toBeUndefined();
+      expect(live.preview.enqueue).not.toHaveBeenCalled();
+    }
+    expect(h.$('benchmark-start').textContent)
+      .toBe('Tải và chuẩn bị: Sedan · camera bám xe · Đường 1 chiều, ban đêm, giông bão');
+
+    await h.begin();
+    expect(h.live().prototype).toMatchObject({
+      environmentId: 'roadside', conditions: { timeOfDay: 'night', weather: 'storm' }, startAt: STREET_START,
+      worldElements: { cars: true, pedestrians: true, obstacles: true },
+    });
+    // The switches go to a running preview, which is what applies them.
+    const { preview } = h.live();
+    expect(vi.mocked(preview.enqueue).mock.calls.map(([action]) => action.type))
+      .toEqual(['toggle-headlights', 'toggle-wipers', 'toggle-hazard']);
+    expect(vi.mocked(preview.resume).mock.invocationCallOrder[0]!)
+      .toBeLessThan(vi.mocked(preview.enqueue).mock.invocationCallOrder[0]!);
+    // Both car models drive the street, as in the app, whichever one the learner has.
+    expect(h.loads.at(-1)!.npcModels).toContain('cuv');
+    const firstNumbers = () => Array.from({ length: 3 }, h.live().prototype.random as () => number);
+    const first = firstNumbers();
+    expect(new Set(first).size).toBe(3);
+    expect(first.every((value) => value >= 0 && value < 1)).toBe(true);
+
+    // A retry starts the same rain again.
+    window.dispatchEvent(new Event('resize'));
+    await h.begin();
+    expect(firstNumbers()).toEqual(first);
+  });
+
+  it('names the place of each case in the results', async () => {
+    const h = setup();
+    h.fill();
+    await h.runCases(5);
+    const items = [...h.$('benchmark-results').querySelectorAll('[data-case-id]')].map((item) => item.textContent);
+    expect(items[0]).toContain('Sedan · góc nhìn người lái · Hầm gửi xe B1: hoàn tất');
+    expect(items[4]).toContain('Sedan · camera bám xe · Đường 1 chiều, ban đêm, giông bão: hoàn tất');
+  });
+
+  it('does not ask for any test in Firefox, which is not supported', () => {
+    for (const embedded of [false, true]) {
+      const h = setup({ embedded });
+      expect(h.root.textContent).toContain('5 tình huống');
+      expect(h.root.textContent).not.toMatch(/Firefox|4 tình huống/);
+      h.page.dispose();
+    }
+    expect(REFERENCE_MACHINE.browsers).not.toMatch(/Firefox/);
   });
 
   it('exports a partial suite as incomplete and labels user-entered reference metadata as unvalidated', async () => {
@@ -320,7 +397,7 @@ describe('settings benchmark panel', () => {
     h.fill({ 'meta-refresh': '144' });
     h.$<HTMLInputElement>('meta-confirm-zoom').checked = false;
 
-    for (let index = 0; index < 4; index++) {
+    for (let index = 0; index < 5; index++) {
       await h.begin();
       expect(locks[locks.length - 1]).toBe(true);
       h.finishFrames({ drawingWidthPx: 1920, drawingHeightPx: 1080 });
@@ -645,8 +722,8 @@ describe('report building and export', () => {
     generatedAt: '2026-01-01T00:00:00.000Z',
   };
 
-  it('gives a measured pass only for four passing cases and never a reference-validated label', () => {
-    const passing = ['sedan-driver', 'sedan-chase', 'cuv-driver', 'cuv-chase']
+  it('gives a measured pass only for five passing cases and never a reference-validated label', () => {
+    const passing = ['sedan-driver', 'sedan-chase', 'cuv-driver', 'cuv-chase', 'one-way-night-storm']
       .map((caseId) => ({ ...productionOutcome(16), caseId }));
     const pass = buildReport({ ...base, outcomes: passing, invalidAttempts: [] });
     expect(pass.suite).toMatchObject({ status: 'complete', measuredVerdict: 'pass' });
@@ -655,11 +732,11 @@ describe('report building and export', () => {
       p95Ms: { limit: 17.5, pass: true }, meanFps: { limit: 57, pass: true }, lossS: { limit: 0, pass: true },
     });
     const fail = buildReport({
-      ...base, outcomes: [...passing.slice(0, 3), { ...productionOutcome(20), caseId: 'cuv-chase' }],
+      ...base, outcomes: [...passing.slice(0, 4), { ...productionOutcome(20), caseId: 'one-way-night-storm' }],
       invalidAttempts: [],
     });
     expect(fail.suite.measuredVerdict).toBe('fail');
-    const partial = buildReport({ ...base, outcomes: passing.slice(0, 3), invalidAttempts: [] });
+    const partial = buildReport({ ...base, outcomes: passing.slice(0, 4), invalidAttempts: [] });
     expect(partial.suite).toMatchObject({ status: 'incomplete', measuredVerdict: 'incomplete' });
   });
 

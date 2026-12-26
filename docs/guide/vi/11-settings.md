@@ -36,12 +36,12 @@ Ba mức này đổi cùng lúc cả năm ô bên dưới. Khi bạn đổi riê
 
 ## {ui:graphicsBenchmarkTitle}
 
-Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Cả phép đo mất hơn năm phút.
+Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Cả phép đo mất hơn sáu phút.
 
 1. Trên màn hình chính, mở {ui:settingsTitle}. Ở cuối phần {ui:settingsGroupGraphics}, nhấn {ui:graphicsBenchmarkTitle}.
 2. Các ô thông tin máy có thể để trống. Kéo xuống và nhấn nút tải tình huống đầu tiên.
 3. Tải xong, nhấn nút khóa con trỏ và bắt đầu đo. Trong hơn một phút, đừng chạm chuột, phím hay tay lái. Muốn hủy, nhấn {key:pause}.
-4. Làm lại hai bước trên cho đủ bốn tình huống.
+4. Làm lại hai bước trên cho đủ năm tình huống. Bốn tình huống đầu ở {map:garage}, tình huống cuối ở {map:roadside} vào ban đêm, trời giông bão.
 5. Đọc kết quả và gợi ý. Park-Core không tự đổi cài đặt, bạn tự chọn mức phù hợp ở trên.
 
 ## {ui:settingsGroupAudio}
