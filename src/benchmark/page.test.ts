@@ -6,6 +6,7 @@ import { BENCHMARK_CASES, REFERENCE_MACHINE, buildReport, workloadSettings, type
 import type { SettingsSaveV1 } from '../runtime-types';
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
 import type { SceneAssets } from '../runtime-types';
+import { createPersistence } from '../storage/persistence';
 
 const TIMING = { warmupMs: 20, measurementMs: 50, testOnly: true } as const;
 const CASES = [
@@ -146,14 +147,12 @@ afterEach(() => {
   history.replaceState(null, '', '/');
 });
 
-describe('benchmark workload compatibility', () => {
-  it('keeps anti-aliasing off for the workload', () => {
+describe('benchmark workload', () => {
+  it('draws the graphics a new learner gets', () => {
+    const { preset, resolutionScale, frameRateCap, antialias, mirrorQuality, overheadQuality } =
+      createPersistence(() => null).snapshot().settings;
     expect(workloadSettings('driver')).toMatchObject({
-      resolutionScale: 1,
-      frameRateCap: 'display',
-      antialias: false,
-      mirrorQuality: 'high',
-      overheadQuality: 'high',
+      preset, resolutionScale, frameRateCap, antialias, mirrorQuality, overheadQuality,
     });
   });
 });
@@ -220,7 +219,7 @@ describe('five-case suite', () => {
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 3, workloadVersion: 3, buildRevision: 'abc123',
+      schemaVersion: 3, workloadVersion: 4, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
       suite: { status: 'complete', completeCases: 5, requiredCases: 5, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
@@ -852,6 +851,18 @@ describe('report building and export', () => {
     const mixed = [{ ...productionOutcome(16), caseId: 'sedan-driver' }, ...outcomes.slice(1)];
     expect(buildReport({ ...base, outcomes: mixed, invalidAttempts: [] }).suite.measuredVerdict)
       .toBe('other-drawing-size');
+  });
+
+  // The owner's computer (#144): Windows text at 110% makes the page 2328x1310, drawn at 2559x1440.
+  it.each([
+    [2559, 1440, 'pass'], [2560, 1438, 'pass'], [2557, 1440, 'other-drawing-size'],
+  ])('allows the pixel or two that the page rounds away, and no more: %ix%i', (width, height, verdict) => {
+    const outcomes = BENCHMARK_CASES.map(({ id }) => ({
+      ...productionOutcome(16), caseId: id, drawingBuffer: { width, height },
+    }));
+    const report = buildReport({ ...base, outcomes, invalidAttempts: [] });
+    expect(report.suite.measuredVerdict).toBe(verdict);
+    expect(report.cases[0]!.drawingBuffer).toEqual({ width, height });
   });
 
   it('downloads through a local object URL and revokes it', () => {

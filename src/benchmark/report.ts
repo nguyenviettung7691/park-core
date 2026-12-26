@@ -11,7 +11,7 @@ import {
 } from './metrics';
 
 export const REPORT_SCHEMA_VERSION = 3;
-export const WORKLOAD_VERSION = 3;
+export const WORKLOAD_VERSION = 4;
 /** The drawing size the target is for. Another full screen is measured too, without a verdict. */
 export const TARGET_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 export const REQUIRED_REFRESH_HZ = 60;
@@ -56,7 +56,6 @@ export const BENCHMARK_CASES: readonly BenchmarkCase[] = [
 export function workloadSettings(cameraMode: CameraMode): SettingsSaveV1 {
   return {
     ...createDefaultGraphicsSettings(DEFAULT_GRAPHICS_CAPABILITIES),
-    antialias: false,
     version: 1, volume: 0, muted: true, driverFovDeg: 60, cameraMode, overhead: true,
     trajectory: true, inputSource: 'keyboard',
   };
@@ -235,9 +234,11 @@ export function validateMachine(
   };
 }
 
-export function isTargetSize(drawn: Size | null): boolean {
-  return drawn?.width === TARGET_DRAWING_BUFFER.width && drawn.height === TARGET_DRAWING_BUFFER.height;
-}
+/** The browser rounds the page to whole CSS pixels, which an odd scale turns into a pixel or two. */
+export const nearSize = (a: Size, b: Size | null): boolean =>
+  b !== null && Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
+
+export const isTargetSize = (drawn: Size | null): boolean => nearSize(TARGET_DRAWING_BUFFER, drawn);
 
 function caseReport(definition: BenchmarkCase, outcome: CaseOutcome, testOnly: boolean): CaseReport {
   const { result } = outcome;

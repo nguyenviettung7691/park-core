@@ -4,6 +4,7 @@ import {
   type MeasurementPhase,
 } from './metrics';
 import type { FrameRateCap } from '../views/graphics-settings';
+import { isTargetSize } from './report';
 
 export interface ReferenceSetup {
   readonly drawingWidthPx: number | null;
@@ -27,8 +28,8 @@ export type GraphicsSuggestion =
   | 'raise-frame-rate-cap';
 
 export function isReferenceComparable(setup: ReferenceSetup): boolean {
-  return setup.drawingWidthPx === 2560 &&
-    setup.drawingHeightPx === 1440 &&
+  const { drawingWidthPx: width, drawingHeightPx: height } = setup;
+  return width !== null && height !== null && isTargetSize({ width, height }) &&
     setup.refreshHz === 60 &&
     setup.browserZoomPercent === 100 &&
     setup.machineDetailsProvided;
