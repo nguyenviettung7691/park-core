@@ -1,7 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { AppObservation } from '../../src/app-observation';
 import { vi } from '../../src/messages';
 import { closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
+import { untilSimulated, waitForSimulation } from './frames';
 import { useLightGraphics } from './lesson-driver';
+
+declare global {
+  interface Window { movingActors: number | null }
+}
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -25,8 +31,15 @@ test('lesson 4 tells the learner when to steer, follows the car, and can be swit
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => localStorage.setItem('park-core.progress.v1',
-    JSON.stringify({ version: 2, completedStages: [1, 2, 3], lastVehicle: 'sedan' })));
+  await page.addInitScript(() => {
+    localStorage.setItem('park-core.progress.v1',
+      JSON.stringify({ version: 2, completedStages: [1, 2, 3], lastVehicle: 'sedan' }));
+    window.movingActors = null;
+    window.addEventListener('park-core:observation', (raw) => {
+      const event = (raw as CustomEvent<AppObservation>).detail;
+      if (event.kind === 'actors') window.movingActors = event.active;
+    });
+  });
   await page.goto('/');
   await enterLessonMenu(page);
   await useLightGraphics(page);
@@ -100,11 +113,13 @@ test('lesson 4 tells the learner when to steer, follows the car, and can be swit
   }, real);
 
   // The next cue comes from where the car is, not from a timer.
-  await page.waitForTimeout(3000);
+  await untilSimulated(page, 30, () => page.evaluate(() => window.movingActors === 0), 'the car from behind gone past');
+  await waitForSimulation(page, 3);
   await expect(cue.locator('.steering-cue-do')).toHaveText(vi.cueFullRight + vi.cueThenBack);
   await page.keyboard.down('d');
   await page.keyboard.up('s');
-  await expect(cue).toHaveAttribute('data-action', 'straighten', { timeout: 40_000 });
+  await untilSimulated(page, 15, async () => await cue.getAttribute('data-action') === 'straighten',
+    'the car turned far enough to straighten the wheel');
   await expect(cue.locator('p')).toHaveText([vi.cueStraighten, vi.cueWatchCrossKerb]);
   await page.keyboard.down('s');
   await page.keyboard.up('d');
