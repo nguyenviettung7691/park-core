@@ -271,7 +271,7 @@ describe('parking evaluation', () => {
 
   it('needs the engine off: the dwell does not start or grow while it is running (#100 review)', () => {
     const running = update(target(), telemetry({ ignition: true }), null, 1.9, 0.1);
-    expect(running).toEqual({ eligible: false, dwellS: 0, complete: false });
+    expect(running).toMatchObject({ eligible: false, dwellS: 0, complete: false });
     // Switching the engine off starts the two seconds from zero.
     const off = update(target(), telemetry({ ignition: false }), null, 0, 0.1);
     expect(off.eligible).toBe(true);

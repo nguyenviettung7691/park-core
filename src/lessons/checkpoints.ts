@@ -3,27 +3,17 @@ import type {
   InputAction,
   LessonRuntime,
   LessonStep,
-  OrientedRegion,
   ScenarioDefinition,
   VehicleTelemetry,
 } from '../contracts';
+import { profiles } from '../vehicle/profiles';
+import { wholeCarInTarget } from './parking';
+import { containsPoint } from './region';
 
 const STOPPED_SPEED_MPS = 0.1;
-const REGION_EPSILON_M = 1e-8;
 
 function wrapAngle(angleRad: number): number {
   return Math.atan2(Math.sin(angleRad), Math.cos(angleRad));
-}
-
-function containsPoint(positionM: readonly number[], region: OrientedRegion): boolean {
-  const dx = positionM[0] - region.centerM[0];
-  const dz = positionM[2] - region.centerM[2];
-  const cos = Math.cos(region.headingRad);
-  const sin = Math.sin(region.headingRad);
-  const localX = cos * dx - sin * dz;
-  const localZ = sin * dx + cos * dz;
-  return Math.abs(localX) <= region.halfWidthM + REGION_EPSILON_M
-    && Math.abs(localZ) <= region.halfLengthM + REGION_EPSILON_M;
 }
 
 export function checkpointSatisfied(
@@ -35,6 +25,10 @@ export function checkpointSatisfied(
 ): boolean {
   switch (checkpoint.kind) {
     case 'region': {
+      // The bay counts once the whole car is in it, as for finishing; other places go by its middle.
+      if (checkpoint.regionId === 'target') {
+        return wholeCarInTarget(telemetry, profiles[telemetry.vehicleId], scenario.target);
+      }
       const region = scenario.regions[checkpoint.regionId];
       return region !== undefined && containsPoint(telemetry.pose.positionM, region);
     }

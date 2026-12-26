@@ -14,13 +14,13 @@ Bài nào cũng đi theo cùng một trình tự.
 
 ## Khi nào bài hoàn thành
 
-Dấu tích {ui:checkItemRegionTarget} hiện ngay khi phần giữa xe vào ô, lúc đầu hoặc đuôi xe còn ở ngoài. Nếu bạn cố định xe ở đó, mọi dấu tích đều đủ mà bài không kết thúc. Vì vậy, trước đó hãy nhấn {key:camera360} và so xe với khoảng màu tím trong hình. Dùng hình này không làm bạn trượt.
-
-Bài chỉ kết thúc khi đủ các điều sau:
+Dấu tích {ui:checkItemRegionTarget} chỉ hiện khi cả xe đã vào ô. Bài kết thúc khi đủ các điều sau:
 
 - Cả xe, kể cả hai gương, nằm bên trong và không sát vạch.
 - Xe thẳng với ô.
-- Ở bài 4, 8 và 9, thân xe cách lề từ 15 đến 30 cm, chừng một gang tay. Màn hình không nhắc điều này.
+- Ở bài 4, 8 và 9, thân xe cách lề từ 15 đến 30 cm, chừng một gang tay.
+
+Khi xe đứng yên trong ô, thẻ bước ghi rõ mọi điều còn sai, ví dụ {ui:parkingRearOutside} hoặc {ui:parkingKerbFar}. Khi tất cả đã đúng, thẻ ghi {ui:parkingHold}. Muốn thấy rõ xe nằm thế nào, nhấn {key:camera360} và so xe với khoảng màu tím trong hình. Dùng hình này không làm bạn trượt.
 
 ## Chỉnh lại khi xe chưa nằm đúng
 
@@ -30,6 +30,7 @@ Bài chỉ kết thúc khi đủ các điều sau:
 2. Đầu hoặc đuôi xe còn ở ngoài? Tiến hoặc lùi thẳng thêm một chút. Trước khi lùi, luôn nhìn đủ bốn chỗ lại.
 3. Xe lệch sang một bên, hoặc còn xa lề? Cài số D và giữ phanh, đánh hết lái về phía cần tới. Nhả {key:brake} cho xe lăn chừng một giây, rồi đánh hết lái ngược lại. Khi xe thẳng, dừng và trả lái thẳng.
 4. Cài số R, nhìn đủ bốn chỗ rồi lùi thẳng tới khi cả xe nằm trong ô tím. Mỗi lần như vậy xe chỉ nhích vài xăng-ti-mét, nên có khi phải làm vài lần.
+5. Xe đã đúng chỗ thì cố định xe lại từ đầu: về số P, kéo phanh tay, tắt động cơ. Nếu mọi bước đã có dấu tích, thẻ bước nhắc việc bạn còn thiếu.
 
 > Muốn biết xe chéo bao nhiêu độ, hãy xem hình 360°. Trong hình, xe luôn hướng thẳng lên, nên lề đường nghiêng bao nhiêu độ là xe đang chéo bấy nhiêu.
 
@@ -220,5 +221,5 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 ### Lỗi hay gặp
 
 - **Lùi đúng mà bước đầu vẫn chưa xong.** Bạn chưa nhấn {key:acknowledge} khi xe đứng yên.
-- **Đỗ đúng mà bài không kết thúc.** Thường là đèn khẩn cấp còn bật, hoặc xe chưa cách lề đúng một gang tay.
+- **Đỗ đúng mà bài không kết thúc.** Đọc dòng nhắc trên thẻ bước. Nếu không có dòng nào, thường là đèn khẩn cấp còn bật, hoặc bạn chưa cố định xe xong.
 - **Đánh lái sang trái quá muộn.** Đuôi xe vượt qua lề và lượt lái kết thúc với lý do {fail:out-of-bounds}.

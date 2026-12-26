@@ -16,6 +16,7 @@ You do not have to remember the whole lesson. This card shows it step by step.
 1. Read the step in bright, bold text. That is the step you are on.
 2. Do each task with a square box. When all are ticked, the card moves on by itself.
 3. If the card asks you to press {key:acknowledge}, stop completely and then press it.
+4. When the car stands still in the bay, read the message below the steps. It says what is still wrong, or {ui:parkingHold}.
 
 > The ticks of the current step follow the car. If the card asks for {ui:checkItemBrakeOn} and you release the parking brake again, the tick goes away.
 
