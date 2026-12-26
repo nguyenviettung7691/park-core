@@ -267,11 +267,13 @@ steps, the failures or the target. What to know before changing it:
   0.6 s late in lesson 4 leaves the driving area.
 - It measures how long the learner takes to brake and to turn the wheel, up to 3.2 s, and shows every cue
   that much earlier. A learner who needs more than 1.2 s to turn the wheel is stopped before every turn.
+  A "stop" left unanswered for longer than 3.2 s was not seen and does not count.
 - Corrections go one move at a time, from standstill to standstill. `src/lessons/steering-way.ts` picks them:
   it searches turn, straight, turn, roll on, for the way with the fewest moves that stays clear of the parked
   cars, the kerb and the driving area. No move is shorter than what this learner rolls before braking, and
   each keeps room for braking a third later than usual. If driving back to the start and coming in again is
   simpler, it asks for that.
+- After a stop, the next cue is chosen only once the car is at rest: it rocks on its springs first.
 - A car that stands keeps its cue, however long the learner reads. Plans made anew at every step while
   standing once left the card stuck.
 - While a cue shows, the parking hints for P, parking brake and engine are held back, so the card never

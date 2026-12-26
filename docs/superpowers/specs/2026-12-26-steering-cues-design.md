@@ -63,11 +63,17 @@ The next phase begins where the turn back would end on the line if this learner 
 
 - **The learner's own pace.** How long they take to brake after a "stop" and to turn the wheel is measured (0.2 to 3.2 s;
   0.5 s until known), and every cue comes that much earlier. So is how far they turn it for "all the way" and "lightly".
+- **Not looking is not slow.** A "stop" that goes unanswered for longer than 3.2 s was not seen, so it says nothing about
+  this learner's pace; twice running, it does. One quick answer after a late one brings the measured time down to at most
+  twice the quick one. Otherwise a learner who once looked away is stopped far too early from then on.
 - **Slow readers.** Who takes more than 1.2 s to turn the wheel is stopped before every turn: at 0.8 m/s the car would
-  be past the place before they act. No move is shorter than what they roll before they brake.
+  be past the place before they act. No move is shorter than what they roll before they brake. Until they have braked
+  once, they are taken to be as slow at that.
 - **Standing still.** A car that stands keeps its cue for as long as the learner reads. A learner may hold the brake to
   read each new cue, and then go on.
-- **Not in circles.** A move that was asked for from the same place before costs more, so another way is tried.
+- **Not in circles.** A move that was asked for from the same place before costs more, so another way is tried. Coming in again
+  is priced at what it takes this learner, and a car that stands at the start comes in the way that price assumes: when
+  the two did not agree, slow readers were sent to and fro between the start and the bay.
 - **Nobody is late by the same time twice.** A learner may take a third longer than they usually do. A way that leaves
   no room for that costs more, and nobody is asked to stop in a place shorter than they can manage.
 - **Hands are not exact.** During a move the car is stopped when there is no room ahead for the way it is really going.
@@ -94,18 +100,19 @@ They say what is wrong with where the car stands; the cue says what to do about 
 ## Screen readers
 
 The cue has a live region of its own, kept when the card is rebuilt. A new cue is read once. A cue must hold for 0.2 s of
-simulated time before it shows, so a car that rocks as it stops does not make the text flicker.
+simulated time before it shows, and after a stop the next one is chosen only when the car has been at rest for 0.3 s: it
+rocks on its springs, and at the edge of the bay a few millimetres decide whether it is in place.
 
 ## Proof
 
 - `src/lessons/lesson-sim-test-utils.ts` runs a lesson on the real vehicle physics without a screen, in the order the
   preview uses.
 - `src/lessons/cue-follower-test-utils.ts` is a learner who knows only what the card shows, is up to a second late, steers
-  at a beginner's speed, starts a little off, and may miss a cue.
+  at a beginner's speed, starts a little off, may miss a cue, and may look away while the card goes on without them.
 - Four sweeps drive lessons 1 to 4 in both cars with it, a few cases in `npm test` and all of them at night:
   `steering-cues.sweep.test.ts` (late and imprecise), `.slow.sweep.test.ts` (up to 3 s late, or braking to read, in at most
-  25 cues; and learners drawn at random who are late by a different time at every cue), `.missed.sweep.test.ts` (misses each cue in turn) and `.lost.sweep.test.ts` (first steers without the card, or
-  rolls straight past).
+  25 cues; and learners drawn at random who are late by a different time at every cue), `.missed.sweep.test.ts` (misses
+  each cue in turn) and `.lost.sweep.test.ts` (first steers without the card, or rolls straight past).
 - `steering-way.test.ts` checks that the ways end in the bay and go through nothing. `steering-cues.test.ts` checks which
   cue shows for a given place; a browser test that the line shows, changes and can be
   switched off.
