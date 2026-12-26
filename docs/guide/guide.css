@@ -121,7 +121,7 @@ td { padding: 2.2mm 3mm; border-bottom: 0.5pt solid var(--rule); vertical-align:
 #troubleshooting-2 + p + table th:first-child { width: 34%; }
 /* The control card is one page to print: low rows, and the buttons of a gamepad on one line. */
 #control-card ~ table { margin: 3mm 0 4mm; line-height: 1.4; }
-#control-card ~ table td { padding-block: 0.95mm; }
+#control-card ~ table td { padding-block: 0.75mm; }
 #control-card ~ table :is(th, td) { padding-right: 1.5mm; }
 #control-card ~ table td:nth-child(4) { white-space: nowrap; }
 
