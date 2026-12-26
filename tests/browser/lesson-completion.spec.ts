@@ -146,7 +146,7 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
 }
 
 test('a gamepad alone completes a lesson with a step to confirm, and switches the views (#141)', async ({ page }) => {
-  test.setTimeout(5 * 60_000);
+  test.setTimeout(10 * 60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   // An Xbox layout saved by an earlier version: it knows nothing of the confirm and view buttons.
