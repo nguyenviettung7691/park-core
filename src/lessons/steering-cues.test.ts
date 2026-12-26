@@ -119,6 +119,9 @@ describe('steering cues', () => {
     expect(one.see(one.at({ x: -2.9, z: 0.5, speed: 0.56 }))).toEqual({ action: 'stop', go: null, watch: 'too-late' });
     expect(one.see(one.at({ x: -2.9, z: 0.6 }))).toEqual({ action: 'gear-d', go: null, watch: 'look-ahead' });
     expect(one.see(one.at({ x: -2.9, z: 0.6 }, { gear: 'D' }))).toEqual({ action: 'keep-straight', go: 'D', watch: 'back-to-start' });
+    // There, "roll back to the start" would no longer be true.
+    expect(one.see(one.at({ x: -2.9, z: -7.2, speed: 0.8 }, { gear: 'D' }))).toEqual({ action: 'stop', go: null, watch: 'at-start' });
+    expect(one.see(one.at({ x: -2.9, z: -7.3 }, { gear: 'D' }))).toEqual({ action: 'gear-r', go: null, watch: 'look-four' });
   });
 
   it('ask again, harder, when the car drives on past a stop', () => {

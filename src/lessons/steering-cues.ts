@@ -20,7 +20,7 @@ export type CueWatch =
   | 'parallel-bay' | 'parallel-kerb'
   | 'whole-car' | 'back-to-start'
   // Why to stop.
-  | 'in-place' | 'is-parallel' | 'not-parallel' | 'too-late' | 'no-room' | 'before-turning' | 'passed'
+  | 'in-place' | 'at-start' | 'is-parallel' | 'not-parallel' | 'too-late' | 'no-room' | 'before-turning' | 'passed'
   // Standing still.
   | 'not-in-place' | 'look-four' | 'look-ahead' | 'hold-brake';
 
@@ -66,6 +66,7 @@ export const CUE_WATCH_MESSAGES = {
   'whole-car': 'cueWatchWholeCar',
   'back-to-start': 'cueWatchBackToStart',
   'in-place': 'cueWatchInPlace',
+  'at-start': 'cueWatchAtStart',
   'is-parallel': 'cueWatchIsParallel',
   'not-parallel': 'cueWatchNotParallel',
   'too-late': 'cueWatchTooLate',
@@ -406,7 +407,7 @@ function nextPlan(
   const leadM = speed * reactionS;
 
   if (plan.phase === 'stop' || plan.phase === 'done') {
-    if (still) return plan.watch === 'back-to-start' ? choose(lesson.gear, false) : choose(gear, true);
+    if (still) return plan.watch === 'at-start' ? choose(lesson.gear, false) : choose(gear, true);
     // A car that rolled off its place again.
     return stop('not-parallel');
   }
@@ -416,7 +417,7 @@ function nextPlan(
   const outOfRoom = line === 'bay' ? roomIn(gear) - leadM < 0.1
     : backAtStart && (Math.abs(leftRad) < 6 * deg || roomIn(gear) - leadM < 0.1);
   if (outOfRoom) {
-    if (!still) return stop(line === 'start' ? 'back-to-start' : 'no-room');
+    if (!still) return stop(line === 'start' ? 'at-start' : 'no-room');
     return line === 'start' ? choose(lesson.gear, false) : choose(other(gear), true);
   }
   const turnsByRad = leadM / radiusM;

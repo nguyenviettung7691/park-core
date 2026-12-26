@@ -231,6 +231,7 @@ export const vi = {
   cueWatchWholeCar: 'Lăn tới khi cả xe nằm trong ô',
   cueWatchBackToStart: 'Lăn về chỗ bắt đầu để vào lại',
   cueWatchInPlace: 'Xe đã vào đúng chỗ',
+  cueWatchAtStart: 'Đã về chỗ bắt đầu, chuẩn bị vào lại',
   cueWatchIsParallel: 'Xe đã thẳng',
   cueWatchNotParallel: 'Xe chưa thẳng với ô',
   cueWatchTooLate: 'Đã qua chỗ đánh lái, cần vào lại',
