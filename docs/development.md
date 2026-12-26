@@ -94,12 +94,37 @@ through GitHub Pages. A passing Pages run on `main` deploys it; the workflow can
 started by hand on `main`. The repository owner manages the Pages settings, domain, DNS and
 HTTPS certificate.
 
-- **Release:** merge to `main`, check that the Pages run passed, then open the live app.
+- **Deploy:** merge to `main`, check that the Pages run passed, then open the live app.
 - **Recover:** restore a known good change through `main`, so it passes the same checks.
+
+### Making a release
+
+A release names a version that is already live: a tag, and a page on GitHub with notes. It does not
+change the site. The version comes from `package.json`, which the app's About page and the README
+badge also show.
+
+1. Set the version:
+
+   ```powershell
+   npm version 0.3.0 --no-git-tag-version
+   ```
+
+2. Write the notes in `docs/releases/v0.3.0.md`. Use full addresses for links, and keep each
+   paragraph and bullet on one line: a release page breaks relative links and shows every line break.
+   A reminder left in a `<!-- comment -->` stops the release.
+3. Merge both to `main` in one pull request, and wait for the Pages run to pass.
+4. Start [Full tests](https://github.com/nguyenviettung7691/park-core/actions/workflows/full-tests.yml)
+   on `main` by hand, and wait for it to pass.
+5. Start [Release](https://github.com/nguyenviettung7691/park-core/actions/workflows/release.yml) on
+   `main` by hand.
+
+Release refuses a commit that is not the newest on `main`, live and fully tested, or a version
+without notes or already released. It then says why and creates nothing. So if anything else is
+merged after step 3, wait for Pages and run Full tests again.
 
 ### Offline copies
 
-Learners move to a new release when they press *Cập nhật ngay* or close every Park-Core tab
+Learners move to a new build when they press *Cập nhật ngay* or close every Park-Core tab
 and window. A rollback reaches them the same way.
 
 To withdraw offline support, set `selfDestroying: true` in the `VitePWA` options in
