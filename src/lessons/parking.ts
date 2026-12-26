@@ -9,7 +9,8 @@ import type { ColliderBox } from '../runtime-types';
 import { deriveGeometry, rotate, vehicleFootprint } from '../vehicle/geometry';
 import { containsPoint, toRegion } from './region';
 
-const LINEAR_SPEED_LIMIT_MPS = 0.1;
+/** Below this the car counts as standing still. */
+export const LINEAR_SPEED_LIMIT_MPS = 0.1;
 const ANGULAR_SPEED_LIMIT_RADPS = 0.05;
 const GEOMETRY_EPSILON = 1e-8;
 const SAME_FLOOR_TOLERANCE_M = 0.5;

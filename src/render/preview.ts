@@ -16,6 +16,7 @@ import { createAttemptTracker, finishAttempt, updateAttemptTracker } from '../le
 import { curbTouchBegan } from '../lessons/edge-warnings';
 import { updateFailure, type FailureEvent } from '../lessons/failure';
 import { updateParking } from '../lessons/parking';
+import { NO_PARKING_HINTS, parkingHints, steadyHints, type ParkingHint } from '../lessons/parking-hints';
 import {
   createObservationState, stepObservation, type ObservationPrompt, type ObservationState,
 } from '../lessons/observation';
@@ -125,6 +126,8 @@ export interface PreviewEvents {
   onActors?(activeCount: number): void;
   /** Lessons only: the pending observation check changed; null when none (or the attempt ended). */
   onObservationPrompt?(prompt: ObservationPrompt | null): void;
+  /** Lessons only: what stops the parked car from finishing changed; empty when nothing (or the attempt ended). */
+  onParkingHints?(hints: readonly ParkingHint[]): void;
   /** The weather hint for the car's position changed (emitted on change only); null when none. */
   onWeatherHint?(key: MessageKey | null): void;
 }
@@ -468,6 +471,7 @@ export function createPreview(
     // Glances stage the mirrors everywhere; only lessons judge them.
     const look = createLookController(mirrorLookPoses(anchors.driverEyeLocalM, mirrors));
     let seatOffset: SeatOffset = ZERO_SEAT;
+    let hintState = NO_PARKING_HINTS;
     let observation: ObservationState | null = mode.kind === 'lesson'
       ? createObservationState(STRICTNESS[mode.scenario.strictness], mirrors,
         lessonSide(mode.scenario) ?? 'left')
@@ -570,6 +574,12 @@ export function createPreview(
       drivingEvents.length = 0;
     }
 
+    function showParkingHints(next: typeof hintState) {
+      const changed = next.shown !== hintState.shown;
+      hintState = next;
+      if (changed) events.onParkingHints?.(next.shown);
+    }
+
     function completeAttempt(summary: AttemptSummary) {
       if (!lessonEvents) return;
       contactStopped = true;
@@ -582,6 +592,7 @@ export function createPreview(
       rumble.stop();
       releasePointerLock();
       events.onObservationPrompt?.(null);
+      showParkingHints(NO_PARKING_HINTS);
       lessonEvents.onAttemptOutcome(summary);
     }
 
@@ -838,6 +849,9 @@ export function createPreview(
               completeAttempt(finishAttempt(attemptTracker, { outcome: 'success' }));
               return;
             }
+            showParkingHints(steadyHints(hintState, parkingHints(
+              parking, current.telemetry, lessonRuntime.stepIndex >= mode.scenario.steps.length,
+            ), 1 / 120));
           }
         });
         const audioUpdate = audioUpdates.at(-1);

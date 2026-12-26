@@ -11,12 +11,15 @@ import type { ObservationPrompt } from '../lessons/observation';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
 import { lessonChecklist, type ChecklistStep } from '../lessons/checklist';
+import { PARKING_HINT_MESSAGES, type ParkingHint } from '../lessons/parking-hints';
 import { renderQuickSettings, sensorsOn, type QuickSettingsStrip } from './quick-settings';
 import { createHudIcon, createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
 
 export interface Hud {
   updateLesson(lesson: LessonRuntime | null): void;
   updateObservation(prompt: ObservationPrompt | null, guidance: ScenarioDefinition['guidance']): void;
+  /** What stops the parked car from finishing the lesson; empty when there is nothing to say. */
+  updateParkingHints(hints: readonly ParkingHint[]): void;
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
   updateSensors(sensors: SensorSnapshot | null): void;
   updateWeatherHint(key: MessageKey | null): void;
@@ -196,6 +199,17 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   coach.setAttribute('aria-live', 'polite');
   coach.setAttribute('role', 'status');
   const renderCoach = keyedContent(coach);
+  // Its own live region, kept across rebuilds of the card: a new hint is read out without the steps.
+  const parkingNode = el('div', 'parking-hints');
+  parkingNode.setAttribute('role', 'status');
+  parkingNode.setAttribute('aria-live', 'polite');
+  parkingNode.hidden = true;
+  const renderParking = keyedContent(parkingNode);
+  let lastHints: readonly ParkingHint[] = [];
+  function renderParkingHints() {
+    renderParking(lastHints.length ? `${lastHints.join()}:${deviceContextVersion()}` : '', () => lastHints.map((hint) =>
+      el('p', 'parking-hint', undefined, formatControls(vi[PARKING_HINT_MESSAGES[hint]]))));
+  }
   const checklist = nodes.get('observation-checklist')!;
   checklist.className = 'hud-panel';
   checklist.setAttribute('aria-live', 'polite');
@@ -297,6 +311,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         el('p', 'step-eyebrow', undefined, `${vi.taskLabel} ${shown} / ${total}`),
         list,
         ...(acknowledgement ? [el('p', 'step-acknowledge', undefined, formatControls(vi.acknowledgeHint))] : []),
+        parkingNode,
         pauseHintRow(),
       ];
     });
@@ -337,12 +352,21 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   }
   onDeviceContextChange(() => {
     renderLesson();
+    renderParkingHints();
     renderWeatherHint();
   }, listeners.signal);
   return {
     updateLesson(lesson) {
       lastLesson = lesson;
       renderLesson();
+    },
+    updateParkingHints(hints) {
+      lastHints = hints;
+      const hidden = hints.length === 0;
+      if (parkingNode.hidden !== hidden) parkingNode.hidden = hidden;
+      const state = hints.includes('hold') ? 'hold' : 'fix';
+      if (parkingNode.dataset.state !== state) parkingNode.dataset.state = state;
+      renderParkingHints();
     },
     updateObservation(prompt, guidance) {
       checklist.hidden = prompt === null || guidance === 'on-request';

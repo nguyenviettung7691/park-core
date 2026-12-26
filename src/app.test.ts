@@ -2094,6 +2094,25 @@ it('routes observation prompts to the HUD using the stage guidance and clears th
   app.dispose();
 });
 
+it('shows the parking hints on the step card and clears them on close', async () => {
+  const f = fixture();
+  const app = f.app();
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  const old = f.events;
+  const hints = () => [...f.root.querySelectorAll('#lesson-strip .parking-hint')].map((node) => node.textContent);
+  old.onLessonUpdate!({ stageId: 1, stepIndex: 2, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+  old.onParkingHints!(['rear-outside', 'crooked']);
+  expect(hints()).toEqual(['Đuôi xe còn ngoài vạch', 'Xe còn chéo so với ô']);
+  f.leaveRunning();
+  expect(hints()).toEqual([]);
+  old.onParkingHints!(['crooked']);
+  expect(hints()).toEqual([]);
+  app.dispose();
+});
+
 it('applies the stage guidance: reduced stages show only the short observation line', async () => {
   const f = fixture();
   const persistence = appPersistence({
