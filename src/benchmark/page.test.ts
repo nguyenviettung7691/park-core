@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMeasurement } from './metrics';
-import { createBenchmarkPage, downloadJson, type BenchmarkPageOptions } from './page';
+import { createBenchmarkPage, createEnvironmentReader, downloadJson, type BenchmarkPageOptions } from './page';
 import { BENCHMARK_CASES, REFERENCE_MACHINE, buildReport, workloadSettings, type CaseOutcome } from './report';
 import type { SettingsSaveV1 } from '../runtime-types';
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
@@ -29,6 +29,8 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     userAgent: 'TestAgent/1.0',
     viewport: { width: 2560, height: 1440 },
     screen: { width: 2560, height: 1440 },
+    window: { width: 2560, height: 1440 },
+    fullScreen: false,
     devicePixelRatio: 1,
     renderer: { vendor: 'Vendor', renderer: 'Renderer' } as { vendor: string; renderer: string } | null,
   };
@@ -80,6 +82,7 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     timing: TIMING,
     readEnvironment: () => ({
       ...environment, viewport: { ...environment.viewport }, screen: { ...environment.screen },
+      window: { ...environment.window },
     }),
     download: (name, text) => downloads.push({ name, text }),
     buildRevision: 'abc123',
@@ -307,17 +310,23 @@ describe('five-case suite', () => {
     expect(REFERENCE_MACHINE.browsers).not.toMatch(/Firefox/);
   });
 
+  it("names the owner's computer as the reference", () => {
+    expect(REFERENCE_MACHINE).toMatchObject({
+      cpu: expect.stringContaining('AMD Ryzen 7 7800X3D'), gpu: expect.stringContaining('AMD Radeon RX 7700 XT'),
+    });
+  });
+
   it('exports a partial suite as incomplete and labels user-entered reference metadata as unvalidated', async () => {
     const h = setup();
     h.fill({
-      'meta-cpu': 'AMD Ryzen 5 7600', 'meta-gpu': 'NVIDIA GeForce RTX 4060', 'meta-ram': '32 GB DDR5',
+      'meta-cpu': 'AMD Ryzen 7 7800X3D', 'meta-gpu': 'AMD Radeon RX 7700 XT', 'meta-ram': '32 GB DDR5',
     });
     await h.begin();
     h.finishFrames();
     const report = h.report();
     expect(report.suite).toMatchObject({ status: 'incomplete', completeCases: 1 });
     expect(report.cases).toHaveLength(1);
-    expect(report.actualMachine).toMatchObject({ cpu: 'AMD Ryzen 5 7600', refreshHz: 60 });
+    expect(report.actualMachine).toMatchObject({ cpu: 'AMD Ryzen 7 7800X3D', refreshHz: 60 });
     expect(report.referenceEvidence).toBe('not-assessed');
     expect(JSON.stringify(report)).not.toMatch(/validated"?:\s*true|reference[- ]hardware validated/i);
   });
@@ -348,6 +357,7 @@ describe('five-case suite', () => {
     function laptop() {
       const h = setup();
       h.environment.screen = { width: 1280, height: 800 };
+      h.environment.window = { width: 1280, height: 800 };
       h.environment.viewport = { width: 1280, height: 800 };
       h.environment.devicePixelRatio = 1.5;
       h.fill();
@@ -371,26 +381,57 @@ describe('five-case suite', () => {
         .toContain('vẽ 1920×1200, không kết luận cho mục tiêu 2560×1440');
     });
 
-    it('allows for the pixel that an odd scale rounds away', async () => {
+    // The owner's laptop (#144): the screen's size times the pixel ratio came to 2100x1313.
+    it('believes a browser that says it is full screen, whatever size it gives the screen', async () => {
       const h = laptop();
-      h.environment.screen = { width: 1097, height: 686 };
-      h.environment.viewport = { width: 1097, height: 686 };
-      h.environment.devicePixelRatio = 1.75;
-      await h.runCases(1, { drawingWidthPx: 1919, drawingHeightPx: 1200 });
-      expect(h.report().cases[0]).toMatchObject({ status: 'complete', drawingBuffer: { width: 1919, height: 1200 } });
+      h.environment.fullScreen = true;
+      h.environment.screen = { width: 1400, height: 875 };
+      await h.runCases(1, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
+      const report = h.report();
+      expect(report.cases[0]).toMatchObject({ status: 'complete', drawingBuffer: { width: 1920, height: 1200 } });
+      expect(report.display).toMatchObject({ fullScreen: true, screen: { width: 1400, height: 875 } });
     });
 
-    it('still refuses a window that does not fill the screen, and says how to', async () => {
+    it('sees by its shape that the page fills the screen, in whatever units the screen is given', async () => {
       const h = laptop();
-      h.environment.viewport = { width: 1280, height: 680 };
+      h.environment.screen = { width: 1200, height: 750 };
+      h.environment.window = { width: 1200, height: 750 };
+      h.environment.viewport = { width: 1097, height: 686 };
+      h.environment.devicePixelRatio = 1.75;
+      await h.runCases(1, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
+      const report = h.report();
+      expect(report.cases[0]).toMatchObject({ status: 'complete', drawingBuffer: { width: 1920, height: 1200 } });
+      expect(report.display).toMatchObject({ fullScreen: false, window: { width: 1200, height: 750 } });
+    });
+
+    it.each([
+      ['under the tabs and the address bar', { width: 1280, height: 800 }, { width: 1280, height: 680 }],
+      ['in a small window shaped like the screen', { width: 660, height: 500 }, { width: 640, height: 400 }],
+    ])('still refuses a page %s, and says how to go full screen', async (_where, win, viewport) => {
+      const h = laptop();
+      h.environment.window = win;
+      h.environment.viewport = viewport;
+      const drawn = { drawingWidthPx: viewport.width * 1.5, drawingHeightPx: viewport.height * 1.5 };
       await h.begin();
-      h.frame(10, { drawingWidthPx: 1920, drawingHeightPx: 1020 });
+      h.frame(10, drawn);
       const report = h.report();
       expect(report.cases[0].status).toBe('invalid');
-      expect(report.cases[0].invalidReason).toContain('Vùng vẽ 1920×1020');
-      expect(report.cases[0].invalidReason).toContain('1920×1200');
+      expect(report.cases[0].invalidReason)
+        .toContain(`Vùng vẽ ${drawn.drawingWidthPx}×${drawn.drawingHeightPx}, trang chưa phủ kín màn hình.`);
       expect(report.cases[0].invalidReason).toContain('F11');
     });
+  });
+
+  it('reads from the browser whether the page is full screen', () => {
+    const asked: string[] = [];
+    vi.stubGlobal('matchMedia', (query: string) => { asked.push(query); return { matches: true }; });
+    try {
+      expect(createEnvironmentReader()()).toMatchObject({
+        fullScreen: true, window: { width: window.outerWidth, height: window.outerHeight },
+      });
+      expect(asked).toEqual(['(display-mode: fullscreen)']);
+    } finally { vi.unstubAllGlobals(); }
+    expect(createEnvironmentReader()().fullScreen).toBe(false);
   });
 
   it('ends the case immediately on a repeated frame timestamp and reports both times', async () => {
@@ -767,12 +808,12 @@ describe('report building and export', () => {
   }
   const base = {
     machine: {
-      cpu: 'AMD Ryzen 5 7600', gpu: 'NVIDIA GeForce RTX 4060', ram: '32 GB', os: 'Windows 11',
+      cpu: 'AMD Ryzen 7 7800X3D', gpu: 'AMD Radeon RX 7700 XT', ram: '32 GB', os: 'Windows 11',
       driver: '1', browser: 'Chrome', refreshHz: 60, zoom100Confirmed: true,
     },
     environment: {
       userAgent: 'UA', viewport: { width: 2560, height: 1440 }, screen: { width: 2560, height: 1440 },
-      devicePixelRatio: 1, renderer: null,
+      window: { width: 2560, height: 1440 }, fullScreen: true, devicePixelRatio: 1, renderer: null,
     },
     buildRevision: 'unavailable',
     timing: { warmupMs: 10000, measurementMs: 60000, testOnly: false },

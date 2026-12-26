@@ -101,7 +101,8 @@ test('built benchmark page runs five cases, the last on the one-way street in a 
 });
 
 test.describe('on a 1920x1200 laptop at 150%', () => {
-  test.use({ viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
+  // The screen as the owner's laptop gave it: times the pixel ratio it is 2100x1313, not 1920x1200 (#144).
+  test.use({ viewport: { width: 1280, height: 800 }, screen: { width: 1400, height: 875 }, deviceScaleFactor: 1.5 });
 
   test('built benchmark page measures the whole screen and reports its size', async ({ page, browserName }) => {
     test.setTimeout(3 * 60_000);
@@ -120,6 +121,6 @@ test.describe('on a 1920x1200 laptop at 150%', () => {
     await page.locator('#benchmark-export').click();
     const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
     expect(report.cases[0].drawingBuffer).toEqual({ width: 1920, height: 1200 });
-    expect(report.display).toMatchObject({ screen: { width: 1280, height: 800 }, devicePixelRatio: 1.5 });
+    expect(report.display).toMatchObject({ screen: { width: 1400, height: 875 }, devicePixelRatio: 1.5 });
   });
 });
