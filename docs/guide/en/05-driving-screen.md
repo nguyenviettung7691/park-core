@@ -5,7 +5,7 @@ The information you need sits in the corners of the screen, so the middle stays 
 {shot:hud-lesson | The screen at the start of lesson 1, seen from the driver’s seat.}
 
 1. **Step card.** What to do now. Just below it are the places you need to look.
-2. **Quick settings.** The driving aids and the keys that turn them on and off.
+2. **Quick settings.** The driving aids and the keys or buttons that turn them on and off.
 3. **Sensors.** The distance from the car to the nearest object.
 4. **Car status card.** Speed, lamps, parking brake, gear, accelerator and brake pedal.
 
@@ -15,7 +15,7 @@ You do not have to remember the whole lesson. This card shows it step by step.
 
 1. Read the step in bright, bold text. That is the step you are on.
 2. Do each task with a square box. When all are ticked, the card moves on by itself.
-3. If the card asks you to press {key:acknowledge}, stop completely and then press it.
+3. If the card asks you to press {key:acknowledge}, stop completely and then press it. On a gamepad it is {pad:acknowledge}.
 
 > The ticks of the current step follow the car. If the card asks for {ui:checkItemBrakeOn} and you release the parking brake again, the tick goes away.
 
@@ -77,7 +77,7 @@ The card in the bottom left corner shows the state of the car. Before you move, 
 While you drive, the mouse is for looking around, so you turn the driving aids on and off with keys. The six boxes in the top right corner show which key does what.
 
 1. Find the box you need. A purple box is on.
-2. Press the key shown in that box. Press it again to go back.
+2. Press the key shown in that box. Press it again to go back. On a gamepad, the first four boxes show its buttons: hold Menu, then press the D-pad as the arrow shows.
 
 | Box on screen | Key | What it does |
 |---|---|---|

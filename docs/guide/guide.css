@@ -119,6 +119,11 @@ td { padding: 2.2mm 3mm; border-bottom: 0.5pt solid var(--rule); vertical-align:
 :is(th, td):last-child { padding-right: 0; }
 /* The messages about devices, the second topic: one long message must not squeeze the other columns. */
 #troubleshooting-2 + p + table th:first-child { width: 34%; }
+/* The control card is one page to print: low rows, and the buttons of a gamepad on one line. */
+#control-card ~ table { margin: 3mm 0 4mm; line-height: 1.4; }
+#control-card ~ table td { padding-block: 0.95mm; }
+#control-card ~ table :is(th, td) { padding-right: 1.5mm; }
+#control-card ~ table td:nth-child(4) { white-space: nowrap; }
 
 /* What stands above an h3 leaves room for the h3's padding: the gap stays 6 mm. */
 :is(h1 + p, figure, .pictures, .tip, table):has(+ h3) { margin-bottom: 5.5mm; }

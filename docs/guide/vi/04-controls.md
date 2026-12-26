@@ -61,14 +61,14 @@ Mỗi vị trí ghi một lần, theo thứ tự màn hình đưa ra:
 1. Nhấn {ui:calibrate}. Ở ô {ui:calibrationIllustrationType}, chọn {ui:gamepadIllustration} hoặc {ui:wheelIllustration}.
 2. Đưa bộ phận tới vị trí được yêu cầu và giữ nguyên. Trong lúc giữ, nhấn {ui:captureCalibrationStep}.
 3. Lặp lại cho hết các vị trí: tay cầm có 7, vô lăng có 9. Với nút số R và D, giữ nút đó trong lúc nhấn chuột.
-4. Gán các nút còn lại nếu muốn: xi-nhan, đèn, gương và các việc khác. Việc nào không cần, nhấn {ui:skipLookStep}.
+4. Gán các nút còn lại nếu muốn: xi-nhan, đèn, gương, xác nhận bước, các góc nhìn và các việc khác. Việc nào không cần, nhấn {ui:skipLookStep}. Tay cầm đã có sẵn tổ hợp nút cho nhiều việc: màn hình cho biết, bạn cứ bỏ qua.
 5. Nhấn {ui:saveCalibration}.
 
 > Ghi mãi không đúng? Mở {ui:rawValues}, cử động bộ phận đó và xem trục hoặc nút số mấy thay đổi. Sửa các ô dưới hình cho khớp, rồi ghi lại từ đầu.
 
 ## Lái bằng tay cầm
 
-{pad:throttle} là ga, {pad:brake} là phanh và {pad:steer} là vô lăng. Tên nút trong mục này theo hồ sơ có sẵn. Nếu bạn tự hiệu chuẩn, hãy dùng nút bạn đã gán. Việc nào chưa gán, hoặc D-pad không gạt được số, bạn dùng bàn phím và chuột.
+{pad:throttle} là ga, {pad:brake} là phanh và {pad:steer} là vô lăng. Tên nút trong mục này theo hồ sơ có sẵn. Nếu bạn tự hiệu chuẩn, hãy dùng nút bạn đã gán. Việc nào chưa gán, hoặc D-pad không gạt được số, bạn dùng bàn phím và chuột. Chỉ âm thanh và toàn màn hình là luôn cần bàn phím.
 
 {shot:gamepad-guide | Vị trí các nút trên tay cầm.}
 
@@ -78,7 +78,8 @@ Vài nút làm được nhiều việc hơn tên ghi trong hình:
 2. Giữ {pad:lookRight} để lần lượt nhìn gương chiếu hậu trong, gương phải rồi ngoái qua vai phải.
 3. Giữ {pad:lookBack} để nhìn ra phía sau xe.
 4. {pad:headlights} là nút ẩn dưới cần analog trái: nhấn cần xuống. Nhấn nhanh để bật đèn pha, giữ khoảng nửa giây để bật gạt mưa.
-5. {pad:recenter} nằm dưới cần analog phải. Giữ nút này rồi nhấn D-pad: trái là dây an toàn, lên là đèn khẩn cấp, phải là động cơ.
+5. {pad:recenter} nằm dưới cần analog phải. Giữ nút này rồi nhấn D-pad: trái là dây an toàn, lên là đèn khẩn cấp, phải là động cơ, xuống là xác nhận bước.
+6. Nhấn nhanh {pad:mirror} để chọn gương. Giữ nút này rồi nhấn D-pad để đổi góc nhìn: lên là trong xe hoặc bám theo xe, phải là camera 360°, trái là quỹ đạo, xuống là cảm biến.
 
 > Khi lái bằng tay cầm hoặc vô lăng, các phím chức năng trên bàn phím vẫn dùng được. Chỉ các phím {key:throttle} {key:brake} {key:steer} là không.
 
@@ -89,7 +90,7 @@ Bạn đánh lái, đạp ga và đạp phanh như trên xe thật. Tên nút s�
 1. Dừng hẳn và giữ {wheel:brake}.
 2. Nhấn {wheel:gearShift} để lùi hoặc tiến. Cần số tự chạy theo rãnh, bạn giữ phanh tới khi chữ R hoặc D sáng lên.
 3. Muốn về P, nhấn các phím mũi tên trên bàn phím theo bảng ở mục “Gạt cần số”. Vô lăng không có nút cho số P.
-4. Dùng chuột để nhìn quanh. Phanh tay, xi-nhan, đèn và các việc khác dùng bàn phím, theo [bảng phím](control-card.md).
+4. Dùng chuột để nhìn quanh. Phanh tay, xi-nhan, đèn, xác nhận bước, góc nhìn và các việc khác dùng bàn phím, theo [bảng phím](control-card.md). Muốn dùng nút trên vô lăng, gán chúng ở phần {ui:lookStepsProgress} khi thiết lập.
 
 ## Khi thiết bị bị ngắt
 

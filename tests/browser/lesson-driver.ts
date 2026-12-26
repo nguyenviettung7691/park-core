@@ -51,6 +51,11 @@ const ROUTE_RADIUS_M = 5;
 const ROUTE_SPACING_M = 0.04;
 const LOOKAHEAD_SAMPLES = 30;
 const PAD_BUTTON_COUNT = 16;
+/** What each key does on a standard pad: a button, or one held (R3) while the other is pressed (#141). */
+const PAD_PRESSES: Readonly<Record<string, readonly number[]>> = {
+  ArrowUp: [12], ArrowDown: [13], ArrowLeft: [14], ArrowRight: [15],
+  KeyB: [11, 14], KeyH: [11, 12], KeyI: [11, 15], KeyF: [11, 13], KeyE: [5], Space: [0],
+};
 const SHIFT_KEYS: Readonly<Record<ShiftMove, string>> = {
   up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
 };
@@ -219,6 +224,18 @@ async function setButton(page: Page, index: number, value: number) {
   }, { index, value });
 }
 
+/** Presses pad buttons one after the other, then releases them last first, each seen by the app. */
+export async function tapPad(page: Page, buttons: readonly number[]): Promise<void> {
+  for (const button of buttons) {
+    await setButton(page, button, 1);
+    await nextFrames(page);
+  }
+  for (const button of [...buttons].reverse()) {
+    await setButton(page, button, 0);
+    await nextFrames(page);
+  }
+}
+
 export async function selectGamepadDevice(page: Page): Promise<void> {
   await choose(page, 'input-source', 'gamepad');
   await choose(page, 'input-device', '0');
@@ -244,21 +261,15 @@ async function setAxis(page: Page, value: number) {
 
 // Optional steps after the required ones (src/ui/calibration.ts BUTTON_STEPS, then the
 // manual-only stick step): bind the three glances, skip the rest.
-const LOOK_CALIBRATION_STEPS: readonly { prompt: string; button: number | null }[] = [
-  { prompt: vi.signalLeftStep, button: null },
-  { prompt: vi.signalRightStep, button: null },
-  { prompt: vi.lookLeftStep, button: LOOK_LEFT_BUTTON },
-  { prompt: vi.lookRightStep, button: LOOK_RIGHT_BUTTON },
-  { prompt: vi.lookBackStep, button: LOOK_BACK_BUTTON },
-  { prompt: vi.recenterStep, button: null },
-  { prompt: vi.pauseStep, button: null },
-  { prompt: vi.mirrorStep, button: null },
-  { prompt: vi.headlightsStep, button: null },
-  { prompt: vi.wipersStep, button: null },
-  { prompt: vi.seatbeltStep, button: null },
-  { prompt: vi.hazardStep, button: null },
-  { prompt: vi.ignitionStep, button: null },
-  { prompt: vi.lookStickHorizontal, button: null },
+const LOOK_CALIBRATION_STEPS: readonly { id: string; button: number | null }[] = [
+  { id: 'signal-left', button: null },
+  { id: 'signal-right', button: null },
+  { id: 'look-left', button: LOOK_LEFT_BUTTON },
+  { id: 'look-right', button: LOOK_RIGHT_BUTTON },
+  { id: 'look-back', button: LOOK_BACK_BUTTON },
+  ...['recenter', 'pause', 'mirror', 'headlights', 'wipers', 'seatbelt', 'hazard', 'ignition',
+    'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors', 'look-stick']
+    .map((id) => ({ id, button: null })),
 ];
 
 /** Lets the calibration screen's animation-frame poll see the current pad state. */
@@ -286,14 +297,14 @@ export async function calibrateThroughUi(page: Page): Promise<void> {
   const instruction = dialog.locator('[data-calibration-step]');
   const skip = dialog.locator('[data-look-skip]');
   for (const step of LOOK_CALIBRATION_STEPS) {
-    await expect(instruction).toHaveText(step.prompt, { timeout: 5000 });
+    await expect(instruction).toHaveAttribute('data-calibration-step', step.id, { timeout: 5000 });
     if (step.button === null) {
       await skip.click();
     } else {
       // A look press is only taken once every button has been seen at rest.
       await nextFrames(page);
       await setButton(page, step.button, 1);
-      await expect(instruction).not.toHaveText(step.prompt, { timeout: 5000 });
+      await expect(instruction).not.toHaveAttribute('data-calibration-step', step.id, { timeout: 5000 });
       await setButton(page, step.button, 0);
       await nextFrames(page);
     }
@@ -458,6 +469,8 @@ export async function observe(page: Page, poll: Poll = pollPage(page)): Promise<
 export interface DriveOptions {
   /** Reverse without the observation checks; a failed attempt is then returned instead of thrown. */
   readonly skipObservation?: boolean;
+  /** Press the pad's own buttons and combinations instead of keyboard keys (#141). */
+  readonly padOnly?: boolean;
   /** Wall time without the simulation advancing before the drive fails as stalled (default 15 s). */
   readonly stallMs?: number;
 }
@@ -475,7 +488,8 @@ function headingErrorDeg(headingRad: number, targetRad: number): number {
   return diff * 180 / Math.PI;
 }
 
-// Drives the active lesson through the normal gamepad axis/pedals and keyboard discrete keys.
+// Drives the active lesson through the normal gamepad axis/pedals and keyboard discrete keys, or the
+// pad's own buttons with `padOnly`.
 export async function driveLesson(
   page: Page, stageId: StageId, vehicleId: VehicleId,
   log: (line: string) => void = () => undefined,
@@ -507,10 +521,13 @@ export async function driveLesson(
   let lastSimS: number | null = null;
   let lastAdvanceAt = started;
 
+  const pressControl = (code: string) => options.padOnly
+    ? bounded(tapPad(page, PAD_PRESSES[code]!), `pad ${code}`)
+    : bounded(page.keyboard.press(code), `keyboard ${code}`);
   const press = async (code: string, now: number, gapMs = 700) => {
     if (now - lastKeyAt < gapMs) return;
     lastKeyAt = now;
-    await bounded(page.keyboard.press(code), `keyboard ${code}`);
+    await pressControl(code);
   };
 
   // One arrow toward `target` per SHIFT_STEP_S of wall time, only while the brake is held, and
@@ -526,8 +543,7 @@ export async function driveLesson(
       if (!moved && now - lastShift.at < SHIFT_RETRY_MS) return;
     }
     lastShift = { at: now, from: stick };
-    const key = SHIFT_KEYS[move];
-    await bounded(page.keyboard.press(key), `keyboard ${key}`);
+    await pressControl(SHIFT_KEYS[move]);
   };
 
   const poll = pollPage(page);

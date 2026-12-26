@@ -1,6 +1,6 @@
 # Chín bài học
 
-Phần đầu chương này nói những điều đúng với mọi bài. Sau đó, mỗi bài có một trang riêng để bạn mở ra xem trước khi lái.
+Phần đầu chương này nói những điều đúng với mọi bài. Sau đó, mỗi bài có một trang riêng để bạn mở ra xem trước khi lái, ghi theo phím của bàn phím. Tay cầm và vô lăng xem [bảng phím](control-card.md).
 
 ## Một bài diễn ra thế nào
 

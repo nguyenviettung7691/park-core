@@ -66,6 +66,7 @@ it('createGamepadIllustration draws the Xbox pad', () => {
   for (const label of [
     'TAY CẦM · BỐ CỤC XBOX', 'LB / RB: Xi-nhan', 'X / Y / B: Liếc trái / sau / phải', 'R3: Về giữa',
     'View: Tạm dừng', 'Menu: Gương (D-pad chỉnh)', 'A: Phanh tay', 'LT: Phanh · RT: Ga', 'L3: Đèn pha · giữ: Gạt mưa',
+    'R3 + D-pad ↓: Xác nhận',
   ]) expect(svg.textContent).toContain(label);
   expect(svg.textContent).not.toContain('VÔ LĂNG');
 });

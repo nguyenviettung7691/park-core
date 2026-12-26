@@ -1,4 +1,7 @@
 [
+  { "edition": 9, "date": "2026-12-26", "ticket": 141,
+    "vi": "Lái bằng tay cầm: xác nhận bước, đổi góc nhìn, camera 360°, quỹ đạo và cảm biến mà không cần bàn phím; vô lăng gán được nút cho những việc này.",
+    "en": "With a gamepad you can confirm a step and switch the view, 360° camera, path estimate and sensors without the keyboard; a steering wheel can have buttons for them." },
   { "edition": 8, "date": "2026-12-26", "ticket": 117,
     "vi": "Lái tự do: xe đang rẽ không còn quệt nhẹ vào xe bạn khi bạn đứng yên, và đèn của xe rẽ ngang ở gần không còn chiếu xuyên vào khoang lái.",
     "en": "Free drive: a car going round a bend no longer brushes yours while you stand still, and the lamps of one turning across close by no longer shine through your cabin." },
