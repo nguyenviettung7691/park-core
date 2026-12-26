@@ -447,6 +447,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     hud.updateSensors(null);
     hud.updateObservation(null, 'full');
     hud.updateParkingHints([]);
+    hud.updateSteeringCue(null);
     hud.updateWeatherHint(null);
     audioUnavailable = false;
     if (closedEvent) deps.onObservation!(closedEvent);
@@ -607,6 +608,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         onParkingHints(hints) {
           if (disposed || token !== generation || mode.kind !== 'lesson') return;
           hud.updateParkingHints(hints);
+        },
+        onSteeringCue(cue) {
+          if (disposed || token !== generation || mode.kind !== 'lesson') return;
+          hud.updateSteeringCue(cue);
         },
         onActors(active) {
           if (disposed || token !== generation) return;

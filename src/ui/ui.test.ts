@@ -15,6 +15,7 @@ import type { DeviceContext } from '../input/bindings';
 import { DEFAULT_DEVICE_CONTEXT, formatControls, setDeviceContext } from './control-text';
 import { calibrationForProfile, controllerProfiles } from '../input/profiles';
 import { scenarios } from '../lessons/scenarios';
+import { CUE_ACTION_MESSAGES, CUE_GO_MESSAGES, CUE_WATCH_MESSAGES } from '../lessons/steering-cues';
 import { STAGE_IDS } from '../lessons/stage-ids';
 
 afterEach(() => document.body.replaceChildren());
@@ -868,6 +869,80 @@ describe('batch 06 HUD corners', () => {
     hud.dispose();
   });
 
+  describe('steering cue (#140)', () => {
+    function mounted(stageId: StageId = 4) {
+      const element = root();
+      const hud = mountHud(element, vi.fn());
+      hud.setSession('running');
+      hud.updateLesson({
+        stageId, stepIndex: scenarios[stageId].steps.length - 1, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [],
+      });
+      hud.update(lessonTelemetry(), 'keyboard');
+      const coach = element.querySelector<HTMLElement>('#lesson-strip')!;
+      const block = () => coach.querySelector<HTMLElement>('.steering-cue')!;
+      return { hud, coach, block, lines: () => [...block().children].map((node) => node.textContent) };
+    }
+
+    it('says what to do and what to watch for, and is gone without a cue', () => {
+      const { hud, block, lines } = mounted();
+      expect(block().hidden).toBe(true);
+      hud.updateSteeringCue({ action: 'full-right', go: null, watch: 'angle-kerb' });
+      expect(block().hidden).toBe(false);
+      expect(lines()).toEqual([messages.cueFullRight, messages.cueWatchAngleKerb]);
+      hud.updateSteeringCue(null);
+      expect(block().hidden).toBe(true);
+      expect(lines()).toEqual([]);
+      hud.dispose();
+    });
+
+    it('adds when and which way to drive off from a standstill', () => {
+      const { hud, lines } = mounted();
+      hud.updateSteeringCue({ action: 'full-right', go: 'R', watch: 'angle-kerb' });
+      expect(lines()[0]).toBe('Đánh hết lái sang phải, rồi lùi khi phía sau trống');
+      hud.updateSteeringCue({ action: 'full-right', go: 'D', watch: 'angle-kerb' });
+      expect(lines()[0]).toBe('Đánh hết lái sang phải, rồi tiến khi phía trước trống');
+      hud.dispose();
+    });
+
+    it('reads out only a new cue, once', () => {
+      const { hud, coach, block } = mounted();
+      expect(block().getAttribute('role')).toBe('status');
+      expect(block().getAttribute('aria-live')).toBe('polite');
+      expect(block().getAttribute('aria-atomic')).toBe('true');
+      const list = coach.querySelector('ol.step-list');
+      hud.updateSteeringCue({ action: 'straighten', go: null, watch: 'cross-kerb' });
+      expect(coach.querySelector('ol.step-list')).toBe(list);
+      const observer = new MutationObserver(() => undefined);
+      observer.observe(coach, { subtree: true, childList: true, characterData: true, attributes: true });
+      for (let time = 2; time < 20; time++) {
+        hud.updateSteeringCue({ action: 'straighten', go: null, watch: 'cross-kerb' });
+        hud.update(lessonTelemetry({ simulationTimeS: time }), 'keyboard');
+      }
+      expect(observer.takeRecords()).toEqual([]);
+      observer.disconnect();
+      hud.dispose();
+    });
+
+    it('has short words for every cue, and none names a control', () => {
+      const texts = [...Object.values(CUE_ACTION_MESSAGES), ...Object.values(CUE_WATCH_MESSAGES), ...Object.values(CUE_GO_MESSAGES)]
+        .map((key) => messages[key]);
+      for (const text of texts) {
+        expect(text).not.toMatch(/[{}]/);
+        expect(text.length, text).toBeLessThanOrEqual(75);
+      }
+    });
+
+    it('stands above the parking messages', () => {
+      const { hud, coach } = mounted();
+      hud.updateSteeringCue({ action: 'gear-d', go: null, watch: 'look-ahead' });
+      hud.updateParkingHints(['kerb-far']);
+      const order = [...coach.children].map((node) => node.className);
+      expect(order.indexOf('steering-cue')).toBeGreaterThan(order.indexOf('step-list'));
+      expect(order.indexOf('steering-cue')).toBeLessThan(order.indexOf('parking-hints'));
+      hud.dispose();
+    });
+  });
+
   describe('parking hints (#139)', () => {
     const allDone = (stageId: StageId) => ({
       stageId, stepIndex: scenarios[stageId].steps.length, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [],
@@ -1106,6 +1181,21 @@ it('view and graphics cards share one settings copy, so neither reverts the othe
   trajectory.checked = true;
   trajectory.dispatchEvent(new Event('change'));
   expect(action.mock.lastCall![0].settings).toMatchObject({ overhead: true, trajectory: true, preset: 'performance' });
+  mounted.dispose();
+});
+
+it('switches the steering cues, on for a save that does not mention them (#140)', () => {
+  const element = root();
+  const action = vi.fn();
+  const mounted = mountViewSettings(element, context.settings, 'view', action);
+  const cues = element.querySelector<HTMLInputElement>('#steering-cues')!;
+  expect(cues.checked).toBe(true);
+  expect(cues.labels?.[0]?.textContent).toBe(messages.steeringCues);
+  cues.checked = false;
+  cues.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({
+    type: 'update-settings', settings: { ...context.settings, steeringCues: false },
+  });
   mounted.dispose();
 });
 

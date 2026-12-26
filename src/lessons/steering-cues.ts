@@ -1,4 +1,4 @@
-import type { ScenarioDefinition, VehicleProfile, VehicleTelemetry } from '../contracts';
+import type { MessageKey, ScenarioDefinition, VehicleProfile, VehicleTelemetry } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
 import { rearAxleCenter } from '../vehicle/geometry';
 import { LINEAR_SPEED_LIMIT_MPS, updateParking, type ParkingUpdate } from './parking';
@@ -30,6 +30,53 @@ export interface SteeringCue {
   readonly go: 'D' | 'R' | null;
   readonly watch: CueWatch;
 }
+
+/** The words of a cue. Where a check item asks for the same thing, the same words. */
+export const CUE_ACTION_MESSAGES = {
+  'full-right': 'cueFullRight',
+  'full-left': 'cueFullLeft',
+  'light-right': 'cueLightRight',
+  'light-left': 'cueLightLeft',
+  straighten: 'cueStraighten',
+  'keep-straight': 'cueKeepStraight',
+  stop: 'cueStop',
+  'stop-now': 'cueStopNow',
+  'engine-on': 'cueEngineOn',
+  'gear-d': 'checkItemGearD',
+  'gear-r': 'checkItemGearR',
+  'parking-brake-off': 'checkItemBrakeOff',
+} as const satisfies Record<CueAction, MessageKey>;
+
+/** Follows the action. */
+export const CUE_GO_MESSAGES = { D: 'cueThenAhead', R: 'cueThenBack' } as const satisfies Record<'D' | 'R', MessageKey>;
+
+export const CUE_WATCH_MESSAGES = {
+  'gaps-ahead': 'cueWatchGapsAhead',
+  'gaps-mirrors': 'cueWatchGapsMirrors',
+  'aim-front': 'cueWatchAimFront',
+  'aim-rear': 'cueWatchAimRear',
+  'angle-lane': 'cueWatchAngleLane',
+  'angle-kerb': 'cueWatchAngleKerb',
+  'angle-slight': 'cueWatchAngleSlight',
+  'cross-lane': 'cueWatchCrossLane',
+  'cross-kerb': 'cueWatchCrossKerb',
+  'cross-short': 'cueWatchCrossShort',
+  'parallel-bay': 'cueWatchParallelBay',
+  'parallel-kerb': 'cueWatchParallelKerb',
+  'whole-car': 'cueWatchWholeCar',
+  'back-to-start': 'cueWatchBackToStart',
+  'in-place': 'cueWatchInPlace',
+  'is-parallel': 'cueWatchIsParallel',
+  'not-parallel': 'cueWatchNotParallel',
+  'too-late': 'cueWatchTooLate',
+  'no-room': 'cueWatchNoRoom',
+  'before-turning': 'cueWatchBeforeTurning',
+  passed: 'cueWatchPassed',
+  'not-in-place': 'cueWatchNotInPlace',
+  'look-four': 'cueWatchLookFour',
+  'look-ahead': 'cueWatchLookAhead',
+  'hold-brake': 'cueWatchHoldBrake',
+} as const satisfies Record<CueWatch, MessageKey>;
 
 type Gear = 'D' | 'R';
 /** 1 is to the right as seen from the bay's heading, -1 to the left. */

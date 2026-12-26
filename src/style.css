@@ -307,6 +307,43 @@ body {
   color: var(--warn);
 }
 
+/* The one thing to do now, and what to watch for (lessons 1 to 4). */
+.steering-cue {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent-300);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent-300) 16%, transparent);
+  color: var(--text-strong);
+}
+
+.steering-cue-do {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.steering-cue-watch {
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.steering-cue:is([data-action='stop'], [data-action='stop-now']) {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.steering-cue[hidden] {
+  display: none;
+}
+
+/* "Stop and secure the car" is not the advice while a cue says how to get there. */
+#lesson-strip:has(.steering-cue:not([hidden])) .step-instruction {
+  display: none;
+}
+
 /* What still stops the parked car from finishing, or that it only has to stand still. */
 .parking-hints {
   display: flex;
@@ -331,7 +368,7 @@ body {
 
 /* On a low window they take the place of the general advice, so the car status card stays on screen. */
 @media (max-height: 800px) {
-  #lesson-strip:has(.parking-hints:not([hidden])) :is(.step-instruction, .hud-hint) {
+  #lesson-strip:has(:is(.parking-hints, .steering-cue):not([hidden])) :is(.step-instruction, .hud-hint) {
     display: none;
   }
 }

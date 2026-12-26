@@ -29,6 +29,7 @@ import * as rumbleModule from '../haptics/rumble';
 import { wheelStopTemplate } from '../test/vehicle-template';
 import type { EnvironmentId, SensorReading } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
+import type { SettingsSaveV1 } from '../runtime-types';
 import { drivingNodes, RecordingContext } from '../test/fake-audio';
 import { pedestrian, turnBackDetour } from '../world/actor-schedules';
 import {
@@ -1185,7 +1186,8 @@ describe('preview lifecycle', () => {
     const scenario = { ...scenarios[1]!, steps: [] };
     const p = startPreview(
       f.canvas, f.container, { ...f.events, onParkingHints },
-      { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario },
+      { ...options(), settings: { ...options().settings, steeringCues: false }, environmentId: scenario.environmentId },
+      f.deps, { kind: 'lesson', scenario },
     );
     f.canvas.focus();
     void p.requestPointerLock();
@@ -1211,6 +1213,72 @@ describe('preview lifecycle', () => {
     expect(f.events.onAttemptOutcome.mock.lastCall?.[0]).toMatchObject({ outcome: 'success' });
     expect(onParkingHints.mock.calls.slice(2)).toEqual([[[]]]);
     p.dispose();
+  });
+
+  describe('steering cues (#140)', () => {
+    function lesson(stageId: 1 | 5, settings: Partial<SettingsSaveV1> = {}) {
+      const f = fixture();
+      const onParkingHints = vi.fn();
+      const onSteeringCue = vi.fn();
+      const scenario = { ...scenarios[stageId]!, steps: [] };
+      const base = options();
+      const p = startPreview(
+        f.canvas, f.container, { ...f.events, onParkingHints, onSteeringCue },
+        { ...base, settings: { ...base.settings, ...settings }, environmentId: scenario.environmentId },
+        f.deps, { kind: 'lesson', scenario },
+      );
+      f.canvas.focus();
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      const vehicle = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+      let step = 0;
+      return {
+        f, p, onParkingHints, onSteeringCue,
+        put(z: number) {
+          vehicle.position.set(0, vehicle.position.y, z);
+          vehicle.velocity.setZero();
+          vehicle.angularVelocity.setZero();
+        },
+        run(steps: number) { for (const end = step + steps; step < end;) f.frame(++step * 1000 / 120); },
+        actions: () => onSteeringCue.mock.calls.map(([cue]) => cue?.action ?? null),
+      };
+    }
+
+    it('are sent once per change, and lead a car out of place before the messages ask for P', () => {
+      const one = lesson(1);
+      one.put(-3);
+      one.run(120);
+      // In P with the engine running and the tail out of the bay: into D first, not "change to P".
+      expect(one.actions()).toEqual(['gear-d']);
+      expect(one.onParkingHints.mock.calls).toEqual([[['rear-outside']]]);
+      one.put(-5);
+      one.run(120);
+      expect(one.actions()).toEqual(['gear-d', null]);
+      expect(one.onParkingHints.mock.lastCall).toEqual([['engine-off']]);
+      one.p.dispose();
+    });
+
+    it('are not sent when switched off, and stop when switched off on the way', () => {
+      const off = lesson(1, { steeringCues: false });
+      off.put(-3);
+      off.run(120);
+      expect(off.onSteeringCue).not.toHaveBeenCalled();
+      off.p.dispose();
+      const on = lesson(1);
+      on.put(-3);
+      on.run(120);
+      on.p.updateSettings({ ...options().settings, steeringCues: false });
+      on.run(10);
+      expect(on.actions()).toEqual(['gear-d', null]);
+      on.p.dispose();
+    });
+
+    it('are not sent in the later lessons', () => {
+      const five = lesson(5);
+      five.run(60);
+      expect(five.onSteeringCue).not.toHaveBeenCalled();
+      five.p.dispose();
+    });
   });
 
   it('freezes lesson parking dwell while a gamepad controller is disconnected', () => {

@@ -17,6 +17,7 @@ import { curbTouchBegan } from '../lessons/edge-warnings';
 import { updateFailure, type FailureEvent } from '../lessons/failure';
 import { updateParking } from '../lessons/parking';
 import { NO_PARKING_HINTS, parkingHints, steadyHints, type ParkingHint } from '../lessons/parking-hints';
+import { nextSteering, steeringLesson, type SteeringCue, type SteeringState } from '../lessons/steering-cues';
 import {
   createObservationState, stepObservation, type ObservationPrompt, type ObservationState,
 } from '../lessons/observation';
@@ -132,6 +133,8 @@ export interface PreviewEvents {
   onObservationPrompt?(prompt: ObservationPrompt | null): void;
   /** Lessons only: what stops the parked car from finishing changed; empty when nothing (or the attempt ended). */
   onParkingHints?(hints: readonly ParkingHint[]): void;
+  /** Lessons 1 to 4: what to do with the wheel now; null when nothing, or when the learner switched the cues off. */
+  onSteeringCue?(cue: SteeringCue | null): void;
   /** The weather hint for the car's position changed (emitted on change only); null when none. */
   onWeatherHint?(key: MessageKey | null): void;
 }
@@ -481,6 +484,9 @@ export function createPreview(
     const look = createLookController(mirrorLookPoses(anchors.driverEyeLocalM, mirrors));
     let seatOffset: SeatOffset = ZERO_SEAT;
     let hintState = NO_PARKING_HINTS;
+    let steering: SteeringState | null = null;
+    const steeringPlan = mode.kind === 'lesson' ? steeringLesson(mode.scenario, profile,
+      boxes.find(({ id }) => id === mode.scenario.target.curbId) ?? null) : null;
     let observation: ObservationState | null = mode.kind === 'lesson'
       ? createObservationState(STRICTNESS[mode.scenario.strictness], mirrors,
         lessonSide(mode.scenario) ?? 'left')
@@ -589,6 +595,13 @@ export function createPreview(
       if (changed) events.onParkingHints?.(next.shown);
     }
 
+    function showSteering(next: SteeringState | null) {
+      const cue = next?.shown ?? null;
+      const changed = cue !== (steering?.shown ?? null);
+      steering = next;
+      if (changed) events.onSteeringCue?.(cue);
+    }
+
     function completeAttempt(summary: AttemptSummary) {
       if (!lessonEvents) return;
       contactStopped = true;
@@ -602,6 +615,7 @@ export function createPreview(
       releasePointerLock();
       events.onObservationPrompt?.(null);
       showParkingHints(NO_PARKING_HINTS);
+      showSteering(null);
       lessonEvents.onAttemptOutcome(summary);
     }
 
@@ -858,8 +872,14 @@ export function createPreview(
               completeAttempt(finishAttempt(attemptTracker, { outcome: 'success' }));
               return;
             }
+            const stepsDone = lessonRuntime.stepIndex >= mode.scenario.steps.length;
+            // From the last step on: until then each step asks for one thing itself.
+            showSteering(steeringPlan && currentSettings.steeringCues !== false
+              && lessonRuntime.stepIndex >= mode.scenario.steps.length - 1
+              ? nextSteering(steering, steeringPlan, current.telemetry, parking, 1 / 120) : null);
+            // While a cue leads the car into place, "change to P" would contradict it.
             showParkingHints(steadyHints(hintState, parkingHints(
-              parking, current.telemetry, lessonRuntime.stepIndex >= mode.scenario.steps.length,
+              parking, current.telemetry, stepsDone && !steering?.shown,
             ), 1 / 120));
           }
         });

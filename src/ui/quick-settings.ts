@@ -8,6 +8,11 @@ export function sensorsOn(settings: SettingsSaveV1): boolean {
   return settings.sensors !== false;
 }
 
+/** So do the steering cues. */
+export function steeringCuesOn(settings: SettingsSaveV1): boolean {
+  return settings.steeringCues !== false;
+}
+
 /** Flips one in-session quick setting; every other field is left untouched. */
 export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetting): SettingsSaveV1 {
   switch (setting) {
