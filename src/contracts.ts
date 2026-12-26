@@ -245,6 +245,21 @@ export interface ActorDefinition {
   readonly floorY?: number;
   /** The sloping floor the actor follows, instead of `floorY` (never both). */
   readonly floor?: FloorProfile;
+  /**
+   * Cars only: floor height at each path point, even between them, instead of `floorY` and `floor` (never
+   * with either). Same length as `path`. For paths that pass above themselves or each other: such a car
+   * meets other actors and the learner only where their heights differ by less than half a storey.
+   * Heights are finite, and one at each place. A 'pass' car on its way back in takes a moving learner's
+   * height as constant: keep passes off slopes.
+   */
+  readonly pathY?: readonly number[];
+  /**
+   * Cars in free drive only, with the detour 'wait' and no `headOn`: the path is closed (last point =
+   * first). The car is there from the start, whatever its entry's `startS` and `periodS`, and drives
+   * round without end. Its give-way stretches hold on every lap; one over the seam ends past the
+   * path's length.
+   */
+  readonly circuit?: true;
   /** Cars only: the vehicle model this NPC is drawn and boxed as. */
   readonly model?: VehicleId;
   /**
@@ -282,6 +297,17 @@ export interface ActorDefinition {
    * Absent: cars wait for each other alone.
    */
   readonly giveWayToLearner?: boolean;
+  /**
+   * With `giveWayToLearner`: one more route on which the learner may drive on, though no car does. A
+   * learner on a scheduled car's route as well may take either: the car waits if one of them comes in.
+   */
+  readonly learnerRoute?: { readonly path: readonly GroundPoint[]; readonly pathY?: readonly number[] };
+  /**
+   * Cars that give way in full: another car with the detour 'wait' that would first come up behind the
+   * learner, who stands, counts no further than there: it queues for as long as the learner stays.
+   * Absent: it counts as if it drove on through the learner.
+   */
+  readonly giveWayPastLearner?: true;
   /** Ambient pedestrians: how each path segment yields, one entry per segment. */
   readonly yields?: readonly PedestrianYield[];
 }
@@ -300,7 +326,8 @@ export interface AmbientActorEntry {
   readonly periodS: number;
   /**
    * A due start waits while any of the learner's footprint is in this area: where a learner who has
-   * found the road clear would be hit by an actor appearing now. Absent: no such wait.
+   * found the road clear would be hit by an actor appearing now. Absent: no such wait. For an actor with
+   * `pathY` the area lies on the deck at its centre's height.
    */
   readonly startClearOf?: OrientedRegion;
 }

@@ -290,6 +290,7 @@ export const vi = {
   obstacleRail: 'Lan can bãi xe máy',
   obstacleLobby: 'Sảnh thang máy',
   obstacleCabinet: 'Tủ chữa cháy',
+  obstacleMirror: 'Gương cầu lồi',
   obstacleStairCore: 'Khối cầu thang',
   obstacleBarrier: 'Trụ barie',
   obstacleBarrierArm: 'Thanh chắn barie',

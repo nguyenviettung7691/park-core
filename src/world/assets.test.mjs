@@ -4,7 +4,7 @@ import { deriveVehicleAssetContract } from '../vehicle/asset-contract.ts';
 import { deriveGeometry } from '../vehicle/geometry.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
-import { AssetLoadError, loadSceneAssets } from './assets.ts';
+import { AssetLoadError, loadSceneAssets, showDriveNodes } from './assets.ts';
 import { collidersForEnvironment, prototypeYard } from './colliders.ts';
 import { alleyLayout } from './maps/alley.ts';
 import { basementLayout } from './maps/basement.ts';
@@ -618,6 +618,31 @@ describe('phase 5 scene asset loading', () => {
     mockedFetch({ ...assetBytes, [`/assets/environments/${id}.glb`]: bytes });
     await expect(loadSceneAssets(id, 'sedan', new AbortController().signal))
       .rejects.toMatchObject({ resource: 'environment', reason: 'invalid-contract' });
+  });
+
+  it('shows a map as for free drive when it loads, and refuses two nodes for one mode', async () => {
+    const path = '/assets/environments/carpark.glb';
+    const carpark = buildGlb('carpark');
+    const load = (bytes) => {
+      mockedFetch({ ...assetBytes, [path]: bytes });
+      return loadSceneAssets('carpark', 'sedan', new AbortController().signal);
+    };
+    const shown = ({ environment }) => ['LessonOnly', 'FreeDriveOnly']
+      .map((name) => environment.getObjectByName(name)?.visible);
+    const assets = await load(carpark);
+    expect(shown(assets)).toEqual([false, true]);
+    showDriveNodes(assets.environment, 'lesson');
+    expect(shown(assets)).toEqual([true, false]);
+    assets.dispose();
+    // A map drawn before there were such nodes loads and switches without them.
+    const without = await load(rewriteJson(carpark, (json) => {
+      for (const node of json.nodes) if (/^(LessonOnly|FreeDriveOnly)$/.test(node.name)) node.name = 'Unused';
+    }));
+    expect(() => showDriveNodes(without.environment, 'lesson')).not.toThrow();
+    without.dispose();
+    await expect(load(rewriteJson(carpark, (json) => {
+      json.nodes.find((node) => node.name === 'FreeDriveOnly').name = 'LessonOnly';
+    }))).rejects.toMatchObject({ resource: 'environment', reason: 'invalid-contract' });
   });
 
   it('reports an indeterminate transfer when content length is unavailable', async () => {

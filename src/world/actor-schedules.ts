@@ -17,6 +17,9 @@ import { profiles } from '../vehicle/profiles';
 import { rulesForScenario } from './actors';
 import { alleyDoors } from './maps/alley';
 import { basement, basementCrossings, basementDoors, basementFloor } from './maps/basement';
+import {
+  CARPARK_FLOORS_Y, carparkCoreDoors, carparkCrossings, carparkDownRamps, carparkRamps, carparkStreet,
+} from './maps/carpark';
 import { oneWayStreet } from './maps/oneWay';
 import { parkBend, parkFootpath, parkRoad, parkThicketPath } from './maps/park';
 import { twoWayDoors } from './maps/twoWay';
@@ -67,23 +70,31 @@ export function car(
   options: {
     readonly floorY?: number;
     readonly floor?: FloorProfile;
+    readonly pathY?: readonly number[];
+    readonly circuit?: true;
     readonly model?: VehicleId;
     readonly giveWayM?: readonly [fromM: number, toM: number];
     readonly giveWayCurrentOnly?: boolean;
     readonly furtherGiveWays?: ActorDefinition['furtherGiveWays'];
     readonly giveWayToLearner?: boolean;
+    readonly learnerRoute?: ActorDefinition['learnerRoute'];
+    readonly giveWayPastLearner?: true;
   } = {},
 ): ActorDefinition {
-  const { floorY, floor, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays,
-    giveWayToLearner } = options;
+  const { floorY, floor, pathY, circuit, model = 'sedan', giveWayM, giveWayCurrentOnly, furtherGiveWays,
+    giveWayToLearner, learnerRoute, giveWayPastLearner } = options;
   return {
     id, kind: 'car', halfExtentsM: NPC_CAR_HALF_EXTENTS_M[model], path, cruiseMps, detour, model,
     ...(floorY === undefined ? {} : { floorY }),
     ...(floor === undefined ? {} : { floor }),
+    ...(pathY === undefined ? {} : { pathY }),
+    ...(circuit === undefined ? {} : { circuit }),
     ...(giveWayM === undefined ? {} : { giveWayM }),
     ...(giveWayCurrentOnly === undefined ? {} : { giveWayCurrentOnly }),
     ...(furtherGiveWays === undefined ? {} : { furtherGiveWays }),
     ...(giveWayToLearner === undefined ? {} : { giveWayToLearner }),
+    ...(learnerRoute === undefined ? {} : { learnerRoute }),
+    ...(giveWayPastLearner === undefined ? {} : { giveWayPastLearner }),
   };
 }
 
@@ -456,6 +467,113 @@ const parkWalkYields = (crossingRoom: Room): readonly PedestrianYield[] => {
 const PARK_DOWN_YIELDS = parkWalkYields([OPEN_M, OPEN_M]);
 const PARK_UP_YIELDS = parkWalkYields([OPEN_M, 4.44]);
 
+/** A corner of a car park route: x, z, the height of the deck there and the radius of the turn (0: none). */
+type DeckCorner = readonly [x: number, z: number, y: number, radiusM: number];
+
+/** The route by way of these corners, each rounded off in steps of 5 degrees or less. */
+function roundedRoute(corners: readonly DeckCorner[]): Required<Pick<ActorDefinition, 'path' | 'pathY'>> {
+  const path: GroundPoint[] = [], pathY: number[] = [];
+  corners.forEach(([x, z, y, radiusM], i) => {
+    if (radiusM === 0) {
+      path.push([x, z]);
+      pathY.push(y);
+      return;
+    }
+    const [[fromX, fromZ], [toX, toZ]] = [corners[i - 1]!, corners[i + 1]!];
+    const fromYawRad = Math.atan2(fromX - x, fromZ - z), toYawRad = Math.atan2(x - toX, z - toZ);
+    /** Left is positive. */
+    const turnRad = Math.atan2(Math.sin(toYawRad - fromYawRad), Math.cos(toYawRad - fromYawRad));
+    const side = Math.sign(turnRad);
+    const beforeM = radiusM * Math.tan(Math.abs(turnRad) / 2);
+    const centerX = x + Math.sin(fromYawRad) * beforeM - Math.cos(fromYawRad) * radiusM * side;
+    const centerZ = z + Math.cos(fromYawRad) * beforeM + Math.sin(fromYawRad) * radiusM * side;
+    const steps = Math.ceil(Math.abs(turnRad) / (Math.PI / 36));
+    for (let k = 0; k <= steps; k += 1) {
+      const yawRad = fromYawRad + turnRad * k / steps;
+      path.push([centerX + Math.cos(yawRad) * radiusM * side, centerZ - Math.sin(yawRad) * radiusM * side]);
+      pathY.push(y);
+    }
+  });
+  return { path, pathY };
+}
+
+/** How far along a car park route it comes nearest to a place on the deck at y. */
+function routeDistanceTo({ path, pathY }: ReturnType<typeof roundedRoute>,
+  [x, z, y]: readonly [number, number, number]): number {
+  let travelledM = 0, nearestM = Infinity, foundM = 0;
+  for (let i = 1; i < path.length; i += 1) {
+    const [[x0, z0], [x1, z1]] = [path[i - 1]!, path[i]!];
+    const lengthM = Math.hypot(x1 - x0, z1 - z0);
+    const alongM = Math.min(lengthM, Math.max(0, ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / lengthM));
+    const awayM = Math.hypot(x0 + (x1 - x0) * alongM / lengthM - x, z0 + (z1 - z0) * alongM / lengthM - z);
+    if (pathY[i - 1] === y && pathY[i] === y && awayM < nearestM) {
+      nearestM = awayM;
+      foundM = travelledM + alongM;
+    }
+    travelledM += lengthM;
+  }
+  return foundM;
+}
+
+/**
+ * The car park's two cars. The tour comes in from the street, goes up the west ramps to the roof and down
+ * the east ones, and leaves again; the other circles L1, down aisle A and up aisle B. Each corner lies
+ * where its own car, mirrors included, clears everything by 0.37 m or more (0.34 m under the building): the lines are not shared.
+ */
+const [CARPARK_TOUR, CARPARK_CIRCUIT] = (() => {
+  const [l0, l1, l2] = CARPARK_FLOORS_Y;
+  const { footZ, headZ } = carparkRamps;
+  const { hiddenX } = carparkStreet;
+  /** From aisle A into the south aisle and up the west ramp from the deck at y; then east and down aisle A. */
+  const up = (y: number, aboveY: number): readonly DeckCorner[] => [
+    [-5.45, 19.65, y, 4.35], [-14.85, 19.75, y, 4.85], [-15.7, footZ, y, 0], [-15.7, headZ, aboveY, 0],
+    [-15.7, -19.3, aboveY, 4.3], [-5.5, -20.3, aboveY, 4.9]];
+  /** From aisle B into the north aisle and down the east ramp to the deck at y. */
+  const down = (aboveY: number, y: number): readonly DeckCorner[] => [
+    [9.35, -19.4, aboveY, 4.4], [20.5, -20.05, aboveY, 4.55],
+    [20.3, carparkDownRamps.headZ, aboveY, 0], [20.05, carparkDownRamps.footZ, y, 0]];
+  const tour = roundedRoute([
+    [hiddenX, 28.5, l0, 0], [9.5, 27.65, l0, 4.4], [10.15, -19.6, l0, 4.35], [-6.2, -19.8, l0, 4.35],
+    ...up(l0, l1), ...up(l1, l2), [-5.9, 19.4, l2, 4.3], [9.7, 19.4, l2, 4.3],
+    ...down(l2, l1), [20.65, 19.75, l1, 4.3], [9.2, 19.7, l1, 4.65], ...down(l1, l0),
+    [20.5, 26.65, l0, 4.3], [hiddenX, 25.5, l0, 0]]);
+  const circuit = roundedRoute([[-6.275, 0, l1, 0], [-6.3, 19.65, l1, 4.25], [10, 19.7, l1, 4.3],
+    [10.15, -19.7, l1, 4.45], [-6.25, -19.6, l1, 4.2], [-6.275, 0, l1, 0]]);
+  const stretch = (route: typeof tour, from: readonly [number, number, number], to: readonly [number, number, number]) =>
+    [routeDistanceTo(route, from), routeDistanceTo(route, to)] as const;
+  /** Straight in aisle A or B, its tail out of the junction. */
+  const inA = [-6, -13, l1] as const, inB = [9.7, 13, l1] as const;
+  const headOfA = (y: number) => stretch(tour, [-10.9, -19.7, y], [-6, -13, y]);
+  const footOfB = stretch(tour, [14.8, 19.7, l1], inB);
+  /** The learner's way off the last ramp and round to aisle B, where the tour's own goes out. */
+  const fromRamp = roundedRoute([[20.05, headZ, l1, 0], [20.05, footZ, l0, 0], [20.65, 19.75, l0, 4.3],
+    [9.2, 19.7, l0, 4.65], [9.35, -10, l0, 0]]);
+  return [
+    car('car-carpark-tour', tour.path, GARAGE_CAR_MPS, waitDetour, {
+      pathY: tour.pathY,
+      // At the line its nose is in the gateway, short of where a learner turns into aisle B.
+      giveWayM: stretch(tour, [9.6, 24.4, l0], [9.8, 14, l0]), giveWayToLearner: true, learnerRoute: fromRamp,
+      // Where the ramps come in it lets out the L1 car only when that is already there, but waits for
+      // a learner on the way round the deck: once both had turned in, neither could go on.
+      furtherGiveWays: [{ stretchM: headOfA(l1), currentOnly: true }, { stretchM: footOfB, currentOnly: true },
+        ...[headOfA(l1), footOfB, headOfA(l2)].map((stretchM) =>
+          ({ stretchM, currentOnly: false, learnerOnly: true as const }))],
+    }),
+    car('car-carpark-l1', circuit.path, GARAGE_CAR_MPS, waitDetour, {
+      pathY: circuit.pathY, circuit: true, model: 'cuv', giveWayToLearner: true,
+      // The tour may queue behind a learner who stands there to let this car by.
+      giveWayPastLearner: true,
+      giveWayM: stretch(circuit, [-0.9, -19.7, l1], inA),
+      furtherGiveWays: [{ stretchM: stretch(circuit, [4.6, 19.7, l1], inB), currentOnly: false }],
+    }),
+  ] as const;
+})();
+
+/** The way in from the street, up to aisle B's first bays: no car comes while the learner is in it. */
+const CARPARK_IN_AREA: OrientedRegion = {
+  centerM: [9.7, CARPARK_FLOORS_Y[0], 17.875], halfWidthM: 2.2, halfLengthM: 3.875, headingRad: 0,
+};
+
 /** An ambient walker: the yield rule for each path segment, its first start and its period. */
 function walker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
   startS: number, periodS: number, floorY?: number): AmbientActorEntry {
@@ -465,8 +583,29 @@ function walker(id: string, path: readonly GroundPoint[], yields: readonly Pedes
 
 /** A `walker` who leaves only by its door or gap, at either end of its path (`turnRoundDetour`). */
 function doorWalker(id: string, path: readonly GroundPoint[], yields: readonly PedestrianYield[],
-  startS: number, periodS: number): AmbientActorEntry {
-  return ambient(pedestrian(id, path, turnRoundDetour, { yields }), startS, periodS);
+  startS: number, periodS: number, floorY?: number): AmbientActorEntry {
+  return ambient(pedestrian(id, path, turnRoundDetour,
+    floorY === undefined ? { yields } : { yields, floorY }), startS, periodS);
+}
+
+/**
+ * A walk round aisle A's north half on one of the car park's decks: out by the core's south door, over the
+ * first crossing, along the parked cars across the aisle, back over the second crossing, along those on
+ * this side, and in by the other door. Along the aisle they step 0.4 m in over the bays' front line for a
+ * learner: no parked car stands in the bays they pass.
+ */
+function carparkWalker(id: string, y: number, startS: number, periodS: number): AmbientActorEntry {
+  const [firstZ, secondZ] = carparkCrossings.filter((crossing) => crossing.y === y).map(({ z }) => z) as [number, number];
+  const [westX, eastX] = [carparkCrossings[0]!.x[0] + 0.25, carparkCrossings[0]!.x[1] - 0.25];
+  const stepX = carparkCoreDoors.x + 0.5;
+  const [inZ, outZ] = carparkCoreDoors.z;
+  const beside = along('left', 0.4, [0.4, 0.4]);
+  /** Out from the core's face, for one still stepped aside on the way back to the door. */
+  const [clearX, clearZ] = [stepX + 0.6, inZ + 1.9];
+  return doorWalker(id, [[stepX, outZ], [clearX, clearZ], [westX, firstZ], [eastX, firstZ], [eastX, secondZ],
+    [westX, secondZ], [westX, firstZ], [clearX, clearZ], [stepX, inZ]],
+  [IN_LANE, IN_LANE, IN_LANE, beside, IN_LANE, beside, IN_LANE, IN_LANE], startS, periodS,
+  y === CARPARK_FLOORS_Y[0] ? undefined : y);
 }
 
 // Ambient walkers keep to the walls, sidewalks and footpaths of each map and step aside (`along`)
@@ -562,7 +701,9 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // do not fit side by side there: from x = -19 to x = 24, where its yawed box clears the -X car's
     // lane, the +X car gives way (`giveWayM`), waiting short of the stretch while the -X car is in it
     // or would reach it before the +X car has crossed. Let go by a learner past that line, it looks
-    // again where it is about to touch the -X car's lane (`EAST_TOUCH_M`). The -X car waits short of its
+    // again where it is about to touch the -X car's lane (`EAST_TOUCH_M`). It does not wait for a -X car
+    // queued behind a learner who stands clear of the row (`giveWayPastLearner`): that learner may be
+    // letting this very car by, and all three would stay for good. The -X car waits short of its
     // own stretch only while the +X car is in the pinch (`giveWayCurrentOnly`: a learner held the +X car
     // there, past its give-way point), so the two never wait for each other. It also waits, at x = 27, for a
     // learner beside the row or on the way into it (`learnerOnly`): the two do not fit side by side
@@ -576,7 +717,7 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // waiting for the cap, while no learner is in the way.
     'two-way': Object.freeze([
       ambient(car('car-two-way-east', EAST_PATH, ROADSIDE_CAR_MPS, waitOrReverseDetour,
-        { giveWayM: EAST_ROW_M,
+        { giveWayM: EAST_ROW_M, giveWayPastLearner: true,
           furtherGiveWays: [{ stretchM: EAST_LEARNER_M, currentOnly: false, learnerOnly: true },
             { stretchM: [EAST_TOUCH_M, EAST_ROW_M[1]], currentOnly: false }] }),
       2, 30, TWO_WAY_START_AREA),
@@ -609,17 +750,20 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
       doorWalker('ped-park-northbound', parkWalk(PARK_UP_X, -1), PARK_UP_YIELDS, 40, 50),
       doorWalker('ped-park-stroller', parkWalk(PARK_DOWN_X, 1), PARK_DOWN_YIELDS, 34, 100),
     ]),
-    // Multi-storey car park, one walker per deck (none uses a ramp): on L0 from the stair core's
-    // door, past the motorbikes, down the west bays towards the parked car; on L1 south along
-    // aisle B's east edge, stepping into the bay fronts; on the roof (L2) north along aisle A's
-    // east edge, stepping into the island's bay fronts.
+    // Multi-storey car park, one way: up in the west, down in the east (`CARPARK_TOUR`,
+    // `CARPARK_CIRCUIT`). Held cars wait. On L1 the circling car waits short of both places where the
+    // ramps come in while the tour is there or on its way, but not for a tour queued behind a learner who
+    // stands short of the junction (`giveWayPastLearner`): the learner may be waiting for this very car.
+    // The tour waits there only for a car already in the junction. Both wait at those places, and the
+    // tour on the roof and in the gateway from the street too, for a learner on the way in. The tour's
+    // period is over 30 s longer than its run: there is never a second one. One walker on each deck
+    // (`carparkWalker`).
     carpark: Object.freeze([
-      walker('ped-carpark-l0', [[-9.4, -15.6], [-9.4, -1.6]],
-        [along('left', 1, [OPEN_M, 0.18])], 8, 40),
-      walker('ped-carpark-l1', [[11.3, 16.5], [11.3, -16.5]],
-        [along('right', 0.4, [OPEN_M, 0.62])], 20, 50, 2.8),
-      walker('ped-carpark-roof', [[-4, -16.5], [-4, 16.5]],
-        [along('left', 0.4, [OPEN_M, OPEN_M])], 2, 45, 5.6),
+      ambient(CARPARK_TOUR, 4, 245, CARPARK_IN_AREA),
+      ambient(CARPARK_CIRCUIT, 0, 60),
+      carparkWalker('ped-carpark-l0', CARPARK_FLOORS_Y[0], 8, 60),
+      carparkWalker('ped-carpark-l1', CARPARK_FLOORS_Y[1], 20, 90),
+      carparkWalker('ped-carpark-roof', CARPARK_FLOORS_Y[2], 2, 75),
     ]),
   });
 

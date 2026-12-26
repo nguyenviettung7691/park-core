@@ -18,14 +18,14 @@ Ba công tắc ở phần {ui:worldElementsLabel} quyết định trên đườn
 | Công tắc | Khi bật |
 |---|---|
 | {ui:worldPedestrians} | Có người đi lại ở mọi bản đồ |
-| {ui:worldCars} | Có ô tô chạy, trừ {map:carpark} |
+| {ui:worldCars} | Có ô tô chạy ở mọi bản đồ |
 | {ui:worldObstacles} | Có thêm xe máy và xe đỗ, hoặc đá và cành cây ở công viên |
 
 Người và xe cố tránh bạn, nhưng không phải lúc nào cũng kịp:
 
 - Người đi bộ dừng chờ hoặc né khi xe bạn chạy tới. Nếu bạn đứng chắn lối, họ đi vòng hoặc quay lại.
 - Ô tô phanh khi bạn ở phía trước. Nếu bạn đứng chắn, xe chờ tới khi bạn đi tiếp. Riêng ở {map:roadside}, xe có thể vượt bạn ở đoạn giữa phố. Ở {map:alley}, {map:two-way} và {map:park}, xe gặp bạn đối đầu thì chờ vài giây rồi lùi lại theo đường cũ.
-- Trong mưa và sương mù, các ô tô đều chạy chậm lại, trừ ở {map:garage}.
+- Trong mưa và sương mù, các ô tô đều chạy chậm lại, trừ ở {map:garage} và những chỗ có mái che của {map:carpark}.
 
 ## Sáu bản đồ
 
@@ -41,7 +41,7 @@ Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, ch�
 
 {shot:map-park | Con đường qua công viên có hồ sen và nhiều cây, mỗi bên có một chỗ đỗ rải sỏi. Hợp để tập tấp vào ven đường.}
 
-{shot:map-carpark | Ba tầng nối với nhau bằng dốc, hai tầng dưới có mái che. Hợp để tập lên dốc và rẽ vào ô xiên.}
+{shot:map-carpark | Ba tầng, xe chạy một chiều, hai tầng dưới có mái che. Hợp để tập lên xuống dốc và rẽ vào ô xiên.}
 
 ## Thời điểm
 
@@ -55,7 +55,7 @@ Thời điểm chỉ thay đổi ánh sáng, không thay đổi cách xe chạy.
 
 ## Thời tiết
 
-Mưa làm mặt đường trơn hơn, nên xe phanh dài hơn. Mưa và sương mù cũng che mất phía xa. Ở {map:garage} và các tầng có mái che của {map:carpark}, mặt đường luôn khô.
+Mưa làm mặt đường trơn hơn, nên xe phanh dài hơn. Mưa và sương mù cũng che mất phía xa. Ở {map:garage} và những chỗ có mái che của {map:carpark}, mặt đường luôn khô. Sân thượng và các dốc lên xuống sân thượng thì bị ướt.
 
 | Thời tiết | Độ bám của lốp | Phía xa bị che hẳn từ |
 |---|---|---|

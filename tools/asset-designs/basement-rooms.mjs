@@ -34,7 +34,7 @@ function dado(axis, sign, at, [from, to]) {
 }
 
 /** Black and yellow bands round the end of a wall or the foot of a pillar. */
-const hazard = ([x0, x1], y0, [z0, z1], bands, bandM = 0.2, w = 0.012) => Array.from({ length: bands }, (_, i) =>
+export const hazard = ([x0, x1], y0, [z0, z1], bands, bandM = 0.2, w = 0.012) => Array.from({ length: bands }, (_, i) =>
   boxFaces([x0 - w, x1 + w], [y0 + i * bandM, y0 + (i + 1) * bandM], [z0 - w, z1 + w],
     i % 2 ? palette.trim : palette.kerbPaint).filter((_face, side) => side !== 1)).flat();
 
@@ -126,9 +126,11 @@ export function pillar(solid) {
 const CABINETS = { 'north-west': [2, 1], 'north-east': [2, 1], west: [0, 1], east: [0, -1], service: [2, -1] };
 
 /** A red fire cabinet: a hose reel behind glass over two extinguishers. */
-export function cabinet(solid) {
-  const [axis, sign] = CABINETS[solid.id.slice('garage-cabinet-'.length)];
-  const frame = frameOf(solid, axis, sign);
+export const cabinet = (solid) => fireCabinet(solid, CABINETS[solid.id.slice('garage-cabinet-'.length)]);
+
+/** The same, standing on any floor: `axis` and `sign` say which way its door looks. */
+export function fireCabinet(solid, [axis, sign], floorY = 0) {
+  const wall = frameOf(solid, axis, sign), frame = { at: (s, y, w) => wall.at(s, floorY + y, w) };
   return [
     ...solidFaces(solid, palette.signRed),
     rect(frame, [-0.27, 0.27], [0.72, 1.28], 0.01, palette.trim),

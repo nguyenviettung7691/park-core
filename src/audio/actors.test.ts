@@ -275,6 +275,40 @@ function steps(ctx: Ctx, bus: unknown) {
     .map((g) => g.gain.setValueAtTime.mock.calls[0]![0] as number);
 }
 
+describe('cars on stacked decks', () => {
+  const engineOf = (...poses: ActorPose[]) => {
+    const { ctx, sounds } = setup();
+    sounds.update(listener, poses, 1 / 60);
+    const voices = voiceNodes(ctx).map(({ engine, panner }) => ({
+      gain: target(engine.gain),
+      pan: panner.pan.setValueAtTime.mock.calls.at(-1)![0] as number,
+    }));
+    return voices.sort((a, b) => b.gain - a.gain);
+  };
+  const above = (id: string, x: number, z: number, y: number, extra: Partial<ActorPose> = {}) =>
+    car(id, x, z, { positionM: [x, y, z], ...extra });
+
+  it('counts 2.8 m of height for a car with its own path heights, in loudness and pan', () => {
+    const [flat] = engineOf(above('car', 3, 0, 2.8));
+    const [stacked] = engineOf(above('car', 3, 0, 2.8, { ownHeights: true }));
+    const distanceM = Math.hypot(3, 2.8);
+    expect(flat.pan).toBeCloseTo(1, 9);
+    expect(stacked.gain / flat.gain).toBeCloseTo(actorGain(distanceM, 'car') / actorGain(3, 'car'), 9);
+    expect(stacked.gain).toBeLessThan(flat.gain);
+    expect(stacked.pan).toBeCloseTo(3 / distanceM, 9);
+  });
+
+  it('gives a voice to the cars nearest in space', () => {
+    // Straight above, 9 m off in space; the others are 5 to 7 m off on this deck.
+    const poses = [above('up', 0, 0, 9, { ownHeights: true }),
+      ...[5, 6, 7].map((x) => above(`near-${x}`, x, 0, 0, { ownHeights: true }))];
+    const gains = engineOf(...poses).map(({ gain }) => gain);
+    expect(gains).toHaveLength(MAX_CAR_VOICES);
+    gains.forEach((gain, i) => expect(gain / gains[0]).toBeCloseTo(
+      actorGain(5 + i, 'car') / actorGain(5, 'car'), 9));
+  });
+});
+
 describe('createActorSounds footsteps', () => {
   it('plays one footstep for 0.8 m of stride with the distance-scaled peak', () => {
     const { ctx, bus, sounds } = setup();

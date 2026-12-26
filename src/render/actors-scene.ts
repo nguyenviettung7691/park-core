@@ -5,7 +5,7 @@ import type { ActorDefinition, Vec3Data, VehicleId } from '../contracts';
 import type { ActorPose } from '../world/actors';
 import { npcHeadlightsOn, type Conditions } from '../world/weather/conditions';
 import { mergeShell } from './merge-shell';
-import { createNpcCar, type NpcCar } from './npc-car';
+import { createNpcCar, type LearnerBody, type NpcCar } from './npc-car';
 
 export interface ActorsScene {
   readonly group: Group;
@@ -13,8 +13,9 @@ export interface ActorsScene {
   readonly beams: readonly SpotLight[];
   /** The NPC cars, in definition order, with the model each was made from. */
   readonly cars: readonly { readonly model: VehicleId; readonly root: Object3D; readonly template: Object3D }[];
+  /** With a `learner`, placed for this frame, the beams of cars close behind it weaken. */
   update(previous: readonly ActorPose[], current: readonly ActorPose[], alpha: number,
-    timeS: number): void;
+    timeS: number, learner?: LearnerBody): void;
   dispose(): void;
 }
 
@@ -134,7 +135,7 @@ export function createActorsScene(
     group,
     beams,
     cars,
-    update(previous, current, alpha, timeS) {
+    update(previous, current, alpha, timeS, learner) {
       if (disposed) return;
       const before = new Map(previous.map((pose) => [pose.id, pose]));
       for (const pose of current) {
@@ -160,7 +161,7 @@ export function createActorsScene(
             braking: pose.braking,
             reversing: pose.reversing,
             indicator: pose.indicator,
-          }, headlights, timeS);
+          }, headlights, timeS, learner);
         }
         if (visual.kind === 'pedestrian') {
           const moving = pose.strideM !== from.strideM;

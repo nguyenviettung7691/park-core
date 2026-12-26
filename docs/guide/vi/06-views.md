@@ -54,7 +54,7 @@ Trên tay cầm, nhấn {pad:mirror} và dùng D-pad thay phím mũi tên. Khi c
 
 {ui:aid360} cho bạn nhìn xe từ trên xuống, thấy khoảng năm mét về mỗi phía. {ui:aidTrajectory} vẽ trên mặt đất đường đi ước tính nếu bạn giữ nguyên vô lăng.
 
-{shot:view-360 | Xe đang tiến và đánh lái sang trái, nên quỹ đạo trong hình nhỏ cong về bên trái.}
+{shot:view-360 | Xe đang tiến và đánh lái sang phải, nên quỹ đạo trong hình nhỏ cong về bên phải.}
 
 Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt:
 

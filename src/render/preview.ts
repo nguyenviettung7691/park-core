@@ -44,6 +44,7 @@ import {
   type ActorPose, type ActorWorldState, type LearnerState,
 } from '../world/actors';
 import { scheduleForMode } from '../world/actor-schedules';
+import { showDriveNodes } from '../world/assets';
 import { mapLayouts, showsBaysInLessons } from '../world/maps/index';
 import { filterProps, lessonProps, type WorldElements } from '../world/world-elements';
 import { vehicleFootprint } from '../vehicle/geometry';
@@ -345,6 +346,9 @@ export function createPreview(
       prototype.sceneAssets.environment, prototype.sceneAssets.vehicle);
     sceneContent.scene.add(propsScene.group);
     cleanups.push(() => propsScene.dispose());
+    // Free drive only: the lessons keep their traffic's lights as they were made.
+    const learnerBody = mode.kind === 'sandbox'
+      ? { root: prototype.sceneAssets.vehicle, lengthM: profile.bodySizeM[2] } : undefined;
     actorsScene.update(previousPoses, currentPoses, 0, simulationTime);
     const genericMarkings = prototype.sceneAssets.environment.getObjectByName('ParkingMarkings');
     // Some maps' lessons lay out their own bays over the generic ones; the others (park lay-bys,
@@ -353,6 +357,7 @@ export function createPreview(
       genericMarkings.visible =
         mode.kind === 'sandbox' || showsBaysInLessons(prototype.environmentId);
     }
+    showDriveNodes(prototype.sceneAssets.environment, mode.kind === 'lesson' ? 'lesson' : 'free-drive');
     let lessonRuntime: LessonRuntime | null = mode.kind === 'lesson'
       ? {
         stageId: mode.scenario.stageId,
@@ -849,7 +854,7 @@ export function createPreview(
         const frameRateCap = currentSettings.frameRateCap;
         if (frameRateCap === 'display' || time - lastRenderTime >= 1000 / frameRateCap) {
           sceneContent.apply({ previous, current, alpha });
-          actorsScene.update(previousPoses, currentPoses, alpha, simulationTime);
+          actorsScene.update(previousPoses, currentPoses, alpha, simulationTime, learnerBody);
           views.setLookPose(renderedLookPose(alpha));
           const renderDtS = Number.isFinite(lastRenderTime)
             ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0;

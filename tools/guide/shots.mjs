@@ -70,10 +70,10 @@ export const SHOTS = [
   },
   {
     id: 'view-360', group: 'drive', state: 'drive',
-    // Far enough up the deck for its pillars to be in the mirror, then the wheel turned to a bay.
+    // Out of the start bay as far as the aisle, then the wheel turned the way the traffic goes.
     args: {
       map: 'carpark', settings: { overhead: true, trajectory: true }, gear: 'D',
-      keys: [['b', 0.1], ['w', 7], ['s', 3], ['a', 0.6]], settleS: 0.1,
+      keys: [['b', 0.1], ['w', 2], ['s', 2], ['d', 0.6]], settleS: 0.1,
     },
     window: SCREEN, width: 800,
   },
@@ -131,7 +131,7 @@ export const SHOTS = [
       menu: { from: [-60, 103, 0], at: [-5.5, 0, 0] } },
     { map: 'park', actorsAtS: 28, from: [0, 80, -46], at: [0, 0, -1.5],
       menu: { from: [-63, 107, 0], at: [-6, 0, 0] } },
-    { map: 'carpark', actorsAtS: 14, from: [36, 41, 44], at: [0.5, 0, 2] },
+    { map: 'carpark', actorsAtS: 104, from: [-36, 80, 13], at: [1.5, 0, 0.5] },
   ].map((view) => /** @type {const} */ ({
     id: `map-${view.map}`, group: 'fixture', state: 'mapOverview', args: view, window: [800, 500], width: 640,
   })),

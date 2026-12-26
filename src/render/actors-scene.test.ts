@@ -2,7 +2,10 @@ import { Box3, BoxGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Objec
 import { describe, expect, it, vi } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import type { ActorDefinition } from '../contracts';
-import type { ActorPose } from '../world/actors';
+import { profiles } from '../vehicle/profiles';
+import { car as npcCar, waitDetour } from '../world/actor-schedules';
+import { poseLearner } from '../world/actor-schedules-test-utils';
+import { actorPoses, createActorWorld, stepActors, type ActorPose } from '../world/actors';
 import { parseGlb } from '../test/parse-glb';
 import { vehicleTemplate } from '../test/vehicle-template';
 import { createActorsScene, createPlaceholderPedestrian } from './actors-scene';
@@ -100,6 +103,40 @@ describe('actors scene', () => {
     expect(g.position.z).toBeCloseTo(2);
     expect(Math.cos(g.rotation.y)).toBeCloseTo(-1, 5);
     expect(Math.abs(Math.abs(g.rotation.y) - Math.PI)).toBeLessThan(0.1);
+  });
+
+  it('draws a car with path heights tilted on its ramp, and moves it smoothly over a circuit\'s seam', () => {
+    // A long ramp and back: the seam is halfway up the first side.
+    const path = [[0, -8], [0, -16], [6, -16], [6, 0], [0, 0], [0, -8]] as const;
+    const pathY = [1, 2, 2, 0, 0, 1];
+    const actor = npcCar('car-1', path, 1.5, waitDetour, { pathY, circuit: true });
+    let world = createActorWorld({ kind: 'ambient', entries: [{ actor, startS: 0, periodS: 1 }] }, 'realistic');
+    const away = poseLearner(profiles.sedan, 500, 0);
+    const step = () => { world = stepActors(world, away, 1 / 120).state; };
+    const scene = createActorsScene([actor], templates(), null);
+    const [wrapper] = scene.group.children;
+    const first = actorPoses(world);
+    scene.update(first, first, 1, 0);
+    expect(wrapper.visible).toBe(true);
+    expect(wrapper.rotation.x).toBeCloseTo(Math.atan(1 / 8), 9);
+    expect(wrapper.position.y).toBeCloseTo(1, 9);
+    while (world.cursors[0].distanceM < 43.9) step();
+    let crossed = false;
+    for (let i = 0; i < 40; i += 1) {
+      const before = actorPoses(world);
+      const { distanceM } = world.cursors[0];
+      step();
+      if (world.cursors[0].distanceM > distanceM) continue;
+      crossed = true;
+      const after = actorPoses(world);
+      scene.update(before, after, 0.5, 0);
+      const [x, y, z] = wrapper.position.toArray();
+      expect(x).toBeCloseTo(0, 9);
+      expect(Math.abs(z + 8)).toBeLessThan(0.02);
+      expect(y).toBeCloseTo(-z / 8, 3);
+      expect(wrapper.rotation.x).toBeCloseTo(Math.atan(1 / 8), 9);
+    }
+    expect(crossed).toBe(true);
   });
 
   it('snaps to the current pose when the previous pose was invisible', () => {
@@ -274,6 +311,24 @@ describe('actors scene', () => {
     expect(lit(noon)).toBe(false);
     expect(lit(unlit)).toBe(false);
     expect(lit(covered)).toBe(true);
+  });
+
+  it('dims a car\'s beam close behind the learner, from where both are drawn', () => {
+    const scene = createActorsScene([definitions[1]], templates(), null, {
+      conditions: { timeOfDay: 'night', weather: 'clear' }, isCovered: () => false });
+    const learner = { root: new Object3D(), lengthM: 4.6 };
+    const at = (z: number) => [pose('car-1', { positionM: [0, 0.7, z] })];
+    const beam = scene.beams[0]!;
+    const draw = (from: number, to: number, alpha: number, near?: typeof learner) => {
+      scene.update(at(from), at(to), alpha, 0, near);
+      return beam.intensity;
+    };
+    const full = draw(5.8, 5.8, 1);
+    expect(draw(5.8, 5.8, 1, learner)).toBeLessThan(full * 0.05);
+    expect(draw(20, 20, 1, learner)).toBe(full);
+    expect(draw(9, 7, 0.5, learner)).toBeCloseTo(draw(8, 8, 1, learner), 6);
+    learner.root.position.z = -20; // the learner drives off
+    expect(draw(5.8, 5.8, 1, learner)).toBe(full);
   });
 
   it('tilts the car and its wheels to the slope', () => {

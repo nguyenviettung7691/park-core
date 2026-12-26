@@ -14,8 +14,8 @@ export interface AmbienceFrame {
   readonly conditions: Conditions;
   readonly covered: boolean;
   /**
-   * How near the street the car is under cover, 0..1 (`nearOutside` in covered.ts). Absent counts
-   * as 0 for shelter; the basement's own sounds play only where it is given.
+   * How near the street the car is, 0..1 (`nearOutside` in covered.ts). Absent counts as 0 for
+   * shelter; the indoor maps' own sounds play only where it is given.
    */
   readonly nearOutside?: number;
 }
@@ -96,7 +96,7 @@ const FROG_GAP: GapRange = [6, 20];
 const ALLEY_CRICKETS_LEVEL = 0.6;
 /** The leaves rustle at this many times the wind's level, up to full. */
 const LEAVES_PER_WIND = 2;
-/** Share of the basement's own sounds lost by street level. */
+/** Share of the indoor maps' own sounds lost at the street. */
 const INDOOR_FADE = 0.7;
 /** Shop-street chatter that carries on through heavy rain or storm. */
 const STREET_MARKET_WET_LEVEL = 0.3;
@@ -143,14 +143,14 @@ function trafficByTime(timeOfDay: TimeOfDay): number {
   }
 }
 
-/** How busy the streets around a map sound, against the one-way street; 0 hears none. */
+/** How busy the streets around a map sound, against the one-way street. */
 function trafficScale(environmentId: EnvironmentId): number {
   switch (environmentId) {
-    case 'roadside': return 1;
-    case 'two-way': return 0.8;
+    // The basement hears the whole of the street above it.
+    case 'roadside': case 'garage': return 1;
+    case 'two-way': case 'carpark': return 0.8;
     case 'alley': return 0.3;
     case 'park': return 0.2;
-    case 'garage': case 'carpark': return 0;
   }
 }
 
@@ -189,14 +189,18 @@ export function shelterScale(frame: AmbienceFrame): number {
   return SHELTER_OUTDOOR_SCALE + (SHELTER_GATE_SCALE - SHELTER_OUTDOOR_SCALE) * nearStreet(frame);
 }
 
-/** How much of the basement's own sounds is heard: all of it below, less near the street. */
+/** How much of an indoor map's own sounds is heard: all of it deep inside, less near the street. */
 export function indoorScale(frame: AmbienceFrame): number {
   return 1 - INDOOR_FADE * nearStreet(frame);
 }
 
-/** The basement's own sounds play only in a frame that says how high the car is. */
-function basementHeard(frame: AmbienceFrame): boolean {
-  return frame.environmentId === 'garage' && frame.nearOutside !== undefined;
+function isIndoorMap(environmentId: EnvironmentId): boolean {
+  return environmentId === 'garage' || environmentId === 'carpark';
+}
+
+/** An indoor map's own sounds, and its street, play only in a frame that says how near the street is. */
+function indoorHeard(frame: AmbienceFrame): boolean {
+  return isIndoorMap(frame.environmentId) && frame.nearOutside !== undefined;
 }
 
 export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): AmbienceLevels {
@@ -206,17 +210,17 @@ export function ambienceLevels(frame: AmbienceFrame, out: AmbienceLevels): Ambie
   const { weather, timeOfDay } = frame.conditions;
   const env = frame.environmentId;
   const shelter = shelterScale(frame);
-  const inBasement = basementHeard(frame);
+  const indoor = isIndoorMap(env);
+  const ownSounds = indoorHeard(frame);
   out.rain = rainStrength(weather) * shelter;
   out.wind = windByWeather(weather) * openness(env) * shelter;
   out.air = airByTime(timeOfDay) * shelter;
   out.market = marketLevel(env, frame.conditions) * shelter;
-  // The basement hears the whole of the street above it.
-  const traffic = inBasement ? 1 : trafficScale(env);
-  out.traffic = traffic * trafficByTime(timeOfDay) * shelter;
+  if (!indoor || ownSounds) out.traffic = trafficScale(env) * trafficByTime(timeOfDay) * shelter;
   // The enclosed hum is full under cover and faint where the driver is out in the open.
-  out.room = env === 'garage' || env === 'carpark' ? (frame.covered ? 1 : ROOM_OPEN_LEVEL) : 0;
-  out.fans = inBasement ? indoorScale(frame) : 0;
+  out.room = indoor ? (frame.covered ? 1 : ROOM_OPEN_LEVEL) : 0;
+  // The car park is open at the sides: it needs no fans, and nothing drips.
+  out.fans = ownSounds && env === 'garage' ? indoorScale(frame) : 0;
   const hot = timeOfDay === 'noon' || timeOfDay === 'afternoon';
   if (env === 'park') {
     out.leaves = Math.min(1, out.wind * LEAVES_PER_WIND);
@@ -273,12 +277,12 @@ export function oneShotPlan(frame: AmbienceFrame, out: OneShotPlan): OneShotPlan
   // The app has no "after rain", so the frogs call during it.
   const raining = weather === 'light-rain' || weather === 'heavy-rain';
   if (env === 'park' && weather !== 'storm' && (night || raining)) out.frogs = FROG_GAP;
-  if (basementHeard(frame)) {
+  if (indoorHeard(frame)) {
     out.echoBikes = night ? ECHO_BIKE_GAP_NIGHT : ECHO_BIKE_GAP_DAY;
     out.squeaks = night ? SQUEAK_GAP_NIGHT : SQUEAK_GAP_DAY;
     out.doors = night ? DOOR_GAP_NIGHT : DOOR_GAP_DAY;
     out.chimes = night ? CHIME_GAP_NIGHT : CHIME_GAP_DAY;
-    out.drips = DRIP_GAP;
+    if (env === 'garage') out.drips = DRIP_GAP;
   }
   return out;
 }

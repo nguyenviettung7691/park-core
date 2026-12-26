@@ -762,6 +762,37 @@ describe('scripted actors', () => {
         expect(waitsFor(at(-14, -35, EAST, 3), giving(), [turnsOff])).toBe(false);
       });
 
+      it('counts both ways a learner on a car\'s route may go on, where one more is named (learnerRoute)', () => {
+        // The other car goes straight on south; the learner may turn east across the stretch instead.
+        const straight = driver([[-12, -70], [-12, 20]], CRUISE, { detour: waitDetour }, 'car-straight');
+        const learnerRoute = { path: [[-12, -70], [-12, -35], [20, -35]] } as const;
+        const southward = at(-12, -44, Math.PI, 3);
+        expect(waitsFor(southward, giving(), [straight])).toBe(false);
+        expect(waitsFor(southward, giving({ learnerRoute }), [straight])).toBe(true);
+        expect(waitsFor(southward, giving({ learnerRoute }))).toBe(true);
+        // Not for one that stands there, nor going the other way, nor on another deck.
+        expect(waitsFor(at(-12, -44, Math.PI), giving({ learnerRoute }))).toBe(false);
+        expect(waitsFor(at(-12, -44, 0, 3), giving({ learnerRoute }))).toBe(false);
+        expect(waitsFor(southward, giving({ pathY: [2.8, 2.8], learnerRoute: { ...learnerRoute, pathY: [2.8, 2.8, 2.8] } })))
+          .toBe(false);
+        expect(() => createActorWorld({ kind: 'ambient', entries: [{ actor: giving({ learnerRoute: { ...learnerRoute, pathY: [0] } }),
+          startS: 0, periodS: 9 }] }, 'realistic')).toThrow(/one height per path point/);
+      });
+
+      it('goes on past a learner who stands short of the stretch with a car queued behind (giveWayPastLearner)', () => {
+        // The other car comes east across the stretch; the learner stands in its lane at x = -12.
+        const queued = driver([[-40, -35], [60, -35]], CRUISE, { detour: waitDetour }, 'car-queued');
+        const laneClear = (input: LearnerState, actor: ActorDefinition) => {
+          const schedule: ActorSchedule = { kind: 'ambient', entries: [{ actor, startS: 12, periodS: 1000 },
+            { actor: queued, startS: 0, periodS: 1000 }] };
+          return gwOf(run(createActorWorld(schedule, 'realistic'), input, 40 * 120)).distanceM > STRETCH[1];
+        };
+        expect(laneClear(at(-12, -35, EAST), giving({ giveWayPastLearner: true }))).toBe(true);
+        expect(laneClear(at(-12, -35, EAST), giving())).toBe(false);
+        // One who creeps on lets the other car through as far as the stretch.
+        expect(laneClear(at(-12, -35, EAST, 1), giving({ giveWayPastLearner: true, giveWayToLearner: undefined }))).toBe(false);
+      });
+
       it('does not count a learner coming up behind it', () => {
         expect(waitsFor(at(0, 8, 0, 2))).toBe(false);
         expect(waitsFor(at(0.8, 8, 0, 2))).toBe(false);
@@ -2116,23 +2147,22 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
 
   it('sees a learner whom its box touches only on a short piece between two bends, or only at the very end of the range', () => {
     // 1.2 m aslant between two bends, where the box's corners swing out furthest; the range ends
-    // between two of the 5 cm samples.
+    // between two of the 5 cm pieces it is looked at in.
     const path: ActorDefinition['path'] = [[0, 40], [0, 4], [-0.85, 3.15], [-0.85, -80]];
     const LINE_M = 30, END_M = 45.03;
     const car = one(path, { furtherGiveWays: [{ stretchM: [LINE_M, END_M], currentOnly: false, learnerOnly: true }] });
     const lengths = path.slice(1).map(([x, z], i) => Math.hypot(x - path[i]![0], z - path[i]![1]));
-    const boxAt = (distanceM: number) => {
-      let i = 0, leftM = distanceM;
-      while (leftM > lengths[i]!) { leftM -= lengths[i]!; i += 1; }
+    /** All that the box covers from one place on a segment to another: a longer box. */
+    const sweptOn = (i: number, fromM: number, toM: number) => {
       const [[x0, z0], [x1, z1]] = [path[i]!, path[i + 1]!];
-      const t = leftM / lengths[i]!;
+      const t = ((fromM + toM) / 2 - lengths.slice(0, i).reduce((sum, m) => sum + m, 0)) / lengths[i]!;
       return orientedRectangle([x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t], car.halfExtentsM[0],
-        car.halfExtentsM[2], Math.atan2(x0 - x1, z0 - z1));
+        car.halfExtentsM[2] + (toM - fromM) / 2, Math.atan2(x0 - x1, z0 - z1));
     };
-    const samples = Array.from({ length: Math.ceil((END_M - LINE_M) / 0.05) }, (_, i) => LINE_M + i * 0.05);
-    const straight = samples.filter((d) => d <= 36 || d > 36 + lengths[1]!).map(boxAt);
-    const between = samples.filter((d) => d > 36 && d <= 36 + lengths[1]!).map(boxAt);
-    const last = boxAt(END_M);
+    const bendM = 36 + lengths[1]!;
+    const straight = [sweptOn(0, LINE_M, 36), sweptOn(2, bendM, END_M - 0.03)];
+    const between = [sweptOn(1, 36, bendM)];
+    const last = sweptOn(2, END_M - 0.03, END_M);
     const waiting = run(worldOf(starting(car)), at(0, 0, 0), 20 * 120);
     expect(waiting.cursors[0].speedMps).toBe(0);
     let onlyBetween = 0, onlyLast = 0, clear = 0;

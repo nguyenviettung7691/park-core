@@ -105,11 +105,13 @@ export const carparkStreet = { gateZ: 21.75, frontZ: [22, 24], roadZ: [24, 30], 
 
 **Plan values:**
 - `environmentDimensions.carpark = [46, 9, 68]`.
+  *As built:* `[56, 9, 68]`. The extra width is scenery only, so that the overhead inset shows no sky on the east strip.
 - **East strip:** lane x = 18.25 to 22.35, outer parapet to 22.6. It is 4.1 m wide, not the spec's 3.6 m: a check with both cars at full lock gave 0.10 m of clearance at 3.6 m and 0.30 m at 4.1 m. Inner wall x = 18 to 18.25, z = -11.2 to 11.2, from L0 to roof parapet height. Ramps `carpark-ramp-down-2` (L2 to L1) and `carpark-ramp-down-1` (L1 to L0), built by the same code and with the same slope as the west ones: high at z = -11.2, low at z = 11.2, driven south. Under the head of `down-1` an end wall closes the wedge, as `carpark-ramp-end-wall` does in the west.
 - **Landings:** slabs over the strip at z = -22 to -11.2 on L1 and L2, and z = 11.2 to 22 on L1. The roof's opening over the foot has a parapet at its south side.
 - **Openings in the east parapet:** z = -21.75 to -17.45 on L1 and L2; z = 17.45 to 21.75 on L0 and L1. On L0 the opening is filled in lessons by `carpark-parapet-l0-east-lesson` (`only: 'lesson'`), the same box as today's parapet there.
 - **Way in:** `carpark-barrier-arm` becomes `only: 'lesson'`. In free drive the arm is raised (art, above 2.2 m), and boundary `carpark-end-in` stands where the lowered arm did. **Way out:** x = 18.25 to 22.35 at z = 21.75, boundary `carpark-end-out`.
 - **Street:** fronts `carpark-front-west` (x = -23 to 7.5) and `-middle` (x = 11.9 to 18.25) and `-east`, z = 22 to 24, 2.6 m tall. West of x = 0 a building spans the street from z = 24 to 30, with a 3 m high passage under it. Shops at z = 30 to 34.
+  *As built:* the building reaches to x = 7.5 (`tunnelX: 7.5`) and cars come and go at x = -10 (`hiddenX: -10`): nearer, L0 sees them.
 - **Start:** a square bay on L0, x = -13.1 to -8.1, centred on z = 4.4, 2.7 m wide, with free neighbours of the same size at z = 1.7 and 7.1. They replace slots 5, 6 and 7 of the west row on L0; any slot whose paint would then overlap goes too. The spawn faces +X with the rear bumper 0.35 m from the bay's back. The same check gave both cars 1.0 m or more turning right out of it. `carpark-parked-car-1` moves to a free slot of the west row clear of the three. `bayLines` and `carparkBayRows` take the bays per deck.
 - **Route:** in this order: start, aisle A, west ramps to the roof, aisle A, south aisle, aisle B, north aisle east, east ramps to L1, south aisle west, aisle B, north aisle east, east ramps to L0, south aisle west to aisle B.
 - **Shelter:** in the east strip a car on the lower ramp is covered by the upper ramp, and one on the upper ramp is not, as in the west.
@@ -143,6 +145,7 @@ it('keeps rain off the lower east ramp and not off the upper one');
 
 **Routes,** all at `GARAGE_CAR_MPS` with `waitDetour` and `pathY`:
 - `car-carpark-tour` (sedan): from (-6, 28.5) under the building, east on the street's far lane, left into aisle B, north aisle west, aisle A, west ramp, L1's north aisle to aisle A, west ramp, roof: aisle A, south aisle east, aisle B, north aisle east, east ramp, L1: south aisle west, aisle B, north aisle east, east ramp, straight out, right onto the street's near lane (z = 25.5), and west to (-6, 25.5). Start 4 s. Period: its measured run time plus at least 30 s, so there is never a second one and it cannot meet itself. `startClearOf` the way in, x = 7.5 to 11.9, z = 14 to 21.75.
+  *As built:* the hidden ends are at x = -10 (`carparkStreet.hiddenX`), not -6, under the building, which reaches to x = 7.5.
 - On L0 the tour car has `giveWayToLearner` over the foot of aisle B. On L1 its stretches at the heads of aisles A and B are `currentOnly`.
 - `car-carpark-l1` (cuv): `circuit` on L1: aisle A, south aisle east, aisle B, north aisle west. It gives way in full where arrivals from the west ramp join aisle A and where arrivals from the east ramp join aisle B.
 - Walkers, one per deck, start and end at the core's doors 0.6 m apart, by a loop to parked cars and back, crossing aisles only at marked crossings `carparkCrossings` (exported from `carpark.ts`, drawn in Task 5). None steps onto a ramp or landing. Periods 60 to 90 s.
