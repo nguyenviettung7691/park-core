@@ -201,6 +201,7 @@ export const vi = {
   parkingLeftNearLine: 'Bên trái xe còn sát vạch',
   parkingRightNearLine: 'Bên phải xe còn sát vạch',
   parkingCrooked: 'Xe còn chéo so với ô',
+  parkingBackwards: 'Xe đang quay ngược đầu so với ô',
   parkingKerbNear: 'Xe quá sát lề, cần 15–30 cm',
   parkingKerbFar: 'Xe còn xa lề, cần 15–30 cm',
   parkingHold: 'Giữ yên hai giây',

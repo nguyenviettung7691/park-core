@@ -57,6 +57,7 @@ describe('parking hints', () => {
     expect(new Set(texts).size).toBe(texts.length);
     expect(messages[PARKING_HINT_MESSAGES['rear-outside']]).toBe('Đuôi xe còn ngoài vạch');
     expect(messages[PARKING_HINT_MESSAGES['rear-near-line']]).toBe('Đuôi xe còn sát vạch');
+    expect(messages[PARKING_HINT_MESSAGES.backwards]).toBe('Xe đang quay ngược đầu so với ô');
     for (const { target } of Object.values(scenarios)) {
       expect(target.stationaryDwellS).toBe(2);
       if (!target.curbGapRangeM) continue;

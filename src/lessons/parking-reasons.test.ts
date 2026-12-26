@@ -163,6 +163,20 @@ describe('reasons a parked car does not finish', () => {
     expect(judge(scenarios[1], car).reasons).toEqual(['right-near-line']);
   });
 
+  it('says the car faces the wrong way, instead of crooked, past 135 degrees off, in every lesson', () => {
+    for (const scenario of lessons) {
+      for (const profile of cars) {
+        const heading = (degrees: number) => judge(scenario, parkedAt(scenario, profile, { turnRad: degrees * DEG }))
+          .reasons.filter((reason) => reason === 'crooked' || reason === 'backwards');
+        for (const sign of [-1, 1]) {
+          expect(heading(sign * 134), `lesson ${scenario.stageId} ${profile.id}`).toEqual(['crooked']);
+          expect(heading(sign * 136), `lesson ${scenario.stageId} ${profile.id}`).toEqual(['backwards']);
+        }
+        expect(heading(180), `lesson ${scenario.stageId} ${profile.id}`).toEqual(['backwards']);
+      }
+    }
+  });
+
   it('names the car\'s own end when it stands the other way round', () => {
     const room = scenarios[1].target.region.halfLengthM - reach(profiles.sedan).rear;
     const car = parkedAt(scenarios[1], profiles.sedan, { back: -(room + 0.1), turnRad: Math.PI });

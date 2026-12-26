@@ -14,6 +14,8 @@ export const LINEAR_SPEED_LIMIT_MPS = 0.1;
 const ANGULAR_SPEED_LIMIT_RADPS = 0.05;
 const GEOMETRY_EPSILON = 1e-8;
 const SAME_FLOOR_TOLERANCE_M = 0.5;
+/** Further off than this the car stands back to front, not at an angle. */
+const BACKWARDS_RAD = 0.75 * Math.PI;
 
 /** Going round the car from its nose, anticlockwise seen from above. */
 const CAR_PARTS = ['front', 'left', 'rear', 'right'] as const;
@@ -28,6 +30,8 @@ export type ParkingReason =
   /** Inside the line, but closer to it than the target's inset. */
   | `${CarPart}-near-line`
   | 'crooked'
+  /** Too far off the bay's heading as well, but because it faces the other way. */
+  | 'backwards'
   | 'kerb-near'
   | 'kerb-far';
 
@@ -187,10 +191,12 @@ export function updateParking(
 ): ParkingUpdate {
   const { pose, headingRad } = telemetry;
   const headingError = Math.abs(wrapAngle(headingRad - target.region.headingRad));
+  const facing: ParkingReason | null = headingError <= target.headingToleranceRad + GEOMETRY_EPSILON
+    ? null : headingError > BACKWARDS_RAD ? 'backwards' : 'crooked';
   const curbProblem = curbReason(pose, profile, target, curb);
   const reasons: readonly ParkingReason[] = [
     ...lineReasons(pose, headingRad, profile, target),
-    ...(headingError <= target.headingToleranceRad + GEOMETRY_EPSILON ? [] : ['crooked' as const]),
+    ...(facing ? [facing] : []),
     ...(curbProblem ? [curbProblem] : []),
   ];
   const onFloor = onTargetFloor(pose, profile, target);

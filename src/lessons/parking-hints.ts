@@ -14,6 +14,7 @@ export const PARKING_HINT_MESSAGES = {
   'left-near-line': 'parkingLeftNearLine',
   'right-near-line': 'parkingRightNearLine',
   crooked: 'parkingCrooked',
+  backwards: 'parkingBackwards',
   'kerb-near': 'parkingKerbNear',
   'kerb-far': 'parkingKerbFar',
   // The words of the check items, which are gone once every step is ticked.
