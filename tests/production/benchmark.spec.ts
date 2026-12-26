@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { standInEnv } from '../../tools/quiet-browser';
 import { installStandInLock } from '../../tools/stand-in-lock';
@@ -37,6 +38,8 @@ test('built benchmark page serves its assets and blocks start without metadata',
   });
   await page.goto('/benchmark.html');
   await expect(page.getByRole('heading', { name: 'Park-Core — Kiểm tra hiệu năng' })).toBeVisible();
+  await expect(page.locator('.bm-intro')).toContainText('5 tình huống cố định');
+  await expect(page.locator('#benchmark')).not.toContainText('Firefox');
   expect(built.some((a) => a.path.endsWith('.js'))).toBe(true);
   expect(built.some((a) => a.path.endsWith('.css'))).toBe(true);
   expect(built.every((a) => a.status === 200)).toBe(true);
@@ -57,4 +60,42 @@ test('resizing during warm-up interrupts the case instead of measuring', async (
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.locator('[data-case-id="sedan-driver"][data-status="invalid"]')).toBeVisible();
   await expect(page.locator('#benchmark-canvas')).toHaveCount(0);
+});
+
+test('built benchmark page runs five cases, the last on the one-way street in a storm at night', async ({ page, browserName }) => {
+  // Loading and drawing five maps at 2560x1440 takes minutes on software GL.
+  test.setTimeout(6 * 60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const loaded = new Set<string>();
+  page.on('request', (request) => {
+    const match = /\/assets\/(environments|vehicles)\/([^/?]+)\.glb/.exec(request.url());
+    if (match) loaded.add(match[2]!);
+  });
+  if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
+  // The page keeps its real 10 s warm-up and 60 s of measurement; the test jumps the clock over them.
+  await page.clock.install();
+  await page.goto('/benchmark.html');
+  await fillCiMetadata(page, browserName);
+  const status = page.locator('#benchmark-status');
+  for (const id of ['sedan-driver', 'sedan-chase', 'cuv-driver', 'cuv-chase', 'one-way-night-storm']) {
+    await beginCase(page);
+    await expect(status).toContainText('Đang khởi động', { timeout: 60000 });
+    await page.clock.fastForward(10_500);
+    await expect(status).toContainText('Đang đo', { timeout: 60000 });
+    await page.clock.fastForward(60_500);
+    await expect(page.locator(`[data-case-id="${id}"][data-status="complete"]`)).toBeVisible({ timeout: 60000 });
+  }
+  await expect(page.locator('#benchmark-start')).toHaveText('Đã hoàn tất 5 tình huống');
+  const download = page.waitForEvent('download');
+  await page.locator('#benchmark-export').click();
+  const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+  expect(report.workloadVersion).toBe(3);
+  expect(report.suite).toMatchObject({ status: 'complete', completeCases: 5, requiredCases: 5 });
+  expect(report.cases[4]).toMatchObject({
+    id: 'one-way-night-storm', environmentId: 'roadside', timeOfDay: 'night', weather: 'storm',
+    drawingBuffer: { width: 2560, height: 1440 },
+  });
+  expect([...loaded].sort()).toEqual(['cuv', 'garage', 'roadside', 'sedan']);
+  expect(errors).toEqual([]);
 });

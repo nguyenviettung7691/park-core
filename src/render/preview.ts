@@ -100,6 +100,10 @@ export interface PrototypeOptions {
   readonly conditions: Conditions;
   /** Free-drive world switches; lessons ignore them. */
   readonly worldElements: WorldElements;
+  /** Sandbox only: stands the car here, not at the map's start (the benchmark's fixed views). */
+  readonly startAt?: { readonly x: number; readonly z: number; readonly yawRad: number };
+  /** Numbers in [0, 1) for the rain and the lightning; defaults to Math.random. */
+  readonly random?: () => number;
 }
 export interface PreviewFrameSample {
   readonly completedAtMs: number;
@@ -283,9 +287,12 @@ export function createPreview(
     const rig = createVehicleRig(world, profile, colliderCleanup.idForBody,
       colliderCleanup.edges);
     cleanups.push(() => rig.dispose());
+    const { startAt } = prototype;
     rig.settle(mode.kind === 'lesson'
       ? mode.scenario.spawnByVehicle[prototype.vehicleId]
-      : sandboxSpawn(prototype.environmentId, profile));
+      : startAt
+        ? { positionM: [startAt.x, profile.centerOfMassHeightM, startAt.z], yawRad: startAt.yawRad }
+        : sandboxSpawn(prototype.environmentId, profile));
     let current = rig.snapshot(0);
     let previous = current;
     // A fresh object every step: the actor world keeps the previous one for trigger edges.
@@ -385,6 +392,7 @@ export function createPreview(
       conditions: prototype.conditions,
       rainCount: rainCountFor(prototype.settings.preset),
       profile,
+      random: prototype.random,
     });
     cleanups.push(() => weather.dispose());
     // Before the shader prewarm below, so the beads never compile a program mid-drive.
@@ -396,6 +404,7 @@ export function createPreview(
       environmentId: prototype.environmentId,
       conditions: prototype.conditions,
       preset: prototype.settings.preset,
+      random: prototype.random,
     });
     cleanups.push(() => rainScene.dispose());
     // Weather only reaches a car that is not under cover; checked at the body each physics step.

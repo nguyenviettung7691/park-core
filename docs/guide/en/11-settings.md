@@ -36,12 +36,12 @@ Each of these three levels sets all five boxes below it at once. When you change
 
 ## {ui:graphicsBenchmarkTitle}
 
-This measurement shows how smoothly your computer runs the current graphics settings. It takes more than five minutes in all.
+This measurement shows how smoothly your computer runs the current graphics settings. It takes more than six minutes in all; the last scene is a stormy night.
 
 1. On the main menu, open {ui:settingsTitle}. At the end of the section {ui:settingsGroupGraphics}, press {ui:graphicsBenchmarkTitle}.
 2. You can leave the boxes about your computer empty. Scroll down and press the wide button just below them, which loads the first test scene.
 3. When it has loaded, a second wide button appears. Press it to lock the pointer and start measuring. For more than a minute, do not touch the mouse, keys or steering wheel. To cancel, press {key:pause}.
-4. Repeat the two steps above until all four scenes are done.
+4. Repeat the two steps above until all five scenes are done.
 5. Read the results, which are in Vietnamese. In the line of each scene, the number before the first “FPS” is the average number of pictures per second: the higher, the smoother. If a line contains “Gợi ý” (Suggestion), Park-Core suggests changing a setting, usually to a lower one. It does not change it by itself. You choose a suitable level above.
 
 ## {ui:settingsGroupAudio}
