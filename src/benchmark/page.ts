@@ -72,6 +72,9 @@ export function createEnvironmentReader(): () => EnvironmentInfo {
       userAgent: navigator.userAgent,
       viewport: { width: window.innerWidth, height: window.innerHeight },
       screen: { width: window.screen.width, height: window.screen.height },
+      window: { width: window.outerWidth, height: window.outerHeight },
+      // Not every test DOM has matchMedia.
+      fullScreen: typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: fullscreen)').matches,
       devicePixelRatio: window.devicePixelRatio,
       renderer,
     };
@@ -126,12 +129,19 @@ type Size = EnvironmentInfo['screen'];
 const sizeLabel = ({ width, height }: Size) => `${width}×${height}`;
 const drawnSize = (sample: PreviewFrameSample): Size =>
   ({ width: sample.drawingWidthPx, height: sample.drawingHeightPx });
-/** What the simulator draws when it fills the screen. */
-const wholeScreenSize = ({ screen, devicePixelRatio }: EnvironmentInfo) =>
-  fitDrawingBuffer(screen.width, screen.height, devicePixelRatio);
-/** The browser rounds the screen to whole CSS pixels, which an odd scale turns into a pixel or two. */
+/** What the simulator draws when it fills the page. */
+const wholePageSize = ({ viewport, devicePixelRatio }: EnvironmentInfo) =>
+  fitDrawingBuffer(viewport.width, viewport.height, devicePixelRatio);
+/** The browser rounds the page to whole CSS pixels, which an odd scale turns into a pixel or two. */
 const nearSize = (a: Size, b: Size | null) =>
   b !== null && Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
+const sameShape = (a: Size, b: Size) => Math.abs((a.width * b.height) / (a.height * b.width) - 1) < 0.01;
+/**
+ * Compares shapes, never sizes: a real laptop gives its screen in other units than its page (#144).
+ * Tabs or an address bar make the page flatter than the screen, or the window taller than the page.
+ */
+const fillsScreen = ({ viewport, screen, window: outer, fullScreen }: EnvironmentInfo) =>
+  sameShape(viewport, screen) && (fullScreen || sameShape(outer, screen));
 
 type PageState = 'setup' | 'loading' | 'ready' | 'starting' | 'running' | 'closed';
 
@@ -420,11 +430,17 @@ export function createBenchmarkPage(
       invalidateRun('Kích thước cửa sổ hoặc tỉ lệ điểm ảnh (DPR) đã thay đổi.');
       return;
     }
-    const drawn = drawnSize(sample), whole = wholeScreenSize(runEnvironment);
-    if (!embedded && !isTargetSize(drawn) && !nearSize(drawn, whole)) {
-      invalidateRun(`Vùng vẽ ${sizeLabel(drawn)}, cần ${sizeLabel(TARGET_DRAWING_BUFFER)} hoặc toàn màn hình` +
-        `${whole ? ` (${sizeLabel(whole)})` : ''}. Nhấn F11 để mở toàn màn hình.`);
-      return;
+    const drawn = drawnSize(sample);
+    if (!embedded && !isTargetSize(drawn)) {
+      const whole = wholePageSize(runEnvironment);
+      if (!fillsScreen(runEnvironment)) {
+        invalidateRun(`Vùng vẽ ${sizeLabel(drawn)}, trang chưa phủ kín màn hình. Nhấn F11 để mở toàn màn hình.`);
+        return;
+      }
+      if (!nearSize(drawn, whole)) {
+        invalidateRun(`Vùng vẽ ${sizeLabel(drawn)}${whole ? `, cần ${sizeLabel(whole)}` : ''}.`);
+        return;
+      }
     }
     measurement.observe(sample);
     if (measurement.phase === 'invalid') {

@@ -24,6 +24,9 @@ this tooling must not mark Finding 2 Done.
 
 ## Approved reference configuration and criteria
 
+> Since 2026-12-26 the reference computer is another one: see *Measuring on two computers* in
+> [development.md](../../development.md). The parts below are the first choice, never measured.
+
 | Item | Reference |
 |---|---|
 | CPU | AMD Ryzen 5 7600, 6 cores / 12 threads |

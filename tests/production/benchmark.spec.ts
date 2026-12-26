@@ -26,6 +26,18 @@ async function beginCase(page: Page) {
   await expect(page.locator('#benchmark-canvas')).toBeVisible();
 }
 
+/** What F11 does. GitHub's browser has a real window, with tabs; the headless shell has none. */
+async function goFullScreen(page: Page) {
+  const browser = await page.context().newCDPSession(page);
+  const { windowId } = await browser.send('Browser.getWindowForTarget');
+  await browser.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'fullscreen' } });
+}
+
+const pageShape = (page: Page) => page.evaluate(() => ({
+  saysFullScreen: matchMedia('(display-mode: fullscreen)').matches,
+  page: [innerWidth, innerHeight], window: [outerWidth, outerHeight], screen: [screen.width, screen.height],
+}));
+
 test('built benchmark page serves its assets and blocks start without metadata', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -101,13 +113,18 @@ test('built benchmark page runs five cases, the last on the one-way street in a 
 });
 
 test.describe('on a 1920x1200 laptop at 150%', () => {
-  test.use({ viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
+  // The screen as the owner's laptop gave it: times the pixel ratio it is 2100x1313, not 1920x1200 (#144).
+  test.use({ viewport: { width: 1280, height: 800 }, screen: { width: 1400, height: 875 }, deviceScaleFactor: 1.5 });
 
   test('built benchmark page measures the whole screen and reports its size', async ({ page, browserName }) => {
     test.setTimeout(3 * 60_000);
     if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
     await page.clock.install();
     await page.goto('/benchmark.html');
+    await goFullScreen(page);
+    await expect.poll(async () => (await pageShape(page)).saysFullScreen, {
+      message: `the browser says it is full screen: ${JSON.stringify(await pageShape(page))}`,
+    }).toBe(true);
     await fillCiMetadata(page, browserName);
     await beginCase(page);
     const status = page.locator('#benchmark-status');
@@ -120,6 +137,6 @@ test.describe('on a 1920x1200 laptop at 150%', () => {
     await page.locator('#benchmark-export').click();
     const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
     expect(report.cases[0].drawingBuffer).toEqual({ width: 1920, height: 1200 });
-    expect(report.display).toMatchObject({ screen: { width: 1280, height: 800 }, devicePixelRatio: 1.5 });
+    expect(report.display).toMatchObject({ fullScreen: true, screen: { width: 1400, height: 875 }, devicePixelRatio: 1.5 });
   });
 });

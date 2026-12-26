@@ -63,9 +63,9 @@ export function workloadSettings(cameraMode: CameraMode): SettingsSaveV1 {
 }
 
 export const REFERENCE_MACHINE = {
-  cpu: 'AMD Ryzen 5 7600 (6 cores / 12 threads)',
-  gpu: 'NVIDIA GeForce RTX 4060 (8 GB dedicated VRAM)',
-  ram: '32 GB dual-channel DDR5',
+  cpu: 'AMD Ryzen 7 7800X3D (8 cores / 16 threads)',
+  gpu: 'AMD Radeon RX 7700 XT (12 GB dedicated VRAM)',
+  ram: '32 GB dual-channel DDR5-5600',
   storage: 'NVMe SSD, at least 10 GB free',
   os: 'Windows 11 64-bit',
   browsers: 'Current stable Chrome or Edge, hardware acceleration enabled',
@@ -89,8 +89,12 @@ interface Size {
 export interface EnvironmentInfo {
   readonly userAgent: string;
   readonly viewport: Size;
-  /** The whole screen, in CSS pixels like the viewport. */
+  /** As the browser gives it, which is not always in the same pixels as the viewport. */
   readonly screen: Size;
+  /** The browser window, tabs and address bar included, in the units of the screen. */
+  readonly window: Size;
+  /** Whether the browser says the page is full screen. */
+  readonly fullScreen: boolean;
   readonly devicePixelRatio: number;
   readonly renderer: { readonly vendor: string; readonly renderer: string } | null;
 }
@@ -176,6 +180,8 @@ export interface BenchmarkReport {
   readonly display: {
     readonly viewport: Size;
     readonly screen: Size;
+    readonly window: Size;
+    readonly fullScreen: boolean;
     readonly devicePixelRatio: number;
   };
   readonly suite: {
@@ -325,6 +331,8 @@ export function buildReport(input: {
     display: {
       viewport: { ...input.environment.viewport },
       screen: { ...input.environment.screen },
+      window: { ...input.environment.window },
+      fullScreen: input.environment.fullScreen,
       devicePixelRatio: input.environment.devicePixelRatio,
     },
     suite: {
