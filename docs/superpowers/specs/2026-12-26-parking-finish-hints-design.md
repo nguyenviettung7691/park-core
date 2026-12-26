@@ -48,6 +48,8 @@ and 9 the hazard lights must therefore be off at that moment, not at some earlie
 - The preview tells the app only when the list changes. The step card keeps the hints in a live region of their own,
   so a new hint is read out alone and an unchanged one is not read again.
 - The hints sit in their own block below the steps. Later additions to the card (#140) can add another block.
+- In a window no taller than 800 px they take the place of the step's general advice and the pause reminder, so that
+  several at once do not push the car status card off the screen.
 
 ## Out of scope
 

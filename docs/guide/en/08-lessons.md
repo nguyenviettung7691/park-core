@@ -14,11 +14,13 @@ Every lesson follows the same order.
 
 ## When a lesson is complete
 
-{ui:checkItemRegionTarget} is ticked once the middle of the car is in, even with one end outside. If you secure the car there, all is ticked but the lesson does not end. So before you secure it, press {key:camera360} and compare the car with the purple area in the picture. Using it does not make you fail. The lesson ends only when all of these are true:
+{ui:checkItemRegionTarget} is ticked only when the whole car is in. The lesson ends when all of these are true:
 
 - The whole car, both mirrors included, is inside the bay and not right up against the lines.
 - The car is straight in the bay.
-- In lessons 4, 8 and 9, the body of the car is 15 to 30 cm from the kerb, about a hand span. The screen does not tell you this.
+- In lessons 4, 8 and 9, the body of the car is 15 to 30 cm from the kerb, about a hand span.
+
+While the car stands still in the bay, the step card lists everything that is wrong, such as {ui:parkingRearOutside} or {ui:parkingKerbFar}. When all is right, it says {ui:parkingHold}. To see how the car stands, press {key:camera360} and compare it with the purple area in the picture. Using it does not make you fail.
 
 ## Correct the car when it is not in place
 
@@ -28,6 +30,7 @@ Parking crooked is not a fail. Correct it as often as you like, as long as you h
 2. The front or rear is still outside? Go straight forward or back a little more. Before you reverse, always look in all four places again.
 3. The car is off to one side, or still far from the kerb? Change to D, hold the brake and steer fully towards the side you want. Release {key:brake}, let the car roll for about one second, then steer fully the other way. When it is straight, stop and straighten the steering.
 4. Change to R, look in all four places, then reverse straight until the whole car is in the purple bay. Each round gains only a few centimetres, so you may need several.
+5. Once the car is in place, secure it again from the start: P, parking brake, engine off.
 
 > To see how many degrees the car is turned, look at the 360° picture. There the car always points straight up, so the angle of the kerb is the angle of your car.
 
@@ -218,5 +221,5 @@ The lessons get stricter as you go. The screen does not show the level, so check
 ### Common mistakes
 
 - **You reverse correctly, but the first step is still not done.** You did not press {key:acknowledge} while the car was standing still.
-- **You park correctly, but the lesson does not end.** Usually the hazard lights are still on, or the car is not a hand span from the kerb.
+- **You park correctly, but the lesson does not end.** Read the message on the step card. If there is none, usually the hazard lights are still on or the car is not fully secured.
 - **Steering left too late.** You fail with {fail:out-of-bounds}.

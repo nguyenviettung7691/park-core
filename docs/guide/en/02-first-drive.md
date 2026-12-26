@@ -52,7 +52,7 @@ The car is an automatic. When it is in D and you release the brake, it rolls slo
 The bay is straight ahead, so you do not need to steer. At the end of the bay is a wheel stop. A slowly rolling car stops by itself when it touches it.
 
 1. Let the car roll by itself and do not press the accelerator. Someone is walking beside you on the left, so keep the steering straight.
-2. When {ui:checkItemRegionTarget} gets a tick, let the car keep rolling. The rear of the car is still outside the lines.
+2. When the rear of the car has crossed the line, {ui:checkItemRegionTarget} gets a tick. Let the car keep rolling.
 3. When the speed is 0, the front wheels have touched the wheel stop. Hold {key:brake}.
 4. Still holding the brake, press the arrow keys one at a time: right, up, up, up, left. The letter P lights up.
 5. Press {key:handbrake} to set the parking brake, then release {key:brake}.
@@ -61,4 +61,4 @@ The bay is straight ahead, so you do not need to steer. At the end of the bay is
 
 If the car hits something or climbs over the wheel stop, the panel {ui:failTitle} appears with the reason. Press {ui:retryLesson} to do it again. [Chapter 9](09-results.md) explains each reason.
 
-> Everything is ticked but the lesson has not ended? The car is not fully in the bay. Press {key:ignition} to start the engine, repeat “Get the car rolling”, let the car roll until it stops by itself, then repeat steps 3 to 6 above.
+> Stopped too early? The step card says {ui:parkingRearOutside}. Press {key:ignition} if you turned the engine off, repeat “Get the car rolling”, let the car roll until it stops by itself, then repeat steps 3 to 6 above.

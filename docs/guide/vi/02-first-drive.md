@@ -52,7 +52,7 @@ Xe là số tự động. Khi cài số D và nhả phanh, xe tự lăn chậm m
 Ô đỗ nằm thẳng trước mặt, nên bạn không cần đánh lái. Cuối ô có một cục chặn bánh. Xe đang lăn chậm sẽ tự dừng khi chạm vào đó.
 
 1. Để xe tự lăn, đừng nhấn ga. Có người đi cạnh bên trái, nên hãy giữ thẳng lái.
-2. Khi {ui:checkItemRegionTarget} có dấu tích, cứ để xe lăn tiếp. Lúc này đuôi xe vẫn còn ở ngoài vạch.
+2. Khi đuôi xe qua khỏi vạch, {ui:checkItemRegionTarget} có dấu tích. Cứ để xe lăn tiếp.
 3. Khi tốc độ về 0, bánh trước đã chạm cục chặn. Nhấn giữ {key:brake}.
 4. Vẫn giữ phanh, nhấn từng phím mũi tên: phải, lên, lên, lên, trái. Chữ P sáng lên.
 5. Nhấn {key:handbrake} để kéo phanh tay, rồi nhả {key:brake}.
@@ -61,4 +61,4 @@ Xe là số tự động. Khi cài số D và nhả phanh, xe tự lăn chậm m
 
 Nếu xe va chạm hoặc leo qua cục chặn, bảng {ui:failTitle} hiện ra cùng lý do. Nhấn {ui:retryLesson} để làm lại. [Chương 9](09-results.md) giải thích từng lý do.
 
-> Đủ dấu tích mà bài chưa kết thúc? Xe chưa nằm hẳn trong ô. Nhấn {key:ignition} để khởi động, làm lại mục “Cho xe lăn bánh”, để xe lăn tới khi tự dừng, rồi làm lại từ bước 3 đến bước 6 ở trên.
+> Dừng sớm quá? Thẻ bước ghi {ui:parkingRearOutside}. Nhấn {key:ignition} nếu đã tắt động cơ, làm lại mục “Cho xe lăn bánh”, để xe lăn tới khi tự dừng, rồi làm lại từ bước 3 đến bước 6 ở trên.

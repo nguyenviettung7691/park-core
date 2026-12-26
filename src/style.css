@@ -310,25 +310,30 @@ body {
 /* What still stops the parked car from finishing, or that it only has to stand still. */
 .parking-hints {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 2px 12px;
   padding: 6px 10px;
   border-left: 3px solid var(--warn);
   border-radius: 4px;
   background: color-mix(in srgb, var(--warn) 12%, transparent);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--warn);
 }
 
 .parking-hints[data-state='hold'] {
   border-left-color: var(--accent-300);
   background: color-mix(in srgb, var(--accent-300) 12%, transparent);
-  color: var(--accent-300);
 }
 
 .parking-hints[hidden] {
   display: none;
+}
+
+/* On a low window they take the place of the general advice, so the car status card stays on screen. */
+@media (max-height: 800px) {
+  #lesson-strip:has(.parking-hints:not([hidden])) :is(.step-instruction, .hud-hint) {
+    display: none;
+  }
 }
 
 /* Observation checklist: title, count tag, one chip per target. */
