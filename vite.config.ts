@@ -59,9 +59,13 @@ export default defineConfig({
   })],
   test: {
     environment: 'node',
-    // `npm test` leaves out the *.nightly.test files, wide sweeps for the full-tests workflow (#146). Vitest
-    // itself, and with it `npm run test:affected`, knows both sets.
-    include: ['src/**/*.test.ts', 'src/**/*.test.mjs'],
+    // `npm test` runs the project `unit`: every test file, the sweeps with a few fixed cases. The full-tests
+    // workflow also runs `nightly`: the sweeps with all their cases (#146). Vitest without a project, and with it
+    // `npm run test:affected`, runs both. src/world/sweep-test-utils.ts reads `everyCase`.
+    projects: [
+      { extends: true, test: { name: 'unit', include: ['src/**/*.test.{ts,mjs}'], provide: { everyCase: false } } },
+      { extends: true, test: { name: 'nightly', include: ['src/**/*.sweep.test.ts'], provide: { everyCase: true } } },
+    ],
     reporters: ['default', ...(process.env.GITHUB_ACTIONS === 'true' ? ['github-actions'] : []),
       './tools/unit-time-budget.mjs'],
   },

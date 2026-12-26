@@ -286,12 +286,12 @@ function wander(environmentId: EnvironmentId, places: ReturnType<typeof reachabl
   return null;
 }
 
-/** Fails where a learner wandering the map, 50 runs of 150 s, makes one actor go through another, vanish in the open or stay out. */
-export function expectNoOverlapWandering(environmentId: EnvironmentId): void {
+/** Fails where a learner wandering the map, `runs` runs of 150 s, makes one actor go through another, vanish in the open or stay out. */
+export function expectNoOverlapWandering(environmentId: EnvironmentId, runs: number): void {
   const places = reachablePlaces(mapLayouts[environmentId]!, 0.5);
   const starts = placesByPaths(environmentId, places);
   const vehicles = Object.values(profiles);
-  const faults = Array.from({ length: 50 }, (_, run) =>
+  const faults = Array.from({ length: runs }, (_, run) =>
     wander(environmentId, places, starts, vehicles[run % vehicles.length]!, run, 150)).filter((found) => found !== null);
   expect(faults).toEqual([]);
 }

@@ -19,7 +19,7 @@ import { toBoxLocal } from './oriented-box.ts';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 import {
   projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, generate, readGlbBytes, assetPath,
-  triangleCount, CANOPY_BASE_M, childNames, meshPositions,
+  triangleCount, CANOPY_BASE_M, childNames, meshPositions, builtGlb, expectSameBytes,
 } from './generate-assets-test-utils.mjs';
 
 describe('prop template designs', () => {
@@ -123,8 +123,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it.each(Object.keys(layouts))('builds a deterministic %s GLB with the environment contract nodes', (id) => {
-    const bytes = buildGlb(id);
-    expect(buildGlb(id)).toEqual(bytes);
+    const bytes = builtGlb(id);
+    expectSameBytes(buildGlb(id), bytes);
     const json = readGlbBytes(bytes);
     expect(json.nodes[json.scenes[0].nodes[0]].name).toBe(`${id} asset`);
     expect(json.nodes[json.scenes[0].nodes[0]].extras.dimensionsM).toEqual(environmentDimensions[id]);
@@ -138,12 +138,12 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
     expect(json.asset.extras.license).toBe('CC-BY-NC-4.0');
     expect(triangleCount(json)).toBeLessThanOrEqual(30_000);
-    const largestVehicle = Math.max(buildGlb('sedan').length, buildGlb('cuv').length);
+    const largestVehicle = Math.max(builtGlb('sedan').length, builtGlb('cuv').length);
     expect(bytes.length + largestVehicle).toBeLessThanOrEqual(5_000_000);
   });
 
   it.each(Object.keys(layouts))('draws the %s solids at exactly their boxes, one mesh per art class', (id) => {
-    const bytes = buildGlb(id);
+    const bytes = builtGlb(id);
     const json = readGlbBytes(bytes);
     const byArt = Map.groupBy(layouts[id].solids, (solid) => drawnAs(id, solid.art, solid.only));
     // One merged mesh per art class: few draw calls for the static art.
@@ -198,12 +198,12 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       carpark: 'b94c0e172ee81025be39fdd9f0128bc5ad49078731be06f7a81754c39b75fb9e',
     };
     for (const [id, sha256] of Object.entries(approved)) {
-      expect(createHash('sha256').update(buildGlb(id)).digest('hex'), id).toBe(sha256);
+      expect(createHash('sha256').update(builtGlb(id)).digest('hex'), id).toBe(sha256);
     }
   });
 
   it('hangs nothing under the carpark decks lower than 2.2 m over the floor', () => {
-    const bytes = buildGlb('carpark');
+    const bytes = builtGlb('carpark');
     // The street has no deck, and the east strip, past the building's edge, has decks of its own: `generate-assets-carpark.test.mjs` looks at it too.
     const points = meshPositions(readGlbBytes(bytes), bytes, 'Overhead').filter(([x, , z]) => x < 17.7 && z < 22);
     // The beams, which carry the decks, reach lowest.
@@ -216,7 +216,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it('raises the carpark barrier arm over 2.2 m for free drive, across the way in', () => {
-    const bytes = buildGlb('carpark');
+    const bytes = builtGlb('carpark');
     const json = readGlbBytes(bytes);
     expect(childNames(json, 'FreeDriveOnly')).toEqual(['FreeDriveArt']);
     // Over the lane beside the housing: nothing else hangs there.
@@ -232,7 +232,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     const result = spawnSync(process.execPath, [generator, '--environment', id, '--out', root],
       { encoding: 'utf8' });
     expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(assetPath(root, id))).toEqual(Buffer.from(buildGlb(id)));
+    expectSameBytes(readFileSync(assetPath(root, id)), builtGlb(id));
     for (const other of [...assetIds, ...Object.keys(layouts)].filter((name) => name !== id)) {
       expect(existsSync(assetPath(root, other)), other).toBe(false);
     }

@@ -1,6 +1,6 @@
 name: Full tests
 
-# What PR CI (pages.yml) does not run: the whole browser suite and the wide sweeps of the unit tests.
+# What PR CI (pages.yml) does not run: the whole browser suite, and the unit test sweeps with every case.
 # Nightly on main, on demand, and on pull requests that carry the `full-tests` label (#65, #146).
 #
 # The browser suite is cut into four jobs that run side by side, so a run lasts as long as its slowest
@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  # The sweeps that `npm test` leaves out (*.nightly.test files), and then `npm test` itself, so that one
+  # The sweeps (*.sweep.test files) with every case, and then `npm test`, all test files, so that one
   # green run of this workflow means that every check passed on the commit. A release waits for that run.
   unit-full:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-tests')

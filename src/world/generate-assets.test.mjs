@@ -6,11 +6,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import {
-  projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, generate, readGlb, readGlbBytes, assetPath,
+  projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, generate, generatedRoot, removeGeneratedRoot,
+  readGlb, readGlbBytes, assetPath, builtGlb, expectSameBytes,
 } from './generate-assets-test-utils.mjs';
 
 describe('phase 5 original GLB generator', () => {
   afterEach(removeTemporaryRoots);
+  afterAll(removeGeneratedRoot);
 
   it('generates only the selected vehicle and detects stale output without rewriting it', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-selected-'));
@@ -43,22 +45,21 @@ describe('phase 5 original GLB generator', () => {
 
   describe('generated twice', () => {
     // Each run writes all the models, so two runs do for every model.
-    let firstRoot, secondRoot;
+    let secondRoot;
     beforeAll(() => {
-      firstRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-a-'));
-      secondRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-b-'));
-      generate(firstRoot);
+      generatedRoot();
+      secondRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-again-'));
       generate(secondRoot);
     }, 60_000);
     afterAll(() => {
-      for (const root of [firstRoot, secondRoot]) if (root) rmSync(root, { recursive: true, force: true });
+      if (secondRoot) rmSync(secondRoot, { recursive: true, force: true });
     });
 
     it.each(assetIds)('writes a valid deterministic GLB for %s', (assetId) => {
-      const first = readFileSync(assetPath(firstRoot, assetId));
+      const first = readFileSync(assetPath(generatedRoot(), assetId));
       const second = readFileSync(assetPath(secondRoot, assetId));
-      expect(first).toEqual(second);
-      const json = readGlb(assetPath(firstRoot, assetId));
+      expectSameBytes(first, second);
+      const json = readGlb(assetPath(generatedRoot(), assetId));
       expect(json.asset.version).toBe('2.0');
       expect(json.asset.extras).toMatchObject({
         license: 'CC-BY-NC-4.0',
@@ -81,22 +82,16 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it('keeps every selected pair below the five MB payload budget', () => {
-    const root = mkdtempSync(join(tmpdir(), 'park-core-payload-'));
-    temporaryRoots.push(root);
-    generate(root);
     for (const vehicle of ['sedan', 'cuv']) {
       for (const environment of ['roadside', 'garage']) {
-        expect(readFileSync(assetPath(root, vehicle)).length +
-          readFileSync(assetPath(root, environment)).length).toBeLessThanOrEqual(5_000_000);
+        expect(readFileSync(assetPath(generatedRoot(), vehicle)).length +
+          readFileSync(assetPath(generatedRoot(), environment)).length).toBeLessThanOrEqual(5_000_000);
       }
     }
   });
 
   it.each(['roadside', 'garage'])('includes authored environment geometry for %s', (assetId) => {
-    const root = mkdtempSync(join(tmpdir(), 'park-core-environment-'));
-    temporaryRoots.push(root);
-    generate(root);
-    const json = readGlb(assetPath(root, assetId));
+    const json = readGlb(assetPath(generatedRoot(), assetId));
     const names = json.nodes.map((node) => node.name);
     expect(names).toContain('Ground');
     expect(names).toContain('ParkingMarkings');
@@ -167,15 +162,15 @@ describe('phase 5 original GLB generator', () => {
     });
 
     it.each(['roadside', 'garage'])('authors the approved template by default in %s', (id) => {
-      const names = readGlbBytes(buildGlb(id)).nodes.map((node) => node.name);
+      const names = readGlbBytes(builtGlb(id)).nodes.map((node) => node.name);
       expect(names).toContain('PedestrianTemplate');
-      expect(buildGlb(id, { pedestrians: true })).toEqual(buildGlb(id));
+      expectSameBytes(buildGlb(id, { pedestrians: true }), builtGlb(id));
       const optOut = readGlbBytes(buildGlb(id, { pedestrians: false })).nodes.map((node) => node.name);
       expect(optOut).not.toContain('PedestrianTemplate');
     });
 
     it.each(['sedan', 'cuv'])('does not change vehicle %s with the option off', (id) => {
-      expect(buildGlb(id, { pedestrians: false })).toEqual(buildGlb(id));
+      expectSameBytes(buildGlb(id, { pedestrians: false }), builtGlb(id));
     });
 
     it('rejects the retired --pedestrians flag', () => {

@@ -4,22 +4,22 @@
 import { appendFileSync } from 'node:fs';
 
 export const BUDGET_S = 120;
-/** Ends the name of the test files that `npm test` leaves to the nightly run. */
-export const NIGHTLY_SUFFIX = /\.nightly\.test\.(?:ts|mjs)$/;
+/** The Vitest project that runs the sweeps with every case (vite.config.ts). */
+const NIGHTLY = 'nightly';
 
 /**
- * @param {{ seconds: number, files: { file: string, seconds: number }[] }} run
- * @returns {{ over: boolean, warning: string, table: string } | null} Null when the run has no budget: it has
- *   nightly files, or it is empty.
+ * @param {{ seconds: number, files: { file: string, project: string, seconds: number }[] }} run
+ * @returns {{ over: boolean, warning: string, table: string } | null} Null when the run has no budget: it runs
+ *   sweeps with every case, or it is empty.
  */
 export function budgetReport({ seconds, files }, limit = 10) {
-  if (files.length === 0 || files.some(({ file }) => NIGHTLY_SUFFIX.test(file))) return null;
+  if (files.length === 0 || files.some(({ project }) => project === NIGHTLY)) return null;
   const slowest = files.toSorted((a, b) => b.seconds - a.seconds).slice(0, limit);
   const took = `${Math.round(seconds)} s of a budget of ${BUDGET_S} s`;
   return {
     over: seconds > BUDGET_S,
-    warning: `The unit tests took ${took}. Make the slowest files cheaper, or move wide sweeps to a `
-      + `.nightly.test file (docs/development.md). Slowest: ${slowest.slice(0, 5)
+    warning: `The unit tests took ${took}. Make the slowest files cheaper, or leave more cases of `
+      + `a sweep to the nightly run (docs/development.md). Slowest: ${slowest.slice(0, 5)
         .map((row) => `${row.file} ${row.seconds.toFixed(0)} s`).join(', ')}.`,
     table: ['### Slowest unit test files', '', '| s | file |', '|---:|---|',
       ...slowest.map((row) => `| ${row.seconds.toFixed(1)} | ${row.file} |`), '',
@@ -32,7 +32,7 @@ export default class UnitTimeBudget {
     const report = budgetReport({
       seconds: process.uptime(),
       files: testModules.map((module) => ({
-        file: module.relativeModuleId, seconds: module.diagnostic().duration / 1000,
+        file: module.relativeModuleId, project: module.project.name, seconds: module.diagnostic().duration / 1000,
       })),
     });
     if (report === null) return;

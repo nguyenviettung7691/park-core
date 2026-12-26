@@ -69,7 +69,7 @@ describe('actor schedules', () => {
             const before = state;
             const result = stepActors(state, learner, DT);
             state = result.state;
-            expect(result.contactId, `${profile.id} x=${x}`).toBeNull();
+            if (result.contactId !== null) expect.fail(`${profile.id} x=${x}`);
             state.cursors.forEach((cursor, index) => {
               const id = state.schedule.entries[index].actor.id;
               if (cursor.finished && !before.cursors[index].finished
@@ -184,7 +184,7 @@ describe('actor schedules', () => {
             const learner = timeS < leaveS ? poseLearner(profile, x, z) : poseLearner(profile, 60, 60);
             const result = stepActors(state, learner, DT);
             state = result.state;
-            expect(result.contactId, `${label} at ${timeS.toFixed(2)} s`).toBeNull();
+            if (result.contactId !== null) expect.fail(`${label} at ${timeS.toFixed(2)} s`);
             const cursor = state.cursors[index];
             if (cursor.activeSinceS !== null) startedAtS ??= cursor.activeSinceS;
           }

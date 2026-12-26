@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BUDGET_S, budgetReport } from '../../tools/unit-time-budget.mjs';
+import config from '../../vite.config.ts';
 
 const files = [
   { file: 'src/a.test.ts', seconds: 3 }, { file: 'src/slow.test.ts', seconds: 41.2 }, { file: 'src/b.test.mjs', seconds: 9 },
-];
+].map((row) => ({ ...row, project: 'unit' }));
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 describe('unit test time budget', () => {
@@ -21,10 +23,9 @@ describe('unit test time budget', () => {
     expect(table).not.toContain('src/a.test.ts');
   });
 
-  it('has no budget for a run with nightly files, or an empty one', () => {
-    for (const file of ['src/x.nightly.test.ts', 'src/x.nightly.test.mjs']) {
-      expect(budgetReport({ seconds: 999, files: [...files, { file, seconds: 1 }] })).toBeNull();
-    }
+  it('has no budget for a run of the sweeps with every case, or an empty one', () => {
+    const sweep = { file: 'src/x.sweep.test.ts', project: 'nightly', seconds: 1 };
+    expect(budgetReport({ seconds: 999, files: [...files, sweep] })).toBeNull();
     expect(budgetReport({ seconds: 999, files: [] })).toBeNull();
   });
 });
@@ -32,9 +33,21 @@ describe('unit test time budget', () => {
 describe('the split between npm test and the nightly run', () => {
   const { scripts } = JSON.parse(read('package.json'));
 
-  it('leaves out of npm test exactly what npm run test:nightly runs', () => {
-    expect(scripts.test).toBe('vitest run --exclude "**/*.nightly.test.{ts,mjs}"');
-    expect(scripts['test:nightly']).toBe('vitest run .nightly.test.');
+  it('runs every test file in npm test, and every sweep again with all its cases in the nightly run', () => {
+    expect(scripts.test).toBe('vitest run --project unit');
+    expect(scripts['test:nightly']).toBe('vitest run --project nightly');
+    expect(config.test.projects.map(({ test }) => test)).toEqual([
+      { name: 'unit', include: ['src/**/*.test.{ts,mjs}'], provide: { everyCase: false } },
+      { name: 'nightly', include: ['src/**/*.sweep.test.ts'], provide: { everyCase: true } },
+    ]);
+  });
+
+  it('has the cases left to the nightly run only in sweep files, or that run would miss them', () => {
+    const root = fileURLToPath(new URL('../..', import.meta.url));
+    const users = globSync('src/**/*.{ts,mjs}', { cwd: root }).map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => /from '[./]+sweep-test-utils'/.test(read(file)));
+    expect(users.length).toBeGreaterThan(0);
+    expect(users.filter((file) => !file.endsWith('.sweep.test.ts'))).toEqual([]);
   });
 
   it('runs both sets in one job of the full tests, which a release waits for', () => {

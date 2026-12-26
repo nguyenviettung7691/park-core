@@ -16,9 +16,9 @@ browser specs mapped in `tests/browser/affected-map.json`. Any path the map does
 full suite.
 - Do not run the full `npm run test:browser` by default. CI runs everything nightly on main.
 - `npm test` runs on every PR and has a budget of 120 s in CI; past it, CI warns and names the slowest files. Wide
-  sweeps go in a `*.nightly.test.ts` file, which only `npm run test:nightly` and the full-tests workflow run. Leave a
-  small, fixed set of the same drives behind in `npm test`. `npm run test:affected` runs both sets, so run it when you
-  change traffic or maps: a PR without the `full-tests` label does not run the sweeps.
+  sweeps go in a `*.sweep.test.ts` file and take their cases from `src/world/sweep-test-utils.ts`: a few fixed ones in
+  `npm test`, all of them in `npm run test:nightly` and the full-tests workflow. `npm run test:affected` also runs all
+  of them, so run it when you change traffic or maps: a PR without the `full-tests` label does not.
 - Add the `full-tests` label to a PR when the change is broad, or when the script fell back to the
   full suite and you did not run it. The label runs every browser spec on that PR.
 - When you add a browser spec, add it to `tests/browser/affected-map.json`. A unit test fails
@@ -26,8 +26,8 @@ full suite.
 - Browser specs wait on the app, not the clock. Use the helpers in `tests/browser/frames.ts`.
   Use `page.waitForTimeout` only when nothing observable exists, with a comment saying why.
 - The full-tests workflow runs all unit tests in one job, and the browser suite in four jobs beside it: one lesson
-  journey per vehicle, `driving.spec.ts`, and every other spec. Lesson journeys save the "performance" graphics preset (`useLightGraphics`) because they test lesson logic and
-  software GL is slow. Wait on simulated time (`untilSimulated`, `untilText` in driving.spec), never a wall-clock
+  journey per vehicle, `driving.spec.ts`, and every other spec. Lesson journeys save the "performance" graphics preset
+  (`useLightGraphics`) because they test lesson logic and software GL is slow. Wait on simulated time (`untilSimulated`, `untilText` in driving.spec), never a wall-clock
   `timeout:`, for anything the drive produces.
 
 # Keep the cursor free
