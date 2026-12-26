@@ -6,7 +6,9 @@ import { nextSteering, steeringLesson, type CueAction, type SteeringCue, type St
 /** A learner who knows nothing but the cue on the card. */
 export interface Learner {
   /** Seconds from seeing a cue to acting on it, asked for each cue. */
-  readonly delayS: () => number;
+  readonly delayS: (cue: SteeringCue | null) => number;
+  /** Brakes this many seconds after any new cue, to read it standing still, and acts `delayS` after the car stands. */
+  readonly brakesToReadS?: number;
   readonly source: 'keyboard' | 'gamepad';
   /** How fast the learner turns the wheel of a gamepad, in full locks per second. */
   readonly turnRate?: number;
@@ -28,6 +30,7 @@ export interface Drive {
 }
 
 const REREAD_S = 2.5;
+const STEERS: ReadonlySet<CueAction> = new Set(['full-right', 'full-left', 'light-right', 'light-left', 'straighten', 'keep-straight']);
 const MOVES: Partial<Record<CueAction, number>> = { straighten: 0, 'keep-straight': 0 };
 
 /** Everything the earlier steps ask for, up to the gear and the parking brake, then waits for the way to clear. */
@@ -63,6 +66,7 @@ export function followCues(stageId: StageId, vehicleId: VehicleId, learner: Lear
     let shiftedS = -9;
     let securing = false;
     let steering = 0;
+    let reading: { atS: number; cue: SteeringCue | null } | null = null;
     let wanderS = 0;
     const wander = [...learner.wander ?? []];
     while (wander.length > 0 && !sim.failure) {
@@ -85,12 +89,18 @@ export function followCues(stageId: StageId, vehicleId: VehicleId, learner: Lear
           if (cues.length === 0) seen.push({ atS: nowS, cue: { action: 'keep-straight', go: lesson.gear, watch: 'whole-car' } });
         } else {
           missed = null;
-          seen.push({ atS: nowS + learner.delayS(), cue: state.shown });
+          if (learner.brakesToReadS === undefined) seen.push({ atS: nowS + learner.delayS(state.shown), cue: state.shown });
+          else reading = { atS: nowS + learner.brakesToReadS, cue: state.shown };
         }
         cues.push(cue);
       }
       stoodS = car.totalSpeedMps < 0.05 ? stoodS + STEP_S : 0;
       if (missed && stoodS > REREAD_S && nowS - missed.atS > REREAD_S) { seen.push(missed); missed = null; }
+
+      if (reading && nowS >= reading.atS) {
+        braking = true;
+        if (stoodS > learner.delayS(reading.cue)) { seen.push({ atS: nowS, cue: reading.cue }); reading = null; }
+      }
 
       const actions: InputAction[] = [];
       while (seen.length > 0 && seen[0].atS <= nowS) {
@@ -100,15 +110,18 @@ export function followCues(stageId: StageId, vehicleId: VehicleId, learner: Lear
         if (typeof steer === 'number') {
           wheel = steer;
           // From a standstill the wheel is turned first; the brake comes off below.
-          braking = cue?.go != null && stoodS > 0;
+          braking = stoodS > 0 && (cue?.go != null || learner.brakesToReadS !== undefined);
         } else braking = true;
         if (cue?.action === 'gear-d' || cue?.action === 'gear-r') actions.push({ type: 'request-gear', gear: cue.action === 'gear-d' ? 'D' : 'R' });
         if (cue?.action === 'parking-brake-off') actions.push({ type: 'toggle-parking-brake' });
         if (cue?.action === 'engine-on') actions.push({ type: 'toggle-ignition' });
       }
       const shownWheel = car.steeringWheelRad / sim.profile.steeringWheelLockRad;
-      if (braking && state.shown?.go && state.shown.go === car.gear && stoodS > 0.3 && Math.abs(shownWheel - wheel) < 0.06
-        && seen.length === 0 && !missed) braking = false;
+      // Who stopped only to read goes on; anyone else waits to be told.
+      const drivesOff = learner.brakesToReadS === undefined ? state.shown?.go === car.gear
+        : state.shown !== null && STEERS.has(state.shown.action);
+      if (braking && drivesOff && stoodS > 0.3 && Math.abs(shownWheel - wheel) < 0.06
+        && seen.length === 0 && !missed && !reading) braking = false;
       if (securing && stoodS > 0.5 && nowS - shiftedS > 1) {
         shiftedS = nowS;
         if (car.gear !== 'P') actions.push({ type: 'request-gear', gear: 'P' });

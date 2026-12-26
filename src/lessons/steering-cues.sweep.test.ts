@@ -69,7 +69,11 @@ describe('what a cue tells the learner to watch for', () => {
       const x = xThen - sin * forwardM, z = zThen - cos * forwardM;
 
       const angle = messages[lesson === 3 ? 'cueWatchAngleLane' : 'cueWatchAngleKerb'];
-      expect(Math.abs(Math.abs(leftDeg) - Number(/(\d+)°/.exec(angle)![1])), `${angle}: ${leftDeg}`).toBeLessThanOrEqual(6);
+      // Read off when the learner straightens the wheel: that is what the first cue says to wait for.
+      const shown = cues.find(({ cue }) => cue?.action === 'straighten')!.place;
+      const radiusM = profile.wheelbaseM / Math.tan(profile.steeringWheelLockRad / profile.steeringRatio);
+      const thenDeg = Math.abs(shown[2]) + Math.abs(shown[3]) * lateS / radiusM * 180 / Math.PI;
+      expect(Math.abs(thenDeg - Number(/(\d+)°/.exec(angle)![1])), `${angle}: ${thenDeg}`).toBeLessThanOrEqual(6);
 
       if (lesson === 3) {
         // "until the nose is in the bay"
