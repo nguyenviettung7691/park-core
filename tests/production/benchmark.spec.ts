@@ -99,3 +99,27 @@ test('built benchmark page runs five cases, the last on the one-way street in a 
   expect([...loaded].sort()).toEqual(['cuv', 'garage', 'roadside', 'sedan']);
   expect(errors).toEqual([]);
 });
+
+test.describe('on a 1920x1200 laptop at 150%', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
+
+  test('built benchmark page measures the whole screen and reports its size', async ({ page, browserName }) => {
+    test.setTimeout(3 * 60_000);
+    if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
+    await page.clock.install();
+    await page.goto('/benchmark.html');
+    await fillCiMetadata(page, browserName);
+    await beginCase(page);
+    const status = page.locator('#benchmark-status');
+    await expect(status).toContainText('Đang khởi động', { timeout: 60000 });
+    await page.clock.fastForward(10_500);
+    await expect(status).toContainText('Đang đo', { timeout: 60000 });
+    await page.clock.fastForward(60_500);
+    await expect(page.locator('[data-case-id="sedan-driver"][data-status="complete"]')).toBeVisible({ timeout: 60000 });
+    const download = page.waitForEvent('download');
+    await page.locator('#benchmark-export').click();
+    const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+    expect(report.cases[0].drawingBuffer).toEqual({ width: 1920, height: 1200 });
+    expect(report.display).toMatchObject({ screen: { width: 1280, height: 800 }, devicePixelRatio: 1.5 });
+  });
+});

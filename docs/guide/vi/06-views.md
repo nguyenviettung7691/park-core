@@ -13,6 +13,8 @@ Bạn đổi góc nhìn bất cứ lúc nào, kể cả khi xe đang chạy:
 1. Nhấn {key:cameraView} để ra phía sau xe. Di chuột để xoay quanh xe.
 2. Nhấn {key:cameraView} lần nữa để trở lại ghế lái.
 
+Trên tay cầm, bạn dùng {pad:cameraView}: giữ nút đầu rồi nhấn nút sau.
+
 ## Nhìn quanh từ ghế lái
 
 Bạn nhìn được sang hai bên, lên, xuống và ngoái ra phía sau.
@@ -46,7 +48,7 @@ Nếu gương cho thấy quá nhiều bầu trời hoặc quá nhiều hông xe,
 4. Nhấn {key:mirror} để sang gương phải. Di chuột sang phải để thấy gương này.
 5. Nhấn {key:mirror} để sang gương chiếu hậu trong. Nhấn thêm lần nữa để kết thúc. Màn hình báo {ui:mirrorAdjustDone}
 
-Trên tay cầm, nhấn {pad:mirror} và dùng D-pad thay phím mũi tên. Khi chỉnh, các phím mũi tên và D-pad không gạt cần số, nên hãy kết thúc rồi mới vào số. Mỗi xe nhớ vị trí gương riêng.
+Trên tay cầm, nhấn nhanh {pad:mirror} và dùng D-pad thay phím mũi tên. Khi chỉnh, các phím mũi tên và D-pad không gạt cần số, nên hãy kết thúc rồi mới vào số. Mỗi xe nhớ vị trí gương riêng.
 
 > Chỉnh hỏng? Nhấn {ui:resetMirrors} trong {ui:settingsTitle}, ở mục {ui:viewTab}.
 
@@ -62,5 +64,7 @@ Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt
 2. Nhấn {key:trajectory}, rồi cài số D hoặc R. Quỹ đạo dài tối đa ba mét, vẽ ra phía xe sắp đi.
 3. Đánh lái từ từ và xem quỹ đạo đổi hướng.
 4. Dải nhạt là phần mặt đất xe sẽ quét qua, tính cả gương. Khi vật cản chắn đường, dải ngắn lại hoặc mất hẳn: hãy dừng và đổi hướng lái. Khi lùi, bạn còn thấy hai đường đậm là vệt bánh sau.
+
+Trên tay cầm, {pad:camera360} mở hình 360° và {pad:trajectory} mở quỹ đạo.
 
 > Quỹ đạo không tính tới người đi bộ hay xe đang chạy. Bạn vẫn phải tự quan sát.

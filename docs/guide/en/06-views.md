@@ -13,6 +13,8 @@ You can switch views at any time, even while the car is moving:
 1. Press {key:cameraView} to go behind the car. Move the mouse to turn around it.
 2. Press {key:cameraView} again to return to the driver’s seat.
 
+On a gamepad, use {pad:cameraView}: hold the first button, then press the second.
+
 ## Look around from the driver’s seat
 
 You can look to both sides, up, down and behind you.
@@ -46,7 +48,7 @@ If a mirror shows too much sky or too much of the car’s side, adjust it as in 
 4. Press {key:mirror} to go to the right mirror. Move the mouse right to see it.
 5. Press {key:mirror} to go to the rear-view mirror. Press it once more to finish. The screen shows {ui:mirrorAdjustDone}.
 
-On a gamepad, press {pad:mirror} and use the D-pad instead of the arrow keys. While you adjust, the arrow keys and D-pad do not move the gear stick, so finish before you change gear. Each car remembers its own mirror positions.
+On a gamepad, press {pad:mirror} briefly and use the D-pad instead of the arrow keys. While you adjust, the arrow keys and D-pad do not move the gear stick, so finish before you change gear. Each car remembers its own mirror positions.
 
 > Made it worse? Press {ui:resetMirrors} in {ui:settingsTitle}, in the tab {ui:viewTab}.
 
@@ -62,5 +64,7 @@ You turn each one on separately, and press the same key again to turn it off:
 2. Press {key:trajectory}, then change to D or R. The path is up to three metres long and is drawn in the direction the car is about to go.
 3. Steer slowly and watch the path change direction.
 4. The pale band is the ground the car will sweep over, mirrors included. When an obstacle is in the way, the band gets shorter or disappears: stop and steer another way. When you reverse, you also see two dark lines, the tracks of the rear wheels.
+
+On a gamepad, {pad:camera360} opens the 360° picture and {pad:trajectory} the path.
 
 > The path estimate does not take people or moving cars into account. You still have to look around yourself.

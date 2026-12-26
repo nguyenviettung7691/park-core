@@ -3,7 +3,9 @@ import type { GuideKind } from '../ui/gamepad-guide';
 import { claimedButtons, L3_BUTTON, lampBinding, type LampBinding } from './lamp-buttons';
 import type { OptionalButtonKey } from './calibration';
 import { XBOX_BUTTONS } from './profiles';
-import { switchBinding, type SwitchBinding, type SwitchName } from './switch-buttons';
+import {
+  CHORD_DIRECTIONS, switchBinding, VIEW_DIRECTIONS, type ComboName, type SwitchBinding,
+} from './switch-buttons';
 
 /* One table of what the player presses per action on each device (#102). */
 
@@ -72,9 +74,16 @@ const PAD_BUTTONS: Readonly<Partial<Record<ControlAction, { key: OptionalButtonK
   mirror: { key: 'mirrorButton', name: 'Menu' },
 };
 
-const CHORD_CAPS: Readonly<Record<SwitchName, string>> = {
-  seatbelt: 'D-pad Trái', hazard: 'D-pad Lên', ignition: 'D-pad Phải',
+const DIRECTIONS: Readonly<Record<number, { readonly cap: string; readonly arrow: string }>> = {
+  12: { cap: 'D-pad Lên', arrow: '↑' }, 13: { cap: 'D-pad Xuống', arrow: '↓' },
+  14: { cap: 'D-pad Trái', arrow: '←' }, 15: { cap: 'D-pad Phải', arrow: '→' },
 };
+
+/** The held button and D-pad direction that serve an action without a button of its own. */
+const COMBINATIONS = Object.fromEntries([
+  ...Object.entries(CHORD_DIRECTIONS).map(([index, name]) => [name, ['R3', DIRECTIONS[Number(index)]!.cap]]),
+  ...Object.entries(VIEW_DIRECTIONS).map(([index, name]) => [name, ['Menu', DIRECTIONS[Number(index)]!.cap]]),
+]) as Readonly<Record<ComboName, readonly [held: 'R3' | 'Menu', direction: string]>>;
 
 function label(caps: readonly string[]): ControlLabel {
   return { text: caps.join(' + '), caps, keyboardOnly: false };
@@ -103,7 +112,10 @@ function padButton(action: ControlAction, ctx: DeviceContext): ControlLabel | nu
 
 /** A standard gamepad with no calibration yet: the Xbox defaults the controller would resolve. */
 const DEFAULT_LAMPS: LampBinding = { headlights: L3_BUTTON, wipers: null, holdForWipers: true };
-const DEFAULT_SWITCHES: SwitchBinding = { seatbelt: null, hazard: null, ignition: null, chord: true };
+const DEFAULT_SWITCHES: SwitchBinding = {
+  seatbelt: null, hazard: null, ignition: null, acknowledge: null,
+  cameraView: null, camera360: null, trajectory: null, sensors: null, chord: true, viewChord: true,
+};
 const isUncalibratedPad = (ctx: DeviceContext): boolean => ctx.kind === 'gamepad' && ctx.calibration === null;
 
 /** Resolves a binding from the calibration when the context did not carry one. */
@@ -124,12 +136,13 @@ function lampLabel(action: 'headlights' | 'wipers', ctx: DeviceContext): Control
   return null;
 }
 
-function switchLabel(action: SwitchName, ctx: DeviceContext): ControlLabel | null {
+function switchLabel(action: ComboName, ctx: DeviceContext): ControlLabel | null {
   const switches = ctx.switches ?? derived(ctx, switchBinding) ?? (isUncalibratedPad(ctx) ? DEFAULT_SWITCHES : null);
   if (switches === null) return null;
   const index = switches[action];
   if (index !== null) return label([buttonCap(index)]);
-  return switches.chord ? label(['R3', CHORD_CAPS[action]]) : null;
+  const combination = COMBINATIONS[action];
+  return (combination[0] === 'R3' ? switches.chord : switches.viewChord) ? label(combination) : null;
 }
 
 function deviceLabel(action: ControlAction, ctx: DeviceContext): ControlLabel | null {
@@ -144,10 +157,10 @@ function deviceLabel(action: ControlAction, ctx: DeviceContext): ControlLabel | 
         ? label(['nút R / D']) : null;
     case 'handbrake': return pad ? label(['A']) : null;
     case 'headlights': case 'wipers': return lampLabel(action, ctx);
-    case 'seatbelt': case 'hazard': case 'ignition': return switchLabel(action, ctx);
-    case 'acknowledge': case 'cameraView': case 'camera360': case 'trajectory':
-    case 'sound': case 'sensors': case 'fullscreen':
-      return null;
+    case 'seatbelt': case 'hazard': case 'ignition': case 'acknowledge':
+    case 'cameraView': case 'camera360': case 'trajectory': case 'sensors':
+      return switchLabel(action, ctx);
+    case 'sound': case 'fullscreen': return null;
     default: return padButton(action, ctx);
   }
 }
@@ -156,4 +169,10 @@ function deviceLabel(action: ControlAction, ctx: DeviceContext): ControlLabel | 
 export function controlLabel(action: ControlAction, ctx: DeviceContext): ControlLabel {
   if (ctx.source === 'keyboard') return keyboardLabel(action, false);
   return deviceLabel(action, ctx) ?? keyboardLabel(action, true);
+}
+
+/** The same control where there is little room: "Menu ↑", and a key without its keyboard note. */
+export function controlShortLabel(action: ControlAction, ctx: DeviceContext): string {
+  const arrow = (cap: string) => Object.values(DIRECTIONS).find((direction) => direction.cap === cap)?.arrow ?? cap;
+  return controlLabel(action, ctx).caps.map(arrow).join(' ');
 }

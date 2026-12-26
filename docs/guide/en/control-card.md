@@ -18,6 +18,11 @@ Print it and keep it by the screen. Buttons as in the ready-made profile.
 | | Engine | {key:ignition} | {pad:ignition} | {wheel:ignition} |
 | | Headlights, wipers | {key:headlights} {key:wipers} | {pad:headlights} {pad:wipers} | {key:headlights} {wheel:wipers} |
 | | Hazard lights | {key:hazard} | {pad:hazard} | {wheel:hazard} |
-| **Other** | Pause | {key:pause} | {pad:pause} | {wheel:pause} |
+| **Aids** | Switch view | {key:cameraView} | {pad:cameraView} | {wheel:cameraView} |
+| | 360° camera | {key:camera360} | {pad:camera360} | {wheel:camera360} |
+| | Path estimate | {key:trajectory} | {pad:trajectory} | {wheel:trajectory} |
+| | Sensors | {key:sensors} | {pad:sensors} | {wheel:sensors} |
+| **Other** | Confirm a step | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |
+| | Pause | {key:pause} | {pad:pause} | {wheel:pause} |
 
-On a gamepad, look with the right stick. Only on the keyboard: {key:cameraView} view, {key:camera360} 360° camera, {key:trajectory} path estimate, {key:sensors} sensors, {key:acknowledge} confirm a step, {key:sound} sound, {key:fullscreen} full screen.
+On a gamepad, look with the right stick. Only on the keyboard: {key:sound} sound, {key:fullscreen} full screen. On a steering wheel, you can give everything marked “(keyboard)” a button when you set it up.

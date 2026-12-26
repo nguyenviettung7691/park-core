@@ -10,9 +10,10 @@ import {
   TARGET_MEAN_FPS, TARGET_P95_MS, type MeasurementResult, type MeasurementTiming,
 } from './metrics';
 
-export const REPORT_SCHEMA_VERSION = 2;
+export const REPORT_SCHEMA_VERSION = 3;
 export const WORKLOAD_VERSION = 3;
-export const REQUIRED_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
+/** The drawing size the target is for. Another full screen is measured too, without a verdict. */
+export const TARGET_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 export const REQUIRED_REFRESH_HZ = 60;
 export const MAX_INVALID_ATTEMPTS = 20;
 
@@ -81,23 +82,29 @@ export interface MachineMetadata {
   readonly refreshHz: number;
   readonly zoom100Confirmed: boolean;
 }
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
 export interface EnvironmentInfo {
   readonly userAgent: string;
-  readonly viewport: { readonly width: number; readonly height: number };
+  readonly viewport: Size;
+  /** The whole screen, in CSS pixels like the viewport. */
+  readonly screen: Size;
   readonly devicePixelRatio: number;
   readonly renderer: { readonly vendor: string; readonly renderer: string } | null;
 }
 export interface CaseOutcome {
   readonly caseId: string;
   readonly result: MeasurementResult;
-  readonly drawingBuffer: { readonly width: number; readonly height: number } | null;
+  readonly drawingBuffer: Size | null;
 }
 export interface InvalidAttempt {
   readonly caseId: string;
   readonly reason: string;
 }
 
-export type MeasuredVerdict = 'pass' | 'fail' | 'incomplete' | 'ineligible-test-only';
+export type MeasuredVerdict = 'pass' | 'fail' | 'incomplete' | 'other-drawing-size' | 'ineligible-test-only';
 interface Criterion {
   readonly limit: number;
   readonly actual: number | null;
@@ -114,7 +121,7 @@ export interface CaseReport {
   readonly cameraMode: CameraMode;
   readonly status: 'complete' | 'invalid';
   readonly invalidReason: string | null;
-  readonly drawingBuffer: { readonly width: number; readonly height: number } | null;
+  readonly drawingBuffer: Size | null;
   readonly verdictEligible: boolean;
   readonly verdict: boolean | null;
   readonly criteria: { readonly p95Ms: Criterion; readonly meanFps: Criterion; readonly lossS: Criterion };
@@ -149,11 +156,15 @@ export interface BenchmarkReport {
   readonly workload: {
     readonly gear: 'P';
     readonly parkingBrake: true;
-    readonly drawingBuffer: typeof REQUIRED_DRAWING_BUFFER;
     readonly settings: Omit<SettingsSaveV1, 'cameraMode'>;
     readonly note: string;
   };
-  readonly targets: { readonly p95MaxMs: number; readonly meanFpsMin: number; readonly totalLossS: 0 };
+  readonly targets: {
+    readonly drawingBuffer: typeof TARGET_DRAWING_BUFFER;
+    readonly p95MaxMs: number;
+    readonly meanFpsMin: number;
+    readonly totalLossS: 0;
+  };
   readonly referenceMachine: typeof REFERENCE_MACHINE;
   readonly actualMachine: MachineMetadata;
   readonly browser: { readonly userAgent: string };
@@ -163,7 +174,8 @@ export interface BenchmarkReport {
     readonly renderer: string | null;
   };
   readonly display: {
-    readonly viewport: { readonly width: number; readonly height: number };
+    readonly viewport: Size;
+    readonly screen: Size;
     readonly devicePixelRatio: number;
   };
   readonly suite: {
@@ -217,14 +229,18 @@ export function validateMachine(
   };
 }
 
+export function isTargetSize(drawn: Size | null): boolean {
+  return drawn?.width === TARGET_DRAWING_BUFFER.width && drawn.height === TARGET_DRAWING_BUFFER.height;
+}
+
 function caseReport(definition: BenchmarkCase, outcome: CaseOutcome, testOnly: boolean): CaseReport {
   const { result } = outcome;
   const complete = result.phase === 'complete';
-  const eligible = !testOnly;
+  const eligible = !testOnly && (outcome.drawingBuffer === null || isTargetSize(outcome.drawingBuffer));
   const verdict = complete && eligible ? result.verdict : null;
   const criterion = (limit: number, actual: number | null, pass: (v: number) => boolean): Criterion => ({
     limit, actual: complete ? actual : null,
-    pass: complete && eligible && actual !== null ? pass(actual) : null,
+    pass: complete && !testOnly && actual !== null ? pass(actual) : null,
   });
   return {
     id: definition.id,
@@ -282,6 +298,7 @@ export function buildReport(input: {
   let measuredVerdict: MeasuredVerdict;
   if (input.timing.testOnly) measuredVerdict = 'ineligible-test-only';
   else if (!complete) measuredVerdict = 'incomplete';
+  else if (!cases.every((c) => isTargetSize(c.drawingBuffer))) measuredVerdict = 'other-drawing-size';
   else measuredVerdict = cases.every((c) => c.verdict === true) ? 'pass' : 'fail';
   const { cameraMode: _camera, ...sharedSettings } = workloadSettings('driver');
   return {
@@ -291,13 +308,14 @@ export function buildReport(input: {
     buildRevision: input.buildRevision,
     timing: { ...input.timing },
     workload: {
-      gear: 'P', parkingBrake: true,
-      drawingBuffer: REQUIRED_DRAWING_BUFFER, settings: sharedSettings,
+      gear: 'P', parkingBrake: true, settings: sharedSettings,
       note: 'Stationary sampled views with traffic on two maps; not a proven worst-case view. ' +
         'Audio muted. Version 3 adds the one-way street at night in a storm and draws each traffic ' +
         'car as its own model, as the app does; not comparable with versions 1 and 2.',
     },
-    targets: { p95MaxMs: TARGET_P95_MS, meanFpsMin: TARGET_MEAN_FPS, totalLossS: 0 },
+    targets: {
+      drawingBuffer: TARGET_DRAWING_BUFFER, p95MaxMs: TARGET_P95_MS, meanFpsMin: TARGET_MEAN_FPS, totalLossS: 0,
+    },
     referenceMachine: REFERENCE_MACHINE,
     actualMachine: { ...input.machine },
     browser: { userAgent: input.environment.userAgent },
@@ -306,6 +324,7 @@ export function buildReport(input: {
       : { available: false, vendor: null, renderer: null },
     display: {
       viewport: { ...input.environment.viewport },
+      screen: { ...input.environment.screen },
       devicePixelRatio: input.environment.devicePixelRatio,
     },
     suite: {

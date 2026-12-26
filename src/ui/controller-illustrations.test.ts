@@ -6,7 +6,7 @@ import { createControllerIllustration, type CalibrationPart } from './controller
 const PARTS: CalibrationPart[] = [
   'steering', 'throttle', 'brake', 'reverse', 'drive', 'look', 'look-stick',
   'signal-left', 'signal-right', 'recenter', 'pause', 'mirror', 'headlights', 'wipers',
-  'seatbelt', 'hazard', 'ignition',
+  'seatbelt', 'hazard', 'ignition', 'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors',
 ];
 const NEW_PARTS: CalibrationPart[] = ['signal-left', 'signal-right', 'recenter', 'pause', 'mirror'];
 const KINDS = ['wheel', 'gamepad'] as const;
@@ -151,6 +151,7 @@ describe('controller illustrations', () => {
       vi.guideSteer, vi.illusThrottleTrigger, vi.illusBrakeTrigger,
       vi.guideShifter, vi.guideHandbrake, vi.guideLook,
       vi.guideSignals, vi.guidePauseMirror, vi.guideRecenter, vi.guideLookFace, vi.guideLamps,
+      vi.guideConfirm, vi.guideViews,
     ].sort());
     const wheel = createControllerIllustration('wheel', 'steering', { labels: true, idle: true });
     expect(labels(wheel).sort()).toEqual([
@@ -188,11 +189,18 @@ describe('controller illustrations', () => {
 
   it('highlighting a secondary switch sets data-active (#100)', () => {
     for (const kind of KINDS) {
-      for (const part of ['seatbelt', 'hazard', 'ignition'] as const) {
+      for (const part of ['seatbelt', 'hazard', 'ignition', 'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors'] as const) {
         const svg = createControllerIllustration(kind, part);
         expect(svg.getAttribute('data-highlighted-part')).toBe(part);
         expect(svg.querySelector(`[data-part="${part}"][data-active="true"]`)).not.toBeNull();
       }
+    }
+  });
+
+  it('draws the active part over the parts that share its place', () => {
+    for (const part of ['hazard', 'acknowledge', 'view-camera'] as const) {
+      const svg = createControllerIllustration('gamepad', part);
+      expect([...svg.querySelectorAll('[data-part]')].at(-1)?.getAttribute('data-part'), part).toBe(part);
     }
   });
 

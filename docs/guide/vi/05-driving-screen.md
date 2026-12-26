@@ -5,7 +5,7 @@ Thông tin bạn cần nằm gọn ở các góc màn hình, nhường khoảng 
 {shot:hud-lesson | Màn hình lúc bắt đầu bài 1, nhìn từ ghế lái.}
 
 1. **Thẻ bước.** Việc cần làm lúc này. Ngay bên dưới là những chỗ bạn cần quan sát.
-2. **Cài đặt nhanh.** Các phần hỗ trợ lái và phím để bật, tắt.
+2. **Cài đặt nhanh.** Các phần hỗ trợ lái và phím hoặc nút để bật, tắt.
 3. **Cảm biến.** Khoảng cách từ xe tới vật gần nhất.
 4. **Thẻ trạng thái xe.** Tốc độ, đèn, phanh tay, số, chân ga và chân phanh.
 
@@ -15,7 +15,7 @@ Bạn không phải nhớ cả bài. Thẻ này chia bài thành từng bước 
 
 1. Đọc bước có chữ sáng và đậm. Đó là bước bạn đang làm.
 2. Làm các việc có ô vuông. Khi mọi ô có dấu tích, thẻ tự chuyển sang bước sau.
-3. Nếu thẻ nhắc nhấn {key:acknowledge}, hãy dừng hẳn xe rồi nhấn phím đó.
+3. Nếu thẻ nhắc nhấn {key:acknowledge}, hãy dừng hẳn xe rồi nhấn phím đó. Với tay cầm là {pad:acknowledge}.
 4. Khi xe đứng yên trong ô đỗ, đọc dòng nhắc bên dưới các bước. Dòng đó cho biết xe còn sai ở đâu, hoặc ghi {ui:parkingHold}.
 
 > Dấu tích của bước đang làm thay đổi theo xe. Ví dụ, khi thẻ yêu cầu {ui:checkItemBrakeOn} mà bạn lại nhả phanh tay, dấu tích sẽ mất.
@@ -78,7 +78,7 @@ Thẻ ở góc dưới bên trái cho biết xe đang ở trạng thái nào. Tr
 Khi lái, chuột dùng để nhìn quanh, nên bạn bật và tắt các phần hỗ trợ bằng phím. Sáu ô ở góc trên bên phải cho biết phím nào làm việc gì.
 
 1. Tìm ô bạn cần. Ô màu tím là đang bật.
-2. Nhấn phím ghi trong ô đó. Nhấn lần nữa để trở lại như cũ.
+2. Nhấn phím ghi trong ô đó. Nhấn lần nữa để trở lại như cũ. Với tay cầm, bốn ô đầu ghi nút của tay cầm: giữ Menu rồi nhấn D-pad theo mũi tên.
 
 | Ô trên màn hình | Phím | Tác dụng |
 |---|---|---|

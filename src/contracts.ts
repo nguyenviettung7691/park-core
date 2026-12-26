@@ -36,6 +36,9 @@ export interface InputFrame {
   readonly brake: number;
 }
 
+/** The views a gamepad or wheel can switch while driving (#141). */
+export type ViewSwitch = 'camera' | 'overhead' | 'trajectory' | 'sensors';
+
 export type InputAction =
   /** Travel the gate to this gear, one move per SHIFT_STEP_S. */
   | { readonly type: 'request-gear'; readonly gear: Gear }
@@ -50,6 +53,8 @@ export type InputAction =
   | { readonly type: 'toggle-ignition' }
   | { readonly type: 'set-camera'; readonly mode: CameraMode }
   | { readonly type: 'toggle-360' }
+  /** A view switch from a gamepad or wheel; the app runs it, not the car. */
+  | { readonly type: 'toggle-view'; readonly view: ViewSwitch }
   | { readonly type: 'recenter-view' }
   | { readonly type: 'acknowledge-step' }
   | { readonly type: 'help' }
@@ -445,6 +450,11 @@ export interface ControllerCalibration {
   readonly seatbeltButton?: number;
   readonly hazardButton?: number;
   readonly ignitionButton?: number;
+  readonly acknowledgeButton?: number;
+  readonly cameraViewButton?: number;
+  readonly camera360Button?: number;
+  readonly trajectoryButton?: number;
+  readonly sensorsButton?: number;
   readonly lookStick?: { readonly xAxis: number; readonly yAxis: number };
 }
 

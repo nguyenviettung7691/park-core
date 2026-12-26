@@ -5,6 +5,11 @@ import {
 import {
   calibrationForProfile, XBOX_BUTTON_NAMES, XBOX_BUTTONS, type ControllerProfile,
 } from '../input/profiles';
+import { controlLabel } from '../input/bindings';
+import { claimedButtons } from '../input/lamp-buttons';
+import {
+  CHORD_MODIFIER_BUTTON, switchBinding, VIEW_MODIFIER_BUTTON, type ComboName,
+} from '../input/switch-buttons';
 import { createControllerIllustration, type CalibrationPart } from './controller-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { vi } from '../messages';
@@ -55,7 +60,7 @@ function stepsFor<T extends { readonly id: string }>(steps: readonly T[], kind: 
 /**
  * Optional steps after the required controls, one per OPTIONAL_BUTTON_KEYS entry and in that
  * order; the stick step is offered on the manual path only. `message` is the prompt shown when
- * the step has no default button.
+ * the step has no default button; `combo` marks an action that a D-pad combination may serve.
  */
 const BUTTON_STEPS = [
   { id: 'signal-left', key: 'indicatorLeftButton', message: 'signalLeftStep', part: 'signal-left' },
@@ -68,11 +73,16 @@ const BUTTON_STEPS = [
   { id: 'mirror', key: 'mirrorButton', message: 'mirrorStep', part: 'mirror' },
   { id: 'headlights', key: 'headlightsButton', message: 'headlightsStep', part: 'headlights' },
   { id: 'wipers', key: 'wipersButton', message: 'wipersStep', part: 'wipers' },
-  { id: 'seatbelt', key: 'seatbeltButton', message: 'seatbeltStep', part: 'seatbelt' },
-  { id: 'hazard', key: 'hazardButton', message: 'hazardStep', part: 'hazard' },
-  { id: 'ignition', key: 'ignitionButton', message: 'ignitionStep', part: 'ignition' },
+  { id: 'seatbelt', key: 'seatbeltButton', message: 'seatbeltStep', part: 'seatbelt', combo: 'seatbelt' },
+  { id: 'hazard', key: 'hazardButton', message: 'hazardStep', part: 'hazard', combo: 'hazard' },
+  { id: 'ignition', key: 'ignitionButton', message: 'ignitionStep', part: 'ignition', combo: 'ignition' },
+  { id: 'acknowledge', key: 'acknowledgeButton', message: 'acknowledgeStep', part: 'acknowledge', combo: 'acknowledge' },
+  { id: 'view-camera', key: 'cameraViewButton', message: 'viewCameraStep', part: 'view-camera', combo: 'cameraView' },
+  { id: 'view-360', key: 'camera360Button', message: 'view360Step', part: 'view-360', combo: 'camera360' },
+  { id: 'view-trajectory', key: 'trajectoryButton', message: 'viewTrajectoryStep', part: 'view-trajectory', combo: 'trajectory' },
+  { id: 'view-sensors', key: 'sensorsButton', message: 'viewSensorsStep', part: 'view-sensors', combo: 'sensors' },
 ] as const satisfies readonly { readonly id: string; readonly key: OptionalButtonKey;
-  readonly message: MessageKey; readonly part: CalibrationPart }[];
+  readonly message: MessageKey; readonly part: CalibrationPart; readonly combo?: ComboName }[];
 const LOOK_STICK_STEP = { id: 'look-stick', part: 'look-stick' } as const;
 type ButtonStep = typeof BUTTON_STEPS[number];
 type LookStep = ButtonStep | typeof LOOK_STICK_STEP;
@@ -105,6 +115,8 @@ const CHECK_LABELS: Record<string, MessageKey> = {
   'signal-left': 'checkSignalLeft', 'signal-right': 'checkSignalRight',
   pause: 'checkPause', mirror: 'checkMirror', headlights: 'checkHeadlights', wipers: 'checkWipers',
   seatbelt: 'checkSeatbelt', hazard: 'checkHazard', ignition: 'checkIgnition',
+  acknowledge: 'checkAcknowledge', 'view-camera': 'checkViewCamera', 'view-360': 'checkView360',
+  'view-trajectory': 'checkViewTrajectory', 'view-sensors': 'checkViewSensors',
   'look-left': 'checkLookLeft', 'look-right': 'checkLookRight', 'look-back': 'checkLookBack',
   recenter: 'checkRecenter', 'look-stick': 'checkLookStick',
 };
@@ -633,13 +645,13 @@ export function mountCalibration(
   ): MessageKey | null {
     if (index === 0) return 'lookButtonParkingBrake';
     if (value.mapping === 'standard' && DPAD_BUTTONS.has(index)) return 'buttonDpadReserved';
-    // R3 is the chord modifier of a standard pad: binding it to a switch would silently end the
-    // chord for the other two.
-    const stepKey = BUTTON_STEPS[stepIndex]?.key;
-    if (index === 11 && value.mapping === 'standard' && base.reverseButton === undefined
-      && base.driveButton === undefined
-      && (stepKey === 'seatbeltButton' || stepKey === 'hazardButton' || stepKey === 'ignitionButton')) {
-      return 'buttonChordReserved';
+    // R3 and Menu hold the combinations of a standard pad: binding one to an action they serve
+    // would silently end its combination for the others.
+    const step = BUTTON_STEPS[stepIndex];
+    if (step && 'combo' in step && value.mapping === 'standard' && base.reverseButton === undefined
+      && base.driveButton === undefined) {
+      if (index === CHORD_MODIFIER_BUTTON) return 'buttonChordReserved';
+      if (index === VIEW_MODIFIER_BUTTON) return 'buttonViewChordReserved';
     }
     const used = new Set<number>();
     for (const earlier of BUTTON_STEPS.slice(0, stepIndex)) {
@@ -844,11 +856,25 @@ export function mountCalibration(
     if (skip.hidden && document.activeElement === skip) instruction.focus();
     renderChecklist();
   }
+  /** The combination that already serves `action` with the buttons bound so far, or null. */
+  function combinationFor(action: ComboName): string | null {
+    const value = calibration();
+    if (!value || !pad) return null;
+    const label = controlLabel(action, {
+      source: 'gamepad', kind: manualMode ? manualKind : profile!.kind, calibration: value, lamps: null,
+      switches: switchBinding(value, pad.mapping === 'standard', claimedButtons(value)),
+    });
+    return label.keyboardOnly ? null : label.text;
+  }
   function lookInstruction(step: LookStep | null): string | null {
     if (!step) return lookComplete() && calibration() !== null ? vi.lookSetupComplete : null;
     if (step.id === 'look-stick') return lookStickX === null ? vi.lookStickHorizontal : vi.lookStickVertical;
     const bound = optionalButtons[step.key];
-    if (bound === undefined) return vi[step.message];
+    if (bound === undefined) {
+      const combination = 'combo' in step ? combinationFor(step.combo) : null;
+      return combination === null ? vi[step.message]
+        : `${vi[CHECK_LABELS[step.id]!]}: ${vi.comboButtonStep.replaceAll('{button}', combination)}`;
+    }
     const name = bound === (XBOX_BUTTONS as Partial<Record<OptionalButtonKey, number>>)[step.key] ? (XBOX_BUTTON_NAMES[step.key] ?? `${vi.button} ${bound}`) : `${vi.button} ${bound}`;
     return `${vi[CHECK_LABELS[step.id]]}: ${vi.defaultButtonStep.replaceAll('{button}', name)}`;
   }

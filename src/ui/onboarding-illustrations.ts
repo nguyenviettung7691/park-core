@@ -30,6 +30,7 @@ const LABELS = {
   lookXyb: 'X / Y / B: Liếc trái / sau / phải',
   recenterR3: 'R3: Về giữa',
   l3Lamps: 'L3: Đèn pha · giữ: Gạt mưa',
+  confirmR3: 'R3 + D-pad ↓: Xác nhận',
   viewPause: 'View: Tạm dừng',
   menuMirror: 'Menu: Gương (D-pad chỉnh)',
   aBrake: 'A: Phanh tay',
@@ -358,6 +359,7 @@ export function createGamepadIllustration(): SVGSVGElement {
         ${pill(0, 84, 202, LABELS.dpadShift, '#8b5cf6')}
         ${pill(214, 84, 202, LABELS.recenterR3, '#a855f7')}
         ${pill(0, 112, 202, LABELS.l3Lamps, '#a855f7')}
+        ${pill(214, 112, 202, LABELS.confirmR3, '#a855f7')}
       </g>
     </g>
   `);

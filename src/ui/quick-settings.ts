@@ -1,7 +1,10 @@
 import { vi } from '../messages';
 import type { SettingsSaveV1 } from '../runtime-types';
+import type { ViewSwitch } from '../contracts';
+import { controlShortLabel, type ControlAction } from '../input/bindings';
+import { getDeviceContext, onDeviceContextChange } from './control-text';
 
-export type QuickSetting = 'camera' | 'overhead' | 'trajectory' | 'sensors' | 'mute';
+export type QuickSetting = ViewSwitch | 'mute';
 
 /** Sensors default to on: only an explicit `false` turns them off. */
 export function sensorsOn(settings: SettingsSaveV1): boolean {
@@ -61,12 +64,12 @@ export interface QuickSettingsStrip {
   setFullscreen(active: boolean): void;
 }
 
-const CHIPS: ReadonlyArray<{ setting: QuickSetting; key: string }> = [
-  { setting: 'camera', key: 'C' },
-  { setting: 'overhead', key: 'O' },
-  { setting: 'trajectory', key: 'T' },
-  { setting: 'sensors', key: 'R' },
-  { setting: 'mute', key: 'N' },
+const CHIPS: ReadonlyArray<{ setting: QuickSetting; action: ControlAction }> = [
+  { setting: 'camera', action: 'cameraView' },
+  { setting: 'overhead', action: 'camera360' },
+  { setting: 'trajectory', action: 'trajectory' },
+  { setting: 'sensors', action: 'sensors' },
+  { setting: 'mute', action: 'sound' },
 ];
 
 function chipLabel(setting: QuickSetting, settings: SettingsSaveV1): string {
@@ -91,7 +94,10 @@ function chipOn(setting: QuickSetting, settings: SettingsSaveV1): boolean | null
   }
 }
 
-/** Chip strip for the C/O/T/R/N quick settings. Non-interactive (HUD) chips only show state. */
+/**
+ * Chip strip for the quick settings, each with its control on the device in use.
+ * Non-interactive (HUD) chips only show state.
+ */
 export function renderQuickSettings(
   settings: SettingsSaveV1,
   options: {
@@ -110,16 +116,24 @@ export function renderQuickSettings(
   tag.textContent = vi.quickSettings;
   element.append(tag);
 
-  const refreshers = CHIPS.map(({ setting, key }) => {
+  const keycaps: { readonly node: HTMLElement; readonly action: ControlAction }[] = [];
+  function addKeycap(action: ControlAction): HTMLElement {
+    const node = document.createElement('kbd');
+    node.className = 'keycap';
+    keycaps.push({ node, action });
+    return node;
+  }
+  const nameControls = (): void => keycaps.forEach(({ node, action }) => {
+    node.textContent = controlShortLabel(action, getDeviceContext());
+  });
+
+  const refreshers = CHIPS.map(({ setting, action }) => {
     const chip = document.createElement(options.interactive ? 'button' : 'span');
     chip.className = 'quick-chip';
     chip.dataset.quickSetting = setting;
     const label = document.createElement('span');
     label.className = 'quick-chip__label';
-    const keycap = document.createElement('kbd');
-    keycap.className = 'keycap';
-    keycap.textContent = key;
-    chip.append(label, keycap);
+    chip.append(label, addKeycap(action));
     if (chip instanceof HTMLButtonElement) {
       chip.type = 'button';
       chip.addEventListener('click', () => options.onToggle?.(setting), { signal: options.signal });
@@ -147,10 +161,7 @@ export function renderQuickSettings(
     const label = document.createElement('span');
     label.className = 'quick-chip__label';
     label.textContent = vi.quickFullscreen;
-    const keycap = document.createElement('kbd');
-    keycap.className = 'keycap';
-    keycap.textContent = 'V';
-    chip.append(label, keycap);
+    chip.append(label, addKeycap('fullscreen'));
     if (chip instanceof HTMLButtonElement) {
       chip.type = 'button';
       chip.setAttribute('aria-label', vi.quickFullscreen);
@@ -167,5 +178,7 @@ export function renderQuickSettings(
 
   const update = (next: SettingsSaveV1): void => refreshers.forEach((refresh) => refresh(next));
   update(settings);
+  nameControls();
+  onDeviceContextChange(nameControls, options.signal);
   return { element, update, setFullscreen };
 }

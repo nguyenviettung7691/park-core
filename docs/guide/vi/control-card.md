@@ -9,10 +9,8 @@ In ra để cạnh màn hình. Tên nút tay cầm, vô lăng theo hồ sơ có 
 | | Đánh lái | {key:steer} | {pad:steer} | {wheel:steer} |
 | | Gạt cần số | {key:gearShift} | {pad:gearShift} | {wheel:gearShift} |
 | | Kéo, nhả phanh tay | {key:handbrake} | {pad:handbrake} | {wheel:handbrake} |
-| | Xi-nhan trái | {key:indicatorLeft} | {pad:indicatorLeft} | {wheel:indicatorLeft} |
-| | Xi-nhan phải | {key:indicatorRight} | {pad:indicatorRight} | {wheel:indicatorRight} |
-| **Quan sát** | Nhìn sang trái | {key:lookLeft} | {pad:lookLeft} | {key:lookLeft} |
-| | Nhìn sang phải | {key:lookRight} | {pad:lookRight} | {key:lookRight} |
+| | Xi-nhan trái, phải | {key:indicatorLeft} {key:indicatorRight} | {pad:indicatorLeft} {pad:indicatorRight} | {key:indicatorLeft} {wheel:indicatorRight} |
+| **Quan sát** | Nhìn sang trái, phải | {key:lookLeft} | {pad:lookLeft} {pad:lookRight} | {key:lookRight} |
 | | Nhìn ra sau | {key:lookBack} | {pad:lookBack} | {key:lookBack} |
 | | Nhìn thẳng lại | {key:recenter} | {pad:recenter} | {key:recenter} |
 | | Chỉnh gương | {key:mirror} | {pad:mirror} | {wheel:mirror} |
@@ -21,9 +19,11 @@ In ra để cạnh màn hình. Tên nút tay cầm, vô lăng theo hồ sơ có 
 | | Đèn pha | {key:headlights} | {pad:headlights} | {wheel:headlights} |
 | | Gạt mưa | {key:wipers} | {pad:wipers} | {wheel:wipers} |
 | | Đèn khẩn cấp | {key:hazard} | {pad:hazard} | {wheel:hazard} |
-| **Khác** | Tạm dừng | {key:pause} | {pad:pause} | {wheel:pause} |
+| **Hỗ trợ** | Đổi góc nhìn | {key:cameraView} | {pad:cameraView} | {wheel:cameraView} |
+| | Camera 360° | {key:camera360} | {pad:camera360} | {wheel:camera360} |
+| | Quỹ đạo | {key:trajectory} | {pad:trajectory} | {wheel:trajectory} |
+| | Cảm biến | {key:sensors} | {pad:sensors} | {wheel:sensors} |
+| **Khác** | Xác nhận bước | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |
+| | Tạm dừng | {key:pause} | {pad:pause} | {wheel:pause} |
 
-Tay cầm nhìn quanh bằng cần analog phải. Những phím sau luôn nằm trên bàn phím:
-
-- **Hỗ trợ lái:** {key:cameraView} đổi góc nhìn, {key:camera360} camera 360°, {key:trajectory} quỹ đạo, {key:sensors} cảm biến.
-- **Việc khác:** {key:acknowledge} xác nhận bước, {key:sound} âm thanh, {key:fullscreen} toàn màn hình.
+Tay cầm nhìn quanh bằng cần analog phải. Hai phím luôn nằm trên bàn phím: {key:sound} âm thanh, {key:fullscreen} toàn màn hình. Với vô lăng, việc nào ghi “(bàn phím)” đều gán được cho một nút khi thiết lập.

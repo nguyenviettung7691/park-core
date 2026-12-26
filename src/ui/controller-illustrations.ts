@@ -3,7 +3,8 @@ import { vi } from '../messages';
 export type CalibrationPart =
   'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' | 'look' | 'look-stick'
   | 'signal-left' | 'signal-right' | 'recenter' | 'pause' | 'mirror' | 'headlights' | 'wipers'
-  | 'seatbelt' | 'hazard' | 'ignition';
+  | 'seatbelt' | 'hazard' | 'ignition' | 'acknowledge'
+  | 'view-camera' | 'view-360' | 'view-trajectory' | 'view-sensors';
 
 export interface IllustrationOptions {
   /** Steering direction being asked for; drawn as an arrow (gamepad) or wheel rotation (wheel). */
@@ -32,12 +33,17 @@ const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
   seatbelt: vi.calibrationPartSeatbelt,
   hazard: vi.calibrationPartHazard,
   ignition: vi.calibrationPartIgnition,
+  acknowledge: vi.calibrationPartAcknowledge,
+  'view-camera': vi.calibrationPartViewCamera,
+  'view-360': vi.calibrationPartView360,
+  'view-trajectory': vi.calibrationPartViewTrajectory,
+  'view-sensors': vi.calibrationPartViewSensors,
 };
 
 const WHEEL_TURN_DEGREES = 36;
 let illustrationCounter = 0;
 
-/** A guide callout: text plus a short leader (x, y pairs; more than two bend it) to the part it names. */
+/** A guide callout: text plus a short leader (x, y pairs; more than two bend it, none for a combination) to the part it names. */
 function callout(
   enabled: boolean, text: string, x: number, y: number, anchor: 'start' | 'middle' | 'end',
   line: readonly number[],
@@ -45,7 +51,7 @@ function callout(
   if (!enabled) return '';
   const points = [];
   for (let i = 0; i + 1 < line.length; i += 2) points.push(`${line[i]},${line[i + 1]}`);
-  return `<polyline class="ci-leader" fill="none" points="${points.join(' ')}"/>
+  return `${points.length ? `<polyline class="ci-leader" fill="none" points="${points.join(' ')}"/>` : ''}
     <text class="ci-label ci-callout" data-guide-label x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
 }
 
@@ -54,6 +60,14 @@ function shapeText(
   labels: boolean, text: string, x: number, y: number, size: number, extra = '',
 ): string {
   return `<text class="ci-label" ${labels ? 'data-guide-label ' : ''}x="${x}" y="${y}" text-anchor="middle" font-size="${size}"${extra}>${text}</text>`;
+}
+
+/** A view combination: Menu plus one D-pad direction. */
+function viewRing(part: CalibrationPart, cx: number, cy: number): string {
+  return `<g data-part="${part}" transform="translate(190 124)">
+      <circle class="ci-ring" cx="${cx}" cy="${cy}" r="9"/>
+      <rect class="ci-ring" x="8" y="-30" width="14" height="8" rx="4"/>
+    </g>`;
 }
 
 function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
@@ -111,6 +125,13 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
     <g data-part="ignition" transform="translate(190 124)">
       <circle class="ci-ring" cx="9" cy="0" r="9"/>
     </g>
+    <g data-part="acknowledge" transform="translate(190 124)">
+      <circle class="ci-ring" cx="0" cy="9" r="9"/>
+    </g>
+    ${viewRing('view-camera', 0, -9)}
+    ${viewRing('view-360', 9, 0)}
+    ${viewRing('view-trajectory', -9, 0)}
+    ${viewRing('view-sensors', 0, 9)}
     <g data-part="recenter" transform="translate(226 133)">
       <circle class="ci-ring" r="18"/>
     </g>
@@ -136,6 +157,8 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
     ${callout(labels, vi.guideLamps, 4, 176, 'start', [62, 170, 108, 134])}
     ${callout(labels, vi.guideLookFace, 376, 78, 'end', [340, 82, 290, 104])}
     ${callout(labels, vi.guideShifter, 190, 208, 'middle', [190, 196, 190, 138])}
+    ${callout(labels, vi.guideViews, 4, 226, 'start', [])}
+    ${callout(labels, vi.guideConfirm, 376, 226, 'end', [])}
     ${callout(labels, vi.guideHandbrake, 376, 150, 'end', [312, 146, 277, 133])}
     ${callout(labels, vi.guideLook, 376, 38, 'end', [350, 44, 240, 86, 231, 120])}`;
 }
@@ -205,6 +228,21 @@ function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
     <g data-part="ignition" transform="translate(168 18)">
       <rect class="ci-part" width="26" height="18" rx="4"/>
     </g>
+    <g data-part="acknowledge" transform="translate(66 18)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="view-camera" transform="translate(204 104)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="view-360" transform="translate(238 104)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="view-trajectory" transform="translate(272 104)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="view-sensors" transform="translate(306 104)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
     <g data-part="brake" transform="translate(226 134) rotate(-8 18 25)">
       <rect class="ci-part" width="36" height="46" rx="4"/>
       ${shapeText(labels, vi.illusBrakePedal, 18, 27, 8)}
@@ -231,7 +269,8 @@ export function createControllerIllustration(
   const filterId = `ci-glow-${illustrationCounter++}`;
   const labels = options.labels === true;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 380 215');
+  // The guide figure of a gamepad has one more row: what R3 and Menu do together with the D-pad.
+  svg.setAttribute('viewBox', kind === 'gamepad' && labels ? '0 0 380 232' : '0 0 380 215');
   svg.setAttribute('role', 'img');
   const kindLabel = kind === 'wheel' ? vi.wheelIllustration : vi.gamepadIllustration;
   svg.setAttribute('aria-label', idle
@@ -250,6 +289,9 @@ export function createControllerIllustration(
     svg.querySelectorAll(`[data-part="${effectivePart}"]`).forEach((element) => {
       element.setAttribute('data-active', 'true');
       element.setAttribute('filter', `url(#${filterId})`);
+      // Controls that share a place are drawn on each other: the active one goes on top. The wheel
+      // stays below its look buttons.
+      if (effectivePart !== 'steering') element.parentNode!.append(element);
     });
   }
   return svg;
