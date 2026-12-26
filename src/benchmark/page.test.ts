@@ -28,6 +28,7 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
   const environment = {
     userAgent: 'TestAgent/1.0',
     viewport: { width: 2560, height: 1440 },
+    screen: { width: 2560, height: 1440 },
     devicePixelRatio: 1,
     renderer: { vendor: 'Vendor', renderer: 'Renderer' } as { vendor: string; renderer: string } | null,
   };
@@ -77,7 +78,9 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     loadSceneAssets: loadSceneAssets as unknown as BenchmarkPageOptions['loadSceneAssets'],
     now: () => nowMs,
     timing: TIMING,
-    readEnvironment: () => ({ ...environment, viewport: { ...environment.viewport } }),
+    readEnvironment: () => ({
+      ...environment, viewport: { ...environment.viewport }, screen: { ...environment.screen },
+    }),
     download: (name, text) => downloads.push({ name, text }),
     buildRevision: 'abc123',
     lockSettleMs: 0,
@@ -214,13 +217,16 @@ describe('five-case suite', () => {
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 2, workloadVersion: 3, buildRevision: 'abc123',
+      schemaVersion: 3, workloadVersion: 3, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
       suite: { status: 'complete', completeCases: 5, requiredCases: 5, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
       browser: { userAgent: 'TestAgent/1.0' },
       renderer: { available: true, vendor: 'Vendor', renderer: 'Renderer' },
-      display: { devicePixelRatio: 1, viewport: { width: 2560, height: 1440 } },
+      display: {
+        devicePixelRatio: 1, viewport: { width: 2560, height: 1440 }, screen: { width: 2560, height: 1440 },
+      },
+      targets: { drawingBuffer: { width: 2560, height: 1440 } },
     });
     expect(report.workload.note).toContain('not comparable with versions 1 and 2');
     expect(report.cases.map((c: any) => [c.vehicleId, c.cameraMode, c.environmentId]))
@@ -335,6 +341,56 @@ describe('five-case suite', () => {
     expect(report.cases[0].invalidReason).toMatch(/2560/);
     expect(report.suite.status).toBe('incomplete');
     expect(h.live().preview.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('on a screen that is not 2560x1440', () => {
+    // A 1920x1200 laptop as Windows ships it, at 150%.
+    function laptop() {
+      const h = setup();
+      h.environment.screen = { width: 1280, height: 800 };
+      h.environment.viewport = { width: 1280, height: 800 };
+      h.environment.devicePixelRatio = 1.5;
+      h.fill();
+      return h;
+    }
+
+    it('measures the whole screen and reports the size it drew', async () => {
+      const h = laptop();
+      await h.runCases(5, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
+      const report = h.report();
+      expect(report.suite).toMatchObject({ status: 'complete', completeCases: 5 });
+      for (const one of report.cases) expect(one.drawingBuffer).toEqual({ width: 1920, height: 1200 });
+      expect(report.display).toMatchObject({ screen: { width: 1280, height: 800 }, devicePixelRatio: 1.5 });
+      expect(report.invalidAttempts).toEqual([]);
+    });
+
+    it('says the result is no verdict on the 2560x1440 target', async () => {
+      const h = laptop();
+      await h.runCases(1, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
+      expect(h.$('benchmark-results').textContent)
+        .toContain('vẽ 1920×1200, không kết luận cho mục tiêu 2560×1440');
+    });
+
+    it('allows for the pixel that an odd scale rounds away', async () => {
+      const h = laptop();
+      h.environment.screen = { width: 1097, height: 686 };
+      h.environment.viewport = { width: 1097, height: 686 };
+      h.environment.devicePixelRatio = 1.75;
+      await h.runCases(1, { drawingWidthPx: 1919, drawingHeightPx: 1200 });
+      expect(h.report().cases[0]).toMatchObject({ status: 'complete', drawingBuffer: { width: 1919, height: 1200 } });
+    });
+
+    it('still refuses a window that does not fill the screen, and says how to', async () => {
+      const h = laptop();
+      h.environment.viewport = { width: 1280, height: 680 };
+      await h.begin();
+      h.frame(10, { drawingWidthPx: 1920, drawingHeightPx: 1020 });
+      const report = h.report();
+      expect(report.cases[0].status).toBe('invalid');
+      expect(report.cases[0].invalidReason).toContain('Vùng vẽ 1920×1020');
+      expect(report.cases[0].invalidReason).toContain('1920×1200');
+      expect(report.cases[0].invalidReason).toContain('F11');
+    });
   });
 
   it('ends the case immediately on a repeated frame timestamp and reports both times', async () => {
@@ -715,7 +771,8 @@ describe('report building and export', () => {
       driver: '1', browser: 'Chrome', refreshHz: 60, zoom100Confirmed: true,
     },
     environment: {
-      userAgent: 'UA', viewport: { width: 2560, height: 1440 }, devicePixelRatio: 1, renderer: null,
+      userAgent: 'UA', viewport: { width: 2560, height: 1440 }, screen: { width: 2560, height: 1440 },
+      devicePixelRatio: 1, renderer: null,
     },
     buildRevision: 'unavailable',
     timing: { warmupMs: 10000, measurementMs: 60000, testOnly: false },
@@ -738,6 +795,22 @@ describe('report building and export', () => {
     expect(fail.suite.measuredVerdict).toBe('fail');
     const partial = buildReport({ ...base, outcomes: passing.slice(0, 4), invalidAttempts: [] });
     expect(partial.suite).toMatchObject({ status: 'incomplete', measuredVerdict: 'incomplete' });
+  });
+
+  it('gives no verdict at another size, but says whether each limit was kept there', () => {
+    const outcomes = BENCHMARK_CASES.map(({ id }) => ({
+      ...productionOutcome(16), caseId: id, drawingBuffer: { width: 1920, height: 1200 },
+    }));
+    const report = buildReport({ ...base, outcomes, invalidAttempts: [] });
+    expect(report.suite).toMatchObject({ status: 'complete', measuredVerdict: 'other-drawing-size' });
+    expect(report.cases[0]).toMatchObject({
+      verdictEligible: false, verdict: null,
+      criteria: { p95Ms: { limit: 17.5, pass: true }, meanFps: { pass: true }, lossS: { pass: true } },
+    });
+    // One case at another size is enough: the five no longer answer the same question.
+    const mixed = [{ ...productionOutcome(16), caseId: 'sedan-driver' }, ...outcomes.slice(1)];
+    expect(buildReport({ ...base, outcomes: mixed, invalidAttempts: [] }).suite.measuredVerdict)
+      .toBe('other-drawing-size');
   });
 
   it('downloads through a local object URL and revokes it', () => {

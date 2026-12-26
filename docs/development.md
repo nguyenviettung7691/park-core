@@ -103,12 +103,14 @@ changes the basement cases too.
 ### Measuring on two computers
 
 Measure the reference computer (the parts are listed in every report) and an ordinary laptop with
-built-in graphics. Each needs a screen of at least 2560x1440 pixels that can run at 60 Hz; a laptop
-with a smaller screen needs an external monitor. Do this on each:
+built-in graphics. Each needs a screen that can run at 60 Hz. The target is for 2560x1440, so the
+reference computer needs a screen of at least that size. Any other screen, such as a 1920x1200 laptop,
+is measured full screen at its own size: the report gives that size, says of each limit whether it was
+kept there, and gives no verdict on the target. Do this on each:
 
 1. On a laptop, plug in the charger. Close other programs and browser tabs.
-2. In Windows **Settings > System > Display**, use the 2560x1440 screen and, under **Advanced
-   display**, set it to 60 Hz.
+2. In Windows **Settings > System > Display**, choose the screen's own (recommended) resolution and,
+   under **Advanced display**, set it to 60 Hz. Leave the scale (125%, 150%) as it is.
 3. Update Chrome, and leave **Use graphics acceleration when available** on in its settings.
 4. Open a private window (**Ctrl+Shift+N**), which holds no saved copy of an older version, and go to
    <https://park-core.nguyenviettung.id.vn/benchmark.html>. Check that the page says five cases
@@ -123,8 +125,8 @@ with a smaller screen needs an external monitor. Do this on each:
 9. Send both files, saying which computer each is from. Attach them to
    [issue #144](https://github.com/nguyenviettung7691/park-core/issues/144).
 
-If a case will not finish because the drawing area is not 2560x1440, check that the browser is in
-full screen on the right monitor. A missed target is a result too: send the file as it is.
+If a case is refused because of the size of the drawing area, the browser is not in full screen, or it
+is on the wrong monitor. A missed target is a result too: send the file as it is.
 
 The full measurement is manual and is not part of the automated tests. Do not lower the
 physics rate or hide mirrors to reach the target.
