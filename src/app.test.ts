@@ -1508,6 +1508,28 @@ describe('quick-setting action', () => {
     app.dispose();
   });
 
+  it('a view switched from a gamepad saves and applies like the key (#141)', async () => {
+    const f = fixture();
+    const persistence = appPersistence();
+    const app = f.app({ createPersistence: () => persistence.store });
+    await f.openPreview();
+
+    f.events.onViewSwitch!('camera');
+    f.events.onViewSwitch!('sensors');
+
+    expect(persistence.saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cameraMode: 'chase', sensors: false }),
+    );
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cameraMode: 'chase', sensors: false }),
+    );
+    expect(f.root.querySelector('[data-quick-setting="camera"]')?.textContent).toContain(messages.chaseCamera);
+    app.dispose();
+    const saves = persistence.saveSettings.mock.calls.length;
+    f.events.onViewSwitch!('camera');
+    expect(persistence.saveSettings).toHaveBeenCalledTimes(saves);
+  });
+
   it('while paused toggles, saves and applies live', async () => {
     const f = fixture();
     const persistence = appPersistence();

@@ -589,6 +589,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           if (disposed || token !== generation) return;
           hud.updateWeatherHint(key);
         },
+        onViewSwitch(view) {
+          if (disposed || token !== generation) return;
+          onAction({ type: 'quick-setting', setting: view });
+        },
         onSensors(value) {
           if (!disposed && token === generation) hud.updateSensors(value);
         },

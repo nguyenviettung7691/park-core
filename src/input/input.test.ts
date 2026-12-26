@@ -161,6 +161,22 @@ describe('calibration', () => {
     expect(validateCalibration(wheel)).not.toHaveProperty('seatbeltButton');
   });
 
+  it('keeps valid confirm and view buttons and drops clashing ones (#141)', () => {
+    const base = calibrationForProfile('logitech-g29', 'w');
+    const captured = { acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 12 };
+    expect(validateCalibration({ ...base, ...captured })).toEqual({ ...base, ...captured });
+    const clash = validateCalibration({ ...base, ...captured, ignitionButton: 8, sensorsButton: 9, camera360Button: -1 });
+    expect(clash).toMatchObject({ ignitionButton: 8, cameraViewButton: 9, trajectoryButton: 11 });
+    for (const key of ['acknowledgeButton', 'sensorsButton', 'camera360Button']) expect(clash).not.toHaveProperty(key);
+  });
+
+  it('a record saved before the confirm and view buttons loads unchanged (#141)', () => {
+    for (const id of ['xbox-series-x', 'logitech-g29'] as const) {
+      const saved = JSON.parse(JSON.stringify({ ...calibrationForProfile(id, 'old'), wipersButton: 16, seatbeltButton: 17 }));
+      expect(validateCalibration(saved)).toEqual(saved);
+    }
+  });
+
   it('drops look buttons that clash with button-kind pedals', () => {
     expect(validateCalibration({ ...wheel, lookLeftButton: 6, lookRightButton: 8 }))
       .toEqual({ ...wheel, lookRightButton: 8 });
@@ -1048,8 +1064,8 @@ describe('gamepad source', () => {
       const cycle: (string | null)[] = [];
       for (let i = 0; i < 4; i += 1) {
         press(ctx, 9);
-        cycle.push(ctx.controller.mirrorInput().selected);
         press(ctx);
+        cycle.push(ctx.controller.mirrorInput().selected);
       }
       expect(cycle).toEqual(['left', 'right', 'rear', null]);
     });
@@ -1058,9 +1074,9 @@ describe('gamepad source', () => {
       const ctx = xboxController();
       ctx.controller.setMirrorAdjustAllowed(false);
       press(ctx, 9);
+      press(ctx);
       expect(ctx.controller.mirrorInput().blocked).toBe(true);
       expect(ctx.controller.mirrorInput().blocked).toBe(false);
-      press(ctx);
       expect(press(ctx, 12).actions).toEqual([{ type: 'shift', move: 'up' }]);
     });
 
@@ -1087,10 +1103,12 @@ describe('gamepad source', () => {
       press(ctx, 13, 9);
       press(ctx, 13);
       press(ctx, 13, 9);
+      expect(press(ctx, 13).actions).toEqual([]);
       expect(ctx.controller.mirrorInput().selected).toBeNull();
       expect(press(ctx, 13).actions).toEqual([]);
       // Re-selecting while still holding the button stays inert until released.
       press(ctx, 13, 9);
+      press(ctx, 13);
       expect(ctx.controller.mirrorInput().selected).toBe('left');
       expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
       press(ctx);
@@ -1102,6 +1120,7 @@ describe('gamepad source', () => {
       const ctx = xboxController();
       expect(press(ctx, 12).actions).toEqual([{ type: 'shift', move: 'up' }]);
       press(ctx, 12, 9);
+      press(ctx, 12);
       expect(ctx.controller.mirrorInput().selected).toBe('left');
       expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 0 });
       press(ctx);
@@ -1125,7 +1144,7 @@ describe('gamepad source', () => {
     describe('secondary switches (#100)', () => {
       const R3 = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 
-      it('R3 + D-pad Left, Up and Right toggle the seatbelt, hazard and ignition; Down does nothing', () => {
+      it('R3 + D-pad toggles the seatbelt, hazard and ignition, and Down confirms a step', () => {
         const ctx = xboxController();
         press(ctx, R3);
         expect(press(ctx, R3, LEFT).actions).toEqual([{ type: 'toggle-seatbelt' }]);
@@ -1134,7 +1153,7 @@ describe('gamepad source', () => {
         press(ctx, R3);
         expect(press(ctx, R3, RIGHT).actions).toEqual([{ type: 'toggle-ignition' }]);
         press(ctx, R3);
-        expect(press(ctx, R3, DOWN).actions).toEqual([]);
+        expect(press(ctx, R3, DOWN).actions).toEqual([{ type: 'acknowledge-step' }]);
         // Holding a direction toggles once, not every poll.
         press(ctx, R3);
         press(ctx, R3, LEFT);
@@ -1259,6 +1278,171 @@ describe('gamepad source', () => {
         expect(press(ctx, 3).actions).toEqual([]);
         press(ctx);
         expect(press(ctx, 3).actions).toEqual([{ type: 'toggle-ignition' }]);
+      });
+    });
+
+    describe('views on Menu + D-pad (#141)', () => {
+      const R3 = 11, MENU = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+      const VIEWS = [[UP, 'camera'], [RIGHT, 'overhead'], [LEFT, 'trajectory'], [DOWN, 'sensors']] as const;
+      const selected = (ctx: ReturnType<typeof xboxController>) => ctx.controller.mirrorInput().selected;
+
+      it('each direction switches its view once per press', () => {
+        const ctx = xboxController();
+        for (const [direction, view] of VIEWS) {
+          press(ctx, MENU);
+          expect(press(ctx, MENU, direction).actions, view).toEqual([{ type: 'toggle-view', view }]);
+          expect(press(ctx, MENU, direction).actions, view).toEqual([]);
+        }
+      });
+
+      it('works while no mirror may be selected, and reports no blocked selection', () => {
+        const ctx = xboxController();
+        ctx.controller.setMirrorAdjustAllowed(false);
+        press(ctx, MENU);
+        expect(press(ctx, MENU, UP).actions).toEqual([{ type: 'toggle-view', view: 'camera' }]);
+        press(ctx, MENU);
+        press(ctx);
+        expect(ctx.controller.mirrorInput().blocked).toBe(false);
+      });
+
+      it('a tap selects a mirror on release, not on press', () => {
+        const ctx = xboxController();
+        press(ctx, MENU);
+        expect(selected(ctx)).toBeNull();
+        press(ctx);
+        expect(selected(ctx)).toBe('left');
+        press(ctx);
+        expect(selected(ctx)).toBe('left');
+      });
+
+      it('used in a combination, Menu selects nothing; the next tap does', () => {
+        const ctx = xboxController();
+        press(ctx, MENU);
+        press(ctx, MENU, LEFT);
+        press(ctx, MENU);
+        press(ctx);
+        expect(selected(ctx)).toBeNull();
+        press(ctx, MENU);
+        press(ctx);
+        expect(selected(ctx)).toBe('left');
+      });
+
+      it('does not tilt the selected mirror or shift, even when the direction outlasts Menu', () => {
+        const ctx = xboxController();
+        press(ctx, MENU);
+        press(ctx);
+        press(ctx, MENU);
+        expect(press(ctx, MENU, UP).actions).toEqual([{ type: 'toggle-view', view: 'camera' }]);
+        expect(ctx.controller.mirrorInput()).toMatchObject({ selected: 'left', intent: { yaw: 0, pitch: 0 } });
+        expect(press(ctx, UP).actions).toEqual([]);
+        expect(ctx.controller.mirrorInput()).toMatchObject({ selected: 'left', intent: { yaw: 0, pitch: 0 } });
+        press(ctx);
+        press(ctx, UP);
+        expect(ctx.controller.mirrorInput().intent).toEqual({ yaw: 0, pitch: 1 });
+      });
+
+      it('a tilt already held stops when Menu goes down', () => {
+        const ctx = xboxController();
+        press(ctx, MENU);
+        press(ctx);
+        press(ctx, UP);
+        expect(ctx.controller.mirrorInput().intent.pitch).toBe(1);
+        expect(press(ctx, UP, MENU).actions).toEqual([]);
+        expect(ctx.controller.mirrorInput().intent.pitch).toBe(0);
+      });
+
+      it('Menu or a direction held through a reset, a new calibration or a lost pad does not fire', () => {
+        const resets: ((ctx: ReturnType<typeof xboxController>) => void)[] = [
+          (ctx) => ctx.controller.clear(),
+          (ctx) => ctx.controller.setCalibration(xbox()),
+          (ctx) => { ctx.world.pads = []; ctx.controller.poll(); },
+        ];
+        for (const reset of resets) {
+          const ctx = xboxController();
+          press(ctx, MENU);
+          reset(ctx);
+          press(ctx, MENU);
+          press(ctx);
+          expect(selected(ctx)).toBeNull();
+
+          press(ctx, MENU);
+          press(ctx, MENU, DOWN);
+          reset(ctx);
+          expect(press(ctx, MENU, DOWN).actions).toEqual([]);
+          expect(press(ctx, MENU, DOWN).actions).toEqual([]);
+          expect(press(ctx, DOWN).actions).toEqual([]);
+        }
+      });
+
+      it('R3 + down held through a reset does not confirm', () => {
+        const ctx = xboxController();
+        press(ctx, R3);
+        press(ctx, R3, DOWN);
+        ctx.controller.clear();
+        expect(press(ctx, R3, DOWN).actions).toEqual([]);
+        expect(press(ctx, DOWN).actions).toEqual([]);
+      });
+
+      it('with both held R3 wins, and neither does its own job on release', () => {
+        const ctx = xboxController();
+        press(ctx, MENU, R3);
+        expect(press(ctx, MENU, R3, DOWN).actions).toEqual([{ type: 'acknowledge-step' }]);
+        press(ctx, MENU, R3);
+        press(ctx);
+        expect(selected(ctx)).toBeNull();
+        expect(ctx.controller.lookInput().recenter).toBe(false);
+      });
+
+      it('a mirror button captured elsewhere acts on press, and Menu still switches views', () => {
+        const ctx = xboxController();
+        const { lookBackButton: _freed, mirrorButton: _old, ...rest } = xbox();
+        ctx.controller.setCalibration({ ...rest, mirrorButton: 3 });
+        ctx.controller.poll();
+        press(ctx);
+        press(ctx, 3);
+        expect(selected(ctx)).toBe('left');
+        press(ctx);
+        press(ctx, MENU);
+        expect(press(ctx, MENU, UP).actions).toEqual([{ type: 'toggle-view', view: 'camera' }]);
+        press(ctx, MENU);
+        press(ctx);
+        expect(selected(ctx)).toBe('left');
+      });
+
+      it('a captured button replaces the combination for that action only', () => {
+        const ctx = xboxController();
+        const { lookBackButton: _y, lookLeftButton: _x, ...rest } = xbox();
+        ctx.controller.setCalibration({ ...rest, cameraViewButton: 3, acknowledgeButton: 2 });
+        ctx.controller.poll();
+        press(ctx);
+        expect(press(ctx, 3).actions).toEqual([{ type: 'toggle-view', view: 'camera' }]);
+        expect(press(ctx, 3).actions).toEqual([]);
+        expect(press(ctx, 2).actions).toEqual([{ type: 'acknowledge-step' }]);
+        press(ctx, MENU);
+        expect(press(ctx, MENU, UP).actions).toEqual([]);
+        press(ctx, MENU);
+        expect(press(ctx, MENU, DOWN).actions).toEqual([{ type: 'toggle-view', view: 'sensors' }]);
+        press(ctx);
+        press(ctx, R3);
+        expect(press(ctx, R3, DOWN).actions).toEqual([]);
+        press(ctx, R3);
+        expect(press(ctx, R3, LEFT).actions).toEqual([{ type: 'toggle-seatbelt' }]);
+      });
+
+      it('a wheel uses its captured buttons, inert when held across a reset', () => {
+        const ctx = xboxController();
+        ctx.controller.setCalibration({ ...wheel, deviceId: 'w', throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
+          acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 12 });
+        ctx.controller.poll();
+        press(ctx);
+        expect(press(ctx, 8).actions).toEqual([{ type: 'acknowledge-step' }]);
+        expect(press(ctx, 9).actions).toEqual([{ type: 'toggle-view', view: 'camera' }]);
+        expect(press(ctx, 10).actions).toEqual([{ type: 'toggle-view', view: 'overhead' }]);
+        expect(press(ctx, 11).actions).toEqual([{ type: 'toggle-view', view: 'trajectory' }]);
+        expect(press(ctx, 12).actions).toEqual([{ type: 'toggle-view', view: 'sensors' }]);
+        press(ctx, 8);
+        ctx.controller.clear();
+        expect(press(ctx, 8).actions).toEqual([]);
       });
     });
 
