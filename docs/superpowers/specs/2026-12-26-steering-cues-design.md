@@ -47,8 +47,8 @@ Correcting a car that is not in place, one move at a time, always from a standst
 | The car | What the cues ask |
 |---|---|
 | Fits if it rolls on | Roll straight until the whole car is in the bay |
-| Can get there from where it stands | The clear way with the fewest moves: turn, roll straight, turn parallel, roll on |
-| Cannot, but can get back to the start | The same way back to where the lesson starts, and enter again |
+| Can get there in a few moves | The clear way with the fewest: turn, roll straight, turn parallel, roll on |
+| Would need more moves than coming in again | Back to where the lesson starts, and enter again |
 | Can do neither in one go | The one move after which it can |
 
 **Settled:** a correction names no angle in degrees. A learner who brakes late is stopped early on purpose, so the car
@@ -68,6 +68,8 @@ The next phase begins where the turn back would end on the line if this learner 
 - **Standing still.** A car that stands keeps its cue for as long as the learner reads. A learner may hold the brake to
   read each new cue, and then go on.
 - **Not in circles.** A move that was asked for from the same place before costs more, so another way is tried.
+- **Nobody is late by the same time twice.** A learner may take a third longer than they usually do. A way that leaves
+  no room for that costs more, and nobody is asked to stop in a place shorter than they can manage.
 - **Hands are not exact.** During a move the car is stopped when there is no room ahead for the way it is really going.
 
 - **Stop first.** A correction begins with *Dừng lại*. Then, standing: start the engine, change gear, release the parking
@@ -101,8 +103,9 @@ simulated time before it shows, so a car that rocks as it stops does not make th
 - `src/lessons/cue-follower-test-utils.ts` is a learner who knows only what the card shows, is up to a second late, steers
   at a beginner's speed, starts a little off, and may miss a cue.
 - Four sweeps drive lessons 1 to 4 in both cars with it, a few cases in `npm test` and all of them at night:
-  `steering-cues.sweep.test.ts` (late and imprecise), `.slow.sweep.test.ts` (up to 3 s late, or braking to read; at most
-  25 cues), `.missed.sweep.test.ts` (misses each cue in turn) and `.lost.sweep.test.ts` (first steers without the card).
+  `steering-cues.sweep.test.ts` (late and imprecise), `.slow.sweep.test.ts` (up to 3 s late, or braking to read, in at most
+  25 cues; and learners drawn at random who are late by a different time at every cue), `.missed.sweep.test.ts` (misses each cue in turn) and `.lost.sweep.test.ts` (first steers without the card, or
+  rolls straight past).
 - `steering-way.test.ts` checks that the ways end in the bay and go through nothing. `steering-cues.test.ts` checks which
   cue shows for a given place; a browser test that the line shows, changes and can be
   switched off.
