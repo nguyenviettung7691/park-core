@@ -80,6 +80,23 @@ async function applyUpdate(page: Page) {
   await enterLessonMenu(page);
 }
 
+/**
+ * The states of the saved releases in this browser context, sorted, as the browser itself reports
+ * them: a page outside the app cannot read its service workers.
+ */
+async function watchReleases(page: Page) {
+  const states = new Map<string, string>();
+  const session = await page.context().newCDPSession(page);
+  session.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+    for (const { versionId, status } of versions) {
+      if (status === 'redundant') states.delete(versionId);
+      else states.set(versionId, status);
+    }
+  });
+  await session.send('ServiceWorker.enable');
+  return () => [...states.values()].sort();
+}
+
 test('works offline right after the first download', async ({ page }) => {
   await openApp(page);
   await markPage(page);
@@ -235,10 +252,15 @@ test('an ignored update takes over after all tabs close', async ({ page, context
   await openApp(page);
   await waitReady(page);
   await offerReleaseTwo(page);
-  await context.newPage(); // keeps the browser context open
+  const blank = await context.newPage(); // keeps the browser context open
+  const releases = await watchReleases(blank);
+  await expect.poll(releases).toEqual(['activated', 'installed']);
   await page.close();
+  // close() returns before the browser has let go of the page. An app opened in that gap counts as a
+  // second tab: it gets release 1, and release 2 then waits until that tab closes too (#147).
+  await expect.poll(releases, { timeout: 30_000 }).toEqual(['activated']);
   const again = await context.newPage();
   await openApp(again);
-  await expect.poll(() => releaseOf(again, SEDAN), { timeout: 30_000 }).toBe('2');
+  expect(await releaseOf(again, SEDAN)).toBe('2');
   await expect(again.locator('#update-available')).toHaveText('');
 });
