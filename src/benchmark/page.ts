@@ -1,6 +1,7 @@
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
 import { createPreview as defaultCreatePreview } from '../render/preview';
 import { vi } from '../messages';
+import { fitDrawingBuffer } from '../render/fit';
 import type { SceneAssets, SettingsSaveV1 } from '../runtime-types';
 import { npcCarModels, scheduleForMode } from '../world/actor-schedules';
 import { loadSceneAssets as defaultLoadSceneAssets } from '../world/assets';
@@ -8,8 +9,8 @@ import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { createMeasurement, type Measurement, type MeasurementTiming } from './metrics';
 import { getGraphicsSuggestions, isReferenceComparable } from './results';
 import {
-  BENCHMARK_CASES, MAX_INVALID_ATTEMPTS, REQUIRED_DRAWING_BUFFER, WORKLOAD_VERSION,
-  buildReport, validateMachine, workloadSettings,
+  BENCHMARK_CASES, MAX_INVALID_ATTEMPTS, TARGET_DRAWING_BUFFER, WORKLOAD_VERSION,
+  buildReport, isTargetSize, validateMachine, workloadSettings,
   type BenchmarkCase, type CaseOutcome, type EnvironmentInfo, type InvalidAttempt,
   type MachineMetadata,
 } from './report';
@@ -70,6 +71,7 @@ export function createEnvironmentReader(): () => EnvironmentInfo {
     return {
       userAgent: navigator.userAgent,
       viewport: { width: window.innerWidth, height: window.innerHeight },
+      screen: { width: window.screen.width, height: window.screen.height },
       devicePixelRatio: window.devicePixelRatio,
       renderer,
     };
@@ -119,6 +121,17 @@ const PLACE_LABEL = {
 const caseLabel = (c: BenchmarkCase) =>
   `${VEHICLE_LABEL[c.vehicleId]} · ${CAMERA_LABEL[c.cameraMode]} · ${PLACE_LABEL[c.environmentId]}`;
 const CASE_COUNT = BENCHMARK_CASES.length;
+
+type Size = EnvironmentInfo['screen'];
+const sizeLabel = ({ width, height }: Size) => `${width}×${height}`;
+const drawnSize = (sample: PreviewFrameSample): Size =>
+  ({ width: sample.drawingWidthPx, height: sample.drawingHeightPx });
+/** What the simulator draws when it fills the screen. */
+const wholeScreenSize = ({ screen, devicePixelRatio }: EnvironmentInfo) =>
+  fitDrawingBuffer(screen.width, screen.height, devicePixelRatio);
+/** The browser rounds the screen to whole CSS pixels, which an odd scale turns into a pixel or two. */
+const nearSize = (a: Size, b: Size | null) =>
+  b !== null && Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
 
 type PageState = 'setup' | 'loading' | 'ready' | 'starting' | 'running' | 'closed';
 
@@ -224,7 +237,8 @@ export function createBenchmarkPage(
     ]
     : [
       'Màn hình đặt ở 60 Hz, trình duyệt ở mức thu phóng 100%, âm thanh tắt.',
-      'Cần vùng vẽ thực tế 2560×1440; kích thước khác sẽ bị tính là không hợp lệ.',
+      'Mở toàn màn hình (F11). Mục tiêu tính cho vùng vẽ 2560×1440. Màn hình khác vẫn đo được ở kích ' +
+        'thước của nó, nhưng không có kết luận đạt hay không đạt.',
       'Trong lúc đo, không chạm chuột, phím hay tay lái; Esc để hủy.',
     ];
   const intro = element('div', { className: 'bm-intro' },
@@ -309,6 +323,8 @@ export function createBenchmarkPage(
         });
         item.dataset.comparable = String(comparable);
         const verdict = embedded && !comparable ? 'không so sánh với mục tiêu tham khảo'
+          : outcome.drawingBuffer && !isTargetSize(outcome.drawingBuffer)
+            ? `vẽ ${sizeLabel(outcome.drawingBuffer)}, không kết luận cho mục tiêu ${sizeLabel(TARGET_DRAWING_BUFFER)}`
           : timing.testOnly ? 'chế độ thử nghiệm, không có kết luận'
             : result.verdict ? (embedded ? 'đạt mục tiêu tham khảo' : 'đạt mục tiêu')
               : (embedded ? 'không đạt mục tiêu tham khảo' : 'không đạt mục tiêu');
@@ -372,14 +388,7 @@ export function createBenchmarkPage(
     outcomes.set(targetCase.id, {
       caseId: targetCase.id,
       result: complete ? snapshot : { ...snapshot, samples: [] },
-      drawingBuffer: complete
-        ? embedded && snapshot.samples.length > 0
-          ? {
-            width: snapshot.samples[snapshot.samples.length - 1]!.drawingWidthPx,
-            height: snapshot.samples[snapshot.samples.length - 1]!.drawingHeightPx,
-          }
-          : { ...REQUIRED_DRAWING_BUFFER }
-        : null,
+      drawingBuffer: complete ? drawnSize(snapshot.samples[snapshot.samples.length - 1]!) : null,
     });
     if (!complete) {
       invalidAttempts.push({ caseId: targetCase.id, reason });
@@ -411,10 +420,10 @@ export function createBenchmarkPage(
       invalidateRun('Kích thước cửa sổ hoặc tỉ lệ điểm ảnh (DPR) đã thay đổi.');
       return;
     }
-    if (!embedded && (sample.drawingWidthPx !== REQUIRED_DRAWING_BUFFER.width ||
-        sample.drawingHeightPx !== REQUIRED_DRAWING_BUFFER.height)) {
-      invalidateRun(`Vùng vẽ ${sample.drawingWidthPx}×${sample.drawingHeightPx}, cần ` +
-        `${REQUIRED_DRAWING_BUFFER.width}×${REQUIRED_DRAWING_BUFFER.height}.`);
+    const drawn = drawnSize(sample), whole = wholeScreenSize(runEnvironment);
+    if (!embedded && !isTargetSize(drawn) && !nearSize(drawn, whole)) {
+      invalidateRun(`Vùng vẽ ${sizeLabel(drawn)}, cần ${sizeLabel(TARGET_DRAWING_BUFFER)} hoặc toàn màn hình` +
+        `${whole ? ` (${sizeLabel(whole)})` : ''}. Nhấn F11 để mở toàn màn hình.`);
       return;
     }
     measurement.observe(sample);
