@@ -44,6 +44,8 @@ describe('a learner who only follows the cues', () => {
     'finishes lesson $lesson in the $car on a $source, acting $acts, $start', ({ lesson, car, source, acts, start, hand }) => {
       const drive = followCues(lesson, car, { ...hands[hand], delayS: delays[acts](), source, start: starts[start] });
       expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+      // Who does brake when told to is not told off for it.
+      expect(drive.cues.filter(({ cue }) => cue?.action === 'stop-now')).toEqual([]);
     });
 });
 

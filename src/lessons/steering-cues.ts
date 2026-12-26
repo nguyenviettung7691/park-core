@@ -191,7 +191,7 @@ interface Plan extends Move {
   /** The car has to stop before this move. */
   readonly halt: boolean;
   /** Where the car was when it was told to stop, while it has not. */
-  readonly stopFrom: { readonly x: number; readonly z: number; readonly leftRad: number } | null;
+  readonly stopFrom: { readonly x: number; readonly z: number } | null;
   /** The move began at a standstill. */
   readonly fromRest: boolean;
   /** It drove on well past there. */
@@ -221,9 +221,12 @@ const REACTION_RANGE_S = [0.2, 1.4] as const;
 const REST_S = 0.3;
 /** Creep starts at once, so a car that stands this long with nothing holding it is against something. */
 const HELD_UP_S = 1.5;
-/** A car that has gone this much further since it was told to stop is told again. */
-const PASSED_M = 1.2;
-const PASSED_RAD = 10 * deg;
+/**
+ * A car that has gone this much further since it was told to stop, without braking, is told again. Further
+ * than a slow learner takes to brake: it creeps faster forwards.
+ */
+const PASSED_M = { D: 1.25, R: 0.7 } as const;
+const BRAKING = 0.1;
 const SPARE_M = 0.25;
 /** Steering lightly turns the car about this fast compared with full lock; it takes this long to stop turning. */
 const LIGHT_SETTLE_S = 0.6;
@@ -247,7 +250,7 @@ function nextPlan(
   const radiusM = profile.wheelbaseM / Math.tan(profile.steeringWheelLockRad / profile.steeringRatio);
   const wheelRight = -car.steeringWheelRad / profile.steeringWheelLockRad;
   const [rearX] = toRegion(rearAxleCenter(car.pose, profile), region);
-  const [, z] = toRegion(car.pose.positionM, region);
+  const [x, z] = toRegion(car.pose.positionM, region);
   const leftRad = wrap(car.headingRad - region.headingRad);
   const plan: Plan = before ?? {
     phase: lesson.straight ? 'roll' : 'in', gear: lesson.gear, side: 0, action: 'stop', watch: 'not-in-place',
@@ -259,8 +262,8 @@ function nextPlan(
   // Told to stop, the learner is told nothing else until the car stands, unless it drives on.
   if (plan.stopFrom && !still) {
     const { stopFrom } = plan;
-    const droveOn = Math.hypot(rearX - stopFrom.x, z - stopFrom.z) > PASSED_M
-      || Math.abs(wrap(leftRad - stopFrom.leftRad)) > PASSED_RAD;
+    const droveOn = car.brake < BRAKING
+      && Math.hypot(x - stopFrom.x, z - stopFrom.z) > PASSED_M[car.gear === 'R' ? 'R' : 'D'];
     return { ...plan, passed: plan.passed || droveOn, stoodS, heldUpS: 0 };
   }
 
@@ -282,7 +285,7 @@ function nextPlan(
       return { ...plan, careful, halt: false, stopFrom: null, passed: false, fromRest: plan.fromRest || plan.halt, stoodS, heldUpS };
     }
     const halt = !still && (careful || move.gear !== plan.gear) && move.phase !== 'stop';
-    const stopFrom = halt || (move.phase === 'stop' && !still) ? { x: rearX, z, leftRad } : null;
+    const stopFrom = halt || (move.phase === 'stop' && !still) ? { x, z } : null;
     return { ...move, careful, line, halt, stopFrom, passed: false, fromRest: still, stoodS, heldUpS: 0 };
   };
   const stop = (watch: CueWatch): Plan => {
@@ -408,8 +411,10 @@ function nextPlan(
     return stop('not-parallel');
   }
   if (heldUpS > HELD_UP_S) return choose(other(gear), true);
+  const backAtStart = line === 'start' && (gear === 'D' ? z - leadM <= lesson.start.z : z + leadM >= lesson.start.z);
+  // A car that gets back there askew is turned parallel first, as far as there is room.
   const outOfRoom = line === 'bay' ? roomIn(gear) - leadM < 0.1
-    : gear === 'D' ? z - leadM <= lesson.start.z : z + leadM >= lesson.start.z;
+    : backAtStart && (Math.abs(leftRad) < 6 * deg || roomIn(gear) - leadM < 0.1);
   if (outOfRoom) {
     if (!still) return stop(line === 'start' ? 'back-to-start' : 'no-room');
     return line === 'start' ? choose(lesson.gear, false) : choose(other(gear), true);
@@ -489,7 +494,7 @@ export function nextSteering(
   let unansweredS = state?.unansweredS ?? null;
   if (unansweredS !== null) {
     unansweredS += deltaS;
-    if (car.brake > 0.1) {
+    if (car.brake > BRAKING) {
       reactionS = (reactionS + clamp(unansweredS, ...REACTION_RANGE_S)) / 2;
       unansweredS = null;
     } else if (state?.shown?.action !== 'stop') unansweredS = null;
@@ -501,6 +506,6 @@ export function nextSteering(
   if (sameCue(cue, state.shown)) return { ...learnt, shown: state.shown, next: state.shown, heldS: 0 };
   const heldS = sameCue(cue, state.next) ? state.heldS + deltaS : deltaS;
   if (heldS < STEADY_S) return { ...learnt, shown: state.shown, next: cue, heldS };
-  if (cue?.action === 'stop' && car.brake < 0.1 && car.totalSpeedMps >= LINEAR_SPEED_LIMIT_MPS) learnt.unansweredS = 0;
+  if (cue?.action === 'stop' && car.brake < BRAKING && car.totalSpeedMps >= LINEAR_SPEED_LIMIT_MPS) learnt.unansweredS = 0;
   return { ...learnt, shown: cue, next: cue, heldS: 0 };
 }

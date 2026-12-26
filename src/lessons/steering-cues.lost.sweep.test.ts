@@ -12,6 +12,7 @@ const wrongTurns = {
   'the wrong way': [{ steering: 1, forS: 3 }],
   'to and fro': [{ steering: -1, forS: 2 }, { steering: 1, forS: 3 }, { steering: 0, forS: 1.5 }],
   'nowhere': [{ steering: 0, forS: 6 }],
+  'hard over': [{ steering: -1, forS: 6 }],
 } as const;
 const lost = lessons.flatMap((lesson) => cars.flatMap((car) =>
   (Object.keys(wrongTurns) as (keyof typeof wrongTurns)[]).map((turned) => ({ lesson, car, turned }))));
@@ -21,5 +22,9 @@ describe('a learner who first steers without looking at the card', () => {
     'is led back in lesson $lesson in the $car after steering $turned', ({ lesson, car, turned }) => {
       const drive = followCues(lesson, car, { delayS: () => 0.6, source: 'keyboard', wander: wrongTurns[turned] });
       expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+      // Never the same two cues again and again.
+      const shown = drive.cues.map(({ cue }) => JSON.stringify(cue));
+      const pairs = shown.slice(1).map((cue, index) => shown[index] + cue);
+      for (const pair of pairs) expect(pairs.filter((other) => other === pair).length, pair).toBeLessThanOrEqual(3);
     });
 });

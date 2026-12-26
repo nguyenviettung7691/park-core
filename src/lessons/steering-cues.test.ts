@@ -129,6 +129,28 @@ describe('steering cues', () => {
     expect(one.see(one.at({ x: 0, z: -0.8, leftDeg: 16, speed: 0.8, wheel: 1 }))).toEqual({ action: 'stop-now', go: null, watch: 'passed' });
   });
 
+  it('do not press a learner who is already braking', () => {
+    const one = learner(3, 'sedan');
+    one.see(one.start);
+    one.see(one.at({ x: -0.1, z: 3.2, leftDeg: -34, speed: 0.8, wheel: 0 }));
+    expect(one.see(one.at({ x: 0, z: 0.5, leftDeg: -1, speed: 0.8, wheel: 1 }))?.action).toBe('stop');
+    expect(one.see(one.at({ x: 0, z: -0.8, leftDeg: 16, speed: 0.3, wheel: 1 }, { brake: 0.8 }))?.action).toBe('stop');
+  });
+
+  it('turn a car that is askew at the start line parallel before it is stopped there', () => {
+    const one = learner(1, 'sedan');
+    const back = (x: number, z: number, leftDeg: number, speed = 0.5) =>
+      one.see(one.at({ x, z, leftDeg, speed, wheel: speed ? -1 : 0 }, { gear: 'R' }));
+    one.see(one.start);
+    expect(one.see(one.at({ x: 2.87, z: 11.35, leftDeg: -54, speed: 0.8, wheel: -1 }))?.action).toBe('stop');
+    expect(one.see(one.at({ x: 3.27, z: 11.07, leftDeg: -54 }))?.action).toBe('gear-r');
+    expect(back(3.27, 11.07, -54, 0)).toMatchObject({ action: 'straighten', go: 'R' });
+    expect(back(3.03, 11.24, -54)).toMatchObject({ action: 'stop', watch: 'before-turning' });
+    expect(back(2.84, 11.38, -54, 0)).toMatchObject({ action: 'full-right', go: 'R', watch: 'parallel-bay' });
+    expect(back(1.5, 12.4, -35)).toMatchObject({ action: 'full-right', watch: 'parallel-bay' });
+    expect(back(0.05, 13.8, -3)).toMatchObject({ action: 'stop' });
+  });
+
   it('move a car away from the kerb forwards, never by swinging its nose into it', () => {
     const one = learner(4, 'sedan');
     expect(one.see(one.at({ x: 0.2, z: 0 }))?.action).toBe('gear-d');
