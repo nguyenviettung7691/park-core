@@ -18,6 +18,7 @@ import {
   wheelStopTouchingPose,
 } from '../lessons/scenario-test-utils';
 import { collidersForScenario } from '../world/colliders';
+import { casesNow } from '../world/sweep-test-utils';
 
 const H = 1 / 120;
 const IDS: readonly VehicleId[] = ['sedan', 'cuv'];
@@ -221,7 +222,7 @@ describe('tyre-edge physics in the rig', () => {
 
   const LOCK_CASES = IDS.flatMap((id) => (['D', 'R'] as const).flatMap((gear) =>
     [1, -1, 0.6, -0.6].flatMap((steering) => [0.3, 0.8].map((gap) => ({ id, gear, steering, gap })))));
-  it.each(LOCK_CASES)('$id: creeping in $gear at steering $steering from $gap m never climbs the curb',
+  it.each(casesNow(LOCK_CASES, (_, i) => i % 3 === 0))('$id: creeping in $gear at steering $steering from $gap m never climbs the curb',
     ({ id, gear, steering, gap }) => {
       const p = profiles[id];
       const faceX = 4.05;
@@ -250,7 +251,7 @@ describe('tyre-edge physics in the rig', () => {
   const STEER_CASES = IDS.flatMap((id) => (['D', 'R'] as const).flatMap((gear) =>
     (['brake', 'creep'] as const).flatMap((mode) => (['gamepad', 'keyboard'] as const).flatMap(
       (source) => STEER_GAPS.map((gap) => ({ id, gear, mode, source, gap }))))));
-  it.each(STEER_CASES)('$id: $mode in $gear, $source steer to lock toward the curb from $gap m '
+  it.each(casesNow(STEER_CASES, (_, i) => i % 5 === 0))('$id: $mode in $gear, $source steer to lock toward the curb from $gap m '
     + 'only rubs it', ({ id, gear, mode, source, gap }) => {
     const p = profiles[id];
     const faceX = 4.05;
@@ -504,7 +505,7 @@ describe('tyre-edge physics in the rig', () => {
   const POP_CASES = IDS.flatMap((id) => (['D', 'R'] as const).flatMap((gear) =>
     (['curb', 'wheel-stop'] as const).flatMap((kind) => [0, 20, 30].flatMap((angleDeg) =>
       [1, 1.5, 2.5, 3, 4].map((speed) => ({ id, gear, kind, angleDeg, speed }))))));
-  it.each(POP_CASES)('$id: coasting in $gear at $speed m/s, $angleDeg deg through a $kind, no pop',
+  it.each(casesNow(POP_CASES, (_, i) => i % 7 === 0))('$id: coasting in $gear at $speed m/s, $angleDeg deg through a $kind, no pop',
     ({ id, gear, kind, angleDeg, speed }) => {
       const a = angleDeg * Math.PI / 180;
       // Travel direction in world xz (forward is (-sin yaw, -cos yaw); in R the car moves backward).

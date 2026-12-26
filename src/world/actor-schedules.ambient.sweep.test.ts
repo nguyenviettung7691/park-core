@@ -170,7 +170,7 @@ describe('actor schedules', () => {
       const cases = [
         // Outside the door it comes out of (the car starts out of the learner's reach).
         { environmentId: 'alley', x: -2, z: -1.45, actorId: 'ped-alley-ambient', leaveS: 30 },
-        // Outside the lobby door (basement-traffic.test.ts has the cars, which start upstairs).
+        // Outside the lobby door (basement-traffic.sweep.test.ts has the cars, which start upstairs).
         { environmentId: 'garage', x: 9.8, z: 17.2, actorId: 'ped-garage-north', leaveS: 40 },
         { environmentId: 'roadside', x: -2.6, z: 55, actorId: 'car-roadside-left', leaveS: 15 },
       ] as const;
@@ -268,7 +268,7 @@ describe('actor schedules', () => {
 
     it('ambient schedule is periodic', () => {
       const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-      for (const environmentId of ['garage', 'roadside'] as const) {
+      for (const environmentId of casesNow(['garage', 'roadside'] as const, (id) => id === 'roadside')) {
         const periods = ambientSchedules[environmentId].map(({ periodS }) => periodS);
         const lcm = periods.reduce((a, b) => (a * b) / gcd(a, b));
         const sampleAtS = 47;

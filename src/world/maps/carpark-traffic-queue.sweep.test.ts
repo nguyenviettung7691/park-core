@@ -15,9 +15,9 @@ describe('the car park L1 car and a learner with the tour queued behind', () => 
     ...[-13, -12, -11].map((x) => ['west', x, NORTH_Z, EAST] as const),
     ...[17, 16, 14.5].map((x) => ['east', x, SOUTH_Z, WEST] as const),
   ];
-  it.each(queues)('the L1 car keeps lapping past a learner who stands short of the junction off the %s ramp, x = %d, the tour behind',
+  it.each(casesNow(queues, (_, i) => i % 3 === 1))('the L1 car keeps lapping past a learner who stands short of the junction off the %s ramp, x = %d, the tour behind',
     (_side, x, z, yawRad) => {
-      for (const profile of Object.values(profiles)) {
+      for (const profile of casesNow(Object.values(profiles), ({ id }) => id === 'cuv')) {
         const learner = learnerOn(profile, x, L1, z, yawRad);
         const placeM = pathMAt(tour, x, z, L1);
         let state = carsAt(placeM - 20, pathMAt(l1Car, x < 0 ? B_X : A_X, 5, L1)), laps = 0;

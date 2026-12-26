@@ -15,7 +15,7 @@ const CLEAR_X = casesNow([24.5, 25, 26, 27, 28], (x) => x === 24.5);
 // `runTraffic` fails on any overlap and on contact with the learner.
 describe('the two-way street with a learner in the -X lane who lets the +X car by, the -X car queued behind', () => {
   it('brings the +X car past in every period for as long as the learner stands there', () => {
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
       for (const x of CLEAR_X) {
         const name = `${profile.id} at x = ${x}`;
         const { finishedAtS, longestStop } = runTraffic('two-way', () => learnerAtPose(profile, x, LANE_Z, WEST), 240, name);

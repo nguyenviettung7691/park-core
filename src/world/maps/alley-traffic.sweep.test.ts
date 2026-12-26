@@ -82,7 +82,7 @@ describe('alley traffic', () => {
   });
 
   it('waits at the gateway for a learner about to turn the corner, and flows with one parked at the start', () => {
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'sedan')) {
       // Down lane A and round corner 1 at 1.5 m/s, on the line `alley.test.ts` turns on, just
       // when the car comes to its line. It is there from when it sets off until it is round, for
       // the walkers would hold it up.
@@ -117,7 +117,7 @@ describe('alley traffic', () => {
   });
 
   it('reverses out from a learner coming the wrong way up lane C and along the cross lane', () => {
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
       const wrongWay = [
         { label: 'lane C', from: [12.3, -16.2], yawRad: BACK, toM: 4, startS: 12 },
         { label: 'cross lane', from: [8, -2.1], yawRad: WEST, toM: 9, startS: 10 },
@@ -184,7 +184,7 @@ describe('alley traffic', () => {
     ['at the turn', -12, -2.5, 0], ['short of the turn', -12, -1, 0],
   ];
   it('never overlaps two actors, nor jams, over 600 s: learner away, at the start, in each lane both ways, in the bay, in the car\'s way in', () => {
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'sedan')) {
       for (const stand of casesNow(stands, ([name]) => name === 'at the turn' || name.startsWith('in the gateway'))) {
         const [label] = stand;
         const name = `${profile.id} ${label}`;

@@ -19,7 +19,7 @@ describe('actor schedules', () => {
         // the foot of the ramp down.
         garage: [[11.5, 16, Math.PI], [-18, 17.2, 0], [4, -1, Math.PI / 2], [22.9, 4, Math.PI]],
       };
-      for (const profile of vehicles) {
+      for (const profile of casesNow(vehicles, ({ id }) => id === 'sedan')) {
         for (const environmentId of ['roadside', 'garage'] as const) {
           const { positionM: [spawnX, , spawnZ], yawRad: spawnYawRad } = sandboxSpawn(environmentId, profile);
           for (const [x, z, yawRad] of casesNow([...poses[environmentId], [spawnX, spawnZ, spawnYawRad] as const], (_, i) => i === 0)) {
@@ -48,7 +48,7 @@ describe('actor schedules', () => {
 
     it('a learner that parks across a lane whose car turns back and then drives away never makes actors overlap', () => {
       const away = (profile: VehicleProfile) => poseLearner(profile, 60, 60);
-      for (const profile of vehicles) {
+      for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
         // The car turns back from it at 68 s, and it leaves while the car is on its way back with two
         // walkers out.
         const here = poseLearner(profile, 10, -1);

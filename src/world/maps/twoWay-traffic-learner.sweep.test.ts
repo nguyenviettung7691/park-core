@@ -66,7 +66,7 @@ describe('two-way street traffic and a learner on the move', () => {
     };
     /** In the way of the car: some of the body over its side of the road. */
     const over = ({ footprint }: LearnerState) => footprint.some(([x, , z]) => x < LINE_X && x > PAST_ROW_X && z < -0.75);
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
       // Standing beside the row, then on out of it past the waiting car.
       for (const x of [-12, 0, 14]) {
         const from = drivingRoute.filter(([routeX]) => routeX > x);
@@ -91,7 +91,7 @@ describe('two-way street traffic and a learner on the move', () => {
   it('holds the car heading +X short of the row for a learner moving into or out of a gap, or sticking out of one', () => {
     const LINE_EAST_X = -20.5, GAP_EDGE_Z = 0.58, SPEED_MPS = 1.5, SET_OFF_S = 6;
     const outside = ({ footprint }: LearnerState) => footprint.some(([, , z]) => z < GAP_EDGE_Z);
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'sedan')) {
       for (const [i, spot] of casesNow([...parkingSpots.entries()], ([gap]) => gap === 0)) {
         const poses = outOfGap(profile, spot.centerM[0]);
         const step = (atS: number) => Math.max(0, Math.floor((atS - SET_OFF_S) * SPEED_MPS / 0.05));
@@ -132,7 +132,7 @@ describe('two-way street traffic and a learner on the move', () => {
   }, 60_000);
 
   it('reverses the car heading -X out when both are already beside the row', () => {
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
       // It sets off just as the car passes its line, and stops 3 m short of it, bumper to bumper.
       let met = false, metX = 0;
       let reversingS = 0, reversedToX = 0;
@@ -165,7 +165,7 @@ describe('two-way street traffic and a learner on the move', () => {
 
   it('starts no car behind a learner at the start, and none appears when that learner sets off at any moment', () => {
     const PERIOD_S = 120;
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'sedan')) {
       const atStart = learnerAtPose(profile, spawn.x, spawn.z, spawn.yawRad);
       const states: ActorWorldState[] = [];
       const parked = runTraffic('two-way', () => ({ ...atStart }), PERIOD_S, `${profile.id} at the start`,

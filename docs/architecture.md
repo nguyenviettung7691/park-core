@@ -134,7 +134,7 @@ Curbs and basement wheel stops are 0.11 m high. Tyres meet them through
 The curb is 0.11 m because at 0.12 m the sedan's body came within 0.8 mm of the curb top
 under hard reverse braking.
 
-Climbing comes only from momentum. `src/vehicle/edge-physics.test.ts` pins these speeds:
+Climbing comes only from momentum. `src/vehicle/edge-physics.sweep.test.ts` pins these speeds:
 
 | Approach, coasting | Result |
 |---|---|

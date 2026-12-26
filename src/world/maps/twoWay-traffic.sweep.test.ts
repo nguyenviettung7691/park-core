@@ -121,7 +121,7 @@ describe('two-way street traffic', () => {
     }
   });
 
-  it.each(vehicles)('never overlaps two actors, nor jams, over 600 s, and both cars pass in every period, a $id parked in either gap',
+  it.each(casesNow(vehicles, ({ id }) => id === 'cuv'))('never overlaps two actors, nor jams, over 600 s, and both cars pass in every period, a $id parked in either gap',
     (profile) => {
       for (const [i, { centerM: [x, , z], halfWidthM }] of casesNow([...parkingSpots.entries()], ([gap]) => gap === 0)) {
         // As far out as it can be inside the gap.
@@ -144,7 +144,7 @@ describe('two-way street traffic', () => {
 
   it('sends a walker held again on its way back off the road by a door, not away in the open', () => {
     // Held by the learner at (-15, 3.5), then on its way back, it used to vanish in every period of 40 s.
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
       for (const yawRad of casesNow([0, EAST, -EAST], (_, i) => i === 0)) {
         const name = `${profile.id}, yaw ${yawRad.toFixed(2)}`;
         const { leftInOpen } = runTraffic('two-way', () => learnerAtPose(profile, -15, 3.5, yawRad), 200, name);
@@ -153,7 +153,7 @@ describe('two-way street traffic', () => {
     }
   }, 60_000);
 
-  it.each(vehicles)('never overlaps two actors, nor jams, over 600 s, and the car heading -X passes a $id at the start',
+  it.each(casesNow(vehicles, ({ id }) => id === 'sedan'))('never overlaps two actors, nor jams, over 600 s, and the car heading -X passes a $id at the start',
     (profile) => {
       const { finishedAtS, longestStop, startedAtS } = runStand('two-way', profile,
         ['at the start', spawn.x, spawn.z, spawn.yawRad]);

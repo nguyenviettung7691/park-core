@@ -19,7 +19,7 @@ describe('car park cars and a learner on a ramp', () => {
   const tourS = tourTimeS();
 
   it.each(ramps)('waits behind and in front of a learner stopped on the ramp %s, then goes on', (name, x, baseY, yawRad) => {
-    for (const [k, profile] of vehicles.entries()) {
+    for (const [k, profile] of casesNow([...vehicles.entries()], ([index]) => index === 0)) {
       for (const [facing, turnedRad] of [['along', 0], ['against', Math.PI]] as const) {
         const z = [0, 7][k]!;
         const learner = learnerOn(profile, x, baseY + (carparkRamps.footZ - z) / 8, z, yawRad + turnedRad);
@@ -44,7 +44,7 @@ describe('car park cars and a learner on a ramp', () => {
     }
   }, 60_000);
 
-  it.each(each)('waits for a %s driving down the west ramps, against the traffic, until it has backed up again', (_id, profile) => {
+  it.each(casesNow(each, ([id]) => id === 'cuv'))('waits for a %s driving down the west ramps, against the traffic, until it has backed up again', (_id, profile) => {
     const { headZ, footZ } = carparkRamps;
     let metOnRamp = 0, metBeyond = 0;
     for (const [baseY, topY] of [[L0, L1], [L1, L2]] as const) {

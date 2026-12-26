@@ -508,7 +508,7 @@ describe('one-way street traffic', () => {
     ...places.map(([place, learner]) => [place, 1, learner] as const),
     ...places.slice(0, 2).map(([place, learner]) => [place, 0.5, learner] as const),
   ];
-  it.each(runs)('never overlaps, touches or drives against the traffic with the learner %s, at %sx speed',
+  it.each(casesNow(runs, ([place, scale]) => scale === 1 && ['away', 'at the spawn', 'across both lanes'].includes(place)))('never overlaps, touches or drives against the traffic with the learner %s, at %sx speed',
     (place, speedScale, learner) => {
       // 480 s is still two of the 240 s the learner at the spawn is checked over.
       const seconds = place.startsWith('in the') ? 240 : speedScale < 1 ? 480 : 600;
@@ -581,7 +581,7 @@ describe('one-way street traffic', () => {
       const freeS = expectAllOut([[rejoiningCar, 0]], () => away, 60, 'alone').get(rejoiningCar.id)![0]!;
       let gaveWay = false;
       // In steps of 0.1 s where the cars can meet, 0.5 s further out.
-      for (let k = -80; k <= 80; k += !everyCase ? 10 : Math.abs(k) < 50 || k === -50 ? 1 : 5) {
+      for (let k = -80; k <= 80; k += !everyCase ? 20 : Math.abs(k) < 50 || k === -50 ? 1 : 5) {
         const startS = 10 + loopS - mainS + k / 10;
         const finished = expectAllOut([[main, startS], [rejoiningCar, 10]], () => away, 90, `offset ${k / 10} s`);
         gaveWay ||= finished.get(rejoiningCar.id)![0]! - 10 > freeS + 1;
@@ -666,7 +666,7 @@ describe('one-way street traffic', () => {
       };
       const { kerbM } = driver(profile, 0);
       // Looks over a whole 30 s round of the main street's cars, the loop car's start among them.
-      for (let lookS = 0; lookS < 30; lookS += everyCase ? 0.5 : 5) {
+      for (let lookS = 0; lookS < 30; lookS += everyCase ? 0.5 : 10) {
         const learner = driver(profile, lookS, kerbM);
         simulate(carsOnly, learner.learnerAt, 90, `looks at ${lookS} s`);
         expect(learner.isBack(), `looks at ${lookS} s: gets out`).toBe(true);

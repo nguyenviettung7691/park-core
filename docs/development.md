@@ -29,8 +29,8 @@ npx playwright install chromium --only-shell
 | `npm run build` | Type check and production build into `dist` |
 | `npm run preview` | Serves the last build locally |
 | `npm run typecheck` | Type check only |
-| `npm test` | All unit, DOM, physics and asset tests, the wide traffic sweeps with a few cases each |
-| `npm run test:nightly` | The wide traffic sweeps with all their cases |
+| `npm test` | All unit, DOM, physics and asset tests, the wide sweeps with a few cases each |
+| `npm run test:nightly` | The wide sweeps (traffic, curbs) with all their cases |
 | `npm run test:unit:changed` | Unit tests affected since `origin/main` |
 | `npm run test:affected` | The unit and browser tests affected by the branch; add `-- --dry-run` to preview |
 | `npm run test:browser` | The whole browser suite, which is slow |
@@ -58,7 +58,8 @@ After changing `public/park-core-mark.svg`, run `npm run icons:generate` and com
 not fail, because the same tests take twice as long on a slow CI runner as on a fast one. To stay
 within it, a test that tries many places or times goes in a file named `*.sweep.test.ts`. Such a file
 runs a few fixed cases in `npm test` and every case in `npm run test:nightly`
-(`src/world/sweep-test-utils.ts`). `npm run test:affected` runs both when a branch changes code they check.
+(`src/world/sweep-test-utils.ts`). A few run only at night, where a neighbouring file keeps a case for
+every pull request; `npm test` lists those as skipped. `npm run test:affected` runs both when a branch changes code they check.
 
 The rules for writing and labelling tests are in [AGENTS.md](../AGENTS.md). Browser tests
 cover Chromium only.
