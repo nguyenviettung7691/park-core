@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { vi as messages } from '../messages';
+import { deriveGeometry } from '../vehicle/geometry';
+import { profiles } from '../vehicle/profiles';
 import { casesNow } from '../world/sweep-test-utils';
 import { followCues, type Learner } from './cue-follower-test-utils';
 import type { StartOffset } from './lesson-sim-test-utils';
+import { scenarios } from './scenarios';
 
 // Lessons 1 to 4 on the real vehicle physics, driven by a learner who does only what the card says (#140).
 
@@ -40,5 +44,50 @@ describe('a learner who only follows the cues', () => {
     'finishes lesson $lesson in the $car on a $source, acting $acts, $start', ({ lesson, car, source, acts, start, hand }) => {
       const drive = followCues(lesson, car, { ...hands[hand], delayS: delays[acts](), source, start: starts[start] });
       expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+    });
+});
+
+// What the card tells the learner to watch for has to be what they see when they act on the next cue (#140).
+const views = ([3, 4] as const).flatMap((lesson) => cars.flatMap((car) => (['at once', 'after 0.6 s', 'after 1 s'] as const)
+  .flatMap((acts) => Object.keys(starts).map((start) => ({ lesson, car, acts, start })))));
+
+describe('what a cue tells the learner to watch for', () => {
+  it.each(casesNow(views, ({ acts, start }) => acts === 'after 0.6 s' && start === 'at the start'))(
+    'is true in lesson $lesson in the $car, acting $acts, $start', ({ lesson, car, acts, start }) => {
+      const delayS = delays[acts]();
+      const lateS = delayS();
+      const { cues } = followCues(lesson, car, { delayS, source: 'keyboard', start: starts[start] });
+      const profile = profiles[car];
+      const { region } = scenarios[lesson].target;
+      /** The car as the learner acts on its first full lock back, from the middle of the bay. */
+      const [xThen, zThen, leftDeg, mps] = cues.find(({ cue }) => cue?.action === 'full-left' && !cue.go)!.place;
+      const leftRad = leftDeg * Math.PI / 180;
+      const cos = Math.cos(leftRad), sin = Math.sin(leftRad);
+      const forwardM = mps * lateS;
+      const x = xThen - sin * forwardM, z = zThen - cos * forwardM;
+
+      const angle = messages[lesson === 3 ? 'cueWatchAngleLane' : 'cueWatchAngleKerb'];
+      expect(Math.abs(Math.abs(leftDeg) - Number(/(\d+)°/.exec(angle)![1])), `${angle}: ${leftDeg}`).toBeLessThanOrEqual(6);
+
+      if (lesson === 3) {
+        // "until the nose is in the bay"
+        const noseZ = z - cos * ((1 - profile.frontWeightFraction) * profile.wheelbaseM + profile.frontOverhangM);
+        expect(region.halfLengthM - noseZ).toBeGreaterThan(0);
+        return;
+      }
+      // "until the right mirror covers the tail of the car in front", from the driver's eye
+      const { driverEyeLocalM: eye, mirrors } = deriveGeometry(profile);
+      const bearingDeg = (rightM: number, backM: number) => Math.atan2(rightM - eye[0], eye[2] - backM) * 180 / Math.PI;
+      const front = scenarios[4].obstacles.find(({ id }) => id === 'stage3-parked-rear')!;
+      const tail = [-1, 1].map((side) => {
+        const dx = front.centerM[0] + side * front.halfExtentsM[0] - region.centerM[0] - x;
+        const dz = front.centerM[2] + front.halfExtentsM[2] - region.centerM[2] - z;
+        return bearingDeg(cos * dx - sin * dz, sin * dx + cos * dz);
+      });
+      const [mirrorX, , mirrorZ] = mirrors.find(({ centerLocalM }) => centerLocalM[0] > 0.5)!.centerLocalM;
+      const mirrorDeg = bearingDeg(mirrorX, mirrorZ);
+      // Half a mirror wide, and a glance.
+      expect(mirrorDeg, `${tail}`).toBeGreaterThan(tail[0] - 10);
+      expect(mirrorDeg, `${tail}`).toBeLessThan(tail[1] + 10);
     });
 });
