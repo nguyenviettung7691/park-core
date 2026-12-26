@@ -9,7 +9,7 @@ import {
 } from './carpark-traffic-test-utils';
 import { manoeuvre, turningRadius, type AxlePose } from './layout-test-utils';
 import { away } from './traffic-test-utils';
-import { everyCase } from '../sweep-test-utils';
+import { casesNow, everyCase } from '../sweep-test-utils';
 
 const { sedan, cuv } = profiles;
 const vehicles = Object.values(profiles);
@@ -21,9 +21,10 @@ describe('car park cars and a learner on another deck', () => {
   it('takes no notice of a learner on the deck above or below, at any point of either route', () => {
     const noticed: string[] = [];
     let passed = 0;
+    const apartM = everyCase ? 4 : 12;
     for (const [k, actor] of [tour, l1Car].entries()) {
       let travelledM = 0, segment = 0;
-      for (let atM = 4; atM < lengthM(actor) - 4; atM += 4) {
+      for (let atM = 4; atM < lengthM(actor) - 4; atM += apartM) {
         for (;;) {
           const [[x0, z0], [x1, z1]] = [actor.path[segment]!, actor.path[segment + 1]!];
           const spanM = Math.hypot(x1 - x0, z1 - z0);
@@ -62,13 +63,13 @@ describe('car park cars and a learner on another deck', () => {
         if (drive(at(0)).distanceM >= alone) expect.fail(`${actor.id} drives through a learner at ${atM} m`);
       }
     }
-    expect(passed).toBeGreaterThan(120);
+    expect(passed).toBeGreaterThan(everyCase ? 120 : 40);
     expect(noticed).toEqual([]);
   }, 60_000);
 });
 
 describe('car park traffic and a learner at the start', () => {
-  it.each(each)('flows with a %s at the start: the tour finishes in each of its periods', (_id, profile) => {
+  it.each(casesNow(each, ([id]) => id === 'cuv'))('flows with a %s at the start: the tour finishes in each of its periods', (_id, profile) => {
     const { startS, periodS } = entries[tourIndex]!;
     const learner = atStart(profile);
     const seconds = startS + 3 * periodS;

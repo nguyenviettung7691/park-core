@@ -14,7 +14,7 @@ const stands: readonly Stand[] = [
 ];
 
 describe('park traffic round a learner on the footpath', () => {
-  it.each(Object.values(profiles))('never overlaps two actors, nor jams, over 600 s, wherever a $id stands', (profile) => {
+  it.each(casesNow(Object.values(profiles), ({ id }) => id === 'sedan'))('never overlaps two actors, nor jams, over 600 s, wherever a $id stands', (profile) => {
     for (const stand of casesNow(stands, ([label]) => label === 'on the road, facing -Z')) runStand('park', profile, stand);
   }, 60_000);
 });

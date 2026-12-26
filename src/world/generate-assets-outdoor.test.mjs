@@ -479,6 +479,11 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       const u = dot(from, p) / det, q = cross(from, ab), v = dot(ray, q) / det, t = dot(ac, q) / det;
       return u >= 0 && v >= 0 && u + v <= 1 && t > 0.001 && t < 0.998;
     };
+    const spans = triangles.map((points) => [0, 1, 2].map((axis) =>
+      [Math.min(...points.map((point) => point[axis])), Math.max(...points.map((point) => point[axis]))]));
+    /** The triangles whose box reaches into the box round an eye and the point it looks at: no other hides it. */
+    const between = (eye, point) => triangles.filter((_, i) => spans[i].every(([low, high], axis) =>
+      low <= Math.max(eye[axis], point[axis]) + 1e-6 && high >= Math.min(eye[axis], point[axis]) - 1e-6));
     const { spawn } = twoWayLayout;
     for (const { id, centerOfMassHeightM, driverEyeLocalM: [side, up, forward] } of Object.values(profiles)) {
       let [readM, chaseM] = [0, 0];
@@ -491,8 +496,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         // The mirror inside hides what is far to the right and high up.
         const behindMirror = (bannerZ + widthM / 2 - eye[2]) / awayM > 0.41 && upTop > 0.17;
         const seen = [-0.5, 0, 0.5].every((s) => [bottomY, topY].every((y) => {
-          const ray = sub([bannerX, y, bannerZ + s * widthM], eye);
-          return !triangles.some((triangle) => hides(triangle, eye, ray));
+          const point = [bannerX, y, bannerZ + s * widthM], ray = sub(point, eye);
+          return !between(eye, point).some((triangle) => hides(triangle, eye, ray));
         }));
         if (awayM > 0 && upTop < 0.34 && !behindMirror && seen && awayM < readableM) readM += 0.5;
         // The chase camera, 5 m behind and 2.5 m up, looks down at the car: its view ends just over the horizon.

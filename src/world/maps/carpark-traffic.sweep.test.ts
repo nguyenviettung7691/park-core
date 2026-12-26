@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActorDefinition } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
 import { DT } from '../actor-schedules-test-utils';
-import { GARAGE_CAR_MPS, waitDetour } from '../actor-schedules';
+import { car, GARAGE_CAR_MPS, turnBackDetour, waitDetour } from '../actor-schedules';
 import { actorBoxes, actorPoses, createActorWorld, stepActors, type ActorWorldState } from '../actors';
 import {
   carparkCoreDoors, carparkCrossings, carparkLayout, carparkRamps, carparkDownRamps, carparkStartBays, carparkStreet,
@@ -15,6 +15,7 @@ import {
 } from './layout-test-utils';
 import { firstSightOfEnds, reachablePlaces } from './sight-lines';
 import { away, sweep } from './traffic-test-utils';
+import { casesNow } from '../sweep-test-utils';
 
 const cars = [tour, l1Car];
 const walkers = entries.filter(({ actor }) => actor.kind === 'pedestrian').map(({ actor }) => actor);
@@ -117,7 +118,7 @@ describe('car park routes', () => {
   it('hides both ends of the tour car from every place, deck and camera', () => {
     const places = reachablePlaces(carparkLayout, 0.5);
     for (const y of [L0, L1, L2]) expect(places.some((place) => Math.abs(place.y - y) < 1e-6)).toBe(true);
-    expect(firstSightOfEnds(carparkLayout, tour, places)).toBeNull();
+    expect(firstSightOfEnds(carparkLayout, tour, casesNow(places, (_, i) => i % 4 === 0))).toBeNull();
   });
 
   it('puts the endless car on the road away from everywhere a learner can start', () => {
@@ -193,5 +194,14 @@ describe('car park traffic with nobody about', () => {
       });
     }
     expect(state.cursors[tourIndex]!.cycle).toBe(Math.floor((540 - 4) / entries[tourIndex]!.periodS));
+  });
+});
+
+describe('carpark map layout', () => {
+  it('hides both ends of a car turning back under the building over the street, from every deck', () => {
+    const { hiddenX: x } = carparkStreet;
+    const actor = car('car-street', [[x, 28.5], [x + 6, 28.5], [x + 6, 25.5], [x, 25.5]], GARAGE_CAR_MPS,
+      turnBackDetour);
+    expect(firstSightOfEnds(carparkLayout, actor, casesNow(reachablePlaces(carparkLayout, 0.5), (_, i) => i % 4 === 0))).toBeNull();
   });
 });

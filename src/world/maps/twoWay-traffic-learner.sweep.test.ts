@@ -7,7 +7,7 @@ import { polygonsOverlap } from '../footprint';
 import { manoeuvre, turningRadius, yawOf } from './layout-test-utils';
 import { away, boxOf, learnerAtPose, learnerOnAxle, runTraffic } from './traffic-test-utils';
 import { twoWayLayout } from './twoWay';
-import { everyCase } from '../sweep-test-utils';
+import { casesNow, everyCase } from '../sweep-test-utils';
 
 const vehicles = Object.values(profiles);
 const EAST_ID = 'car-two-way-east', WEST_ID = 'car-two-way-west';
@@ -77,7 +77,7 @@ describe('two-way street traffic and a learner on the move', () => {
       holds(`${profile.id} from the start`, 60, driveAlong(profile, drivingRoute, 4, 20.5), (learner) =>
         over(learner) || (learner.signedSpeedMps > 0 && learner.footprint.every(([x]) => x < 0)));
       // Out of each gap in one move.
-      for (const [i, spot] of parkingSpots.entries()) {
+      for (const [i, spot] of casesNow([...parkingSpots.entries()], ([gap]) => gap === 0)) {
         const poses = outOfGap(profile, spot.centerM[0]);
         const speedMps = 1.5, setOffS = 21;
         holds(`${profile.id} out of gap ${i + 1}`, 60, (atS) => {
@@ -92,7 +92,7 @@ describe('two-way street traffic and a learner on the move', () => {
     const LINE_EAST_X = -20.5, GAP_EDGE_Z = 0.58, SPEED_MPS = 1.5, SET_OFF_S = 6;
     const outside = ({ footprint }: LearnerState) => footprint.some(([, , z]) => z < GAP_EDGE_Z);
     for (const profile of vehicles) {
-      for (const [i, spot] of parkingSpots.entries()) {
+      for (const [i, spot] of casesNow([...parkingSpots.entries()], ([gap]) => gap === 0)) {
         const poses = outOfGap(profile, spot.centerM[0]);
         const step = (atS: number) => Math.max(0, Math.floor((atS - SET_OFF_S) * SPEED_MPS / 0.05));
         // On the road beside the car ahead, where a reverse park starts.
@@ -175,7 +175,7 @@ describe('two-way street traffic and a learner on the move', () => {
       expect(parked.startedAtS.get(EAST_ID), profile.id).toEqual([]);
       expect(states).toHaveLength(PERIOD_S);
       states.forEach((state, i) => {
-        if (!everyCase && i % 15 !== 0) return;
+        if (!everyCase && i % 30 !== 0) return;
         const setOffS = i + 1;
         const name = `${profile.id} setting off at ${setOffS} s`;
         // It looks where it goes: it lets walkers cross, and an oncoming car that is beside the row out.

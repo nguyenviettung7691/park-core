@@ -61,6 +61,8 @@ export default defineConfig({
     environment: 'node',
     // All four cores of a CI runner: Vitest itself would leave one idle.
     ...(process.env.CI ? { maxWorkers: 4 } : {}),
+    // Vitest's 5 s is too near what the longest tests take on a slow runner.
+    testTimeout: 20_000,
     // `npm test` runs the project `unit`: every test file, the sweeps with a few fixed cases. The full-tests
     // workflow also runs `nightly`: the sweeps with all their cases (#146). Vitest without a project, and with it
     // `npm run test:affected`, runs both. src/world/sweep-test-utils.ts reads `everyCase`.

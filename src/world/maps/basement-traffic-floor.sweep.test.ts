@@ -1,11 +1,12 @@
 import { describe, it } from 'vitest';
 import { basement } from './basement';
 import { holdThenLeave, type LearnerPlace } from './basement-traffic-test-utils';
-import { casesNow } from '../sweep-test-utils';
+import { everyCase } from '../sweep-test-utils';
 
 const { westLineX, eastLineX, northLineZ, crossLineZ, southLineZ } = basement;
 
-describe('basement traffic with a learner stopped on the parking floor', () => {
+// Pull requests have one of these stands, in `basement-traffic-ramps.sweep.test.ts`.
+describe.runIf(everyCase)('basement traffic with a learner stopped on the parking floor', () => {
   const places: readonly LearnerPlace[] = [
     ['west aisle', westLineX, 5, 0],
     ['east aisle', eastLineX, 5, Math.PI],
@@ -14,7 +15,7 @@ describe('basement traffic with a learner stopped on the parking floor', () => {
     ['south aisle', 0, southLineZ, Math.PI / 2],
     ['junction of the east and south aisles', eastLineX, southLineZ, Math.PI / 2],
   ];
-  it.each(casesNow(places.map((place, i) => [place[0], place, i] as const), ([name]) => name === 'junction of the east and south aisles'))(
+  it.each(places.map((place, i) => [place[0], place, i] as const))(
     '%s: never moves a car against the one-way direction, overlaps or touches',
-    (_name, place, i) => holdThenLeave(place, i, casesNow([0, 1], (way) => way === 1)), 60_000);
+    (_name, place, i) => holdThenLeave(place, i), 60_000);
 });

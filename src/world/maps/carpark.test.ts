@@ -5,7 +5,7 @@ import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
 import { OVERHEAD_REACH_M } from '../../views/cameras';
 import { RAMP_GRADE } from '../../vehicle/ramp-test-world';
-import { ambientSchedules, car, GARAGE_CAR_MPS, scheduleForMode, turnBackDetour } from '../actor-schedules';
+import { ambientSchedules, scheduleForMode } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../actors';
 import { collidersForEnvironment, sandboxSpawn } from '../colliders';
 import { DEFAULT_WORLD_ELEMENTS } from '../world-elements';
@@ -25,7 +25,7 @@ import {
   colliderPolygon, footprintAt, kinematicPathIsClear, leastClearance, manoeuvre, narrowestGap, roofClearanceM, routeIsClear,
   routeSamples, spawnIsClear, turningRadius, verticalExtent, type AxlePose,
 } from './layout-test-utils';
-import { firstSightOfEnds, reachablePlaces } from './sight-lines';
+import { reachablePlaces } from './sight-lines';
 
 const vehicles = Object.values(profiles);
 const [dimX, dimY, dimZ] = environmentDimensions.carpark;
@@ -403,13 +403,6 @@ describe('carpark map layout', () => {
     }
   });
 
-  it('hides both ends of a car turning back under the building over the street, from every deck', () => {
-    const { hiddenX: x } = carparkStreet;
-    const actor = car('car-street', [[x, 28.5], [x + 6, 28.5], [x + 6, 25.5], [x, 25.5]], GARAGE_CAR_MPS,
-      turnBackDetour);
-    expect(firstSightOfEnds(carparkLayout, actor, reached())).toBeNull();
-  });
-
   it('runs the route from the spawn up both ramps to the roof and back down to L0', () => {
     const route = carparkLayout.route;
     expect(route[0]).toEqual([carparkLayout.spawn.x, carparkLayout.spawn.z]);
@@ -554,7 +547,7 @@ describe('carpark turns at full lock', () => {
 });
 
 describe('carpark ambient actors', () => {
-  // The cars' routes are checked in carpark-traffic.test.ts.
+  // The cars' routes are checked in carpark-traffic.sweep.test.ts.
   const entries = ambientSchedules.carpark.filter(({ actor }) => actor.kind === 'pedestrian');
   const actorPolygon = (centre: GroundPoint, half: readonly [number, number, number], yawRad: number) =>
     orientedRectangle([centre[0], 0, centre[1]], half[0], half[2], yawRad);
