@@ -1,4 +1,7 @@
 [
+  { "edition": 6, "date": "2026-12-26", "ticket": 117,
+    "vi": "Đường hai chiều: khi bạn dừng lại nhường đường, xe ngược chiều đi qua, kể cả khi có xe khác chờ phía sau bạn.",
+    "en": "The two-way street: when you stop to let an oncoming car by, it comes past, even with another car waiting behind you." },
   { "edition": 5, "date": "2026-12-26", "ticket": 117,
     "vi": "Làm lại bãi đỗ xe nhiều tầng: có thêm dốc riêng để đi xuống và một con phố bên ngoài; ô tô chạy một chiều qua các tầng.",
     "en": "The multi-storey car park is rebuilt: separate ramps to drive down, cars going one way through the levels, and a street outside." },
