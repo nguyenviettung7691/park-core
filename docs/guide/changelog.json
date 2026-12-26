@@ -1,4 +1,7 @@
 [
+  { "edition": 8, "date": "2026-12-26", "ticket": 117,
+    "vi": "Lái tự do: xe đang rẽ không còn quệt nhẹ vào xe bạn khi bạn đứng yên, và đèn của xe rẽ ngang ở gần không còn chiếu xuyên vào khoang lái.",
+    "en": "Free drive: a car going round a bend no longer brushes yours while you stand still, and the lamps of one turning across close by no longer shine through your cabin." },
   { "edition": 7, "date": "2026-12-26", "ticket": 117,
     "vi": "Đường hai chiều: khi bạn dừng lại nhường đường, xe ngược chiều đi qua, kể cả khi có xe khác chờ phía sau bạn.",
     "en": "The two-way street: when you stop to let an oncoming car by, it comes past, even with another car waiting behind you." },

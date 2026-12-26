@@ -293,6 +293,26 @@ describe('the beam behind the learner', () => {
     expect(beamAt({ behindM: 7, yawRad: Math.PI }), 'driving away').toBe(FULL);
   });
 
+  it('is lower on a car close by that points across at the learner, from either side', () => {
+    // The basement's start: a car turning into the aisle ahead, its lamps about 6 m off the learner's middle.
+    for (const side of [1, -1]) {
+      const turning = beamAt({ behindM: -6.3, sideM: 7.7 * side, yawRad: side * (Math.PI - 0.91) });
+      expect(turning).toBeGreaterThan(50);
+      expect(turning).toBeLessThan(350);
+      expect(beamAt({ behindM: 0, sideM: 5.5 * side, yawRad: side * Math.PI / 2 }), 'square on').toBeLessThan(100);
+      expect(beamAt({ behindM: 0, sideM: 13 * side, yawRad: side * Math.PI / 2 }), 'square on, farther off').toBe(FULL);
+    }
+  });
+
+  it('is full on a car that goes by ahead or comes past in the next lane', () => {
+    for (const side of [1, -1]) {
+      for (let alongM = 0; alongM <= 8; alongM += 1) {
+        expect(beamAt({ behindM: -5.2, sideM: (2 - alongM) * side, yawRad: side * Math.PI / 2 }), 'by ahead').toBe(FULL);
+        expect(beamAt({ behindM: -4 - alongM, sideM: 3 * side, yawRad: Math.PI }), 'next lane').toBe(FULL);
+      }
+    }
+  });
+
   it('is out on another storey, where it would shine through the floor', () => {
     for (const upM of [2.8, -2.8, 5.6]) {
       expect(beamAt({ behindM: 9.6, upM }), 'behind').toBe(0);
@@ -333,6 +353,8 @@ describe('the beam behind the learner', () => {
     ['changing lane', (t: number) => ({ behindM: 6, sideM: 3.2 * t })],
     ['passing half a lane over', (t: number) => ({ behindM: 14 - 22 * t, sideM: 2.1 })],
     ['turning', (t: number) => ({ behindM: 6, yawRad: Math.PI * t })],
+    ['turning across ahead', (t: number) => ({ behindM: -6, sideM: 6, yawRad: Math.PI / 2 * (1 + t) })],
+    ['coming at its side', (t: number) => ({ sideM: 15 - 10 * t, yawRad: Math.PI / 2 })],
     ['changing storey', (t: number) => ({ behindM: 14, upM: 3 * t })],
     ['changing storey close behind', (t: number) => ({ behindM: 6, upM: 3 * t })],
   ])('changes without a jump while %s', (_name, at) => {

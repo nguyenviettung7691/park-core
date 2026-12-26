@@ -38,6 +38,11 @@ const FADE_GAP_M = 7.4;
 // starts to hold, wide enough that nothing jumps as a car passes or turns.
 const FADE_SIDE_M: readonly [number, number] = [2.6, 1.6];
 const FADE_FACING_COS: readonly [number, number] = [0.3, 0.7];
+// A car turning towards the learner's side shines through it too. Its beam weakens alike while it points
+// across the learner's car (sideways part of its heading) and at it (cosine of the angle to its middle),
+// so an oncoming car and one going by ahead keep theirs.
+const FADE_ACROSS: readonly [number, number] = [0.3, 0.6];
+const FADE_AIM_COS: readonly [number, number] = [0.7, 0.88];
 // For the same reason a beam on another storey shines through the floor. By this height between the
 // lamps and the learner it is out; a car on the learner's own ramp is nearer than that.
 const STOREY_APART_M: readonly [number, number] = [2.6, 2];
@@ -84,11 +89,15 @@ function ease(value: number, [from, to]: readonly [number, number]): number {
  * `aboveM` is its true height over the learner, whose frame tilts on a ramp.
  */
 function beamIntensity(lamp: Vector3, forward: Vector3, aboveM: number, learnerLengthM: number): number {
-  const gapM = Math.max(0, lamp.z - learnerLengthM / 2);
-  const near = Math.min(1, gapM / FADE_GAP_M) ** 2;
+  const near = (gapM: number) => Math.min(1, Math.max(0, gapM) / FADE_GAP_M) ** 2;
   const behind = ease(lamp.z, [0, learnerLengthM / 2]) * ease(Math.abs(lamp.x), FADE_SIDE_M)
     * ease(-forward.z, FADE_FACING_COS);
-  return BEAM_INTENSITY * ease(Math.abs(aboveM), STOREY_APART_M) * (1 - behind * (1 - near));
+  const awayM = Math.hypot(lamp.x, lamp.z);
+  const aimCos = awayM === 0 ? 1 : -(lamp.x * forward.x + lamp.z * forward.z) / awayM;
+  const across = ease(Math.abs(forward.x), FADE_ACROSS) * ease(aimCos, FADE_AIM_COS);
+  return BEAM_INTENSITY * ease(Math.abs(aboveM), STOREY_APART_M)
+    * (1 - behind * (1 - near(lamp.z - learnerLengthM / 2)))
+    * (1 - across * (1 - near(awayM - learnerLengthM / 2)));
 }
 
 const WHEELS = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'] as const;
