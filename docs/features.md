@@ -200,10 +200,16 @@ a standard Xbox-style gamepad:
 | `R3` | Centre the view |
 | `L3` | Tap for headlights, hold for wipers |
 | `R3` + D-pad left / up / right | Seat belt / hazard lights / engine |
-| `Menu` | Choose a mirror, then tilt it with the D-pad |
+| `R3` + D-pad down | Confirm a lesson step, when stopped |
+| `Menu` | Tap to choose a mirror, then tilt it with the D-pad |
+| `Menu` + D-pad up / right | Inside or chase view / overhead view |
+| `Menu` + D-pad left / down | Path estimate / parking sensors |
 | `View` | Pause; press again to resume |
 
-The D-pad moves the stick only on controllers the browser reports as standard. On any other
+Hold the first button of a combination, then press the D-pad. Only sound and full screen need the
+keyboard.
+
+The D-pad moves the stick, and the combinations work, only on controllers the browser reports as standard. On any other
 device without R and D buttons, hold the brake and use the arrow keys.
 
 While a gamepad is selected, the keyboard still works for everything except throttle, brake
@@ -215,7 +221,7 @@ recapture the mouse, click the resume button.
 Choose *Tay lái / gamepad* as the input, then pick a suggested profile and check each
 movement, or capture every control by hand. Wheels change gear with their own R and D
 buttons. The optional steps assign buttons for indicators, looking, pausing, mirrors, lights,
-wipers and the other switches.
+wipers and the other switches, confirming a step and the four views.
 
 ![Calibration: a controller drawing, the current instruction and the capture button](images/app/calibration.png)
 
