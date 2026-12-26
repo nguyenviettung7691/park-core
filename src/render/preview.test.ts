@@ -14,6 +14,7 @@ import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
+import * as actorsSceneModule from './actors-scene';
 import { collidersForEnvironment, collidersForScenario, createWorld } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { deriveGeometry } from '../vehicle/geometry';
@@ -385,6 +386,29 @@ describe('preview lifecycle', () => {
     expect(after.simulationS).toBeGreaterThan(start.simulationS);
     p.dispose();
     expect(hook()).toBeUndefined();
+  });
+
+  it.each(['sandbox', 'lesson'] as const)('gives the traffic\'s beams the learner\'s car in free drive only: %s', (kind) => {
+    const f = fixture();
+    const config = options();
+    const updates: unknown[][] = [];
+    const createScene = actorsSceneModule.createActorsScene;
+    vi.spyOn(actorsSceneModule, 'createActorsScene').mockImplementation((...args) => {
+      const scene = createScene(...args);
+      return { ...scene, update: (...given) => { updates.push(given); scene.update(...given); } };
+    });
+    const p = kind === 'sandbox'
+      ? startPreview(f.canvas, f.container, f.events, config, f.deps, { kind })
+      : startPreview(f.canvas, f.container, f.events, config, f.deps, { kind, scenario: scenarios[1] });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.frame(20);
+    f.frame(520);
+    expect(updates.length).toBeGreaterThan(1);
+    expect(updates.at(-1)![4]).toEqual(kind === 'sandbox'
+      ? { root: config.sceneAssets.vehicle, lengthM: profiles.sedan.bodySizeM[2] } : undefined);
+    p.dispose();
   });
 
   it('disposes the loaded visual assets exactly once when the preview closes', () => {

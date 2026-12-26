@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, InstancedMesh, Light, Matrix4, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Sprite, SpriteMaterial, Vector3,
+  Box3, BoxGeometry, InstancedMesh, Light, Matrix4, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Quaternion, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import type { VehicleId } from '../contracts';
 import { describe, expect, it } from 'vitest';
@@ -242,6 +242,84 @@ describe('npc car', () => {
       }
       expect((car.root.getObjectByName('HeadlampsLit') as Mesh).material).toBeInstanceOf(MeshBasicMaterial);
     }
+  });
+});
+
+describe('the beam behind the learner', () => {
+  const FULL = 650;
+  /** The beam of a car whose centre is placed in the frame of the learner's (forward is -z). */
+  function beamAt({ behindM = 0, sideM = 0, upM = 0, yawRad = 0, pitchRad = 0, model = 'sedan' as VehicleId } = {}): number {
+    const learner = new Object3D();
+    learner.position.set(12, 1.5, -7);
+    learner.rotation.set(pitchRad, 0.8, 0, 'YXZ');
+    learner.updateMatrixWorld(true);
+    const car = createNpcCar(template(), model);
+    // Cars stand on their base; the learner's root is its centre of mass, about 0.55 m up.
+    car.root.position.set(sideM, upM - 0.55, behindM).applyMatrix4(learner.matrixWorld);
+    car.root.quaternion.copy(learner.quaternion).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yawRad));
+    car.update(calm, true, 0, { root: learner, lengthM: 4.6 });
+    return car.beam.intensity;
+  }
+
+  it('is full without a learner', () => {
+    const car = createNpcCar(template(), 'sedan');
+    car.update(calm, true, 0);
+    expect(car.beam.intensity).toBe(FULL);
+  });
+
+  it.each(['sedan', 'cuv'] as const)('is low, but not out, on a %s queued close behind, level or on a ramp', (model) => {
+    for (const pitchRad of [0, Math.atan(1 / 8), -Math.atan(1 / 8)]) {
+      const queued = beamAt({ behindM: 5.8, pitchRad, model });
+      expect(queued).toBeGreaterThan(10);
+      expect(queued).toBeLessThan(30);
+    }
+  });
+
+  it('stays low when the queued car stands a little askew or off centre', () => {
+    expect(beamAt({ behindM: 5.85, sideM: 0.4, yawRad: 0.4 })).toBeLessThan(40);
+    expect(beamAt({ behindM: 5.65, sideM: 1.45 })).toBeLessThan(40);
+  });
+
+  it('is full from 12 m behind and farther', () => {
+    for (const behindM of [12.1, 15, 30]) expect(beamAt({ behindM })).toBe(FULL);
+  });
+
+  it('is full where it does not shine into the learner from behind', () => {
+    expect(beamAt({ behindM: -5.8 }), 'ahead').toBe(FULL);
+    expect(beamAt({ behindM: -8, yawRad: Math.PI }), 'oncoming').toBe(FULL);
+    expect(beamAt({ behindM: 6, sideM: 2.9 }), 'next lane').toBe(FULL);
+    expect(beamAt({ behindM: 6, sideM: -2.9 }), 'next lane').toBe(FULL);
+    expect(beamAt({ behindM: 6, yawRad: Math.PI / 2 }), 'crossing').toBe(FULL);
+    expect(beamAt({ behindM: 7, yawRad: Math.PI }), 'driving away').toBe(FULL);
+    expect(beamAt({ behindM: 6, upM: 2.8 }), 'a storey up').toBe(FULL);
+    expect(beamAt({ behindM: 6, upM: -2.8 }), 'a storey down').toBe(FULL);
+  });
+
+  it('only falls as the car closes in', () => {
+    let last = FULL;
+    for (let behindM = 14; behindM >= 5.6; behindM -= 0.1) {
+      const now = beamAt({ behindM });
+      expect(now).toBeLessThanOrEqual(last);
+      last = now;
+    }
+  });
+
+  it.each([
+    ['closing in', (t: number) => ({ behindM: 14 - 9 * t })],
+    ['changing lane', (t: number) => ({ behindM: 6, sideM: 3.2 * t })],
+    ['passing half a lane over', (t: number) => ({ behindM: 14 - 22 * t, sideM: 2.1 })],
+    ['turning', (t: number) => ({ behindM: 6, yawRad: Math.PI * t })],
+    ['changing storey', (t: number) => ({ behindM: 6, upM: 3 * t })],
+  ])('changes without a jump while %s', (_name, at) => {
+    // Halving the step must about halve the largest change; a jump would stay as large.
+    const largest = (steps: number) => {
+      const values = Array.from({ length: steps + 1 }, (_, i) => beamAt(at(i / steps)));
+      return Math.max(...values.slice(1).map((value, i) => Math.abs(value - values[i]!)));
+    };
+    const coarse = largest(200);
+    expect(coarse).toBeGreaterThan(0);
+    expect(coarse).toBeLessThan(FULL * 0.06);
+    expect(largest(400)).toBeLessThan(coarse * 0.6);
   });
 });
 
