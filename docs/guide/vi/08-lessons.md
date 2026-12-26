@@ -12,6 +12,16 @@ Bài nào cũng đi theo cùng một trình tự.
 4. Khi cả xe đã nằm trong ô, **cố định xe**: giữ {key:brake}, về số P, kéo phanh tay, rồi tắt động cơ.
 5. Chờ khoảng hai giây. Bảng {ui:successTitle} hiện ra và bài tiếp theo được mở khóa.
 
+## Khi nào đánh lái: bài 1 đến 4
+
+Ở bước cuối của bốn bài đầu, thẻ bước chỉ cho bạn từng lần đánh lái. Dòng trên là việc cần làm ngay, ví dụ {ui:cueFullRight}. Dòng dưới là điều cần nhìn, ví dụ {ui:cueWatchCrossKerb}.
+
+1. Làm việc ở dòng trên, rồi nhìn điều ở dòng dưới. Tới lúc đó, thẻ đổi sang việc tiếp theo.
+2. Khi thẻ ghi {ui:cueStop}, giữ {key:brake} cho tới khi xe đứng yên.
+3. Lỡ một lời nhắc? Đừng lo, bài không trượt vì vậy. Thẻ chỉ cách chỉnh lại, hoặc cách quay về chỗ bắt đầu để vào lại.
+
+Lời nhắc đi theo vị trí của xe chứ không theo thời gian, nên bạn cứ để xe lăn chậm và nhìn quanh. Khi đã quen, tắt {ui:steeringCues} trong [chương 11](11-settings.md). Từ bài 5, bạn tự chọn lúc đánh lái.
+
 ## Khi nào bài hoàn thành
 
 Dấu tích {ui:checkItemRegionTarget} chỉ hiện khi cả xe đã vào ô. Bài kết thúc khi đủ các điều sau:
@@ -24,11 +34,11 @@ Khi xe đứng yên trong ô, thẻ bước ghi rõ mọi điều còn sai, ví 
 
 ## Chỉnh lại khi xe chưa nằm đúng
 
-Đỗ lệch chưa phải là trượt. Bạn chỉnh bao nhiêu lần cũng được, miễn là không va chạm.
+Đỗ lệch chưa phải là trượt. Bạn chỉnh bao nhiêu lần cũng được, miễn là không va chạm. Ở bài 1 đến 4, cứ làm theo thẻ bước. Các bài khác, làm như sau.
 
 1. Nếu đã tắt động cơ, nhấn {key:ignition}. Giữ {key:brake}, vào số rồi nhả phanh tay.
 2. Đầu hoặc đuôi xe còn ở ngoài? Tiến hoặc lùi thẳng thêm một chút. Trước khi lùi, luôn nhìn đủ bốn chỗ lại.
-3. Xe lệch sang một bên, hoặc còn xa lề? Cài số D và giữ phanh, đánh hết lái về phía cần tới. Nhả {key:brake} cho xe lăn chừng một giây, rồi đánh hết lái ngược lại. Khi xe thẳng, dừng và trả lái thẳng.
+3. Xe lệch sang một bên, hoặc còn xa lề? Cài số D và giữ phanh, đánh hết lái về phía cần tới. Nhả {key:brake} cho xe lăn chừng một giây, rồi dừng. Đánh hết lái ngược lại, lăn tới khi xe thẳng, rồi dừng và trả lái thẳng.
 4. Cài số R, nhìn đủ bốn chỗ rồi lùi thẳng tới khi cả xe nằm trong ô tím. Mỗi lần như vậy xe chỉ nhích vài xăng-ti-mét, nên có khi phải làm vài lần.
 5. Xe đã đúng chỗ thì cố định xe lại từ đầu: về số P, kéo phanh tay, tắt động cơ. Nếu mọi bước đã có dấu tích, thẻ bước nhắc việc bạn còn thiếu.
 
@@ -64,7 +74,7 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 1. Nhấn {key:seatbelt} để thắt dây. Nhìn gương chiếu hậu trong, gương trái, rồi ngoái qua vai trái.
 2. Giữ {key:brake}, cài số D và nhả phanh tay.
 3. Nhìn phía trước và bên trái, rồi nhả {key:brake}. Một người sẽ đi cạnh bên trái xe bạn rồi rẽ đi.
-4. Giữ thẳng lái và để xe tự lăn. Bánh trước chạm cục chặn thì xe tự dừng.
+4. Giữ thẳng lái và để xe tự lăn. Khi cả xe đã vào ô, giữ {key:brake}. Nếu bạn phanh muộn, bánh trước chạm cục chặn và xe tự dừng.
 5. Cố định xe.
 
 ### Lỗi hay gặp
@@ -82,7 +92,7 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 2. Xe đang đứng yên. Nhìn quanh rồi nhấn {key:acknowledge} để xác nhận.
 3. Giữ {key:brake}, cài số R và nhả phanh tay. Một người sẽ đi ngang phía sau, bạn chờ họ qua.
 4. Nhìn đủ bốn chỗ, rồi nhả {key:brake}. Xe tự lùi chậm.
-5. Giữ thẳng lái. Nhìn hai gương để thấy khoảng trống hai bên. Bánh sau chạm cục chặn thì xe tự dừng.
+5. Giữ thẳng lái. Nhìn hai gương để thấy khoảng trống hai bên. Khi cả xe đã vào ô, giữ {key:brake}. Nếu bạn phanh muộn, bánh sau chạm cục chặn và xe tự dừng.
 6. Cố định xe.
 
 ### Lỗi hay gặp
@@ -100,13 +110,13 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 2. Nhìn gương chiếu hậu trong, gương phải, rồi ngoái qua vai phải. Một người đang đi tới từ phía đó, bạn chờ họ rẽ đi.
 3. Giữ {key:brake}, cài số D và nhả phanh tay. Nhấn {key:camera360} để thấy ô tím.
 4. Nhả {key:brake} và đánh hết lái sang phải ngay.
-5. Khi xe chéo khoảng 40 độ so với đường, đánh hết lái sang trái. Khi xe gần thẳng lại, trả lái thẳng.
-6. Lăn thẳng tới khi cả xe nằm trong ô, rồi giữ {key:brake} và cố định xe.
+5. Khi xe chéo khoảng 30 độ so với đường, trả lái thẳng và lăn tiếp. Khi đầu xe đã vào trong ô, đánh hết lái sang trái.
+6. Khi xe thẳng với ô, dừng rồi trả lái thẳng. Lăn tới khi cả xe nằm trong ô, rồi giữ {key:brake} và cố định xe.
 
 ### Lỗi hay gặp
 
 - **Đánh lái phải quá muộn.** Ô nằm gần, nên bắt đầu trễ là đầu xe đi quá ô.
-- **Xe nằm chéo trong ô.** Nhìn đủ bốn chỗ, lùi ra một đoạn, rồi tiến vào lại cho thẳng.
+- **Xe nằm chéo trong ô.** Cứ dừng lại, rồi làm theo thẻ bước để chỉnh xe cho thẳng.
 - **Quên phanh.** Xe số D cứ lăn mãi. Đặt sẵn tay trên {key:brake}.
 
 ## Bài 4: Đỗ song song
@@ -119,13 +129,13 @@ Càng về sau, bài càng chặt. Màn hình không ghi mức của từng bài
 2. Xe đã ở đúng chỗ bắt đầu. Nhìn quanh rồi nhấn {key:acknowledge}.
 3. Nhấn {key:camera360} để mở hình 360°. Giữ {key:brake}, cài số R, nhả phanh tay và nhìn đủ bốn chỗ.
 4. Nhả {key:brake} và đánh hết lái sang phải ngay, để đuôi xe đi vào ô.
-5. Khi xe chéo khoảng 45 độ so với lề, đánh hết lái sang trái để đưa đầu xe vào.
+5. Khi xe chéo khoảng 35 độ so với lề, trả lái thẳng và lùi tiếp. Khi gương phải che đuôi xe trước, đánh hết lái sang trái để đưa đầu xe vào.
 6. Khi xe song song với lề, dừng rồi trả lái thẳng. So với hình 360°, chỉnh lại nếu cần, rồi cố định xe.
 
 ### Lỗi hay gặp
 
-- **Xe nằm xa lề.** Bạn đã đánh lái sang trái quá sớm. Làm theo mục “Chỉnh lại khi xe chưa nằm đúng”.
-- **Màn hình báo {ui:curbTouchWarning}.** Bạn đã đánh lái sang trái quá muộn. Tiến lên và đánh lái nhẹ ra xa lề.
+- **Xe nằm xa lề.** Bạn đã đánh lái sang trái quá sớm. Dừng lại, rồi làm theo thẻ bước.
+- **Màn hình báo {ui:curbTouchWarning}.** Bạn đã đánh lái sang trái quá muộn. Dừng lại, rồi làm theo thẻ bước để tiến ra xa lề.
 
 ## Bài 5: Đỗ song song trong ngõ hẹp
 

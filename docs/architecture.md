@@ -258,6 +258,21 @@ Difficulty is one of three levels in `src/lessons/strictness.ts`:
 A look means the driver view pointed at the mirror or window for long enough. It cannot
 prove that the learner saw anything.
 
+**Steering cues** (`src/lessons/steering-cues.ts`) are the lines on the step card that say when to steer
+in lessons 1 to 4. `nextSteering` is a pure function of its last state, the car and the parking result,
+called each physics step once the lesson's last step is current. It only advises: it never touches the
+steps, the failures or the target. What to know before changing it:
+
+- The S into a kerbside space has a straight part between the two turns. With only two turns, a learner
+  0.6 s late in lesson 4 leaves the driving area.
+- It measures how long the learner takes to brake after "stop", and shows every cue that much earlier.
+- Corrections turn the wheel only while the car stands still.
+- While a cue shows, the parking hints for P, parking brake and engine are held back, so the card never
+  asks for two different things.
+- The `steering-cues*.sweep.test.ts` files drive the lessons on the real physics with learners who are
+  late, miss a cue or start by steering the wrong way. They also check that the angle and landmarks in the
+  Vietnamese words are what the learner has when acting on them.
+
 **Success** needs every lesson step done, and all of these for two seconds without a break:
 
 - the whole car, mirrors included, is inside the bay with 0.05 m to spare;

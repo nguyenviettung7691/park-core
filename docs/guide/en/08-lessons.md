@@ -12,6 +12,16 @@ Every lesson follows the same order.
 4. When the whole car is in the bay, **secure the car**: hold {key:brake}, change to P, set the parking brake, then turn off the engine.
 5. In about 2 seconds, {ui:successTitle} appears and the next lesson is unlocked.
 
+## When to steer: lessons 1 to 4
+
+In the last step of the first four lessons, the step card tells you each time to steer. The upper line is what to do now, such as {ui:cueFullRight}. The lower line is what to watch for, such as {ui:cueWatchCrossKerb}.
+
+1. Do what the upper line says, then watch for what the lower line says. At that moment the card changes to the next thing to do.
+2. When the card says {ui:cueStop}, hold {key:brake} until the car stands still.
+3. Missed a line? Do not worry, that never fails the lesson. The card shows how to correct the car, or how to go back to the start and try again.
+
+The lines follow where the car is, not the time, so let the car roll slowly and look around. Once you know how, turn off {ui:steeringCues} in [chapter 11](11-settings.md). From lesson 5 you choose when to steer.
+
 ## When a lesson is complete
 
 {ui:checkItemRegionTarget} is ticked only when the whole car is in. The lesson ends when all of these are true:
@@ -24,11 +34,11 @@ While the car stands still in the bay, the step card lists everything that is wr
 
 ## Correct the car when it is not in place
 
-Parking crooked is not a fail. Correct it as often as you like, as long as you hit nothing.
+Parking crooked is not a fail. Correct it as often as you like, as long as you hit nothing. In lessons 1 to 4, just follow the step card. In the others, do this.
 
 1. If the engine is off, press {key:ignition}. Hold {key:brake}, change gear, then release the parking brake.
 2. The front or rear is still outside? Go straight forward or back a little more. Before you reverse, always look in all four places again.
-3. The car is off to one side, or still far from the kerb? Change to D, hold the brake and steer fully towards the side you want. Release {key:brake}, let the car roll for about one second, then steer fully the other way. When it is straight, stop and straighten the steering.
+3. The car is off to one side, or still far from the kerb? Change to D, hold the brake and steer fully towards the side you want. Release {key:brake}, let the car roll for about one second, then stop. Steer fully the other way, roll until the car is straight, then stop and straighten the steering.
 4. Change to R, look in all four places, then reverse straight until the whole car is in the purple bay. Each round gains only a few centimetres, so you may need several.
 5. Once the car is in place, secure it again from the start: P, parking brake, engine off. If every step is already ticked, the step card tells you which of these is missing.
 
@@ -64,7 +74,7 @@ The lessons get stricter as you go. The screen does not show the level, so check
 1. Press {key:seatbelt} to fasten your seat belt. Look at the rear-view mirror, the left mirror, then over your left shoulder.
 2. Hold {key:brake}, change to D and release the parking brake.
 3. Look ahead and to the left, then release {key:brake}. Someone will walk beside your car on the left, then turn away.
-4. Keep the steering straight and let the car roll by itself. When the front wheels touch the wheel stop, the car stops by itself.
+4. Keep the steering straight and let the car roll by itself. When the whole car is in the bay, hold {key:brake}. If you brake late, the front wheels touch the wheel stop and the car stops by itself.
 5. Secure the car.
 
 ### Common mistakes
@@ -82,7 +92,7 @@ The lessons get stricter as you go. The screen does not show the level, so check
 2. The car is standing still. Look around, then press {key:acknowledge} to confirm.
 3. Hold {key:brake}, change to R and release the parking brake. Someone will walk across behind you. Wait until they have passed.
 4. Look in all four places, then release {key:brake}. The car reverses slowly by itself.
-5. Keep the steering straight. Watch both side mirrors to see the gap on each side. When the rear wheels touch the wheel stop, the car stops by itself.
+5. Keep the steering straight. Watch both side mirrors to see the gap on each side. When the whole car is in the bay, hold {key:brake}. If you brake late, the rear wheels touch the wheel stop and the car stops by itself.
 6. Secure the car.
 
 ### Common mistakes
@@ -100,13 +110,13 @@ The lessons get stricter as you go. The screen does not show the level, so check
 2. Look at the rear-view mirror, the right mirror, then over your right shoulder. Someone is walking towards you from that side. Wait until they turn away.
 3. Hold {key:brake}, change to D and release the parking brake. Press {key:camera360} to see the purple bay.
 4. Release {key:brake} and steer fully right at once.
-5. When the car is at about 40 degrees to the road, steer fully left. When the car is almost straight again, straighten the steering.
-6. Roll straight until the whole car is in the bay, then hold {key:brake} and secure the car.
+5. When the car is at about 30 degrees to the road, straighten the steering and keep rolling. When the front of the car is in the bay, steer fully left.
+6. When the car is straight in the bay, stop, then straighten the steering. Roll until the whole car is in the bay, then hold {key:brake} and secure the car.
 
 ### Common mistakes
 
 - **Steering right too late.** The bay is close, so if you start late, the front of the car goes past it.
-- **The car is crooked in the bay.** Look in all four places, reverse out a little, then drive in again straight.
+- **The car is crooked in the bay.** Just stop, then follow the step card to straighten the car.
 - **Forgetting to brake.** In D the car keeps rolling. Keep your finger ready on {key:brake}.
 
 ## Lesson 4: Parallel parking
@@ -119,13 +129,13 @@ The lessons get stricter as you go. The screen does not show the level, so check
 2. The car is already in the right place to start. Look around, then press {key:acknowledge}.
 3. Press {key:camera360} to open the 360° picture. Hold {key:brake}, change to R, release the parking brake and look in all four places.
 4. Release {key:brake} and steer fully right at once, so that the rear of the car goes into the bay.
-5. When the car is at about 45 degrees to the kerb, steer fully left to bring the front in.
+5. When the car is at about 35 degrees to the kerb, straighten the steering and keep reversing. When your right mirror covers the rear of the car in front, steer fully left to bring the front in.
 6. When the car is parallel to the kerb, stop, then straighten the steering. Compare with the 360° picture, correct the car if needed, then secure it.
 
 ### Common mistakes
 
-- **The car is far from the kerb.** You steered left too early. Follow “Correct the car when it is not in place”.
-- **The screen shows {ui:curbTouchWarning}.** You steered left too late. Go forward and steer gently away from the kerb.
+- **The car is far from the kerb.** You steered left too early. Stop, then follow the step card.
+- **The screen shows {ui:curbTouchWarning}.** You steered left too late. Stop, then follow the step card to go forward, away from the kerb.
 
 ## Lesson 5: Parallel parking in a narrow alley
 
