@@ -1,6 +1,8 @@
 # What still stops a parked car from finishing: design
 
-Approved 2026-12-26 ("Build all three"). Additions made while building are marked **Added**.
+Approved 2026-12-26 ("Build all three"). Two additions were approved the same day ("keep both additions"): the missing
+P, parking brake or engine-off, and the car that stands back to front. The other additions made while building are
+marked **Added**.
 Issue: https://github.com/nguyenviettung7691/park-core/issues/139
 
 ## Intent
@@ -19,15 +21,19 @@ finish, and no word about why.
 | An end or side is past the line | Đầu xe / Đuôi xe / Bên trái xe / Bên phải xe còn ngoài vạch |
 | **Added:** inside the line, but closer to it than the rule allows | Đầu xe / Đuôi xe / Bên trái xe / Bên phải xe còn sát vạch |
 | The car is at an angle | Xe còn chéo so với ô |
+| **Approved addition:** it faces the wrong way, more than 135 degrees off (instead of the line above) | Xe đang quay ngược đầu so với ô |
 | Too close to the kerb (lessons 4, 8, 9) | Xe quá sát lề, cần 15–30 cm |
 | Too far from the kerb (lessons 4, 8, 9) | Xe còn xa lề, cần 15–30 cm |
+| **Approved addition:** every step is ticked, but P, the parking brake or engine-off is missing | Chuyển về số P / Kéo phanh tay / Tắt động cơ |
 | Nothing: the two seconds are running | Giữ yên hai giây |
 
 - They show in all nine lessons, lesson 9 included, during the last step and after every step is ticked.
 - "Stands still in the bay" means the middle of the car is in the bay and its speed is below the finishing limit.
 - *Giữ yên hai giây* shows only when the finishing rule holds, engine off included, and every step is done. In
   lessons 5, 8 and 9 the hazard lights are part of the last step, so it waits for them too.
-- If only P, the parking brake, the engine or the hazard lights are missing, the last step's check items say so.
+- During the last step its check items name a missing P, parking brake, engine-off or hazard-lights-off. Once every step
+  is ticked those items are gone, so a learner who starts again to correct the car is told in the messages, in the same
+  words. The hazard lights are not among them: the finishing rule does not check them.
 
 ## Rules that do not change
 

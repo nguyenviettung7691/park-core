@@ -30,7 +30,7 @@ Khi xe đứng yên trong ô, thẻ bước ghi rõ mọi điều còn sai, ví 
 2. Đầu hoặc đuôi xe còn ở ngoài? Tiến hoặc lùi thẳng thêm một chút. Trước khi lùi, luôn nhìn đủ bốn chỗ lại.
 3. Xe lệch sang một bên, hoặc còn xa lề? Cài số D và giữ phanh, đánh hết lái về phía cần tới. Nhả {key:brake} cho xe lăn chừng một giây, rồi đánh hết lái ngược lại. Khi xe thẳng, dừng và trả lái thẳng.
 4. Cài số R, nhìn đủ bốn chỗ rồi lùi thẳng tới khi cả xe nằm trong ô tím. Mỗi lần như vậy xe chỉ nhích vài xăng-ti-mét, nên có khi phải làm vài lần.
-5. Xe đã đúng chỗ thì cố định xe lại từ đầu: về số P, kéo phanh tay, tắt động cơ.
+5. Xe đã đúng chỗ thì cố định xe lại từ đầu: về số P, kéo phanh tay, tắt động cơ. Nếu mọi bước đã có dấu tích, thẻ bước nhắc việc bạn còn thiếu.
 
 > Muốn biết xe chéo bao nhiêu độ, hãy xem hình 360°. Trong hình, xe luôn hướng thẳng lên, nên lề đường nghiêng bao nhiêu độ là xe đang chéo bấy nhiêu.
 

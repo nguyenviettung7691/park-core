@@ -30,7 +30,7 @@ Parking crooked is not a fail. Correct it as often as you like, as long as you h
 2. The front or rear is still outside? Go straight forward or back a little more. Before you reverse, always look in all four places again.
 3. The car is off to one side, or still far from the kerb? Change to D, hold the brake and steer fully towards the side you want. Release {key:brake}, let the car roll for about one second, then steer fully the other way. When it is straight, stop and straighten the steering.
 4. Change to R, look in all four places, then reverse straight until the whole car is in the purple bay. Each round gains only a few centimetres, so you may need several.
-5. Once the car is in place, secure it again from the start: P, parking brake, engine off.
+5. Once the car is in place, secure it again from the start: P, parking brake, engine off. If every step is already ticked, the step card tells you which of these is missing.
 
 > To see how many degrees the car is turned, look at the 360° picture. There the car always points straight up, so the angle of the kerb is the angle of your car.
 
