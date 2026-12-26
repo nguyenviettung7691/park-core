@@ -291,8 +291,32 @@ describe('the beam behind the learner', () => {
     expect(beamAt({ behindM: 6, sideM: -2.9 }), 'next lane').toBe(FULL);
     expect(beamAt({ behindM: 6, yawRad: Math.PI / 2 }), 'crossing').toBe(FULL);
     expect(beamAt({ behindM: 7, yawRad: Math.PI }), 'driving away').toBe(FULL);
-    expect(beamAt({ behindM: 6, upM: 2.8 }), 'a storey up').toBe(FULL);
-    expect(beamAt({ behindM: 6, upM: -2.8 }), 'a storey down').toBe(FULL);
+  });
+
+  it('is out on another storey, where it would shine through the floor', () => {
+    for (const upM of [2.8, -2.8, 5.6]) {
+      expect(beamAt({ behindM: 9.6, upM }), 'behind').toBe(0);
+      expect(beamAt({ behindM: -8, upM, yawRad: Math.PI }), 'oncoming').toBe(0);
+      expect(beamAt({ behindM: 6, sideM: 5, upM, yawRad: Math.PI / 2 }), 'crossing').toBe(0);
+    }
+  });
+
+  it('is full on the learner\'s own ramp and half a storey away', () => {
+    for (const pitchRad of [Math.atan(1 / 8), -Math.atan(1 / 8)]) {
+      expect(beamAt({ behindM: 14, pitchRad }), 'behind').toBe(FULL);
+      expect(beamAt({ behindM: -14, pitchRad, yawRad: Math.PI }), 'oncoming').toBe(FULL);
+    }
+    for (const upM of [1.4, -1.4]) expect(beamAt({ behindM: 14, upM })).toBe(FULL);
+  });
+
+  it('goes by true height, not by how the learner is tilted', () => {
+    // From a ramp, a car on the level deck 20 m off is 2.5 m above or below the learner's own plane.
+    const learner = new Object3D();
+    learner.rotation.x = Math.atan(1 / 8);
+    const car = createNpcCar(template(), 'sedan');
+    car.root.position.set(0, -0.55, 25);
+    car.update(calm, true, 0, { root: learner, lengthM: 4.6 });
+    expect(car.beam.intensity).toBe(FULL);
   });
 
   it('only falls as the car closes in', () => {
@@ -309,7 +333,8 @@ describe('the beam behind the learner', () => {
     ['changing lane', (t: number) => ({ behindM: 6, sideM: 3.2 * t })],
     ['passing half a lane over', (t: number) => ({ behindM: 14 - 22 * t, sideM: 2.1 })],
     ['turning', (t: number) => ({ behindM: 6, yawRad: Math.PI * t })],
-    ['changing storey', (t: number) => ({ behindM: 6, upM: 3 * t })],
+    ['changing storey', (t: number) => ({ behindM: 14, upM: 3 * t })],
+    ['changing storey close behind', (t: number) => ({ behindM: 6, upM: 3 * t })],
   ])('changes without a jump while %s', (_name, at) => {
     // Halving the step must about halve the largest change; a jump would stay as large.
     const largest = (steps: number) => {
