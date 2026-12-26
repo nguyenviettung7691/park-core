@@ -7,7 +7,7 @@ import { casesNow } from '../sweep-test-utils';
 /** Yaw of a car heading +X, and -X. */
 const EAST = -Math.PI / 2, WEST = Math.PI / 2;
 const { zebraX, midBlockX } = twoWayCrossings;
-// Apart from `twoWay-traffic.test.ts` to run beside it: these are its longest runs.
+// Apart from `twoWay-traffic.sweep.test.ts` to run beside it: these are its longest runs.
 const stands: readonly Stand[] = [
   ['at the zebra', zebraX, 1.3, EAST], ['at the zebra, facing west', zebraX, -1.79, WEST],
   ['at the mid-block crossing', midBlockX, 0.6, EAST],

@@ -8,7 +8,7 @@ import { away, leftAt, walk, walker } from './actors.walkers-test-utils';
 import { orientedRectangle, polygonsOverlap } from './footprint';
 import { everyCase } from './sweep-test-utils';
 
-// Apart from `actors.walkers.test.ts` to run beside it.
+// Apart from `actors.walkers.sweep.test.ts` to run beside it.
 describe('walkers right beside each other, or a car', () => {
   /** A car creeping along the x axis, and a way off from beside it that bends by 0.2 rad after a step of 1 cm. */
   const creeping = npcCar('car-creeping', [[-10, 0], [10, 0]], 0.15, waitDetour);

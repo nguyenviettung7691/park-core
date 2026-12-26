@@ -119,9 +119,10 @@ export function simulate(schedule: ActorSchedule,
     if (boxes.length > peak.count) peak = { count: boxes.length, atS, ids: boxes.map(({ id }) => id) };
     for (let a = 0; a < boxes.length; a += 1) {
       for (let b = a + 1; b < boxes.length; b += 1) {
-        const [first, second] = [boxes[a]!, boxes[b]!];
+        const first = boxes[a]!, second = boxes[b]!;
+        const dx = first.centerM[0] - second.centerM[0], dz = first.centerM[2] - second.centerM[2];
         // Two cars' corners are at most 5.2 m apart from their middles together.
-        if (Math.hypot(first.centerM[0] - second.centerM[0], first.centerM[2] - second.centerM[2]) < 6
+        if (dx * dx + dz * dz < 36
           && polygonsOverlap(boxPolygon(first), boxPolygon(second))) {
           expect.fail(`${label}: ${first.id} and ${second.id} overlap at ${atS.toFixed(2)} s`);
         }
@@ -197,12 +198,12 @@ export function driveTimeS(car: ActorDefinition, distanceM: number): number {
 export type LearnerPlace = readonly [name: string, x: number, z: number, yawRad: number];
 
 /**
- * 900 s of traffic with the learner stopped at a place, facing along it and then against it, and
+ * 900 s of traffic with the learner stopped at a place, facing along it (way 0) and then against it (way 1), and
  * 300 s more once it has gone: everything it held comes out, and every actor makes a whole run.
  */
-export function holdThenLeave([name, x, z, yawRad]: LearnerPlace, nth: number): void {
+export function holdThenLeave([name, x, z, yawRad]: LearnerPlace, nth: number, ways: readonly (0 | 1)[] = [0, 1]): void {
   const vehicles = Object.values(profiles);
-  for (const turned of [0, 1]) {
+  for (const turned of ways) {
     const profile = vehicles[(nth + turned) % vehicles.length]!;
     const learner = learnerOnFloor(profile, x, z, yawRad + turned * Math.PI);
     const label = `${profile.id} ${turned === 0 ? 'along' : 'against'} the ${name}`;

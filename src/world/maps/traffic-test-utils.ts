@@ -70,9 +70,10 @@ const DECKS_APART_M = 1.4;
 function overlappingPair(boxes: readonly ActorBox[]): readonly [string, string] | null {
   for (let a = 0; a < boxes.length; a += 1) {
     for (let b = a + 1; b < boxes.length; b += 1) {
-      const [first, second] = [boxes[a]!, boxes[b]!];
+      const first = boxes[a]!, second = boxes[b]!;
+      const dx = first.centerM[0] - second.centerM[0], dz = first.centerM[2] - second.centerM[2];
       // Two cars' corners are at most 5.2 m apart from their middles together.
-      if (Math.hypot(first.centerM[0] - second.centerM[0], first.centerM[2] - second.centerM[2]) < 6
+      if (dx * dx + dz * dz < 36
         && Math.abs(first.centerM[1] - first.halfExtentsM[1] - second.centerM[1] + second.halfExtentsM[1]) < DECKS_APART_M
         && polygonsOverlap(boxPolygon(first), boxPolygon(second))) return [first.id, second.id];
     }

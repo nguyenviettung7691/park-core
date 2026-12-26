@@ -16,5 +16,5 @@ describe('basement traffic with a learner stopped on the parking floor', () => {
   ];
   it.each(casesNow(places.map((place, i) => [place[0], place, i] as const), ([name]) => name === 'junction of the east and south aisles'))(
     '%s: never moves a car against the one-way direction, overlaps or touches',
-    (_name, place, i) => holdThenLeave(place, i), 60_000);
+    (_name, place, i) => holdThenLeave(place, i, casesNow([0, 1], (way) => way === 1)), 60_000);
 });

@@ -37,7 +37,7 @@ function driveAlong(profile: VehicleProfile, points: readonly GroundPoint[], spe
   };
 }
 
-/** Rear-axle poses 5 cm apart out of a gap in one move and on along the row: the reverse of parking in it (`twoWay.test.ts`). */
+/** Rear-axle poses 5 cm apart out of a gap in one move and on along the row: the reverse of parking in it (`twoWay.sweep.test.ts`). */
 function outOfGap(profile: VehicleProfile, gapX: number) {
   const r = turningRadius(profile), endZ = 1.9;
   const theta = Math.acos(1 - endZ / (2 * r));

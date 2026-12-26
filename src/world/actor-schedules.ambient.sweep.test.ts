@@ -9,6 +9,7 @@ import { polygonsOverlap } from './footprint';
 import {
   DT, vehicles, parked, boxPolygon, sandboxWorld, spawnLearner, poseLearner, turnBackLane, turnBackWorld,
 } from './actor-schedules-test-utils';
+import { casesNow } from './sweep-test-utils';
 
 describe('actor schedules', () => {
   describe('ambient traffic', () => {
@@ -201,7 +202,7 @@ describe('actor schedules', () => {
       const cases: Case[] = [
         // A learner outside the lobby door, where the basement's walkers come out, and on into
         // their next starts.
-        ...[15, 25, 30, 60, 100, 146].map((leaveS) => ({
+        ...casesNow([15, 25, 30, 60, 100, 146], (atS) => atS === 25).map((leaveS) => ({
           environmentId: 'garage' as const, x: 9.3, z: 17.8, leaveS, seconds: 200 })),
         { environmentId: 'roadside', x: -2.6, z: 55, leaveS: 20, seconds: 60 },
         // A learner holding car-roadside-left in its lane (creeping in place) across period boundaries.
@@ -223,15 +224,18 @@ describe('actor schedules', () => {
             if (!pose.visible || !before[index].visible) return;
             const movedM = Math.hypot(pose.positionM[0] - before[index].positionM[0],
               pose.positionM[2] - before[index].positionM[2]);
-            expect(movedM, `${label} ${pose.id} at ${timeS.toFixed(2)} s`)
-              .toBeLessThanOrEqual(entries[index].actor.cruiseMps * DT + 1e-6);
+            // Only a failure is put into words: an `expect` on each of these steps takes longer than the step.
+            if (!(movedM <= entries[index].actor.cruiseMps * DT + 1e-6)) {
+              expect.fail(`${label} ${pose.id} moves ${movedM} m in a step at ${timeS.toFixed(2)} s`);
+            }
           });
           before = poses;
           const boxes = actorBoxes(state);
           for (let a = 0; a < boxes.length; a += 1) {
             for (let b = a + 1; b < boxes.length; b += 1) {
-              expect(polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b])),
-                `${label} ${boxes[a].id}/${boxes[b].id} at ${timeS.toFixed(2)} s`).toBe(false);
+              if (polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b]))) {
+                expect.fail(`${label} ${boxes[a].id}/${boxes[b].id} overlap at ${timeS.toFixed(2)} s`);
+              }
             }
           }
         }

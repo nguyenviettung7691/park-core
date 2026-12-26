@@ -59,7 +59,7 @@ describe('two-way map layout', () => {
   });
 
   it('runs a 0.3 x 0.11 m curb along the full length of each side of the 6 m road', () => {
-    // The corners into the cross streets are pieces of their own (`twoWay-traffic.test.ts`).
+    // The corners into the cross streets are pieces of their own (`twoWay-traffic.sweep.test.ts`).
     const curbs = twoWayLayout.solids.filter(({ id, kind }) => kind === 'curb' && !id.includes('-corner-'));
     expect(curbs.map(({ centerM }) => centerM[2]).sort((a, b) => a - b)).toEqual([-3.15, 3.15]);
     for (const { id, art, centerM, halfExtentsM, yawRad } of curbs) {

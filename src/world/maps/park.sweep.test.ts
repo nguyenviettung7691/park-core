@@ -65,7 +65,7 @@ describe('park map layout', () => {
     expect(parkRoad).toEqual({ centreZ: 0, halfWidthM: 2.5, laneZ: 1.25 });
     expect(parkLayout.solids.every(({ kind }) => kind === 'obstacle')).toBe(true);
     for (const box of solidColliders()) {
-      // Past the fences the road bends; `park-traffic.test.ts` drives both cars round there.
+      // Past the fences the road bends; `park-traffic.sweep.test.ts` drives both cars round there.
       for (const [x, , z] of colliderPolygon(box)) {
         expect(Math.abs(z - parkRoad.centreZ) >= parkRoad.halfWidthM || Math.abs(x) >= 29.5,
           `${box.id} at (${x}, ${z})`).toBe(true);
