@@ -930,6 +930,16 @@ describe('batch 06 HUD corners', () => {
       hud.dispose();
     });
 
+    it('names the engine key of the device in use', () => {
+      const { hud, texts } = mounted(1);
+      hud.updateParkingHints(['engine-off']);
+      expect(texts()).toEqual(['Tắt động cơ (I)']);
+      setDeviceContext(gamepadContext());
+      expect(texts()).toEqual(['Tắt động cơ (R3 + D-pad Phải)']);
+      setDeviceContext(DEFAULT_DEVICE_CONTEXT);
+      hud.dispose();
+    });
+
     it('drops them with the lesson', () => {
       const { hud, coach } = mounted(1);
       hud.updateParkingHints(['crooked']);

@@ -6,7 +6,8 @@ import {
 } from './parking-hints';
 import { scenarios } from './scenarios';
 
-const still = { totalSpeedMps: 0 };
+/** Standing still and secured; the hints read nothing else of the car. */
+const still = { totalSpeedMps: 0, gear: 'P', parkingBrake: true, ignition: false } as const;
 const parking = (overrides: Partial<ParkingUpdate> = {}): ParkingUpdate => ({
   inBay: true, reasons: [], eligible: false, dwellS: 0, complete: false, ...overrides,
 });
@@ -21,8 +22,8 @@ describe('parking hints', () => {
 
   it('says nothing while the car moves or its middle is outside the bay', () => {
     const wrong = parking({ reasons: ['crooked'] });
-    expect(parkingHints(wrong, { totalSpeedMps: 0.1 }, true)).toEqual([]);
-    expect(parkingHints(wrong, { totalSpeedMps: 0.099 }, true)).toEqual(['crooked']);
+    expect(parkingHints(wrong, { ...still, totalSpeedMps: 0.1 }, true)).toEqual([]);
+    expect(parkingHints(wrong, { ...still, totalSpeedMps: 0.099 }, true)).toEqual(['crooked']);
     expect(parkingHints({ ...wrong, inBay: false }, still, true)).toEqual([]);
   });
 
@@ -30,8 +31,25 @@ describe('parking hints', () => {
     expect(parkingHints(parking({ eligible: true }), still, true)).toEqual(['hold']);
     // Hazard lights still on: the last step is open and its check item says so.
     expect(parkingHints(parking({ eligible: true }), still, false)).toEqual([]);
-    // P, the parking brake or the engine is missing: the check items say so.
-    expect(parkingHints(parking(), still, false)).toEqual([]);
+  });
+
+  it('lists what the rule still needs of the controls once no step is open to say it', () => {
+    const unsecured = { ...still, gear: 'R', parkingBrake: false, ignition: true } as const;
+    expect(parkingHints(parking(), unsecured, true)).toEqual(['gear-p', 'parking-brake', 'engine-off']);
+    expect(parkingHints(parking(), { ...still, gear: 'D' }, true)).toEqual(['gear-p']);
+    expect(parkingHints(parking(), { ...still, parkingBrake: false }, true)).toEqual(['parking-brake']);
+    expect(parkingHints(parking(), { ...still, ignition: true }, true)).toEqual(['engine-off']);
+    expect(parkingHints(parking({ reasons: ['crooked'] }), { ...still, ignition: true }, true))
+      .toEqual(['crooked', 'engine-off']);
+    // With a step still open its check items say so, and a moving car is told nothing.
+    expect(parkingHints(parking(), unsecured, false)).toEqual([]);
+    expect(parkingHints(parking(), { ...unsecured, totalSpeedMps: 0.5 }, true)).toEqual([]);
+  });
+
+  it('names the controls as the check items do', () => {
+    expect(PARKING_HINT_MESSAGES).toMatchObject({
+      'gear-p': 'checkItemGearP', 'parking-brake': 'checkItemBrakeOn', 'engine-off': 'checkItemIgnitionOff',
+    });
   });
 
   it('has a message for each hint, true to the lessons\' kerb gap', () => {
