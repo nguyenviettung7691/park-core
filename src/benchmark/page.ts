@@ -10,7 +10,7 @@ import { createMeasurement, type Measurement, type MeasurementTiming } from './m
 import { getGraphicsSuggestions, isReferenceComparable } from './results';
 import {
   BENCHMARK_CASES, MAX_INVALID_ATTEMPTS, TARGET_DRAWING_BUFFER, WORKLOAD_VERSION,
-  buildReport, isTargetSize, validateMachine, workloadSettings,
+  buildReport, isTargetSize, nearSize, validateMachine, workloadSettings,
   type BenchmarkCase, type CaseOutcome, type EnvironmentInfo, type InvalidAttempt,
   type MachineMetadata,
 } from './report';
@@ -132,12 +132,9 @@ const drawnSize = (sample: PreviewFrameSample): Size =>
 /** What the simulator draws when it fills the page. */
 const wholePageSize = ({ viewport, devicePixelRatio }: EnvironmentInfo) =>
   fitDrawingBuffer(viewport.width, viewport.height, devicePixelRatio);
-/** The browser rounds the page to whole CSS pixels, which an odd scale turns into a pixel or two. */
-const nearSize = (a: Size, b: Size | null) =>
-  b !== null && Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
 const sameShape = (a: Size, b: Size) => Math.abs((a.width * b.height) / (a.height * b.width) - 1) < 0.01;
 /**
- * Compares shapes, never sizes: a real laptop gives its screen in other units than its page (#144).
+ * Compares shapes, never sizes: some browsers give websites a made-up screen size, as Brave did (#144).
  * Tabs or an address bar make the page flatter than the screen, or the window taller than the page.
  */
 const fillsScreen = ({ viewport, screen, window: outer, fullScreen }: EnvironmentInfo) =>
