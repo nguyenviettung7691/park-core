@@ -701,7 +701,9 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // do not fit side by side there: from x = -19 to x = 24, where its yawed box clears the -X car's
     // lane, the +X car gives way (`giveWayM`), waiting short of the stretch while the -X car is in it
     // or would reach it before the +X car has crossed. Let go by a learner past that line, it looks
-    // again where it is about to touch the -X car's lane (`EAST_TOUCH_M`). The -X car waits short of its
+    // again where it is about to touch the -X car's lane (`EAST_TOUCH_M`). It does not wait for a -X car
+    // queued behind a learner who stands clear of the row (`giveWayPastLearner`): that learner may be
+    // letting this very car by, and all three would stay for good. The -X car waits short of its
     // own stretch only while the +X car is in the pinch (`giveWayCurrentOnly`: a learner held the +X car
     // there, past its give-way point), so the two never wait for each other. It also waits, at x = 27, for a
     // learner beside the row or on the way into it (`learnerOnly`): the two do not fit side by side
@@ -715,7 +717,7 @@ export const ambientSchedules: Readonly<Record<EnvironmentId, readonly AmbientAc
     // waiting for the cap, while no learner is in the way.
     'two-way': Object.freeze([
       ambient(car('car-two-way-east', EAST_PATH, ROADSIDE_CAR_MPS, waitOrReverseDetour,
-        { giveWayM: EAST_ROW_M,
+        { giveWayM: EAST_ROW_M, giveWayPastLearner: true,
           furtherGiveWays: [{ stretchM: EAST_LEARNER_M, currentOnly: false, learnerOnly: true },
             { stretchM: [EAST_TOUCH_M, EAST_ROW_M[1]], currentOnly: false }] }),
       2, 30, TWO_WAY_START_AREA),
