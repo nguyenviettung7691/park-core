@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Work in `.worktrees\performance-benchmark` on `performance-benchmark`; merge/push only after implementation sign-off.
-- Reference: Ryzen 5 7600, RTX 4060 8 GB, 32 GB dual-channel DDR5, NVMe SSD, Windows 11; 2560x1440 at 60 Hz and 100% zoom.
+- Reference: Ryzen 5 7600, RTX 4060 8 GB, 32 GB dual-channel DDR5, NVMe SSD, Windows 11; 2560x1440 at 60 Hz and 100% zoom. (Another computer since 2026-12-26: see [development.md](../../development.md).)
 - Every valid case targets p95 <=17.5 ms, average rendered FPS >=57 and zero total discarded simulation time.
 - Four cases: Sedan/driver, Sedan/chase, CUV/driver, CUV/chase; 10-second warm-up plus 60-second measurement each.
 - Mirrors, sensors, overhead and trajectory enabled, full resolution scale, fixed camera orientation/FOV, stationary P/parking brake, muted audio; no physics/update-rate changes.
