@@ -2147,23 +2147,22 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
 
   it('sees a learner whom its box touches only on a short piece between two bends, or only at the very end of the range', () => {
     // 1.2 m aslant between two bends, where the box's corners swing out furthest; the range ends
-    // between two of the 5 cm samples.
+    // between two of the 5 cm pieces it is looked at in.
     const path: ActorDefinition['path'] = [[0, 40], [0, 4], [-0.85, 3.15], [-0.85, -80]];
     const LINE_M = 30, END_M = 45.03;
     const car = one(path, { furtherGiveWays: [{ stretchM: [LINE_M, END_M], currentOnly: false, learnerOnly: true }] });
     const lengths = path.slice(1).map(([x, z], i) => Math.hypot(x - path[i]![0], z - path[i]![1]));
-    const boxAt = (distanceM: number) => {
-      let i = 0, leftM = distanceM;
-      while (leftM > lengths[i]!) { leftM -= lengths[i]!; i += 1; }
+    /** All that the box covers from one place on a segment to another: a longer box. */
+    const sweptOn = (i: number, fromM: number, toM: number) => {
       const [[x0, z0], [x1, z1]] = [path[i]!, path[i + 1]!];
-      const t = leftM / lengths[i]!;
+      const t = ((fromM + toM) / 2 - lengths.slice(0, i).reduce((sum, m) => sum + m, 0)) / lengths[i]!;
       return orientedRectangle([x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t], car.halfExtentsM[0],
-        car.halfExtentsM[2], Math.atan2(x0 - x1, z0 - z1));
+        car.halfExtentsM[2] + (toM - fromM) / 2, Math.atan2(x0 - x1, z0 - z1));
     };
-    const samples = Array.from({ length: Math.ceil((END_M - LINE_M) / 0.05) }, (_, i) => LINE_M + i * 0.05);
-    const straight = samples.filter((d) => d <= 36 || d > 36 + lengths[1]!).map(boxAt);
-    const between = samples.filter((d) => d > 36 && d <= 36 + lengths[1]!).map(boxAt);
-    const last = boxAt(END_M);
+    const bendM = 36 + lengths[1]!;
+    const straight = [sweptOn(0, LINE_M, 36), sweptOn(2, bendM, END_M - 0.03)];
+    const between = [sweptOn(1, 36, bendM)];
+    const last = sweptOn(2, END_M - 0.03, END_M);
     const waiting = run(worldOf(starting(car)), at(0, 0, 0), 20 * 120);
     expect(waiting.cursors[0].speedMps).toBe(0);
     let onlyBetween = 0, onlyLast = 0, clear = 0;

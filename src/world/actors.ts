@@ -227,6 +227,12 @@ interface StepAside {
   readonly sideLateralM: number;
   /** The offset (left of travel +) actually taken. */
   readonly lateralM: number;
+  /**
+   * Up to here the path goes the route's way. Then, with too little route left to ease back in, it goes
+   * across to the route's end: along a house front, to the door. An offset from that leg would lead into the
+   * house. Null: there is no such leg.
+   */
+  readonly acrossFromM: number | null;
   /** Route distance where the step-aside began (null: not on the scheduled route). */
   readonly startRouteM: number | null;
   /** Passes only: the look-ahead while the way back in is undecided. */
@@ -708,7 +714,10 @@ function heightAlong(path: PathGeometry, distanceM: number): number {
   return lengthM === 0 ? atY : atY + (heightsM![from + 1] - heightsM![from]) / lengthM * pastM;
 }
 
-/** Writes the 4 corners (x,z) of the actor's box at distanceM into out[offset..offset+8). */
+/**
+ * Writes the 4 corners (x,z) of the actor's box at distanceM into out[offset..offset+8), longer by
+ * alongM at each end.
+ */
 function writeBox(
   out: Float64Array,
   offset: number,
@@ -716,10 +725,11 @@ function writeBox(
   path: PathGeometry,
   distanceM: number,
   inflateM: number,
+  alongM = 0,
 ): void {
   locate(path, distanceM);
   const halfWidthM = definition.halfExtentsM[0] + inflateM;
-  const halfLengthM = definition.halfExtentsM[2] + inflateM;
+  const halfLengthM = definition.halfExtentsM[2] + inflateM + alongM;
   const cos = Math.cos(atYaw), sin = Math.sin(atYaw);
   const nw = -halfWidthM, nl = -halfLengthM;
   out[offset] = atX + cos * nw + sin * nl;
@@ -1132,10 +1142,26 @@ function overlapsLearner(
     && flatOverlap(boxScratch, 0, 4, learnerScratch.points, 0, learnerScratch.count);
 }
 
+/** The first distance past atM where the path turns on to its next segment; Infinity past its last corner. */
+function nextVertexM(path: PathGeometry, atM: number): number {
+  const { cumulativeM, lengthM } = path;
+  const lapM = path.laps === undefined ? 0 : Math.floor(atM / lengthM) * lengthM;
+  const onM = atM - lapM + PAST_VERTEX_M;
+  // The first corner past it, or the last point of all; halving, as in locate().
+  let low = 0;
+  for (let high = cumulativeM.length - 1; low < high;) {
+    const middle = (low + high) >> 1;
+    if (cumulativeM[middle] > onM) high = middle;
+    else low = middle + 1;
+  }
+  return cumulativeM[low] > onM ? lapM + cumulativeM[low] : Infinity;
+}
+
 /**
- * Sweeps the actor's box along its path every SWEEP_STEP_M (first sample fromM, last the end). The target
- * stands on a floor at targetY and is met only where the actor's own floor is level with that
- * (ANY_HEIGHT: compared in plan alone).
+ * Sweeps the actor's box along its path from fromM to toM, in pieces of at most SWEEP_STEP_M. A piece ends
+ * where the path turns, so on it the box moves along its own length and covers just a longer box: nothing
+ * between two places is missed, nor the turn on the spot at a corner. The target stands on a floor at
+ * targetY and is met only where the actor's own floor is level with that (ANY_HEIGHT: compared in plan alone).
  */
 function corridorBlocked(
   definition: ActorDefinition,
@@ -1154,15 +1180,23 @@ function corridorBlocked(
   if (boundsApart(corridorBoundsScratch, 0, targetBounds, 0)) return false;
   // Far from the target the box cannot reach it before its middle has gone the distance between.
   const boxReachM = Math.hypot(definition.halfExtentsM[0], definition.halfExtentsM[2]);
-  let clearToM = fromM;
-  for (let distanceM = fromM; distanceM < end; distanceM += SWEEP_STEP_M) {
-    if (distanceM < clearToM) continue;
-    writeBox(boxScratch, 0, definition, path, distanceM, 0);
+  let vertexM = -Infinity;
+  for (let distanceM = fromM; distanceM < end;) {
+    if (vertexM <= distanceM) vertexM = nextVertexM(path, distanceM);
+    const pieceEndM = Math.min(distanceM + SWEEP_STEP_M, vertexM, end);
+    // Its middle is on the piece's own segment, whichever side of a corner the piece is.
+    const middleM = (distanceM + pieceEndM) / 2;
+    writeBox(boxScratch, 0, definition, path, middleM, 0, (pieceEndM - distanceM) / 2);
     const awayM = Math.hypot(Math.max(targetBounds[0] - atX, atX - targetBounds[2], 0),
       Math.max(targetBounds[1] - atZ, atZ - targetBounds[3], 0));
-    clearToM = distanceM + awayM - boxReachM - BOUNDS_SLACK_M;
-    if (clearToM > distanceM || (heights && !level(floorYHere(definition), targetY))) continue;
-    if (flatOverlap(boxScratch, 0, 4, target, targetOffset, targetCount)) return true;
+    const clearToM = middleM + awayM - boxReachM - BOUNDS_SLACK_M;
+    if (clearToM >= pieceEndM) {
+      distanceM = clearToM;
+      continue;
+    }
+    if (!(heights && !level(floorYHere(definition), targetY))
+      && flatOverlap(boxScratch, 0, 4, target, targetOffset, targetCount)) return true;
+    distanceM = pieceEndM;
   }
   writeBox(boxScratch, 0, definition, path, Math.max(end, fromM), 0);
   if (heights && !level(floorYHere(definition), targetY)) return false;
@@ -1589,7 +1623,8 @@ function detourTransitionM(lateralM: number): number {
 /**
  * A step to the edge and back: shifts lateralM (left of travel is +) over offsetPath's transition
  * (or options.outM), stays offset for holdM, shifts back over offsetPath's transition, then
- * follows the path to its end. It is as high as the path beside it.
+ * follows the path to its end. It is as high as the path beside it. From a step-aside that ends by going
+ * across to its route's end (acrossFromM) it stays offset no further than that leg, and then goes there.
  */
 function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
   holdM: number, options: StepAsideOptions): PathGeometry {
@@ -1600,9 +1635,11 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
     return [p.x - Math.cos(p.yawRad) * lateralM, p.z + Math.sin(p.yawRad) * lateralM];
   };
   const transitionM = detourTransitionM(lateralM);
-  const outM = Math.min(distanceM + (options.outM ?? transitionM), path.lengthM);
-  const holdEndM = Math.min(outM + holdM, path.lengthM);
-  const backM = Math.min(holdEndM + transitionM, path.lengthM);
+  const straightM = path.aside?.acrossFromM ?? path.lengthM;
+  const outM = Math.min(distanceM + (options.outM ?? transitionM), straightM);
+  const holdEndM = Math.min(outM + holdM, straightM);
+  const across = holdEndM + transitionM > straightM;
+  const backM = across ? path.lengthM : holdEndM + transitionM;
   const here = pointAlong(path, distanceM);
   heightsM?.push(atY);
   const points: GroundPoint[] = [[here.x, here.z], shifted(outM)];
@@ -1625,6 +1662,8 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
   }
   const built = buildPath(points, heightsM);
   const backOnPathM = built.cumulativeM[back];
+  const acrossFromM = across ? built.cumulativeM[holdEnd]
+    : straightM < path.lengthM ? backOnPathM + straightM - backM : null;
   return {
     ...built,
     leftFrom: { path, distanceM },
@@ -1635,11 +1674,18 @@ function stepAsidePath(path: PathGeometry, distanceM: number, lateralM: number,
       backM: backOnPathM,
       sideLateralM: options.sideLateralM,
       lateralM,
+      acrossFromM,
       startRouteM: options.routeOffsetM === null ? null : distanceM + options.routeOffsetM,
       routeOffsetM: options.routeOffsetM === null ? null
         : backM + options.routeOffsetM - backOnPathM,
     },
   };
+}
+
+/** On the leg across to the route's end (acrossFromM), which has no sides to step to. */
+function isGoingAcross(path: PathGeometry, distanceM: number): boolean {
+  const fromM = path.aside?.acrossFromM ?? null;
+  return fromM !== null && distanceM >= fromM;
 }
 
 /** Room (left, right) off the line over the next spanM of route, from where the walker is. */
@@ -1652,11 +1698,13 @@ type RoomAhead = (spanM: number) => readonly [number, number];
  * else to the other side when that does; null when neither does (the walker turns back instead).
  * One that turns round when held, and stands so close to the learner that turning steeply would take a
  * corner of its box into it, walks straight out to the side: a quarter turn takes no more room. It does
- * not go to a side where the learner is in the way of that.
+ * not go to a side where the learner is in the way of that. On the last leg across to its route's end
+ * there is no way round.
  */
 function walkRoundPath(definition: ActorDefinition, path: PathGeometry, distanceM: number,
   sideLateralM: number, roomAhead: RoomAhead, routeOffsetM: number | null,
 ): PathGeometry | null {
+  if (isGoingAcross(path, distanceM)) return null;
   locate(path, distanceM);
   const x0 = atX, z0 = atZ;
   const leftX = -Math.cos(atYaw), leftZ = Math.sin(atYaw);
@@ -2042,7 +2090,7 @@ function advanceActor(
   // along segment steps to the edge now and stops there.
   const backOnLine = !cursor.stepAside
     || (path.aside !== undefined && cursor.distanceM > path.aside.backM);
-  if (yields !== undefined && decision === 'yield' && backOnLine) {
+  if (yields !== undefined && decision === 'yield' && backOnLine && !isGoingAcross(path, cursor.distanceM)) {
     const lateralM = stepAsideLateral(yields, state.paths[index], cursor, path);
     if (lateralM !== null) {
       const detour = stepAsidePath(path, cursor.distanceM, lateralM, STEP_ASIDE_HOLD_M,
