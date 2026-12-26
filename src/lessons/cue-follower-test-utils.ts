@@ -67,32 +67,43 @@ export function followCues(stageId: StageId, vehicleId: VehicleId, learner: Lear
     let securing = false;
     let steering = 0;
     let reading: { atS: number; cue: SteeringCue | null } | null = null;
+    /** The card at this moment, and whether it changed. */
+    const lookAt = () => {
+      const car = sim.telemetry, last: SteeringState | null = state;
+      const now = nextSteering(last, lesson, car, sim.parking, STEP_S);
+      state = now;
+      if (last && now.shown === last.shown) return { shown: now.shown, isNew: false };
+      const { region } = sim.scenario.target;
+      const leftRad = car.headingRad - region.headingRad;
+      cues.push({ atS: sim.timeS - startS, cue: now.shown, place: [...toRegion(car.pose.positionM, region), Math.atan2(Math.sin(leftRad), Math.cos(leftRad)) * 180 / Math.PI, car.signedSpeedMps] });
+      return { shown: now.shown, isNew: true };
+    };
     let wanderS = 0;
     const wander = [...learner.wander ?? []];
     while (wander.length > 0 && !sim.failure) {
+      // The card goes on without them, as it does in the app.
+      lookAt();
       sim.step({ source, steering: wander[0].steering, throttle: 0, brake: 0 });
       wanderS += STEP_S;
       if (wanderS >= wander[0].forS) { wander.shift(); wanderS = 0; }
     }
+    let looksUp = learner.wander !== undefined;
     while (!sim.failure && !sim.success && sim.timeS - startS < limitS) {
       const car = sim.telemetry;
       const nowS = sim.timeS - startS;
-      const last: SteeringState | null = state;
-      state = nextSteering(state, lesson, car, sim.parking, STEP_S);
-      if (!last || state.shown !== last.shown) {
-        const { region } = sim.scenario.target;
-        const leftRad = car.headingRad - region.headingRad;
-        const cue = { atS: nowS, cue: state.shown, place: [...toRegion(car.pose.positionM, region), Math.atan2(Math.sin(leftRad), Math.cos(leftRad)) * 180 / Math.PI, car.signedSpeedMps] };
-        if (cues.length === learner.missedCue) {
+      const { shown, isNew } = lookAt();
+      if (isNew || looksUp) {
+        looksUp = false;
+        const cue = { atS: nowS, cue: shown };
+        if (cues.length - 1 === learner.missedCue) {
           missed = cue;
           // Someone who missed the very first cue still drives off.
-          if (cues.length === 0) seen.push({ atS: nowS, cue: { action: 'keep-straight', go: lesson.gear, watch: 'whole-car' } });
+          if (cues.length === 1) seen.push({ atS: nowS, cue: { action: 'keep-straight', go: lesson.gear, watch: 'whole-car' } });
         } else {
           missed = null;
-          if (learner.brakesToReadS === undefined) seen.push({ atS: nowS + learner.delayS(state.shown), cue: state.shown });
-          else reading = { atS: nowS + learner.brakesToReadS, cue: state.shown };
+          if (learner.brakesToReadS === undefined) seen.push({ atS: nowS + learner.delayS(shown), cue: shown });
+          else reading = { atS: nowS + learner.brakesToReadS, cue: shown };
         }
-        cues.push(cue);
       }
       stoodS = car.totalSpeedMps < 0.05 ? stoodS + STEP_S : 0;
       if (missed && stoodS > REREAD_S && nowS - missed.atS > REREAD_S) { seen.push(missed); missed = null; }
@@ -118,8 +129,8 @@ export function followCues(stageId: StageId, vehicleId: VehicleId, learner: Lear
       }
       const shownWheel = car.steeringWheelRad / sim.profile.steeringWheelLockRad;
       // Who stopped only to read goes on; anyone else waits to be told.
-      const drivesOff = learner.brakesToReadS === undefined ? state.shown?.go === car.gear
-        : state.shown !== null && STEERS.has(state.shown.action);
+      const drivesOff = learner.brakesToReadS === undefined ? shown?.go === car.gear
+        : shown !== null && STEERS.has(shown.action);
       if (braking && drivesOff && stoodS > 0.3 && Math.abs(shownWheel - wheel) < 0.06
         && seen.length === 0 && !missed && !reading) braking = false;
       if (securing && stoodS > 0.5 && nowS - shiftedS > 1) {

@@ -233,6 +233,12 @@ interface Reaction {
   readonly takesS: number;
   /** How long it has been asked for without an answer, or null. */
   readonly waitedS: number | null;
+  /** What was known before it was asked for. */
+  readonly beforeS: number;
+  /** The last one was not seen. */
+  readonly unseen: boolean;
+  /** This learner has answered before. */
+  readonly known: boolean;
   /** The wheel when it was asked for, and the way it should turn. */
   readonly wheelRad: number;
   readonly turnsTo: number;
@@ -246,7 +252,7 @@ const REACTION_RANGE_S = [0.2, 3.2] as const;
 /** Who takes longer than this to turn the wheel is stopped before every turn of it. */
 const SLOW_S = 1.2;
 /** What coming in again from the start costs, as a `Way` counts it: in one go, or one move at a time. */
-const COME_IN_AGAIN = { rolling: 2.5, slow: 4.5 } as const;
+const COME_IN_AGAIN = { rolling: 2.5, slow: 8 } as const;
 /** How the car creeps with nothing held: this fast in the end, gaining speed at most so quickly. */
 const CREEP_MPS = { D: 0.83, R: 0.56 } as const;
 const CREEP_MPS2 = 0.36;
@@ -310,8 +316,8 @@ function nextPlan(
   };
   const heldUp = plan.phase !== 'stop' && still && car.gear === plan.gear && car.ignition && !car.parkingBrake && car.brake < 0.02;
   const heldUpS = heldUp ? plan.heldUpS + deltaS : 0;
-  // Told to stop, the learner is told nothing else until the car stands, unless it drives on.
-  if (plan.stopFrom && !still) {
+  // Told to stop, the learner is told nothing else until the car is at rest, unless it drives on.
+  if (plan.stopFrom && stoodS < REST_S) {
     const { stopFrom } = plan;
     const inGear: Gear = car.gear === 'R' ? 'R' : 'D';
     // A learner known to brake late was told early: they have not driven on until they are later than that.
@@ -446,8 +452,9 @@ function nextPlan(
       const way = wayTo(profile, lesson.around, place, goal, hands, prefer, plan.tried);
       return way ? [{ line, moves: way.moves, cost: way.cost + more }] : [];
     });
-    // Back to the start and in again is often simpler than a long way of small moves.
-    const best = ways.length > 1 && ways[1].moves.length > 0 && ways[1].cost < ways[0].cost ? ways[1] : ways[0];
+    // Back to the start and in again is often simpler than a long way of small moves. Who is there comes in in one go,
+    // as the price says: with small moves instead, going back would soon look cheaper once more.
+    const best = ways.length > 1 && (ways[1].moves.length > 0 || !slow) && ways[1].cost < ways[0].cost ? ways[1] : ways[0];
     if (best) {
       const { moves, line } = best, [first] = moves;
       if (first) return first.lock === 0 && moves.length === 1 ? roll(first.gear, line) : leg(first, line);
@@ -565,14 +572,23 @@ function cueOf(plan: Plan, car: VehicleTelemetry): SteeringCue | null {
 const sameCue = (a: SteeringCue | null, b: SteeringCue | null) =>
   a === b || (a !== null && b !== null && a.action === b.action && a.go === b.go && a.watch === b.watch);
 
-const UNKNOWN: Reaction = { takesS: USUAL_REACTION_S, waitedS: null, wheelRad: 0, turnsTo: 0 };
+const UNKNOWN: Reaction = {
+  takesS: USUAL_REACTION_S, waitedS: null, beforeS: USUAL_REACTION_S, unseen: false, known: false, wheelRad: 0, turnsTo: 0,
+};
+const ask = (known: Reaction): Reaction => ({ ...known, waitedS: 0, beforeS: known.takesS });
 
-/** One more step of waiting for the learner's answer. Being late for a cue is worse than being early. */
-function learn(known: Reaction, answered: boolean, rolls: boolean, deltaS: number): Reaction {
+/**
+ * One more step of waiting for the learner's answer. Being late for a cue is worse than being early, but one quick
+ * answer shows that the last one was no habit. After `unseenS` they did not look at the card, which says nothing
+ * about their pace; twice running, it does.
+ */
+function learn(known: Reaction, answered: boolean, rolls: boolean, unseenS: number, deltaS: number): Reaction {
   if (known.waitedS === null) return known;
   const waitedS = known.waitedS + deltaS;
   const takesS = clamp(waitedS, ...REACTION_RANGE_S);
-  if (answered) return { ...known, takesS: takesS > known.takesS ? takesS : (known.takesS + takesS) / 2, waitedS: null };
+  const unseen = waitedS > unseenS;
+  if (unseen && !known.unseen && (answered || !rolls)) return { ...known, takesS: known.beforeS, waitedS: null, unseen };
+  if (answered) return { ...known, takesS: Math.max(takesS, Math.min((known.takesS + takesS) / 2, 2 * takesS)), waitedS: null, unseen, known: true };
   // A car that came to stand no longer asks for anything.
   return rolls ? { ...known, takesS: Math.max(known.takesS, takesS), waitedS } : { ...known, waitedS: null };
 }
@@ -583,9 +599,10 @@ export function nextSteering(
 ): SteeringState {
   const lockRad = lesson.profile.steeringWheelLockRad;
   const rolls = car.totalSpeedMps >= LINEAR_SPEED_LIMIT_MPS;
-  let brakes = learn(state?.brakes ?? UNKNOWN, car.brake > BRAKING, rolls, deltaS);
+  let brakes = learn(state?.brakes ?? UNKNOWN, car.brake > BRAKING, rolls, REACTION_RANGE_S[1], deltaS);
   let steers = state?.steers ?? UNKNOWN;
-  steers = learn(steers, (car.steeringWheelRad - steers.wheelRad) * steers.turnsTo > 0.05 * lockRad, rolls, deltaS);
+  // Who turns the wheel that late is safer stopped before every turn, whatever the reason.
+  steers = learn(steers, (car.steeringWheelRad - steers.wheelRad) * steers.turnsTo > 0.05 * lockRad, rolls, Infinity, deltaS);
   // Held steady while the car rolls, the wheel shows how far this learner turns it.
   let turns = state?.turns ?? { full: 1, light: 0.25 };
   const held = Math.abs(car.steeringWheelRad) / lockRad, asked = state?.shown?.action;
@@ -593,9 +610,10 @@ export function nextSteering(
     if (asked?.startsWith('light-') && held > 0.08 && held < 0.6) turns = { ...turns, light: held };
     if (asked?.startsWith('full-') && held > 0.7) turns = { ...turns, full: held };
   }
-  const pace: Pace = {
-    brakeS: STEADY_S + brakes.takesS, steerS: STEADY_S + steers.takesS, slow: steers.takesS > SLOW_S, turns,
-  };
+  const slow = steers.takesS > SLOW_S;
+  // Until they have braked once, who is slow to turn the wheel is taken to be slow to brake.
+  const brakesS = slow && !brakes.known ? Math.max(brakes.takesS, steers.takesS) : brakes.takesS;
+  const pace: Pace = { brakeS: STEADY_S + brakesS, steerS: STEADY_S + steers.takesS, slow, turns };
   const plan = nextPlan(state?.plan ?? null, lesson, car, parking, pace, deltaS);
   const cue = cueOf(plan, car);
   const learnt = { plan, brakes, steers, turns, wheelRad: car.steeringWheelRad };
@@ -604,11 +622,11 @@ export function nextSteering(
   const heldS = sameCue(cue, state.next) ? state.heldS + deltaS : deltaS;
   if (heldS < STEADY_S) return { ...learnt, shown: state.shown, next: cue, heldS };
   // From here on this learner is asked for the brake, or for another place of the wheel.
-  if (rolls && brakes.waitedS === null && cue?.action === 'stop' && car.brake < BRAKING) brakes = { ...brakes, waitedS: 0 };
+  if (rolls && brakes.waitedS === null && cue?.action === 'stop' && car.brake < BRAKING) brakes = ask(brakes);
   const wheelTo = cue ? { 'full-left': 1, 'full-right': -1, 'light-left': 0.25, 'light-right': -0.25, straighten: 0 }[cue.action as string] : undefined;
   if (rolls && steers.waitedS === null && wheelTo !== undefined) {
     const byRad = wheelTo * lockRad - car.steeringWheelRad;
-    if (Math.abs(byRad) > 0.15 * lockRad) steers = { ...steers, waitedS: 0, wheelRad: car.steeringWheelRad, turnsTo: Math.sign(byRad) };
+    if (Math.abs(byRad) > 0.15 * lockRad) steers = { ...ask(steers), wheelRad: car.steeringWheelRad, turnsTo: Math.sign(byRad) };
   }
   return { ...learnt, brakes, steers, shown: cue, next: cue, heldS: 0 };
 }

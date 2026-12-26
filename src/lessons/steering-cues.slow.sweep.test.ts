@@ -97,6 +97,14 @@ describe('a learner who is late by a different time at every cue', () => {
     expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
   });
 
+  it('is stopped early the first time too, once it is known that they turn the wheel late', () => {
+    const drive = followCues(1, 'sedan', {
+      delayS: lateBy([2.99361, 3.88601, 2.16691]), source: 'keyboard',
+      start: { rightM: -0.1524814508156851, aheadM: -0.09643898853100835, leftRad: -0.04150919926352799 },
+    }, 240);
+    expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+  });
+
   it('is not sent to and fro through a place too short for them to stop in', () => {
     const drive = followCues(3, 'sedan', {
       delayS: lateBy([

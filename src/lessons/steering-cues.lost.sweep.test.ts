@@ -35,15 +35,29 @@ describe('a learner who first steers without looking at the card', () => {
     });
 });
 
+describe('a slow reader who first steers without looking at the card', () => {
+  const astray = lessons.flatMap((lesson) => cars.flatMap((car) => [-1, -0.5, 0.5, 1].map((steering) => ({ lesson, car, steering }))));
+  it.each(casesNow(astray, ({ lesson, car, steering }) => lesson === 4 && car === 'sedan' && steering === 1))(
+    'is not sent back and forth in lesson $lesson in the $car after steering $steering', ({ lesson, car, steering }) => {
+      const drive = followCues(lesson, car, {
+        delayS: (cue) => cue === null || cue.action.startsWith('stop') ? 0.6 : 2, source: 'gamepad', wander: [{ steering, forS: 4 }],
+      }, 240);
+      expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+      expect(drive.cues.length).toBeLessThanOrEqual(25);
+    });
+});
+
 describe('a learner who rolls straight past the bay', () => {
-  const past = ([[3, 9], [4, 13]] as const).flatMap(([lesson, forS]) => cars.map((car) => ({ lesson, car, forS })));
-  it.each(casesNow(past, ({ car }) => car === 'sedan'))(
-    'goes back to the start of lesson $lesson in the $car and comes in as if nothing had happened', ({ lesson, car, forS }) => {
-      const drive = followCues(lesson, car, { delayS: () => 0.6, source: 'gamepad', wander: [{ steering: 0, forS }] });
+  // They look at the card again a moment after it said to stop, or only much later.
+  const past = ([[3, 8.5], [3, 9.5], [3, 12], [4, 10], [4, 10.5], [4, 13], [4, 16]] as const)
+    .flatMap(([lesson, forS]) => cars.map((car) => ({ lesson, car, forS })));
+  it.each(casesNow(past, ({ car, forS }) => car === 'sedan' && (forS === 8.5 || forS === 10.5 || forS === 13)))(
+    'goes back to the start of lesson $lesson in the $car after $forS s and comes in again', ({ lesson, car, forS }) => {
+      const drive = followCues(lesson, car, { delayS: () => 0.5, source: 'gamepad', wander: [{ steering: 0, forS }] });
       expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
       const told = drive.cues.map(({ cue }) => cue?.watch);
       expect(told).toContain('back-to-start');
       expect(told.indexOf('at-start')).toBeGreaterThan(told.indexOf('back-to-start'));
-      expect(drive.cues.length, JSON.stringify(told)).toBeLessThanOrEqual(15);
+      expect(drive.cues.length, JSON.stringify(told)).toBeLessThanOrEqual(20);
     });
 });

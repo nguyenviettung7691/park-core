@@ -53,6 +53,15 @@ describe('a learner who only follows the cues', () => {
 const views = ([3, 4] as const).flatMap((lesson) => cars.flatMap((car) => (['at once', 'after 0.6 s', 'after 1 s'] as const)
   .flatMap((acts) => Object.keys(starts).map((start) => ({ lesson, car, acts, start })))));
 
+describe('a car that has just stopped', () => {
+  // It rocks on its springs for a moment. These stop so near the edge of the bay that this decides whether they are in it.
+  it.each([['sedan', 0.68], ['cuv', 0.66]] as const)('is given no cue that goes away by itself (%s)', (car, delayS) => {
+    const { outcome, cues } = followCues(3, car, { delayS: () => delayS, source: 'gamepad', turnRate: 1.2 });
+    expect(outcome).toBe('finished');
+    expect(cues.map(({ cue }) => cue?.watch)).toEqual(['angle-lane', 'cross-lane', 'parallel-bay', 'is-parallel', undefined]);
+  });
+});
+
 describe('what a cue tells the learner to watch for', () => {
   it.each(casesNow(views, ({ acts, start }) => acts === 'after 0.6 s' && start === 'at the start'))(
     'is true in lesson $lesson in the $car, acting $acts, $start', ({ lesson, car, acts, start }) => {
