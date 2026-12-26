@@ -1,9 +1,11 @@
 /*
  * Makes a PDF printed by Chrome smaller without changing what it shows (#3). Chrome writes every
  * object as plain text, and a tagged guide has thousands. They go into compressed object streams,
- * found by a cross-reference stream (PDF 1.5). Object numbers and stream data stay as they are.
+ * found by a cross-reference stream (PDF 1.5). The content of the pages is also written shorter (#145):
+ * see compact-content.mjs. Object numbers and all other stream data stay as they are.
  */
 import { deflateSync } from 'node:zlib';
+import { compactPages } from './compact-content.mjs';
 
 const PER_STREAM = 200;
 
@@ -101,7 +103,7 @@ export function packPdf(bytes) {
   const version = /^%PDF-1\.([0-7])/.exec(text);
   if (!version) fail('this is not a PDF 1.x file');
   const xref = readXref(text);
-  const objects = readObjects(text, xref);
+  const objects = compactPages(readObjects(text, xref));
 
   // A reader needs a stream's length to find its end, perhaps before it can open an object stream.
   const lengths = new Set(objects.filter(({ stream }) => stream)

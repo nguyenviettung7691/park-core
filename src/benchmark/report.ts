@@ -1,29 +1,55 @@
-import type { CameraMode, VehicleId } from '../contracts';
+import type { CameraMode, InputAction, VehicleId } from '../contracts';
+import type { PrototypeOptions } from '../render/preview';
 import type { SettingsSaveV1 } from '../runtime-types';
 import {
   DEFAULT_GRAPHICS_CAPABILITIES,
   createDefaultGraphicsSettings,
 } from '../views/graphics-settings';
+import { LESSON_CONDITIONS, type Conditions } from '../world/weather/conditions';
 import {
   TARGET_MEAN_FPS, TARGET_P95_MS, type MeasurementResult, type MeasurementTiming,
 } from './metrics';
 
-export const REPORT_SCHEMA_VERSION = 1;
-export const WORKLOAD_VERSION = 2;
+export const REPORT_SCHEMA_VERSION = 2;
+export const WORKLOAD_VERSION = 3;
 export const REQUIRED_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 export const REQUIRED_REFRESH_HZ = 60;
 export const MAX_INVALID_ATTEMPTS = 20;
 
+type CaseSwitch = Extract<InputAction['type'], 'toggle-headlights' | 'toggle-wipers' | 'toggle-hazard'>;
 export interface BenchmarkCase {
   readonly id: string;
+  readonly environmentId: 'garage' | 'roadside';
+  readonly conditions: Conditions;
   readonly vehicleId: VehicleId;
   readonly cameraMode: CameraMode;
+  /** Where the car stands; null for the map's own start. */
+  readonly startAt: NonNullable<PrototypeOptions['startAt']> | null;
+  /** What the driver switches on as the case starts. */
+  readonly switches: readonly CaseSwitch[];
 }
+
+function basementCase(vehicleId: VehicleId, cameraMode: CameraMode): BenchmarkCase {
+  return {
+    id: `${vehicleId}-${cameraMode}`, environmentId: 'garage', conditions: LESSON_CONDITIONS,
+    vehicleId, cameraMode, startAt: null, switches: [],
+  };
+}
+
 export const BENCHMARK_CASES: readonly BenchmarkCase[] = [
-  { id: 'sedan-driver', vehicleId: 'sedan', cameraMode: 'driver' },
-  { id: 'sedan-chase', vehicleId: 'sedan', cameraMode: 'chase' },
-  { id: 'cuv-driver', vehicleId: 'cuv', cameraMode: 'driver' },
-  { id: 'cuv-chase', vehicleId: 'cuv', cameraMode: 'chase' },
+  basementCase('sedan', 'driver'),
+  basementCase('sedan', 'chase'),
+  basementCase('cuv', 'driver'),
+  basementCase('cuv', 'chase'),
+  // Heavy on the one-way street (#144): stopped across both lanes near its south end, the whole
+  // street ahead and the traffic queued behind, in the mirrors. Of the places, views and cars tried
+  // it is within a percent or two of the most draw calls per shown frame (mirrors and overhead view
+  // included). The two cars draw alike; the inside view draws less.
+  {
+    id: 'one-way-night-storm', environmentId: 'roadside', conditions: { timeOfDay: 'night', weather: 'storm' },
+    vehicleId: 'sedan', cameraMode: 'chase', startAt: { x: -1.15, z: 28, yawRad: 0 },
+    switches: ['toggle-headlights', 'toggle-wipers', 'toggle-hazard'],
+  },
 ];
 
 export function workloadSettings(cameraMode: CameraMode): SettingsSaveV1 {
@@ -41,7 +67,7 @@ export const REFERENCE_MACHINE = {
   ram: '32 GB dual-channel DDR5',
   storage: 'NVMe SSD, at least 10 GB free',
   os: 'Windows 11 64-bit',
-  browsers: 'Current stable Chrome and Firefox, hardware acceleration enabled',
+  browsers: 'Current stable Chrome or Edge, hardware acceleration enabled',
   display: '2560x1440 at 60 Hz, browser zoom 100%',
 } as const;
 
@@ -79,6 +105,11 @@ interface Criterion {
 }
 export interface CaseReport {
   readonly id: string;
+  readonly environmentId: BenchmarkCase['environmentId'];
+  readonly timeOfDay: Conditions['timeOfDay'];
+  readonly weather: Conditions['weather'];
+  readonly startAt: BenchmarkCase['startAt'];
+  readonly switches: BenchmarkCase['switches'];
   readonly vehicleId: VehicleId;
   readonly cameraMode: CameraMode;
   readonly status: 'complete' | 'invalid';
@@ -110,14 +141,12 @@ export interface CaseReport {
   } | null;
 }
 export interface BenchmarkReport {
-  readonly schemaVersion: 1;
-  readonly workloadVersion: 2;
+  readonly schemaVersion: typeof REPORT_SCHEMA_VERSION;
+  readonly workloadVersion: typeof WORKLOAD_VERSION;
   readonly generatedAt: string;
   readonly buildRevision: string;
   readonly timing: MeasurementTiming;
   readonly workload: {
-    readonly environment: 'garage';
-    readonly spawn: 'sandbox';
     readonly gear: 'P';
     readonly parkingBrake: true;
     readonly drawingBuffer: typeof REQUIRED_DRAWING_BUFFER;
@@ -199,6 +228,11 @@ function caseReport(definition: BenchmarkCase, outcome: CaseOutcome, testOnly: b
   });
   return {
     id: definition.id,
+    environmentId: definition.environmentId,
+    timeOfDay: definition.conditions.timeOfDay,
+    weather: definition.conditions.weather,
+    startAt: definition.startAt,
+    switches: definition.switches,
     vehicleId: definition.vehicleId,
     cameraMode: definition.cameraMode,
     status: complete ? 'complete' : 'invalid',
@@ -257,10 +291,11 @@ export function buildReport(input: {
     buildRevision: input.buildRevision,
     timing: { ...input.timing },
     workload: {
-      environment: 'garage', spawn: 'sandbox', gear: 'P', parkingBrake: true,
+      gear: 'P', parkingBrake: true,
       drawingBuffer: REQUIRED_DRAWING_BUFFER, settings: sharedSettings,
-      note: 'Stationary sampled Garage views; not a proven worst-case view. Audio muted. ' +
-        'Basement rebuilt in version 2; not comparable with version 1.',
+      note: 'Stationary sampled views with traffic on two maps; not a proven worst-case view. ' +
+        'Audio muted. Version 3 adds the one-way street at night in a storm and draws each traffic ' +
+        'car as its own model, as the app does; not comparable with versions 1 and 2.',
     },
     targets: { p95MaxMs: TARGET_P95_MS, meanFpsMin: TARGET_MEAN_FPS, totalLossS: 0 },
     referenceMachine: REFERENCE_MACHINE,

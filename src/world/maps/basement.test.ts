@@ -340,7 +340,7 @@ describe('basement layout', () => {
           const angle = i * Math.PI / 360;
           const hit = boxes.some((box) => box.kind === 'obstacle' && rayOrientedBoxDistance(
             [x, y, z], [Math.cos(angle), 0, Math.sin(angle)], 100, box) !== null);
-          expect(hit, `from ${x}, ${y}, ${z} towards ${i / 2} degrees`).toBe(true);
+          if (!hit) expect.fail(`Open from ${x}, ${y}, ${z} towards ${i / 2} degrees`);
         }
       }
     }

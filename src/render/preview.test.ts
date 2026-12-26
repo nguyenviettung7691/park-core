@@ -17,6 +17,8 @@ import { PROP_SPECS, propColliders } from '../world/props';
 import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
 import * as actorsSceneModule from './actors-scene';
+import * as rainSceneModule from './rain-scene';
+import * as weatherSceneModule from './weather-scene';
 import { collidersForEnvironment, collidersForScenario, createWorld } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
 import { deriveGeometry } from '../vehicle/geometry';
@@ -1634,6 +1636,37 @@ describe('preview lifecycle', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('a fixed workload for the benchmark', () => {
+  it('stands the sandbox car where the workload says instead of at the map start', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...mapOptions('roadside'), startAt: { x: -1.15, z: -47, yawRad: Math.PI } }, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    f.frame();
+    f.frame();
+    const { pose, headingRad } = f.events.onTelemetry.mock.lastCall![0];
+    expect(pose.positionM[0]).toBeCloseTo(-1.15, 1);
+    expect(pose.positionM[2]).toBeCloseTo(-47, 1);
+    expect(Math.abs(headingRad)).toBeCloseTo(Math.PI, 1);
+    p.dispose();
+  });
+
+  it('draws the rain and the lightning from the given numbers', () => {
+    const f = fixture();
+    const weather = vi.spyOn(weatherSceneModule, 'createWeatherScene');
+    const rain = vi.spyOn(rainSceneModule, 'createRainScene');
+    const random = vi.fn(() => 0.5);
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...mapOptions('roadside'), conditions: { timeOfDay: 'night', weather: 'storm' }, random }, f.deps);
+    expect(weather.mock.lastCall![0].random).toBe(random);
+    expect(rain.mock.lastCall![0].random).toBe(random);
+    expect(random).toHaveBeenCalled();
+    p.dispose();
   });
 });
 

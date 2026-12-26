@@ -29,18 +29,24 @@ export function polygonsOverlap(
   first: readonly Vec3Data[],
   second: readonly Vec3Data[],
 ): boolean {
-  const axes = [...first, ...second].map((point, index, points) => {
-    const next = points[(index + 1) % points.length];
-    return [-(next[2] - point[2]), next[0] - point[0]] as const;
-  });
-  return axes.every(([axisX, axisZ]) => {
-    const project = (polygon: readonly Vec3Data[]) => polygon.map(
-      (point) => point[0] * axisX + point[2] * axisZ,
-    );
-    const firstProjection = project(first);
-    const secondProjection = project(second);
-    return Math.max(...firstProjection) >= Math.min(...secondProjection) - 1e-8
-      && Math.max(...secondProjection) >= Math.min(...firstProjection) - 1e-8;
-  });
+  // Separating axes: the edges of the two outlines' points taken as one list.
+  const n = first.length + second.length;
+  const pointAt = (k: number) => (k < first.length ? first[k] : second[k - first.length]);
+  for (let k = 0; k < n; k += 1) {
+    const point = pointAt(k), next = pointAt((k + 1) % n);
+    const axisX = -(next[2] - point[2]), axisZ = next[0] - point[0];
+    let firstMin = Infinity, firstMax = -Infinity, secondMin = Infinity, secondMax = -Infinity;
+    for (const [x, , z] of first) {
+      const along = x * axisX + z * axisZ;
+      firstMin = Math.min(firstMin, along);
+      firstMax = Math.max(firstMax, along);
+    }
+    for (const [x, , z] of second) {
+      const along = x * axisX + z * axisZ;
+      secondMin = Math.min(secondMin, along);
+      secondMax = Math.max(secondMax, along);
+    }
+    if (!(firstMax >= secondMin - 1e-8 && secondMax >= firstMin - 1e-8)) return false;
+  }
+  return true;
 }
-

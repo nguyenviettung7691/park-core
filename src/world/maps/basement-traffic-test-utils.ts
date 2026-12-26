@@ -119,9 +119,10 @@ export function simulate(schedule: ActorSchedule,
     if (boxes.length > peak.count) peak = { count: boxes.length, atS, ids: boxes.map(({ id }) => id) };
     for (let a = 0; a < boxes.length; a += 1) {
       for (let b = a + 1; b < boxes.length; b += 1) {
-        const [first, second] = [boxes[a]!, boxes[b]!];
+        const first = boxes[a]!, second = boxes[b]!;
+        const dx = first.centerM[0] - second.centerM[0], dz = first.centerM[2] - second.centerM[2];
         // Two cars' corners are at most 5.2 m apart from their middles together.
-        if (Math.hypot(first.centerM[0] - second.centerM[0], first.centerM[2] - second.centerM[2]) < 6
+        if (dx * dx + dz * dz < 36
           && polygonsOverlap(boxPolygon(first), boxPolygon(second))) {
           expect.fail(`${label}: ${first.id} and ${second.id} overlap at ${atS.toFixed(2)} s`);
         }

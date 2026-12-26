@@ -137,6 +137,13 @@ describe('affected test commands', () => {
     expect(list.map((command) => command.args)).toEqual([[VITEST, 'run'], [PLAYWRIGHT, 'test']]);
   });
 
+  it('never picks a Vitest project, so the sweeps run with every case too (#146)', () => {
+    for (const unit of ['changed', 'full']) {
+      const [{ args }] = commands({ unit, browser: { mode: 'smoke' } }, 'BASE');
+      expect(args.join(' ')).not.toContain('--project');
+    }
+  });
+
   it('fetches, then prefers the remote-tracking main', () => {
     const { git, calls } = fakeGit({
       'fetch --no-tags --quiet origin main': ok(),
