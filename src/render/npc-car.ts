@@ -34,11 +34,13 @@ const BEAM_AIM_M = 10;
 // cabin white. From this gap (car centres about 12 m apart) it weakens with the square of the gap,
 // which keeps the light on the learner's tail as it is there: about 20 at queueing distance.
 const FADE_GAP_M = 7.4;
-// Whose beam that is: a car in the learner's lane and on its storey, facing its tail. Each pair is
-// where that stops and starts to hold, wide enough that nothing jumps as a car passes or turns.
+// Whose beam that is: a car in the learner's lane, facing its tail. Each pair is where that stops and
+// starts to hold, wide enough that nothing jumps as a car passes or turns.
 const FADE_SIDE_M: readonly [number, number] = [2.6, 1.6];
-const FADE_UP_M: readonly [number, number] = [2.5, 1.5];
 const FADE_FACING_COS: readonly [number, number] = [0.3, 0.7];
+// For the same reason a beam on another storey shines through the floor. By this height between the
+// lamps and the learner it is out; a car on the learner's own ramp is nearer than that.
+const STOREY_APART_M: readonly [number, number] = [2.6, 2];
 const GLARE_SIZE_M = 0.9;
 const GLARE_PROUD_M = 0.05;
 const GLARE_POWER = 2;
@@ -77,13 +79,16 @@ function ease(value: number, [from, to]: readonly [number, number]): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Beam strength for a lamp at `lamp` facing `forward`, both in the learner's frame (nose to −z). */
-function beamIntensity(lamp: Vector3, forward: Vector3, learnerLengthM: number): number {
+/**
+ * Beam strength for a lamp at `lamp` facing `forward`, both in the learner's frame (nose to −z).
+ * `aboveM` is its true height over the learner, whose frame tilts on a ramp.
+ */
+function beamIntensity(lamp: Vector3, forward: Vector3, aboveM: number, learnerLengthM: number): number {
   const gapM = Math.max(0, lamp.z - learnerLengthM / 2);
   const near = Math.min(1, gapM / FADE_GAP_M) ** 2;
   const behind = ease(lamp.z, [0, learnerLengthM / 2]) * ease(Math.abs(lamp.x), FADE_SIDE_M)
-    * ease(Math.abs(lamp.y), FADE_UP_M) * ease(-forward.z, FADE_FACING_COS);
-  return BEAM_INTENSITY * (1 - behind * (1 - near));
+    * ease(-forward.z, FADE_FACING_COS);
+  return BEAM_INTENSITY * ease(Math.abs(aboveM), STOREY_APART_M) * (1 - behind * (1 - near));
 }
 
 const WHEELS = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'] as const;
@@ -110,7 +115,7 @@ export interface NpcCar {
   readonly root: Group;
   /** One combined headlight beam (hidden until the headlights are on). */
   readonly beam: SpotLight;
-  /** Place the car first: with a `learner`, the beam weakens as the car closes in behind it. */
+  /** Place the car first: with a `learner`, the beam weakens close behind it and is out on another storey. */
   update(pose: NpcCarPose, headlights: boolean, timeS: number, learner?: LearnerBody): void;
 }
 
@@ -253,12 +258,13 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
   const beamFrom = new Vector3();
   const beamForward = new Vector3();
   const toLearner = new Matrix4();
-  function intensityBehind({ root: learnerRoot, lengthM }: LearnerBody): number {
+  function intensityNear({ root: learnerRoot, lengthM }: LearnerBody): number {
     learnerRoot.updateWorldMatrix(true, false);
     toLearner.copy(learnerRoot.matrixWorld).invert();
-    beam.getWorldPosition(beamFrom).applyMatrix4(toLearner);
+    const aboveM = beam.getWorldPosition(beamFrom).y - learnerRoot.matrixWorld.elements[13]!;
+    beamFrom.applyMatrix4(toLearner);
     beamForward.set(0, 0, -1).transformDirection(root.matrixWorld).transformDirection(toLearner);
-    return beamIntensity(beamFrom, beamForward, lengthM);
+    return beamIntensity(beamFrom, beamForward, aboveM, lengthM);
   }
 
   const brake = shape.getObjectByName('BrakeLampsLit');
@@ -279,7 +285,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
       if (turnRight) turnRight.visible = pose.indicator === 'right' && flashOn;
       headlamps.visible = headlights;
       beam.visible = headlights;
-      if (headlights) beam.intensity = learner ? intensityBehind(learner) : BEAM_INTENSITY;
+      if (headlights) beam.intensity = learner ? intensityNear(learner) : BEAM_INTENSITY;
       for (const glare of glares) glare.visible = headlights;
     },
   };
