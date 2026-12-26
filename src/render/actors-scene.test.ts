@@ -313,6 +313,24 @@ describe('actors scene', () => {
     expect(lit(covered)).toBe(true);
   });
 
+  it('dims a car\'s beam close behind the learner, from where both are drawn', () => {
+    const scene = createActorsScene([definitions[1]], templates(), null, {
+      conditions: { timeOfDay: 'night', weather: 'clear' }, isCovered: () => false });
+    const learner = { root: new Object3D(), lengthM: 4.6 };
+    const at = (z: number) => [pose('car-1', { positionM: [0, 0.7, z] })];
+    const beam = scene.beams[0]!;
+    const draw = (from: number, to: number, alpha: number, near?: typeof learner) => {
+      scene.update(at(from), at(to), alpha, 0, near);
+      return beam.intensity;
+    };
+    const full = draw(5.8, 5.8, 1);
+    expect(draw(5.8, 5.8, 1, learner)).toBeLessThan(full * 0.05);
+    expect(draw(20, 20, 1, learner)).toBe(full);
+    expect(draw(9, 7, 0.5, learner)).toBeCloseTo(draw(8, 8, 1, learner), 6);
+    learner.root.position.z = -20; // the learner drives off
+    expect(draw(5.8, 5.8, 1, learner)).toBe(full);
+  });
+
   it('tilts the car and its wheels to the slope', () => {
     const scene = build();
     const place = (pitchRad: number, fromPitchRad = pitchRad, alpha = 1) => {
