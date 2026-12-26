@@ -371,6 +371,11 @@ body {
   #lesson-strip:has(:is(.parking-hints, .steering-cue):not([hidden])) :is(.step-instruction, .hud-hint) {
     display: none;
   }
+
+  /* A cue needs more room: the heading still says which step this is. */
+  #lesson-strip:has(.steering-cue:not([hidden])) .step-row[data-state='done'] {
+    display: none;
+  }
 }
 
 /* Observation checklist: title, count tag, one chip per target. */

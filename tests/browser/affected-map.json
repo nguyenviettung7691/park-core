@@ -3,7 +3,7 @@
   "entries": [
     {
       "paths": ["src/lessons/**"],
-      "specs": ["lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "phase-8-assets.spec.ts"]
+      "specs": ["lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "phase-8-assets.spec.ts", "steering-cues.spec.ts"]
     },
     {
       "paths": ["src/world/**"],
@@ -23,7 +23,7 @@
     },
     {
       "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts"]
+      "specs": ["main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts"]
     },
     {
       "paths": ["src/storage/**"],
