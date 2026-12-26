@@ -68,5 +68,14 @@ column of the control card.
 
 ## Near the size limit
 
-Each PDF may have at most 2,097,152 bytes, and the build warns from 95%. Pictures take most of the space. Crop one more
-tightly (`crop`), save it smaller (`width: 800`, or 640 for the maps) or drop one, in `tools/guide/shots.mjs`.
+Each PDF may have at most 2,097,152 bytes, and the build warns from 95%.
+
+The build already writes the drawing of each printed page shorter, so that it looks the same
+(`tools/guide/compact-content.mjs`): the letters of a line in one string, a rounded corner as one curve, a place to
+1/200 point. That needs nothing from whoever writes the guide. After a new version of Playwright, look at the sizes the
+build prints: what the new Chromium writes differently is left as it is, so a PDF that grows by hundreds of KB with no
+new picture means this step has stopped working.
+
+So pictures take most of the space. Crop one more tightly (`crop`), save it smaller (`width: 800`, or 640 for the maps)
+or drop one, in `tools/guide/shots.mjs`. Keep them JPEG: a JPEG goes into the PDF byte for byte, while Chromium unpacks
+a PNG or WebP and stores it many times larger.

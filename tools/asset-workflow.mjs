@@ -254,7 +254,7 @@ export function reviewEnvironment({ environment, candidate, out }) {
   try {
     report.assets = checkAssets(resolve(candidate), [environment]);
     run(vitestCli(), ['run', 'src/world/generate-assets',
-      'src/world/assets.test.mjs', 'src/world/props.test.ts', 'src/world/actor-schedules.test.ts',
+      'src/world/assets.test.mjs', 'src/world/props.test.ts', 'src/world/actor-schedules.sweep.test.ts',
       'src/world/maps/']);
     run(playwrightCli(), ['test', 'environment-review.spec.ts',
       '--output', join(output, 'browser')], {

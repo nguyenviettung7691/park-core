@@ -246,6 +246,13 @@ export function kinematicPathIsClear(layout: MapLayout, profile: VehicleProfile,
   return { clear: true, firstHit: null };
 }
 
+/** A circle in plan that holds a polygon, about the middle of its corners. */
+function circleRound(polygon: readonly Vec3Data[]): { readonly x: number; readonly z: number; readonly radiusM: number } {
+  const x = polygon.reduce((sum, point) => sum + point[0], 0) / polygon.length;
+  const z = polygon.reduce((sum, point) => sum + point[2], 0) / polygon.length;
+  return { x, z, radiusM: Math.max(...polygon.map((point) => Math.hypot(point[0] - x, point[2] - z))) + 1e-9 };
+}
+
 /** Plan distance between two convex polygons, 0 when they touch or overlap. */
 export function polygonGapM(first: readonly Vec3Data[], second: readonly Vec3Data[]): number {
   if (polygonsOverlap(first, second)) return 0;
@@ -272,13 +279,18 @@ export function polygonGapM(first: readonly Vec3Data[], second: readonly Vec3Dat
 export function leastClearance(layout: MapLayout, profile: VehicleProfile, poses: readonly AxlePose[],
   floorAt: (x: number, z: number) => number, counts: (box: ColliderBox) => boolean = () => true):
   { clearanceM: number; at: string } {
-  const colliders = bandedColliders(layout).filter(({ box }) => counts(box));
+  const colliders = bandedColliders(layout).filter(({ box }) => counts(box))
+    .map((collider) => ({ ...collider, round: circleRound(collider.polygon) }));
   let best = { clearanceM: Infinity, at: '' };
   for (const pose of poses) {
     const [x, z] = pose.rear;
     const footprint = footprintAtAxle(profile, pose);
     const floorY = floorAt(x, z);
-    for (const { box, polygon, extent } of colliders) {
+    const car = circleRound(footprint);
+    for (const { box, polygon, extent, round } of colliders) {
+      // Too far off to be nearer than the best so far, by the circles round the two.
+      const [dx, dz] = [round.x - car.x, round.z - car.z], reachM = best.clearanceM + round.radiusM + car.radiusM;
+      if (dx * dx + dz * dz > reachM * reachM) continue;
       if (!inBand(extent, floorY, profile.bodySizeM[1])) continue;
       const clearanceM = polygonGapM(footprint, polygon);
       if (clearanceM < best.clearanceM) {

@@ -143,7 +143,8 @@ describe('fingerprints', () => {
     expect(pdfInputs(root, html)).toBe(before);
     expect(pdfInputs(root, `${html}<p>`)).not.toBe(before);
     for (const path of [
-      'docs/guide/guide.css', 'tools/guide/pack-pdf.mjs', 'public/fonts/a.woff2', 'docs/guide/images/menu.jpg',
+      'docs/guide/guide.css', 'tools/guide/pack-pdf.mjs', 'tools/guide/compact-content.mjs', 'public/fonts/a.woff2',
+      'docs/guide/images/menu.jpg',
     ]) {
       const previous = pdfInputs(root, html);
       put(root, path, `${path} changed`);

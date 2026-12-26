@@ -1,12 +1,12 @@
 {
   "pdfs": {
     "en": {
-      "file": "64021bcd08433a3140be4d5ea60a1711a57a5b852651c56c2a8248aaa82d8a80",
-      "inputs": "2ce6cc4d9bc5ce69395ffd1746c47beab76f00c241e825054ac772f58c9fa07f"
+      "file": "ba712e49d5011e7bbcc54217e06c1f9a40714db77472e4ea43b0adafd1117d9c",
+      "inputs": "771b51691156f16f5fdd65ced31cc4d87c44f0b16a5ea90016911510cde03295"
     },
     "vi": {
-      "file": "2aa191e13b725c3296384c1297f60aa2853e39e625316f0e2e902f6efbdcc44e",
-      "inputs": "dd883869782f3465c90ad55c23630ae34a380fdf7ec5dfb3ec73304c7b7beebc"
+      "file": "15d727f4bc585091a449bf211e5a2357b1d6a072e6657ef57f78a243f6f6e832",
+      "inputs": "aa6ac3b4c6a0dc5e8c21a5286902f1626eba9d7969c99347d403fd548924b3f9"
     }
   },
   "shots": {
@@ -24,15 +24,15 @@
     },
     "contact": {
       "image": "49114a1408b219d124f5118918e9b59d13b92a949e48387baacb4b4c8db8f1ee",
-      "inputs": "610c9ec9f42f3afd59e7c5c1b870363a4bf0855c6be89396661e667b6876cd09"
+      "inputs": "8f7b2e0953f039181f33a1438bcb0c29da4c3666e8ca7c031fe1cc163287f69d"
     },
     "dashboard": {
       "image": "e3d8e0460189f27e1fee4e5c8c286ab04284c557946a6550fb8cae1bf35c95a3",
-      "inputs": "1faf19e585b90d27dd50a31789e73afa059d8109c277c84869eb9b040516c097"
+      "inputs": "97ced25e40b4c7210549037296177f15e093925270e6e51d5ad4f50ee28417a5"
     },
     "fog": {
       "image": "c4e651b423d64a51fb4cefc455507217456e9b0e2cd7740083237fba67c4175d",
-      "inputs": "54e1a92f966dda5284a1d313742f06dca11499ad6c333ae0de0d576583a2b42a"
+      "inputs": "ed13681784c408170c2bcf941547319c81c9bdf20300d878a6ed8e2d46e3ff19"
     },
     "gamepad-guide": {
       "image": "005eee6393ee473c88d26c25e6aa7c6e1ee5c41c717d6cf09dce348b53aa80da",
@@ -44,7 +44,7 @@
     },
     "hud-lesson": {
       "image": "5ba4548379e1c8befcbd5508b2d62be06122965084bf4f4c18d93fdab5c0aecf",
-      "inputs": "76e63a84033103132559a2f757cf47a91442fc77aa71ac4d3c4092137fd3cb73"
+      "inputs": "e128119dc620279134ba438719ef0222a003a315c7ec61b0ac5bc3aeeec86da8"
     },
     "lesson-1": {
       "image": "6b56e1c664ab711f5c373fef8aa3572d15b5a522462b830ee49e166834c7219d",
@@ -84,27 +84,27 @@
     },
     "map-alley": {
       "image": "276dcb533146e53cf385da2f4bae56f7c7756ead418850ea7c366416e882bb1a",
-      "inputs": "f2f059f45c8a4ccc421db0970d3bcb4e166ac722090faca0106c1f5aaed4d616"
+      "inputs": "c3aed9e2de62caf2ff381c4896aae7f359eb1a1dbc2d1e7a2004fb8470ee0ab9"
     },
     "map-carpark": {
       "image": "043b83e32085791560580a578bd82065b22f09e76146bc3380e5778d50ad0775",
-      "inputs": "8194e6e29bb9ea467a1cda0531b65b1d047c3d3ff3d7060d78ab392d8a400c2b"
+      "inputs": "ac998d0d5e3c83fc119312c21aa5aae573fe7e0b45ba992b316aa0394bb1f750"
     },
     "map-garage": {
       "image": "f29d65b2d40874021355a249e2ebbd1f706714f04c135dab5faa45f38e1b9428",
-      "inputs": "25bb173a5bc00b86fbf8da77b5321c53ca9664a229c84b16e4fc3b626551d981"
+      "inputs": "7e074a40d4dbee0cae0d8789edc8e6518f6e07780317bbd0d0af1e6b5af57189"
     },
     "map-park": {
       "image": "d3a4c9b10b9444fbcae5e4731c5e61257c54067af1d005ab0a4eb44e70cb7a59",
-      "inputs": "b2eb2f574f31ec4a5e77848d101b48bb4102057a5ca8a584c62270df5de1e0fe"
+      "inputs": "57fd3c02345b31c02317efc7a97f370cf7499f31c263a85464aebf0469b03c4e"
     },
     "map-roadside": {
       "image": "4d4c813a905297f4c3a6d0aec7b79d371a402fef3845ca7b0f8e8cf613528a29",
-      "inputs": "5a885e114b0608cab7bdb530a7b53ca9ba576a615410ce6df70f6c8af8b64d8e"
+      "inputs": "5cfcf5ebb1dd3f1b4948aeb7e3deee3f0e2ca4c30ae98e503bd976cb0172cc5e"
     },
     "map-two-way": {
       "image": "61ceb2d929334a79380cb016f8163679caafbd032d08eb5cad78056eaf72754e",
-      "inputs": "91cfaae6bd0f4d0594519a585c5e6d6e6872ddee64172da53a9fac13d6338c7b"
+      "inputs": "31a8bb9dabbb84ac60351e8353457f47dc4adb9c7cf64639f687ea0d73c8f666"
     },
     "menu": {
       "image": "4b7104b2c837448a4b2d4990f81b78fb716d70779132bb3d316605a0db99466c",
@@ -116,11 +116,11 @@
     },
     "mirrors": {
       "image": "5ca7b2b8ec939f2b6efde306cab965dc56c1ae91873ccaec0b73ab696d4dcb19",
-      "inputs": "baf4a088d71be1c12e02984f0d3253415f66adc9c88f0f65f0828f873cf71629"
+      "inputs": "da3624227b99c707fef653396a15fa33f2caa6265e478583e084de0d2b0d22f8"
     },
     "night": {
       "image": "83c217b273326e5601a4bc61cbeaa5a0d9977ea1b12743efa03343aff8532501",
-      "inputs": "5787b1b3ddaa626f8c7bfabd14e3dfa573ceb8e8d9ccfc4071cc96857bc993c2"
+      "inputs": "80fc7ed42ab433220eef2151dd22618b2e743efa00786d9e6e95b4919fdaf8de"
     },
     "onboarding-goal": {
       "image": "6cb3880ea555aabec6a286110d88298de887f57eb670fe0deeb95537e12fdcad",
@@ -128,15 +128,15 @@
     },
     "pause": {
       "image": "a1bd4001511d7a6bc17270639684a8f1f9cc676b3862af6146a53b36505124c8",
-      "inputs": "eee261e9804b3ffe49d58e22977dec8a797839ed0bd26cbf84e8c62c88c2fc94"
+      "inputs": "58b2d58ab85e35eab0599fbe48e3f2946822b30a2f918414a6638b45ff5bba02"
     },
     "recap-fail": {
       "image": "430f2def8cb46adbd69c3fdbda1913ae1d4c7b84bc4f4a712f37a7b04f120ee8",
-      "inputs": "1145e7ad68015514e4d6d63a358edf7209817a7c172d444e19dc92d821cd3220"
+      "inputs": "03d1cae125e739f6c0430a94fbc7d1cecb5a92ae5f9d3e302927af2afdf95710"
     },
     "recap-success": {
       "image": "539b7f07cc20c090f9385161f6ef517e1a82ad73d872fc3b62431c269b2aaaf8",
-      "inputs": "32cc45833d8cdeb72b10abe9da68504b366c75b0f22890f529c3256cbad26eeb"
+      "inputs": "5c1e0483360f6770026ab6682b1efb28307b4abd47f48ad7a2b053578a851344"
     },
     "settings-audio": {
       "image": "6404d62b55ff43b5240aff434bad86073ba16d48790c692f832cac120c774fbc",
@@ -152,15 +152,15 @@
     },
     "storm": {
       "image": "4422e0d685c952c225ee5a050b6ba2e71b98ba7d2b9b5ba8d9a7f3fc6481cd17",
-      "inputs": "515969ef768a9e840cfd27495c58e08a694d18d19a31ada93b049edbe245fb07"
+      "inputs": "50302c7f65f0ced162626780e6fa207eb1f48db3cd815f2a93c01b5a898f567c"
     },
     "view-360": {
       "image": "08b34debcfe0a3e5c8caca3db311574a0366f15fdd7beff348aa55e970158107",
-      "inputs": "977349e6f5c260f367fa2b985c6c24c1cd0778d5ea75fa9f6eab9d70018c41d2"
+      "inputs": "ecb31c1b0ff6369b3fc08cce66f7f7f3ca2c7b2a584f6af6539b4bbc159e9436"
     },
     "view-chase": {
       "image": "6e7c61a1081f74b79c7fdb3533d6f6b4a8c9a9e1d3904892890fc54b227e20da",
-      "inputs": "faa29ede53beeb6b08b9bdc6329c86fe2ed8688b98ed718448df28692721cf06"
+      "inputs": "d664e150bfc839436a4d6612f8e273818e78440bb882c544d75601a190e32503"
     }
   },
   "version": 1
