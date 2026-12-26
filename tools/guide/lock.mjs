@@ -58,7 +58,8 @@ export const CAPTURE_SOURCES = [
 ];
 
 /* What every PDF depends on, beside its page, its print settings and its pictures. */
-const PDF_SOURCES = ['docs/guide/guide.css', 'tools/guide/pack-pdf.mjs', 'public/fonts/**'];
+const PDF_SOURCES = ['docs/guide/guide.css', 'tools/guide/pack-pdf.mjs',
+  'tools/guide/compact-content.mjs', 'public/fonts/**'];
 
 /** Everything that a fingerprint is taken of, the pictures and PDFs themselves left out. */
 export const INPUT_GLOBS = [...new Set([...SOURCE_GROUPS.fixture, ...CAPTURE_SOURCES, ...PDF_SOURCES])];
