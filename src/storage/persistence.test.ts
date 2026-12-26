@@ -367,6 +367,8 @@ describe('versioned persistence', () => {
       JSON.stringify({ ...initialSettings, rumbleEnabled: 'yes' })],
     ['a non-boolean sensors switch', 'settings', keys.settings,
       JSON.stringify({ ...initialSettings, sensors: 'x' })],
+    ['a non-boolean steering cues switch', 'settings', keys.settings,
+      JSON.stringify({ ...initialSettings, steeringCues: 1 })],
     ['unsupported calibration version', 'calibration', keys.calibration,
       JSON.stringify({ version: 2, entries: [calibration] })],
     ['invalid calibration entry', 'calibration', keys.calibration,
@@ -559,6 +561,21 @@ describe('sensors switch in settings', () => {
     const storage = memoryStorage();
     createPersistence(() => storage).saveSettings({ ...initialSettings, sensors: false });
     expect(createPersistence(() => storage).snapshot().settings.sensors).toBe(false);
+  });
+});
+
+describe('steering cues switch in settings (#140)', () => {
+  it('loads older saves without it as absent (cues on)', () => {
+    const storage = memoryStorage([[keys.settings, JSON.stringify(initialSettings)]]);
+    const snapshot = createPersistence(() => storage).snapshot();
+    expect(snapshot.recordStatus.settings).toBe('persistent');
+    expect(snapshot.settings.steeringCues).toBeUndefined();
+  });
+
+  it('round-trips cues off', () => {
+    const storage = memoryStorage();
+    createPersistence(() => storage).saveSettings({ ...initialSettings, steeringCues: false });
+    expect(createPersistence(() => storage).snapshot().settings.steeringCues).toBe(false);
   });
 });
 

@@ -12,6 +12,9 @@ import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
 import { lessonChecklist, type ChecklistStep } from '../lessons/checklist';
 import { PARKING_HINT_MESSAGES, type ParkingHint } from '../lessons/parking-hints';
+import {
+  CUE_ACTION_MESSAGES, CUE_GO_MESSAGES, CUE_WATCH_MESSAGES, type SteeringCue,
+} from '../lessons/steering-cues';
 import { renderQuickSettings, sensorsOn, type QuickSettingsStrip } from './quick-settings';
 import { createHudIcon, createSensorCar, formatNearest, setSensorCar } from './hud-illustrations';
 
@@ -20,6 +23,8 @@ export interface Hud {
   updateObservation(prompt: ObservationPrompt | null, guidance: ScenarioDefinition['guidance']): void;
   /** What stops the parked car from finishing the lesson; empty when there is nothing to say. */
   updateParkingHints(hints: readonly ParkingHint[]): void;
+  /** What to do with the wheel now, and what to watch for; null when there is nothing to say. */
+  updateSteeringCue(cue: SteeringCue | null): void;
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
   updateSensors(sensors: SensorSnapshot | null): void;
   updateWeatherHint(key: MessageKey | null): void;
@@ -210,6 +215,13 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     renderParking(lastHints.length ? `${lastHints.join()}:${deviceContextVersion()}` : '', () => lastHints.map((hint) =>
       el('p', 'parking-hint', undefined, formatControls(vi[PARKING_HINT_MESSAGES[hint]]))));
   }
+  // A live region of its own too. Both lines are read together.
+  const cueNode = el('div', 'steering-cue');
+  cueNode.setAttribute('role', 'status');
+  cueNode.setAttribute('aria-live', 'polite');
+  cueNode.setAttribute('aria-atomic', 'true');
+  cueNode.hidden = true;
+  const renderCue = keyedContent(cueNode);
   const checklist = nodes.get('observation-checklist')!;
   checklist.className = 'hud-panel';
   checklist.setAttribute('aria-live', 'polite');
@@ -311,6 +323,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
         el('p', 'step-eyebrow', undefined, `${vi.taskLabel} ${shown} / ${total}`),
         list,
         ...(acknowledgement ? [el('p', 'step-acknowledge', undefined, formatControls(vi.acknowledgeHint))] : []),
+        cueNode,
         parkingNode,
         pauseHintRow(),
       ];
@@ -367,6 +380,16 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       const state = hints.includes('hold') ? 'hold' : 'fix';
       if (parkingNode.dataset.state !== state) parkingNode.dataset.state = state;
       renderParkingHints();
+    },
+    updateSteeringCue(cue) {
+      if (cueNode.hidden !== (cue === null)) cueNode.hidden = cue === null;
+      if (cueNode.dataset.action !== (cue?.action ?? '')) cueNode.dataset.action = cue?.action ?? '';
+      if (cueNode.dataset.watch !== (cue?.watch ?? '')) cueNode.dataset.watch = cue?.watch ?? '';
+      renderCue(cue ? `${cue.action}:${cue.go}:${cue.watch}` : '', () => cue ? [
+        el('p', 'steering-cue-do', undefined,
+          vi[CUE_ACTION_MESSAGES[cue.action]] + (cue.go ? vi[CUE_GO_MESSAGES[cue.go]] : '')),
+        el('p', 'steering-cue-watch', undefined, vi[CUE_WATCH_MESSAGES[cue.watch]]),
+      ] : []);
     },
     updateObservation(prompt, guidance) {
       checklist.hidden = prompt === null || guidance === 'on-request';

@@ -1,4 +1,7 @@
 [
+  { "edition": 12, "date": "2026-12-26", "ticket": 140,
+    "vi": "Ở bài 1 đến 4, thẻ bước chỉ khi nào đánh lái, đánh về phía nào và cần nhìn gì; tắt được trong phần cài đặt. Bài 3 và bài 4: giữa hai lần đánh lái có một đoạn trả thẳng lái.",
+    "en": "In lessons 1 to 4 the step card tells you when to steer, which way and what to watch for; you can turn this off in the settings. In lessons 3 and 4 there is a straight part between the two turns." },
   { "edition": 11, "date": "2026-12-26", "ticket": 141,
     "vi": "Lái bằng tay cầm: xác nhận bước, đổi góc nhìn, camera 360°, quỹ đạo và cảm biến mà không cần bàn phím; vô lăng gán được nút cho những việc này.",
     "en": "With a gamepad you can confirm a step and switch the view, 360° camera, path estimate and sensors without the keyboard; a steering wheel can have buttons for them." },

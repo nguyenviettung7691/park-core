@@ -20,6 +20,7 @@ Phần này nằm ở mục {ui:viewTab}. Ghế đúng tầm thì bạn thấy r
 1. Kéo {ui:driverFov} sang phải để nhìn được rộng hơn. Mọi vật sẽ trông nhỏ và xa hơn.
 2. Kéo {ui:seatForeAft} để lùi hoặc tiến ghế tối đa 10 cm. Kéo {ui:seatHeight} để nâng hoặc hạ ghế vài xăng-ti-mét.
 3. Chưa ưng ý? Nhấn {ui:resetSeat}. Mỗi xe nhớ vị trí ghế riêng.
+4. Muốn tự chọn lúc đánh lái? Tắt {ui:steeringCues}. Thẻ bước sẽ thôi chỉ từng lần đánh lái như ở [chương 8](08-lessons.md).
 
 Khi đang lái, bạn chỉ chỉnh được ghế nếu xe đã dừng và ở số P hoặc đã kéo phanh tay. {ui:overheadView}, {ui:trajectoryView} và gương có ở [chương 6](06-views.md).
 
