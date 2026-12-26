@@ -29,7 +29,8 @@ npx playwright install chromium --only-shell
 | `npm run build` | Type check and production build into `dist` |
 | `npm run preview` | Serves the last build locally |
 | `npm run typecheck` | Type check only |
-| `npm test` | All unit, DOM, physics and asset tests |
+| `npm test` | The unit, DOM, physics and asset tests of every pull request |
+| `npm run test:nightly` | The wide traffic sweeps that `npm test` leaves out |
 | `npm run test:unit:changed` | Unit tests affected since `origin/main` |
 | `npm run test:affected` | The unit and browser tests affected by the branch; add `-- --dry-run` to preview |
 | `npm run test:browser` | The whole browser suite, which is slow |
@@ -51,7 +52,13 @@ After changing `public/park-core-mark.svg`, run `npm run icons:generate` and com
 |---|---|
 | Before a pull request | `npm run test:affected` |
 | Every pull request and `main` | Unit tests, model check, type check, build, `@smoke` browser tests, production checks, user guide check. Model review runs on `main`, and on pull requests that change 3D files or their code |
-| Every night, on request, or with the `full-tests` label | The whole browser suite |
+| Every night, on request, or with the `full-tests` label | The whole browser suite, and all unit tests with the wide sweeps |
+
+`npm test` has a budget of 120 seconds in CI. Past it, CI shows a warning with the slowest files. It does
+not fail, because the same tests take twice as long on a slow CI runner as on a fast one. To stay
+within it, a test that tries many places or times goes in a file named `*.nightly.test.ts`, and a few
+fixed cases of it stay in `npm test`. `npm run test:affected` runs both kinds when a branch changes
+code they check.
 
 The rules for writing and labelling tests are in [AGENTS.md](../AGENTS.md). Browser tests
 cover Chromium only.

@@ -31,9 +31,10 @@ describe('actor schedules', () => {
               const boxes = actorBoxes(state);
               for (let a = 0; a < boxes.length; a += 1) {
                 for (let b = a + 1; b < boxes.length; b += 1) {
-                  expect(polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b])),
-                    `${profile.id}/${environmentId}@(${x},${z}) ${boxes[a].id}/${boxes[b].id}`
-                    + ` at ${(i * DT).toFixed(2)} s`).toBe(false);
+                  if (polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b]))) {
+                    expect.fail(`${profile.id}/${environmentId}@(${x},${z}) ${boxes[a].id}/${boxes[b].id}`
+                      + ` overlap at ${(i * DT).toFixed(2)} s`);
+                  }
                 }
               }
             }
@@ -68,7 +69,9 @@ describe('actor schedules', () => {
               const carIndex = turnBackLane.findIndex(({ actor }) => actor.kind === 'car');
               carTurnedBack = outAtLeave.has(carIndex) && state.cursors[carIndex].detour !== null;
             }
-            expect(result.contactId, `${label} at ${timeS.toFixed(2)} s`).toBeNull();
+            if (result.contactId !== null) {
+              expect.fail(`${label}: ${result.contactId} touches the learner at ${timeS.toFixed(2)} s`);
+            }
             const boxes = actorBoxes(state);
             for (let a = 0; a < boxes.length; a += 1) {
               for (let b = a + 1; b < boxes.length; b += 1) {

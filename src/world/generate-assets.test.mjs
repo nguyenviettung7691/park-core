@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import {
@@ -41,36 +41,44 @@ describe('phase 5 original GLB generator', () => {
     expect(readFileSync(report, 'utf8')).toBe('{"automated":"passed"}');
   });
 
-  it.each(assetIds)('writes a valid deterministic GLB for %s', (assetId) => {
-    const firstRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-a-'));
-    const secondRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-b-'));
-    temporaryRoots.push(firstRoot, secondRoot);
-    generate(firstRoot);
-    generate(secondRoot);
-
-    const first = readFileSync(assetPath(firstRoot, assetId));
-    const second = readFileSync(assetPath(secondRoot, assetId));
-    expect(first).toEqual(second);
-    const json = readGlb(assetPath(firstRoot, assetId));
-    expect(json.asset.version).toBe('2.0');
-    expect(json.asset.extras).toMatchObject({
-      license: 'CC-BY-NC-4.0',
-      copyright: '2026 Park-Core contributors',
+  describe('generated twice', () => {
+    // Each run writes all the models, so two runs do for every model.
+    let firstRoot, secondRoot;
+    beforeAll(() => {
+      firstRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-a-'));
+      secondRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-b-'));
+      generate(firstRoot);
+      generate(secondRoot);
+    }, 60_000);
+    afterAll(() => {
+      for (const root of [firstRoot, secondRoot]) if (root) rmSync(root, { recursive: true, force: true });
     });
-    expect(json.scenes).toHaveLength(1);
-    expect(json.nodes.length).toBeGreaterThan(0);
-    expect(json.meshes.length).toBeGreaterThan(0);
-    expect(json.materials.every((material) => material.pbrMetallicRoughness)).toBe(true);
-    expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
-    expect(json.images).toBeUndefined();
-    expect(json.buffers[0].uri).toBeUndefined();
 
-    const triangles = json.meshes.reduce((sum, mesh) =>
-      sum + mesh.primitives.reduce((part, primitive) =>
-        part + json.accessors[primitive.indices].count / 3, 0), 0);
-    expect(triangles).toBeGreaterThan(0);
-    expect(triangles).toBeLessThanOrEqual(assetId === 'sedan' || assetId === 'cuv' ? 10_000 : 30_000);
-  }, 60_000);
+    it.each(assetIds)('writes a valid deterministic GLB for %s', (assetId) => {
+      const first = readFileSync(assetPath(firstRoot, assetId));
+      const second = readFileSync(assetPath(secondRoot, assetId));
+      expect(first).toEqual(second);
+      const json = readGlb(assetPath(firstRoot, assetId));
+      expect(json.asset.version).toBe('2.0');
+      expect(json.asset.extras).toMatchObject({
+        license: 'CC-BY-NC-4.0',
+        copyright: '2026 Park-Core contributors',
+      });
+      expect(json.scenes).toHaveLength(1);
+      expect(json.nodes.length).toBeGreaterThan(0);
+      expect(json.meshes.length).toBeGreaterThan(0);
+      expect(json.materials.every((material) => material.pbrMetallicRoughness)).toBe(true);
+      expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
+      expect(json.images).toBeUndefined();
+      expect(json.buffers[0].uri).toBeUndefined();
+
+      const triangles = json.meshes.reduce((sum, mesh) =>
+        sum + mesh.primitives.reduce((part, primitive) =>
+          part + json.accessors[primitive.indices].count / 3, 0), 0);
+      expect(triangles).toBeGreaterThan(0);
+      expect(triangles).toBeLessThanOrEqual(assetId === 'sedan' || assetId === 'cuv' ? 10_000 : 30_000);
+    }, 60_000);
+  });
 
   it('keeps every selected pair below the five MB payload budget', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-payload-'));

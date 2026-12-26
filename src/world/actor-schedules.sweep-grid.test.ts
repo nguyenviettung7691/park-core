@@ -22,15 +22,18 @@ describe('actor schedules', () => {
               for (let i = 0; i < seconds / DT; i += 1) {
                 const result = stepActors(state, poseLearner(profile, x, z), DT);
                 state = result.state;
-                const label = `${profile.id}/${environmentId}@(${x},${z}) at ${(i * DT).toFixed(2)} s`;
-                expect(result.contactId, label).toBeNull();
-                expect(activeActorCount(state), label).toBeLessThanOrEqual(MAX_AMBIENT_ACTIVE);
+                // Only a failure is put into words: an `expect` on each of these steps takes longer than the step.
+                const label = () => `${profile.id}/${environmentId}@(${x},${z}) at ${(i * DT).toFixed(2)} s`;
+                if (result.contactId !== null) expect.fail(`${label()}: ${result.contactId} touches the learner`);
+                const out = activeActorCount(state);
+                if (out > MAX_AMBIENT_ACTIVE) expect.fail(`${label()}: ${out} actors out`);
                 if (i % 12 !== 0) continue;
                 const boxes = actorBoxes(state);
                 for (let a = 0; a < boxes.length; a += 1) {
                   for (let b = a + 1; b < boxes.length; b += 1) {
-                    expect(polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b])),
-                      `${label} ${boxes[a].id}/${boxes[b].id}`).toBe(false);
+                    if (polygonsOverlap(boxPolygon(boxes[a]), boxPolygon(boxes[b]))) {
+                      expect.fail(`${label()}: ${boxes[a].id} and ${boxes[b].id} overlap`);
+                    }
                   }
                 }
               }

@@ -1,9 +1,9 @@
 name: Full tests
 
-# The whole browser suite, which PR CI (pages.yml) does not run: nightly on main, on demand, and on
-# pull requests that carry the `full-tests` label (#65).
+# What PR CI (pages.yml) does not run: the whole browser suite and the wide sweeps of the unit tests.
+# Nightly on main, on demand, and on pull requests that carry the `full-tests` label (#65, #146).
 #
-# The suite is cut into four jobs that run side by side, so a run lasts as long as its slowest
+# The browser suite is cut into four jobs that run side by side, so a run lasts as long as its slowest
 # job instead of the sum of all of them (a single job took over an hour). The two lesson journeys
 # (tests/browser/lesson-completion.spec.ts) are the longest tests by far, one per vehicle;
 # driving.spec.ts is next; every other spec, new ones included, runs in the last job. Playwright's
@@ -19,6 +19,29 @@ permissions:
   contents: read
 
 jobs:
+  # The sweeps that `npm test` leaves out (*.nightly.test files), and then `npm test` itself, so that one
+  # green run of this workflow means that every check passed on the commit. A release waits for that run.
+  unit-full:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-tests')
+    # Job-level for the same reason as below.
+    concurrency:
+      group: full-tests-${{ github.ref }}-unit
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.15.0
+          cache: npm
+      - run: npm ci
+      - run: npm run test:nightly
+      - if: ${{ !cancelled() }}
+        run: npm test
+
   browser-full:
     name: browser-full (${{ matrix.name }})
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-tests')

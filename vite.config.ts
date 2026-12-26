@@ -59,6 +59,10 @@ export default defineConfig({
   })],
   test: {
     environment: 'node',
+    // `npm test` leaves out the *.nightly.test files, wide sweeps for the full-tests workflow (#146). Vitest
+    // itself, and with it `npm run test:affected`, knows both sets.
     include: ['src/**/*.test.ts', 'src/**/*.test.mjs'],
+    reporters: ['default', ...(process.env.GITHUB_ACTIONS === 'true' ? ['github-actions'] : []),
+      './tools/unit-time-budget.mjs'],
   },
 });
