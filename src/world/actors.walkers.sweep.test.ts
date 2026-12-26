@@ -22,7 +22,7 @@ describe('walkers who meet', () => {
     ] as const)('one turned back by the learner stops short of one coming after it (%s)', (_name, path) => {
       // Across the way at z = 8, with no room to walk round: the first turns back into the second.
       const across = poseLearner(profiles.sedan, 0, 8, Math.PI / 2);
-      for (let startS = 5; startS <= 25; startS += everyCase ? 0.5 : 4) {
+      for (let startS = 5; startS <= 25; startS += everyCase ? 0.5 : 10) {
         let turnedBack = false, nearestM = Infinity;
         const turns = [0, 0], wasBack = [false, false];
         const end = walk([[walker('ped-a', path, detour), 0], [walker('ped-b', path, detour), startS]], across, 70, `after ${startS} s`,
@@ -59,7 +59,7 @@ describe('walkers who meet', () => {
     it('two on their ways back do not walk into each other where those cross', () => {
       // Both routes cross at (0, 0) and end behind the learner, who turns both back.
       const learnerNow = poseLearner(profiles.sedan, 4, 10, Math.PI / 2);
-      for (let startS = 4; startS <= 10; startS += everyCase ? 0.1 : 1) {
+      for (let startS = 4; startS <= 10; startS += everyCase ? 0.1 : 2) {
         let bothTurnedBack = false;
         const end = walk([[walker('ped-a', [[-8, 0], [6, 0], [6, 14]], detour), 3],
           [walker('ped-b', [[0, -8], [0, 6], [3, 8], [3, 14]], detour), 3 + startS]],

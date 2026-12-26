@@ -14,7 +14,7 @@ import { casesNow, everyCase } from '../sweep-test-utils';
 const { eastLineX, southLineZ } = basement;
 
 describe('basement cars and each other', () => {
-  const OFFSETS_S = casesNow(Array.from({ length: 41 }, (_, i) => i - 20), (offsetS) => offsetS % 5 === 0 && Math.abs(offsetS) < 15);
+  const OFFSETS_S = casesNow(Array.from({ length: 41 }, (_, i) => i - 20), (offsetS) => offsetS % 10 === 0 && Math.abs(offsetS) < 15);
   const pairs = [[longCar, shortCar], [longCar, crossCar], [crossCar, shortCar]] as const;
   /** The start of the south aisle's stretch that cars from the east aisle join. */
   const lengthTo = (car: ActorDefinition, last: boolean): number => {
@@ -56,7 +56,7 @@ describe('basement cars and each other', () => {
     const starts = garageEntries.map(({ actor }) => actor);
     let held = 0;
     for (const x of casesNow([8, 10.5, 13, 16], (atX) => atX === 10.5)) {
-      for (const z of casesNow([11, 14, 17.5], (atZ) => atZ > 11)) {
+      for (const z of casesNow([11, 14, 17.5], (atZ) => atZ === 14)) {
         for (const yawRad of [0.5, Math.PI / 2, 3]) {
           const learner = learnerOnFloor(profiles.cuv, x, z, yawRad);
           const label = `learner at (${x}, ${z}) turned ${yawRad.toFixed(1)}`;
@@ -125,7 +125,7 @@ describe('basement cars and each other', () => {
     const learner = learnerOnFloor(profiles.sedan, eastLineX, 9, Math.PI);
     const lineM = crossCar.giveWayM![0];
     const comesS = 1 + driveTimeS(crossCar, lineM) + 3;
-    for (const leavesS of [90, 100, 110, 120]) {
+    for (const leavesS of casesNow([90, 100, 110, 120], (_, i) => i % 2 === 1)) {
       const label = `learner leaves at ${leavesS} s`;
       let drivenM = 0, atArrivalM: number | null = null;
       let last: readonly number[] = [crossCar.path[0]![0], 0, crossCar.path[0]![1]];

@@ -8,6 +8,7 @@ import {
   type ActorWorldState, type LearnerState,
 } from './actors';
 import { orientedRectangle, polygonsOverlap } from './footprint';
+import { casesNow, everyCase } from './sweep-test-utils';
 
 const DT = 1 / 120;
 
@@ -312,7 +313,7 @@ describe('decks above each other, and circuits', () => {
       return `${distanceM} ${speedMps} ${stepAside} ${finished} ${detour === null}`;
     };
     let passes = 0;
-    for (let round = 0; round < 12; round += 1) {
+    for (let round = 0; round < (everyCase ? 12 : 4); round += 1) {
       const lower = deckOf(0), upper = deckOf(DECK_M);
       const learnerZ = -8 - random() * 16, floorY = round % 2 === 0 ? 0 : DECK_M;
       const input = learnerOn(floorY, (random() - 0.5) * 2, learnerZ, (random() - 0.5) * 0.4);
@@ -328,7 +329,7 @@ describe('decks above each other, and circuits', () => {
         if (both.cursors[0].stepAside || both.cursors[2].stepAside) passes += 1;
       }
     }
-    expect(passes).toBeGreaterThan(300);
+    expect(passes).toBeGreaterThan(everyCase ? 300 : 50);
   });
 
   it.each(['car', 'learner'] as const)(
@@ -420,12 +421,14 @@ describe('decks above each other, and circuits', () => {
       const [pose] = actorPoses(world);
       const { distanceM, speedMps } = world.cursors[0];
       const stepM = Math.hypot(pose.positionM[0] - before.positionM[0], pose.positionM[2] - before.positionM[2]);
-      expect(stepM).toBeLessThan(CRUISE_MPS * DT + 1e-6);
-      expect(pose.strideM - before.strideM).toBeCloseTo(speedMps * DT, 9);
-      expect(Math.abs(Math.sin(pose.yawRad - before.yawRad))).toBeLessThan(Math.sin(Math.PI / 18) + 1e-9);
-      expect(Math.abs(pose.positionM[1] - before.positionM[1])).toBeLessThan(0.003);
-      expect(Math.abs(pose.pitchRad - before.pitchRad)).toBeLessThan(0.02);
-      expect(pose.visible).toBe(true);
+      // Plain comparisons: an expect for each of them takes most of the test's time.
+      const smooth = stepM < CRUISE_MPS * DT + 1e-6
+        && Math.abs(pose.strideM - before.strideM - speedMps * DT) < 5e-10
+        && Math.abs(Math.sin(pose.yawRad - before.yawRad)) < Math.sin(Math.PI / 18) + 1e-9
+        && Math.abs(pose.positionM[1] - before.positionM[1]) < 0.003
+        && Math.abs(pose.pitchRad - before.pitchRad) < 0.02
+        && pose.visible;
+      if (!smooth) expect({ pose, speedMps }, `a jump on lap ${laps} at ${distanceM} m`).toEqual({ pose: before, speedMps });
       if (distanceM < fromM) laps += 1;
       if (speedMps === 0 && distanceM > stretch[0] - 2 && distanceM < stretch[0]) heldOnLap.add(laps);
       const boxes = planBoxes(world);
@@ -437,7 +440,7 @@ describe('decks above each other, and circuits', () => {
     expect([...heldOnLap]).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it.each([
+  it.each(casesNow([
     ['nothing in its way', () => away, []],
     ['a learner standing just past the seam',
       (t: number) => (t > 20 && t < 45 ? learnerOn(0, 0, -16.6) : away), []],
@@ -453,7 +456,7 @@ describe('decks above each other, and circuits', () => {
       [0, 4.5].map((startS) => at0(actor(`walker-${startS}`, [[-6, -14.5], [6, -14.5]]), 16 + startS, 9))],
     ['a walker crossing just past the seam', () => away,
       [at0({ ...actor('walker', [[-6, -13], [6, -13]]), yields: [{ kind: 'crossing' }] }, 21.5, 9)]],
-  ] as const)('drives over its seam as along an endless road, with %s', (name, input, others) => {
+  ] as const, (_, i) => i % 3 === 1))('drives over its seam as along an endless road, with %s', (name, input, others) => {
     const LAPS = 6;
     // Both orders: projections count for the later entry. And a stretch of each kind, over the seam or
     // beginning so soon past it that the car must brake for it before the seam.

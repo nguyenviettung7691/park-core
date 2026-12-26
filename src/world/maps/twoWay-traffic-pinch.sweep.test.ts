@@ -12,7 +12,7 @@ const WEST = Math.PI / 2;
 describe('the two-way street\'s cars where they share the road past the parked row', () => {
   it('keeps the car heading +X back when a learner who held it just past its line lets it go in front of the other', () => {
     const LET_GO_X = casesNow([24, 4, -8], (x) => x === 4);
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'sedan')) {
       // Tail to nose the learner is this far ahead of the car it holds.
       const aheadM = 5.95 - 2.3 + profile.bodySizeM[2] / 2;
       for (const letGoX of LET_GO_X) {
@@ -39,7 +39,7 @@ describe('the two-way street\'s cars where they share the road past the parked r
   }, 60_000);
 
   it('lets the car heading +X by a learner stopped in the other lane past the row, where that lane\'s car waits for it', () => {
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
       for (const x of casesNow([-20.5, -22, -23, -24, -24.5, -26], (atX) => atX === -23)) {
         const name = `${profile.id} at x = ${x}, facing west`;
         const { finishedAtS } = runTraffic('two-way', (atS) => (atS < 150 ? learnerAtPose(profile, x, -1.79, WEST) : away(profile)),

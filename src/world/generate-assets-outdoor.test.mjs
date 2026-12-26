@@ -351,14 +351,14 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       for (const eye of [[place.x, 1.1, place.z], [place.x, 1.7, place.z], ...chase(place)]) eyes.set(eye.map(Math.round).join(), [...eye]);
     }
     const hides = ({ low, high }, from, to) => {
-      let [enter, leave] = [0, 1];
+      let enter = 0, leave = 1;
       for (let k = 0; k < 3; k++) {
         const step = to[k] - from[k];
         if (Math.abs(step) < 1e-9) {
           if (from[k] < low[k] || from[k] > high[k]) return false;
           continue;
         }
-        const [a, b] = [(low[k] - from[k]) / step, (high[k] - from[k]) / step];
+        const a = (low[k] - from[k]) / step, b = (high[k] - from[k]) / step;
         enter = Math.max(enter, Math.min(a, b));
         leave = Math.min(leave, Math.max(a, b));
         if (enter > leave) return false;

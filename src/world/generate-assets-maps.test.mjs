@@ -18,7 +18,7 @@ import { carparkLayout } from './maps/carpark.ts';
 import { toBoxLocal } from './oriented-box.ts';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 import {
-  projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, generate, readGlbBytes, assetPath,
+  projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, readGlbBytes, assetPath,
   triangleCount, CANOPY_BASE_M, childNames, meshPositions, builtGlb, expectSameBytes,
 } from './generate-assets-test-utils.mjs';
 
@@ -235,22 +235,6 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     expectSameBytes(readFileSync(assetPath(root, id)), builtGlb(id));
     for (const other of [...assetIds, ...Object.keys(layouts)].filter((name) => name !== id)) {
       expect(existsSync(assetPath(root, other)), other).toBe(false);
-    }
-  });
-
-  it('keeps any candidate out of the default generation and asset check, and promoted maps in', () => {
-    const root = mkdtempSync(join(tmpdir(), 'park-core-default-'));
-    temporaryRoots.push(root);
-    generate(root);
-    expect(checkAssets(projectRoot).map((report) => report.id)).toEqual(assetIds);
-    for (const id of Object.keys(promotedLayouts)) {
-      expect(existsSync(assetPath(root, id)), id).toBe(true);
-      expect(existsSync(assetPath(projectRoot, id)), id).toBe(true);
-    }
-    for (const id of CANDIDATE_ENVIRONMENT_IDS) {
-      expect(existsSync(assetPath(root, id)), id).toBe(false);
-      expect(() => checkAssets(projectRoot, [id])).toThrow(`Unknown asset: ${id}`);
-      expect(existsSync(assetPath(projectRoot, id)), id).toBe(false);
     }
   });
 

@@ -118,7 +118,7 @@ describe('car park routes', () => {
   it('hides both ends of the tour car from every place, deck and camera', () => {
     const places = reachablePlaces(carparkLayout, 0.5);
     for (const y of [L0, L1, L2]) expect(places.some((place) => Math.abs(place.y - y) < 1e-6)).toBe(true);
-    expect(firstSightOfEnds(carparkLayout, tour, casesNow(places, (_, i) => i % 4 === 0))).toBeNull();
+    expect(firstSightOfEnds(carparkLayout, tour, casesNow(places, (_, i) => i % 12 === 0))).toBeNull();
   });
 
   it('puts the endless car on the road away from everywhere a learner can start', () => {
@@ -202,6 +202,6 @@ describe('carpark map layout', () => {
     const { hiddenX: x } = carparkStreet;
     const actor = car('car-street', [[x, 28.5], [x + 6, 28.5], [x + 6, 25.5], [x, 25.5]], GARAGE_CAR_MPS,
       turnBackDetour);
-    expect(firstSightOfEnds(carparkLayout, actor, casesNow(reachablePlaces(carparkLayout, 0.5), (_, i) => i % 4 === 0))).toBeNull();
+    expect(firstSightOfEnds(carparkLayout, actor, casesNow(reachablePlaces(carparkLayout, 0.5), (_, i) => i % 12 === 0))).toBeNull();
   });
 });

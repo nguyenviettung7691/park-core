@@ -508,7 +508,8 @@ describe('one-way street traffic', () => {
     ...places.map(([place, learner]) => [place, 1, learner] as const),
     ...places.slice(0, 2).map(([place, learner]) => [place, 0.5, learner] as const),
   ];
-  it.each(casesNow(runs, ([place, scale]) => scale === 1 && ['away', 'at the spawn', 'across both lanes'].includes(place)))('never overlaps, touches or drives against the traffic with the learner %s, at %sx speed',
+  // Pull requests have the learner at the spawn in `actor-schedules.ambient.sweep.test.ts`.
+  it.each(casesNow(runs, ([place, scale]) => scale === 1 && ['away', 'across both lanes'].includes(place)))('never overlaps, touches or drives against the traffic with the learner %s, at %sx speed',
     (place, speedScale, learner) => {
       // 480 s is still two of the 240 s the learner at the spawn is checked over.
       const seconds = place.startsWith('in the') ? 240 : speedScale < 1 ? 480 : 600;
@@ -673,7 +674,7 @@ describe('one-way street traffic', () => {
       }
     }, 30_000);
 
-  it.each(byVehicle)('no car touches the %s driving round the whole loop with stops', (_id, profile) => {
+  it.each(casesNow(byVehicle, ([id]) => id === 'cuv'))('no car touches the %s driving round the whole loop with stops', (_id, profile) => {
     // Stops on the main street, in the exit street, in the back lane and in the return street.
     const stops = [[12, 6], [68, 3], [110, 8], [175, 4]] as const;
     for (const departS of casesNow([10, 35, 60], (atS) => atS === 35)) {

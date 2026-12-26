@@ -18,7 +18,7 @@ describe('actor schedules', () => {
         for (const environmentId of ['roadside', 'garage'] as const) {
           const { xs, zs, seconds } = grids[environmentId];
           const places = xs.flatMap((x) => zs.map((z) => [x, z] as const));
-          for (const [x, z] of casesNow(places, (_, i) => i % 20 === 5)) {
+          for (const [x, z] of casesNow(places, (_, i) => i % 40 === 5)) {
             let state = sandboxWorld(environmentId);
             for (let i = 0; i < seconds / DT; i += 1) {
               const result = stepActors(state, poseLearner(profile, x, z), DT);

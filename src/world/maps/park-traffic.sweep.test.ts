@@ -47,7 +47,7 @@ describe('park traffic', () => {
   });
 
   it('hides both ends of both cars and of every walker from every place and camera', () => {
-    const places = casesNow(reachablePlaces(parkLayout, 0.5), (_, i) => i % 4 === 0);
+    const places = casesNow(reachablePlaces(parkLayout, 0.5), (_, i) => i % 12 === 0);
     for (const actor of [carOf(WEST_ID), carOf(EAST_ID), ...walkers]) {
       expect(firstSightOfEnds(parkLayout, actor, places), actor.id).toBeNull();
     }
@@ -120,7 +120,7 @@ describe('park traffic', () => {
       expect(parked.startedAtS.get(EAST_ID), profile.id).toEqual([]);
       expect(parked.finishedAtS.get(WEST_ID)!.length, profile.id).toBeGreaterThanOrEqual(2);
       states.forEach((state, i) => {
-        if (!everyCase && i % 10 !== 0) return;
+        if (!everyCase && i % 25 !== 0) return;
         const name = `${profile.id} setting off at ${2 * (i + 1)} s`;
         let x: number = spawn.x, clearedAtS = Infinity;
         // It lets walkers cross, and stops short of the road's end.
@@ -143,7 +143,7 @@ describe('park traffic', () => {
 
   it('sends a walker held again on its way back out by a hedge gap, not away in the open', () => {
     // Held by the learner at (4, 1), then on its way back by the one behind it, it used to vanish at (6.3, 14) at 47 s.
-    for (const profile of vehicles) {
+    for (const profile of casesNow(vehicles, ({ id }) => id === 'cuv')) {
       for (const [x, z] of casesNow([[4, 1], [4, 1.25], [3.5, 1]] as const, (_, i) => i === 0)) {
         for (const yawRad of casesNow([0, Math.PI / 2, -Math.PI / 2], (_, i) => i === 0)) {
           const name = `${profile.id} at (${x}, ${z}), yaw ${yawRad.toFixed(2)}`;

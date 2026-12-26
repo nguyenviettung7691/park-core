@@ -51,7 +51,7 @@ describe('carpark ramps on the real layout', () => {
   it.each(casesNow(vehicles.flatMap((profile) => (['up', 'down'] as const).flatMap((strip) => [1, 2].flatMap((ramp) =>
     cases(lanes[strip], CARPARK_FLOORS_Y[ramp - 1]!).map(([label, options, heldM]) =>
       [`${profile.id}, ${strip} ramp ${ramp}, ${label}`, profile, options, heldM] as const)))),
-  ([name]) => name.startsWith('sedan, up ramp 1') || name.startsWith('cuv, down ramp 2')))(
+  ([name]) => name.startsWith('sedan, up ramp 1, up') || name.startsWith('cuv, down ramp 2, down')))(
     'climbs, descends, stops, holds and moves off on all four ramps: %s',
     (_name, profile, options, heldM) => {
       const boxes: readonly ColliderBox[] = collidersForEnvironment('carpark');

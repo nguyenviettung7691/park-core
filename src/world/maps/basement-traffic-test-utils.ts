@@ -198,12 +198,12 @@ export function driveTimeS(car: ActorDefinition, distanceM: number): number {
 export type LearnerPlace = readonly [name: string, x: number, z: number, yawRad: number];
 
 /**
- * 900 s of traffic with the learner stopped at a place, facing along it (way 0) and then against it (way 1), and
+ * 900 s of traffic with the learner stopped at a place, facing along it and then against it, and
  * 300 s more once it has gone: everything it held comes out, and every actor makes a whole run.
  */
-export function holdThenLeave([name, x, z, yawRad]: LearnerPlace, nth: number, ways: readonly (0 | 1)[] = [0, 1]): void {
+export function holdThenLeave([name, x, z, yawRad]: LearnerPlace, nth: number): void {
   const vehicles = Object.values(profiles);
-  for (const turned of ways) {
+  for (const turned of [0, 1]) {
     const profile = vehicles[(nth + turned) % vehicles.length]!;
     const learner = learnerOnFloor(profile, x, z, yawRad + turned * Math.PI);
     const label = `${profile.id} ${turned === 0 ? 'along' : 'against'} the ${name}`;

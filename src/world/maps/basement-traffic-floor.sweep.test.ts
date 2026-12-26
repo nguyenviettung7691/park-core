@@ -5,7 +5,7 @@ import { everyCase } from '../sweep-test-utils';
 
 const { westLineX, eastLineX, northLineZ, crossLineZ, southLineZ } = basement;
 
-// Pull requests have one of these stands, in `basement-traffic-ramps.sweep.test.ts`.
+// Pull requests have a learner parked at the start in `basement-traffic.sweep.test.ts` instead.
 describe.runIf(everyCase)('basement traffic with a learner stopped on the parking floor', () => {
   const places: readonly LearnerPlace[] = [
     ['west aisle', westLineX, 5, 0],

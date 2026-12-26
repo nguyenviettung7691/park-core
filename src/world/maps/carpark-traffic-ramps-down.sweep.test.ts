@@ -10,7 +10,7 @@ const stands: readonly Stand[] = [
       [`along the ramp ${name}`, x, y + 1.4, 0, yawRad], [`against the ramp ${name}`, x, y + 1.4, 0, yawRad + Math.PI]]),
 ];
 
-// Pull requests have one of these stands, in `carpark-traffic-ramps.sweep.test.ts`.
+// Pull requests have a learner stopped on each ramp in `carpark-traffic-on-ramps.sweep.test.ts`.
 describe.runIf(everyCase)('car park traffic round a learner stopped on a ramp down', () => {
   it.each(stands.map((stand, i) => [stand[0], i % 2 === 0 ? sedan : cuv, stand] as const))(
     '%s: never moves against the one-way direction, overlaps or jams, over 900 s',

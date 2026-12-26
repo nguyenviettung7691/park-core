@@ -18,7 +18,7 @@ import {
 } from './basement-traffic-test-utils';
 import { blockingColliders, colliderPolygon, verticalExtent } from './layout-test-utils';
 import { firstSightOfEnds, reachablePlaces } from './sight-lines';
-import { casesNow } from '../sweep-test-utils';
+import { casesNow, everyCase } from '../sweep-test-utils';
 
 const byVehicle = Object.values(profiles).map((profile) => [profile.id, profile] as const);
 const walkers = garageEntries.filter(({ actor }) => actor.kind === 'pedestrian').map(({ actor }) => actor);
@@ -101,6 +101,7 @@ describe('basement routes', () => {
     const overhead = collidersForEnvironment('garage').filter(({ boundary }) => !boundary);
     for (const { actor } of garageEntries) {
       boxesAlong(actor).forEach((box, i) => {
+        if (!everyCase && i % 4 !== 0) return;
         const outline = boxPolygon(box);
         const floorY = floorAt(box.centerM[0], box.centerM[2]);
         const heightM = 2 * box.halfExtentsM[1];

@@ -4,5 +4,5 @@ import { everyCase } from './sweep-test-utils';
 
 describe('ambient traffic round a wandering learner', () => {
   it('never drives or walks one actor through another, nor lets one vanish in the open (park)', () =>
-    expectNoOverlapWandering('park', everyCase ? 50 : 4), 60_000);
+    expectNoOverlapWandering('park', everyCase ? 50 : 2), 60_000);
 });

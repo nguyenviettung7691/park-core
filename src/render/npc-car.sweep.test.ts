@@ -7,6 +7,7 @@ import { buildGlb } from '../../tools/generate-assets.mjs';
 import { parseGlb } from '../test/parse-glb';
 import { vehicleTemplate } from '../test/vehicle-template';
 import { createNpcCar, glareFacing } from './npc-car';
+import { casesNow } from '../world/sweep-test-utils';
 
 const LAMPS = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
 
@@ -348,7 +349,7 @@ describe('the beam behind the learner', () => {
     }
   });
 
-  it.each([
+  it.each(casesNow([
     ['closing in', (t: number) => ({ behindM: 14 - 9 * t })],
     ['changing lane', (t: number) => ({ behindM: 6, sideM: 3.2 * t })],
     ['passing half a lane over', (t: number) => ({ behindM: 14 - 22 * t, sideM: 2.1 })],
@@ -357,7 +358,7 @@ describe('the beam behind the learner', () => {
     ['coming at its side', (t: number) => ({ sideM: 15 - 10 * t, yawRad: Math.PI / 2 })],
     ['changing storey', (t: number) => ({ behindM: 14, upM: 3 * t })],
     ['changing storey close behind', (t: number) => ({ behindM: 6, upM: 3 * t })],
-  ])('changes without a jump while %s', (_name, at) => {
+  ] as const, ([name]) => ['changing lane', 'turning', 'changing storey'].includes(name)))('changes without a jump while %s', (_name, at) => {
     // Halving the step must about halve the largest change; a jump would stay as large.
     const largest = (steps: number) => {
       const values = Array.from({ length: steps + 1 }, (_, i) => beamAt(at(i / steps)));

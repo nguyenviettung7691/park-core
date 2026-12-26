@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, SECONDARY_DEFAULT, TELLTALES_DEFAULT,
   WIPER_ARMS_DEFAULT, buildGlb,
@@ -10,16 +10,15 @@ import {
 import { profiles } from '../vehicle/profiles.ts';
 import { windshields } from '../vehicle/asset-contract.ts';
 import {
-  projectRoot, generator, temporaryRoots, removeTemporaryRoots, generatedRoot, removeGeneratedRoot, readGlb,
-  readGlbBytes, assetPath, triangleCount, builtGlb, expectSameBytes,
+  projectRoot, generator, temporaryRoots, removeTemporaryRoots, readGlbBytes,
+  assetPath, triangleCount, builtGlb, expectSameBytes,
 } from './generate-assets-test-utils.mjs';
 
 describe('phase 5 original GLB generator', () => {
   afterEach(removeTemporaryRoots);
-  afterAll(removeGeneratedRoot);
 
   it.each(['sedan', 'cuv'])('includes named vehicle nodes and dimensions for %s', (assetId) => {
-    const json = readGlb(assetPath(generatedRoot(), assetId));
+    const json = readGlbBytes(builtGlb(assetId));
     const nodes = json.nodes;
     const names = nodes.map((node) => node.name);
     const requiredNodes = [
@@ -429,7 +428,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it.each(['sedan', 'cuv'])('keeps the hood below the driver eye for %s', (assetId) => {
-    const json = readGlb(assetPath(generatedRoot(), assetId));
+    const json = readGlbBytes(builtGlb(assetId));
     const parents = new Map();
     json.nodes.forEach((node, parentIndex) =>
       node.children?.forEach((childIndex) => parents.set(childIndex, parentIndex)));
@@ -451,7 +450,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it.each(['sedan', 'cuv'])('keeps cockpit shell geometry inside the body bounds for %s', (assetId) => {
-    const json = readGlb(assetPath(generatedRoot(), assetId));
+    const json = readGlbBytes(builtGlb(assetId));
     const parents = new Map();
     json.nodes.forEach((node, parentIndex) =>
       node.children?.forEach((childIndex) => parents.set(childIndex, parentIndex)));

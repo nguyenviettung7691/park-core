@@ -1,18 +1,40 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { checkAssets, reviewAssets } from '../../tools/asset-workflow.mjs';
-import { buildGlb } from '../../tools/generate-assets.mjs';
+import { CANDIDATE_ENVIRONMENT_IDS, buildGlb } from '../../tools/generate-assets.mjs';
+import { mapLayouts } from './maps/index.ts';
 import {
-  projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, generate, generatedRoot, removeGeneratedRoot,
+  projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, generatedRoot, removeGeneratedRoot,
   readGlb, readGlbBytes, assetPath, builtGlb, expectSameBytes,
 } from './generate-assets-test-utils.mjs';
 
+afterAll(removeGeneratedRoot);
+
+let checked;
+/** What `checkAssets` says of the checked-in models. */
+const checkedAssets = () => checked ??= checkAssets(projectRoot);
+
+describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
+  it('keeps any candidate out of the default generation and asset check, and promoted maps in', () => {
+    const root = generatedRoot();
+    expect(checkedAssets().map((report) => report.id)).toEqual(assetIds);
+    for (const id of Object.keys(mapLayouts)) {
+      expect(existsSync(assetPath(root, id)), id).toBe(true);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(true);
+    }
+    for (const id of CANDIDATE_ENVIRONMENT_IDS) {
+      expect(existsSync(assetPath(root, id)), id).toBe(false);
+      expect(() => checkAssets(projectRoot, [id])).toThrow(`Unknown asset: ${id}`);
+      expect(existsSync(assetPath(projectRoot, id)), id).toBe(false);
+    }
+  });
+});
+
 describe('phase 5 original GLB generator', () => {
   afterEach(removeTemporaryRoots);
-  afterAll(removeGeneratedRoot);
 
   it('generates only the selected vehicle and detects stale output without rewriting it', () => {
     const root = mkdtempSync(join(tmpdir(), 'park-core-selected-'));
@@ -31,7 +53,7 @@ describe('phase 5 original GLB generator', () => {
   });
 
   it('keeps checked-in GLBs in sync with their editable source', () => {
-    expect(checkAssets(projectRoot)).toHaveLength(8);
+    expect(checkedAssets()).toHaveLength(8);
   });
 
   it('refuses to mix a new review with existing evidence', () => {
@@ -43,43 +65,29 @@ describe('phase 5 original GLB generator', () => {
     expect(readFileSync(report, 'utf8')).toBe('{"automated":"passed"}');
   });
 
-  describe('generated twice', () => {
-    // Each run writes all the models, so two runs do for every model.
-    let secondRoot;
-    beforeAll(() => {
-      generatedRoot();
-      secondRoot = mkdtempSync(join(tmpdir(), 'park-core-assets-again-'));
-      generate(secondRoot);
-    }, 60_000);
-    afterAll(() => {
-      if (secondRoot) rmSync(secondRoot, { recursive: true, force: true });
+  it.each(assetIds)('writes a valid deterministic GLB for %s', (assetId) => {
+    // Built once by the command and once here: two runs, in two processes.
+    expectSameBytes(readFileSync(assetPath(generatedRoot(), assetId)), builtGlb(assetId));
+    const json = readGlb(assetPath(generatedRoot(), assetId));
+    expect(json.asset.version).toBe('2.0');
+    expect(json.asset.extras).toMatchObject({
+      license: 'CC-BY-NC-4.0',
+      copyright: '2026 Park-Core contributors',
     });
+    expect(json.scenes).toHaveLength(1);
+    expect(json.nodes.length).toBeGreaterThan(0);
+    expect(json.meshes.length).toBeGreaterThan(0);
+    expect(json.materials.every((material) => material.pbrMetallicRoughness)).toBe(true);
+    expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
+    expect(json.images).toBeUndefined();
+    expect(json.buffers[0].uri).toBeUndefined();
 
-    it.each(assetIds)('writes a valid deterministic GLB for %s', (assetId) => {
-      const first = readFileSync(assetPath(generatedRoot(), assetId));
-      const second = readFileSync(assetPath(secondRoot, assetId));
-      expectSameBytes(first, second);
-      const json = readGlb(assetPath(generatedRoot(), assetId));
-      expect(json.asset.version).toBe('2.0');
-      expect(json.asset.extras).toMatchObject({
-        license: 'CC-BY-NC-4.0',
-        copyright: '2026 Park-Core contributors',
-      });
-      expect(json.scenes).toHaveLength(1);
-      expect(json.nodes.length).toBeGreaterThan(0);
-      expect(json.meshes.length).toBeGreaterThan(0);
-      expect(json.materials.every((material) => material.pbrMetallicRoughness)).toBe(true);
-      expect(json.materials.every((material) => material.extensions.KHR_materials_unlit)).toBe(true);
-      expect(json.images).toBeUndefined();
-      expect(json.buffers[0].uri).toBeUndefined();
-
-      const triangles = json.meshes.reduce((sum, mesh) =>
-        sum + mesh.primitives.reduce((part, primitive) =>
-          part + json.accessors[primitive.indices].count / 3, 0), 0);
-      expect(triangles).toBeGreaterThan(0);
-      expect(triangles).toBeLessThanOrEqual(assetId === 'sedan' || assetId === 'cuv' ? 10_000 : 30_000);
-    }, 60_000);
-  });
+    const triangles = json.meshes.reduce((sum, mesh) =>
+      sum + mesh.primitives.reduce((part, primitive) =>
+        part + json.accessors[primitive.indices].count / 3, 0), 0);
+    expect(triangles).toBeGreaterThan(0);
+    expect(triangles).toBeLessThanOrEqual(assetId === 'sedan' || assetId === 'cuv' ? 10_000 : 30_000);
+  }, 60_000);
 
   it('keeps every selected pair below the five MB payload budget', () => {
     for (const vehicle of ['sedan', 'cuv']) {

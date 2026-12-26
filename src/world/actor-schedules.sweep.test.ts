@@ -182,7 +182,7 @@ describe('actor schedules', () => {
   it('actors never overlap static colliders or parked lesson cars (cars also avoid kerbs)', () => {
     for (const stageId of stages) {
       const colliders = collidersForScenario(scenarios[stageId]);
-      for (const profile of vehicles) {
+      for (const profile of casesNow(vehicles, ({ id }) => id === 'sedan')) {
         simulate(lessonWorld(stageId), profile, stageId, 20, (state) => {
           const kinds = new Map(scenarios[stageId].actors.map(({ actor }) => [actor.id, actor.kind]));
           for (const box of actorBoxes(state)) {
@@ -433,7 +433,7 @@ describe('ambient walker routes', () => {
           const segmentM = Math.hypot(to[0] - from[0], to[1] - from[1]);
           if (rule.kind === 'along') {
             const lateralM = rule.side === 'left' ? rule.lateralM : -rule.lateralM;
-            for (let d = startM; d <= startM + segmentM + 1e-9; d += 0.5) {
+            for (let d = startM; d <= startM + segmentM + 1e-9; d += everyCase ? 0.5 : 2) {
               const line = stepAsideLine(walker.path, d, lateralM);
               for (let k = 1; k < line.length; k += 1) {
                 const [[x0, z0], [x1, z1]] = [line[k - 1]!, line[k]!];

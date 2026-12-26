@@ -308,7 +308,7 @@ describe('tyre-edge physics in the rig', () => {
 
   const ANGLE_CASES = IDS.flatMap((id) => (['D', 'R'] as const).flatMap((gear) =>
     [15, 30, 45, 60, 75, 90].map((angleDeg) => ({ id, gear, angleDeg }))));
-  it.each(ANGLE_CASES)('$id: creeping straight in $gear at $angleDeg deg to the curb never climbs it',
+  it.each(casesNow(ANGLE_CASES, (_, i) => i % 5 === 0))('$id: creeping straight in $gear at $angleDeg deg to the curb never climbs it',
     ({ id, gear, angleDeg }) => {
       // Heading angleDeg from the curb line, toward the curb face at x = 4.05.
       const world = createWorld();
@@ -568,7 +568,7 @@ describe('tyre-edge physics in the rig', () => {
    */
   const SHALLOW_CASES = IDS.flatMap((id) => [10, 20, 30].flatMap((angleDeg) =>
     [1.5, 2.5, 4].map((speed) => ({ id, angleDeg, speed }))));
-  it.each(SHALLOW_CASES)('$id: reversing at $speed m/s, $angleDeg deg into the curb rides it gradually',
+  it.each(casesNow(SHALLOW_CASES, (_, i) => i % 5 === 0))('$id: reversing at $speed m/s, $angleDeg deg into the curb rides it gradually',
     ({ id, angleDeg, speed }) => {
       const a = angleDeg * Math.PI / 180;
       const faceX = 4.05;

@@ -37,7 +37,7 @@ describe('two-way street traffic', () => {
   });
 
   it('hides both ends of both cars from every place and camera', () => {
-    const places = casesNow(reachablePlaces(twoWayLayout, 0.5), (_, i) => i % 4 === 0);
+    const places = casesNow(reachablePlaces(twoWayLayout, 0.5), (_, i) => i % 12 === 0);
     for (const id of [EAST_ID, WEST_ID]) {
       expect(firstSightOfEnds(twoWayLayout, carOf(id), places), id).toBeNull();
     }

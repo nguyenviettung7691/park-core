@@ -30,7 +30,7 @@ describe('the two-way street with a learner in the -X lane who lets the +X car b
     const vehicle = profiles.sedan;
     for (const mps of [2.5, null]) {
       for (const stopX of casesNow([24.5, 28], (x) => x === 24.5)) {
-        for (let goS = 60; goS < 90; goS += everyCase ? 5 : 15) {
+        for (let goS = 60; goS < 90; goS += everyCase ? 5 : 30) {
           const name = `stopped at x = ${stopX} until ${goS} s, then ${mps === null ? 'gone' : `${mps} m/s`}`;
           let x: number = stopX;
           const run = runTraffic('two-way', (atS, seen) => {
