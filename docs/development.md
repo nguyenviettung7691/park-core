@@ -78,8 +78,9 @@ warns. [Changing the user guide](guide/README.md) explains how.
 ## Performance benchmark
 
 The target is 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS and no lost
-simulation time. It has not been measured on reference hardware, and no minimum computer has
-been set.
+simulation time. The reference computer met it on 26 December 2026, drawing without edge smoothing.
+It has not been measured with edge smoothing, which a new learner has on, and no minimum computer
+has been set. [Results](#results-so-far) has the numbers.
 
 `/benchmark.html` runs five fixed cases with the traffic running. Each warms up for 10 seconds and
 is measured for 60, so a full run takes about six minutes, and about seven with the loading and
@@ -96,9 +97,12 @@ is ahead and the traffic queues behind it, in the mirrors. Of the places, views 
 is within a percent or two of the most draw calls in a shown frame, mirrors and overhead view
 included. The traffic is the same on every run, and the rain uses the same random numbers.
 
-The report is workload version 3. Do not compare it with version 1 or 2: the basement was rebuilt
-in version 2, and version 3 adds the street and draws each traffic car as its own model, which
-changes the basement cases too.
+Every case is drawn with the graphics a new learner gets: the highest preset, edge smoothing
+included. The overhead view and the path lines are on as well, though a new learner has them off.
+
+The report is workload version 4. Do not compare it with an earlier version: the basement was rebuilt
+in version 2, version 3 added the street and draws each traffic car as its own model, which changed
+the basement cases too, and version 4 turned edge smoothing on.
 
 ### Measuring on two computers
 
@@ -112,8 +116,11 @@ verdict on the target. Do this on each:
 
 1. On a laptop, plug in the charger. Close other programs and browser tabs.
 2. In Windows **Settings > System > Display**, choose the screen's own (recommended) resolution and,
-   under **Advanced display**, set it to 60 Hz. Leave the scale (125%, 150%) as it is.
-3. Update Chrome, and leave **Use graphics acceleration when available** on in its settings.
+   under **Advanced display**, set it to 60 Hz. Leave the scale (125%, 150%) as it is. Under
+   **Accessibility > Text size**, set 100%: Chrome enlarges the page with it.
+3. Update Chrome, and leave **Use graphics acceleration when available** on in its settings. On a
+   computer with two graphics chips, add Chrome under **System > Display > Graphics** and choose
+   **High performance**, or Windows may use the weaker chip. Then close and reopen Chrome.
 4. Open a private window (**Ctrl+Shift+N**), which holds no saved copy of an older version, and go to
    <https://park-core.nguyenviettung.id.vn/benchmark.html>. Check that the page says five cases
    (`5 tình huống`). Set the zoom to 100% (**Ctrl+0**) and go full screen (**F11**).
@@ -123,14 +130,36 @@ verdict on the target. Do this on each:
    mouse and keyboard until the settings page comes back, about 70 seconds later.
 7. Repeat step 6 until the button says all five are done. Any input, resize or loss of focus makes a
    case invalid; the same button then runs it again.
-8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v3-<time>.json`, lands in Downloads.
+8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v4-<time>.json`, lands in Downloads.
+   `renderer` in the file names the chip that did the drawing: check that it is the one you meant.
 9. Send both files, saying which computer each is from. Attach them to
    [issue #144](https://github.com/nguyenviettung7691/park-core/issues/144).
 
-If a case is refused because the page does not fill the screen, press **F11** and run it again. A missed target is a result too: send the file as it is.
+If a case is refused because the page does not fill the screen, press **F11** and run it again.
+A missed target is a result too: send the file as it is.
+
+Use Chrome or Edge. Brave also runs the benchmark, but it hides the name of the graphics chip and
+gives a made-up screen size.
 
 The full measurement is manual and is not part of the automated tests. Do not lower the
 physics rate or hide mirrors to reach the target.
+
+### Results so far
+
+Measured on 26 December 2026 with workload version 3, so without edge smoothing, at 60 Hz. No
+computer lost simulation time.
+
+| Computer | Drawn at | Mean FPS | p95, basement | p95, street | Longest frame |
+| --- | --- | --- | --- | --- | --- |
+| Reference, on its Radeon RX 7700 XT | 2560x1440 | 59.9 | 17.2 ms | 17.5 ms | 50.6 ms |
+| The same computer, on the processor's built-in Radeon graphics | 2559x1440 | 59.9 | 17.2 ms | 17.5 ms | 38.0 ms |
+| Laptop: Core i5-13420H, built-in Intel UHD Graphics, 16 GB, Linux, Brave | 1920x1200 | 60.0 | 19.3 to 19.6 ms | 21.2 ms | 34.1 ms |
+
+- **The reference computer meets the target** in all five cases. The street is exactly on the p95 limit.
+- **The laptop has no verdict**, because the target is for 2560x1440. At its own size it keeps the mean
+  and loses no time, but is over the p95 limit. It still drew about 3,600 frames in each 60 seconds,
+  one for every refresh: what varies is when in each refresh a frame is finished.
+- The screens hold every computer at 60 FPS, so these numbers do not say how much room is left.
 
 ## Deployment and recovery
 
@@ -192,7 +221,7 @@ started by hand. Edit documents here, never in the wiki, where edits are overwri
 
 ## Still to be validated
 
-- Performance on the reference computer, and a minimum computer
+- Performance with edge smoothing on, and a minimum computer
 - Real steering wheels and controllers
 - Mirrors and car behaviour against a real car
 - Lesson wording and looking reminders, by a Vietnamese driving instructor

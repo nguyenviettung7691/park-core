@@ -31,6 +31,12 @@ describe('reference comparability', () => {
     expect(isReferenceComparable(referenceSetup)).toBe(true);
   });
 
+  it('accepts a drawing that the page rounds to a pixel or two', () => {
+    expect(isReferenceComparable({ ...referenceSetup, drawingWidthPx: 2559 })).toBe(true);
+    expect(isReferenceComparable({ ...referenceSetup, drawingHeightPx: 1438 })).toBe(true);
+    expect(isReferenceComparable({ ...referenceSetup, drawingWidthPx: 2557 })).toBe(false);
+  });
+
   it.each([
     ['width', { drawingWidthPx: 1920 }],
     ['height', { drawingHeightPx: 1080 }],

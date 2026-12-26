@@ -102,7 +102,7 @@ test('built benchmark page runs five cases, the last on the one-way street in a 
   const download = page.waitForEvent('download');
   await page.locator('#benchmark-export').click();
   const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
-  expect(report.workloadVersion).toBe(3);
+  expect(report.workloadVersion).toBe(4);
   expect(report.suite).toMatchObject({ status: 'complete', completeCases: 5, requiredCases: 5 });
   expect(report.cases[4]).toMatchObject({
     id: 'one-way-night-storm', environmentId: 'roadside', timeOfDay: 'night', weather: 'storm',
