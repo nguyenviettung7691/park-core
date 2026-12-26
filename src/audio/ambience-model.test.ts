@@ -5,6 +5,8 @@ import {
   type AmbienceFrame, type AmbienceLevels, type OneShotPlan,
 } from './ambience-model';
 import { SHELTER_GATE_SCALE, SHELTER_OUTDOOR_SCALE } from './mix';
+import { CARPARK_FLOORS_Y } from '../world/maps/carpark';
+import { isCovered, nearOutside } from '../world/weather/covered';
 import { TIMES_OF_DAY, WEATHERS, type TimeOfDay, type Weather } from '../world/weather/conditions';
 
 const levelsOut = (): AmbienceLevels => ({
@@ -185,7 +187,7 @@ describe('street ambience', () => {
     }
   });
 
-  it('adds nothing to the indoor maps and the car park', () => {
+  it('adds nothing to the basement and the car park where the frame does not say how near the street is', () => {
     for (const env of ['garage', 'carpark'] as const) {
       for (const w of WEATHERS) for (const t of TIMES_OF_DAY) {
         const l = levels(frame(env, w, t));
@@ -250,13 +252,13 @@ describe('basement ambience', () => {
     }
   });
 
-  it('adds nothing to the other maps, and nothing anywhere without nearOutside', () => {
+  it('adds nothing to the outdoor maps, and nothing anywhere without nearOutside', () => {
     for (const env of ['park', 'alley', 'carpark', 'two-way', 'roadside', 'garage'] as const) {
       for (const w of WEATHERS) for (const t of TIMES_OF_DAY) for (const c of [false, true]) {
         const f = frame(env, w, t, c);
         expect(levels(f).fans).toBe(0);
         expect(plan(f)).toMatchObject(NO_BASEMENT_SHOTS);
-        if (env === 'garage') continue;
+        if (env === 'garage' || env === 'carpark') continue;
         const withHeight = { ...f, nearOutside: 0 };
         expect(levels(withHeight)).toEqual(levels(f));
         expect(plan(withHeight)).toEqual(plan(f));
@@ -268,6 +270,53 @@ describe('basement ambience', () => {
     const f = inBasement(NaN, 'storm');
     for (const level of Object.values(levels(f))) expect(level).toBe(0);
     expect(plan(f)).toMatchObject({ thunder: null, ...NO_BASEMENT_SHOTS });
+  });
+});
+
+describe('car park ambience', () => {
+  const inCarpark = (nearOutside: number, weather: Weather = 'clear', timeOfDay: TimeOfDay = 'noon',
+    covered = true): AmbienceFrame => ({ ...frame('carpark', weather, timeOfDay, covered), nearOutside });
+  const DAY_GAPS = { echoBikes: [20, 50], squeaks: [30, 80], doors: [25, 70], chimes: [40, 90] };
+  const NIGHT_GAPS = { echoBikes: [60, 120], squeaks: [120, 240], doors: [90, 180], chimes: [120, 240] };
+
+  it.each([
+    { timeOfDay: 'daybreak', traffic: 0.7, gaps: DAY_GAPS },
+    { timeOfDay: 'daytime', traffic: 1, gaps: DAY_GAPS },
+    { timeOfDay: 'noon', traffic: 1, gaps: DAY_GAPS },
+    { timeOfDay: 'afternoon', traffic: 1, gaps: DAY_GAPS },
+    { timeOfDay: 'sunset', traffic: 0.7, gaps: DAY_GAPS },
+    { timeOfDay: 'night', traffic: 0.35, gaps: NIGHT_GAPS },
+  ] as const)('at $timeOfDay, in any weather, deep inside, near an edge and on the roof', ({ timeOfDay, traffic, gaps }) => {
+    for (const w of WEATHERS) {
+      for (const [near, covered, shelter, indoor] of [
+        [0, true, 0.1, 1], [0.5, true, 0.35, 0.65], [1, true, 0.6, 0.3], [1, false, 1, 0.3],
+      ] as const) {
+        const f = inCarpark(near, w, timeOfDay, covered);
+        expect(levels(f).traffic).toBeCloseTo(0.8 * traffic * shelter, 9);
+        expect(indoorScale(f)).toBeCloseTo(indoor, 9);
+        expect(levels(f)).toMatchObject({ fans: 0, market: 0, cicadas: 0, crickets: 0, leaves: 0 });
+        expect(plan(f)).toMatchObject({
+          ...gaps, drips: null, horns: null, motorbikes: null, vendor: null, birds: null, barks: null,
+        });
+      }
+    }
+  });
+
+  it('hears the street louder all the way from the middle of L0 to the edge, and loudest on the roof', () => {
+    const trafficAt = (x: number, y: number, z: number) => levels({
+      ...inCarpark(nearOutside('carpark', [x, y, z])), covered: isCovered('carpark', [x, y, z]),
+    }).traffic;
+    const [ground, , roof] = CARPARK_FLOORS_Y;
+    let last = trafficAt(0, ground, 0);
+    expect(last).toBeCloseTo(0.8 * SHELTER_OUTDOOR_SCALE, 9);
+    for (let x = 0.25; x <= 17.75; x += 0.25) {
+      const next = trafficAt(x, ground, 0);
+      if (x > 9.75) expect(next, `x = ${x}`).toBeGreaterThan(last);
+      else expect(next, `x = ${x}`).toBe(last);
+      last = next;
+    }
+    expect(last).toBeCloseTo(0.8 * SHELTER_GATE_SCALE, 9);
+    expect(trafficAt(0, roof, 0)).toBeCloseTo(0.8, 9);
   });
 });
 

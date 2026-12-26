@@ -13,7 +13,7 @@ import { mapLayouts } from './index';
 import { reachablePlaces } from './sight-lines';
 import { blockingColliders, colliderPolygon, footprintAtAxle, yawOf, type AxlePose } from './layout-test-utils';
 
-// Shared by the traffic tests of the maps on level ground.
+// Shared by the traffic tests of every map but the basement.
 
 /** A learner standing or, at a signed speed, driving at (x, z). */
 export function learnerAtPose(profile: VehicleProfile, x: number, z: number, yawRad: number,
@@ -63,6 +63,9 @@ export function expectClearPaths(layout: MapLayout): void {
   }
 }
 
+/** Two actors whose floors are further apart than this are on different decks. */
+const DECKS_APART_M = 1.4;
+
 /** The ids of two actors that overlap, or null. */
 function overlappingPair(boxes: readonly ActorBox[]): readonly [string, string] | null {
   for (let a = 0; a < boxes.length; a += 1) {
@@ -70,6 +73,7 @@ function overlappingPair(boxes: readonly ActorBox[]): readonly [string, string] 
       const [first, second] = [boxes[a]!, boxes[b]!];
       // Two cars' corners are at most 5.2 m apart from their middles together.
       if (Math.hypot(first.centerM[0] - second.centerM[0], first.centerM[2] - second.centerM[2]) < 6
+        && Math.abs(first.centerM[1] - first.halfExtentsM[1] - second.centerM[1] + second.halfExtentsM[1]) < DECKS_APART_M
         && polygonsOverlap(boxPolygon(first), boxPolygon(second))) return [first.id, second.id];
     }
   }

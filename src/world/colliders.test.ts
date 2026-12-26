@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EnvironmentId } from '../contracts';
 import { addColliderBoxes, collidersForEnvironment, createWorld } from './colliders';
+import { mapLayouts } from './maps/index';
 import { boxQuaternion } from './oriented-box';
 
 describe('tilted colliders', () => {
@@ -27,5 +28,23 @@ describe('tilted colliders', () => {
     for (const id of ids) {
       for (const box of collidersForEnvironment(id)) expect('pitchRad' in box).toBe(false);
     }
+  });
+});
+
+describe('solids of one mode', () => {
+  it.each(['lesson', 'free-drive'] as const)('collides what stands only in %s then alone', (drive) => {
+    let marked = 0;
+    for (const [id, { solids, boundaries = [] }] of Object.entries(mapLayouts)) {
+      const ids = new Set(collidersForEnvironment(id as EnvironmentId, undefined, drive).map((box) => box.id));
+      for (const solid of [...solids, ...boundaries]) {
+        expect(ids.has(solid.id), solid.id).toBe(solid.only === undefined || solid.only === drive);
+        if (solid.only) marked += 1;
+      }
+    }
+    expect(marked).toBeGreaterThan(0);
+  });
+
+  it('never hands the marker on to a collider', () => {
+    for (const box of collidersForEnvironment('carpark')) expect('only' in box, box.id).toBe(false);
   });
 });

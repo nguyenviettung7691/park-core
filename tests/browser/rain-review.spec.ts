@@ -21,7 +21,7 @@ const looks = [{ yawRad: 0, pitchRad: 0 }, { yawRad: 1.92, pitchRad: 0 }, { yawR
   { yawRad: -2.8, pitchRad: -0.09 }];
 /** Free-drive maps with the most cars, each at its busiest moment for draw calls. */
 const callScenes = [
-  { name: 'carpark', query: 'environment=carpark&actorsAtS=14', limit: 100 },
+  { name: 'carpark', query: 'environment=carpark&actorsAtS=26', limit: 100 },
   { name: 'two-way', query: 'environment=two-way&actorsAtS=84', limit: 100 },
 ] as const;
 

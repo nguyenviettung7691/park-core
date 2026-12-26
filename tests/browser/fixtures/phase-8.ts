@@ -25,7 +25,7 @@ import { createVehicleRig } from '../../../src/vehicle/rig';
 import { engagedGear, seatedAt, type ShifterState } from '../../../src/vehicle/shifter';
 import { TYRE_HALF_WIDTH_M } from '../../../src/vehicle/tyre-edges';
 import { createViews } from '../../../src/views/cameras';
-import { loadSceneAssets } from '../../../src/world/assets';
+import { loadSceneAssets, showDriveNodes } from '../../../src/world/assets';
 import { environmentDimensions, isEnvironmentId } from '../../../src/world/environments';
 import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
@@ -181,6 +181,11 @@ const peakPoses: Partial<Record<EnvironmentId, readonly (GroundPose & {
   garage: [{ id: 'aisle-queue', x: 2, y: 0, z: 17.2, yawRad: 0 }],
   // In the cross lane, looking back along it.
   alley: [{ id: 'cross-lane-peak', x: -2.4, y: 0, z: -2, yawRad: Math.PI / 2 }],
+  // On L1 and on the roof, from the north end of aisle B south-west over the whole deck: every deck's cars
+  // count, seen or not. On L1 it is one call more with a learner who has stood there all along.
+  carpark: [{ id: 'l1-peak', x: 9.7, y: 2.8, z: -16.6, yawRad: 2.83,
+    metAt: { x: 9.7, y: 2.8, z: -16.6, yawRad: 2.83 } },
+    { id: 'roof-peak', x: 9.7, y: 5.6, z: -16.6, yawRad: 2.83 }],
   // Down the whole road from its west end. A learner still at the start would hold the +X car back.
   'two-way': [{ id: 'west-peak', x: -23.5, y: 0, z: -1.6, yawRad: -Math.PI / 2,
     metAt: { x: 20, y: 0, z: -8.7, yawRad: Math.PI / 2 } }],
@@ -278,6 +283,7 @@ async function setup() {
       parkingDwellS: 0, acknowledgedStepIds: [] });
     // Mirrors the preview: some maps' lessons hide the generic bays for their own.
     assets.environment.getObjectByName('ParkingMarkings')!.visible = showsBaysInLessons(environment);
+    showDriveNodes(assets.environment, 'lesson');
   }
   const placements = mapLayouts[environment]?.props ?? [];
   const props = createPropsScene(scenario ? lessonProps(placements) : placements,

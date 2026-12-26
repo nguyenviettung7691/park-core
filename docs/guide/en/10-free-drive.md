@@ -18,14 +18,14 @@ Three switches under {ui:worldElementsLabel} decide what is on the road. For qui
 | Switch | When it is on |
 |---|---|
 | {ui:worldPedestrians} | People walk about on every map |
-| {ui:worldCars} | Cars drive around, except in {map:carpark} |
+| {ui:worldCars} | Cars drive around on every map |
 | {ui:worldObstacles} | There are extra motorbikes and parked cars, or rocks and branches in the park |
 
 People and cars try to avoid you, but not always in time:
 
 - Pedestrians stop and wait, or step aside, when your car comes. If your car blocks their way, they walk round you or turn back.
 - Cars brake when you are in front of them, and wait until you move on. In {map:roadside}, they may overtake you, but only in the middle part of the street. In {map:alley}, {map:two-way} and {map:park}, a car that meets you nose to nose backs away after a few seconds.
-- In rain and fog, all the cars drive more slowly, except in {map:garage}.
+- In rain and fog, all the cars drive more slowly, except in {map:garage} and under cover in {map:carpark}.
 
 ## Six maps
 
@@ -41,7 +41,7 @@ Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roads
 
 {shot:map-park | A road past a lotus pond, with a gravel parking place on each side. Good for pulling over.}
 
-{shot:map-carpark | Three levels joined by ramps, the lower two covered. Good for climbing ramps and entering angled bays.}
+{shot:map-carpark | Three levels, one-way, the lower two covered. Good for driving on ramps and entering angled bays.}
 
 ## Time of day
 
@@ -55,7 +55,7 @@ The time of day changes only the light, not how the car drives.
 
 ## Weather
 
-Rain makes the road more slippery, so the car takes longer to stop. Rain and fog also hide what is far away. In {map:garage} and on the covered levels of {map:carpark}, the road is always dry.
+Rain makes the road more slippery, so the car takes longer to stop. Rain and fog also hide what is far away. In {map:garage} and under cover in {map:carpark}, the road is always dry. The roof and its ramps get wet.
 
 | Weather | Tyre grip | Everything is hidden beyond |
 |---|---|---|

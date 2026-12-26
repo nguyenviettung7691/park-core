@@ -45,10 +45,10 @@ const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   [/-bike-/, 'obstacleMotorbike'],
   // Before the buildings: the kerbs round the block are `roadside-curb-loop-block-*`.
   [/^roadside-curb-/, 'obstacleRoadsideCurb'],
-  [/-(house|block)-/, 'obstacleBuilding'],
-  // Before the walls: the unseen edges of the alley, the two-way street and the park, not the walls
+  [/-(house|block)-|^carpark-front-/, 'obstacleBuilding'],
+  // Before the walls: the unseen edges of the alley, the two-way street, the park and the car park, not the walls
   // that closed the alley's lanes before.
-  [/^(alley-end-south|two-way-end|park-end)-/, 'obstacleMapEnd'],
+  [/^(alley-end-south|two-way-end|park-end|carpark-end)-/, 'obstacleMapEnd'],
   [/^alley-(gate|end)-/, 'obstacleWall'],
   [/-tree-|^park-banyan$/, 'obstacleTree'],
   [/-prop-rock-/, 'obstacleRock'],
@@ -65,9 +65,9 @@ const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   [/^park-fence-/, 'obstacleFence'],
   [/^(park|two-way)-bench-/, 'obstacleBench'],
   [/^carpark-slab-/, 'obstacleDeck'],
-  [/^carpark-ramp-\d+$/, 'obstacleRamp'],
-  [/^carpark-(ramp-\d+-)?parapet/, 'obstacleParapet'],
-  [/^carpark-ramp-(end-)?wall$/, 'obstacleCarparkWall'],
+  [/^carpark-ramp-(down-)?\d+$/, 'obstacleRamp'],
+  [/^carpark-(ramp-(down-)?\d+-)?parapet/, 'obstacleParapet'],
+  [/^carpark-ramp-(down-)?(end-)?wall$/, 'obstacleCarparkWall'],
   [/^carpark-pillar-/, 'obstaclePillar'],
   [/^carpark-core$/, 'obstacleStairCore'],
   [/^carpark-barrier$/, 'obstacleBarrier'],
@@ -82,7 +82,8 @@ const MAP_OBSTACLE_MESSAGES: readonly (readonly [RegExp, keyof typeof vi])[] = [
   [/^garage-booth$/, 'obstacleBooth'],
   [/^garage-rail-/, 'obstacleRail'],
   [/^garage-lobby-/, 'obstacleLobby'],
-  [/^garage-cabinet-/, 'obstacleCabinet'],
+  [/^(garage|carpark)-cabinet-/, 'obstacleCabinet'],
+  [/^carpark-mirror-/, 'obstacleMirror'],
   [/-pole-/, 'obstaclePole'],
   [/^alley-stall-tea$/, 'obstacleTeaStall'],
   [/-stall-/, 'obstacleStall'],

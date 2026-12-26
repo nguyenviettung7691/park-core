@@ -99,7 +99,7 @@ export const FROG_PEAK_GAIN = 0.015;
 export const AMBIENCE_CABIN_CUTOFF_HZ = 1200;
 /** Outdoor ambience scale when the map is covered; approached with a time constant. */
 export const SHELTER_OUTDOOR_SCALE = 0.1;
-/** The same under cover at the basement's street gateways; the ramps lie between the two. */
+/** The same under cover at the basement's street gateways and the car park's open edges. */
 export const SHELTER_GATE_SCALE = 0.6;
 
 /** Every peak added for driver-control voices; models.test.ts checks them against the beep. */

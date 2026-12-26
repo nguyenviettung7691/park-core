@@ -469,8 +469,9 @@ describe('authored lesson scenarios', () => {
 
   it('lesson 7 starts on L0 with the barrier arm behind and keeps its driving bounds off the ramps', () => {
     const scenario = authoredScenarios[7];
-    const arm = collidersForEnvironment('carpark').find(({ id }) => id === 'carpark-barrier-arm')!;
-    const ramps = collidersForEnvironment('carpark').filter(({ id }) => /^carpark-ramp-/.test(id));
+    const colliders = collidersForEnvironment('carpark', undefined, 'lesson');
+    const arm = colliders.find(({ id }) => id === 'carpark-barrier-arm')!;
+    const ramps = colliders.filter(({ id }) => /^carpark-ramp-/.test(id));
     expect(ramps.length).toBeGreaterThan(0);
     for (const profile of Object.values(profiles)) {
       const spawn = scenario.spawnByVehicle[profile.id];

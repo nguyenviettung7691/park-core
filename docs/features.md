@@ -63,7 +63,7 @@ this device.
 
 | Park, *Công viên – đường quê* | Car park, *Bãi đỗ xe nhiều tầng* |
 |---|---|
-| ![Road through a park with gravel lay-bys, a pond, a pavilion and trees, seen from above](images/maps/park.png) | ![Multi-storey car park with angled bays, seen from above](images/maps/carpark.png) |
+| ![Road through a park with gravel lay-bys, a pond, a pavilion and trees, seen from above](images/maps/park.png) | ![Multi-storey car park among houses, seen from above: the roof with angled bays, a car on the ramp up, the ramp down and the street](images/maps/carpark.png) |
 
 The basement is about 42 x 53 m and driven one way, clockwise. One 1:8 ramp climbs 3 m to a
 covered lane at street level, and another comes back down. The sound of the street grows up the
@@ -82,7 +82,12 @@ streets at both ends. Market chatter, horns, motorbikes and the school bell are 
 The park road passes a lay-by on each side, a lotus pond, a pavilion, exercise frames and a drinks
 cart. Birds, cicadas, crickets and frogs are heard, depending on the time and weather.
 
-On these three maps too, driving out through a gateway or past the end of the road stops the drive.
+The car park has three decks of 36 x 44 m, 2.8 m apart, driven one way: 1:8 ramps climb on the west
+side and come down on the east side. The two lower decks are covered. A way in and a way out lead to a
+short street with shops. Echoing motorbikes, tyre squeaks, car doors and a lift chime are heard, and the
+street is louder near the open edges and on the roof.
+
+On these four maps too, driving out through a gateway or past the end of a road stops the drive.
 
 ![One-way street from the driver's seat: shop signs, parked cars and two lanes](images/maps/roadside-driver.png)
 
@@ -93,8 +98,9 @@ picture shows the chosen map. The menu remembers the map, conditions and world s
 
 **Time and weather.** *Thời điểm* offers daybreak, morning, noon, afternoon, sunset and
 night. *Thời tiết* offers clear, cloudy, fog, light rain, heavy rain and storm. Rain makes the
-road slippery, and rain and fog shorten the view. The basement and the car park's covered
-decks stay dry. The driving screen reminds the learner about headlights and wipers when needed.
+road slippery, and rain and fog shorten the view. The basement and the covered parts of the car park
+stay dry; the car park's roof and the ramps to it do not. The driving screen reminds the learner about
+headlights and wipers when needed.
 
 | Cloudy sunset | Night with headlights |
 |---|---|
@@ -123,6 +129,10 @@ held nose to nose backs out after a few seconds. The alley's single car comes ou
 goes the learner's way; it waits in the gateway for a learner at the first corner. On the two-way
 street, one car gives way to the other beside the parked row, and oncoming cars wait for a learner
 there. In the park, one car drives each way, round bends hidden by bamboo.
+
+In the car park, one car comes in from the street, drives up to the roof and down again, and leaves.
+Another keeps circling the middle deck, and each deck has a walker. The cars wait behind a stopped learner
+for as long as it takes, and give way to a learner turning in where the ramps meet the aisles.
 
 | Daytime | Night |
 |---|---|
@@ -251,7 +261,7 @@ paused drive.
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download, user guide included, is about 16 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download, user guide included, is about 17 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
 
 When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
 ngay*. It never interrupts a drive, and saved progress is kept.

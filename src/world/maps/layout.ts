@@ -3,6 +3,9 @@ import type { PropPlacement } from '../props';
 
 // Type-only imports: the asset generator imports this module by explicit `.ts` path.
 
+/** A lesson, or driving around freely. */
+export type DriveKind = 'free-drive' | 'lesson';
+
 /** A box drawn by the generator and collided by the runtime at exactly the same pose. */
 export interface LayoutSolid {
   readonly id: string;
@@ -17,7 +20,9 @@ export interface LayoutSolid {
     | 'pole' | 'stall' | 'cafe' | 'bin' | 'sign' | 'plants' | 'shrine'
     | 'cart' | 'shelter' | 'gate' | 'flagpole'
     | 'bamboo' | 'grove' | 'temple' | 'pond' | 'lotus' | 'platform' | 'pavilion' | 'banyan' | 'exercise' | 'lamp' | 'shrub'
-    | 'ceiling' | 'booth' | 'rail' | 'glass' | 'cabinet';
+    | 'ceiling' | 'booth' | 'rail' | 'glass' | 'cabinet' | 'mirror';
+  /** Drawn (under the node `LessonOnly` or `FreeDriveOnly`) and collided in that mode alone. */
+  readonly only?: DriveKind;
 }
 
 /** A route vertex (x, z) with an optional floor height y (absent = 0). */
@@ -45,6 +50,8 @@ export interface MapLayout {
   /** Unseen map-end walls: they stop the car, but the parking sensors never report them. */
   readonly boundaries?: readonly {
     readonly id: string; readonly centerM: Vec3Data; readonly halfExtentsM: Vec3Data;
+    /** Stands in that mode alone. */
+    readonly only?: DriveKind;
   }[];
   /** The lessons lay out their own bays, so the map's ParkingMarkings are hidden in them. */
   readonly ownLessonBays?: true;

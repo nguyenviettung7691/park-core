@@ -1,7 +1,7 @@
 import type { ActorPose } from '../world/actors';
 import {
   MAX_CAR_VOICES, actorDistanceM, actorGain, actorPan, actorSpeedMps,
-  npcEngineTargets, selectNearestCars, stepsDue, type Listener, type NpcEngineTargets,
+  npcEngineTargets, poseDistanceM, selectNearestCars, stepsDue, type Listener, type NpcEngineTargets,
 } from './actor-model';
 import {
   FOOTSTEP_PEAK_GAIN, NPC_CABIN_CUTOFF_HZ, NPC_ENGINE_PEAK_GAIN, NPC_WHEEL_PEAK_GAIN,
@@ -175,7 +175,7 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
         : 0;
     }
     npcEngineTargets(voice.speedMps, pose.braking, targets);
-    const level = actorGain(actorDistanceM(listener, pose.positionM), 'car');
+    const level = actorGain(poseDistanceM(listener, pose), 'car');
     const t = now();
     const fresh = voice.fresh;
     voice.fresh = false;
@@ -193,7 +193,7 @@ export function createActorSounds(kit: VoiceKit): ActorSounds {
     voice.wheelGain.gain.setTargetAtTime(
       finiteOr0(NPC_WHEEL_PEAK_GAIN * level * targets.wheelGain), t, TIME_CONSTANT_S);
     if (voice.panner) {
-      const pan = finiteOr0(actorPan(listener, pose.positionM));
+      const pan = finiteOr0(actorPan(listener, pose.positionM, pose.ownHeights === true));
       if (fresh) voice.panner.pan.setValueAtTime(pan, t);
       else voice.panner.pan.setTargetAtTime(pan, t, TIME_CONSTANT_S);
     }

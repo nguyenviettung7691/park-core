@@ -159,3 +159,39 @@ describe('sensors and a car on the same slope', () => {
     expect(reading.distanceM).toBeCloseTo(gapM / Math.cos(pitchRad), 6);
   });
 });
+
+describe('sensors and cars on stacked decks', () => {
+  it.each([[0, true], [2.8, false], [-2.8, false]] as const)(
+    'with a car %s m above its deck, 1 m ahead in plan: sensed %s', (aboveM, sensed) => {
+      const world = createWorld();
+      const learner = new CANNON.Body({ mass: 1200 });
+      learner.position.set(0, 2.8 + profile.centerOfMassHeightM, 0);
+      world.addBody(learner);
+      const z = -(frontOffsetM(profile) + 1 + profile.bodySizeM[2] / 2);
+      const y = 2.8 + aboveM;
+      const actor = npcCar('car-deck', [[0, z], [0, z - 20]], 2.78, waitDetour, { pathY: [y, y] });
+      const boxes = actorBoxes(createActorWorld(
+        { kind: 'ambient', entries: [{ actor, startS: 0, periodS: 1000 }] }, 'realistic'));
+      const { readings } = createSensors(world, learner, profile, new Set(), () => boxes).sample(0);
+      expect(readings.some(({ obstacleId }) => obstacleId === 'car-deck')).toBe(sensed);
+    });
+
+  it.each([[0, true], [2.8, false], [-2.8, false]] as const)(
+    'on a ramp with another %s m above it, senses the car: %s', (aboveM, sensed) => {
+      const pitchRad = Math.atan(1 / 8);
+      const world = createWorld();
+      const learner = new CANNON.Body({ mass: 1200 });
+      learner.position.set(0, profile.centerOfMassHeightM * Math.cos(pitchRad),
+        profile.centerOfMassHeightM * Math.sin(pitchRad));
+      learner.quaternion.set(...boxQuaternion(0, pitchRad));
+      world.addBody(learner);
+      const z = -(frontOffsetM(profile) + 1 + profile.bodySizeM[2] / 2);
+      const actor = npcCar('car-ramp', [[0, z], [0, z - 20]], 2.78, waitDetour,
+        { pathY: [aboveM - z / 8, aboveM - (z - 20) / 8] });
+      const boxes = actorBoxes(createActorWorld(
+        { kind: 'ambient', entries: [{ actor, startS: 0, periodS: 1000 }] }, 'realistic'));
+      expect(boxes[0].pitchRad).toBeCloseTo(pitchRad, 9);
+      const { readings } = createSensors(world, learner, profile, new Set(), () => boxes).sample(0);
+      expect(readings.some(({ obstacleId }) => obstacleId === 'car-ramp')).toBe(sensed);
+    });
+});

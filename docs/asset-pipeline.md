@@ -290,7 +290,8 @@ loader rejects glass off its pivot or off the contract size. Exact anchors are i
 catalog.
 
 The environment floor contract and named Ground/ParkingMarkings/WallsAndCurbs
-groups remain. Garage pipes and fixtures belong to Ceiling, whose rendering
+groups remain. What a map draws only in lessons or only in free drive goes under an optional
+`LessonOnly` or `FreeDriveOnly` node, as in the car park; the app shows the one for the current mode. Garage pipes and fixtures belong to Ceiling, whose rendering
 layer is excluded from the overhead camera. Lamp faces are unlit geometry,
 not new lights. Fixed color shading is not an image-based light bake.
 

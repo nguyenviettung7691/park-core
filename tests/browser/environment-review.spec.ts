@@ -21,7 +21,7 @@ const vehicles = ['sedan', 'cuv'] as const;
 const shots: Shot[] = ['overview', 'environment', 'overhead', 'props', 'chase', 'driver',
   'driver-left', 'driver-right', 'mirror-rear'];
 /** Ambient time (s, triggers forced at 0) at which each map's free-drive actors are on screen. */
-const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 72, 'two-way': 52, park: 72, carpark: 14 };
+const actorsAtS: Record<string, number> = { garage: 276, roadside: 211.5, alley: 72, 'two-way': 52, park: 72, carpark: 32 };
 /**
  * When the pictures are taken, where the measured moment does not suit them: the basement's cars queue
  * behind a learner who stands still, and their headlights wash the picture out. At 10 s none is within
@@ -95,6 +95,19 @@ const busiestAtS: Record<string, Record<string, readonly number[]>> = {
     banyan: [60, 62, 160],
     temple: [42, 92, 142],
     'hedge-gap': [41, 91, 141],
+  },
+  // Both cars and all three walkers are out; the parked cars of every deck count too.
+  carpark: {
+    start: [22, 26, 28],
+    l0: [22, 26, 28],
+    'ramp-1': [22, 26, 28],
+    l1: [22, 26, 28],
+    'ramp-2': [22, 26, 28],
+    l2: [22, 26, 28],
+    'ramp-down-2': [22, 26, 28],
+    'ramp-down-1': [22, 26, 28],
+    'way-in': [22, 26, 28],
+    'way-out': [22, 26, 28],
   },
 };
 /** Captures at each of the map's `reviewPoses` (floors of a car park, places along a street). */

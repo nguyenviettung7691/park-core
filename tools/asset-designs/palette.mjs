@@ -108,6 +108,7 @@ export const palette = {
   epoxyGreen: [0.33, 0.43, 0.39],
   epoxyRed: [0.54, 0.34, 0.29],
   floorDamp: [0.455, 0.445, 0.43],
+  concreteDamp: [0.47, 0.465, 0.445],
   epoxyDamp: [0.295, 0.39, 0.355],
   tyreMark: [0.25, 0.32, 0.3],
   floorJoint: [0.38, 0.38, 0.37],

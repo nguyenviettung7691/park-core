@@ -171,7 +171,10 @@ North (-Z) is the top. The three decks (y = 0, 2.8 and 5.6), the bays, aisle A (
 | Way in | The present opening at aisle B, x = 7.5 to 11.9 |
 | Way out | L0 only, straight on south from the strip at about z = 22 |
 | Street front and street | South of z = 22, about 2 m and 6 m deep, with shops on the far side; not drivable |
+| Building over the street | From the west end to x = 7.5; traffic comes and goes under it at x = -10 |
 | Ground | About 45 m wide; deep enough for the street, and centred on the origin |
+
+*As built:* the ground is 56 m wide. The extra is scenery only, so that the overhead inset shows no sky on the east strip.
 
 - **Circuit:** the learner can drive up in the west, cross the roof, come down in the east and, on L0,
   turn back into the south aisle to start again, all in one-way lanes. Driving the wrong way, including
@@ -194,7 +197,7 @@ North (-Z) is the top. The three decks (y = 0, 2.8 and 5.6), the bays, aisle A (
     when the drive starts.
 - **Coming and going:** the street runs two ways. A car comes from the west, turns left into the way in, and
   leaves by turning right out of the way out, heading west. Both ends lie under a building that spans the
-  street west of about x = 0, so they are hidden from the decks as well as from the ground.
+  street west of x = 7.5, so they are hidden from the decks as well as from the ground.
 - **Giving way:** the L1 car gives way to cars from both ramps. On L0, a car coming in gives way
   to a learner coming from the down ramp along the south aisle, by the basement's rule for joining cars.
   A leaving car and an arriving car give way to each other on the street without either waiting for good.
