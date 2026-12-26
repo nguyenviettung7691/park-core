@@ -55,3 +55,57 @@ describe('a learner who reads slowly', () => {
       if (drive.outcome !== 'finished') expect(drive.seconds - drive.cues.at(-1)!.atS, JSON.stringify(drive.cues)).toBeLessThan(30);
     });
 });
+
+/** The same numbers on every run, from 0 to 1. */
+function sequence(seed: number): () => number {
+  let state = seed * 7919 + 13;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+}
+
+// Nobody is late by the same time twice. These learners are drawn at random, not chosen.
+const uneven = lessons.flatMap((lesson) => cars.flatMap((car) => Array.from({ length: 12 }, (_, seed) => ({ lesson, car, seed }))));
+
+describe('a learner who is late by a different time at every cue', () => {
+  it.each(casesNow(uneven, ({ lesson, car, seed }) => lesson > 2 && seed < 2 && (car === 'sedan') === (seed === 0)))(
+    'finishes lesson $lesson in the $car (learner $seed)', ({ lesson, car, seed }) => {
+      const random = sequence(seed + 100 * lesson + (car === 'cuv' ? 50 : 0));
+      const between = (low: number, high: number) => low + (high - low) * random();
+      const stopS = between(0.3, 2), restS = between(0.3, 3), partly = between(0, 0.4);
+      const learner: Learner = {
+        delayS: (cue) => (cue === null || cue.action.startsWith('stop') ? stopS : restS) * (1 + between(-partly, partly)),
+        source: seed % 2 ? 'gamepad' : 'keyboard',
+        // Not to the right: the passing car of lesson 4 needs the room.
+        start: { rightM: between(-0.25, 0), aheadM: between(-0.35, 0.35), leftRad: between(-0.05, 0.05) },
+      };
+      const drive = followCues(lesson, car, learner, 240);
+      expect(drive.outcome, JSON.stringify({ stopS, restS, partly, ...learner, cues: drive.cues })).toBe('finished');
+      expect(drive.cues.length).toBeLessThanOrEqual(40);
+    });
+
+  // Two learners who once went wrong, with the seconds they took for one cue after the other.
+  const lateBy = (times: readonly number[]) => {
+    let cue = 0;
+    return () => times[cue++ % times.length];
+  };
+  it('brakes half as late again as before, and does not hit the car in front', () => {
+    const drive = followCues(4, 'cuv', {
+      delayS: lateBy([2.12354, 2.94142, 1.23477, 3.20595, 3.04884, 2.33315]), source: 'keyboard', start: { rightM: 0.21556102053727955, aheadM: -0.24395867767743765, leftRad: -0.0433223067317158 },
+    }, 240);
+    expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+  });
+
+  it('is not sent to and fro through a place too short for them to stop in', () => {
+    const drive = followCues(3, 'sedan', {
+      delayS: lateBy([
+        1.54899, 1.44661, 1.40238, 1.11153, 1.52195, 1.25094, 1.44298, 1.26834, 1.05637, 1.82443, 1.51803, 1.50378,
+        1.84813, 1.32153, 1.23946, 1.48744, 1.31688, 1.07754, 1.33368, 1.5477, 1.40396, 1.59248, 1.29061, 1.08158,
+      ]),
+      source: 'gamepad', start: { rightM: -0.04470631678123027, aheadM: -0.22946880725212393, leftRad: -0.00019607325084507188 },
+    }, 240);
+    expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+    expect(drive.cues.length).toBeLessThanOrEqual(25);
+  });
+});

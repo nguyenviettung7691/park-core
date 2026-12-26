@@ -38,6 +38,8 @@ export interface Goal {
   /** Close enough to it, there: */
   readonly toleranceM: number;
   readonly atZ: number;
+  /** A car this straight needs no turn. */
+  readonly straightRad: number;
   /** Where the middle of the car may end up. */
   readonly z: readonly [front: number, back: number];
   /** Whether a car on its way along the line from here is really on it. */
@@ -48,6 +50,8 @@ export interface Goal {
 export interface Hands {
   /** The least they roll in each gear before the brake is on. */
   readonly leastM: Readonly<Record<Gear, number>>;
+  /** How much further than expected they may roll: nobody is late by the same time twice. */
+  readonly lateM: Readonly<Record<Gear, number>>;
   /** The parts of full lock they turn the wheel to for "all the way" and for "lightly". */
   readonly full: number;
   readonly light: number;
@@ -57,12 +61,10 @@ export interface Hands {
 export interface Tried { readonly from: Place; readonly move: Move }
 
 const deg = Math.PI / 180;
-/** A car this straight needs no turn. */
-const STRAIGHT_RAD = 2 * deg;
 const STEEPEST_RAD = 35 * deg;
 /** What is kept free on all sides, and beyond the end of every move; with less, a way costs more. */
 interface Margin { readonly clearM: number; readonly overrunM: Readonly<Record<Gear, number>> }
-const WIDE: Margin = { clearM: 0.25, overrunM: { D: 0.3, R: 0.25 } };
+const wide = ({ lateM: { D, R } }: Hands): Margin => ({ clearM: 0.25, overrunM: { D: Math.max(0.3, D), R: Math.max(0.25, R) } });
 const TIGHT: Margin = { clearM: 0.1, overrunM: { D: 0.2, R: 0.2 } };
 const TIGHTEST: Margin = { clearM: 0.02, overrunM: { D: 0.1, R: 0.1 } };
 const TIGHT_COST = 2;
@@ -149,7 +151,8 @@ export function roomAhead(
   return isClear(profile, widened(profile, surroundings, from), rolled(profile, from, gear, lock, metres), TIGHTEST.clearM);
 }
 
-interface Way { readonly moves: readonly Move[]; readonly cost: number }
+/** The cost is about the number of moves. */
+export interface Way { readonly moves: readonly Move[]; readonly cost: number }
 
 /** Every move takes the learner two cues, a gear change one more. */
 function costOf(moves: readonly Move[], gear: Gear, offM: number, goal: Goal): number {
@@ -190,7 +193,7 @@ function waysTo(profile: VehicleProfile, from: Place, goal: Goal, hands: Hands, 
   };
   for (const { move, to } of turns) {
     const first = move ? [...before, move] : before;
-    if (Math.abs(to.leftRad) <= STRAIGHT_RAD) {
+    if (Math.abs(to.leftRad) <= goal.straightRad) {
       const offM = goal.x - to.x + Math.tan(to.leftRad) * (to.z - comToAxleM - goal.atZ);
       if (Math.abs(offM) <= goal.toleranceM) finish(first, to, offM);
       continue;
@@ -228,12 +231,13 @@ function widened(profile: VehicleProfile, around: Surroundings, { x, z, leftRad 
 }
 
 /** The cheapest of these that is clear, counting what it risks. */
-function cheapest(profile: VehicleProfile, around: Surroundings, from: Place, goal: Goal, ways: readonly Way[], least: Margin, tried: readonly Tried[]): Way | null {
+function cheapest(profile: VehicleProfile, around: Surroundings, from: Place, goal: Goal, ways: readonly Way[], hands: Hands, least: Margin, tried: readonly Tried[]): Way | null {
+  const plenty = wide(hands);
   let best: Way | null = null;
   for (const { moves, cost } of [...ways].sort((a, b) => a.cost - b.cost)) {
     if (best && cost >= best.cost) break;
     if (!isClearWay(profile, around, from, moves, least)) continue;
-    let risky = isClearWay(profile, around, from, moves, WIDE) ? 0 : TIGHT_COST / RISK, place = from;
+    let risky = isClearWay(profile, around, from, moves, plenty) ? 0 : TIGHT_COST / RISK, place = from;
     for (const move of moves) {
       if (!isClearWay(profile, around, place, [move], MISSED)) risky += 1;
       place = rolled(profile, place, move.gear, move.lock, move.metres);
@@ -245,12 +249,12 @@ function cheapest(profile: VehicleProfile, around: Surroundings, from: Place, go
   return best;
 }
 
-/** The cheapest clear way to the goal, or null. An empty one means the car is there. */
+/** The cheapest clear way to the goal, or null. One without moves means the car is there. */
 export function wayTo(
   profile: VehicleProfile, surroundings: Surroundings, from: Place, goal: Goal, hands: Hands, gear: Gear, tried: readonly Tried[],
-): readonly Move[] | null {
+): Way | null {
   const around = widened(profile, surroundings, from);
-  return cheapest(profile, around, from, goal, waysTo(profile, from, goal, hands, gear, 2.5 * deg, []), TIGHT, tried)?.moves ?? null;
+  return cheapest(profile, around, from, goal, waysTo(profile, from, goal, hands, gear, 2.5 * deg, []), hands, TIGHT, tried);
 }
 
 /** For a car with no such way from where it stands: the one move after which there is one, or that leaves it straightest. */
@@ -268,7 +272,7 @@ export function wayOut(
     for (const goal of goals) {
       const ways = clear.flatMap((move) =>
         waysTo(profile, rolled(profile, from, move.gear, move.lock, move.metres), goal, hands, gear, 5 * deg, [move]));
-      const best = cheapest(profile, around, from, goal, ways, margin, tried);
+      const best = cheapest(profile, around, from, goal, ways, hands, margin, tried);
       if (best) return best.moves[0];
     }
     if (clear.length > 0) return clear.reduce((a, b) => Math.abs(b.leftRad) < Math.abs(a.leftRad) - 1e-6 ? b : a);

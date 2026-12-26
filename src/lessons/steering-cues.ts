@@ -245,6 +245,8 @@ const USUAL_REACTION_S = 0.5;
 const REACTION_RANGE_S = [0.2, 3.2] as const;
 /** Who takes longer than this to turn the wheel is stopped before every turn of it. */
 const SLOW_S = 1.2;
+/** What coming in again from the start costs, as a `Way` counts it: in one go, or one move at a time. */
+const COME_IN_AGAIN = { rolling: 2.5, slow: 4.5 } as const;
 /** How the car creeps with nothing held: this fast in the end, gaining speed at most so quickly. */
 const CREEP_MPS = { D: 0.83, R: 0.56 } as const;
 const CREEP_MPS2 = 0.36;
@@ -390,11 +392,16 @@ function nextPlan(
   };
   /** The least this learner rolls before they stand on the brake. */
   const leastM = { D: creepM('D', 0, brakeS) + 0.05, R: creepM('R', 0, brakeS) + 0.05 };
+  /** How much further it may be: a third of the time they usually take. */
+  const lateM = { D: CREEP_MPS.D * brakeS / 3, R: CREEP_MPS.R * brakeS / 3 };
+  /** Is it in place there, even if this learner stops a little sooner or later? */
+  const fitsAround = (toZ: number, gear: Gear, from = place) =>
+    [0, -0.4 * lateM[gear], 0.4 * lateM[gear]].every((byM) => fitsAt(clamp(toZ + byM, insideZ[0] + 0.02, insideZ[1] - 0.02), from));
   /** Would it be in place, if it rolled straight on in this gear, and stopped in time? */
   const rollsIn = (gear: Gear) => {
     const firstM = still ? leastM[gear] : 0;
     return [insideZ[0] + 0.15, insideZ[0] + 0.3, midZ, insideZ[1] - 0.3, insideZ[1] - 0.15, gear === 'D' ? z - firstM : z + firstM]
-      .some((toZ) => (gear === 'D' ? z - toZ : toZ - z) >= firstM - 1e-9 && toZ > insideZ[0] && toZ < insideZ[1] && fitsAt(toZ));
+      .some((toZ) => (gear === 'D' ? z - toZ : toZ - z) >= firstM - 1e-9 && toZ > insideZ[0] && toZ < insideZ[1] && fitsAround(toZ, gear));
   };
 
   const enter = (side: Side) => go({ phase: 'in', gear: lesson.gear, side, action: lock(side), watch: lesson.watch.slant });
@@ -412,6 +419,7 @@ function nextPlan(
     const nowRad = Math.abs(leftRad), endRad = Math.abs(move.leftRad);
     // What the learner will see at its end; where that is nothing in particular, the cue to stop tells them.
     const watch: CueWatch = side === 0 ? (move.metres < 1.2 ? 'cross-short' : 'until-told')
+      : line === 'start' ? 'until-told'
       : endRad < 2.1 * deg ? lesson.watch.parallel
       : nowRad < 4 * deg && endRad > 7 * deg && endRad < 21 * deg ? 'angle-slight' : 'until-told';
     return go({ phase: 'leg', gear: move.gear, side, action, watch }, line, { move, from: place });
@@ -419,24 +427,29 @@ function nextPlan(
 
   /** What to do from where the car stands. */
   const choose = (prefer: Gear): Plan => {
-    const hands: Hands = { leastM, ...turns };
+    const hands: Hands = { leastM, lateM, ...turns };
     for (const gear of [prefer, other(prefer)]) if (rollsIn(gear)) return roll(gear, 'bay');
     const bay: Goal = {
-      x: lesson.lineX, toleranceM: lesson.lineToleranceM, atZ: midZ,
+      x: lesson.lineX, toleranceM: lesson.lineToleranceM, atZ: midZ, straightRad: 2 * deg,
       // Before a straight bay the car only has to be lined up.
       z: [lesson.straight && lesson.gear === 'R' ? lesson.around.roomZ[0] : insideZ[0] + 0.1,
         lesson.straight && lesson.gear === 'D' ? lesson.around.roomZ[1] : insideZ[1] - 0.1],
-      fits: (from) => fitsAt(midZ, from),
+      fits: (from) => fitsAround(midZ, 'D', from),
     };
     const start: Goal = {
-      x: lesson.start.x, toleranceM: 0.4, atZ: lesson.start.z,
-      z: lesson.gear === 'D' ? [lesson.start.z, lesson.around.roomZ[1]] : [lesson.around.roomZ[0], lesson.start.z],
+      x: lesson.start.x, toleranceM: 0.4, atZ: lesson.start.z, straightRad: 5 * deg,
+      // Half a metre short of it will do.
+      z: lesson.gear === 'D' ? [lesson.start.z - 0.5, lesson.around.roomZ[1]] : [lesson.around.roomZ[0], lesson.start.z + 0.5],
       fits: () => true,
     };
-    for (const [goal, line] of [[bay, 'bay'], [start, 'start']] as const) {
-      const moves = wayTo(profile, lesson.around, place, goal, hands, prefer, plan.tried);
-      if (!moves) continue;
-      const [first] = moves;
+    const ways = ([[bay, 'bay', 0], [start, 'start', COME_IN_AGAIN[slow ? 'slow' : 'rolling']]] as const).flatMap(([goal, line, more]) => {
+      const way = wayTo(profile, lesson.around, place, goal, hands, prefer, plan.tried);
+      return way ? [{ line, moves: way.moves, cost: way.cost + more }] : [];
+    });
+    // Back to the start and in again is often simpler than a long way of small moves.
+    const best = ways.length > 1 && ways[1].moves.length > 0 && ways[1].cost < ways[0].cost ? ways[1] : ways[0];
+    if (best) {
+      const { moves, line } = best, [first] = moves;
       if (first) return first.lock === 0 && moves.length === 1 ? roll(first.gear, line) : leg(first, line);
       return line === 'bay' ? roll(z > midZ ? 'D' : 'R', 'bay') : lesson.straight ? roll(lesson.gear, 'bay') : { ...enter(along(lesson.gear).to), line: 'bay' };
     }

@@ -34,3 +34,16 @@ describe('a learner who first steers without looking at the card', () => {
       for (const pair of pairs) expect(pairs.filter((other) => other === pair).length, pair).toBeLessThanOrEqual(3);
     });
 });
+
+describe('a learner who rolls straight past the bay', () => {
+  const past = ([[3, 9], [4, 13]] as const).flatMap(([lesson, forS]) => cars.map((car) => ({ lesson, car, forS })));
+  it.each(casesNow(past, ({ car }) => car === 'sedan'))(
+    'goes back to the start of lesson $lesson in the $car and comes in as if nothing had happened', ({ lesson, car, forS }) => {
+      const drive = followCues(lesson, car, { delayS: () => 0.6, source: 'gamepad', wander: [{ steering: 0, forS }] });
+      expect(drive.outcome, JSON.stringify(drive.cues)).toBe('finished');
+      const told = drive.cues.map(({ cue }) => cue?.watch);
+      expect(told).toContain('back-to-start');
+      expect(told.indexOf('at-start')).toBeGreaterThan(told.indexOf('back-to-start'));
+      expect(drive.cues.length, JSON.stringify(told)).toBeLessThanOrEqual(15);
+    });
+});
