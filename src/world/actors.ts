@@ -19,7 +19,7 @@ import { orientedRectangle, polygonsOverlap } from './footprint';
 import { COMFORT_DECEL_MPS2, cornerSpeedLimit, pathBends } from './npc-speed';
 import { sameFloor, toBoxWorld } from './oriented-box';
 import {
-  convexHull, gapDecision, GAP_LOOKAHEAD_M, type GapDecision, type Point,
+  convexHull, gapDecision, GAP_LOOKAHEAD_M, YIELD_CLOSE_M, YIELD_GAP_S, type GapDecision, type Point,
 } from './pedestrian-gap';
 
 const MOVING_SPEED_MPS = 0.2;
@@ -680,26 +680,67 @@ let atYaw = 0;
 /** Floor height there; written only on a path with heights. */
 let atY = 0;
 
+/** Its cosine and sine. */
+let atCos = 1;
+let atSin = 0;
+
+/** What locate() needs of each segment of a path: its yaw, and that yaw's cosine and sine. */
+const segmentTurns = new WeakMap<PathGeometry, Float64Array>();
+/** The path and segment locate() was last on: most calls stay on them or go on to the next one. */
+let lastPath: PathGeometry | undefined;
+let lastTurns: Float64Array = new Float64Array(0);
+let lastSegment = 0;
+
+function turnsOf(path: PathGeometry): Float64Array {
+  let turns = segmentTurns.get(path);
+  if (turns !== undefined) return turns;
+  const { points } = path;
+  turns = new Float64Array(3 * (points.length - 1));
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const dx = points[i + 1][0] - points[i][0], dz = points[i + 1][1] - points[i][1];
+    // Local -z faces travel, matching the vehicle convention (yaw 0 faces -z).
+    const yaw = path.reversed === true ? Math.atan2(dx, dz) : Math.atan2(0 - dx, 0 - dz); // 0 - avoids -0 flipping pi sign
+    turns[3 * i] = yaw;
+    turns[3 * i + 1] = Math.cos(yaw);
+    turns[3 * i + 2] = Math.sin(yaw);
+  }
+  segmentTurns.set(path, turns);
+  return turns;
+}
+
 function locate(path: PathGeometry, distanceM: number): void {
+  const { points, cumulativeM, heightsM } = path;
   const clamped = path.laps === undefined ? Math.min(Math.max(distanceM, 0), path.lengthM)
     : wrapped(distanceM, path.lengthM);
-  // The first segment that ends at or past it, else the last; halving, as routes have hundreds of points.
-  let segment = 0;
-  for (let last = path.points.length - 2; segment < last;) {
-    const middle = (segment + last) >> 1;
-    if (clamped <= path.cumulativeM[middle + 1]) last = middle;
-    else segment = middle + 1;
+  if (path !== lastPath) {
+    lastTurns = turnsOf(path);
+    lastPath = path;
+    lastSegment = 0;
   }
-  const [x0, z0] = path.points[segment];
-  const [x1, z1] = path.points[segment + 1];
-  const length = path.cumulativeM[segment + 1] - path.cumulativeM[segment];
-  const t = length > 0 ? (clamped - path.cumulativeM[segment]) / length : 0;
-  // Local -z faces travel, matching the vehicle convention (yaw 0 faces -z).
-  atX = x0 + (x1 - x0) * t;
-  atZ = z0 + (z1 - z0) * t;
-  atYaw = path.reversed === true ? Math.atan2(x1 - x0, z1 - z0)
-    : Math.atan2(0 - (x1 - x0), 0 - (z1 - z0)); // 0 - avoids -0 flipping pi sign
-  const { heightsM } = path;
+  // The first segment that ends at or past it, else the last. Unless that is the one found last or
+  // the next, by halving, as routes have hundreds of points.
+  const final = points.length - 2;
+  let segment = lastSegment;
+  if (segment < final && clamped > cumulativeM[segment + 1]) segment += 1;
+  if (!((segment === 0 || clamped > cumulativeM[segment])
+    && (segment === final || clamped <= cumulativeM[segment + 1]))) {
+    segment = 0;
+    for (let last = final; segment < last;) {
+      const middle = (segment + last) >> 1;
+      if (clamped <= cumulativeM[middle + 1]) last = middle;
+      else segment = middle + 1;
+    }
+  }
+  lastSegment = segment;
+  const from = points[segment], to = points[segment + 1];
+  const startM = cumulativeM[segment];
+  const length = cumulativeM[segment + 1] - startM;
+  const t = length > 0 ? (clamped - startM) / length : 0;
+  atX = from[0] + (to[0] - from[0]) * t;
+  atZ = from[1] + (to[1] - from[1]) * t;
+  atYaw = lastTurns[3 * segment];
+  atCos = lastTurns[3 * segment + 1];
+  atSin = lastTurns[3 * segment + 2];
   if (heightsM !== undefined) atY = heightsM[segment] + (heightsM[segment + 1] - heightsM[segment]) * t;
 }
 
@@ -730,7 +771,7 @@ function writeBox(
   locate(path, distanceM);
   const halfWidthM = definition.halfExtentsM[0] + inflateM;
   const halfLengthM = definition.halfExtentsM[2] + inflateM + alongM;
-  const cos = Math.cos(atYaw), sin = Math.sin(atYaw);
+  const cos = atCos, sin = atSin;
   const nw = -halfWidthM, nl = -halfLengthM;
   out[offset] = atX + cos * nw + sin * nl;
   out[offset + 1] = atZ - sin * nw + cos * nl;
@@ -779,8 +820,8 @@ function flatOverlap(
   return true;
 }
 
-/** Axis-aligned bounds [minX, minZ, maxX, maxZ] of `count` points (cheap pre-reject only). */
-function writeBounds(out: Float64Array, points: Float64Array, offset: number, count: number): void {
+/** Axis-aligned bounds [minX, minZ, maxX, maxZ] of `count` points (cheap pre-reject only), from out[at]. */
+function writeBounds(out: Float64Array, points: Float64Array, offset: number, count: number, at = 0): void {
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
   for (let i = 0; i < count; i += 1) {
     const x = points[offset + 2 * i], z = points[offset + 2 * i + 1];
@@ -789,7 +830,7 @@ function writeBounds(out: Float64Array, points: Float64Array, offset: number, co
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   }
-  out[0] = minX; out[1] = minZ; out[2] = maxX; out[3] = maxZ;
+  out[at] = minX; out[at + 1] = minZ; out[at + 2] = maxX; out[at + 3] = maxZ;
 }
 
 /** Bounds slack: far above rounding, far below any meaningful gap. */
@@ -816,14 +857,23 @@ function writeCorridorBounds(
   locate(path, toM);
   minX = Math.min(minX, atX); maxX = Math.max(maxX, atX);
   minZ = Math.min(minZ, atZ); maxZ = Math.max(maxZ, atZ);
-  // A circuit's last point is a corner like any other.
-  const end = path.laps === undefined ? path.points.length - 1 : path.points.length;
-  for (let i = 1; i < end; i += 1) {
-    if (path.laps === undefined ? path.cumulativeM[i] <= fromM || path.cumulativeM[i] >= toM
-      : wrapped(path.cumulativeM[i] - fromM, path.lengthM) >= toM - fromM) continue;
-    const [x, z] = path.points[i];
-    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-    minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+  // The corners between. On a circuit, on its laps: from the first, as far again as asked for, at most
+  // one lap. One just outside does no harm: these bounds only rule out.
+  const { points, cumulativeM } = path.laps ?? path;
+  const startM = path.laps === undefined ? fromM : wrapped(fromM, path.lengthM);
+  const endM = startM + Math.min(toM - fromM, path.laps === undefined ? Infinity : path.lengthM);
+  let i = 0;
+  for (let high = points.length; i < high;) {
+    const middle = (i + high) >> 1;
+    if (cumulativeM[middle] < startM - PAST_VERTEX_M) i = middle + 1;
+    else high = middle;
+  }
+  for (; i < points.length && cumulativeM[i] <= endM + PAST_VERTEX_M; i += 1) {
+    const x = points[i][0], z = points[i][1];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
   }
   out[0] = minX - radiusM; out[1] = minZ - radiusM;
   out[2] = maxX + radiusM; out[3] = maxZ + radiusM;
@@ -1212,6 +1262,7 @@ interface ActorFrame {
   definition: ActorDefinition;
   path: PathGeometry;
   distanceM: number;
+  speedMps: number;
   aheadM: number;
   /** The path its corridor and projection are swept along (lookPathOf). */
   lookPath: PathGeometry;
@@ -1234,6 +1285,10 @@ interface ActorFrame {
   /** Bounds of each box (4 per box) and of all of them (`sweepBounds`). */
   boxBounds: Float64Array;
   sweepBounds: Float64Array;
+  /** The boxes and their bounds are built on first use this step; `reachBounds`, at once, holds them all
+   * and the corridor too, with room to spare. */
+  boxesBuilt: boolean;
+  reachBounds: Float64Array;
   /** Own corridor (Rule 1 samples), built on first use this step. */
   corridor: Float64Array;
   corridorY: Float64Array;
@@ -1247,11 +1302,12 @@ const framePool: ActorFrame[] = [];
 function frameAt(slot: number): ActorFrame {
   framePool[slot] ??= {
     index: 0, definition: undefined as unknown as ActorDefinition,
-    path: undefined as unknown as PathGeometry, distanceM: 0, aheadM: 0,
+    path: undefined as unknown as PathGeometry, distanceM: 0, speedMps: 0, aheadM: 0,
     lookPath: undefined as unknown as PathGeometry, committed: false,
     onDetour: false, boxes: new Float64Array(8 * 32), boxY: new Float64Array(32),
     stacked: false, reachBox: -1, projectionEnd: 0, pathEnd: 0, wayEnd: 0,
     boxBounds: new Float64Array(4 * 32), sweepBounds: new Float64Array(4),
+    boxesBuilt: false, reachBounds: new Float64Array(4),
     corridor: new Float64Array(8 * 96), corridorY: new Float64Array(96),
     corridorCount: 0, corridorBounds: new Float64Array(4),
     corridorBuilt: false,
@@ -1291,8 +1347,7 @@ function pushBox(frame: ActorFrame, count: number, distanceM: number): number {
   }
   writeBox(frame.boxes, 8 * count, frame.definition, frame.lookPath, distanceM, 0);
   if (frame.stacked) frame.boxY[count] = floorYHere(frame.definition);
-  writeBounds(boxScratch, frame.boxes, 8 * count, 4);
-  frame.boxBounds.set(boxScratch.subarray(0, 4), 4 * count);
+  writeBounds(frame.boxBounds, frame.boxes, 8 * count, 4, 4 * count);
   return count + 1;
 }
 
@@ -1312,6 +1367,7 @@ function actorFrames(state: ActorWorldState): readonly (ActorFrame | undefined)[
     frame.definition = definitionOf(state.schedule, index);
     frame.path = pathOf(state, index, cursor);
     frame.distanceM = cursor.distanceM;
+    frame.speedMps = cursor.speedMps;
     frame.aheadM = aheadOf(frame.definition, cursor);
     frame.lookPath = lookPathOf(frame.definition, cursor, frame.path);
     // A walker past its step-aside's rejoin is back on its route: no longer detouring.
@@ -1322,33 +1378,49 @@ function actorFrames(state: ActorWorldState): readonly (ActorFrame | undefined)[
     // must not take the road again the moment it is back in lane.
     frame.committed = cursor.learnerHeld || frame.onDetour || aside?.kind === 'pass';
     frame.corridorBuilt = false;
-    const path = frame.lookPath;
-    const reachM = reachOn(path, cursor.distanceM + cursor.speedMps * OTHER_HORIZON_S);
-    let count = pushBox(frame, 0, cursor.distanceM);
-    for (let at = cursor.distanceM + OTHER_SAMPLE_M; at < reachM; at += OTHER_SAMPLE_M) {
-      count = pushBox(frame, count, at);
-    }
-    frame.reachBox = -1;
-    if (reachM > cursor.distanceM) { frame.reachBox = count; count = pushBox(frame, count, reachM); }
-    frame.projectionEnd = count;
-    // Path ahead: the projection boxes, then on to OTHER_PATH_MARGIN_M past it.
-    const pathEndM = reachOn(path, reachM + OTHER_PATH_MARGIN_M);
-    let at = cursor.distanceM + OTHER_SAMPLE_M;
-    while (at < reachM) at += OTHER_SAMPLE_M;
-    for (; at < pathEndM; at += OTHER_SAMPLE_M) count = pushBox(frame, count, at);
-    count = pushBox(frame, count, pathEndM);
-    frame.pathEnd = count;
-    if (path.reversed === true) {
-      for (at = pathEndM + OTHER_SAMPLE_M; at < path.lengthM; at += OTHER_SAMPLE_M) {
-        count = pushBox(frame, count, at);
-      }
-      count = pushBox(frame, count, path.lengthM);
-    }
-    frame.wayEnd = count;
-    writeBounds(frame.sweepBounds, frame.boxes, 0, 4 * count);
+    frame.boxesBuilt = false;
+    const { lookPath: path, distanceM: fromM } = frame;
+    writeCorridorBounds(frame.reachBounds, frame.definition, path, fromM, Math.max(fromM,
+      path.reversed === true ? path.lengthM : reachOn(path, projectedM(frame) + OTHER_PATH_MARGIN_M),
+      reachOn(path, frame.aheadM)), 0);
     frames[index] = frame;
   });
   return frames;
+}
+
+/** Where the frame's actor is OTHER_HORIZON_S from now at its current speed. */
+function projectedM({ lookPath, distanceM, speedMps }: ActorFrame): number {
+  return reachOn(lookPath, distanceM + speedMps * OTHER_HORIZON_S);
+}
+
+/** Builds the frame's boxes once per step. */
+function ensureBoxes(frame: ActorFrame): void {
+  if (frame.boxesBuilt) return;
+  const { lookPath: path, distanceM: fromM } = frame;
+  const reachM = projectedM(frame);
+  let count = pushBox(frame, 0, fromM);
+  for (let at = fromM + OTHER_SAMPLE_M; at < reachM; at += OTHER_SAMPLE_M) {
+    count = pushBox(frame, count, at);
+  }
+  frame.reachBox = -1;
+  if (reachM > fromM) { frame.reachBox = count; count = pushBox(frame, count, reachM); }
+  frame.projectionEnd = count;
+  // Path ahead: the projection boxes, then on to OTHER_PATH_MARGIN_M past it.
+  const pathEndM = reachOn(path, reachM + OTHER_PATH_MARGIN_M);
+  let at = fromM + OTHER_SAMPLE_M;
+  while (at < reachM) at += OTHER_SAMPLE_M;
+  for (; at < pathEndM; at += OTHER_SAMPLE_M) count = pushBox(frame, count, at);
+  count = pushBox(frame, count, pathEndM);
+  frame.pathEnd = count;
+  if (path.reversed === true) {
+    for (at = pathEndM + OTHER_SAMPLE_M; at < path.lengthM; at += OTHER_SAMPLE_M) {
+      count = pushBox(frame, count, at);
+    }
+    count = pushBox(frame, count, path.lengthM);
+  }
+  frame.wayEnd = count;
+  writeBounds(frame.sweepBounds, frame.boxes, 0, 4 * count);
+  frame.boxesBuilt = true;
 }
 
 /**
@@ -1473,6 +1545,7 @@ function inCorridorOf(other: ActorFrame, box: Float64Array, boxY: number): boole
  */
 function turnsIntoAnother(frame: ActorFrame, frames: readonly (ActorFrame | undefined)[],
   path: PathGeometry, distanceM: number): ActorFrame | undefined {
+  ensureBoxes(frame);
   writeBox(turnedBox, 0, frame.definition, path, distanceM, 0);
   // It turns where it stands: its floor is the same before and after.
   const turnedY = floorYHere(frame.definition);
@@ -1960,6 +2033,28 @@ const DECISION_RANK: Readonly<Record<GapDecision, number>> = {
   go: 0, blocked: 1, yield: 2, committed: 3,
 };
 
+const walkerReachBounds = new Float64Array(4);
+const learnerSweepBounds = new Float64Array(4);
+
+/**
+ * Nothing gapDecision looks at between fromM and toM can meet: neither the walker's boxes nor its way
+ * grown by YIELD_CLOSE_M comes near the loaded learner, there or driving on for YIELD_GAP_S.
+ */
+function farFromLearner(definition: ActorDefinition, path: PathGeometry, fromM: number, toM: number,
+  { headingRad, signedSpeedMps }: LearnerState): boolean {
+  // The way is a hull of boxes, so no corner of it is sharper than a right angle: grown, its corners go
+  // out by at most sqrt(2) times as much as its sides.
+  writeCorridorBounds(walkerReachBounds, definition, path, fromM, toM, Math.SQRT2 * YIELD_CLOSE_M);
+  const reachM = signedSpeedMps * YIELD_GAP_S;
+  const dx = -Math.sin(headingRad) * reachM, dz = -Math.cos(headingRad) * reachM;
+  const { bounds } = learnerScratch;
+  learnerSweepBounds[0] = bounds[0] + Math.min(dx, 0);
+  learnerSweepBounds[1] = bounds[1] + Math.min(dz, 0);
+  learnerSweepBounds[2] = bounds[2] + Math.max(dx, 0);
+  learnerSweepBounds[3] = bounds[3] + Math.max(dz, 0);
+  return boundsApart(walkerReachBounds, 0, learnerSweepBounds, 0);
+}
+
 /**
  * gapDecision for a walker at distanceM: its box, and its next GAP_LOOKAHEAD_M as the hull of
  * the boxes at each end of every path segment within it. Across a vertex each segment's piece is
@@ -1969,10 +2064,11 @@ const DECISION_RANK: Readonly<Record<GapDecision, number>> = {
  */
 function walkerGap(definition: ActorDefinition, path: PathGeometry, distanceM: number,
   learner: LearnerState): GapDecision {
+  const endM = Math.min(distanceM + GAP_LOOKAHEAD_M, path.lengthM);
+  if (farFromLearner(definition, path, distanceM, endM, learner)) return 'go';
   const own = planBox(definition, path, distanceM);
   const ownBox = own.map(toVec3);
   const floorY = floorYAtLearner(definition);
-  const endM = Math.min(distanceM + GAP_LOOKAHEAD_M, path.lengthM);
   let decision: GapDecision = 'go';
   let from = own;
   const piece = (to: Point[]) => {
@@ -2158,8 +2254,11 @@ function advanceActor(
     if (!sameActorFloor(own.definition, other.definition)) return false;
     if (!own.onDetour && !other.onDetour
       && state.apart[index * state.cursors.length + other.index]) return false;
+    if (boundsApart(own.reachBounds, 0, other.reachBounds, 0)) return false;
     ensureCorridor(own);
+    ensureBoxes(other);
     if (boundsApart(own.corridorBounds, 0, other.sweepBounds, 0)) return false;
+    ensureBoxes(own);
     const walkers = own.definition.kind === 'pedestrian' && other.definition.kind === 'pedestrian';
     const bothTurnRound = walkers && turnsRound(own.definition) && turnsRound(other.definition);
     // It stays here to turn round and walk back over a road, so it looks for cars coming, as on its way out.

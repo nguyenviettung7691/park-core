@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { buildGlb } from '../../tools/generate-assets.mjs';
 import { environmentDimensions } from './environments.ts';
 import { alleyDoors, alleyLayout } from './maps/alley.ts';
 import { scenarios } from '../lessons/scenarios.ts';
@@ -15,7 +14,7 @@ import { alleyFronts } from '../../tools/asset-designs/alley-fronts.mjs';
 import { palette } from '../../tools/asset-designs/palette.mjs';
 import { twoWayFronts } from '../../tools/asset-designs/twoWay-fronts.mjs';
 import {
-  readGlbBytes, CANOPY_BASE_M, meshPositions, meshTriangles, drawnMeshes, lowestOver, floatingParts,
+  readGlbBytes, builtGlb, CANOPY_BASE_M, meshPositions, meshTriangles, drawnMeshes, lowestOver, floatingParts,
 } from './generate-assets-test-utils.mjs';
 
 describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
@@ -26,7 +25,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     ['two-way', twoWayLayout, twoWayArt, ['StreetSurface', 'RoadMarkings'], 7, { words: 9, openings: 21, hung: 101 }],
     ['park', parkLayout, parkArt, ['ParkSurface', 'LayBys'], 7, { words: 9, openings: 0, hung: 20 }],
   ])('the detail of the %s (issue #117)', (id, layout, artOf, PAINT, MOST_MESHES, LEAST) => {
-    const bytes = buildGlb(id);
+    const bytes = builtGlb(id);
     const json = readGlbBytes(bytes);
     const drawn = drawnMeshes(json);
     const upright = drawn.filter((name) => name !== 'Ground' && !PAINT.includes(name))
@@ -115,7 +114,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
 
   it.each([['alley', alleyLayout, 5], ['two-way', twoWayLayout, 8], ['park', parkLayout, 3]])(
     'draws nothing new to drive into on the ground of the %s that its lesson uses', (id, { solids }, stage) => {
-      const bytes = buildGlb(id);
+      const bytes = builtGlb(id);
       const json = readGlbBytes(bytes);
       const { centerM: [x, , z], halfWidthM, halfLengthM } = scenarios[stage].drivingBounds;
       for (const name of drawnMeshes(json).filter((item) => item !== 'Ground')) {
@@ -143,7 +142,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it('draws a door at every alley door, with nothing in front of it', () => {
-    const bytes = buildGlb('alley');
+    const bytes = builtGlb('alley');
     const json = readGlbBytes(bytes);
     const points = json.nodes.filter(({ mesh }) => mesh !== undefined)
       .flatMap(({ name }) => meshPositions(json, bytes, name));
@@ -174,7 +173,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it('hangs nothing over the ground of lesson 3, not even a branch', () => {
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const json = readGlbBytes(bytes);
     const { centerM: [x, , z], halfWidthM, halfLengthM } = scenarios[3].drivingBounds;
     const covering = drawnMeshes(json).filter((name) => !['Ground', 'ParkSurface', 'LayBys'].includes(name))
@@ -197,7 +196,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       exercise: solidAt('park-exercise-twister'), 'lay-by-north': north, 'lay-by-south': south, here: solidAt('park-sign-map') };
     expect(plan.map(({ name }) => name).sort()).toEqual(Object.keys(real).sort());
     // The board faces the footpath, -X: its reader looks along +X and has +Z on the right.
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const drawn = meshPositions(readGlbBytes(bytes), bytes, 'FurnitureSolids');
     const read = Object.fromEntries(plan.map(({ name, points }) => {
       for (const point of points) {
@@ -225,7 +224,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
 
   it("turns every board in the park to the nearest way that people come by", () => {
     const { words } = parkArt(parkLayout);
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const json = readGlbBytes(bytes);
     const ways = ['ParkSurface', 'LayBys'].flatMap((name) => meshTriangles(json, bytes, name))
       .filter((points) => points.every(([, y]) => y > 0.0055));
@@ -249,7 +248,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it("paves no path under what stands in the park, and shuts a gate where the temple's path meets the hedge", () => {
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const json = readGlbBytes(bytes);
     // Lawns and dirt lie lower than 5.5 mm: they may run on under anything.
     const paved = meshTriangles(json, bytes, 'ParkSurface').filter((points) => points.every(([, y]) => y > 0.0055 && y < 0.013));
@@ -293,7 +292,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   it("paints the park's ground lower than lesson 3's coloured areas, which would let it show through", () => {
     // `REGION_LIFT_M` in lesson-scene.ts.
     const REGION_LIFT_M = 0.015;
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const json = readGlbBytes(bytes);
     const { regions } = scenarios[3];
     for (const name of ['ParkSurface', 'LayBys']) {
@@ -305,7 +304,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it("draws the park's bamboo without a gap to see a car through, stems, leaves and all", () => {
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const json = readGlbBytes(bytes);
     const triangles = meshTriangles(json, bytes, 'GreenerySolids');
     const bamboo = parkLayout.solids.filter(({ art }) => art === 'bamboo');
@@ -342,7 +341,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   }, 60_000);
 
   it("dresses the park's bamboo in stems and leaves wherever a driver or the chase view can see it", () => {
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const triangles = meshTriangles(readGlbBytes(bytes), bytes, 'GreenerySolids');
     const boxes = parkLayout.solids.filter(({ art }) => art === 'bamboo' || art === 'grove').map((solid) => ({ solid,
       low: solid.centerM.map((value, k) => value - solid.halfExtentsM[k]), high: solid.centerM.map((value, k) => value + solid.halfExtentsM[k]) }));
@@ -352,14 +351,14 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       for (const eye of [[place.x, 1.1, place.z], [place.x, 1.7, place.z], ...chase(place)]) eyes.set(eye.map(Math.round).join(), [...eye]);
     }
     const hides = ({ low, high }, from, to) => {
-      let [enter, leave] = [0, 1];
+      let enter = 0, leave = 1;
       for (let k = 0; k < 3; k++) {
         const step = to[k] - from[k];
         if (Math.abs(step) < 1e-9) {
           if (from[k] < low[k] || from[k] > high[k]) return false;
           continue;
         }
-        const [a, b] = [(low[k] - from[k]) / step, (high[k] - from[k]) / step];
+        const a = (low[k] - from[k]) / step, b = (high[k] - from[k]) / step;
         enter = Math.max(enter, Math.min(a, b));
         leave = Math.min(leave, Math.max(a, b));
         if (enter > leave) return false;
@@ -413,7 +412,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   }, 60_000);
 
   it("fills the park's pond to its stone edge, and grows lotus only in the water", () => {
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const { x, z, halfX, halfZ, cutM } = parkPond;
     const inPond = (px, pz) => Math.abs(px - x) <= halfX + 1e-6 && Math.abs(pz - z) <= halfZ + 1e-6
       && Math.abs(px - x) + Math.abs(pz - z) <= halfX + halfZ - cutM + 1e-6;
@@ -467,7 +466,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     expect(Math.abs(bannerX - lessonX) - halfLengthM).toBeGreaterThan(2.55);
     // 12 pixels tall on a picture 720 high, at the driver's 60 degrees.
     const readableM = capM * 360 / Math.tan(Math.PI / 6) / 12;
-    const bytes = buildGlb('two-way'), json = readGlbBytes(bytes);
+    const bytes = builtGlb('two-way'), json = readGlbBytes(bytes);
     const triangles = drawnMeshes(json).filter((name) => name !== 'Ground')
       .flatMap((name) => meshTriangles(json, bytes, name)).filter((points) => points.some(([x]) => x > -26 && x < bannerX - 0.05));
     const sub = (a, b) => a.map((value, axis) => value - b[axis]);
@@ -480,6 +479,11 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       const u = dot(from, p) / det, q = cross(from, ab), v = dot(ray, q) / det, t = dot(ac, q) / det;
       return u >= 0 && v >= 0 && u + v <= 1 && t > 0.001 && t < 0.998;
     };
+    const spans = triangles.map((points) => [0, 1, 2].map((axis) =>
+      [Math.min(...points.map((point) => point[axis])), Math.max(...points.map((point) => point[axis]))]));
+    /** The triangles whose box reaches into the box round an eye and the point it looks at: no other hides it. */
+    const between = (eye, point) => triangles.filter((_, i) => spans[i].every(([low, high], axis) =>
+      low <= Math.max(eye[axis], point[axis]) + 1e-6 && high >= Math.min(eye[axis], point[axis]) - 1e-6));
     const { spawn } = twoWayLayout;
     for (const { id, centerOfMassHeightM, driverEyeLocalM: [side, up, forward] } of Object.values(profiles)) {
       let [readM, chaseM] = [0, 0];
@@ -492,8 +496,8 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         // The mirror inside hides what is far to the right and high up.
         const behindMirror = (bannerZ + widthM / 2 - eye[2]) / awayM > 0.41 && upTop > 0.17;
         const seen = [-0.5, 0, 0.5].every((s) => [bottomY, topY].every((y) => {
-          const ray = sub([bannerX, y, bannerZ + s * widthM], eye);
-          return !triangles.some((triangle) => hides(triangle, eye, ray));
+          const point = [bannerX, y, bannerZ + s * widthM], ray = sub(point, eye);
+          return !between(eye, point).some((triangle) => hides(triangle, eye, ray));
         }));
         if (awayM > 0 && upTop < 0.34 && !behindMirror && seen && awayM < readableM) readM += 0.5;
         // The chase camera, 5 m behind and 2.5 m up, looks down at the car: its view ends just over the horizon.
@@ -545,7 +549,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
 
   it('opens every two-way shop that walkers use, or draws its door, with nothing in front', () => {
     const { openings } = twoWayArt(twoWayLayout);
-    const bytes = buildGlb('two-way');
+    const bytes = builtGlb('two-way');
     const json = readGlbBytes(bytes);
     const points = json.nodes.filter(({ mesh }) => mesh !== undefined)
       .flatMap(({ name }) => meshPositions(json, bytes, name));
@@ -563,7 +567,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it("draws the two-way street's school door, and keeps its sidewalks off the cross streets", () => {
-    const bytes = buildGlb('two-way');
+    const bytes = builtGlb('two-way');
     const json = readGlbBytes(bytes);
     const [x, z] = twoWayDoors.school.at;
     const walls = meshPositions(json, bytes, 'BuildingSolids');
@@ -582,7 +586,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
   });
 
   it("draws the park's road on round both bends, and its footpath to the nooks behind the hedges", () => {
-    const bytes = buildGlb('park');
+    const bytes = builtGlb('park');
     const ground = meshPositions(readGlbBytes(bytes), bytes, 'ParkSurface');
     const { x: bendX, z: bendZ, radiusM, endZ } = parkBend;
     const beyond = ground.filter(([x]) => Math.abs(x) > 30 + 1e-6);

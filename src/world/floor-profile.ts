@@ -2,8 +2,12 @@ import type { FloorProfile } from '../contracts';
 
 /** Floor height at (x, z): patch bounds are inclusive and the first patch containing the point wins. */
 export function floorHeightAt(profile: FloorProfile, x: number, z: number): number {
-  for (const { x: [x0, x1], z: [z0, z1], y: [y0, y1] } of profile) {
-    if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return y0 + (y1 - y0) * ((z - z0) / (z1 - z0));
+  // By index: every actor asks this several times a step.
+  for (let i = 0; i < profile.length; i += 1) {
+    const { x: spanX, z: spanZ, y: heights } = profile[i];
+    if (x >= spanX[0] && x <= spanX[1] && z >= spanZ[0] && z <= spanZ[1]) {
+      return heights[0] + (heights[1] - heights[0]) * ((z - spanZ[0]) / (spanZ[1] - spanZ[0]));
+    }
   }
   return 0;
 }
