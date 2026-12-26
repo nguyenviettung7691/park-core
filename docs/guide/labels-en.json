@@ -195,5 +195,6 @@
   "cap:D-pad Trái": { "vi": "D-pad Trái", "en": "left" },
   "cap:D-pad Phải": { "vi": "D-pad Phải", "en": "right" },
   "cap:giữ L3": { "vi": "giữ L3", "en": "hold L3" },
-  "cap:D-pad Lên": { "vi": "D-pad Lên", "en": "up" }
+  "cap:D-pad Lên": { "vi": "D-pad Lên", "en": "up" },
+  "cap:D-pad Xuống": { "vi": "D-pad Xuống", "en": "down" }
 }

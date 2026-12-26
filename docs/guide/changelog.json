@@ -1,4 +1,7 @@
 [
+  { "edition": 11, "date": "2026-12-26", "ticket": 141,
+    "vi": "Lái bằng tay cầm: xác nhận bước, đổi góc nhìn, camera 360°, quỹ đạo và cảm biến mà không cần bàn phím; vô lăng gán được nút cho những việc này.",
+    "en": "With a gamepad you can confirm a step and switch the view, 360° camera, path estimate and sensors without the keyboard; a steering wheel can have buttons for them." },
   { "edition": 10, "date": "2026-12-26", "ticket": 139,
     "vi": "Khi xe đứng yên trong ô đỗ, thẻ bước cho biết điều gì còn sai: còn ngoài vạch, còn chéo, quay ngược đầu, quá gần hoặc quá xa lề. Dấu tích vào ô chỉ hiện khi cả xe đã ở trong.",
     "en": "While the car stands still in the bay, the step card says what is still wrong: past the line, at an angle, back to front, too close to the kerb or too far. The tick for being in the bay means the whole car is in." },

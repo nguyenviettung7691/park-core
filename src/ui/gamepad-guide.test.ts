@@ -17,11 +17,9 @@ it('list text equals the formatted gamepad template', () => {
 
 it('teaches the R3 chord and the keyboard keys for the switches (#100)', () => {
   const found = chips(padGuide());
-  expect(found).toEqual(expect.arrayContaining(['R3', 'D-pad Trái', 'D-pad Lên', 'D-pad Phải', 'F']));
-  for (const caption of [vi.wheelGuideCaption, vi.guideWheelExtras]) {
-    expect(caption).toMatch(/dây an toàn/);
-    expect(caption).toMatch(/đèn khẩn cấp/);
-    expect(caption).toMatch(/khởi động/);
+  expect(found).toEqual(expect.arrayContaining(['R3', 'D-pad Trái', 'D-pad Lên', 'D-pad Phải', 'D-pad Xuống']));
+  for (const name of [/dây an toàn/, /đèn khẩn cấp/, /khởi động/, /xác nhận/, /góc nhìn/]) {
+    expect(vi.wheelGuideCaption).toMatch(name);
   }
 });
 

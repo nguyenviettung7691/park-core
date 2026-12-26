@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettingsSaveV1 } from '../runtime-types';
 import { vi as copy } from '../messages';
+import { calibrationForProfile } from '../input/profiles';
+import { DEFAULT_DEVICE_CONTEXT, setDeviceContext } from './control-text';
 import {
   bindQuickSettingKeys, renderQuickSettings, sensorsOn, toggleQuickSetting, type QuickSetting,
 } from './quick-settings';
@@ -135,6 +137,21 @@ describe('renderQuickSettings', () => {
     expect(chips.map((c) => c.getAttribute('data-quick-setting'))).toEqual(order);
     expect(chips.map((c) => c.querySelector('kbd.keycap')?.textContent)).toEqual(['C', 'O', 'T', 'R', 'N']);
     expect(chip(element, 'camera').textContent).toContain(`${copy.viewTab}: ${copy.driverCamera}`);
+  });
+
+  it('keycaps follow the device, also while the strip is on screen (#141)', () => {
+    const ctl = new AbortController();
+    const { element } = renderQuickSettings(base, { interactive: false, signal: ctl.signal });
+    const caps = () => [...element.querySelectorAll('kbd.keycap')].map((cap) => cap.textContent);
+    expect(caps()).toEqual(['C', 'O', 'T', 'R', 'N', 'V']);
+    const pad = { ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad' as const };
+    setDeviceContext(pad);
+    expect(caps()).toEqual(['Menu ↑', 'Menu →', 'Menu ←', 'Menu ↓', 'N', 'V']);
+    setDeviceContext({ ...pad, kind: 'wheel', calibration: { ...calibrationForProfile('logitech-g29', 'g29'), camera360Button: 10 } });
+    expect(caps()).toEqual(['C', 'nút 10', 'T', 'R', 'N', 'V']);
+    ctl.abort();
+    setDeviceContext(DEFAULT_DEVICE_CONTEXT);
+    expect(caps()).toEqual(['C', 'nút 10', 'T', 'R', 'N', 'V']);
   });
 
   it('interactive chips are buttons that call onToggle and reflect aria-pressed', () => {

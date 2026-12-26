@@ -1,4 +1,5 @@
 import type { ControllerCalibration } from '../contracts';
+import { OPTIONAL_BUTTON_KEYS } from './calibration';
 
 /** Seconds a lamp button must be held to toggle the wipers when no wiper button is bound. */
 export const LAMP_HOLD_S = 0.5;
@@ -33,10 +34,8 @@ export function lampBinding(
 /** Every button index the calibration binds to a control (including button pedals). */
 export function claimedButtons(cal: ControllerCalibration): Set<number> {
   const claimed = new Set<number>([0]);
-  for (const index of [cal.reverseButton, cal.driveButton, cal.recenterButton,
-    cal.lookLeftButton, cal.lookRightButton, cal.lookBackButton, cal.indicatorLeftButton,
-    cal.indicatorRightButton, cal.pauseButton, cal.mirrorButton, cal.headlightsButton,
-    cal.wipersButton, cal.seatbeltButton, cal.hazardButton, cal.ignitionButton]) {
+  for (const index of [cal.reverseButton, cal.driveButton,
+    ...OPTIONAL_BUTTON_KEYS.map((key) => cal[key])]) {
     if (index !== undefined) claimed.add(index);
   }
   for (const pedal of [cal.throttle, cal.brake]) if (pedal.kind === 'button') claimed.add(pedal.index);

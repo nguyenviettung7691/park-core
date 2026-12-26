@@ -3,7 +3,7 @@ import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
   MessageKey, ObservationRecord, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
-  ActorKind,
+  ActorKind, ViewSwitch,
 } from '../contracts';
 import type {
   PhysicsSnapshot, PreviewPauseReason, SceneAssets, SettingsSaveV1,
@@ -134,6 +134,8 @@ export interface PreviewEvents {
   onParkingHints?(hints: readonly ParkingHint[]): void;
   /** The weather hint for the car's position changed (emitted on change only); null when none. */
   onWeatherHint?(key: MessageKey | null): void;
+  /** The driver switched a view from a gamepad or wheel (#141); the app answers with new settings. */
+  onViewSwitch?(view: ViewSwitch): void;
 }
 export type PreviewSessionMode =
   | { readonly kind: 'sandbox' }
@@ -669,7 +671,12 @@ export function createPreview(
           pause('user');
           return;
         }
-        pending.push(...poll.actions);
+        // A view switch is not the car's: like the keyboard keys, it goes to the app's settings.
+        for (const action of poll.actions) {
+          if (action.type === 'toggle-view') events.onViewSwitch?.(action.view);
+          else pending.push(action);
+          if (!running || disposed || faulted) return;
+        }
         if (input.lookInput().recenter) recenterPending = true;
         const time = deps.now();
         syncMirror(Math.min(0.1, Math.max(0, (time - lastTime) / 1000)));

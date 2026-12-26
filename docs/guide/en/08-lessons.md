@@ -1,6 +1,6 @@
 # The nine lessons
 
-The first part of this chapter applies to every lesson. After it, each lesson has its own page to read before you drive.
+The first part of this chapter applies to every lesson. After it, each lesson has its own page, with the keys of the keyboard. For other devices, see the [control card](control-card.md).
 
 ## How a lesson goes
 

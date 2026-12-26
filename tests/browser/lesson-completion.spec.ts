@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { choose, enterLessonMenu } from '../ui-journey';
 import type { StageId, VehicleId } from '../../src/contracts';
+import { calibrationForProfile } from '../../src/input/profiles';
 import { lessonGear } from '../../src/lessons/lesson-direction';
 import { scenarios } from '../../src/lessons/scenarios';
 import { STAGE_IDS, nextStageId } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
 import {
-  calibrateThroughUi, driveLesson, ensureGamepadReady, installObservationAndPad, releasePad,
+  calibrateThroughUi, driveLesson, ensureGamepadReady, installObservationAndPad, releasePad, tapPad,
   useLightGraphics,
 } from './lesson-driver';
 
@@ -143,6 +144,52 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
     }
   });
 }
+
+test('a gamepad alone completes a lesson with a step to confirm, and switches the views (#141)', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // An Xbox layout saved by an earlier version: it knows nothing of the confirm and view buttons.
+  const calibration = calibrationForProfile('xbox-series-x', 'Lesson journey wheel');
+  await page.addInitScript((entry) => {
+    localStorage.setItem('park-core.progress.v1',
+      JSON.stringify({ version: 2, completedStages: [1], lastVehicle: 'sedan' }));
+    localStorage.setItem('park-core.calibration.v1', JSON.stringify({ version: 1, entries: [entry] }));
+    window.addEventListener('keydown', (event) => {
+      const root = document.documentElement;
+      root.dataset.keysPressed = `${root.dataset.keysPressed ?? ''} ${event.code}`;
+    }, true);
+  }, calibration);
+  await installObservationAndPad(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await enterLessonMenu(page);
+  await useLightGraphics(page);
+  await openMenuAfterReload(page);
+  await startStage(page, 'sedan', 2);
+
+  const camera = page.locator('[data-quick-setting="camera"]');
+  await expect(camera.locator('kbd')).toHaveText('Menu ↑');
+  await tapPad(page, [9, 12]);
+  await expect(camera).toContainText(vi.chaseCamera);
+  // Menu + D-pad still works in the chase view: it is the way back inside.
+  await tapPad(page, [9, 12]);
+  await expect(camera).toContainText(vi.driverCamera);
+  for (const [setting, direction] of [['overhead', 15], ['trajectory', 14], ['sensors', 13]] as const) {
+    const chip = page.locator(`[data-quick-setting="${setting}"]`);
+    const before = await chip.getAttribute('data-active');
+    await tapPad(page, [9, direction]);
+    await expect(chip).toHaveAttribute('data-active', before === 'true' ? 'false' : 'true');
+    await tapPad(page, [9, direction]);
+    await expect(chip).toHaveAttribute('data-active', before!);
+  }
+
+  const result = await driveLesson(page, 2, 'sedan', undefined, undefined, { padOnly: true });
+  expect(result.summary).toMatchObject({ stageId: 2, outcome: 'success', failureReason: null });
+  expect(result.summary.acknowledgedStepIds.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.dataset.keysPressed ?? '')).toBe('');
+  expect(errors).toEqual([]);
+});
 
 test('stage 6 reverse without observation fails', async ({ page }) => {
   test.setTimeout(3 * 60_000);

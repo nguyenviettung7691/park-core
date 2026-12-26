@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ControllerCalibration } from '../contracts';
 import {
-  controlLabel, KEYBOARD_BINDINGS, KEYBOARD_NOTE, type ControlAction, type DeviceContext,
+  controlLabel, controlShortLabel, KEYBOARD_BINDINGS, KEYBOARD_NOTE, type ControlAction, type DeviceContext,
 } from './bindings';
 import { createInputController, type InputController } from './controller';
 import { claimedButtons, lampBinding } from './lamp-buttons';
@@ -61,9 +61,37 @@ describe('gamepad labels', () => {
     expect(controlLabel('mirror', ctx).caps).toEqual(['Menu']);
   });
 
-  it('keeps acknowledge on the keyboard with a note', () => {
-    const label = controlLabel('acknowledge', xbox());
-    expect(label).toEqual({ text: `F ${KEYBOARD_NOTE}`, caps: ['F'], keyboardOnly: true });
+  it('names the combinations that confirm and switch views, calibrated or not (#141)', () => {
+    const uncalibrated: DeviceContext = { source: 'gamepad', kind: 'gamepad', calibration: null, lamps: null, switches: null };
+    for (const ctx of [xbox(), uncalibrated, { ...xbox(), switches: null }]) {
+      expect(controlLabel('acknowledge', ctx)).toEqual({ text: 'R3 + D-pad Xuống', caps: ['R3', 'D-pad Xuống'], keyboardOnly: false });
+      expect(controlLabel('cameraView', ctx).caps).toEqual(['Menu', 'D-pad Lên']);
+      expect(controlLabel('camera360', ctx).caps).toEqual(['Menu', 'D-pad Phải']);
+      expect(controlLabel('trajectory', ctx).caps).toEqual(['Menu', 'D-pad Trái']);
+      expect(controlLabel('sensors', ctx).caps).toEqual(['Menu', 'D-pad Xuống']);
+    }
+  });
+
+  it('keeps sound and full screen on the keyboard with a note', () => {
+    expect(controlLabel('sound', xbox())).toEqual({ text: `N ${KEYBOARD_NOTE}`, caps: ['N'], keyboardOnly: true });
+    expect(controlLabel('fullscreen', xbox())).toMatchObject({ caps: ['V'], keyboardOnly: true });
+  });
+
+  it('names the key again when a combination is lost to another control', () => {
+    const { mirrorButton: _freed, ...rest } = calibrationForProfile('xbox-series-x', 'xbox');
+    const ctx = pad({ ...rest, wipersButton: 9 }, 'gamepad');
+    expect(controlLabel('cameraView', ctx)).toMatchObject({ caps: ['C'], keyboardOnly: true });
+    expect(controlLabel('acknowledge', ctx).keyboardOnly).toBe(false);
+  });
+
+  it('shortens a combination to an arrow where there is little room', () => {
+    expect(controlShortLabel('cameraView', xbox())).toBe('Menu ↑');
+    expect(controlShortLabel('camera360', xbox())).toBe('Menu →');
+    expect(controlShortLabel('trajectory', xbox())).toBe('Menu ←');
+    expect(controlShortLabel('sensors', xbox())).toBe('Menu ↓');
+    expect(controlShortLabel('sound', xbox())).toBe('N');
+    expect(controlShortLabel('cameraView', keyboard)).toBe('C');
+    expect(controlShortLabel('cameraView', g29({ cameraViewButton: 9 }))).toBe('nút 9');
   });
 
   it('prefers a calibrated button over the chord', () => {
@@ -86,6 +114,13 @@ describe('gamepad labels', () => {
 describe('wheel labels', () => {
   it('names assigned buttons by index', () => {
     expect(controlLabel('indicatorLeft', g29({ indicatorLeftButton: 3 })).caps).toEqual(['nút 3']);
+  });
+
+  it('names the buttons that confirm and switch views (#141)', () => {
+    const ctx = g29({ acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 12 });
+    expect((['acknowledge', 'cameraView', 'camera360', 'trajectory', 'sensors'] as const)
+      .map((action) => controlLabel(action, ctx).text)).toEqual(['nút 8', 'nút 9', 'nút 10', 'nút 11', 'nút 12']);
+    expect(controlLabel('acknowledge', g29())).toMatchObject({ caps: ['F'], keyboardOnly: true });
   });
 
   it('falls back to the keyboard for unassigned buttons', () => {

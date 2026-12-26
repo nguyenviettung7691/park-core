@@ -21,6 +21,7 @@ import * as rainSceneModule from './rain-scene';
 import * as weatherSceneModule from './weather-scene';
 import { collidersForEnvironment, collidersForScenario, createWorld } from '../world/colliders';
 import { profiles } from '../vehicle/profiles';
+import { calibrationForProfile } from '../input/profiles';
 import { deriveGeometry } from '../vehicle/geometry';
 import { SHIFT_STEP_S } from '../vehicle/rig';
 import { buildPrototypeScene } from './prototype';
@@ -37,6 +38,7 @@ import {
   type PrototypeOptions,
   type PreviewDeps,
   type PreviewRenderer,
+  type PreviewSessionMode,
 } from './preview';
 
 vi.mock('../haptics/rumble', async (importOriginal) => {
@@ -204,7 +206,7 @@ function fixture() {
   const events = {
     onPaused: vi.fn(), onFault: vi.fn(), onTelemetry: vi.fn(), onNotice: vi.fn(),
     onSensors: vi.fn(), onLessonUpdate: vi.fn(), onAttemptOutcome: vi.fn(),
-    onMirrorOffsets: vi.fn(), onActors: vi.fn(),
+    onMirrorOffsets: vi.fn(), onActors: vi.fn(), onViewSwitch: vi.fn(),
   };
   vi.spyOn(container, 'getBoundingClientRect').mockImplementation(() =>
     new DOMRect(0, 0, width, height));
@@ -2115,6 +2117,67 @@ describe('preview look and seat wiring', () => {
     f.frame(30);
     expect(f.events.onFault).toHaveBeenCalledWith('runtime-error', expect.any(RangeError));
     p.dispose();
+  });
+
+  describe('gamepad combinations (#141)', () => {
+    const start = (f: ReturnType<typeof fixture>, mode?: PreviewSessionMode) => {
+      const { pad, options: base } = gamepadOptions();
+      const hold = (...pressed: number[]) => pad.buttons.forEach((_, index) => {
+        const down = pressed.includes(index);
+        pad.buttons[index] = { value: Number(down), pressed: down, touched: down };
+      });
+      const p = startPreview(f.canvas, f.container, f.events, {
+        ...base, calibration: calibrationForProfile('xbox-series-x', 'wheel'),
+        environmentId: mode?.kind === 'lesson' ? mode.scenario.environmentId : base.environmentId,
+      }, f.deps, mode);
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      f.frame(20);
+      return { p, hold };
+    };
+
+    it('reports a view switch once and keeps driving', () => {
+      const f = fixture();
+      const { p, hold } = start(f);
+      hold(9);
+      f.frame(40);
+      hold(9, 12);
+      f.frame(60);
+      f.frame(80);
+      expect(f.events.onViewSwitch.mock.calls).toEqual([['camera']]);
+      expect(f.events.onPaused).not.toHaveBeenCalled();
+      expect(f.frames.size).toBe(1);
+      p.dispose();
+    });
+
+    it('stops the frame when the listener closes the drive', () => {
+      const f = fixture();
+      const { p, hold } = start(f);
+      f.events.onViewSwitch.mockImplementation(() => p.dispose());
+      hold(9);
+      f.frame(40);
+      hold(9, 13);
+      const step = vi.spyOn(f.world, 'step');
+      f.frame(60);
+      expect(f.events.onViewSwitch).toHaveBeenCalledWith('sensors');
+      expect(step).not.toHaveBeenCalled();
+      expect(f.events.onFault).not.toHaveBeenCalled();
+    });
+
+    it('R3 + D-pad down confirms a lesson step that asks for it', () => {
+      const f = fixture();
+      const base = scenarios[1]!;
+      const step = { ...base.steps[0]!, required: [{ kind: 'acknowledgement' as const }] };
+      const { p, hold } = start(f, { kind: 'lesson', scenario: { ...base, steps: [step, base.steps[1]!] } });
+      hold(11);
+      f.frame(40);
+      hold(11, 13);
+      f.frame(60);
+      expect(f.events.onLessonUpdate.mock.lastCall?.[0]).toMatchObject({
+        stepIndex: 1, acknowledgedStepIds: [step.id],
+      });
+      p.dispose();
+    });
   });
 
   it('glances while a gamepad look button is held and eases back after a pause drops it', async () => {

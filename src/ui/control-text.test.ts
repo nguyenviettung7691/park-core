@@ -68,9 +68,9 @@ describe('renderControls', () => {
 
   it('puts the keyboard note outside the keycap', () => {
     const holder = document.createElement('p');
-    holder.append(renderControls('{acknowledge}', gamepad));
-    expect(holder.querySelector('kbd')?.textContent).toBe('F');
-    expect(holder.textContent).toBe('F (bàn phím)');
+    holder.append(renderControls('{sound}', gamepad));
+    expect(holder.querySelector('kbd')?.textContent).toBe('N');
+    expect(holder.textContent).toBe('N (bàn phím)');
   });
 });
 
