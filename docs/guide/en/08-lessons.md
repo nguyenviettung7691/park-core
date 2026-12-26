@@ -20,7 +20,7 @@ In the last step of the first four lessons, the step card tells you each time to
 2. When the card says {ui:cueStop}, hold {key:brake} until the car stands still.
 3. Missed a line? Do not worry, that never fails the lesson. The card shows how to correct the car, or how to go back to the start and try again.
 
-The lines follow where the car is, not the time, so let the car roll slowly and look around. Once you know how, turn off {ui:steeringCues} in [chapter 11](11-settings.md). From lesson 5 you choose when to steer.
+The lines follow where the car is, not the time, so let the car roll slowly and look around. If you need more time to read, hold {key:brake} until the car stands still, read, then go on. Once you know how, turn off {ui:steeringCues} in [chapter 11](11-settings.md). From lesson 5 you choose when to steer.
 
 ## When a lesson is complete
 

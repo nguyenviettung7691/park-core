@@ -42,15 +42,18 @@ drives that make up the sweep. One wording is true in both cars, so no cue is pe
 `steering-cues.sweep.test.ts` holds the words to this. From the chase view the right mirror is not seen; the next cue
 still comes at the right moment.
 
-Correcting a car that is not in place, always from a standstill:
+Correcting a car that is not in place, one move at a time, always from a standstill to a standstill:
 
 | The car | What the cues ask |
 |---|---|
 | Fits if it rolls on | Roll straight until the whole car is in the bay |
-| Is on its line, up to 5 degrees off | Steer lightly while rolling |
-| Is on its line, more than 5 degrees off | Full lock until parallel |
-| Is beside its line, and there is room | A small S, stopping before every turn of the wheel |
-| Has no room left, or started turning too late | Drive back to where the lesson starts, and enter again |
+| Can get there from where it stands | The clear way with the fewest moves: turn, roll straight, turn parallel, roll on |
+| Cannot, but can get back to the start | The same way back to where the lesson starts, and enter again |
+| Can do neither in one go | The one move after which it can |
+
+**Settled:** a correction names no angle in degrees. A learner who brakes late is stopped early on purpose, so the car
+would not be at that angle. Where the end of a move looks like nothing in particular, the card says *Lăn chậm tới khi
+có lời nhắc dừng*.
 
 ## Which cue, exactly
 
@@ -58,16 +61,22 @@ Correcting a car that is not in place, always from a standstill:
 gear, a phase (towards the line, straight across, back to parallel, roll, stop) and whether this is a careful correction.
 The next phase begins where the turn back would end on the line if this learner acted on it now.
 
-- **The learner's own pace.** How long they take to brake after a "stop" is measured (0.2 to 1.4 s; 0.5 s until known),
-  and every cue comes that much earlier.
+- **The learner's own pace.** How long they take to brake after a "stop" and to turn the wheel is measured (0.2 to 3.2 s;
+  0.5 s until known), and every cue comes that much earlier. So is how far they turn it for "all the way" and "lightly".
+- **Slow readers.** Who takes more than 1.2 s to turn the wheel is stopped before every turn: at 0.8 m/s the car would
+  be past the place before they act. No move is shorter than what they roll before they brake.
+- **Standing still.** A car that stands keeps its cue for as long as the learner reads. A learner may hold the brake to
+  read each new cue, and then go on.
+- **Not in circles.** A move that was asked for from the same place before costs more, so another way is tried.
+- **Hands are not exact.** During a move the car is stopped when there is no room ahead for the way it is really going.
 
 - **Stop first.** A correction begins with *Dừng lại*. Then, standing: start the engine, change gear, release the parking
   brake, each only if needed. Then the wheel, with "when it is clear" in the same line.
 - **Reversing.** The cue that asks for R says to look in the four places first. The observation rules are unchanged.
-- **Too far.** A learner who drives on past a stop without braking, 1.25 m forwards or 0.7 m backwards, gets a second,
-  more urgent one. Who is already braking is left alone.
-- **Back to the start.** A car that gets back there askew is turned parallel first, as far as there is room.
-- **Kerb.** A correction that would swing the nose or a wheel into the kerb is not offered.
+- **Too far.** A learner who drives on past a stop without braking, 1.1 m forwards or 0.7 m backwards, gets a second,
+  more urgent one; later for who is known to brake late. Who is already braking is left alone.
+- **Room.** A correction keeps 0.25 m from the parked cars and the driving area if it can, 0.1 m if it must, and never
+  swings the nose or a wheel into the kerb (`src/lessons/steering-way.ts`).
 
 ## With the parking messages (#139)
 
@@ -91,10 +100,11 @@ simulated time before it shows, so a car that rocks as it stops does not make th
   preview uses.
 - `src/lessons/cue-follower-test-utils.ts` is a learner who knows only what the card shows, is up to a second late, steers
   at a beginner's speed, starts a little off, and may miss a cue.
-- Three sweeps drive lessons 1 to 4 in both cars with it, a few cases in `npm test` and all of them at night:
-  `steering-cues.sweep.test.ts` (late and imprecise), `.missed.sweep.test.ts` (misses each cue in turn) and
-  `.lost.sweep.test.ts` (first steers without the card).
-- `steering-cues.test.ts` checks which cue shows for a given place; a browser test that the line shows, changes and can be
+- Four sweeps drive lessons 1 to 4 in both cars with it, a few cases in `npm test` and all of them at night:
+  `steering-cues.sweep.test.ts` (late and imprecise), `.slow.sweep.test.ts` (up to 3 s late, or braking to read; at most
+  25 cues), `.missed.sweep.test.ts` (misses each cue in turn) and `.lost.sweep.test.ts` (first steers without the card).
+- `steering-way.test.ts` checks that the ways end in the bay and go through nothing. `steering-cues.test.ts` checks which
+  cue shows for a given place; a browser test that the line shows, changes and can be
   switched off.
 
 ## Out of scope

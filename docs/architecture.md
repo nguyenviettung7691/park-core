@@ -265,13 +265,18 @@ steps, the failures or the target. What to know before changing it:
 
 - The S into a kerbside space has a straight part between the two turns. With only two turns, a learner
   0.6 s late in lesson 4 leaves the driving area.
-- It measures how long the learner takes to brake after "stop", and shows every cue that much earlier.
-- Corrections turn the wheel only while the car stands still.
+- It measures how long the learner takes to brake and to turn the wheel, up to 3.2 s, and shows every cue
+  that much earlier. A learner who needs more than 1.2 s to turn the wheel is stopped before every turn.
+- Corrections go one move at a time, from standstill to standstill. `src/lessons/steering-way.ts` picks them:
+  it searches turn, straight, turn, roll on, for the way with the fewest moves that stays clear of the parked
+  cars, the kerb and the driving area. No move is shorter than what this learner rolls before braking.
+- A car that stands keeps its cue, however long the learner reads. Plans made anew at every step while
+  standing once left the card stuck.
 - While a cue shows, the parking hints for P, parking brake and engine are held back, so the card never
   asks for two different things.
 - The `steering-cues*.sweep.test.ts` files drive the lessons on the real physics with learners who are
-  late, miss a cue or start by steering the wrong way. They also check that the angle and landmarks in the
-  Vietnamese words are what the learner has when acting on them.
+  late (up to 3 s), brake to read, miss a cue or start by steering the wrong way. They also check that the
+  angle and landmarks in the Vietnamese words are what the learner has when acting on them.
 
 **Success** needs every lesson step done, and all of these for two seconds without a break:
 
