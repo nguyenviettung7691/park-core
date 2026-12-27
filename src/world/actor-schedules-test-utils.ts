@@ -1,12 +1,12 @@
 import type {
-  AmbientActorEntry, EnvironmentId, GroundPoint, PedestrianYield, StageId, Vec3Data, VehicleProfile,
+  ActorDefinition, AmbientActorEntry, EnvironmentId, GroundPoint, PedestrianYield, StageId, Vec3Data, VehicleProfile,
 } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import { STAGE_IDS } from '../lessons/stage-ids';
 import { profiles } from '../vehicle/profiles';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { car, GARAGE_CAR_MPS, pedestrian, scheduleForMode, turnBackDetour } from './actor-schedules';
-import { createActorWorld, stepActors, type ActorWorldState, type LearnerState } from './actors';
+import { actorPoses, createActorWorld, stepActors, type ActorWorldState, type LearnerState } from './actors';
 import { sandboxSpawn } from './colliders';
 import { orientedRectangle } from './footprint';
 import { toBoxWorld, type OrientedBox } from './oriented-box';
@@ -60,6 +60,17 @@ export function simulate(
 export function lessonWorld(stageId: StageId) {
   const { schedule, rules } = scheduleForMode({ kind: 'lesson', scenario: scenarios[stageId] });
   return createActorWorld(schedule, rules, { forceTriggersAtS: 0 });
+}
+
+/** Where an actor is, and how it faces, that far along its route: as it goes it, with the bends rounded off. */
+export function placedAlong(actor: ActorDefinition):
+  (distanceM: number) => { readonly x: number; readonly y: number; readonly z: number; readonly yawRad: number } {
+  const world = createActorWorld({ kind: 'ambient', entries: [{ actor, startS: 0, periodS: 1e6 }] }, 'realistic');
+  return (distanceM) => {
+    const cursors = [{ ...world.cursors[0]!, activeSinceS: 0, cycle: 0, distanceM }];
+    const { positionM: [x, y, z], yawRad } = actorPoses({ ...world, cursors })[0]!;
+    return { x, y: y - actor.halfExtentsM[1], z, yawRad };
+  };
 }
 
 const SIGNS = [-1, 1] as const;

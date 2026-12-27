@@ -133,7 +133,7 @@ describe('walkers right beside each other, or a car', () => {
   it('one that turns to walk round the learner does not turn into one going by', () => {
     // It stands before the learner for 10 s, then turns by 75 degrees where it is. The other goes by 0.52 m beside it,
     // to or from a door away from the learner.
-    const by: ActorDefinition['path'] = [[0.02, 14], [0.02, 3], [8, 3]];
+    const by: ActorDefinition['path'] = [[0.02, 14], [0.02, 3.4], [8, 3.4]];
     const learnerNow = poseLearner(profiles.sedan, -1.2, 0, 0);
     let bySideWhenTurning = 0;
     for (const path of [by, [...by].reverse()]) {

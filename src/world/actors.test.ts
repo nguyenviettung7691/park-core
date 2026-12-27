@@ -443,10 +443,11 @@ describe('scripted actors', () => {
         expect(after.every((p) => p[2] <= 1e-9)).toBe(true);
         // Ramps over 4 / tan(20 deg) = 10.99 m, never yawing more than 20 degrees.
         const transitionM = 4 / Math.tan(Math.PI / 9);
-        const ramp = after.filter((p) => p[0] < startX + transitionM - 1e-6);
+        const ramp = after.filter((p) => p[0] < startX + transitionM - 0.06);
         expect(ramp.some((p) => p[2] < -0.5 && p[2] > -3.5)).toBe(true);
         expect(ramp.every((p) => p[2] > -4 + 1e-6)).toBe(true);
-        const settled = after.filter((p) => p[0] > startX + transitionM + 1e-6);
+        // It rounds the joint off over the first few centimetres.
+        const settled = after.filter((p) => p[0] > startX + transitionM + 0.06);
         expect(settled.length).toBeGreaterThan(5);
         for (const p of settled) expect(p[2]).toBeCloseTo(-4, 6);
         for (let i = 1; i < after.length; i += 1) {
@@ -472,7 +473,7 @@ describe('scripted actors', () => {
       }
       const startX = after[0][0];
       expect(Math.min(...after.map((p) => p[2]))).toBeCloseTo(-0.5, 6);
-      for (const p of after.filter((q) => q[0] > startX + 2 + 1e-6)) expect(p[2]).toBeCloseTo(-0.5, 6);
+      for (const p of after.filter((q) => q[0] > startX + 2 + 0.06)) expect(p[2]).toBeCloseTo(-0.5, 6);
       expect(after.some((p) => p[0] < startX + 2 - 0.1 && p[2] < -0.1 && p[2] > -0.45)).toBe(true);
     });
 
@@ -1111,8 +1112,9 @@ describe('ambient pedestrian yield-or-go', () => {
     expect(last.pose.positionM[0]).toBe(0);
   });
 
-  it('a walker waiting at its step-aside edge faces the lane, then walks on facing its path', () => {
+  it('a walker waiting at its step-aside edge turns to the lane, and back to its path to walk on', () => {
     let world = createActorWorld(ambientWalker(), 'realistic');
+    let stood = 0;
     let waited = 0;
     let walkedOn = 0;
     for (let step = 1; step <= 40 / DT && !world.cursors[0].finished; step += 1) {
@@ -1122,12 +1124,14 @@ describe('ambient pedestrian yield-or-go', () => {
       if (!pose.visible) continue;
       const atEdge = cursor.stepAside && Math.abs(pose.positionM[0] + 1) < 1e-9;
       if (atEdge && cursor.speedMps === 0) {
-        // Stepped right (-x) off a +z path: the lane is to its left, +x (yaw -pi / 2).
-        expect(wrap(pose.yawRad + Math.PI / 2), `step ${step}`).toBeCloseTo(0, 9);
-        waited += 1;
+        // Stepped right (-x) off a +z path: the lane is to its left, +x (yaw -pi / 2). A quarter turn takes 0.5 s.
+        stood += 1;
+        const awayRad = Math.abs(wrap(pose.yawRad + Math.PI / 2));
+        if (stood > 0.5 / DT && waited === 0) expect(awayRad, `step ${step}`).toBeCloseTo(0, 9);
+        if (awayRad < 1e-9) waited += 1;
       } else if (cursor.speedMps > 0.05) {
-        // Moving: facing along its path (or the step out and back), never the lane.
-        expect(Math.abs(wrap(pose.yawRad - Math.PI)), `step ${step}`).toBeLessThan(Math.PI / 4);
+        // Moving: facing along its path (or the step out and back) but for the end of its turn, never the lane.
+        expect(Math.abs(wrap(pose.yawRad - Math.PI)), `step ${step}`).toBeLessThan(Math.PI / 3 + 0.2);
         if (waited > 0) walkedOn += 1;
       }
     }
@@ -1968,7 +1972,6 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
     const last = back[back.length - 1].pose;
     expect(Math.hypot(last.positionM[0] + 30, last.positionM[2] - 20)).toBeLessThan(0.02);
     let fromM = Infinity;
-    const cornersM = end.paths[0].cumulativeM;
     for (const { pose } of back) {
       // The stride runs backwards, so the wheels turn backwards.
       expect(pose.strideM).toBeLessThanOrEqual(fromM);
@@ -1979,9 +1982,8 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
       expect(Math.hypot(pose.positionM[0] - there.positionM[0], pose.positionM[2] - there.positionM[2]))
         .toBeLessThan(0.05);
       expect(Math.abs(pose.steerRad - there.steerRad)).toBeLessThan(0.05);
-      // Right at a corner of the route the nearest place on the way in may be round it.
-      if (cornersM.some((m) => Math.abs(m - pose.strideM) < 0.05)) continue;
-      expect(pose.yawRad).toBeCloseTo(there.yawRad, 9);
+      // Within what it turns in a bend between two places that near.
+      expect(Math.abs(pose.yawRad - there.yawRad)).toBeLessThan(0.01);
     }
   });
 
@@ -2159,20 +2161,30 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
       return orientedRectangle([x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t], car.halfExtentsM[0],
         car.halfExtentsM[2] + (toM - fromM) / 2, Math.atan2(x0 - x1, z0 - z1));
     };
-    const bendM = 36 + lengths[1]!;
-    const straight = [sweptOn(0, LINE_M, 36), sweptOn(2, bendM, END_M - 0.03)];
-    const between = [sweptOn(1, 36, bendM)];
+    // The two bends round the whole of the short piece off, and as much of the long ones: there, as the car drives it.
+    const bendM = 36 + lengths[1]!, roundM = lengths[1]! / 2;
+    const straight = [sweptOn(0, LINE_M, 36 - roundM), sweptOn(2, bendM + roundM, END_M - 0.03)];
+    const between: (readonly Vec3Data[])[] = [];
+    drive(worldOf(starting(car)), () => away, 25, (state) => {
+      const atM = state.cursors[0].distanceM;
+      if (atM < 36 - roundM || atM > bendM + roundM) return;
+      const [box] = actorBoxes(state);
+      between.push(orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
+    });
     const last = sweptOn(2, END_M - 0.03, END_M);
     const waiting = run(worldOf(starting(car)), at(0, 0, 0), 20 * 120);
     expect(waiting.cursors[0].speedMps).toBe(0);
     let onlyBetween = 0, onlyLast = 0, clear = 0;
     const probe = (x: number, z: number) => {
-      const footprint = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
-        .map(([dx, dz]): Vec3Data => [x + dx! * 0.004, 0, z + dz! * 0.004]);
+      const around = (byM: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+        .map(([dx, dz]): Vec3Data => [x + dx! * byM, 0, z + dz! * byM]);
+      const footprint = around(0.004);
       const meets = (boxes: readonly (readonly Vec3Data[])[]) => boxes.some((box) => polygonsOverlap(box, footprint));
       const [a, b, c] = [meets(straight), meets(between), meets([last])];
       if (b && !a && !c) onlyBetween += 1;
       if (c && !a && !b) onlyLast += 1;
+      // Beside a bend it may stop for a learner up to 6 cm off the boxes.
+      if (!a && !b && !c && between.some((box) => polygonsOverlap(box, around(0.06)))) return;
       if (!a && !b && !c) clear += 1;
       const held = stepActors(waiting, { ...at(0, 0, 0), footprint }, DT).state.cursors[0].speedMps === 0;
       expect(held, `learner at (${x.toFixed(3)}, ${z.toFixed(3)})`).toBe(a || b || c);
@@ -2186,7 +2198,7 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
     expect(clear).toBeGreaterThan(100);
   });
 
-  it('leaves turn-back, wait and pass actors without the new fields exactly as before', () => {
+  it('leaves turn-back, wait and pass actors without the new fields exactly as recorded', () => {
     // One row every 4 s for 60 s of "x z yaw stride steer braking indicator", for a learner facing
     // the actor until 30 s.
     const path: ActorDefinition['path'] = [[0, 40], [0, -20], [10, -40], [10, -90]];
@@ -2214,18 +2226,21 @@ describe('cars that reverse out, and stretches for the learner alone', () => {
       return out;
     };
     expect(Object.fromEntries(Object.entries(actors).map(([kind, one]) => [kind, rows(one)])))
-      .toEqual(BEFORE);
+      .toEqual(RECORDED);
   });
 });
 
-/** Recorded at 54b9c0c, before cars could reverse out. */
-const BEFORE = {
+/**
+ * Recorded at 54b9c0c, before cars could reverse out; again with bends rounded off (#163): the car that turns back
+ * backs out, and the one that passes changes lane in two bends.
+ */
+const RECORDED = {
   'turn-back': [
     '0.000000 28.000000 0.000000 12.000000 0.000000 false off',
     '0.000000 16.008750 0.000000 23.991250 0.000000 true off',
-    '0.000000 15.728889 3.141593 24.903889 0.000000 false off',
-    '0.000000 26.850000 3.141593 36.025000 0.000000 false off',
-    '0.000000 38.850000 3.141593 48.025000 0.000000 false off',
+    '0.000000 15.728889 0.000000 24.271111 0.000000 false off',
+    '0.000000 26.850000 0.000000 13.150000 0.000000 false off',
+    '0.000000 38.850000 0.000000 1.150000 0.000000 false off',
     'gone',
     'gone',
     'gone',
@@ -2257,16 +2272,16 @@ const BEFORE = {
   pass: [
     '0.000000 28.000000 0.000000 12.000000 0.000000 false off',
     '0.000000 22.412500 0.000000 17.587500 0.000000 true off',
-    '-2.201755 16.363229 0.349066 24.025000 0.000000 false left',
-    '-2.900000 4.486348 0.000000 36.025000 -0.386787 false right',
-    '0.000000 -7.002304 0.000000 48.025000 0.000000 false off',
-    '0.000000 -19.002304 0.000000 60.025000 -0.303962 false right',
-    '4.920380 -29.840759 -0.463648 72.025000 0.000000 false left',
-    '10.000000 -40.641624 0.000000 84.025000 0.401973 false off',
-    '10.000000 -52.641624 0.000000 96.025000 0.000000 false off',
-    '10.000000 -64.641624 0.000000 108.025000 0.000000 false off',
-    '10.000000 -76.641624 0.000000 120.025000 0.000000 false off',
-    '10.000000 -88.641624 0.000000 132.025000 0.000000 false off',
+    '-2.437917 16.655094 0.416983 23.998764 -0.383603 false left',
+    '-2.900000 4.779026 0.000000 35.998764 0.000000 false right',
+    '0.000000 -6.443183 0.000000 47.998764 0.000000 false off',
+    '0.006515 -18.441645 -0.039624 59.998764 -0.137820 false right',
+    '4.670334 -29.340667 -0.463648 71.998764 0.000000 false left',
+    '9.806900 -40.128088 -0.221511 83.998764 0.540496 false off',
+    '10.000000 -52.082504 0.000000 95.998764 0.000000 false off',
+    '10.000000 -64.082504 0.000000 107.998764 0.000000 false off',
+    '10.000000 -76.082504 0.000000 119.998764 0.000000 false off',
+    '10.000000 -88.082504 0.000000 131.998764 0.000000 false off',
     'gone',
     'gone',
     'gone',

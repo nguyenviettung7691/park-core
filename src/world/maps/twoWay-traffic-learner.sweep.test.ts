@@ -152,7 +152,7 @@ describe('two-way street traffic and a learner on the move', () => {
           reversingS += 1 / 120;
           reversedToX = Math.max(reversedToX, car.positionM[0]);
           // Tail first: it still faces -X on the street, and +Z in the cross street.
-          if (car.positionM[0] < 29.5) expect(Math.abs(car.yawRad - WEST), profile.id).toBeLessThan(1e-9);
+          if (car.positionM[0] < 28.5) expect(Math.abs(car.yawRad - WEST), profile.id).toBeLessThan(1e-9);
         });
       expect(metX, `${profile.id} met it beside the row`).toBeGreaterThan(-15);
       expect(metX, `${profile.id} met it beside the row`).toBeLessThan(16);

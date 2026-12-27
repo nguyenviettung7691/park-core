@@ -118,7 +118,8 @@ headlights and wipers when needed.
 **World switches.** Under *Thế giới*, pedestrians, moving cars and obstacles can each be
 turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixed furniture stays.
 
-**Other road users.** Cars use their lights and indicators, slow for corners and bad weather,
+**Other road users.** Cars and walkers turn smoothly, cars with their front wheels turned into the
+bend. Cars use their lights and indicators, slow for corners and bad weather,
 and brake for the learner. Walkers keep to sidewalks and walls, and cross the
 road at fixed places. For a fast or close car they
 step aside or wait; they walk on when it is slow or far away, and walk round a stopped car or
