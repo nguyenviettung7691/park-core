@@ -644,7 +644,7 @@ test('measures selected graphics on a non-reference setup and keeps tuning manua
   await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.height))
     .toBe(360);
 
-  const result = benchmarkRoot.locator('[data-case-id="sedan-driver"][data-status="complete"]');
+  const result = benchmarkRoot.locator('[data-case-id="basement-noon-clear"][data-status="complete"]');
   await expect(result).toBeVisible({ timeout: 90000 });
   await expect(result).toContainText('p95');
   await expect(result).toContainText('không so sánh với mục tiêu tham khảo');

@@ -385,9 +385,8 @@ If a value misses its target, fix the behaviour and measure again; do not move t
 | Repeated use | Ten retries or map changes leave nothing behind |
 | Performance | 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS, no lost simulation time |
 
-The reference computer met the performance target without edge smoothing. The graphics a new
-learner gets, edge smoothing included, have not been measured
-([results](development.md#results-so-far)). These also remain unverified: real wheels and
-controllers, mirrors against a real car, lesson wording reviewed by a Vietnamese driving
-instructor, and learning results with real learners. Passing tests do not establish any of
-them.
+The reference computer met the performance target in the five views measured so far, with the graphics
+a new learner gets ([results](development.md#results-so-far)). No weaker computer has been measured
+with those graphics. These also remain unverified: real wheels and controllers, mirrors against a
+real car, lesson wording reviewed by a Vietnamese driving instructor, and learning results with real
+learners. Passing tests do not establish any of them.

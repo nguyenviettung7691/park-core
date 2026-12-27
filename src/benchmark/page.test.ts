@@ -7,12 +7,15 @@ import type { SettingsSaveV1 } from '../runtime-types';
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
 import type { SceneAssets } from '../runtime-types';
 import { createPersistence } from '../storage/persistence';
+import { ENVIRONMENT_IDS } from '../world/environments';
+import { TIMES_OF_DAY, WEATHERS } from '../world/weather/conditions';
 
 const TIMING = { warmupMs: 20, measurementMs: 50, testOnly: true } as const;
 const CASES = [
-  ['sedan', 'driver', 'garage'], ['sedan', 'chase', 'garage'], ['cuv', 'driver', 'garage'],
-  ['cuv', 'chase', 'garage'], ['sedan', 'chase', 'roadside'],
+  ['sedan', 'driver', 'garage'], ['cuv', 'chase', 'two-way'], ['cuv', 'driver', 'alley'],
+  ['sedan', 'chase', 'park'], ['cuv', 'driver', 'carpark'], ['sedan', 'chase', 'roadside'],
 ] as const;
+const COUNT = CASES.length;
 const STREET_START = { x: -1.15, z: 28, yawRad: 0 };
 
 interface Live {
@@ -197,7 +200,7 @@ describe('setup validation', () => {
   });
 });
 
-describe('five-case suite', () => {
+describe('the suite of cases', () => {
   it('runs the fixed cases in order with the fixed workload and exports a complete test-only report', async () => {
     const h = setup();
     h.fill();
@@ -215,13 +218,13 @@ describe('five-case suite', () => {
       h.finishFrames();
       expect(h.live().preview.dispose).toHaveBeenCalledTimes(1);
     }
-    expect(h.assetsMade).toHaveLength(5);
+    expect(h.assetsMade).toHaveLength(COUNT);
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 3, workloadVersion: 4, buildRevision: 'abc123',
+      schemaVersion: 3, workloadVersion: 5, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
-      suite: { status: 'complete', completeCases: 5, requiredCases: 5, measuredVerdict: 'ineligible-test-only' },
+      suite: { status: 'complete', completeCases: COUNT, requiredCases: COUNT, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
       browser: { userAgent: 'TestAgent/1.0' },
       renderer: { available: true, vendor: 'Vendor', renderer: 'Renderer' },
@@ -230,13 +233,15 @@ describe('five-case suite', () => {
       },
       targets: { drawingBuffer: { width: 2560, height: 1440 } },
     });
-    expect(report.workload.note).toContain('not comparable with versions 1 and 2');
+    expect(report.workload.note).toContain('only one-way-night-storm can be compared with version 4');
     expect(report.cases.map((c: any) => [c.vehicleId, c.cameraMode, c.environmentId]))
       .toEqual(CASES.map((c) => [...c]));
-    for (const basement of report.cases.slice(0, 4)) {
-      expect(basement).toMatchObject({ timeOfDay: 'noon', weather: 'clear', startAt: null, switches: [] });
-    }
     expect(report.cases[4]).toMatchObject({
+      id: 'car-park-sunset-light-rain', environmentId: 'carpark', timeOfDay: 'sunset', weather: 'light-rain',
+      startAt: { x: 9.7, y: 5.6, z: 0, yawRad: Math.PI }, switches: ['toggle-headlights', 'toggle-wipers'],
+    });
+    // Unchanged since version 3, so that one case still compares with older reports.
+    expect(report.cases[5]).toMatchObject({
       id: 'one-way-night-storm', environmentId: 'roadside', timeOfDay: 'night', weather: 'storm',
       startAt: STREET_START,
       switches: ['toggle-headlights', 'toggle-wipers', 'toggle-hazard'],
@@ -249,20 +254,38 @@ describe('five-case suite', () => {
     });
     expect(first.samples.intervalMs).toEqual([10, 10, 10, 10, 10]);
     expect(first.samples.completedAtMs).toHaveLength(5);
-    expect(h.$('benchmark-results').querySelectorAll('[data-case-id]')).toHaveLength(5);
+    expect(h.$('benchmark-results').querySelectorAll('[data-case-id]')).toHaveLength(COUNT);
     expect(h.$<HTMLButtonElement>('benchmark-start').disabled).toBe(true);
-    expect(h.$('benchmark-start').textContent).toBe('Đã hoàn tất 5 tình huống');
+    expect(h.$('benchmark-start').textContent).toBe('Đã hoàn tất 6 tình huống');
   });
 
-  it('runs the fifth case on the one-way street in a storm at night, from one pose with fixed rain', async () => {
+  // The owner found the four basement cases too alike (#144).
+  it('gives every map, time of day and weather its own case, and mixes the cars and views', () => {
+    const each = (values: readonly string[]) => [...values].sort();
+    expect(each(BENCHMARK_CASES.map((c) => c.environmentId))).toEqual(each(ENVIRONMENT_IDS));
+    expect(each(BENCHMARK_CASES.map((c) => c.conditions.timeOfDay))).toEqual(each(TIMES_OF_DAY));
+    expect(each(BENCHMARK_CASES.map((c) => c.conditions.weather))).toEqual(each(WEATHERS));
+    expect(new Set(BENCHMARK_CASES.map((c) => `${c.vehicleId} ${c.cameraMode}`)).size).toBe(4);
+    expect(new Set(BENCHMARK_CASES.map((c) => c.id)).size).toBe(BENCHMARK_CASES.length);
+  });
+
+  it('starts each case at its own place, in its own weather, with the switches a driver would use', async () => {
     const h = setup();
     h.fill();
-    await h.runCases(4);
-    for (const live of h.lives) {
-      expect(live.prototype.conditions).toEqual({ timeOfDay: 'noon', weather: 'clear' });
-      expect(live.prototype.startAt).toBeUndefined();
-      expect(live.preview.enqueue).not.toHaveBeenCalled();
+    await h.runCases(COUNT);
+    for (const [index, live] of h.lives.entries()) {
+      const { conditions, startAt, switches } = BENCHMARK_CASES[index]!;
+      expect(live.prototype).toMatchObject({ conditions, startAt });
+      const wet = /rain|storm/.test(conditions.weather);
+      expect(switches.includes('toggle-wipers')).toBe(wet);
+      expect(vi.mocked(live.preview.enqueue).mock.calls.map(([action]) => action.type)).toEqual([...switches]);
     }
+  });
+
+  it('runs the last case on the one-way street in a storm at night, from one pose with fixed rain', async () => {
+    const h = setup();
+    h.fill();
+    await h.runCases(COUNT - 1);
     expect(h.$('benchmark-start').textContent)
       .toBe('Tải và chuẩn bị: Sedan · camera bám xe · Đường 1 chiều, ban đêm, giông bão');
 
@@ -293,17 +316,18 @@ describe('five-case suite', () => {
   it('names the place of each case in the results', async () => {
     const h = setup();
     h.fill();
-    await h.runCases(5);
+    await h.runCases(COUNT);
     const items = [...h.$('benchmark-results').querySelectorAll('[data-case-id]')].map((item) => item.textContent);
-    expect(items[0]).toContain('Sedan · góc nhìn người lái · Hầm gửi xe B1: hoàn tất');
-    expect(items[4]).toContain('Sedan · camera bám xe · Đường 1 chiều, ban đêm, giông bão: hoàn tất');
+    expect(items[0]).toContain('Sedan · góc nhìn người lái · Hầm gửi xe B1, giữa trưa, trời quang: hoàn tất');
+    expect(items[4]).toContain('CUV · góc nhìn người lái · Bãi đỗ xe nhiều tầng, hoàng hôn, mưa nhỏ: hoàn tất');
+    expect(items[5]).toContain('Sedan · camera bám xe · Đường 1 chiều, ban đêm, giông bão: hoàn tất');
   });
 
   it('does not ask for any test in Firefox, which is not supported', () => {
     for (const embedded of [false, true]) {
       const h = setup({ embedded });
-      expect(h.root.textContent).toContain('5 tình huống');
-      expect(h.root.textContent).not.toMatch(/Firefox|4 tình huống/);
+      expect(h.root.textContent).toContain('6 tình huống cố định, mỗi bản đồ một tình huống');
+      expect(h.root.textContent).not.toMatch(/Firefox|[45] tình huống/);
       h.page.dispose();
     }
     expect(REFERENCE_MACHINE.browsers).not.toMatch(/Firefox/);
@@ -365,9 +389,9 @@ describe('five-case suite', () => {
 
     it('measures the whole screen and reports the size it drew', async () => {
       const h = laptop();
-      await h.runCases(5, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
+      await h.runCases(COUNT, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
       const report = h.report();
-      expect(report.suite).toMatchObject({ status: 'complete', completeCases: 5 });
+      expect(report.suite).toMatchObject({ status: 'complete', completeCases: COUNT });
       for (const one of report.cases) expect(one.drawingBuffer).toEqual({ width: 1920, height: 1200 });
       expect(report.display).toMatchObject({ screen: { width: 1280, height: 800 }, devicePixelRatio: 1.5 });
       expect(report.invalidAttempts).toEqual([]);
@@ -493,7 +517,7 @@ describe('settings benchmark panel', () => {
     h.fill({ 'meta-refresh': '144' });
     h.$<HTMLInputElement>('meta-confirm-zoom').checked = false;
 
-    for (let index = 0; index < 5; index++) {
+    for (let index = 0; index < COUNT; index++) {
       await h.begin();
       expect(locks[locks.length - 1]).toBe(true);
       h.finishFrames({ drawingWidthPx: 1920, drawingHeightPx: 1080 });
@@ -645,7 +669,7 @@ describe('invalidation', () => {
     expect(report.cases).toHaveLength(1);
     expect(report.cases[0].status).toBe('complete');
     expect(report.invalidAttempts).toEqual([
-      expect.objectContaining({ caseId: 'sedan-driver', reason: expect.any(String) }),
+      expect.objectContaining({ caseId: 'basement-noon-clear', reason: expect.any(String) }),
     ]);
   });
 
@@ -801,7 +825,7 @@ describe('report building and export', () => {
       });
     }
     return {
-      caseId: 'sedan-driver', result: measurement.snapshot(),
+      caseId: BENCHMARK_CASES[0]!.id, result: measurement.snapshot(),
       drawingBuffer: { width: 2560, height: 1440 },
     };
   }
@@ -819,9 +843,8 @@ describe('report building and export', () => {
     generatedAt: '2026-01-01T00:00:00.000Z',
   };
 
-  it('gives a measured pass only for five passing cases and never a reference-validated label', () => {
-    const passing = ['sedan-driver', 'sedan-chase', 'cuv-driver', 'cuv-chase', 'one-way-night-storm']
-      .map((caseId) => ({ ...productionOutcome(16), caseId }));
+  it('gives a measured pass only when every case passes and never a reference-validated label', () => {
+    const passing = BENCHMARK_CASES.map(({ id }) => ({ ...productionOutcome(16), caseId: id }));
     const pass = buildReport({ ...base, outcomes: passing, invalidAttempts: [] });
     expect(pass.suite).toMatchObject({ status: 'complete', measuredVerdict: 'pass' });
     expect(pass.referenceEvidence).toBe('not-assessed');
@@ -829,11 +852,11 @@ describe('report building and export', () => {
       p95Ms: { limit: 17.5, pass: true }, meanFps: { limit: 57, pass: true }, lossS: { limit: 0, pass: true },
     });
     const fail = buildReport({
-      ...base, outcomes: [...passing.slice(0, 4), { ...productionOutcome(20), caseId: 'one-way-night-storm' }],
+      ...base, outcomes: [...passing.slice(0, -1), { ...productionOutcome(20), caseId: 'one-way-night-storm' }],
       invalidAttempts: [],
     });
     expect(fail.suite.measuredVerdict).toBe('fail');
-    const partial = buildReport({ ...base, outcomes: passing.slice(0, 4), invalidAttempts: [] });
+    const partial = buildReport({ ...base, outcomes: passing.slice(0, -1), invalidAttempts: [] });
     expect(partial.suite).toMatchObject({ status: 'incomplete', measuredVerdict: 'incomplete' });
   });
 
@@ -847,8 +870,8 @@ describe('report building and export', () => {
       verdictEligible: false, verdict: null,
       criteria: { p95Ms: { limit: 17.5, pass: true }, meanFps: { pass: true }, lossS: { pass: true } },
     });
-    // One case at another size is enough: the five no longer answer the same question.
-    const mixed = [{ ...productionOutcome(16), caseId: 'sedan-driver' }, ...outcomes.slice(1)];
+    // One case at another size is enough: the cases no longer answer the same question.
+    const mixed = [{ ...productionOutcome(16), caseId: BENCHMARK_CASES[0]!.id }, ...outcomes.slice(1)];
     expect(buildReport({ ...base, outcomes: mixed, invalidAttempts: [] }).suite.measuredVerdict)
       .toBe('other-drawing-size');
   });

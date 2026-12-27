@@ -13,9 +13,6 @@ export const WEATHERS: readonly Weather[] = [
   'clear', 'cloudy', 'fog', 'light-rain', 'heavy-rain', 'storm',
 ];
 
-/** Benchmark-only fixed conditions; lessons carry their own in their scenario. */
-export const LESSON_CONDITIONS: Conditions = { timeOfDay: 'noon', weather: 'clear' };
-
 export function isTimeOfDay(value: unknown): value is TimeOfDay {
   return typeof value === 'string' && (TIMES_OF_DAY as readonly string[]).includes(value);
 }

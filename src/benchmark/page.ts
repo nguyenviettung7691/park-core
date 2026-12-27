@@ -1,8 +1,8 @@
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
 import { createPreview as defaultCreatePreview } from '../render/preview';
-import { vi } from '../messages';
 import { fitDrawingBuffer } from '../render/fit';
 import type { SceneAssets, SettingsSaveV1 } from '../runtime-types';
+import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from '../ui/condition-labels';
 import { npcCarModels, scheduleForMode } from '../world/actor-schedules';
 import { loadSceneAssets as defaultLoadSceneAssets } from '../world/assets';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
@@ -116,13 +116,11 @@ const FIELDS: readonly { key: string; label: string; hint: string; type?: string
 ];
 const VEHICLE_LABEL = { sedan: 'Sedan', cuv: 'CUV' } as const;
 const CAMERA_LABEL = { driver: 'góc nhìn người lái', chase: 'camera bám xe' } as const;
-const PLACE_LABEL = {
-  garage: vi.mapGarage,
-  roadside: `${vi.mapRoadside}, ${vi.timeNight.toLocaleLowerCase('vi')}, ` +
-    vi.weatherStorm.toLocaleLowerCase('vi'),
-} as const;
+const placeLabel = ({ environmentId, conditions }: BenchmarkCase) =>
+  `${MAP_NAMES[environmentId]}, ${TIME_NAMES[conditions.timeOfDay].toLocaleLowerCase('vi')}, ` +
+  WEATHER_NAMES[conditions.weather].toLocaleLowerCase('vi');
 const caseLabel = (c: BenchmarkCase) =>
-  `${VEHICLE_LABEL[c.vehicleId]} · ${CAMERA_LABEL[c.cameraMode]} · ${PLACE_LABEL[c.environmentId]}`;
+  `${VEHICLE_LABEL[c.vehicleId]} · ${CAMERA_LABEL[c.cameraMode]} · ${placeLabel(c)}`;
 const CASE_COUNT = BENCHMARK_CASES.length;
 
 type Size = EnvironmentInfo['screen'];
@@ -230,10 +228,11 @@ export function createBenchmarkPage(
   const results = element('section', { id: 'benchmark-results', className: 'bm-results' });
   const introduction = embedded
     ? 'Phép đo dùng cài đặt đồ họa hiện đã chọn, không tự thay đổi hay lưu lại gợi ý. ' +
-      `Mỗi lượt gồm ${CASE_COUNT} tình huống cố định; mỗi tình huống khởi động 10 giây rồi đo 60 giây.`
+      `Mỗi lượt gồm ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống; ` +
+      'mỗi tình huống khởi động 10 giây rồi đo 60 giây.'
     : 'Công cụ chẩn đoán dùng cùng bộ mô phỏng thật, không lưu tiến độ học viên. ' +
-      `Mỗi lần chạy gồm ${CASE_COUNT} tình huống cố định: bốn trong ${vi.mapGarage} (Sedan/CUV, ` +
-      `góc nhìn người lái/camera bám xe) và một trên ${PLACE_LABEL.roadside}. ` +
+      `Mỗi lần chạy gồm ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống, với thời điểm, ` +
+      'thời tiết, xe và góc nhìn khác nhau. ' +
       'Mỗi tình huống khởi động 10 giây rồi đo 60 giây. Chỉ đo khung hình đã hiển thị và thời gian ' +
       'vật lý bị bỏ; đây không phải đo hiệu năng GPU.';
   const instructions = embedded
@@ -582,7 +581,7 @@ export function createBenchmarkPage(
         environmentId: definition.environmentId, vehicleId: definition.vehicleId, sceneAssets: owned,
         conditions: definition.conditions,
         worldElements: DEFAULT_WORLD_ELEMENTS,
-        startAt: definition.startAt ?? undefined,
+        startAt: definition.startAt,
         random: seededRandom(RAIN_SEED),
         source: 'keyboard', gamepadIndex: null, calibration: null, getGamepads: () => [],
         settings: {
