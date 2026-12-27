@@ -3,7 +3,7 @@ import type { AttemptSummary, GroundPoint, VehicleProfile } from '../../contract
 import type { ColliderBox } from '../../runtime-types';
 import { profiles } from '../../vehicle/profiles';
 import { vehicleFootprint } from '../../vehicle/geometry';
-import { OVERHEAD_REACH_M } from '../../views/cameras';
+import { SURROUND_REACH_M } from '../../views/surround-camera';
 import { RAMP_GRADE } from '../../vehicle/ramp-test-world';
 import { ambientSchedules, scheduleForMode } from '../actor-schedules';
 import { actorBoxes, createActorWorld, stepActors, type LearnerState } from '../actors';
@@ -303,8 +303,8 @@ describe('carpark map layout', () => {
     }
   });
 
-  it('shows ground or roofs all over the overhead inset, wherever a car can go and however it stands', () => {
-    // The inset is a square round the car's middle, turned with it. Against each outer side of the drivable
+  it('shows ground or roofs all over the 360° picture, wherever a car can go and however it stands', () => {
+    // The picture is a square round the car's middle, turned with it. Against each outer side of the drivable
     // area: how far past it the square's corners get while the car's own corners stay inside.
     const past = (profile: (typeof vehicles)[number], axis: 0 | 2, sign: 1 | -1) => Math.max(...Array.from({ length: 720 }, (_, i) => {
       const yaw = i * Math.PI / 360;
@@ -312,7 +312,7 @@ describe('carpark map layout', () => {
       // Its body: the CUV's mirrors pass over the parapets.
       const body = { ...profile, mirrorWidthM: profile.bodySizeM[0] };
       const car = Math.max(...vehicleFootprint({ positionM: [0, 0, 0], rotation }, body).map((corner) => corner[axis] * sign));
-      return OVERHEAD_REACH_M * (Math.abs(Math.sin(yaw)) + Math.abs(Math.cos(yaw))) - car;
+      return SURROUND_REACH_M * (Math.abs(Math.sin(yaw)) + Math.abs(Math.cos(yaw))) - car;
     }));
     const furthest = (axis: 0 | 2, sign: 1 | -1) => Math.max(...vehicles.map((profile) => past(profile, axis, sign)));
     // The strip's parapets and the way out's east side, the west ramp's parapet, the end of the way out, the north parapet.

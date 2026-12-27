@@ -11,6 +11,7 @@ import { scenarios } from '../../../src/lessons/scenarios';
 import { isStageId } from '../../../src/lessons/stage-ids';
 import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
+import { createCarShadows } from '../../../src/render/car-shadows';
 import { createLessonScene } from '../../../src/render/lesson-scene';
 import { createPropsScene } from '../../../src/render/props-scene';
 import { createRainScene } from '../../../src/render/rain-scene';
@@ -331,16 +332,21 @@ async function setup() {
     return { ...scene, advance(toS: number) {
       stepTo(toS);
       pose();
+      carShadows.update();
       return activeActorCount(state);
     } };
   })();
+  const parkedCars = [...props.parkedCars, ...lesson?.parkedCars ?? []];
+  const carShadows = createCarShadows({
+    boxes, learner: assets.vehicle, profile: profiles[vehicle], npcCars: actors?.cars ?? [], parkedCars,
+  });
+  content.scene.add(carShadows.mesh);
   let randomState = 118;
   const random = () => (randomState = (randomState * 48271) % 2147483647) / 2147483647;
   const wiperArm = assets.vehicle.getObjectByName('WiperArmLeft');
   const wiperRest = wiperArm?.quaternion.clone();
   const rainScene = rain === null ? null : createRainScene({
-    vehicle: assets.vehicle, vehicleId: vehicle, npcCars: actors?.cars ?? [],
-    parkedCars: [...props.parkedCars, ...lesson?.parkedCars ?? []],
+    vehicle: assets.vehicle, vehicleId: vehicle, npcCars: actors?.cars ?? [], parkedCars,
     environmentId: environment, conditions, preset: 'high', random,
   });
   const weather = rain === null && timeOfDay === null ? null : createWeatherScene({
@@ -353,10 +359,15 @@ async function setup() {
     rainScene?.update(dtS, learnerRain, from);
     weather?.update(dtS, current.telemetry, from);
   }
+  function beforeView(view: Camera) {
+    if (!weather) return;
+    weather.beforeView(view);
+    carShadows.setDarkness(weather.lighting.carShadow);
+  }
   const views = createViews(renderer, content.scene, assets, profiles[vehicle], boxes, {
     mirrorQuality: quality,
     overheadQuality: 'high',
-  }, { beforeView: (view) => weather?.beforeView(view) });
+  }, { beforeView });
   views.resize(width, height, 1);
   views.setFov(fov);
   views.setOverhead(true);
@@ -369,7 +380,8 @@ async function setup() {
   let recording = true, passes: Pass[] = [], mirrorIndex = 0;
   const mirrorTargets = new Map<string, WebGLRenderTarget>();
   const mirrorCameras = new Map<string, PerspectiveCamera>();
-  let overheadTarget: WebGLRenderTarget | null = null;
+  /** The in-game 360° picture as it is put together, for a square viewport of any size. */
+  let overheadPicture: { scene: Scene; camera: Camera } | null = null;
   const render = renderer.render.bind(renderer);
   renderer.info.autoReset = false;
   renderer.render = (scene, camera) => {
@@ -380,9 +392,9 @@ async function setup() {
       mirrorTargets.set(camera.name, target);
       if (camera instanceof PerspectiveCamera) mirrorCameras.set(camera.name, camera);
     }
-    if (target && camera.name === 'overhead-camera') overheadTarget = target;
+    if (camera.name === 'overhead-composite') overheadPicture = { scene: scene as Scene, camera };
     if (recording) {
-      const name = target ? camera.name === 'overhead-camera' ? 'overhead' : `mirror-${mirrorIndex++}`
+      const name = target ? camera.name.startsWith('overhead-') ? 'overhead' : `mirror-${mirrorIndex++}`
         : scene === content.scene ? 'main' : 'inset-composite';
       passes.push({ name, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         ceilingVisible: ceilingMeshes.some((node) => node.layers.test(camera.layers)) });
@@ -480,14 +492,13 @@ async function setup() {
     mirrorMaterial.needsUpdate = true;
     renderer.render(mirrorScene, mirrorCamera);
   }
-  /** The in-game overhead inset (square target) at full height, centred. */
+  /** The in-game 360° picture at full height, centred. */
   function showOverheadInset() {
-    if (!overheadTarget) throw new Error('Missing overhead target');
-    mirrorMaterial.map = overheadTarget.texture;
-    mirrorMaterial.needsUpdate = true;
-    mirrorPlane.scale.x = height / width;
-    renderer.render(mirrorScene, mirrorCamera);
-    mirrorPlane.scale.x = 1;
+    if (!overheadPicture) throw new Error('Missing 360° picture');
+    renderer.clear();
+    renderer.setViewport((width - height) / 2, 0, height, height);
+    renderer.render(overheadPicture.scene, overheadPicture.camera);
+    renderer.setViewport(0, 0, width, height);
   }
   const studioFloor = new Mesh(new PlaneGeometry(100, 100), new MeshBasicMaterial({ color: '#b8b0a5' }));
   studioFloor.rotation.x = -Math.PI / 2;
@@ -517,7 +528,7 @@ async function setup() {
   /** The world from a review camera. */
   function renderFrom(view: Camera) {
     updateRain(0, view);
-    weather?.beforeView(view);
+    beforeView(view);
     renderer.render(content.scene, view);
   }
   window.phase8Capture = {
@@ -690,6 +701,7 @@ async function setup() {
       if (lesson) lesson.group.visible = !studio;
       if (actors) actors.group.visible = !studio;
       props.group.visible = !studio;
+      carShadows.mesh.visible = !studio;
       studioFloor.visible = studio;
       alignment.visible = shot === 'alignment';
       alignment.position.copy(assets.vehicle.position);
@@ -796,6 +808,7 @@ async function setup() {
     },
   };
   window.addEventListener('beforeunload', () => {
+    carShadows.dispose();
     rainScene?.dispose();
     weather?.dispose();
     views.dispose();

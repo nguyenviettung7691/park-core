@@ -118,6 +118,11 @@ headlights and wipers when needed.
 **World switches.** Under *Thế giới*, pedestrians, moving cars and obstacles can each be
 turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixed furniture stays.
 
+**On the ground.** A soft dark patch lies under every car, so the learner sees where it stands and how near
+it is, also in the mirrors and the camera pictures. It is fainter at night, in fog and in rain.
+
+![Cars on the one-way street by day, each with a soft dark patch on the road under it](images/app/ground-patches.png)
+
 **Other road users.** Cars and walkers turn smoothly, cars with their front wheels turned into the
 bend. Cars use their lights and indicators, slow for corners and bad weather,
 and brake for the learner. Walkers keep to sidewalks and walls, and cross the
@@ -249,7 +254,8 @@ cao)*), each with its own size, cockpit and working dashboard. Pictures are in t
 
 - **Inside view:** look around, lean to look over a shoulder, and use three live mirrors.
 - **Chase view:** follows from behind.
-- **Overhead view:** a small picture from above, in the corner.
+- **Overhead view:** a small picture from above, in the corner, like the 360° camera of a real car. What
+  lies on the ground is in its true place, and what stands on it leans away from the car.
 - **Reversing camera:** a picture of what is behind the car, beside the overhead view, only while the
   car is in R. Lines on the ground mark 0.5, 1.5 and 3 m behind it, and dashed lines bend with the
   steering. Looking at it does not count as looking around.

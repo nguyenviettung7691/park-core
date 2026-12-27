@@ -38,6 +38,8 @@ Gương cho bạn thấy phía sau và hai bên xe mà không phải ngoái lạ
 
 Gương thứ ba nằm bên phải, ngoài cửa ghế phụ. Di chuột sang phải để thấy nó.
 
+> Hãy nhìn vệt tối mềm trên mặt đất dưới gầm xe khác. Nó cho thấy xe đó đứng ở đâu, nên bạn ước lượng khoảng cách dễ hơn, cả trong gương và trong hình camera.
+
 ## Chỉnh gương
 
 Nếu gương cho thấy quá nhiều bầu trời hoặc quá nhiều hông xe, bạn chỉnh lại như trên xe thật.
@@ -56,7 +58,7 @@ Trên tay cầm, nhấn nhanh {pad:mirror} và dùng D-pad thay phím mũi tên.
 
 {ui:aid360} cho bạn nhìn xe từ trên xuống, thấy khoảng năm mét về mỗi phía. {ui:aidTrajectory} vẽ trên mặt đất đường đi ước tính nếu bạn giữ nguyên vô lăng.
 
-{shot:view-360 | Xe đang tiến và đánh lái sang phải, nên quỹ đạo trong hình nhỏ cong về bên phải.}
+{shot:view-360 | Xe đang đánh lái sang trái để qua một xe đỗ. Trong hình nhỏ, quỹ đạo cong về bên trái và xe đỗ ngả ra xa.}
 
 Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt:
 
@@ -66,6 +68,13 @@ Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt
 4. Dải nhạt là phần mặt đất xe sẽ quét qua, tính cả gương. Khi vật cản chắn đường, dải ngắn lại hoặc mất hẳn: hãy dừng và đổi hướng lái. Khi lùi, bạn còn thấy hai đường đậm là vệt bánh sau.
 
 Trên tay cầm, {pad:camera360} mở hình 360° và {pad:trajectory} mở quỹ đạo.
+
+Như trên xe thật, hình được ghép từ bốn camera gắn thấp quanh xe: phía trước, phía sau và dưới hai gương. Vì vậy có vật trông bị nghiêng:
+
+- **Những gì nằm trên mặt đất hiện đúng chỗ.** Hãy ước lượng khoảng cách theo vạch kẻ, chân lề đường và ô tím.
+- **Vật đứng ngả ra xa xe bạn và trông dài hơn.** Người, cột và xe đang đỗ chỉ đúng chỗ ở phần chạm đất.
+- **Phần nhô ra phía trên mặt đất gần bạn hơn so với trong hình**, ví dụ cản của xe bên cạnh. Hãy chừa thêm khoảng trống.
+- **Ở bốn góc, hai hình ghép vào nhau.** Vật đứng ở đó có thể trông như bị gãy hoặc mờ mất một phần.
 
 > Quỹ đạo không tính tới người đi bộ hay xe đang chạy. Bạn vẫn phải tự quan sát.
 

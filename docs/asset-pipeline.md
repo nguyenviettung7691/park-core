@@ -87,7 +87,7 @@ promotion.
 Keep the existing gates: <=10,000 vehicle triangles, <=4,000 parked triangles,
 <=30,000 environment triangles, <=5,000,000 bytes per selected pair, and <=100
 sandbox / <=140 lesson **main-pass** draw calls. Report auxiliary/full-frame costs
-separately. Mirrors remain capped at 15 FPS and overhead at 30 Hz.
+separately. Mirrors remain capped at 15 FPS, and the overhead view draws only some of its parts in a frame.
 Screenshot checks on CI/SwiftShader do not verify 1440p60 performance, optical
 mirror calibration or training readiness.
 
@@ -132,7 +132,7 @@ page errors or a sandbox main pass over 100 calls (driver at rest, widest looks
 and chase). A map with `reviewPoses` in its layout, as all six have, also gets
 captures at each pose: the fixture settles the car there in P with the parking
 brake (`pose=<id>`), and the spec captures chase, driver and `overhead-inset` (the in-game overhead
-inset at full size, whose near plane stops under the deck above) and gates
+view at full size) and gates
 that pose's main pass too. `busiestAtS` in the spec lists a map's busiest moments
 per pose, which are gated in a storm at night: find them by stepping the actors
 through at least one full traffic cycle in one page (`stepActors`), and again
@@ -290,10 +290,12 @@ renders through the glass rectangle, so there is no separate mirror camera ancho
 loader rejects glass off its pivot or off the contract size. Exact anchors are in the
 catalog.
 
+Whatever a map draws on a floor stays at most 3 cm over it, under the dark patches of the cars.
 The environment floor contract and named Ground/ParkingMarkings/WallsAndCurbs
 groups remain. What a map draws only in lessons or only in free drive goes under an optional
 `LessonOnly` or `FreeDriveOnly` node, as in the car park; the app shows the one for the current mode. Garage pipes and fixtures belong to Ceiling, whose rendering
-layer is excluded from the overhead camera. Lamp faces are unlit geometry,
+layer is excluded from the overhead view. Paint and other flat things on the ground stay less than 5 cm
+above it: the overhead view draws them in their true place, and makes anything higher lean. Lamp faces are unlit geometry,
 not new lights. Fixed color shading is not an image-based light bake.
 
 The garage GLB carries a hidden `WallsAndCurbs/WheelStopTemplate` (one mesh,

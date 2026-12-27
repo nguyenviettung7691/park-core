@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { EnvironmentId, VehicleTelemetry } from '../contracts';
+import { OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import type { Conditions } from '../world/weather/conditions';
 import { profiles } from '../vehicle/profiles';
 import { CARPARK_FLOORS_Y } from '../world/maps/carpark';
@@ -171,7 +172,10 @@ describe('createWeatherScene', () => {
     camera.updateMatrixWorld();
     weather.update(1 / 60, telemetry(), camera);
     weather.beforeView(camera);
-    expect(find(scene, 'weather-rain').visible).toBe(true);
+    const rain = find(scene, 'weather-rain');
+    expect(rain.visible).toBe(true);
+    // Not in the 360° picture, whose cameras sit so low that drops close by would be long streaks (#165).
+    expect(rain.layers.mask).toBe(1 << OVERHEAD_EXCLUDED_LAYER);
   });
 
   it('hides the sun on a map that is wholly indoors', () => {

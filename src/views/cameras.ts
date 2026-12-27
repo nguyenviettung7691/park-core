@@ -8,6 +8,7 @@ import {
   Line,
   LineBasicMaterial,
   LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   OrthographicCamera,
@@ -23,11 +24,8 @@ import type { CameraMode, Vec3Data, VehicleProfile, VehicleTelemetry } from '../
 import type { ColliderBox, RenderFrame, SceneAssets } from '../runtime-types';
 import type { GraphicsSettings } from './graphics-settings';
 import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
-import {
-  bottomSurfaceY, ceilingAbove, rayOrientedBoxDistance, toBoxWorld,
-} from '../world/oriented-box';
+import { bottomSurfaceY, rayOrientedBoxDistance, toBoxWorld } from '../world/oriented-box';
 import { sampleTrajectory, trajectoryLines } from './trajectory';
-import { vehicleFootprint } from '../vehicle/geometry';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 import { getPictureLayout, type PictureRect } from './layout';
 import { createLensPicture } from './lens-picture';
@@ -37,9 +35,10 @@ import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
 import type { MirrorOffsets } from './mirror-adjust';
 import { headEyeLocal, LOOK_LEFT_LIMIT_RAD, LOOK_RIGHT_LIMIT_RAD, ZERO_SEAT, type SeatOffset } from './head-pose';
 import type { LookPose } from './look';
+import { wheelGround } from './surround-camera';
+import { createSurroundPicture } from './surround-picture';
 
 const MIRROR_INTERVAL_MS = 1000 / 15;
-const OVERHEAD_INTERVAL_MS = 1000 / 30;
 const REVERSING_INTERVAL_MS = 1000 / 30;
 export const CAMERA_COLLISION_MARGIN_M = 0.2;
 const CHASE_RESTORE_SECONDS = 0.4;
@@ -59,10 +58,13 @@ const MIRROR_IDS = ['rear', 'left', 'right'] as const;
 type MirrorId = typeof MIRROR_IDS[number];
 
 export interface ViewOptions {
-  /** Called before each scene pass (mirrors, main view, reversing camera, overhead) with that pass's camera. */
+  /**
+   * Called before each scene pass (mirrors, main view, reversing camera) with that pass's camera. The 360° camera
+   * calls it once for the passes it draws in a row, with an orthographic camera in the middle of the car.
+   */
   readonly beforeView?: (camera: Camera) => void;
-  /** How much the reversing camera lifts the dark where it is now (1 for not at all). */
-  readonly reversingGain?: (camera: Camera) => number;
+  /** How much a camera picture lifts the dark where this camera is now (1 for not at all). */
+  readonly nightGain?: (camera: Camera) => number;
   /** Draws the border, the name and the guide lines of the pictures over the main view. */
   readonly frames?: PictureFrames;
 }
@@ -196,36 +198,6 @@ export function chaseOccluders(
   return result;
 }
 
-const OVERHEAD_HEIGHT_M = 20;
-/** The overhead inset shows this far ahead, behind and to each side of the car, turned with it. */
-export const OVERHEAD_REACH_M = 5;
-const OVERHEAD_MIN_NEAR_M = 0.1;
-/**
- * How far under the lowest ceiling the overhead inset cuts: past the art-only ceiling beams (at most
- * 0.3 m deep) and still above any car's roof (CUV 1.62 m under at least 2.55 m of headroom).
- */
-const OVERHEAD_CEILING_MARGIN_M = 0.4;
-
-/**
- * Near plane for the overhead camera `heightAboveM` over the car: the cut lies
- * OVERHEAD_CEILING_MARGIN_M under the lowest floor underside above the car's centre or any of its
- * `footprint` corners (a pitched ramp overhead dips lowest over one end), so no deck above fills
- * the inset. 0.1 when nothing is above.
- */
-export function overheadNearM(
-  boxes: readonly ColliderBox[], car: Vec3Data, footprint: readonly Vec3Data[] = [],
-  heightAboveM = OVERHEAD_HEIGHT_M,
-): number {
-  let ceiling: number | null = null;
-  for (const [x, y, z] of [car, ...footprint]) {
-    const above = ceilingAbove(boxes, x, y, z);
-    if (above !== null && (ceiling === null || above < ceiling)) ceiling = above;
-  }
-  if (ceiling === null) return OVERHEAD_MIN_NEAR_M;
-  return Math.max(OVERHEAD_MIN_NEAR_M,
-    heightAboveM - (ceiling - car[1]) + OVERHEAD_CEILING_MARGIN_M);
-}
-
 const chaseLook = new Quaternion();
 
 /** Writes to `out` the whole chase arm, from the car's centre to the camera, for a car and a look. */
@@ -293,10 +265,6 @@ export function createViews(
   const chaseCamera = new PerspectiveCamera(60, 1, 0.1, 100);
   chaseCamera.name = 'chase-camera';
   chaseCamera.layers.mask = VIEW_LAYERS;
-  const overheadCamera = new OrthographicCamera(
-    -OVERHEAD_REACH_M, OVERHEAD_REACH_M, OVERHEAD_REACH_M, -OVERHEAD_REACH_M, 0.1, 100);
-  overheadCamera.name = 'overhead-camera';
-  overheadCamera.layers.mask = OVERHEAD_LAYERS;
   const overlayCamera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   overlayCamera.name = 'overhead-composite';
   overlayCamera.position.z = 1;
@@ -354,20 +322,6 @@ export function createViews(
   const offsetYaw = new Quaternion();
   const offsetPitch = new Quaternion();
 
-  const overheadSize = quality.overheadQuality === 'high' ? 320 : 160;
-  const overheadTarget = new WebGLRenderTarget(overheadSize, overheadSize);
-  overheadTarget.texture.generateMipmaps = false;
-  const overlayScene = new Scene();
-  const overlayGeometry = new PlaneGeometry(2, 2);
-  const overlayMaterial = new MeshBasicMaterial({
-    map: overheadTarget.texture,
-    depthTest: false,
-    depthWrite: false,
-  });
-  const overlay = new Mesh(overlayGeometry, overlayMaterial);
-  overlay.name = 'overhead-composite-surface';
-  overlayScene.add(overlay);
-
   const reversingHigh = quality.overheadQuality === 'high';
   const reversing = createLensPicture(REVERSING_LENS, {
     // The flat picture is about twice as wide as the bent one cut out of it.
@@ -389,11 +343,15 @@ export function createViews(
   scene.add(trajectoryGroup);
   trajectoryGroup.visible = false;
 
+  const nightGain = options.nightGain ?? (() => 1);
+  const surround = createSurroundPicture(renderer, scene, assets, profile, {
+    quality: quality.overheadQuality, layerMask: OVERHEAD_LAYERS, path: trajectoryGroup, beforeView, nightGain,
+  });
+  const ground = new Matrix4();
+
   const target = new Vector3();
   const desired = new Vector3();
   const offset = new Vector3();
-  const overheadOffset = new Vector3(0, OVERHEAD_HEIGHT_M, 0);
-  const forward = new Vector3();
   const yawRotation = new Quaternion();
   const pitchRotation = new Quaternion();
   const upAxis = new Vector3(0, 1, 0);
@@ -410,7 +368,6 @@ export function createViews(
   let chaseArmM = CHASE_OFFSET_LOCAL.length();
   let lastChaseTime = Number.NaN;
   let lastMirrorTime = Number.NEGATIVE_INFINITY;
-  let lastOverheadTime = Number.NEGATIVE_INFINITY;
   let reversingEnabled = false;
   /** Set while its picture is off, so that it never opens on an old one. */
   let lastReversingTime = Number.NEGATIVE_INFINITY;
@@ -487,25 +444,6 @@ export function createViews(
     }
   }
 
-  function updateOverheadCamera() {
-    const car = assets.vehicle.position;
-    const { x, y, z, w } = assets.vehicle.quaternion;
-    const positionM: Vec3Data = [car.x, car.y, car.z];
-    const footprint = vehicleFootprint({ positionM, rotation: [x, y, z, w] }, profile);
-    const near = overheadNearM(boxes, positionM, footprint);
-    if (overheadCamera.near !== near) {
-      overheadCamera.near = near;
-      overheadCamera.updateProjectionMatrix();
-    }
-    overheadCamera.position.copy(car).add(overheadOffset);
-    forward.set(0, 0, -1).applyQuaternion(assets.vehicle.quaternion);
-    forward.y = 0;
-    if (forward.lengthSq() < 1e-8) forward.set(0, 0, -1);
-    overheadCamera.up.copy(forward.normalize());
-    overheadCamera.lookAt(assets.vehicle.position);
-    overheadCamera.updateMatrixWorld(true);
-  }
-
   function updateTrajectory(telemetry: VehicleTelemetry) {
     const samples = sampleTrajectory(telemetry, profile, boxes);
     const lines = trajectoryLines(samples, profile, boxes, telemetry.pose.positionM[1]);
@@ -522,6 +460,7 @@ export function createViews(
       Math.round(rect.width * pixelRatio), Math.round(rect.height * pixelRatio),
     ];
     overheadViewport = viewport(layout.overhead);
+    surround.showPath(trajectoryEnabled, overheadViewport?.[2] ?? 0);
     reversingViewport = viewport(layout.reversing);
     options.frames?.place(layout);
   }
@@ -537,7 +476,7 @@ export function createViews(
     if (nowMs - lastReversingTime >= REVERSING_INTERVAL_MS) {
       const { camera, target: picture } = reversing;
       placeReversingCamera(camera, assets.vehicle, profile);
-      reversing.setGain(options.reversingGain?.(camera) ?? 1);
+      reversing.setGain(nightGain(camera));
       beforeView(camera);
       // It has bending lines of its own.
       const pathShown = trajectoryGroup.visible;
@@ -556,22 +495,9 @@ export function createViews(
     drawPicture(reversing.scene, reversingOverlayCamera, reversingViewport);
   }
 
-  function drawOverhead(nowMs: number) {
-    updateOverheadCamera();
-    if (nowMs - lastOverheadTime >= OVERHEAD_INTERVAL_MS) {
-      beforeView(overheadCamera);
-      renderAuxiliaryPass(renderer, {
-        scene,
-        camera: overheadCamera,
-        target: overheadTarget,
-        viewport: [0, 0, overheadTarget.width, overheadTarget.height],
-        scissor: null,
-        scissorTest: false,
-        layerMask: OVERHEAD_LAYERS,
-      });
-      lastOverheadTime = nowMs;
-    }
-    drawPicture(overlayScene, overlayCamera, overheadViewport);
+  function drawOverhead(frame: RenderFrame, nowMs: number) {
+    surround.draw(wheelGround(ground, frame, profile), nowMs);
+    drawPicture(surround.scene, overlayCamera, overheadViewport);
   }
 
   function render(
@@ -608,7 +534,7 @@ export function createViews(
     options.frames?.show(pictures);
     if (pictures.reversing) drawReversing(frame.current.telemetry, nowMs);
     else lastReversingTime = Number.NEGATIVE_INFINITY;
-    if (pictures.overhead) drawOverhead(nowMs);
+    if (pictures.overhead) drawOverhead(frame, nowMs);
   }
 
   return {
@@ -616,9 +542,10 @@ export function createViews(
     renderEverything(frame, nowMs) {
       const everything = { overhead: true, reversing: true };
       placePictures(everything);
+      surround.showPath(true, 0);
       render(frame, nowMs, everything);
       placePictures();
-      lastOverheadTime = Number.NEGATIVE_INFINITY;
+      surround.invalidate();
       lastReversingTime = Number.NEGATIVE_INFINITY;
     },
     setLookPose(pose) {
@@ -646,7 +573,7 @@ export function createViews(
       cameraMode = mode;
     },
     setOverhead(enabled) {
-      if (enabled && !overheadEnabled) lastOverheadTime = Number.NEGATIVE_INFINITY;
+      if (enabled && !overheadEnabled) surround.invalidate();
       overheadEnabled = enabled;
       placePictures();
     },
@@ -657,6 +584,7 @@ export function createViews(
     setTrajectory(enabled) {
       trajectoryEnabled = enabled;
       trajectoryGroup.visible = enabled;
+      placePictures();
     },
     setMirrorOffsets(offsets) {
       if (disposed) return;
@@ -706,17 +634,14 @@ export function createViews(
         mirrorTargets[id].dispose();
         highlightGeometries[id].dispose();
       }
-      overheadTarget.dispose();
+      surround.dispose();
       reversing.dispose();
-      overlayGeometry.dispose();
-      overlayMaterial.dispose();
       pathMaterial.dispose();
       envelopeMaterial.dispose();
       leftPath.line.geometry.dispose();
       rightPath.line.geometry.dispose();
       envelope.line.geometry.dispose();
       scene.remove(trajectoryGroup);
-      overlayScene.clear();
     },
   };
 }
