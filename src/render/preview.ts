@@ -60,6 +60,7 @@ import {
 import { deriveVehicleAssetContract, type MirrorId } from '../vehicle/asset-contract';
 import type { RendererPort } from '../views/auxiliary';
 import { createActorsScene } from './actors-scene';
+import { drawAllOnce } from './first-draw';
 import { prewarmLightVariants } from './light-variants';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { createWeatherScene, rainCountFor } from './weather-scene';
@@ -442,12 +443,13 @@ export function createPreview(
       },
     );
     cleanups.push(() => views.dispose());
-    // Compile every visible-light-count shader variant now, before the first frame, so NPC beams
-    // and the learner's headlight switch never compile a program mid-drive.
+    // Everything a drive can show is prepared now, for every number of lights, so that NPC cars, their
+    // beams and lamps, and the learner's switches never hold up a frame (#171).
     // Programs are also keyed on the render target's colour space, and the mirror and overhead
-    // passes draw into default-option render targets, so every variant is compiled for both.
+    // passes draw into default-option render targets, so every variant is prepared for both.
     const prewarmTarget = new WebGLRenderTarget(1, 1);
     try {
+      // All programs first: the browser links them side by side, and the drawing below waits for them.
       prewarmLightVariants(() => {
         const camera = views.mainCamera();
         renderer.compile(sceneContent.scene, camera);
@@ -458,6 +460,9 @@ export function createPreview(
         } finally {
           renderer.setRenderTarget(previous);
         }
+      }, weather.headlights, actorsScene.beams);
+      prewarmLightVariants(() => {
+        drawAllOnce(renderer, sceneContent.scene, [null, prewarmTarget]);
       }, weather.headlights, actorsScene.beams);
     } finally {
       prewarmTarget.dispose();
@@ -1018,6 +1023,12 @@ export function createPreview(
     resize();
     sceneContent.apply({ previous, current, alpha: 0 });
     views.setLookPose(look.pose());
+    if (!currentSettings.overhead) {
+      // Once with the overhead view, which has a picture and a frame of its own (#171).
+      views.setOverhead(true);
+      views.render({ previous, current, alpha: 0 }, lastTime);
+      views.setOverhead(false);
+    }
     views.render({ previous, current, alpha: 0 }, lastTime);
     return {
       unlockAudio() {
