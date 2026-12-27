@@ -48,5 +48,9 @@ export function refreshOfflineStatus(root: HTMLElement, status: OfflineStatus): 
   const available = root.querySelector<HTMLElement>('#update-available');
   if (available) available.textContent = status.updateReady ? vi.updateAvailable : '';
   const button = root.querySelector<HTMLButtonElement>('#update-now');
-  if (button) button.hidden = !status.updateReady;
+  if (!button) return;
+  button.hidden = !status.updateReady;
+  // A change after the click means the release asked to take over may be gone (a newer one replaced it and took
+  // no message): offer the button again. Asking twice is harmless.
+  button.disabled = false;
 }
