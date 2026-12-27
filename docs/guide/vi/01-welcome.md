@@ -18,13 +18,12 @@ Park-Core có chín bài học, từ dễ đến khó. Xong bài này thì bài 
 
 Một chiếc laptop hoặc máy tính để bàn là đủ, không phải cài đặt gì trước.
 
-1. **Màn hình.** Cần rộng ít nhất 1024 điểm ảnh, nên điện thoại chưa phù hợp. Nếu cửa sổ hẹp hơn, một dải thông báo hiện ở đầu trang: hãy mở rộng cửa sổ hoặc thu nhỏ trang.
-2. **Trình duyệt.** Cần có WebGL2, công nghệ vẽ hình 3D trên trang web. Hãy dùng Chrome hoặc Edge bản mới.
-3. **Bàn phím và chuột.** Bạn lái được ngay, không phải thiết lập gì.
-4. **Tay cầm hoặc vô lăng, nếu có.** Chọn ở {ui:inputSource} rồi thiết lập trước khi lái.
-5. **Mạng.** Chỉ cần cho lần mở đầu tiên. Khi màn hình chính hiện dòng {ui:offlineReady}, bạn có thể ngắt mạng mà vẫn lái được.
-
-> Không chắc máy mình có WebGL2? Cứ mở thử một bài. Nếu máy không hỗ trợ, màn hình sẽ báo cho bạn biết.
+1. **Máy tính.** Máy yếu nhất đã đo là laptop Intel Core i5-13420H, đồ họa tích hợp, RAM 16 GB: khoảng 60 hình mỗi giây trên cả sáu bản đồ, ở mức đồ họa cao nhất. Máy yếu hơn có thể vẫn chạy được. Nếu hình bị giật, hãy giảm mức đồ họa theo [chương 11](11-settings.md).
+2. **Màn hình.** Cần rộng ít nhất 1024 điểm ảnh, nên điện thoại chưa phù hợp. Nếu cửa sổ hẹp hơn, một dải thông báo hiện ở đầu trang: hãy mở rộng cửa sổ hoặc thu nhỏ trang.
+3. **Trình duyệt.** Cần có WebGL2, công nghệ vẽ hình 3D trên trang web. Hãy dùng Chrome hoặc Edge bản mới. Không chắc máy có WebGL2? Cứ mở thử một bài: nếu máy không hỗ trợ, màn hình sẽ báo cho bạn biết.
+4. **Bàn phím và chuột.** Bạn lái được ngay, không phải thiết lập gì.
+5. **Tay cầm hoặc vô lăng, nếu có.** Chọn ở {ui:inputSource} rồi thiết lập trước khi lái.
+6. **Mạng.** Chỉ cần cho lần mở đầu tiên. Khi màn hình chính hiện dòng {ui:offlineReady}, bạn có thể ngắt mạng mà vẫn lái được.
 
 ## Cách đọc tài liệu này
 
