@@ -299,6 +299,13 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     return view.preview === 'paused' && (view.state.kind === 'menu' || view.state.kind === 'paused')
       && !view.overlay && !view.calibrating && view.pauseReason !== 'contact';
   }
+  /** The screen with device controls that is drawn now, if any: the menu, the pause menu or a settings tab. */
+  function controlsPlace() {
+    const screen = layer.querySelector<HTMLElement>('[data-screen]');
+    if (screen?.classList.contains('pause-dock')) return 'pause';
+    if (screen?.dataset.screen === 'settings') return screen.querySelector('[role="tab"][aria-selected="true"]')!.id;
+    return screen?.dataset.screen === 'menu' ? 'menu' : null;
+  }
   function drawScreen() {
     pauseButton.setActive(!disposed && context.settings.inputSource === 'gamepad' && atPauseMenu());
     refreshDeviceContext();
@@ -308,9 +315,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const sessionControls = root.querySelector<HTMLElement>('#session-controls')!;
     sessionControls.inert = Boolean(view.overlay || view.calibrating);
     if (canvas) canvas.inert = view.preview !== 'running' || Boolean(view.overlay || view.calibrating);
-    // Keep focus on the menu control that caused this redraw (vehicle, input source, device).
+    // Keep focus on the control that caused this redraw (vehicle, input source, device).
     const focused = document.activeElement;
-    const refocusId = layer.querySelector('[data-screen="menu"]') && focused instanceof HTMLElement &&
+    const place = controlsPlace();
+    const refocusId = place && focused instanceof HTMLElement &&
       layer.contains(focused) && focused.id && !focused.dataset.stageId ? focused.id : '';
     const menuScroll = layer.querySelector('[data-screen="menu"]') ? layer.scrollTop : 0;
     unmountScreen?.();
@@ -353,10 +361,11 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       );
     }
     if (menuScroll > 0 && atMenu()) layer.scrollTop = menuScroll;
-    if (refocusId && !view.overlay && view.state.kind === 'menu' && view.preview === 'closed') {
-      // A control that disappeared (e.g. verify saved calibration) hands focus to the next
-      // device control instead of jumping back to the lesson cards.
-      const target = [`[id="${refocusId}"]`, '#calibrate-device', '#input-device', '#input-source input:checked']
+    if (refocusId && place === controlsPlace()) {
+      // A control that disappeared (e.g. verify saved calibration) hands focus to the next device control
+      // instead of jumping back to the lesson cards. The pause menu goes on to its main button.
+      const target = [`[id="${refocusId}"]`,
+        ...(place === 'pause' ? [] : ['#calibrate-device', '#input-device', '#input-source input:checked'])]
         .map((selector) => layer.querySelector(selector))
         .find((node): node is HTMLElement => node instanceof HTMLElement &&
           !(node instanceof HTMLButtonElement && node.disabled));
