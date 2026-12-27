@@ -55,26 +55,24 @@ function ring(car: Car, distanceM: number): { rightM: number; backM: number }[] 
 
 /** How far each mark on the ground shows from its true place, the worst first. */
 async function groundErrors(page: Page, picture: Box, car: Car, heightM: number, distancesM = [0.3, 1, 1.9]) {
-  const found: { rightM: number; backM: number; offM: number }[] = [];
-  for (const distanceM of distancesM) {
-    const spots = ring(car, distanceM);
-    const blocks: Block[] = spots.map((spot) => ({ ...spot, widthM: 0.14, heightM }));
-    const around = 0.25 / (2 * REACH_M) * picture.width;
-    const boxes = spots.map(({ rightM, backM }) => {
-      const { x, y } = onPlan(picture, rightM, backM);
-      return { x: Math.round(x - around), y: Math.round(y - around), width: Math.round(2 * around), height: Math.round(2 * around) };
-    });
-    const shown = await page.evaluate(([marks, where]) => {
-      window.reversing!.blocks(marks);
-      // Every part of the picture is drawn again by then.
-      window.reversing!.run(0.2);
-      return window.reversing!.painted(where);
-    }, [blocks, boxes] as const);
-    shown.forEach(({ x, y }, i) => {
-      const { rightM, backM } = spots[i]!, plan = onPlan(picture, rightM, backM);
-      found.push({ rightM, backM, offM: Math.hypot(x - plan.x, y - plan.y) / picture.width * 2 * REACH_M });
-    });
-  }
+  // All at once: no two are nearer than 0.6 m, and a box reaches 0.25 m to each side of its own.
+  const spots = distancesM.flatMap((distanceM) => ring(car, distanceM));
+  const blocks: Block[] = spots.map((spot) => ({ ...spot, widthM: 0.14, heightM }));
+  const around = 0.25 / (2 * REACH_M) * picture.width;
+  const boxes = spots.map(({ rightM, backM }) => {
+    const { x, y } = onPlan(picture, rightM, backM);
+    return { x: Math.round(x - around), y: Math.round(y - around), width: Math.round(2 * around), height: Math.round(2 * around) };
+  });
+  const shown = await page.evaluate(([marks, where]) => {
+    window.reversing!.blocks(marks);
+    // Every part of the picture is drawn again by then.
+    window.reversing!.run(0.2);
+    return window.reversing!.painted(where);
+  }, [blocks, boxes] as const);
+  const found = shown.map(({ x, y }, i) => {
+    const { rightM, backM } = spots[i]!, plan = onPlan(picture, rightM, backM);
+    return { rightM, backM, offM: Math.hypot(x - plan.x, y - plan.y) / picture.width * 2 * REACH_M };
+  });
   // A mark that does not show counts as the worst.
   return found.sort((a, b) => (Number.isNaN(b.offM) ? Infinity : b.offM) - (Number.isNaN(a.offM) ? Infinity : a.offM));
 }
@@ -102,15 +100,24 @@ for (const car of CARS) {
       left: [-mirror[0], mirror[1], mirror[2]], right: mirror,
     } as const;
     const heightM = 0.3;
-    for (const [side, rightM, backM] of [
-      ['front', 0.2, -3.6], ['rear', -0.2, 3.6], ['left', -2, 0.3], ['right', 2, 0.3],
-    ] as const) {
-      const [x, z, up] = cameras[side];
-      const [post] = await page.evaluate(([block, box]) => {
-        window.reversing!.blocks([block]);
-        window.reversing!.run(0.2);
-        return window.reversing!.painted([box]);
-      }, [{ rightM, backM, widthM: 0.08, heightM }, picture] as const);
+    // Where each stands, and the corners of the part of the picture that is its own.
+    const posts = [
+      ['front', 0.2, -3.6, [-1.5, -5], [1.5, -2.7]], ['rear', -0.2, 3.6, [-1.5, 2.8], [1.5, 5]],
+      ['left', -2, 0.3, [-5, -2.5], [-1.2, 2.5]], ['right', 2, 0.3, [1.2, -2.5], [5, 2.5]],
+    ] as const;
+    const shown = await page.evaluate(([blocks, boxes]) => {
+      window.reversing!.blocks(blocks);
+      window.reversing!.run(0.2);
+      return window.reversing!.painted(boxes);
+    }, [
+      posts.map(([, rightM, backM]) => ({ rightM, backM, widthM: 0.08, heightM })),
+      posts.map(([, , , from, to]) => {
+        const { x, y } = onPlan(picture, from[0], from[1]), end = onPlan(picture, to[0], to[1]);
+        return { x: Math.round(x), y: Math.round(y), width: Math.round(end.x - x), height: Math.round(end.y - y) };
+      }),
+    ] as const);
+    for (const [i, [side, rightM, backM]] of posts.entries()) {
+      const [x, z, up] = cameras[side], post = shown[i];
       // The ray through its top meets the ground this many times as far from the camera.
       const stretch = up / (up - heightM);
       const foot = onPlan(picture, rightM, backM);

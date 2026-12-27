@@ -141,9 +141,13 @@ async function open(plan: ReversingPlan): Promise<void> {
     return most;
   };
   /** A part of the canvas as it is drawn, bottom row first. */
-  const read = (box: { x: number; y: number; width: number; height: number }) => {
+  const read = (box: Box) => {
     // The canvas holds what was drawn only until the browser shows it.
     run(1 / 60);
+    return readDrawn(box);
+  };
+  /** Reads the frame that `run` has just drawn: software GL takes a third of a second for one more. */
+  const readDrawn = (box: Box) => {
     const gl = renderer.getContext();
     const ratio = canvas.width / canvas.clientWidth;
     const [width, height] = [Math.round(box.width * ratio), Math.round(box.height * ratio)];
@@ -180,25 +184,28 @@ async function open(plan: ReversingPlan): Promise<void> {
         return block;
       });
     },
-    painted: (boxes) => boxes.map((box) => {
-      const { data, width, height, ratio } = read(box);
-      let sumX = 0, sumY = 0, sum = 0;
-      const edges = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-      for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
-        const at = 4 * (row * width + column);
-        // How much of the pixel is painted, more or less: the paint has no green and all else has.
-        const weight = Math.min(data[at]!, data[at + 2]!) - data[at + 1]!;
-        if (weight < 40) continue;
-        const [x, y] = [box.x + column / ratio, box.y + box.height - (row + 1) / ratio];
-        sumX += weight * (x + 0.5 / ratio);
-        sumY += weight * (y + 0.5 / ratio);
-        sum += weight;
-        if (weight < 128) continue;
-        edges.left = Math.min(edges.left, x); edges.right = Math.max(edges.right, x + 1 / ratio);
-        edges.top = Math.min(edges.top, y); edges.bottom = Math.max(edges.bottom, y + 1 / ratio);
-      }
-      return { x: sumX / sum, y: sumY / sum, ...edges };
-    }),
+    painted(boxes) {
+      run(1 / 60);
+      return boxes.map((box) => {
+        const { data, width, height, ratio } = readDrawn(box);
+        let sumX = 0, sumY = 0, sum = 0;
+        const edges = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+        for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
+          const at = 4 * (row * width + column);
+          // How much of the pixel is painted, more or less: the paint has no green and all else has.
+          const weight = Math.min(data[at]!, data[at + 2]!) - data[at + 1]!;
+          if (weight < 40) continue;
+          const [x, y] = [box.x + column / ratio, box.y + box.height - (row + 1) / ratio];
+          sumX += weight * (x + 0.5 / ratio);
+          sumY += weight * (y + 0.5 / ratio);
+          sum += weight;
+          if (weight < 128) continue;
+          edges.left = Math.min(edges.left, x); edges.right = Math.max(edges.right, x + 1 / ratio);
+          edges.top = Math.min(edges.top, y); edges.bottom = Math.max(edges.bottom, y + 1 / ratio);
+        }
+        return { x: sumX / sum, y: sumY / sum, ...edges };
+      });
+    },
     changed(box, change) {
       const before = read(box).data;
       window.reversing!.settings(change);
