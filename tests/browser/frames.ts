@@ -45,6 +45,12 @@ export async function waitForSimulation(page: Page, seconds: number): Promise<vo
     .toBeGreaterThanOrEqual(start + seconds);
 }
 
+/** Simulated seconds of the drive, or null once it has ended: a lesson takes its counters with it. */
+function simulatedS(page: Page): Promise<number | null> {
+  return page.evaluate(() => (window as unknown as { __parkCoreRenderStats?: () => RenderStats })
+    .__parkCoreRenderStats?.().simulationS ?? null);
+}
+
 /**
  * Polls `met` until it holds. Fails once `seconds` of simulated drive time pass without it, so the
  * budget is the app's time, not the runner's (wall time is capped only to catch a stalled drive).
@@ -57,7 +63,7 @@ export async function untilSimulated(
   const message = `${what} within ${seconds} simulated seconds`;
   await expect.poll(async () => {
     if (await met()) state = 'met';
-    else if ((await renderStats(page)).simulationS - start > seconds) state = 'expired';
+    else if ((await simulatedS(page) ?? start) - start > seconds) state = 'expired';
     return state;
   }, { intervals: [50, 100, 250], timeout: Math.max(5000, seconds * WALL_MS_PER_SIMULATED_S), message })
     .not.toBe('waiting');
