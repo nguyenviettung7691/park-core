@@ -38,6 +38,8 @@ The mirrors show you what is behind and beside the car without turning your head
 
 The third mirror is on the right, outside the front passenger’s door. Move the mouse right to see it.
 
+> Look at the soft dark patch on the ground under another car. It shows where that car stands, so you can judge better how far away it is, also in the mirrors and the camera pictures.
+
 ## Adjust the mirrors
 
 If a mirror shows too much sky or too much of the car’s side, adjust it as in a real car.

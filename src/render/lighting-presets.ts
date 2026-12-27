@@ -19,6 +19,8 @@ export interface LightingState {
   readonly fogFarM: number | null;
   /** Fraction for LitMaterials.setEmissiveFloor. */
   readonly dashboardEmissive: number;
+  /** How dark the ground is under a car (car-shadows.ts): 0 for not at all, 1 for black. */
+  readonly carShadow: number;
 }
 
 interface TimePreset {
@@ -33,6 +35,7 @@ interface TimePreset {
   readonly hemiIntensity: number;
   readonly background: number;
   readonly dashboardEmissive: number;
+  readonly carShadow: number;
 }
 
 // Tuned by eye on all six maps. Units are "flat colour" (weather-scene scales by pi): on a
@@ -42,32 +45,32 @@ const TIME_PRESETS: Record<TimeOfDay, TimePreset> = {
   daybreak: {
     elevationDeg: 12, azimuthDeg: 100, sunColor: 0xffb98a, sunIntensity: 0.45,
     skyColor: 0xb8c4e0, groundColor: 0x8a8490, hemiIntensity: 0.45,
-    background: 0xf2c9a8, dashboardEmissive: 0.02,
+    background: 0xf2c9a8, dashboardEmissive: 0.02, carShadow: 0.5,
   },
   daytime: {
     elevationDeg: 45, azimuthDeg: 120, sunColor: 0xfff4e0, sunIntensity: 0.5,
     skyColor: 0xcfe6ff, groundColor: 0xb8b4ac, hemiIntensity: 0.6,
-    background: 0xbfe0f5, dashboardEmissive: 0,
+    background: 0xbfe0f5, dashboardEmissive: 0, carShadow: 0.6,
   },
   noon: {
     elevationDeg: 72, azimuthDeg: 150, sunColor: 0xfffaf0, sunIntensity: 0.5,
     skyColor: 0xdbeeff, groundColor: 0xc8c4bc, hemiIntensity: 0.55,
-    background: 0xbfe0f5, dashboardEmissive: 0,
+    background: 0xbfe0f5, dashboardEmissive: 0, carShadow: 0.6,
   },
   afternoon: {
     elevationDeg: 38, azimuthDeg: 220, sunColor: 0xffe6bf, sunIntensity: 0.45,
     skyColor: 0xc8dcf0, groundColor: 0xb0aaa0, hemiIntensity: 0.55,
-    background: 0xb4d4ea, dashboardEmissive: 0,
+    background: 0xb4d4ea, dashboardEmissive: 0, carShadow: 0.6,
   },
   sunset: {
     elevationDeg: 8, azimuthDeg: 255, sunColor: 0xff8a4a, sunIntensity: 0.4,
     skyColor: 0xc89aa8, groundColor: 0x6a5e66, hemiIntensity: 0.4,
-    background: 0xe8946a, dashboardEmissive: 0.02,
+    background: 0xe8946a, dashboardEmissive: 0.02, carShadow: 0.5,
   },
   night: {
     elevationDeg: 35, azimuthDeg: 200, sunColor: 0x8aa4d8, sunIntensity: 0.12,
     skyColor: 0x1c2848, groundColor: 0x0c0e18, hemiIntensity: 0.14,
-    background: 0x0a1020, dashboardEmissive: 0.05,
+    background: 0x0a1020, dashboardEmissive: 0.05, carShadow: 0.35,
   },
 };
 
@@ -80,15 +83,17 @@ interface WeatherModifier {
   readonly grey: number;
   /** 0..1 blend of sky/background towards black. */
   readonly darken: number;
+  /** What is left of a car's shadow: the less light comes from the sun, the softer it is. */
+  readonly carShadow: number;
 }
 
 const WEATHER_MODIFIERS: Record<Weather, WeatherModifier> = {
-  clear: { sunToHemi: 0, brightness: 1, grey: 0, darken: 0 },
-  cloudy: { sunToHemi: 0.6, brightness: 0.95, grey: 0.5, darken: 0.1 },
-  fog: { sunToHemi: 0.7, brightness: 0.9, grey: 0.7, darken: 0.05 },
-  'light-rain': { sunToHemi: 0.7, brightness: 0.8, grey: 0.6, darken: 0.2 },
-  'heavy-rain': { sunToHemi: 0.8, brightness: 0.65, grey: 0.7, darken: 0.35 },
-  storm: { sunToHemi: 0.9, brightness: 0.5, grey: 0.75, darken: 0.5 },
+  clear: { sunToHemi: 0, brightness: 1, grey: 0, darken: 0, carShadow: 1 },
+  cloudy: { sunToHemi: 0.6, brightness: 0.95, grey: 0.5, darken: 0.1, carShadow: 0.9 },
+  fog: { sunToHemi: 0.7, brightness: 0.9, grey: 0.7, darken: 0.05, carShadow: 0.6 },
+  'light-rain': { sunToHemi: 0.7, brightness: 0.8, grey: 0.6, darken: 0.2, carShadow: 0.75 },
+  'heavy-rain': { sunToHemi: 0.8, brightness: 0.65, grey: 0.7, darken: 0.35, carShadow: 0.65 },
+  storm: { sunToHemi: 0.9, brightness: 0.5, grey: 0.75, darken: 0.5, carShadow: 0.55 },
 };
 
 const GREY = 0x9aa0a6;
@@ -140,6 +145,7 @@ export const INDOOR_LIGHTING: LightingState = Object.freeze({
   fogColor: 0x2a2c30,
   fogFarM: null,
   dashboardEmissive: 0,
+  carShadow: 0.6,
 });
 
 export function lightingFor(conditions: Conditions, covered: boolean): LightingState {
@@ -159,5 +165,6 @@ export function lightingFor(conditions: Conditions, covered: boolean): LightingS
     fogColor: background,
     fogFarM: fogFarM(conditions.weather),
     dashboardEmissive: t.dashboardEmissive,
+    carShadow: t.carShadow * m.carShadow,
   };
 }

@@ -32,6 +32,13 @@ Keep the renderer, physics loop and interface light. Do not add a UI framework, 
 renderer or simulation loop, dynamic shadows, or a general engine layer such as an ECS or
 event bus.
 
+The dark patch on the ground under every car is a fixed shape, not a computed shadow.
+`src/render/car-shadows.ts` lays all patches as one mesh, so they take one draw call in each view,
+and each follows the floors, ramps and curbs under its car. They lie 3.5 cm over the floor: nothing a map
+paints on a floor may be higher than 3 cm, or it shows through. `src/render/lighting-presets.ts`
+says how dark they are at each time of day and in each weather.
+`tests/browser/car-shadows.spec.ts` measures that they never flicker.
+
 Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
 for simple lit ones at load, so time of day, weather and headlights work. It adds one small
 shader patch, which keeps the dashboard readable at night. three.js compiles one program

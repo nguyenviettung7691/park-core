@@ -5,6 +5,7 @@ import {
   WEATHERS,
   type Conditions,
   type TimeOfDay,
+  type Weather,
 } from '../world/weather/conditions';
 import { INDOOR_LIGHTING, lightingFor, luminance } from './lighting-presets';
 
@@ -98,6 +99,25 @@ describe('lightingFor', () => {
     const horizontal = s.hemiIntensity + s.sunIntensity * -s.sunDirection[1];
     expect(horizontal).toBeGreaterThan(0.9);
     expect(horizontal).toBeLessThan(1.15);
+  });
+
+  it('makes the shadow under a car fainter at night, in fog and in rain, and never takes it away', () => {
+    const shadow = (timeOfDay: TimeOfDay, weather: Weather) => lightingFor({ timeOfDay, weather }, false).carShadow;
+    for (const weather of WEATHERS) {
+      for (const timeOfDay of TIMES_OF_DAY) if (timeOfDay !== 'night') {
+        expect(shadow('night', weather)).toBeLessThan(shadow(timeOfDay, weather));
+      }
+    }
+    for (const timeOfDay of TIMES_OF_DAY) {
+      for (const weather of ['fog', 'light-rain', 'heavy-rain', 'storm'] as const) {
+        expect(shadow(timeOfDay, weather)).toBeLessThan(shadow(timeOfDay, 'clear'));
+      }
+      expect(shadow(timeOfDay, 'heavy-rain')).toBeLessThan(shadow(timeOfDay, 'light-rain'));
+      expect(shadow(timeOfDay, 'storm')).toBeLessThan(shadow(timeOfDay, 'heavy-rain'));
+      expect(shadow(timeOfDay, 'storm')).toBeGreaterThan(0.1);
+    }
+    // Under a deck the lamps shine, whatever the weather is outside.
+    expect(INDOOR_LIGHTING.carShadow).toBe(shadow('noon', 'clear'));
   });
 
   it('never brightens the sky or background in bad weather', () => {
