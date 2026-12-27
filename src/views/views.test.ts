@@ -1,17 +1,19 @@
 import {
-  Color, Group, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry,
-  Quaternion, Scene, Vector3, Vector4, WebGLRenderTarget,
+  Color, Group, HemisphereLight, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
+  Quaternion, Scene, ShaderMaterial, SpotLight, Vector3, Vector4, WebGLRenderTarget, type Camera,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BodyPose, VehicleTelemetry } from '../contracts';
+import type { BodyPose, Vec3Data, VehicleId, VehicleTelemetry } from '../contracts';
 import type { ColliderBox, RenderFrame } from '../runtime-types';
 import { buildPrototypeScene } from '../render/prototype';
 import { profiles } from '../vehicle/profiles';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
+import { deriveGeometry } from '../vehicle/geometry';
 import type { GraphicsSettings } from './graphics-settings';
-import { createViews } from './cameras';
+import { createViews, type ViewOptions } from './cameras';
 import { reflectPoint } from './mirror-optics';
 import { ZERO_MIRROR_OFFSETS } from './mirror-adjust';
+import { GROUND_LAYER_M, SURROUND_SIDES, surroundJoins, surroundShare, wheelGround } from './surround-camera';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 
 interface RenderCall {
@@ -114,14 +116,18 @@ function makeFrame(
   headingRad = 0,
   steeringWheelRad = 0,
   gear: VehicleTelemetry['gear'] = 'D',
+  vehicleId: VehicleId = 'sedan',
+  /** Up a slope ahead of the car. */
+  pitchRad = 0,
 ): RenderFrame {
   const pose: BodyPose = {
     positionM,
-    rotation: [0, Math.sin(headingRad / 2), 0, Math.cos(headingRad / 2)],
+    rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), headingRad)
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitchRad)).toArray(),
   };
   const telemetry: VehicleTelemetry = {
     simulationTimeS: 0,
-    vehicleId: 'sedan',
+    vehicleId,
     pose,
     headingRad,
     signedSpeedMps: 0,
@@ -137,8 +143,15 @@ function makeFrame(
     brake: 0,
   };
   const none = { colliderId: null, kind: null, state: 'none' } as const;
+  const profile = profiles[vehicleId];
+  const wheel = ([x, , z]: Vec3Data): BodyPose => ({
+    positionM: new Vector3(x, profile.tireRadiusM - profile.centerOfMassHeightM, z)
+      .applyQuaternion(new Quaternion(...pose.rotation)).add(new Vector3(...positionM)).toArray(),
+    rotation: pose.rotation,
+  });
+  const [a, b, c, d] = deriveGeometry(profile).wheelMountsLocalM;
   const snapshot = {
-    telemetry, wheelPoses: [pose, pose, pose, pose] as const,
+    telemetry, wheelPoses: [wheel(a), wheel(b), wheel(c), wheel(d)] as const,
     wheelEdges: [none, none, none, none] as const,
   };
   return { previous: snapshot, current: snapshot, alpha: 0 };
@@ -150,11 +163,13 @@ function makeFixture(
     mirrorQuality: 'high',
     overheadQuality: 'high',
   },
+  options: ViewOptions = {},
+  vehicleId: VehicleId = 'sedan',
 ) {
-  const profile = profiles.sedan;
+  const profile = profiles[vehicleId];
   const content = buildPrototypeScene(profile, boxes);
   const renderer = new FakeRenderer();
-  const views = createViews(renderer, content.scene, content.assets, profile, boxes, quality);
+  const views = createViews(renderer, content.scene, content.assets, profile, boxes, quality, options);
   const draw = (timeMs: number, frame = makeFrame()) => {
     content.apply(frame, new PerspectiveCamera());
     views.render(frame, timeMs);
@@ -168,6 +183,10 @@ function lastCameraCall(renderer: FakeRenderer, name: string): RenderCall {
   if (!call) throw new Error(`Missing render for ${name}`);
   return call;
 }
+
+/** The passes of the 360° camera into its five pictures. */
+const isPart = (name: string) => /^overhead-(ground|front|rear|left|right)-camera$/.test(name);
+const partNames = (calls: readonly RenderCall[]) => calls.map(({ camera }) => camera.name).filter(isPart);
 
 describe('renderAuxiliaryPass', () => {
   it.each([false, true])('restores renderer and camera state after render (throws: %s)', (throws) => {
@@ -350,7 +369,7 @@ describe('camera and auxiliary views', () => {
     expect(camera.position.distanceTo(orbitedPosition)).toBeGreaterThan(0.1);
   });
 
-  it('throttles mirror and overhead captures without catch-up and maps the inset to WebGL pixels', () => {
+  it('throttles mirror captures without catch-up and maps the 360° picture to WebGL pixels', () => {
     const fixture = makeFixture();
     fixtures.push(fixture);
     fixture.views.setCamera('chase');
@@ -361,18 +380,11 @@ describe('camera and auxiliary views', () => {
     const calls = fixture.renderer.calls;
     expect(calls.filter((call) => call.camera.name === 'chase-camera')).toHaveLength(5);
     expect(calls.filter((call) => call.camera.name.startsWith('mirror-'))).toHaveLength(9);
-    const overhead = calls.filter((call) => call.camera.name === 'overhead-camera');
-    expect(overhead).toHaveLength(3);
-    expect(overhead.every((call) => call.target?.width === 320 && call.target.height === 320)).toBe(true);
-    const overheadCamera = overhead[0]?.camera as OrthographicCamera;
-    expect(overheadCamera.up.x).toBeCloseTo(0, 6);
-    expect(overheadCamera.up.z).toBeCloseTo(-1, 6);
-
     const composite = lastCameraCall(fixture.renderer, 'overhead-composite');
     expect(composite.viewport).toEqual(new Vector4(1924, 36, 600, 600));
     expect(composite.scissor).toEqual(new Vector4(1924, 36, 600, 600));
     expect(composite.scissorTest).toBe(true);
-    expect(overhead.every((call) => (call.layerMask & (1 << 2)) === 0)).toBe(true);
+    expect(calls.filter((call) => isPart(call.camera.name)).every((call) => (call.layerMask & (1 << 2)) === 0)).toBe(true);
     expect(calls.filter((call) => call.camera.name.startsWith('mirror-'))
       .every((call) => (call.layerMask & (1 << 1)) === 0)).toBe(true);
   });
@@ -402,19 +414,18 @@ describe('camera and auxiliary views', () => {
       expect(lastCameraCall(fixture.renderer, 'reversing-camera').target?.width).toBe(1024);
     });
 
-    it('leaves the path estimate out of its picture, and only out of its picture', () => {
+    it('leaves the path estimate out of its picture', () => {
       const fixture = makeFixture();
       fixtures.push(fixture);
       fixture.views.resize(1920, 1080, 1);
       fixture.views.setReversingCamera(true);
       fixture.views.setTrajectory(true);
-      fixture.views.setOverhead(true);
       const path = fixture.content.scene.getObjectByName('trajectory-estimate')!;
       const shown = new Map<string, boolean>();
       fixture.renderer.onRender = () => { shown.set(fixture.renderer.calls.at(-1)!.camera.name, path.visible); };
       inGear(fixture, 'R', 0);
       expect(shown.get('reversing-camera')).toBe(false);
-      expect(shown.get('overhead-camera')).toBe(true);
+      expect(shown.get('driver-camera')).toBe(true);
       expect(path.visible).toBe(true);
     });
 
@@ -426,7 +437,8 @@ describe('camera and auxiliary views', () => {
       fixture.content.apply(frame, new PerspectiveCamera());
       fixture.views.renderEverything(frame, 0);
       const names = fixture.renderer.calls.map(({ camera }) => camera.name);
-      for (const name of ['reversing-camera', 'reversing-composite', 'overhead-camera', 'overhead-composite']) {
+      for (const name of ['reversing-camera', 'reversing-composite', 'overhead-ground-camera', 'overhead-front-camera',
+        'overhead-rear-camera', 'overhead-left-camera', 'overhead-right-camera', 'overhead-car-camera', 'overhead-composite']) {
         expect(names.filter((candidate) => candidate === name)).toHaveLength(1);
       }
       fixture.views.render(frame, 1);
@@ -449,23 +461,22 @@ describe('camera and auxiliary views', () => {
     expect(mirrorCount()).toBe(6);
   });
 
-  it('calls beforeView once per scene pass with that pass camera, just before it renders', () => {
+  it('calls beforeView before each scene pass with its camera, and once for the passes of the 360° camera', () => {
     const profile = profiles.sedan;
     const content = buildPrototypeScene(profile, []);
     const renderer = new FakeRenderer();
     const seen: string[] = [];
-    const rendered: string[] = [];
+    const order: string[] = [];
     renderer.onRender = () => {
       const call = renderer.calls[renderer.calls.length - 1];
-      if (call) rendered.push(call.camera.name);
+      if (call) order.push(call.camera.name);
     };
     const views = createViews(renderer, content.scene, content.assets, profile, [], {
       mirrorQuality: 'high', overheadQuality: 'high',
     }, {
       beforeView: (camera) => {
-        // Each beforeView must come right before its own pass.
-        expect(rendered).toHaveLength(seen.length);
         seen.push(camera.name);
+        order.push(`light ${camera.name}`);
       },
     });
     fixtures.push({ content, renderer, views, draw: () => {}, boxes: [] });
@@ -476,27 +487,22 @@ describe('camera and auxiliary views', () => {
     content.apply(frame, new PerspectiveCamera());
     views.render(frame, 0);
 
-    expect(seen).toEqual([
-      'mirror-rear-camera', 'mirror-left-camera', 'mirror-right-camera',
-      'chase-camera', 'overhead-camera',
-    ]);
-    expect(rendered.filter((name) => name !== 'overhead-composite')).toEqual(seen);
+    const own = ['mirror-rear-camera', 'mirror-left-camera', 'mirror-right-camera', 'chase-camera'];
+    // The 360° camera's stands in the middle of the car, whose light is that of the whole picture.
+    expect(seen).toEqual([...own, 'overhead-car-camera', 'overhead-middle']);
+    expect(order).toEqual([...[...own, 'overhead-car-camera'].flatMap((name) => [`light ${name}`, name]), 'light overhead-middle',
+      ...['ground', ...SURROUND_SIDES].map((part) => `overhead-${part}-camera`), 'overhead-composite']);
   });
 
-  it('halves mirror and overhead render-target dimensions at low quality', () => {
+  it('halves the mirror render targets at low quality', () => {
     const fixture = makeFixture([], { mirrorQuality: 'low', overheadQuality: 'low' });
     fixtures.push(fixture);
-    fixture.views.setOverhead(true);
     fixture.draw(0);
 
     expect(fixture.renderer.calls
       .filter((call) => call.camera.name.startsWith('mirror-'))
       .map((call) => [call.target?.width, call.target?.height]))
       .toEqual([[256, 64], [128, 76], [128, 76]]);
-    const overhead = fixture.renderer.calls.find(
-      (call) => call.camera.name === 'overhead-camera',
-    );
-    expect([overhead?.target?.width, overhead?.target?.height]).toEqual([160, 160]);
   });
 
   it('keeps all mirror surfaces in the driver frustum and faces them away from housings', () => {
@@ -675,7 +681,8 @@ describe('camera and auxiliary views', () => {
     fixture.views.setReversingCamera(true);
     fixture.draw(0, makeFrame([0, 0.52, 0], 0, 0, 'R'));
     const targets = [...fixture.renderer.targets];
-    expect(targets).toHaveLength(5);
+    // Three mirrors, the reversing camera, the five parts of the 360° picture and the learner's car in it.
+    expect(targets).toHaveLength(10);
     const dispose = targets.map((target) => vi.spyOn(target, 'dispose'));
 
     fixture.views.dispose();
@@ -683,21 +690,6 @@ describe('camera and auxiliary views', () => {
 
     for (const spy of dispose) expect(spy).toHaveBeenCalledTimes(1);
     fixture.content.dispose();
-  });
-
-  it('moves the overhead near plane 0.4 m under a slab above the car and restores it on the roof', () => {
-    const slab: ColliderBox = {
-      id: 'l1', kind: 'ground', centerM: [0, 2.675, 0], halfExtentsM: [20, 0.125, 20], yawRad: 0,
-    };
-    const fixture = makeFixture([slab]);
-    fixtures.push(fixture);
-    fixture.views.setOverhead(true);
-    fixture.draw(0);
-    const camera = lastCameraCall(fixture.renderer, 'overhead-camera').camera as OrthographicCamera;
-    const y = fixture.content.assets.vehicle.position.y;
-    expect(camera.near).toBeCloseTo(20 - (2.55 - y) + 0.4, 6);
-    fixture.draw(100, makeFrame([0, 3.4, 0]));
-    expect(camera.near).toBe(0.1);
   });
 
   it('shortens the chase arm under a slab overhead but not for the floor under the car', () => {
@@ -725,5 +717,272 @@ describe('camera and auxiliary views', () => {
     expect(arm([])).toBeCloseTo(full, 6);
     expect(arm([under])).toBeCloseTo(full, 6);
     expect(arm([under, over])).toBeLessThan(full - 0.5);
+  });
+});
+
+describe('the 360° camera (#165)', () => {
+  const fixtures: ReturnType<typeof makeFixture>[] = [];
+  afterEach(() => {
+    for (const fixture of fixtures.splice(0)) {
+      fixture.views.dispose();
+      fixture.content.dispose();
+    }
+  });
+  function open(quality: 'high' | 'low' = 'high', options: ViewOptions = {}, vehicleId: VehicleId = 'sedan') {
+    const fixture = makeFixture([], { mirrorQuality: quality, overheadQuality: quality }, options, vehicleId);
+    fixtures.push(fixture);
+    fixture.views.resize(1920, 1080, 1);
+    fixture.views.setOverhead(true);
+    return fixture;
+  }
+  const uniforms = (fixture: ReturnType<typeof makeFixture>) => {
+    const { scene } = lastCameraCall(fixture.renderer, 'overhead-composite');
+    return ((scene.getObjectByName('overhead-composite-surface') as Mesh).material as ShaderMaterial).uniforms;
+  };
+
+  /**
+   * Where the picture shows a point of the world, in metres right of and behind the middle of the car, as the shader
+   * puts it together: once for the ground, once for each camera whose part of the picture it falls in.
+   */
+  function shownAt(fixture: ReturnType<typeof makeFixture>, frame: RenderFrame, world: Vector3) {
+    const profile = profiles[frame.current.telemetry.vehicleId];
+    const ground = wheelGround(new Matrix4(), frame, profile);
+    const local = world.clone().applyMatrix4(ground.clone().invert());
+    const parts = local.y <= GROUND_LAYER_M ? ['ground' as const] : SURROUND_SIDES;
+    const places = uniforms(fixture).places!.value as Matrix4[];
+    const found: { part: string; x: number; z: number; share: number }[] = [];
+    for (const part of parts) {
+      const { camera } = lastCameraCall(fixture.renderer, `overhead-${part}-camera`);
+      const seen = world.clone().project(camera);
+      if (Math.abs(seen.x) > 1 || Math.abs(seen.y) > 1 || Math.abs(seen.z) > 1) continue;
+      // The place of the picture whose spot in this camera's picture is `seen`: a flat map, so two steps tell it.
+      const place = places[part === 'ground' ? 0 : 1 + SURROUND_SIDES.indexOf(part)]!;
+      const spot = (x: number, z: number) => new Vector3(x, GROUND_LAYER_M, z).applyMatrix4(place);
+      const from = spot(0, 0), ex = spot(1, 0).sub(from), ez = spot(0, 1).sub(from), to = seen.sub(from);
+      const det = ex.x * ez.y - ex.y * ez.x;
+      const x = (to.x * ez.y - to.y * ez.x) / det, z = (ex.x * to.y - ex.y * to.x) / det;
+      const share = part === 'ground' ? 1 : surroundShare(part, surroundJoins(profile), x, z);
+      if (share > 0) found.push({ part, x, z, share });
+    }
+    return { local, found };
+  }
+
+  const stands = [
+    { what: 'on level ground', at: [0, 0, 0] as const, headingRad: 0, pitchRad: 0 },
+    { what: 'turned', at: [7, 0, -3] as const, headingRad: 0.7, pitchRad: 0 },
+    { what: 'on a ramp', at: [-15, 1.4, 2] as const, headingRad: 2.4, pitchRad: Math.atan(1 / 8) },
+  ];
+  /** The car with its tyres on the ground at `at`. */
+  function standing(vehicleId: VehicleId, { at, headingRad, pitchRad }: typeof stands[number], aheadM = 0) {
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), headingRad)
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitchRad));
+    const middle = new Vector3(0, profiles[vehicleId].centerOfMassHeightM, -aheadM).applyQuaternion(turn).add(new Vector3(...at));
+    return makeFrame(middle.toArray(), headingRad, 0, 'D', vehicleId, pitchRad);
+  }
+  /** Within `reachM` of the car, all round it. */
+  function* around(vehicleId: VehicleId, reachM: number) {
+    const { frontAxleZ, rearAxleZ } = deriveGeometry(profiles[vehicleId]);
+    const front = frontAxleZ - profiles[vehicleId].frontOverhangM, rear = rearAxleZ + profiles[vehicleId].rearOverhangM;
+    for (let x = -0.9 - reachM; x <= 0.9 + reachM + 1e-9; x += 0.25) for (let z = front - reachM; z <= rear + reachM + 1e-9; z += 0.25) {
+      const away = Math.hypot(Math.max(0, Math.abs(x) - 0.9), Math.max(0, front - z, z - rear));
+      if (away > 0 && away <= reachM) yield [x, z] as const;
+    }
+  }
+
+  describe.each(['sedan', 'cuv'] as const)('of the %s', (vehicleId) => {
+    it.each(stands)('shows whatever lies on the ground within 2 m in its true place, $what', (stand) => {
+      const fixture = open('high', {}, vehicleId);
+      const frame = standing(vehicleId, stand);
+      fixture.draw(0, frame);
+      const ground = wheelGround(new Matrix4(), frame, profiles[vehicleId]);
+      for (const heightM of [0, 0.03, 0.04]) for (const [x, z] of around(vehicleId, 2)) {
+        const { found } = shownAt(fixture, frame, new Vector3(x, heightM, z).applyMatrix4(ground));
+        expect(found, `${x}, ${z}`).toHaveLength(1);
+        expect(Math.hypot(found[0]!.x - x, found[0]!.z - z), `${x}, ${z}`).toBeLessThan(0.001);
+      }
+    });
+
+    it('keeps the ground in place while the car moves on between two drawings', () => {
+      const fixture = open('low', {}, vehicleId);
+      fixture.draw(0, standing(vehicleId, stands[0]!));
+      const calls = partNames(fixture.renderer.calls).length;
+      // 30 ms at 25 km/h, and turning.
+      const moved = standing(vehicleId, { ...stands[0]!, headingRad: 0.05 }, 0.2);
+      fixture.draw(30, moved);
+      expect(partNames(fixture.renderer.calls)).toHaveLength(calls);
+      const ground = wheelGround(new Matrix4(), moved, profiles[vehicleId]);
+      for (const [x, z] of around(vehicleId, 2)) {
+        const { found } = shownAt(fixture, moved, new Vector3(x, 0.01, z).applyMatrix4(ground));
+        expect(Math.hypot(found[0]!.x - x, found[0]!.z - z), `${x}, ${z}`).toBeLessThan(0.001);
+      }
+    });
+
+    it('makes what stands up lean away from the car on all four sides, its foot in its true place', () => {
+      const fixture = open('high', {}, vehicleId);
+      const frame = standing(vehicleId, stands[0]!);
+      fixture.draw(0, frame);
+      for (const [part, x, z] of [['front', 0.3, -3.6], ['rear', -0.3, 3.6], ['left', -2, 0.4], ['right', 2, 0.4]] as const) {
+        const outwards = (heightM: number) => {
+          const { found } = shownAt(fixture, frame, new Vector3(x, heightM, z));
+          expect(found.map((shown) => shown.part), `${part} at ${heightM} m`).toEqual([part]);
+          const along = x < -1 ? -found[0]!.x : x > 1 ? found[0]!.x : Math.abs(found[0]!.z);
+          return along - (Math.abs(x) > 1 ? 2 : 3.6);
+        };
+        expect(outwards(GROUND_LAYER_M + 0.001), part).toBeCloseTo(0, 2);
+        const [shin, knee] = [outwards(0.15), outwards(0.3)];
+        expect(shin, part).toBeGreaterThan(0.1);
+        expect(knee, part).toBeGreaterThan(2 * shin);
+      }
+    });
+  });
+
+  it('draws one part after another: all of them when it opens, then a third of them at a time', () => {
+    const drawn = (quality: 'high' | 'low', times: readonly number[]) => {
+      const fixture = open(quality);
+      return times.map((time) => {
+        const from = fixture.renderer.calls.length;
+        fixture.draw(time);
+        return partNames(fixture.renderer.calls.slice(from)).map((name) => name.split('-')[1]).join(' ');
+      });
+    };
+    const all = 'ground front rear left right';
+    expect(drawn('high', [0, 17, 33, 50, 67])).toEqual([all, 'front rear', 'left right', 'ground', 'front rear']);
+    // At most 90 times a second.
+    expect(drawn('high', [0, 7, 14, 21, 28])).toEqual([all, '', 'front rear', '', 'left right']);
+    // At most 20 times a second, to cost no more than the single picture of old.
+    expect(drawn('low', [0, 17, 34, 51, 68, 85, 102, 119, 136, 153])).toEqual([all, '', '', 'front rear', '', '', 'left right', '', '', 'ground']);
+  });
+
+  it('opens on new pictures, however old the last ones are', () => {
+    const fixture = open();
+    fixture.draw(0);
+    fixture.views.setOverhead(false);
+    fixture.draw(5);
+    fixture.views.setOverhead(true);
+    const from = fixture.renderer.calls.length;
+    fixture.draw(9);
+    expect(partNames(fixture.renderer.calls.slice(from))).toHaveLength(5);
+  });
+
+  it('draws small pictures, at low quality with a quarter of the pixels and no smoothing', () => {
+    const sizes = (quality: 'high' | 'low') => {
+      const fixture = open(quality);
+      fixture.draw(0);
+      return fixture.renderer.calls.filter(({ camera }) => isPart(camera.name))
+        .map(({ target }) => ({ pixels: target!.width * target!.height, samples: target!.samples }));
+    };
+    const high = sizes('high'), low = sizes('low');
+    const sum = (list: typeof high) => list.reduce((total, { pixels }) => total + pixels, 0);
+    expect(sum(high)).toBeLessThan(400_000);
+    expect(sum(low) / sum(high)).toBeCloseTo(0.25, 1);
+    expect(high.every(({ samples }) => samples === 4)).toBe(true);
+    expect(low.every(({ samples }) => samples === 0)).toBe(true);
+  });
+
+  it("leaves the learner's car and the path estimate out of its pictures, but not the car's lamps", () => {
+    const fixture = open();
+    const { vehicle } = fixture.content.assets;
+    const lamp = new SpotLight();
+    vehicle.add(lamp);
+    fixture.views.setTrajectory(true);
+    const path = fixture.content.scene.getObjectByName('trajectory-estimate')!;
+    const seen: { name: string; car: boolean; lamp: boolean; path: boolean }[] = [];
+    fixture.renderer.onRender = () => {
+      const { camera } = fixture.renderer.calls.at(-1)!;
+      seen.push({ name: camera.name, lamp: lamp.visible, path: path.visible,
+        car: vehicle.visible && vehicle.children.some((node) => node !== lamp && node.visible) });
+    };
+    fixture.draw(0);
+    const parts = seen.filter(({ name }) => isPart(name));
+    expect(parts).toHaveLength(5);
+    for (const part of parts) expect(part).toEqual({ name: part.name, car: false, lamp: true, path: false });
+    expect(seen.find(({ name }) => name === 'overhead-car-camera')).toMatchObject({ car: true, path: false });
+    expect(vehicle.children.every(({ visible }) => visible)).toBe(true);
+    expect(path.visible).toBe(true);
+  });
+
+  it('puts all back when a pass throws', () => {
+    const fixture = open();
+    const { scene, assets: { vehicle } } = fixture.content;
+    const background = scene.background;
+    const shown = vehicle.children.map(({ visible }) => visible);
+    for (const failing of ['overhead-car-camera', 'overhead-ground-camera', 'overhead-left-camera']) {
+      fixture.renderer.onRender = () => { if (fixture.renderer.calls.at(-1)!.camera.name === failing) throw new Error(failing); };
+      expect(() => { fixture.draw(0); }, failing).toThrow(failing);
+      expect(vehicle.children.map(({ visible }) => visible)).toEqual(shown);
+      expect(scene.children.every(({ visible, name }) => visible || name === 'trajectory-estimate')).toBe(true);
+      expect(scene.background).toBe(background);
+      expect(fixture.renderer.clearAlpha).toBe(1);
+      expect(fixture.renderer.target).toBeNull();
+      fixture.views.setOverhead(false);
+      fixture.views.setOverhead(true);
+    }
+  });
+
+  it("shows a picture of the learner's car taken once, from above and in even light", () => {
+    const fixture = open();
+    const { scene } = fixture.content;
+    const sky = new HemisphereLight('#223344', '#112233', 0.2);
+    scene.add(sky);
+    const light: unknown[] = [];
+    fixture.renderer.onRender = () => {
+      if (fixture.renderer.calls.at(-1)!.camera.name === 'overhead-car-camera') light.push(sky.color.getHexString(), sky.intensity);
+    };
+    for (const time of [0, 100, 200]) fixture.draw(time, makeFrame([time / 100, 0.52, 0]));
+    expect(fixture.renderer.calls.filter(({ camera }) => camera.name === 'overhead-car-camera')).toHaveLength(1);
+    expect(light[0]).toBe('ffffff');
+    expect(light[1]).toBeGreaterThan(1);
+    expect([sky.color.getHexString(), sky.intensity]).toEqual(['223344', 0.2]);
+    const car = lastCameraCall(fixture.renderer, 'overhead-composite').scene.getObjectByName('overhead-own-car') as Mesh;
+    expect((car.material as MeshBasicMaterial).map).toBe(lastCameraCall(fixture.renderer, 'overhead-car-camera').target!.texture);
+  });
+
+  it('lifts the dark as the options say for the place of the car', () => {
+    const asked: Camera[] = [];
+    const fixture = open('high', { nightGain: (camera) => { asked.push(camera); return 10; } });
+    fixture.draw(0, makeFrame([3, 0.52, -8]));
+    expect(uniforms(fixture).gain!.value).toBe(10);
+    expect(new Vector3().setFromMatrixPosition(asked[0]!.matrixWorld).toArray()).toEqual([3, 0.52, -8]);
+  });
+
+  it('lays the path estimate on the ground of the picture, where the car now is', () => {
+    const fixture = open();
+    fixture.views.setTrajectory(true);
+    fixture.draw(0, makeFrame([0, 0.52, 0]));
+    // Between two drawings.
+    const frame = makeFrame([4, 0.52, -6], 0.4, 2);
+    fixture.draw(5, frame);
+    const { scene } = lastCameraCall(fixture.renderer, 'overhead-composite');
+    scene.updateMatrixWorld(true);
+    const drawn = fixture.content.scene.getObjectByName('trajectory-left-rear-wheel') as Line;
+    const lines: Line[] = [];
+    scene.traverseVisible((node) => { if (node instanceof Line && node.geometry === drawn.geometry) lines.push(node); });
+    expect(lines).toHaveLength(1);
+    const first = new Vector3().fromBufferAttribute(drawn.geometry.getAttribute('position'), 0).applyMatrix4(lines[0]!.matrixWorld);
+    // It starts at the left rear wheel, and the picture is 10 m wide.
+    const [, , [x, , z]] = deriveGeometry(profiles.sedan).wheelMountsLocalM;
+    expect(first.x).toBeCloseTo(x / 5, 4);
+    expect(first.y).toBeCloseTo(-z / 5, 4);
+    fixture.views.setTrajectory(false);
+    fixture.draw(6, frame);
+    lines.length = 0;
+    scene.traverseVisible((node) => { if (node instanceof Line) lines.push(node); });
+    expect(lines).toHaveLength(0);
+  });
+
+  it('draws the path thicker on a large screen', () => {
+    const count = (width: number, height: number, pixelRatio: number) => {
+      const fixture = open();
+      fixture.views.setTrajectory(true);
+      fixture.views.resize(width, height, pixelRatio);
+      fixture.draw(0);
+      const lines: Line[] = [];
+      lastCameraCall(fixture.renderer, 'overhead-composite').scene.traverseVisible((node) => {
+        if (node instanceof Line) lines.push(node);
+      });
+      return lines.length;
+    };
+    expect(count(1920, 1080, 1)).toBe(3);
+    expect(count(1920, 1080, 2)).toBe(9);
   });
 });

@@ -36,15 +36,15 @@ async function open(page: Page, place: Place, conditions = NOON): Promise<void> 
 
 for (const { name, place, conditions, views, sloping } of [
   { name: 'across painted lines', place: BAY, conditions: NOON,
-    views: ['driver-camera', 'mirror-left-camera', 'reversing-camera', 'overhead-camera', 'chase-camera'] },
+    views: ['driver-camera', 'mirror-left-camera', 'reversing-camera', 'overhead-ground-camera', 'chase-camera'] },
   { name: 'on a zebra crossing', place: ZEBRA, conditions: NOON,
-    views: ['mirror-rear-camera', 'mirror-right-camera', 'reversing-camera', 'overhead-camera', 'chase-camera'] },
+    views: ['mirror-rear-camera', 'mirror-right-camera', 'reversing-camera', 'overhead-ground-camera', 'chase-camera'] },
   { name: 'on a ramp', place: RAMP, conditions: NOON, sloping: true,
-    views: ['reversing-camera', 'overhead-camera', 'chase-camera'] },
+    views: ['reversing-camera', 'overhead-ground-camera', 'chase-camera'] },
   { name: 'at the foot of a ramp', place: RAMP_FOOT, conditions: NOON, sloping: true,
-    views: ['reversing-camera', 'overhead-camera', 'chase-camera'] },
+    views: ['reversing-camera', 'overhead-ground-camera', 'chase-camera'] },
   { name: 'on a wet road', place: BAY, conditions: { timeOfDay: 'noon', weather: 'storm' } as const,
-    views: ['driver-camera', 'mirror-left-camera', 'reversing-camera', 'overhead-camera', 'chase-camera'] },
+    views: ['driver-camera', 'mirror-left-camera', 'reversing-camera', 'overhead-ground-camera', 'chase-camera'] },
 ]) {
   test(`the shadow under a car shows ${name} in every view, and never flickers`, async ({ page }) => {
     test.setTimeout(4 * 60_000);
@@ -74,7 +74,7 @@ test('the shadows under all cars take one draw call in each view', async ({ page
   const [with_, without] = await page.evaluate(() =>
     [window.carShadows!.countDrawCalls(true), window.carShadows!.countDrawCalls(false)] as const);
   for (const camera of ['chase-camera', 'mirror-rear-camera', 'mirror-left-camera', 'mirror-right-camera',
-    'reversing-camera', 'overhead-camera']) expect(with_[camera]! - without[camera]!, camera).toBe(1);
+    'reversing-camera', 'overhead-ground-camera']) expect(with_[camera]! - without[camera]!, camera).toBe(1);
 });
 
 test('the shadow under a car is fainter at night, in fog and in rain', async ({ page }) => {

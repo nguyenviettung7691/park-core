@@ -6,7 +6,7 @@ import { vi as messages } from '../../messages';
 import { summaryRows } from '../../ui/attempt-summary';
 import { profiles } from '../../vehicle/profiles';
 import { createRampFixture, driveOverRamp } from '../../vehicle/ramp-test-world';
-import { chaseArmHitM, overheadNearM } from '../../views/cameras';
+import { chaseArmHitM } from '../../views/cameras';
 import { ambientSchedules } from '../actor-schedules';
 import { collidersForEnvironment, collidersForScenario, sandboxSpawn } from '../colliders';
 import { environmentDimensions } from '../environments';
@@ -380,7 +380,7 @@ describe('basement layout', () => {
     }
   });
 
-  it('keeps the chase camera under the ceiling and the overhead inset between ceiling and roof', () => {
+  it('keeps the chase camera under the ceiling', () => {
     const boxes = collidersForEnvironment('garage');
     for (const [, profile] of byVehicle) {
       for (const [name, poses] of Object.entries(drives(profile))) {
@@ -406,11 +406,6 @@ describe('basement layout', () => {
           expect(inside.map(({ id }) => id), label).toEqual([]);
           const over = ceilingAbove(boxes, at[0], floorAt(at[0], at[2]) + 0.5, at[2]);
           expect(at[1], label).toBeLessThan(over!);
-          // The overhead camera stands 20 m over the car and cuts everything above this height.
-          const cutY = car[1] + 20 - overheadNearM(boxes, car, footprintAtAxle(profile, pose)
-            .map(([cx, , cz]): Vec3Data => [cx, car[1], cz]));
-          expect(cutY, label).toBeLessThan(ceilingAbove(boxes, x, car[1], z)!);
-          expect(cutY, label).toBeGreaterThan(floorAt(x, z) + profile.bodySizeM[1]);
         }
       }
     }

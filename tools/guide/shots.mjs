@@ -70,10 +70,10 @@ export const SHOTS = [
   },
   {
     id: 'view-360', group: 'drive', state: 'drive',
-    // Out of the start bay as far as the aisle, then the wheel turned the way the traffic goes.
+    // Up to the first parked car, which leans in the picture beside the straight lines of its bay.
     args: {
-      map: 'carpark', settings: { overhead: true, trajectory: true }, gear: 'D',
-      keys: [['b', 0.1], ['w', 2], ['s', 2], ['d', 0.6]], settleS: 0.1,
+      map: 'roadside', settings: { overhead: true, trajectory: true }, gear: 'D',
+      keys: [['b', 0.1], ['w', 2.8], ['s', 1.8], ['a', 0.5]], settleS: 0.1,
     },
     window: SCREEN, width: 800,
   },

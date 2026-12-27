@@ -33,8 +33,8 @@ renderer or simulation loop, dynamic shadows, or a general engine layer such as 
 event bus.
 
 The dark patch on the ground under every car is a fixed shape, not a computed shadow.
-`src/render/car-shadows.ts` lays all patches as one mesh, so they take one draw call in each view,
-and each follows the floors, ramps and curbs under its car. They lie 3.5 cm over the floor: nothing a map
+`src/render/car-shadows.ts` lays all patches as one mesh, so they take one draw call in each view
+and in each part of the overhead view. Each patch follows the floors, ramps and curbs under its car. They lie 3.5 cm over the floor: nothing a map
 paints on a floor may be higher than 3 cm, or it shows through. `src/render/lighting-presets.ts`
 says how dark they are at each time of day and in each weather.
 `tests/browser/car-shadows.spec.ts` measures that they never flicker.
@@ -88,7 +88,7 @@ Failure therefore wins when a failure and a success fall in the same step.
 | Sensors | 20 Hz, simulation time |
 | HUD telemetry | up to 20 Hz |
 | Mirrors | up to 15 Hz |
-| Overhead view | up to 30 Hz |
+| Overhead view | every frame, from parts drawn 20 times a second at 60 FPS (about 7 at low quality) |
 
 Car and wheel positions are interpolated from the same two steps, so wheels never lag the
 body.
@@ -189,8 +189,21 @@ device. The HUD, Help and calibration read their labels from it.
   renders through the glass outline (`src/views/mirror-optics.ts`). The passenger mirror is
   wider, like a convex one. They follow real optics but have not been checked against a real
   car.
-- **Overhead view** is one camera high above the car, not four stitched ones. It hides the
-  ceiling only for itself; the ceiling still collides.
+- **Overhead view** (`src/views/surround-camera.ts`, `src/views/surround-picture.ts`) is put together
+  like the 360° picture of a real car:
+  - The ground, which is all that lies less than 5 cm up, is drawn from straight above. Lines, the lessons'
+    purple areas and the dark patches under cars are in their true place, whatever their height.
+  - What stands on it is drawn from four cameras as high as on a real car: 0.65 m in front, 0.8 m behind
+    and just under both mirrors. Their pictures are laid out over the ground, so upright things lean away
+    from the car with their feet in place. Two pictures meet at 45° from each corner.
+  - The parts take turns: the ground, then front and rear, then left and right. Every frame moves each
+    one to where the ground now lies under the tyres. The body dips when braking, so it is no guide.
+  - The learner's own car is one picture, taken in even light while the drive loads. The path lines lie
+    under it and over all else.
+  - The ceiling and falling rain are hidden only for these cameras; the ceiling still collides.
+
+  ![The overhead view between two parked cars, beside a pillar and on a ramp: the lines on the ground are straight, and the cars and the pillar lean away](images/app/surround-camera.png)
+
 - **Path lines** follow a simple bicycle model for up to 3 m, or to the first overlap. They
   ignore slip and later steering, so they are an estimate.
 - **Reversing camera** (`src/views/reversing-camera.ts`) sits 0.8 m above the ground just outside the
