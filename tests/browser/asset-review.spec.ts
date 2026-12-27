@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { basename, join, resolve } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
 import type { ClusterState, DriverPose, LampState, Shot } from './fixtures/phase-8';
 import {
   deriveVehicleAssetContract, GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M, type MirrorId,
@@ -23,6 +23,38 @@ const shots: Shot[] = ['front', 'rear', 'side', 'driver-neutral', 'driver', 'dri
 /** Where the mirrors have something to show: the basement's starting bay backs onto a wall. */
 const mirrorPose = (environment: string) => environment === 'garage' ? '&pose=lesson-area' : '';
 const mirrorIds: MirrorId[] = ['rear', 'left', 'right'];
+
+/** The capture page has lights only when given a time of day or rain. The app always has them. */
+const fixture = (query: string) => `/tests/browser/fixtures/phase-8.html?time=noon&${query}`;
+
+// A picture taken without light is not all black: road paint, lamps and the studio floor do not need
+// light. So a picture fails when it is almost one colour, and also when much of it is black.
+const MAX_ONE_COLOUR_SHARE = 0.98;
+const MAX_BLACK_SHARE = 0.05;
+
+/** Takes a review picture and fails the test, without stopping it, when the picture cannot be judged. */
+async function takePicture(page: Page, path: string): Promise<Buffer> {
+  const screenshot = await page.screenshot({ path });
+  const share = await page.evaluate(async (png) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    // Colours are counted in steps of 8, so that shading noise does not split one colour.
+    const counts = new Uint32Array(1 << 15);
+    let black = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
+      counts[(r >> 3 << 10) | (g >> 3 << 5) | (b >> 3)]!++;
+      if (r < 16 && g < 16 && b < 16) black++;
+    }
+    const pixels = data.length / 4;
+    return { oneColour: counts.reduce((most, count) => Math.max(most, count)) / pixels, black: black / pixels };
+  }, screenshot.toString('base64'));
+  expect.soft(share.oneColour, `${basename(path)}: share of one colour`).toBeLessThan(MAX_ONE_COLOUR_SHARE);
+  expect.soft(share.black, `${basename(path)}: share of black, as without light`).toBeLessThan(MAX_BLACK_SHARE);
+  return screenshot;
+}
 
 function assertLandmarks(result: { left: number[]; right: number[] }) {
   expect(result.left.slice(0, 3), 'mirrored left landmark must be yellow').toEqual([255, 255, 0]);
@@ -52,7 +84,7 @@ for (const vehicle of vehicles) for (const environment of ['garage', 'roadside']
         served++;
         await route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes });
       });
-      await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=${environment}${mirrorPose(environment)}`,
+      await openCapture(page, fixture(`vehicle=${vehicle}&environment=${environment}${mirrorPose(environment)}`),
         { beforeRetry: () => { served = 0; errors.length = 0; } });
       const ready = await page.evaluate(() => Boolean(window.phase8Capture?.ready));
       if (!ready && variant === 'baseline') {
@@ -72,7 +104,7 @@ for (const vehicle of vehicles) for (const environment of ['garage', 'roadside']
       const captures: { shot: string; sha256: string }[] = [];
       for (const shot of shots) {
         await page.evaluate((value) => window.phase8Capture.setShot(value), shot);
-        const screenshot = await page.screenshot({ path: join(output, `${variant}-${shot}.png`) });
+        const screenshot = await takePicture(page, join(output, `${variant}-${shot}.png`));
         captures.push({ shot, sha256: hash(screenshot) });
         if (variant === 'candidate' && process.env.PARK_CORE_ASSET_BASELINES) {
           expect(screenshot).toMatchSnapshot(`${vehicle}-${environment}-${shot}.png`);
@@ -81,7 +113,7 @@ for (const vehicle of vehicles) for (const environment of ['garage', 'roadside']
       for (const id of mirrorIds) {
         const result = await page.evaluate((value) => window.phase8Capture.checkMirror(value), id);
         assertLandmarks(result);
-        await page.screenshot({ path: join(output, `${variant}-landmarks-${id}.png`) });
+        await takePicture(page, join(output, `${variant}-landmarks-${id}.png`));
       }
       expect(errors).toEqual([]);
       page.off('pageerror', onError);
@@ -118,7 +150,7 @@ test('review gates expose deliberate mirror flipping and cockpit occlusion @asse
     await page.route(`**/assets/vehicles/${vehicle}.glb`, (route) =>
       route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
   }
-  expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
+  expect(await openCapture(page, fixture(`vehicle=${vehicle}&environment=garage`))).toBe('ready');
   const wrong = await page.evaluate(() => window.phase8Capture.checkMirror('rear', true));
   expect(() => assertLandmarks(wrong)).toThrow();
   await page.evaluate(() => window.phase8Capture.setOcclusionFault(true));
@@ -144,7 +176,7 @@ for (const vehicle of vehicles) {
     const captures: string[] = [];
     for (const width of [1280, 960]) for (const quality of ['high', 'low']) for (const fov of [50, 80]) {
       await page.setViewportSize({ width, height: 720 });
-      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage&quality=${quality}&fov=${fov}`)).toBe('ready');
+      expect(await openCapture(page, fixture(`vehicle=${vehicle}&environment=garage&quality=${quality}&fov=${fov}`))).toBe('ready');
       const report = await page.evaluate(() => window.phase8Capture.report());
       expect(Object.values(report.mirrorVisibility)).toEqual([9, 9, 9]);
       for (const id of mirrorIds) {
@@ -153,7 +185,7 @@ for (const vehicle of vehicles) {
       for (const shot of ['driver-neutral', 'driver-left', 'driver-right'] as const) {
         await page.evaluate((value) => window.phase8Capture.setShot(value), shot);
         const name = `${width}-${quality}-${fov}-${shot}.png`;
-        await page.screenshot({ path: join(output, name) });
+        await takePicture(page, join(output, name));
         captures.push(name);
       }
     }
@@ -202,7 +234,7 @@ for (const vehicle of vehicles) {
         route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
     };
     const open = async (query: string) => {
-      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&${query}`)).toBe('ready');
+      expect(await openCapture(page, fixture(`vehicle=${vehicle}&${query}`))).toBe('ready');
     };
     const pose = (driver: DriverPose) => page.evaluate((value) => window.phase8Capture.setDriverPose(value), driver);
     const results: object[] = [];
@@ -218,7 +250,7 @@ for (const vehicle of vehicles) {
           const { eyeLocalM, main } = await pose({ ...seat, ...angles });
           expect(main.calls, `${seatName} ${look} sandbox main-pass calls`).toBeLessThanOrEqual(100);
           const file = `${variant}-${seatName}-${look}.png`;
-          const screenshot = await page.screenshot({ path: join(output, file) });
+          const screenshot = await takePicture(page, join(output, file));
           captures.push({ seat: seatName, shot: look, ...seat, ...angles, eyeLocalM,
             mainCalls: main.calls, mainTriangles: main.triangles, file, sha256: hash(screenshot) });
         }
@@ -227,7 +259,7 @@ for (const vehicle of vehicles) {
           for (const id of mirrorIds) {
             await page.evaluate((value) => window.phase8Capture.setShot(value), `mirror-${id}` as const);
             const file = `${variant}-${seatName}-mirror-${id}-${look}.png`;
-            const screenshot = await page.screenshot({ path: join(output, file) });
+            const screenshot = await takePicture(page, join(output, file));
             captures.push({ seat: seatName, shot: `mirror-${id}-${look}`, ...seat, ...seatLooks[look],
               eyeLocalM, file, sha256: hash(screenshot) });
           }
@@ -286,7 +318,7 @@ for (const vehicle of vehicles) {
       route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
+    expect(await openCapture(page, fixture(`vehicle=${vehicle}&environment=garage`))).toBe('ready');
     const probe = await page.evaluate(() => window.phase8Capture.setLamps('unlit'));
     const hasLamps = Object.values(probe).every((visible) => visible !== null);
     // The approved lamps are promoted (issue #11): public and candidate GLBs both carry them.
@@ -302,7 +334,7 @@ for (const vehicle of vehicles) {
       for (const view of ['rear', 'front'] as const) {
         await page.evaluate((value) => window.phase8Capture.setShot(value), `lamps-${view}` as const);
         const file = `${vehicle}-${view}-${state}.png`;
-        const screenshot = await page.screenshot({ path: join(output, file) });
+        const screenshot = await takePicture(page, join(output, file));
         captures.push({ state, view, file, sha256: hash(screenshot) });
       }
     }
@@ -341,7 +373,7 @@ for (const vehicle of vehicles) {
       route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
+    expect(await openCapture(page, fixture(`vehicle=${vehicle}&environment=garage`))).toBe('ready');
     const output = process.env.PARK_CORE_REVIEW_OUTPUT
       ? join(resolve(process.env.PARK_CORE_REVIEW_OUTPUT), `${vehicle}-cluster`)
       : info.outputPath('cluster');
@@ -354,7 +386,7 @@ for (const vehicle of vehicles) {
       await page.evaluate(() => window.phase8Capture.setDriverPose({ foreAftM: 0, heightM: 0, yawRad: 0, pitchRad: 0 }));
       await page.evaluate(() => window.phase8Capture.setShot('driver-neutral'));
       const file = `${vehicle}-${name}-driver-neutral.png`;
-      const screenshot = await page.screenshot({ path: join(output, file) });
+      const screenshot = await takePicture(page, join(output, file));
       captures.push({ state: name, file, sha256: hash(screenshot), visible });
     }
     expect(errors).toEqual([]);
@@ -392,7 +424,7 @@ for (const vehicle of vehicles) {
       await page.unrouteAll();
       await page.route(`**/assets/vehicles/${vehicle}.glb`, (route) =>
         route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bytes }));
-      expect(await openCapture(page, `/tests/browser/fixtures/phase-8.html?vehicle=${vehicle}&environment=garage`)).toBe('ready');
+      expect(await openCapture(page, fixture(`vehicle=${vehicle}&environment=garage`))).toBe('ready');
     };
     // The served (candidate, else public) GLB is reviewed first. The gated shifter was promoted
     // (issue #32), so it must carry ShifterPivot. The public GLB is then captured as the "before".
@@ -430,7 +462,7 @@ for (const vehicle of vehicles) {
         for (const shot of shifterShots) {
           await page.evaluate((value) => window.phase8Capture.setShot(value), shot as Shot);
           const file = `${variant}-${name}-${shot}.png`;
-          const screenshot = await page.screenshot({ path: join(output, file) });
+          const screenshot = await takePicture(page, join(output, file));
           captures.push({ state: name, shot, file, sha256: hash(screenshot), ...applied,
             mainCalls: main.calls, mainTriangles: main.triangles });
         }
