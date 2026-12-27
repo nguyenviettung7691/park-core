@@ -522,6 +522,8 @@ export function createPreview(
     applySettings(currentSettings);
     let mirrorOffsets: MirrorOffsets = ZERO_MIRROR_OFFSETS;
     let mirrorSelected: MirrorId | null = null;
+    /** Frame time no mirror has turned for yet, kept while a frame's actions wait for a step. */
+    let mirrorDtS = 0;
     const mirrorNotices = {
       left: 'mirrorAdjustLeft', right: 'mirrorAdjustRight', rear: 'mirrorAdjustRear',
     } as const;
@@ -673,7 +675,6 @@ export function createPreview(
       frameId = null;
       if (!running || disposed || faulted) return;
       try {
-        input.setMirrorAdjustAllowed(carHeld());
         const poll = input.poll();
         if (poll.issue) {
           pause(prototype.source === 'gamepad' ? 'controller' : 'focus');
@@ -692,7 +693,6 @@ export function createPreview(
         }
         if (input.lookInput().recenter) recenterPending = true;
         const time = deps.now();
-        syncMirror(Math.min(0.1, Math.max(0, (time - lastTime) / 1000)));
         const audioUpdates: {
           readonly sensors: SensorSnapshot;
           readonly speedMps: number;
@@ -900,6 +900,14 @@ export function createPreview(
         if (running) flushDrivingFeedback();
         lastTime = time;
         if (!running || disposed || faulted) return;
+        mirrorDtS += Math.min(0.1, Math.max(0, elapsedS));
+        // Only a car that has carried out this frame's actions can say whether it is held: with Space and
+        // M in one frame, the parking brake decides about the mirror. A frame can also run no step.
+        if (pending.length === 0) {
+          input.setMirrorAdjustAllowed(carHeld());
+          syncMirror(mirrorDtS);
+          mirrorDtS = 0;
+        }
         const frameRateCap = currentSettings.frameRateCap;
         if (frameRateCap === 'display' || time - lastRenderTime >= 1000 / frameRateCap) {
           sceneContent.apply({ previous, current, alpha });
@@ -1043,6 +1051,7 @@ export function createPreview(
         lookPrevious = lookCurrent;
         clock.reset();
         lastTime = deps.now();
+        mirrorDtS = 0;
         lastRenderTime = Number.NEGATIVE_INFINITY;
         running = true;
         frameId = deps.requestFrame(tick);

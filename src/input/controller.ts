@@ -36,7 +36,10 @@ export interface InputController {
   setCalibration(value: ControllerCalibration): void;
   clear(): void;
   checkNeutral(): MessageKey | null;
-  /** Adjustment is only allowed when the car is held (gear P or parking brake). */
+  /**
+   * Adjustment is only allowed when the car is held (gear P or parking brake). Call it once the car
+   * has carried out every action polled so far: it also settles a mirror press made since the last call.
+   */
   setMirrorAdjustAllowed(allowed: boolean): void;
   mirrorInput(): MirrorInput;
   /** Look state from the most recent poll; neutral for keyboard or after any reset. */
@@ -141,6 +144,8 @@ export function createInputController(
   let mirrorAllowed = false;
   let mirrorSelected: MirrorId | null = null;
   let mirrorBlocked = false;
+  /** Selected since the last verdict, so an action made just before the press may still release the car. */
+  let mirrorUnsettled = false;
   const mirrorHeld = new Set<string>();
   /** D-pad button indices steering the selected mirror from the gamepad. */
   const mirrorDpad = new Set<number>();
@@ -155,6 +160,7 @@ export function createInputController(
   /** Leaves mirror mode; arrows still held stay inert until released and re-pressed. */
   function deselectMirror(): void {
     mirrorSelected = null;
+    mirrorUnsettled = false;
     for (const code of mirrorHeld) suppressed.add(code);
     mirrorHeld.clear();
     releaseMirrorDpad();
@@ -170,8 +176,12 @@ export function createInputController(
   }
 
   function pressMirrorButton(): void {
-    if (mirrorAllowed) selectNextMirror();
-    else mirrorBlocked = true;
+    if (!mirrorAllowed) {
+      mirrorBlocked = true;
+      return;
+    }
+    if (mirrorSelected === null) mirrorUnsettled = true;
+    selectNextMirror();
   }
 
   const zeroFrame = (): InputFrame =>
@@ -548,7 +558,14 @@ export function createInputController(
     setMirrorAdjustAllowed(allowed) {
       if (disposed) return;
       mirrorAllowed = allowed;
-      if (!allowed) deselectMirror();
+      if (!allowed) {
+        if (mirrorUnsettled) mirrorBlocked = true;
+        deselectMirror();
+      } else if (mirrorBlocked) {
+        mirrorBlocked = false;
+        selectNextMirror();
+      }
+      mirrorUnsettled = false;
     },
     mirrorInput() {
       const blocked = mirrorBlocked;
