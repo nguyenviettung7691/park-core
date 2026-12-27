@@ -104,9 +104,9 @@ Every case is drawn with the graphics a new learner gets: the highest preset, ed
 included. The overhead view, the reversing camera and the path lines are on as well, though a new
 learner has them off.
 
-The report is workload version 5. Version 5 replaced four basement cases with cases 1 to 5, so only
-case 6 (`one-way-night-storm`) can be compared with version 4. Reports older than version 4 cannot be
-compared with either: they were drawn without edge smoothing.
+The report is workload version 6. The cases and places are those of version 5, but every frame now
+also draws the reversing camera, the 360° camera's four joined pictures and the shadows under the
+cars, and the traffic turns differently. So a version 6 report cannot be compared with an older one.
 
 ### Measuring on two computers
 
@@ -134,7 +134,7 @@ verdict on the target. Do this on each:
    mouse and keyboard until the settings page comes back, about 70 seconds later.
 7. Repeat step 6 until the button says all six are done. Any input, resize or loss of focus makes a
    case invalid; the same button then runs it again.
-8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v5-<time>.json`, lands in Downloads.
+8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v6-<time>.json`, lands in Downloads.
    `renderer` in the file names the chip that did the drawing: check that it is the one you meant.
 9. Send both files, saying which computer each is from. Attach them to
    [issue #144](https://github.com/nguyenviettung7691/park-core/issues/144).
@@ -151,6 +151,7 @@ physics rate or hide mirrors to reach the target.
 ### Results so far
 
 Measured on 27 December 2026 with workload version 5, at 60 Hz. Neither computer lost simulation time.
+Version 6 has not been measured yet.
 
 - **Reference:** the computer described above, on its Radeon RX 7700 XT, Windows 11, Chrome 159, drawn at
   2560x1440.

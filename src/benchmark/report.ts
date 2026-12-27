@@ -11,7 +11,7 @@ import {
 } from './metrics';
 
 export const REPORT_SCHEMA_VERSION = 3;
-export const WORKLOAD_VERSION = 5;
+export const WORKLOAD_VERSION = 6;
 /** The drawing size the target is for. Another full screen is measured too, without a verdict. */
 export const TARGET_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 export const REQUIRED_REFRESH_HZ = 60;
