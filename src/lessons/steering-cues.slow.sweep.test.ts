@@ -77,8 +77,7 @@ describe('a learner who is late by a different time at every cue', () => {
       const learner: Learner = {
         delayS: (cue) => (cue === null || cue.action.startsWith('stop') ? stopS : restS) * (1 + between(-partly, partly)),
         source: seed % 2 ? 'gamepad' : 'keyboard',
-        // Not to the right: the passing car of lesson 4 needs the room.
-        start: { rightM: between(-0.25, 0), aheadM: between(-0.35, 0.35), leftRad: between(-0.05, 0.05) },
+        start: { rightM: between(-0.25, 0.25), aheadM: between(-0.35, 0.35), leftRad: between(-0.05, 0.05) },
       };
       const drive = followCues(lesson, car, learner, 240);
       expect(drive.outcome, JSON.stringify({ stopS, restS, partly, ...learner, cues: drive.cues })).toBe('finished');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActorDefinition, Vec3Data } from '../contracts';
 import { profiles } from '../vehicle/profiles';
 import { ambientSchedules } from './actor-schedules';
-import { boxPolygon, DT, poseLearner } from './actor-schedules-test-utils';
+import { boxPolygon, DT, placedAlong, poseLearner } from './actor-schedules-test-utils';
 import { actorBoxes, createActorWorld, stepActors, type ActorWorldState, type LearnerState } from './actors';
 import { floorHeightAt } from './floor-profile';
 import { orientedRectangle, polygonsOverlap } from './footprint';
@@ -31,19 +31,13 @@ const turningCars = Object.entries(ambientSchedules).flatMap(([map, entries]) =>
 
 describe('a car and a learner who stands at the very edge of its way through a bend', () => {
   it.each(turningCars)('never touches: %s', (_name, actor) => {
-    const { path, pathY, floor, halfExtentsM: [halfWidthM, , halfLengthM] } = actor;
+    const { path, floor, halfExtentsM: [halfWidthM, , halfLengthM] } = actor;
     const cumulativeM = [0];
     for (let i = 1; i < path.length; i += 1) {
       cumulativeM.push(cumulativeM[i - 1]! + Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]));
     }
     const lengthM = cumulativeM.at(-1)!;
-    const at = (distanceM: number) => {
-      const i = Math.max(1, cumulativeM.findIndex((m) => m >= distanceM));
-      const [[x0, z0], [x1, z1]] = [path[i - 1]!, path[i]!];
-      const t = (distanceM - cumulativeM[i - 1]!) / (cumulativeM[i]! - cumulativeM[i - 1]! || 1);
-      return { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, yawRad: Math.atan2(x0 - x1, z0 - z1),
-        y: pathY === undefined ? 0 : pathY[i - 1]! + (pathY[i]! - pathY[i - 1]!) * t };
-    };
+    const at = placedAlong(actor);
     const bends = cumulativeM.filter((m) => m > 15 && m < lengthM - 8);
     const random = randomFrom(7);
     let tried = 0;

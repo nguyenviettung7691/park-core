@@ -236,6 +236,15 @@ basement. Their paths carry their own heights (`pathY`), so cars on different de
 touch each other or the learner, and one car circles the middle deck without end (`circuit`). The rules
 are in `src/world/actors.ts`.
 
+Nobody turns in jerks. A route is a line of straight pieces, and the actor rounds off each joint of it
+(`src/world/route-curve.ts`). A car's own curves, such as a lane change, are no tighter than a circle of
+5.5 m radius, a small car's turning circle; a few corners drawn tighter stay as they are drawn. A walker
+turns at most half a turn in a second, on the spot or as it walks. Distances are those of the straight
+pieces, so bends change no speed, stretch or timing. The box used for contact, for the parking sensors and
+by other road users is the one that is drawn, turned with it. A walker with no room to turn beside someone
+steps on first, and turns once there is room. A car that turns back backs out over the way it came. A car
+that moves out beside a standing learner takes the shortest way out that stays 0.1 m clear of them.
+
 ## Lessons, parking and outcomes
 
 Lessons are plain data in `src/lessons/scenarios.ts`: car start, target, driving area, steps

@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import type { ActorDefinition, EnvironmentId, GroundPoint, VehicleProfile } from '../../contracts';
 import { profiles } from '../../vehicle/profiles';
-import { boxPolygon, DT, poseLearner } from '../actor-schedules-test-utils';
+import { boxPolygon, DT, placedAlong, poseLearner } from '../actor-schedules-test-utils';
 import {
   actorBoxes, actorPoses, createActorWorld, stepActors, type ActorBox, type ActorPose, type ActorWorldState,
   type LearnerState,
@@ -34,17 +34,21 @@ export const learnerOnAxle = (profile: VehicleProfile, pose: AxlePose, speedMps:
 
 export const boxOf = (seen: readonly ActorBox[], id: string) => seen.find((box) => box.id === id);
 
-/** Every box position of an actor along its path, at most 5 cm apart, with the segment it is on. */
+/** Every box position of an actor along its path as it goes it, bends rounded off, at most 5 cm apart, with the segment it is on. */
 export function* sweep(actor: ActorDefinition) {
+  const placedAt = placedAlong(actor);
+  let fromM = 0;
   for (let segment = 1; segment < actor.path.length; segment += 1) {
     const [from, to] = [actor.path[segment - 1]!, actor.path[segment]!];
-    const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.05);
+    const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const steps = Math.ceil(lengthM / 0.05);
     for (let step = 0; step <= steps; step += 1) {
-      const t = step / steps;
-      const at: GroundPoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-      yield { at, segment: segment - 1, polygon: orientedRectangle([at[0], 0, at[1]], actor.halfExtentsM[0],
-        actor.halfExtentsM[2], yawOf(from, to)) };
+      const { x, z, yawRad } = placedAt(fromM + lengthM * step / steps);
+      const at: GroundPoint = [x, z];
+      yield { at, segment: segment - 1, polygon: orientedRectangle([x, 0, z], actor.halfExtentsM[0],
+        actor.halfExtentsM[2], yawRad) };
     }
+    fromM += lengthM;
   }
 }
 
@@ -210,7 +214,8 @@ export type Stand = readonly [label: string, x: number, z: number, yawRad: numbe
  * Runs a map's traffic for 600 s with a learner standing in one place for the first half and gone for
  * the second. Fails, besides on what `runTraffic` fails on, unless at most five actors are out at
  * once and every one flows once the learner is gone: cars get to the end of their route each time, and
- * walkers, whom two cars may send back to the door they came from, more often than not.
+ * a map's walkers, whom two cars may send back to the door they came from, more often than not. Some walk only
+ * three times in the second half, so it is all of them together that are counted.
  */
 export function runStand(environmentId: EnvironmentId, profile: VehicleProfile,
   [label, x, z, yawRad]: Stand): TrafficRun {
@@ -218,14 +223,19 @@ export function runStand(environmentId: EnvironmentId, profile: VehicleProfile,
   const run = runTraffic(environmentId,
     (atS) => (atS < 300 ? learnerAtPose(profile, x, z, yawRad) : away(profile)), 600, name);
   expect(run.peak, name).toBeLessThanOrEqual(5);
+  let walkersThere = 0, walkersBack = 0;
   for (const { actor: { id, kind }, periodS } of ambientSchedules[environmentId]) {
     const [gotThere, wentBack] = [run.finishedAtS, run.wentBackAtS].map((leftAtS) =>
       leftAtS.get(id)!.filter((atS) => atS > 300).length) as [number, number];
     const label = `${name}: ${id}, there ${gotThere} times and back ${wentBack} once the learner is gone`;
-    if (kind === 'pedestrian') expect(gotThere, label).toBeGreaterThan(wentBack);
+    if (kind === 'pedestrian') {
+      walkersThere += gotThere;
+      walkersBack += wentBack;
+    }
     expect(kind === 'pedestrian' ? gotThere + wentBack : gotThere, label)
       .toBeGreaterThanOrEqual(Math.floor(300 / periodS) - 1);
   }
+  expect(walkersThere, `${name}: walkers there, and ${walkersBack} times back`).toBeGreaterThan(walkersBack);
   return run;
 }
 
