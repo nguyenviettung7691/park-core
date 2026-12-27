@@ -4114,6 +4114,11 @@ button.quick-chip {
   width: min(100%, 640px);
 }
 
+/* Closer together with an offer of lower graphics, so that the result itself stays in view on a small screen. */
+#screen-layer .recap-popup .popup-body:has(> .graphics-offer[data-open]) {
+  gap: 12px;
+}
+
 .recap-head {
   display: grid;
   gap: 4px;

@@ -276,6 +276,11 @@ resolution, frame rate, edge smoothing, mirrors and the overhead view (the rever
 measures the chosen settings on this computer. Both can be used only from the menu, not from a
 paused drive.
 
+When a drive stays under 50 frames a second for several seconds, on a screen that can do better,
+the pause panel or the results offer the next lower level (*Máy đang chạy hơi chậm*). It counts
+from the next drive. Nothing changes without a yes and nothing shows during a drive. A no is
+remembered and the app does not ask again; after a yes to the middle level, the lowest may be offered once too.
+
 ## Offline use and installation
 
 After one complete visit online, the whole app works without internet. The download, user guide included, is about 17 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.

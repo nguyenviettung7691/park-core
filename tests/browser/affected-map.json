@@ -11,7 +11,7 @@
     },
     {
       "paths": ["src/render/**"],
-      "specs": ["first-draws.spec.ts", "reversing-camera.spec.ts", "main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["first-draws.spec.ts", "graphics-offer.spec.ts", "reversing-camera.spec.ts", "main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/vehicle/**"],
@@ -23,11 +23,11 @@
     },
     {
       "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["first-draws.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts", "reversing-camera.spec.ts"]
+      "specs": ["first-draws.spec.ts", "graphics-offer.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts", "reversing-camera.spec.ts"]
     },
     {
       "paths": ["src/storage/**"],
-      "specs": ["phase-6.spec.ts", "phase-7.spec.ts"]
+      "specs": ["phase-6.spec.ts", "phase-7.spec.ts", "graphics-offer.spec.ts"]
     },
     {
       "paths": ["src/audio/**", "src/sensors/**", "src/test/fake-audio.ts"],
@@ -72,6 +72,10 @@
     {
       "paths": ["src/test/release-check.test.mjs", "tools/release-check.mjs"],
       "specs": []
+    },
+    {
+      "paths": ["tests/browser/paced-frames.ts"],
+      "specs": ["graphics-offer.spec.ts"]
     },
     {
       "paths": ["tests/browser/keep-picture.ts"],

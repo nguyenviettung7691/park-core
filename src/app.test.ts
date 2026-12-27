@@ -2728,6 +2728,7 @@ describe('the offer of lower graphics after a slow drive (#174)', () => {
       f, app, persistence,
       drive(fps: number, seconds = 15) { for (let i = 0; i < fps * seconds; i++) f.events.onLoop!(1 / fps); },
       measure() { measured?.(1000 / 60); measured = null; },
+      measuring: () => measured !== null,
       offer: () => f.root.querySelector<HTMLElement>('[data-graphics-offer]'),
       settings: () => JSON.parse(persistence.values.get('park-core.settings.v1')!) as Record<string, unknown>,
       async startLesson() {
@@ -2833,6 +2834,41 @@ describe('the offer of lower graphics after a slow drive (#174)', () => {
     f.click(messages.startDriving);
     await f.flush();
     expect(f.prototypes[1]).toMatchObject({ settings: { preset: 'balanced' } });
+    app.dispose();
+  });
+
+  it('does not repeat the answer at the next pause, and looks at the drive afresh after each resume', async () => {
+    const { f, app, drive, measure } = slowApp();
+    await f.openPreview();
+    // Two seconds after each start do not count, however often it is paused.
+    for (let stop = 0; stop < 10; stop++) {
+      drive(30, 2);
+      f.events.onPaused('user');
+      measure();
+      expect(f.root.textContent).not.toContain(SLOW);
+      f.click(messages.resumePreview);
+      await f.flush();
+    }
+    drive(30);
+    f.events.onPaused('user');
+    measure();
+    f.click(messages.graphicsOfferDecline);
+    expect(f.root.textContent).toContain(messages.graphicsOfferDeclined);
+    f.click(messages.resumePreview);
+    await f.flush();
+    f.events.onPaused('user');
+    expect(f.root.textContent).not.toContain(messages.graphicsOfferDeclined);
+    app.dispose();
+  });
+
+  it('stops looking at the screen when the learner goes back to the menu', async () => {
+    const { f, app, drive, measuring } = slowApp();
+    await f.openPreview();
+    drive(30);
+    f.events.onPaused('user');
+    expect(measuring()).toBe(true);
+    f.click(messages.closePreview);
+    expect(measuring()).toBe(false);
     app.dispose();
   });
 

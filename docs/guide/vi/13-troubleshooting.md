@@ -4,7 +4,7 @@ Tìm dòng thông báo bạn thấy trong các bảng dưới đây. Phần lớ
 
 ## Hình ảnh và âm thanh
 
-Trừ dòng cuối, các thông báo này hiện trong một bảng thay cho màn hình lái.
+Trừ hai dòng cuối, các thông báo này hiện trong một bảng thay cho màn hình lái. Dòng cuối hiện trong bảng tạm dừng hoặc bảng kết quả.
 
 | Thông báo | Nghĩa là | Bạn làm gì |
 |---|---|---|
@@ -15,6 +15,7 @@ Trừ dòng cuối, các thông báo này hiện trong một bảng thay cho mà
 | {ui:physicsStartFailed} | Xe chưa đứng yên được lúc bắt đầu | Nhấn {ui:retry} |
 | {ui:assetLoadFailed} | Chưa tải được dữ liệu. Có lúc thông báo nói rõ là mẫu xe hoặc môi trường | Kiểm tra mạng rồi nhấn {ui:retry} |
 | {ui:audioUnavailable} | Trình duyệt không phát được tiếng. Bạn vẫn lái được | Kiểm tra loa hoặc tai nghe, rồi tải lại trang |
+| {ui:graphicsOfferTitle} | Hình bị giật nhiều giây trong lượt vừa rồi | Nhấn {ui:graphicsOfferAccept} để hình mượt hơn từ lượt sau, hoặc {ui:graphicsOfferDecline}. Xem [chương 11](11-settings.md) |
 
 ## Bàn phím, tay cầm và vô lăng
 

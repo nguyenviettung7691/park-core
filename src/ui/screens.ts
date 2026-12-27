@@ -368,6 +368,9 @@ export function mountScreen(
     (target ?? screen.querySelector<HTMLButtonElement>(
       'button:not(:disabled):not([hidden]):not(.popup-close)'))
       ?.focus({ preventScroll: target?.dataset.stageId !== undefined });
+    // With an offer above them, the buttons under the results' main one can be below the edge.
+    screen.querySelector('.recap-popup [data-graphics-offer][data-open] + .popup-actions')
+      ?.scrollIntoView?.({ block: 'nearest' });
   }
   return () => {
     unmountBenchmark?.();
