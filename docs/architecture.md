@@ -193,6 +193,9 @@ device. The HUD, Help and calibration read their labels from it.
   the same lens formula: fixed ones at 0.5, 1.5 and 3 m, and bending ones from the path lines' own
   samples. Distances count from the physics body, like the parking sensors, which ends 13 cm (sedan) to
   18 cm (CUV) behind the drawn bumper. Outdoors at night the bending step also lifts the dark parts.
+
+  ![Reversing camera at the moment the car touches a pole, sedan on the left and CUV on the right: the foot of the pole still stands a little way from the bumper](images/app/reversing-camera-contact.png)
+
 - **Picture layout** (`src/views/layout.ts`) puts both pictures at the bottom right, as high as they can
   be without covering the gear letter on the dashboard. `src/views/picture-frames.ts` draws the borders,
   names and guide lines. Keep other panels out of that corner:
