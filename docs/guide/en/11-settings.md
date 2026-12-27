@@ -20,6 +20,7 @@ This section is in the tab {ui:viewTab}. With the seat at the right height, you 
 1. Drag {ui:driverFov} to the right to see a wider area. Everything will look smaller and further away.
 2. Drag {ui:seatForeAft} to move the seat back or forward by up to 10 cm. Drag {ui:seatHeight} to raise or lower it by a few centimetres.
 3. Not happy with it? Press {ui:resetSeat}. Each car remembers its own seat position.
+4. Want to choose for yourself when to steer? Turn off {ui:steeringCues}. The step card then no longer tells you each time, as it does in [chapter 8](08-lessons.md).
 
 While you are driving, you can adjust the seat only if the car is stopped and in P or has the parking brake set. {ui:overheadView}, {ui:trajectoryView} and the mirrors are in [chapter 6](06-views.md).
 

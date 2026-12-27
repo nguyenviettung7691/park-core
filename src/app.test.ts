@@ -2135,6 +2135,25 @@ it('shows the parking hints on the step card and clears them on close', async ()
   app.dispose();
 });
 
+it('shows the steering cue on the step card and clears it on close (#140)', async () => {
+  const f = fixture();
+  const app = f.app();
+  f.click('Bắt đầu bài học');
+  await f.flush();
+  f.click('Bắt đầu lái');
+  await f.flush();
+  const old = f.events;
+  const cue = () => f.root.querySelector<HTMLElement>('#lesson-strip .steering-cue')?.textContent ?? '';
+  old.onLessonUpdate!({ stageId: 1, stepIndex: 2, stepDwellS: 0, parkingDwellS: 0, acknowledgedStepIds: [] });
+  old.onSteeringCue!({ action: 'full-right', go: null, watch: 'angle-slight' });
+  expect(cue()).toContain('Đánh hết lái sang phải');
+  f.leaveRunning();
+  expect(cue()).toBe('');
+  old.onSteeringCue!({ action: 'full-right', go: null, watch: 'angle-slight' });
+  expect(cue()).toBe('');
+  app.dispose();
+});
+
 it('applies the stage guidance: reduced stages show only the short observation line', async () => {
   const f = fixture();
   const persistence = appPersistence({

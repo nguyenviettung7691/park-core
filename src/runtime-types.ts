@@ -117,6 +117,8 @@ export interface SettingsSaveV1 extends GraphicsSettings {
   readonly trajectory: boolean;
   /** Parking-sensor silhouette and proximity tones; absent means on. */
   readonly sensors?: boolean;
+  /** What to do with the wheel and when, on the step card of lessons 1 to 4; absent means on. */
+  readonly steeringCues?: boolean;
   readonly inputSource: InputSource;
   /** Driver mirror adjustments per vehicle (degrees); absent means default aim. */
   readonly mirrorAdjustments?: Readonly<Partial<Record<VehicleId, SavedMirrorOffsets>>>;

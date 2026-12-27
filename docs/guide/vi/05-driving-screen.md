@@ -16,7 +16,8 @@ Bạn không phải nhớ cả bài. Thẻ này chia bài thành từng bước 
 1. Đọc bước có chữ sáng và đậm. Đó là bước bạn đang làm.
 2. Làm các việc có ô vuông. Khi mọi ô có dấu tích, thẻ tự chuyển sang bước sau.
 3. Nếu thẻ nhắc nhấn {key:acknowledge}, hãy dừng hẳn xe rồi nhấn phím đó. Với tay cầm là {pad:acknowledge}.
-4. Khi xe đứng yên trong ô đỗ, đọc dòng nhắc bên dưới các bước. Dòng đó cho biết xe còn sai ở đâu, hoặc ghi {ui:parkingHold}.
+4. Ở bước cuối của bài 1 đến 4, làm theo khung nổi bật trong thẻ. Khung này cho biết khi nào đánh lái, đánh về phía nào và cần nhìn gì. [Chương 8](08-lessons.md) nói kỹ hơn.
+5. Khi xe đứng yên trong ô đỗ, đọc dòng nhắc bên dưới các bước. Dòng đó cho biết xe còn sai ở đâu, hoặc ghi {ui:parkingHold}.
 
 > Dấu tích của bước đang làm thay đổi theo xe. Ví dụ, khi thẻ yêu cầu {ui:checkItemBrakeOn} mà bạn lại nhả phanh tay, dấu tích sẽ mất.
 

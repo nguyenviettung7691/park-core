@@ -32,6 +32,11 @@ step titles.
 
 ![Step card: the first step done, the second current with two open requirements, the third still to come](images/app/lesson-checklist.png)
 
+In the last step of lessons 1 to 4, the step card also says when to steer, one line at a time: what to
+do now and what to watch for, such as *Đánh hết lái sang phải* and *Giữ tới khi xe chéo khoảng 35° so với
+lề*. The lines follow the car's place and angle, and lead a learner who missed one back to where it works
+again. *Nhắc đánh lái (bài 1 đến 4)* in the settings turns them off. Lessons 5 to 9 have none.
+
 In lessons 1 to 4, a second card lists where to look before moving off, reversing or
 signalling. Lessons 5 to 8 only remind the learner to look around, and lesson 9 says nothing.
 From lesson 5, check all three mirrors and the rear window before reversing, or the lesson
@@ -254,7 +259,7 @@ a beep. They can miss objects and do not confirm that the way is clear.
 
 *Cài đặt* has three tabs, from the menu or a paused drive:
 
-- *Góc nhìn*: view, overhead view, path estimate, field of view, seat, mirrors and graphics.
+- *Góc nhìn*: view, overhead view, path estimate, steering cues, field of view, seat, mirrors and graphics.
 - *Âm thanh*: overall volume, driving sounds, and rumble strength.
 - *Điều khiển*: keyboard or controller, and calibration.
 
