@@ -196,10 +196,10 @@ badge also show.
 1. Set the version:
 
    ```powershell
-   npm version 0.3.0 --no-git-tag-version
+   npm version 0.4.0 --no-git-tag-version
    ```
 
-2. Write the notes in `docs/releases/v0.3.0.md`. Use full addresses for links, and keep each
+2. Write the notes in `docs/releases/v0.4.0.md`. Use full addresses for links, and keep each
    paragraph and bullet on one line: a release page breaks relative links and shows every line break.
    A reminder left in a `<!-- comment -->` stops the release.
 3. Merge both to `main` in one pull request, and wait for the Pages run to pass.
@@ -236,6 +236,10 @@ started by hand. Edit documents here, never in the wiki, where edits are overwri
 - User guide chapters appear with their tokens filled in, as in the PDFs.
 
 ## Still to be validated
+
+None of this has a planned date. [#142](https://github.com/nguyenviettung7691/park-core/issues/142)
+covers the instructor and the learners, and
+[#143](https://github.com/nguyenviettung7691/park-core/issues/143) the real devices and installs.
 
 - Performance on a computer weaker than the minimum one, or on Windows with built-in Intel graphics
 - Real steering wheels and controllers
