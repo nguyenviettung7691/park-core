@@ -170,6 +170,14 @@ describe('calibration', () => {
     for (const key of ['acknowledgeButton', 'sensorsButton', 'camera360Button']) expect(clash).not.toHaveProperty(key);
   });
 
+  it('leaves an older setup its buttons when the reversing camera claims one of them (#164)', () => {
+    const base = calibrationForProfile('logitech-g29', 'w');
+    expect(validateCalibration({ ...base, sensorsButton: 12, reversingCameraButton: 13 })).toMatchObject({ reversingCameraButton: 13 });
+    const clash = validateCalibration({ ...base, sensorsButton: 12, reversingCameraButton: 12 });
+    expect(clash).toMatchObject({ sensorsButton: 12 });
+    expect(clash).not.toHaveProperty('reversingCameraButton');
+  });
+
   it('a record saved before the confirm and view buttons loads unchanged (#141)', () => {
     for (const id of ['xbox-series-x', 'logitech-g29'] as const) {
       const saved = JSON.parse(JSON.stringify({ ...calibrationForProfile(id, 'old'), wipersButton: 16, seatbeltButton: 17 }));
@@ -1432,7 +1440,7 @@ describe('gamepad source', () => {
       it('a wheel uses its captured buttons, inert when held across a reset', () => {
         const ctx = xboxController();
         ctx.controller.setCalibration({ ...wheel, deviceId: 'w', throttle: { kind: 'button', index: 7, released: 0, pressed: 1 },
-          acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 12 });
+          acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 12, reversingCameraButton: 13 });
         ctx.controller.poll();
         press(ctx);
         expect(press(ctx, 8).actions).toEqual([{ type: 'acknowledge-step' }]);
@@ -1440,9 +1448,76 @@ describe('gamepad source', () => {
         expect(press(ctx, 10).actions).toEqual([{ type: 'toggle-view', view: 'overhead' }]);
         expect(press(ctx, 11).actions).toEqual([{ type: 'toggle-view', view: 'trajectory' }]);
         expect(press(ctx, 12).actions).toEqual([{ type: 'toggle-view', view: 'sensors' }]);
+        expect(press(ctx, 13).actions).toEqual([{ type: 'toggle-view', view: 'reversing-camera' }]);
         press(ctx, 8);
         ctx.controller.clear();
         expect(press(ctx, 8).actions).toEqual([]);
+      });
+    });
+
+    describe('the reversing camera on Menu + Y (#164)', () => {
+      const MENU = 9, Y = 3;
+      const glance = (ctx: ReturnType<typeof xboxController>) => ctx.controller.lookInput().glance;
+      const ready = () => {
+        const ctx = xboxController();
+        ctx.controller.setMirrorAdjustAllowed(true);
+        press(ctx);
+        return ctx;
+      };
+
+      it('switches once, without looking back or choosing a mirror, whichever is let go first', () => {
+        for (const last of [MENU, Y]) {
+          const ctx = ready();
+          press(ctx, MENU);
+          expect(press(ctx, MENU, Y).actions).toEqual([{ type: 'toggle-view', view: 'reversing-camera' }]);
+          expect(glance(ctx)).toBeNull();
+          expect(press(ctx, MENU, Y).actions).toEqual([]);
+          expect(press(ctx, last).actions).toEqual([]);
+          expect(glance(ctx)).toBeNull();
+          press(ctx);
+          expect(ctx.controller.mirrorInput()).toMatchObject({ selected: null, blocked: false });
+          press(ctx, Y);
+          expect(glance(ctx)).toBe('back');
+          press(ctx);
+          press(ctx, MENU);
+          press(ctx);
+          expect(ctx.controller.mirrorInput().selected).toBe('left');
+        }
+      });
+
+      it('leaves Y alone to look back, also when Menu follows', () => {
+        const ctx = ready();
+        expect(press(ctx, Y).actions).toEqual([]);
+        expect(glance(ctx)).toBe('back');
+        expect(press(ctx, MENU, Y).actions).toEqual([]);
+        expect(glance(ctx)).toBe('back');
+      });
+
+      it('does not move a mirror that is being adjusted', () => {
+        const ctx = ready();
+        press(ctx, MENU);
+        press(ctx);
+        expect(ctx.controller.mirrorInput().selected).toBe('left');
+        press(ctx, MENU);
+        press(ctx, MENU, Y);
+        press(ctx);
+        expect(ctx.controller.mirrorInput()).toMatchObject({ selected: 'left', intent: { yaw: 0, pitch: 0 } });
+      });
+
+      it('does nothing when both were held through a reset, or the camera has its own button', () => {
+        const ctx = ready();
+        press(ctx, MENU, Y);
+        ctx.controller.clear();
+        expect(press(ctx, MENU, Y).actions).toEqual([]);
+        expect(glance(ctx)).toBeNull();
+        ctx.controller.setCalibration({ ...xbox(), reversingCameraButton: 16 });
+        ctx.controller.poll();
+        press(ctx);
+        press(ctx, MENU);
+        expect(press(ctx, MENU, Y).actions).toEqual([]);
+        expect(glance(ctx)).toBeNull();
+        press(ctx);
+        expect(press(ctx, 16).actions).toEqual([{ type: 'toggle-view', view: 'reversing-camera' }]);
       });
     });
 

@@ -54,7 +54,8 @@ export const OPTIONAL_BUTTON_KEYS = ['indicatorLeftButton', 'indicatorRightButto
   'lookLeftButton', 'lookRightButton', 'lookBackButton', 'recenterButton', 'pauseButton',
   'mirrorButton', 'headlightsButton', 'wipersButton', 'seatbeltButton', 'hazardButton',
   'ignitionButton', 'acknowledgeButton', 'cameraViewButton', 'camera360Button', 'trajectoryButton',
-  'sensorsButton'] as const;
+  // Last, so that a button an older setup already uses keeps its job.
+  'sensorsButton', 'reversingCameraButton'] as const;
 export type OptionalButtonKey = typeof OPTIONAL_BUTTON_KEYS[number];
 
 function isButtonPedal(value: unknown, index: number): boolean {

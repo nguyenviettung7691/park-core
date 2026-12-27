@@ -78,11 +78,12 @@ export const BENCHMARK_CASES: readonly BenchmarkCase[] = [
   },
 ];
 
+/** Every picture and line a driver can switch on. The car stands in R, which brings on the reversing camera. */
 export function workloadSettings(cameraMode: CameraMode): SettingsSaveV1 {
   return {
     ...createDefaultGraphicsSettings(DEFAULT_GRAPHICS_CAPABILITIES),
     version: 1, volume: 0, muted: true, driverFovDeg: 60, cameraMode, overhead: true,
-    trajectory: true, inputSource: 'keyboard',
+    reversingCamera: true, trajectory: true, inputSource: 'keyboard',
   };
 }
 

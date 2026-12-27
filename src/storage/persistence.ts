@@ -111,6 +111,7 @@ function validateSettings(value: unknown): SettingsSaveV1 | null {
       (value.rumbleEnabled !== undefined && typeof value.rumbleEnabled !== 'boolean') ||
       (value.sensors !== undefined && typeof value.sensors !== 'boolean') ||
       (value.steeringCues !== undefined && typeof value.steeringCues !== 'boolean') ||
+      (value.reversingCamera !== undefined && typeof value.reversingCamera !== 'boolean') ||
       (value.rumbleIntensity !== undefined && !isFiniteInRange(value.rumbleIntensity, 0, 1)) ||
       typeof value.driverFovDeg !== 'number' || !Number.isInteger(value.driverFovDeg) ||
       value.driverFovDeg < 50 || value.driverFovDeg > 80 ||
@@ -132,6 +133,7 @@ function validateSettings(value: unknown): SettingsSaveV1 | null {
     driverFovDeg: value.driverFovDeg,
     cameraMode: value.cameraMode,
     overhead: value.overhead,
+    ...(value.reversingCamera !== undefined ? { reversingCamera: value.reversingCamera } : {}),
     trajectory: value.trajectory,
     inputSource: value.inputSource,
     ...graphics,

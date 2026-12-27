@@ -1,5 +1,5 @@
 import type { VehicleId } from '../contracts';
-import { steeringCuesOn } from './quick-settings';
+import { reversingCameraOn, steeringCuesOn } from './quick-settings';
 import { vi } from '../messages';
 import { DEFAULT_DRIVING_VOLUME } from '../audio/mix';
 import { DEFAULT_RUMBLE_INTENSITY } from '../haptics/rumble-model';
@@ -352,6 +352,7 @@ export function mountViewSettings(
     }, { signal: listeners.signal });
     settingRow(group, 'camera-mode', vi.cameraMode, camera);
     checkbox('overhead-view', vi.overheadView, initial.overhead, (overhead) => change({ overhead }));
+    checkbox('reversing-camera', vi.reversingCameraView, reversingCameraOn(initial), (reversingCamera) => change({ reversingCamera }));
     checkbox('trajectory-view', vi.trajectoryView, initial.trajectory, (trajectory) => change({ trajectory }));
     checkbox('steering-cues', vi.steeringCues, steeringCuesOn(initial), (steeringCues) => change({ steeringCues }));
     range('driver-fov', vi.driverFov, initial.driverFovDeg, 50, 80, 1, degrees,

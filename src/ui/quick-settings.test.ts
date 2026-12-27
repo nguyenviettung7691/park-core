@@ -17,18 +17,20 @@ const base: SettingsSaveV1 = {
 const changed: Record<QuickSetting, Partial<SettingsSaveV1>> = {
   camera: { cameraMode: 'chase' },
   overhead: { overhead: true },
+  'reversing-camera': { reversingCamera: true },
   trajectory: { trajectory: true },
   sensors: { sensors: false },
   mute: { muted: true },
 };
 
 describe('toggleQuickSetting', () => {
-  for (const setting of ['camera', 'overhead', 'trajectory', 'sensors', 'mute'] as const) {
+  for (const setting of ['camera', 'overhead', 'reversing-camera', 'trajectory', 'sensors', 'mute'] as const) {
     it(`${setting} flips only its own field and toggles back`, () => {
       const once = toggleQuickSetting(base, setting);
       expect(once).toEqual({ ...base, ...changed[setting] });
-      // Sensors default to absent (on); toggling back writes the explicit true.
-      const back = setting === 'sensors' ? { ...base, sensors: true } : base;
+      // Some are absent by default (sensors on, reversing camera off); toggling back writes them out.
+      const back = setting === 'sensors' ? { ...base, sensors: true }
+        : setting === 'reversing-camera' ? { ...base, reversingCamera: false } : base;
       expect(toggleQuickSetting(once, setting)).toEqual(back);
     });
   }
@@ -67,7 +69,7 @@ describe('bindQuickSettingKeys', () => {
   };
 
   for (const [code, setting] of [
-    ['KeyC', 'camera'], ['KeyO', 'overhead'], ['KeyT', 'trajectory'], ['KeyR', 'sensors'], ['KeyN', 'mute'],
+    ['KeyC', 'camera'], ['KeyO', 'overhead'], ['KeyU', 'reversing-camera'], ['KeyT', 'trajectory'], ['KeyR', 'sensors'], ['KeyN', 'mute'],
   ] as const) {
     it(`${code} toggles ${setting} once and prevents default`, () => {
       const event = press(code);
@@ -124,10 +126,10 @@ describe('bindQuickSettingKeys', () => {
 });
 
 describe('renderQuickSettings', () => {
-  const order: QuickSetting[] = ['camera', 'overhead', 'trajectory', 'sensors', 'mute'];
+  const order: QuickSetting[] = ['camera', 'overhead', 'reversing-camera', 'trajectory', 'sensors', 'mute'];
   const chip = (el: HTMLElement, s: QuickSetting) => el.querySelector<HTMLElement>(`[data-quick-setting="${s}"]`)!;
 
-  it('renders the tag then five chips in order with keycaps', () => {
+  it('renders the tag then six chips in order with keycaps', () => {
     const ctl = new AbortController();
     const { element } = renderQuickSettings(base, { interactive: true, signal: ctl.signal });
     expect(element.getAttribute('role')).toBe('group');
@@ -135,7 +137,7 @@ describe('renderQuickSettings', () => {
     expect(element.children[0].textContent).toBe(copy.quickSettings);
     const chips = [...element.querySelectorAll('[data-quick-setting]')];
     expect(chips.map((c) => c.getAttribute('data-quick-setting'))).toEqual(order);
-    expect(chips.map((c) => c.querySelector('kbd.keycap')?.textContent)).toEqual(['C', 'O', 'T', 'R', 'N']);
+    expect(chips.map((c) => c.querySelector('kbd.keycap')?.textContent)).toEqual(['C', 'O', 'U', 'T', 'R', 'N']);
     expect(chip(element, 'camera').textContent).toContain(`${copy.viewTab}: ${copy.driverCamera}`);
   });
 
@@ -143,15 +145,15 @@ describe('renderQuickSettings', () => {
     const ctl = new AbortController();
     const { element } = renderQuickSettings(base, { interactive: false, signal: ctl.signal });
     const caps = () => [...element.querySelectorAll('kbd.keycap')].map((cap) => cap.textContent);
-    expect(caps()).toEqual(['C', 'O', 'T', 'R', 'N', 'V']);
+    expect(caps()).toEqual(['C', 'O', 'U', 'T', 'R', 'N', 'V']);
     const pad = { ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad' as const };
     setDeviceContext(pad);
-    expect(caps()).toEqual(['Menu ↑', 'Menu →', 'Menu ←', 'Menu ↓', 'N', 'V']);
+    expect(caps()).toEqual(['Menu ↑', 'Menu →', 'Menu Y', 'Menu ←', 'Menu ↓', 'N', 'V']);
     setDeviceContext({ ...pad, kind: 'wheel', calibration: { ...calibrationForProfile('logitech-g29', 'g29'), camera360Button: 10 } });
-    expect(caps()).toEqual(['C', 'nút 10', 'T', 'R', 'N', 'V']);
+    expect(caps()).toEqual(['C', 'nút 10', 'U', 'T', 'R', 'N', 'V']);
     ctl.abort();
     setDeviceContext(DEFAULT_DEVICE_CONTEXT);
-    expect(caps()).toEqual(['C', 'nút 10', 'T', 'R', 'N', 'V']);
+    expect(caps()).toEqual(['C', 'nút 10', 'U', 'T', 'R', 'N', 'V']);
   });
 
   it('interactive chips are buttons that call onToggle and reflect aria-pressed', () => {
@@ -167,6 +169,7 @@ describe('renderQuickSettings', () => {
     }
     expect(chip(element, 'camera').hasAttribute('aria-pressed')).toBe(false);
     expect(chip(element, 'overhead').getAttribute('aria-pressed')).toBe('true');
+    expect(chip(element, 'reversing-camera').getAttribute('aria-pressed')).toBe('false');
     expect(chip(element, 'trajectory').getAttribute('aria-pressed')).toBe('false');
     expect(chip(element, 'sensors').getAttribute('aria-pressed')).toBe('true');
     expect(chip(element, 'mute').getAttribute('aria-pressed')).toBe('false');
@@ -181,7 +184,8 @@ describe('renderQuickSettings', () => {
     expect(order.map((s) => chip(strip.element, s))).toEqual(before);
     expect(before[0].textContent).toContain(`${copy.viewTab}: ${copy.chaseCamera}`);
     expect(before[1].getAttribute('aria-pressed')).toBe('true');
-    expect(before[4].getAttribute('aria-pressed')).toBe('false');
+    expect(before[2].getAttribute('aria-pressed')).toBe('false');
+    expect(before[5].getAttribute('aria-pressed')).toBe('false');
   });
 
   it('non-interactive strip ends with a full-screen chip that follows setFullscreen', () => {

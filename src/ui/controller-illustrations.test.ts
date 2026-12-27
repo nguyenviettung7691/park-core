@@ -6,7 +6,7 @@ import { createControllerIllustration, type CalibrationPart } from './controller
 const PARTS: CalibrationPart[] = [
   'steering', 'throttle', 'brake', 'reverse', 'drive', 'look', 'look-stick',
   'signal-left', 'signal-right', 'recenter', 'pause', 'mirror', 'headlights', 'wipers',
-  'seatbelt', 'hazard', 'ignition', 'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors',
+  'seatbelt', 'hazard', 'ignition', 'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors', 'view-reversing',
 ];
 const NEW_PARTS: CalibrationPart[] = ['signal-left', 'signal-right', 'recenter', 'pause', 'mirror'];
 const KINDS = ['wheel', 'gamepad'] as const;
@@ -189,7 +189,7 @@ describe('controller illustrations', () => {
 
   it('highlighting a secondary switch sets data-active (#100)', () => {
     for (const kind of KINDS) {
-      for (const part of ['seatbelt', 'hazard', 'ignition', 'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors'] as const) {
+      for (const part of ['seatbelt', 'hazard', 'ignition', 'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors', 'view-reversing'] as const) {
         const svg = createControllerIllustration(kind, part);
         expect(svg.getAttribute('data-highlighted-part')).toBe(part);
         expect(svg.querySelector(`[data-part="${part}"][data-active="true"]`)).not.toBeNull();

@@ -114,6 +114,8 @@ export interface SettingsSaveV1 extends GraphicsSettings {
   readonly driverFovDeg: number;
   readonly cameraMode: CameraMode;
   readonly overhead: boolean;
+  /** The reversing camera, which shows while the gear is in R; absent means off. */
+  readonly reversingCamera?: boolean;
   readonly trajectory: boolean;
   /** Parking-sensor silhouette and proximity tones; absent means on. */
   readonly sensors?: boolean;

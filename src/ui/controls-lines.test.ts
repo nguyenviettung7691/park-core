@@ -12,7 +12,7 @@ it('every device template uses only known actions and covers the switches', () =
   for (const device of ['keyboard', 'gamepad', 'wheel'] as const) {
     const tokens = controlTokens(controlsTemplate(device));
     for (const action of ['seatbelt', 'hazard', 'ignition', 'mirror', 'pause', 'handbrake', 'acknowledge',
-      'cameraView', 'camera360', 'trajectory', 'sensors']) {
+      'cameraView', 'camera360', 'reversingCamera', 'trajectory', 'sensors']) {
       expect(tokens, `${device} ${action}`).toContain(action);
     }
   }

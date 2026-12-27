@@ -22,7 +22,7 @@ Phần này nằm ở mục {ui:viewTab}. Ghế đúng tầm thì bạn thấy r
 3. Chưa ưng ý? Nhấn {ui:resetSeat}. Mỗi xe nhớ vị trí ghế riêng.
 4. Muốn tự chọn lúc đánh lái? Tắt {ui:steeringCues}. Thẻ bước sẽ thôi chỉ từng lần đánh lái như ở [chương 8](08-lessons.md).
 
-Khi đang lái, bạn chỉ chỉnh được ghế nếu xe đã dừng và ở số P hoặc đã kéo phanh tay. {ui:overheadView}, {ui:trajectoryView} và gương có ở [chương 6](06-views.md).
+Khi đang lái, bạn chỉ chỉnh được ghế nếu xe đã dừng và ở số P hoặc đã kéo phanh tay. {ui:overheadView}, {ui:reversingCameraView}, {ui:trajectoryView} và gương có ở [chương 6](06-views.md).
 
 ## {ui:settingsGroupGraphics}
 

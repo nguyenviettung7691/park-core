@@ -76,15 +76,16 @@ Thẻ ở góc dưới bên trái cho biết xe đang ở trạng thái nào. Tr
 
 ## Cài đặt nhanh
 
-Khi lái, chuột dùng để nhìn quanh, nên bạn bật và tắt các phần hỗ trợ bằng phím. Sáu ô ở góc trên bên phải cho biết phím nào làm việc gì.
+Khi lái, chuột dùng để nhìn quanh, nên bạn bật và tắt các phần hỗ trợ bằng phím. Bảy ô ở góc trên bên phải cho biết phím nào làm việc gì.
 
 1. Tìm ô bạn cần. Ô màu tím là đang bật.
-2. Nhấn phím ghi trong ô đó. Nhấn lần nữa để trở lại như cũ. Với tay cầm, bốn ô đầu ghi nút của tay cầm: giữ Menu rồi nhấn D-pad theo mũi tên.
+2. Nhấn phím ghi trong ô đó. Nhấn lần nữa để trở lại như cũ. Với tay cầm, năm ô đầu ghi nút của tay cầm: giữ Menu rồi nhấn D-pad theo mũi tên, hoặc nhấn {pad:lookBack}.
 
 | Ô trên màn hình | Phím | Tác dụng |
 |---|---|---|
 | {ui:viewTab} | {key:cameraView} | Đổi giữa {ui:driverCamera} và {ui:chaseCamera} |
 | {ui:quickOverhead} | {key:camera360} | Hiện hình nhìn từ trên xuống ở góc dưới bên phải |
+| {ui:quickReversingCamera} | {key:reversingCamera} | Hiện hình phía sau xe khi ở số R |
 | {ui:aidTrajectory} | {key:trajectory} | Vẽ trên mặt đất đường xe dự kiến đi, khi ở số D hoặc R |
 | {ui:quickSensors} | {key:sensors} | Bật hoặc tắt thẻ cảm biến và tiếng bíp |
 | {ui:audioTab} | {key:sound} | Bật hoặc tắt toàn bộ âm thanh |

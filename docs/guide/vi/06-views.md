@@ -68,3 +68,18 @@ Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt
 Trên tay cầm, {pad:camera360} mở hình 360° và {pad:trajectory} mở quỹ đạo.
 
 > Quỹ đạo không tính tới người đi bộ hay xe đang chạy. Bạn vẫn phải tự quan sát.
+
+## Camera lùi
+
+{ui:aidReversingCamera} cho bạn thấy ngay phía sau xe, như màn hình trên nhiều xe thật. Hình chỉ hiện khi xe ở số R, bên trái hình 360°.
+
+{shot:view-reversing | Xe đang ở số R và đánh lái, nên hai đường trắng đứt đoạn cong theo hướng xe sẽ lùi.}
+
+1. Nhấn {key:reversingCamera}, rồi cài số R. Hình giống như trong gương: vật ở bên trái xe thì nằm bên trái hình.
+2. Xem các vạch màu trên mặt đất. Chúng rộng bằng xe, tính cả gương, và cách đuôi xe nửa mét (đỏ), một mét rưỡi (vàng) và ba mét (xanh).
+3. Đánh lái và xem hai đường trắng đứt đoạn. Đó là đường đi của hai góc sau xe nếu bạn giữ nguyên vô lăng. Gặp vật cản, chúng dừng lại ở đó.
+4. Dừng trước khi vật cản tới đầu dưới của các vạch. Xe chạm vật ở đó, sớm hơn một chút so với lúc vật tới cản xe trong hình.
+
+Trên tay cầm, {pad:reversingCamera} mở camera lùi. Ban đêm, hình này sáng hơn trong gương.
+
+> Nhìn camera không thay cho quan sát. Trong bài học, bạn vẫn phải nhìn đủ các gương và kính sau trước khi lùi.

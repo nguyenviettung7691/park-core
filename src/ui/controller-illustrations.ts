@@ -4,7 +4,7 @@ export type CalibrationPart =
   'steering' | 'throttle' | 'brake' | 'reverse' | 'drive' | 'look' | 'look-stick'
   | 'signal-left' | 'signal-right' | 'recenter' | 'pause' | 'mirror' | 'headlights' | 'wipers'
   | 'seatbelt' | 'hazard' | 'ignition' | 'acknowledge'
-  | 'view-camera' | 'view-360' | 'view-trajectory' | 'view-sensors';
+  | 'view-camera' | 'view-360' | 'view-trajectory' | 'view-sensors' | 'view-reversing';
 
 export interface IllustrationOptions {
   /** Steering direction being asked for; drawn as an arrow (gamepad) or wheel rotation (wheel). */
@@ -38,6 +38,7 @@ const PART_LABELS: Readonly<Record<CalibrationPart, string>> = {
   'view-360': vi.calibrationPartView360,
   'view-trajectory': vi.calibrationPartViewTrajectory,
   'view-sensors': vi.calibrationPartViewSensors,
+  'view-reversing': vi.calibrationPartViewReversing,
 };
 
 const WHEEL_TURN_DEGREES = 36;
@@ -146,6 +147,9 @@ function gamepadMarkup(options: IllustrationOptions, labels: boolean): string {
       <text class="ci-face-letter" x="-17" y="3" text-anchor="middle" font-size="9">X</text>
       <text class="ci-face-letter" x="17" y="3" text-anchor="middle" font-size="9">B</text>
     </g>
+    <g data-part="view-reversing" transform="translate(268 114)">
+      <circle class="ci-ring" cx="0" cy="-16" r="10"/>
+    </g>
     <g data-part="handbrake" class="ci-decor" transform="translate(268 114)">
       <circle class="ci-face" cx="0" cy="16" r="7.5"/>
       <text class="ci-face-letter" x="0" y="19" text-anchor="middle" font-size="9">A</text>
@@ -241,6 +245,9 @@ function wheelMarkup(options: IllustrationOptions, labels: boolean): string {
       <rect class="ci-part" width="26" height="18" rx="4"/>
     </g>
     <g data-part="view-sensors" transform="translate(306 104)">
+      <rect class="ci-part" width="26" height="18" rx="4"/>
+    </g>
+    <g data-part="view-reversing" transform="translate(340 104)">
       <rect class="ci-part" width="26" height="18" rx="4"/>
     </g>
     <g data-part="brake" transform="translate(226 134) rotate(-8 18 25)">

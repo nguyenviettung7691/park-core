@@ -16,6 +16,7 @@ const DIRECTION_THRESHOLD_MPS = 0.2;
 const AID_ORDER: AttemptSummary['usedAids'][number][] = [
   'chase',
   '360',
+  'reversing-camera',
   'trajectory',
   'help',
 ];

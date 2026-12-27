@@ -176,7 +176,9 @@ test('a gamepad alone completes a lesson with a step to confirm, and switches th
   // Menu + D-pad still works in the chase view: it is the way back inside.
   await tapPad(page, [9, 12]);
   await expect(camera).toContainText(vi.driverCamera);
-  for (const [setting, direction] of [['overhead', 15], ['trajectory', 14], ['sensors', 13]] as const) {
+  for (const [setting, direction] of [
+    ['overhead', 15], ['reversing-camera', 3], ['trajectory', 14], ['sensors', 13],
+  ] as const) {
     const chip = page.locator(`[data-quick-setting="${setting}"]`);
     const before = await chip.getAttribute('data-active');
     await tapPad(page, [9, direction]);

@@ -81,7 +81,7 @@ body {
 
 /* Session HUD: game-style corners. Top left: lesson step card and observation checklist;
    bottom left: sensors silhouette and telemetry; bottom right: left clear for the
-   overhead inset drawn by the renderer; top right (outside #hud): the status-only
+   pictures over the main view (views/picture-frames.css); top right (outside #hud): the status-only
    quick-settings strip. */
 #hud {
   position: absolute;
@@ -92,8 +92,8 @@ body {
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'tl . .'
-    '. status br'
-    'bl . br';
+    '. . .'
+    'bl . .';
   gap: var(--space-1);
   padding: var(--space-2);
   pointer-events: none;
@@ -122,11 +122,6 @@ body {
 #weather-hint {
   width: 0;
   min-width: 100%;
-}
-
-.hud-corner--br {
-  grid-area: br;
-  align-self: end;
 }
 
 #hud[data-session='paused'] > :not(#status-message) {
@@ -470,8 +465,9 @@ body {
   background: color-mix(in srgb, var(--color-sensor-red) 12%, var(--obsidian-800));
 }
 
+/* Beside the lesson card, not below it: a tall card would push it down over the reversing camera. */
 #status-message {
-  grid-area: status;
+  grid-area: 1 / 2 / span 2;
   align-self: center;
   justify-self: center;
 }
@@ -745,10 +741,6 @@ body {
   align-items: center;
   gap: var(--space-1);
   justify-content: space-between;
-}
-
-#overhead-frame {
-  align-self: flex-end;
 }
 
 #screen-layer {
@@ -4066,6 +4058,11 @@ button.quick-chip {
   font-size: 0.8125rem;
   font-weight: 600;
   text-align: center;
+}
+
+/* Above the pictures over the main view: after a contact in R they show what was touched. */
+:has(> .picture-frame:not([hidden])) > #hud[data-session='paused'] #status-message:not(:empty) {
+  bottom: 356px;
 }
 
 #hud[data-session='paused'] #status-message[data-tone='danger']:not(:empty) {

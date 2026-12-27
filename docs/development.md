@@ -95,13 +95,14 @@ minutes, and about eight with the loading and clicks in between.
 | 5 | Multi-storey car park (`carpark`) | Sunset, light rain | CUV, inside | The open roof |
 | 6 | One-way street (`oneWay`, saved as `roadside`) | Night, storm | Sedan, chase | Across both lanes near the south end |
 
-The car stands still, with the headlights, wipers and hazard lights a driver would use there. Each
+The car stands still in R, with the headlights, wipers and hazard lights a driver would use there. Each
 place is one of the two with the most draw calls among the places tried on its map, mirrors and
 overhead view included. In timed whole frames at 2560x1440, case 6 was the slowest. The traffic is
 the same on every run, and the rain uses the same random numbers.
 
 Every case is drawn with the graphics a new learner gets: the highest preset, edge smoothing
-included. The overhead view and the path lines are on as well, though a new learner has them off.
+included. The overhead view, the reversing camera and the path lines are on as well, though a new
+learner has them off.
 
 The report is workload version 5. Version 5 replaced four basement cases with cases 1 to 5, so only
 case 6 (`one-way-night-storm`) can be compared with version 4. Reports older than version 4 cannot be

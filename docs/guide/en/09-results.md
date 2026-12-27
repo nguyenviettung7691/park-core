@@ -17,7 +17,7 @@ Press {ui:metricDetails} to open the measurements of the attempt. A few lines ne
 
 - {ui:historyClosestClearance}: measured by the sensors, so the sides of the car do not count.
 - {ui:historyNearMisses}: a person or car had to brake because of you.
-- {ui:historyAids}: the 360° camera, path estimate, view from outside the car or help that you opened.
+- {ui:historyAids}: the 360° camera, reversing camera, path estimate, view from outside the car or help that you opened.
 - {ui:historyObservation}: for each time you moved off, signalled or reversed, which places you looked at.
 
 ## When you do not pass

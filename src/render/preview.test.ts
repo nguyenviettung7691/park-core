@@ -430,9 +430,9 @@ describe('preview lifecycle', () => {
   it('drive start draws everything once for every number of lights, on the canvas and in a target (#171)', () => {
     const f = fixture();
     const drawn = new Set<string>();
-    let overheadFrames = 0;
+    const pictures: string[] = [];
     f.renderer.render.mockImplementation((scene, camera) => {
-      if (camera.name === 'overhead-composite') overheadFrames++;
+      if (camera.name.endsWith('-composite')) pictures.push(camera.name);
       if (camera.name) return;
       let lights = 0;
       let hidden = 0;
@@ -446,7 +446,7 @@ describe('preview lifecycle', () => {
     const p = startPreview(f.canvas, f.container, f.events, options({ ...settings, overhead: false }), f.deps);
     // The learner's two headlights and the garage's three cars.
     expect([...drawn].sort()).toEqual([0, 1, 2, 3, 4, 5].flatMap((n) => [`${n} canvas`, `${n} target`]));
-    expect(overheadFrames).toBe(1);
+    expect(pictures).toEqual(['reversing-composite', 'overhead-composite']);
     expect(f.renderer.getRenderTarget()).toBeNull();
     p.dispose();
   });
@@ -1584,8 +1584,8 @@ describe('preview lifecycle', () => {
     p.dispose();
     expect(f.deps.exitPointerLock).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    // Four view targets plus the 1x1 target used only to prewarm render-target programs.
-    expect(targetDispose).toHaveBeenCalledTimes(5);
+    // Five view targets plus the 1x1 target used only to prewarm render-target programs.
+    expect(targetDispose).toHaveBeenCalledTimes(6);
     expect(add.mock.calls.some(([type]) => type === 'mousemove')).toBe(true);
   });
 
@@ -1762,6 +1762,23 @@ describe('a fixed workload for the benchmark', () => {
     const { pose } = f.events.onTelemetry.mock.lastCall![0];
     expect(pose.positionM[1]).toBeCloseTo(5.6 + profiles.sedan.centerOfMassHeightM, 1);
     expect(f.events.onPaused).not.toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('stands the car in R when the workload says so, which draws the reversing camera (#164)', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events, {
+      ...options({ ...settings, reversingCamera: true }), startAt: { x: 3, z: 1, yawRad: Math.PI }, startGear: 'R',
+    }, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    for (let i = 0; i < 60; i++) f.frame();
+    const { gear, parkingBrake, pose } = f.events.onTelemetry.mock.lastCall![0];
+    expect({ gear, parkingBrake }).toEqual({ gear: 'R', parkingBrake: true });
+    expect(pose.positionM[0]).toBeCloseTo(3, 2);
+    expect(pose.positionM[2]).toBeCloseTo(1, 2);
+    expect(f.renderer.render.mock.lastCall?.[1].name).toBe('reversing-composite');
     p.dispose();
   });
 
@@ -2359,6 +2376,34 @@ describe('preview look and seat wiring', () => {
     p.dispose();
   });
 
+  describe('the reversing camera (#164)', () => {
+    const frameOf = (f: ReturnType<typeof fixture>) => f.container.querySelector<HTMLElement>('#reversing-frame')!;
+
+    it('comes with its frame when the gear reaches R, and goes when it leaves R', () => {
+      const f = fixture();
+      const p = startPreview(f.canvas, f.container, f.events, options({ ...settings, reversingCamera: true }), f.deps);
+      f.canvas.focus();
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      f.key('KeyS');
+      f.frame(20);
+      expect(frameOf(f).hidden).toBe(true);
+      shiftTo(f, 'R');
+      const inR = travelGate(f, 40);
+      expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('R');
+      expect(frameOf(f).hidden).toBe(false);
+      expect(frameOf(f).textContent).toContain('Camera lùi');
+      expect(f.renderer.render.mock.lastCall?.[1].name).toBe('reversing-composite');
+      for (const code of ['ArrowRight', 'ArrowUp', 'ArrowLeft']) { f.key(code); f.key(code, 'keyup'); }
+      travelGate(f, inR + 20);
+      expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('P');
+      expect(frameOf(f).hidden).toBe(true);
+      expect(f.renderer.render.mock.lastCall?.[1].name).toBe('driver-camera');
+      p.dispose();
+      expect(f.container.querySelector('.picture-frame')).toBeNull();
+    });
+  });
+
   describe('gamepad combinations (#141)', () => {
     const start = (f: ReturnType<typeof fixture>, mode?: PreviewSessionMode) => {
       const { pad, options: base } = gamepadOptions();
@@ -2633,6 +2678,29 @@ describe('preview observation checks', () => {
     expect(lastOutcome(f)!.observations[0]).toMatchObject({ moment: 'reverse' });
     expect(f.frames.size).toBe(0);
     p.dispose();
+  });
+
+  it('a reversing camera is an aid, never an observation, and only once it has shown (#164)', () => {
+    const f = fixture();
+    const p = startStage(f, 6, options({ ...settings, reversingCamera: true }));
+    f.frame(20);
+    runUntilOutcome(f, selectReverse(f, 40), 600);
+    expect(f.container.querySelector<HTMLElement>('#reversing-frame')!.hidden).toBe(false);
+    const summary = lastOutcome(f)!;
+    expect(summary).toMatchObject({ outcome: 'fail', failureReason: 'missed-observation', usedAids: ['reversing-camera'] });
+    expect(summary.observations[0]).toMatchObject({ moment: 'reverse', performed: [] });
+    p.dispose();
+
+    const forward = fixture();
+    const q = startStage(forward, 6, options({ ...settings, reversingCamera: true, overhead: true }));
+    forward.frame(20);
+    forward.key('KeyS'); shiftTo(forward, 'D'); forward.key('Space');
+    const end = travelGate(forward, 40);
+    forward.key('KeyS', 'keyup');
+    forward.key('KeyW');
+    runUntilOutcome(forward, end, 120 * 30);
+    expect(lastOutcome(forward)).toMatchObject({ outcome: 'fail', usedAids: ['360'] });
+    q.dispose();
   });
 
   it('easy-tier reverse without observation is recorded, not failed', () => {

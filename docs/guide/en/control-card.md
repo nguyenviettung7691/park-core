@@ -20,6 +20,7 @@ Print it and keep it by the screen. Buttons as in the ready-made profile.
 | | Hazard lights | {key:hazard} | {pad:hazard} | {wheel:hazard} |
 | **Aids** | Switch view | {key:cameraView} | {pad:cameraView} | {wheel:cameraView} |
 | | 360° camera | {key:camera360} | {pad:camera360} | {wheel:camera360} |
+| | Reversing camera | {key:reversingCamera} | {pad:reversingCamera} | {wheel:reversingCamera} |
 | | Path estimate | {key:trajectory} | {pad:trajectory} | {wheel:trajectory} |
 | | Sensors | {key:sensors} | {pad:sensors} | {wheel:sensors} |
 | **Other** | Confirm a step | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |
