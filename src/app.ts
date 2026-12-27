@@ -30,6 +30,9 @@ import { refreshOfflineStatus } from './ui/offline-status';
 import type { OfflineController } from './pwa/offline';
 import { refreshInstallButton } from './ui/install-button';
 import type { InstallController } from './pwa/install';
+import { createGraphicsOffer, type GraphicsOffer } from './graphics-offer';
+import { refreshGraphicsOffer } from './ui/graphics-offer';
+import { createGraphicsOfferRecord } from './storage/graphics-offer';
 import { createOnboarding } from './storage/onboarding';
 import { createPersistence, unlockedStages, type PersistenceStore } from './storage/persistence';
 import { createAttemptHistoryStore } from './storage/attempt-history';
@@ -40,8 +43,10 @@ import { claimedButtons, lampBinding } from './input/lamp-buttons';
 import { switchBinding } from './input/switch-buttons';
 import { controllerProfiles, findControllerProfile } from './input/profiles';
 import {
+  applyGraphicsPreset,
   DEFAULT_GRAPHICS_CAPABILITIES,
   parseGraphicsSettings,
+  type GraphicsSettings,
 } from './views/graphics-settings';
 import { createPauseButtonWatch } from './input/pause-button';
 import { offsetsFromSaved, savedFromOffsets, ZERO_MIRROR_OFFSETS } from './views/mirror-adjust';
@@ -53,6 +58,7 @@ import { profiles as vehicleProfiles } from './vehicle/profiles';
 
 export interface AppDeps {
   createOnboarding: () => OnboardingStore;
+  createGraphicsOffer: () => GraphicsOffer;
   createPreview: typeof createPreview;
   loadSceneAssets: typeof loadSceneAssets;
   /** The menu's turning car (#133). It outlives the menu, which is built anew after every choice. */
@@ -88,6 +94,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   const deps: AppDeps = {
     createOnboarding: () => createOnboarding(() =>
       typeof localStorage === 'undefined' ? null : localStorage),
+    createGraphicsOffer: () => createGraphicsOffer(createGraphicsOfferRecord(() =>
+      typeof localStorage === 'undefined' ? null : localStorage)),
     createPreview,
     loadSceneAssets,
     carPreview: createCarPreview(),
@@ -101,6 +109,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   };
   const persistence = deps.createPersistence();
   const onboarding = deps.createOnboarding();
+  const graphicsOffer = deps.createGraphicsOffer();
   const attemptHistory = deps.createAttemptHistoryStore();
   const initial = persistence.snapshot();
   let context: ScreenContext = {
@@ -132,6 +141,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   let activeLessonVehicleId: VehicleId | null = null;
   /** Vehicle of the open preview; its seat is the one the settings panel adjusts. */
   let previewVehicleId: VehicleId | null = null;
+  /** The graphics the open preview was built with: a lower level chosen in its pause panel waits for the next one. */
+  let previewGraphics: GraphicsSettings | null = null;
   /** Lamp switches of the open session, for the pause panel; toggles queued while paused show here. */
   let historySnapshot: AttemptHistorySnapshot | null = null;
   let historyRequest = 0;
@@ -356,7 +367,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       unmountScreen = mountScreen(
         layer, view.state, context, onAction,
         { ...view, seat: seatView(), offline: deps.offline?.status(),
-          installAvailable: deps.install?.available() }, inputSetup(),
+          installAvailable: deps.install?.available(), graphicsOffer: graphicsOffer.view() }, inputSetup(),
         () => context.settings,
       );
     }
@@ -428,8 +439,13 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       if (token === generation) showError('runtimeError', false);
     }
   }
+  const showGraphicsOffer = () => refreshGraphicsOffer(layer, graphicsOffer.view(), onAction);
+  function updatePreviewSettings() {
+    preview?.updateSettings({ ...context.settings, ...previewGraphics });
+  }
   function closePreview() {
     clearTimeout(noticeTimer);
+    graphicsOffer.endDrive();
     const closing = observedGeneration;
     const closedEvent = deps.onObservation && closing !== null
       ? buildObservation(closing, { kind: 'closed' }) : null;
@@ -444,6 +460,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const current = preview;
     preview = null;
     previewVehicleId = null;
+    previewGraphics = null;
     current?.dispose();
     retainedAssets?.dispose();
     retainedAssets = null;
@@ -508,6 +525,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         preview: 'running',
         pauseReason: null,
       };
+      graphicsOffer.resumed();
       clearStatus();
       observe(token, { kind: 'resumed' });
       drawScreen();
@@ -539,6 +557,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       acknowledgedStepIds: [],
     } : null;
     let attemptRecorded = false;
+    previewGraphics = parseGraphicsSettings(context.settings, DEFAULT_GRAPHICS_CAPABILITIES);
+    graphicsOffer.startDrive(previewGraphics);
     view = {
       state: currentLesson
         ? { kind: 'paused', lesson: currentLesson, reason: 'focus' }
@@ -560,6 +580,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const pad = devices.find((candidate) => candidate.index === gamepadIndex);
     try {
       const opened = deps.createPreview(canvas, root, {
+        onLoop: graphicsOffer.loop,
         onPaused(reason, contactWith) {
           if (disposed || token !== generation) return;
           resumeAttempt++;
@@ -585,6 +606,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           observe(token, { kind: 'paused', reason });
           notice(reason === 'contact' ? contactStopKey(contactWith) : 'pausedNotice');
           drawScreen();
+          // The alert after a contact stop is about the contact alone.
+          if (reason !== 'contact') graphicsOffer.stopped(showGraphicsOffer);
         },
         onFault(kind) {
           if (disposed || token !== generation) return;
@@ -651,6 +674,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
             };
           }
           drawScreen();
+          graphicsOffer.stopped(showGraphicsOffer);
           void attemptHistory.append(summary).then(({ status }) => {
             if (disposed || token !== generation) return;
             if (view.state.kind !== 'success' && view.state.kind !== 'fail') return;
@@ -1158,7 +1182,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         context = { ...context, settings: nextSettings };
         reportPersistence(persistence.saveSettings(nextSettings));
         refreshPersistence();
-        preview?.updateSettings(context.settings);
+        updatePreviewSettings();
         hud.updateSettings(context.settings);
         if (previousStatus !== context.recordStatus.settings) {
           drawScreen();
@@ -1173,13 +1197,25 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         context = { ...context, settings: toggleQuickSetting(context.settings, action.setting) };
         reportPersistence(persistence.saveSettings(context.settings));
         refreshPersistence();
-        preview?.updateSettings(context.settings);
+        updatePreviewSettings();
         hud.updateSettings(context.settings);
         if (view.preview === 'paused') {
           drawScreen();
           // Keep keyboard focus on the chip that was used, not the panel's primary action.
           layer.querySelector<HTMLElement>(`[data-quick-setting="${action.setting}"]`)?.focus();
         }
+        break;
+      }
+      case 'answer-graphics-offer': {
+        const level = graphicsOffer.answer(action.accept);
+        if (level) {
+          context = { ...context, settings: {
+            ...context.settings, ...applyGraphicsPreset(level, DEFAULT_GRAPHICS_CAPABILITIES),
+          } };
+          reportPersistence(persistence.saveSettings(context.settings));
+          refreshPersistence();
+        }
+        showGraphicsOffer();
         break;
       }
       case 'recenter-view':

@@ -4071,6 +4071,44 @@ button.quick-chip {
   color: var(--danger);
 }
 
+/* ---------- Offer of lower graphics (#174): in the pause panel and the results ---------- */
+/* Without an offer it keeps its place for screen readers, out of the flow so that it leaves no gap. */
+.graphics-offer:not([data-open]) {
+  position: absolute;
+}
+
+.graphics-offer[data-open] {
+  display: grid;
+  gap: 10px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.graphics-offer [role='status'] {
+  display: grid;
+  gap: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.graphics-offer p {
+  margin: 0;
+}
+
+.graphics-offer p:first-child:not(:last-child) {
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.graphics-offer__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+}
+
+.graphics-offer__actions button {
+  min-height: var(--control-min);
+}
+
 /* ---------- Recap popups (UI batch 06) ---------- */
 #screen-layer .app-popup.recap-popup {
   width: min(100%, 640px);
