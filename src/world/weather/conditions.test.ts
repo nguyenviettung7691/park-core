@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fogFarM, gripMultiplier, isTimeOfDay, isWeather, LESSON_CONDITIONS, npcHeadlightsOn, rainStrength,
+  fogFarM, gripMultiplier, isTimeOfDay, isWeather, npcHeadlightsOn, rainStrength,
   TIMES_OF_DAY, WEATHERS,
 } from './conditions';
 
@@ -10,10 +10,6 @@ describe('conditions', () => {
     expect(TIMES_OF_DAY[0]).toBe('daybreak');
     expect(WEATHERS.length).toBe(6);
     expect(WEATHERS[0]).toBe('clear');
-  });
-
-  it('uses noon and clear for lessons', () => {
-    expect(LESSON_CONDITIONS).toEqual({ timeOfDay: 'noon', weather: 'clear' });
   });
 
   it('guards values', () => {

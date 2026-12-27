@@ -1,17 +1,17 @@
-import type { CameraMode, InputAction, VehicleId } from '../contracts';
+import type { CameraMode, EnvironmentId, InputAction, VehicleId } from '../contracts';
 import type { PrototypeOptions } from '../render/preview';
 import type { SettingsSaveV1 } from '../runtime-types';
 import {
   DEFAULT_GRAPHICS_CAPABILITIES,
   createDefaultGraphicsSettings,
 } from '../views/graphics-settings';
-import { LESSON_CONDITIONS, type Conditions } from '../world/weather/conditions';
+import type { Conditions } from '../world/weather/conditions';
 import {
   TARGET_MEAN_FPS, TARGET_P95_MS, type MeasurementResult, type MeasurementTiming,
 } from './metrics';
 
 export const REPORT_SCHEMA_VERSION = 3;
-export const WORKLOAD_VERSION = 4;
+export const WORKLOAD_VERSION = 5;
 /** The drawing size the target is for. Another full screen is measured too, without a verdict. */
 export const TARGET_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 export const REQUIRED_REFRESH_HZ = 60;
@@ -20,32 +20,57 @@ export const MAX_INVALID_ATTEMPTS = 20;
 type CaseSwitch = Extract<InputAction['type'], 'toggle-headlights' | 'toggle-wipers' | 'toggle-hazard'>;
 export interface BenchmarkCase {
   readonly id: string;
-  readonly environmentId: 'garage' | 'roadside';
+  readonly environmentId: EnvironmentId;
   readonly conditions: Conditions;
   readonly vehicleId: VehicleId;
   readonly cameraMode: CameraMode;
-  /** Where the car stands; null for the map's own start. */
-  readonly startAt: NonNullable<PrototypeOptions['startAt']> | null;
+  /** Where the car stands: a place on its map that takes long to draw. */
+  readonly startAt: NonNullable<PrototypeOptions['startAt']>;
   /** What the driver switches on as the case starts. */
   readonly switches: readonly CaseSwitch[];
 }
 
-function basementCase(vehicleId: VehicleId, cameraMode: CameraMode): BenchmarkCase {
-  return {
-    id: `${vehicleId}-${cameraMode}`, environmentId: 'garage', conditions: LESSON_CONDITIONS,
-    vehicleId, cameraMode, startAt: null, switches: [],
-  };
-}
-
+/**
+ * One case for every map, time of day and weather (#144), because the first four used to be the same
+ * basement. The places come from the maps' review places: the two with the most draw calls on each map
+ * were timed, whole frames at 2560x1440, and one of them chosen. Moving one makes older reports
+ * incomparable, so raise `WORKLOAD_VERSION` with it.
+ */
 export const BENCHMARK_CASES: readonly BenchmarkCase[] = [
-  basementCase('sedan', 'driver'),
-  basementCase('sedan', 'chase'),
-  basementCase('cuv', 'driver'),
-  basementCase('cuv', 'chase'),
-  // Heavy on the one-way street (#144): stopped across both lanes near its south end, the whole
-  // street ahead and the traffic queued behind, in the mirrors. Of the places, views and cars tried
-  // it is within a percent or two of the most draw calls per shown frame (mirrors and overhead view
-  // included). The two cars draw alike; the inside view draws less.
+  {
+    // On the ramp down, the hall below and the street behind.
+    id: 'basement-noon-clear', environmentId: 'garage', conditions: { timeOfDay: 'noon', weather: 'clear' },
+    vehicleId: 'sedan', cameraMode: 'driver', startAt: { x: 22.9, y: 1.5, z: -12, yawRad: Math.PI },
+    switches: ['toggle-headlights'],
+  },
+  {
+    // In the middle of the road at the zebra crossing, traffic held up on both sides.
+    id: 'two-way-morning-cloudy', environmentId: 'two-way',
+    conditions: { timeOfDay: 'daytime', weather: 'cloudy' },
+    vehicleId: 'cuv', cameraMode: 'chase', startAt: { x: 17, z: 0, yawRad: -Math.PI / 2 }, switches: [],
+  },
+  {
+    // Down the narrow lane with the parked motorbikes.
+    id: 'alley-afternoon-heavy-rain', environmentId: 'alley',
+    conditions: { timeOfDay: 'afternoon', weather: 'heavy-rain' },
+    vehicleId: 'cuv', cameraMode: 'driver', startAt: { x: 12.35, z: -6.2, yawRad: 0 },
+    switches: ['toggle-headlights', 'toggle-wipers'],
+  },
+  {
+    // In the lane, a car waiting behind with its headlights on.
+    id: 'park-daybreak-fog', environmentId: 'park', conditions: { timeOfDay: 'daybreak', weather: 'fog' },
+    vehicleId: 'sedan', cameraMode: 'chase', startAt: { x: 21, z: -1.25, yawRad: Math.PI / 2 },
+    switches: ['toggle-headlights'],
+  },
+  {
+    // On the open roof, the houses across the street in view.
+    id: 'car-park-sunset-light-rain', environmentId: 'carpark',
+    conditions: { timeOfDay: 'sunset', weather: 'light-rain' },
+    vehicleId: 'cuv', cameraMode: 'driver', startAt: { x: 9.7, y: 5.6, z: 0, yawRad: Math.PI },
+    switches: ['toggle-headlights', 'toggle-wipers'],
+  },
+  // The slowest of all: stopped across both lanes near the street's south end, the whole street ahead
+  // and the traffic queued behind, in the mirrors. The same since version 3.
   {
     id: 'one-way-night-storm', environmentId: 'roadside', conditions: { timeOfDay: 'night', weather: 'storm' },
     vehicleId: 'sedan', cameraMode: 'chase', startAt: { x: -1.15, z: 28, yawRad: 0 },
@@ -316,9 +341,9 @@ export function buildReport(input: {
     timing: { ...input.timing },
     workload: {
       gear: 'P', parkingBrake: true, settings: sharedSettings,
-      note: 'Stationary sampled views with traffic on two maps; not a proven worst-case view. ' +
-        'Audio muted. Version 3 adds the one-way street at night in a storm and draws each traffic ' +
-        'car as its own model, as the app does; not comparable with versions 1 and 2.',
+      note: 'Stationary views with traffic, one on each map, at a place that takes long to draw; not a ' +
+        'proven worst-case view. Audio muted. Version 5 replaces the four basement cases: only ' +
+        'one-way-night-storm can be compared with version 4, and no case with a version before that.',
     },
     targets: {
       drawingBuffer: TARGET_DRAWING_BUFFER, p95MaxMs: TARGET_P95_MS, meanFpsMin: TARGET_MEAN_FPS, totalLossS: 0,

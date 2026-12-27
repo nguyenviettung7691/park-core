@@ -14,7 +14,6 @@ import { CARPARK_FLOORS_Y } from '../world/maps/carpark';
 import { mapLayouts } from '../world/maps/index';
 import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
-import { LESSON_CONDITIONS } from '../world/weather/conditions';
 import * as rigModule from '../vehicle/rig';
 import * as actorsSceneModule from './actors-scene';
 import * as rainSceneModule from './rain-scene';
@@ -90,7 +89,7 @@ function options(settingsOverride: PrototypeOptions['settings'] = settings) {
     environmentId: 'garage' as const, vehicleId: 'sedan' as const,
     sceneAssets, source: 'keyboard' as const, gamepadIndex: null,
     calibration: null, getGamepads: () => [], settings: settingsOverride,
-    conditions: LESSON_CONDITIONS,
+    conditions: { timeOfDay: 'noon', weather: 'clear' } as const,
     worldElements: DEFAULT_WORLD_ELEMENTS,
   };
 }
@@ -1723,6 +1722,20 @@ describe('a fixed workload for the benchmark', () => {
     expect(pose.positionM[0]).toBeCloseTo(-1.15, 1);
     expect(pose.positionM[2]).toBeCloseTo(-47, 1);
     expect(Math.abs(headingRad)).toBeCloseTo(Math.PI, 1);
+    p.dispose();
+  });
+
+  it('stands the car on an upper floor when the workload gives its height', () => {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...mapOptions('carpark'), startAt: { x: 9.7, y: 5.6, z: 0, yawRad: Math.PI } }, f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    for (let i = 0; i < 30; i++) f.frame();
+    const { pose } = f.events.onTelemetry.mock.lastCall![0];
+    expect(pose.positionM[1]).toBeCloseTo(5.6 + profiles.sedan.centerOfMassHeightM, 1);
+    expect(f.events.onPaused).not.toHaveBeenCalled();
     p.dispose();
   });
 

@@ -1,4 +1,7 @@
 [
+  { "edition": 13, "date": "2026-12-27", "ticket": 144,
+    "vi": "Đo hiệu năng nay có sáu tình huống, mỗi bản đồ một tình huống, với thời điểm và thời tiết khác nhau.",
+    "en": "Measure performance now has six test scenes, one on each map, at different times of day and in different weather." },
   { "edition": 12, "date": "2026-12-27", "ticket": 140,
     "vi": "Ở bài 1 đến 4, thẻ bước chỉ khi nào đánh lái, đánh về phía nào và cần nhìn gì; tắt được trong phần cài đặt. Bài 3 và bài 4: giữa hai lần đánh lái có một đoạn trả thẳng lái.",
     "en": "In lessons 1 to 4 the step card tells you when to steer, which way and what to watch for; you can turn this off in the settings. In lessons 3 and 4 there is a straight part between the two turns." },

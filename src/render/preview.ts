@@ -98,12 +98,11 @@ export interface PrototypeOptions {
   readonly calibration: ControllerCalibration | null;
   readonly getGamepads: () => readonly (Gamepad | null)[];
   readonly settings: SettingsSaveV1;
-  /** Time of day and weather; lessons pass LESSON_CONDITIONS. */
   readonly conditions: Conditions;
   /** Free-drive world switches; lessons ignore them. */
   readonly worldElements: WorldElements;
-  /** Sandbox only: stands the car here, not at the map's start (the benchmark's fixed views). */
-  readonly startAt?: { readonly x: number; readonly z: number; readonly yawRad: number };
+  /** Sandbox only: stands the car here, not at the map's start (the benchmark's fixed views). `y` is the floor. */
+  readonly startAt?: { readonly x: number; readonly y?: number; readonly z: number; readonly yawRad: number };
   /** Numbers in [0, 1) for the rain and the lightning; defaults to Math.random. */
   readonly random?: () => number;
 }
@@ -299,7 +298,7 @@ export function createPreview(
     rig.settle(mode.kind === 'lesson'
       ? mode.scenario.spawnByVehicle[prototype.vehicleId]
       : startAt
-        ? { positionM: [startAt.x, profile.centerOfMassHeightM, startAt.z], yawRad: startAt.yawRad }
+        ? { positionM: [startAt.x, (startAt.y ?? 0) + profile.centerOfMassHeightM, startAt.z], yawRad: startAt.yawRad }
         : sandboxSpawn(prototype.environmentId, profile));
     let current = rig.snapshot(0);
     let previous = current;

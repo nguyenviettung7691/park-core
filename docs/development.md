@@ -78,31 +78,34 @@ warns. [Changing the user guide](guide/README.md) explains how.
 ## Performance benchmark
 
 The target is 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS and no lost
-simulation time. The reference computer met it on 26 December 2026, drawing without edge smoothing.
-It has not been measured with edge smoothing, which a new learner has on, and no minimum computer
-has been set. [Results](#results-so-far) has the numbers.
+simulation time. The reference computer met it on 27 December 2026 with workload version 4. No
+computer has been measured with version 5, and no minimum computer has been set.
+[Results](#results-so-far) has the numbers.
 
-`/benchmark.html` runs five fixed cases with the traffic running. Each warms up for 10 seconds and
-is measured for 60, so a full run takes about six minutes, and about seven with the loading and
-clicks in between.
+`/benchmark.html` runs six fixed cases with the traffic running: one for every map, time of day and
+weather. Each warms up for 10 seconds and is measured for 60, so a full run takes about seven
+minutes, and about eight with the loading and clicks in between.
 
-| Case | Map, time and weather | Car and view |
-| --- | --- | --- |
-| 1 to 4 | Basement (`garage`), noon, clear | Sedan and CUV, each inside and chase |
-| 5 | One-way street (`oneWay`, saved as `roadside`), night, storm | Sedan, chase |
+| Case | Map | Time and weather | Car and view | Place |
+| --- | --- | --- | --- | --- |
+| 1 | Basement (`garage`) | Noon, clear | Sedan, inside | On the ramp down |
+| 2 | Two-way street (`two-way`) | Morning, cloudy | CUV, chase | At the zebra crossing |
+| 3 | Alley (`alley`) | Afternoon, heavy rain | CUV, inside | The narrow lane with parked motorbikes |
+| 4 | Park (`park`) | Daybreak, fog | Sedan, chase | The lane at the east end |
+| 5 | Multi-storey car park (`carpark`) | Sunset, light rain | CUV, inside | The open roof |
+| 6 | One-way street (`oneWay`, saved as `roadside`) | Night, storm | Sedan, chase | Across both lanes near the south end |
 
-In the basement cases the car stands at the map's start. In the fifth it stands across both lanes
-near the south end of the street, with headlights, wipers and hazard lights on, so the whole street
-is ahead and the traffic queues behind it, in the mirrors. Of the places, views and cars tried, it
-is within a percent or two of the most draw calls in a shown frame, mirrors and overhead view
-included. The traffic is the same on every run, and the rain uses the same random numbers.
+The car stands still, with the headlights, wipers and hazard lights a driver would use there. Each
+place is one of the two with the most draw calls among the places tried on its map, mirrors and
+overhead view included. In timed whole frames at 2560x1440, case 6 was the slowest. The traffic is
+the same on every run, and the rain uses the same random numbers.
 
 Every case is drawn with the graphics a new learner gets: the highest preset, edge smoothing
 included. The overhead view and the path lines are on as well, though a new learner has them off.
 
-The report is workload version 4. Do not compare it with an earlier version: the basement was rebuilt
-in version 2, version 3 added the street and draws each traffic car as its own model, which changed
-the basement cases too, and version 4 turned edge smoothing on.
+The report is workload version 5. Version 5 replaced four basement cases with cases 1 to 5, so only
+case 6 (`one-way-night-storm`) can be compared with version 4. Reports older than version 4 cannot be
+compared with either: they were drawn without edge smoothing.
 
 ### Measuring on two computers
 
@@ -122,15 +125,15 @@ verdict on the target. Do this on each:
    computer with two graphics chips, add Chrome under **System > Display > Graphics** and choose
    **High performance**, or Windows may use the weaker chip. Then close and reopen Chrome.
 4. Open a private window (**Ctrl+Shift+N**), which holds no saved copy of an older version, and go to
-   <https://park-core.nguyenviettung.id.vn/benchmark.html>. Check that the page says five cases
-   (`5 tình huống`). Set the zoom to 100% (**Ctrl+0**) and go full screen (**F11**).
+   <https://park-core.nguyenviettung.id.vn/benchmark.html>. Check that the page says six cases
+   (`6 tình huống`). Set the zoom to 100% (**Ctrl+0**) and go full screen (**F11**).
 5. Fill in all seven boxes: processor, graphics chip, memory, Windows version and build, graphics
    driver version, browser version and `60` for the refresh rate. Tick the box that confirms the zoom.
 6. Press the button that loads the case, then the one that locks the pointer. Take your hands off the
    mouse and keyboard until the settings page comes back, about 70 seconds later.
-7. Repeat step 6 until the button says all five are done. Any input, resize or loss of focus makes a
+7. Repeat step 6 until the button says all six are done. Any input, resize or loss of focus makes a
    case invalid; the same button then runs it again.
-8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v4-<time>.json`, lands in Downloads.
+8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v5-<time>.json`, lands in Downloads.
    `renderer` in the file names the chip that did the drawing: check that it is the one you meant.
 9. Send both files, saying which computer each is from. Attach them to
    [issue #144](https://github.com/nguyenviettung7691/park-core/issues/144).
@@ -146,16 +149,18 @@ physics rate or hide mirrors to reach the target.
 
 ### Results so far
 
-Measured on 26 December 2026 with workload version 3, so without edge smoothing, at 60 Hz. No
-computer lost simulation time.
+Measured on 26 and 27 December 2026 at 60 Hz, with the four basement cases and the street that
+versions 3 and 4 had. Version 3 drew without edge smoothing. No computer lost simulation time.
 
-| Computer | Drawn at | Mean FPS | p95, basement | p95, street | Longest frame |
-| --- | --- | --- | --- | --- | --- |
-| Reference, on its Radeon RX 7700 XT | 2560x1440 | 59.9 | 17.2 ms | 17.5 ms | 50.6 ms |
-| The same computer, on the processor's built-in Radeon graphics | 2559x1440 | 59.9 | 17.2 ms | 17.5 ms | 38.0 ms |
-| Laptop: Core i5-13420H, built-in Intel UHD Graphics, 16 GB, Linux, Brave | 1920x1200 | 60.0 | 19.3 to 19.6 ms | 21.2 ms | 34.1 ms |
+| Computer | Version | Drawn at | Mean FPS | p95, basement | p95, street | Longest frame |
+| --- | --- | --- | --- | --- | --- | --- |
+| Reference, on its Radeon RX 7700 XT | 4 | 2560x1440 | 59.9 | 17.2 ms | 17.5 ms | 50.2 ms |
+| The same | 3 | 2560x1440 | 59.9 | 17.2 ms | 17.5 ms | 50.6 ms |
+| The same computer, on the processor's built-in Radeon graphics | 3 | 2559x1440 | 59.9 | 17.2 ms | 17.5 ms | 38.0 ms |
+| Laptop: Core i5-13420H, built-in Intel UHD Graphics, 16 GB, Linux, Brave | 3 | 1920x1200 | 60.0 | 19.3 to 19.6 ms | 21.2 ms | 34.1 ms |
 
-- **The reference computer meets the target** in all five cases. The street is exactly on the p95 limit.
+- **The reference computer meets the target** in all five cases, with edge smoothing and without. The
+  street is exactly on the p95 limit.
 - **The laptop has no verdict**, because the target is for 2560x1440. At its own size it keeps the mean
   and loses no time, but is over the p95 limit. It still drew about 3,600 frames in each 60 seconds,
   one for every refresh: what varies is when in each refresh a frame is finished.
