@@ -73,6 +73,10 @@ Areas exchange typed input, telemetry and events. They do not read each other's 
 frame and at most 0.1 s of elapsed time accepted. Time beyond that is dropped and reported,
 never caught up later. The frame-rate cap limits rendering only.
 
+The loop also reports each of its turns to `src/graphics-offer.ts`, which notices a drive that stays slow and, once it
+has stopped, may offer a lower graphics level in the pause panel or the results. The rules and their reasons are in
+[the design note](superpowers/specs/2026-12-27-offer-lower-graphics-design.md).
+
 Each step in `src/render/preview.ts` does this, in order:
 
 1. Apply input and one-shot actions, then step physics.
@@ -355,13 +359,15 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 | `park-core.settings.v1` | settings, including graphics, seat and mirrors |
 | `park-core.calibration.v1` | controller calibration |
 | `park-core.onboarding.v1` | whether the introduction was finished or skipped |
+| `park-core.graphics-offer.v1` | the answer to the offer of lower graphics |
 | IndexedDB `park-core.attempt-history` | finished attempts |
 
 - Unlocks are worked out from the finished lessons: each finished lesson, plus the first one not
   finished. Saves upgraded from the old five lessons can have gaps. A stored unlock number is
   never trusted.
 - Stored values are checked when read. An unreadable record is left untouched until the
-  learner confirms a reset of that record only.
+  learner confirms a reset of that record only. The answer to the graphics offer is the exception: if it cannot be
+  read, the next answer replaces it.
 - When storage is blocked or full, practice continues and the interface says the data will
   not be kept. A failed save is never shown as saved.
 - Older formats are upgraded when read. The key names keep `v1`; the version is inside the

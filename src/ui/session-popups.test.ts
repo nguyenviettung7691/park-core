@@ -6,6 +6,8 @@ import { summaryRows } from './attempt-summary';
 import { mountScreen, type InputSetup } from './screens';
 import { PAUSE_TITLE_ID, renderPausePanel, type PauseDeps } from './session-popups';
 import type { ScreenContext, ShellView } from '../runtime-types';
+import { refreshGraphicsOffer } from './graphics-offer';
+import type { GraphicsOfferView } from '../graphics-offer';
 import { controllerProfiles } from '../input/profiles';
 import { vi as messages } from '../messages';
 import { scenarios } from '../lessons/scenarios';
@@ -341,5 +343,96 @@ describe('device panel in the pause menu (#116)', () => {
     expect(screen.textContent).not.toContain(messages.controllerNeedsSetup);
     expect(screen.querySelector('#verify-saved-calibration')).toBeNull();
     expect(screen.querySelector('#calibrate-device')).not.toBeNull();
+  });
+});
+
+describe('the offer of lower graphics (#174)', () => {
+  const asked: GraphicsOfferView = { level: 'balanced', answer: null, remembered: false };
+  const summary = {
+    stageId: 4, vehicleId: 'cuv', outcome: 'success', failureReason: null, obstacleId: null,
+    elapsedSimulationS: 42.5, closestSampledClearanceM: 0.31, peakSpeedMps: 2, directionChanges: 3,
+    curbTouches: 1, nearMisses: [], acknowledgedStepIds: [], usedAids: [], observations: [],
+  } as unknown as AttemptSummary;
+  const places = {
+    'lesson pause': [{ kind: 'paused', lesson, reason: 'user' }, messages.resumeLesson, messages.retryLesson],
+    'free-drive pause': [{ kind: 'menu' }, messages.resumePreview, messages.resetPreview],
+    'results, passed': [{ kind: 'success', summary, historyStatus: 'persistent' }, messages.continue, null],
+    'results, failed': [{ kind: 'fail', summary: { ...summary, outcome: 'fail', failureReason: 'collision' },
+      historyStatus: 'persistent' }, messages.retryLesson, null],
+  } as unknown as Record<string, [AppState, string, string | null]>;
+
+  function mount(place: string, graphicsOffer: GraphicsOfferView | null, input: InputSetup = keyboard) {
+    const [state] = places[place]!;
+    const element = document.createElement('div');
+    document.body.append(element);
+    const action = vi.fn();
+    mountScreen(element, state, context, action, { state, preview: 'paused', graphicsOffer }, input);
+    const offer = element.querySelector<HTMLElement>('[data-graphics-offer]')!;
+    return { element, action, offer, status: offer?.querySelector<HTMLElement>('[role="status"]') };
+  }
+
+  describe.each(Object.keys(places))('%s', (place) => {
+    const [, main, restart] = places[place]!;
+
+    it('has an empty place for it: a screen reader only announces what is put into a known one', () => {
+      const { offer, status } = mount(place, null);
+      expect(status!.textContent).toBe('');
+      expect(offer.querySelector('button')).toBeNull();
+      expect(offer.dataset.open).toBeUndefined();
+      expect(document.activeElement?.textContent).toBe(main);
+    });
+
+    it.each(['drawn with it', 'filled later'])('names the level and leaves the focus on the main button: %s', (how) => {
+      const { element, action, offer, status } = mount(place, how === 'drawn with it' ? asked : null);
+      if (how === 'filled later') refreshGraphicsOffer(element, asked, action);
+      expect(status!.textContent).toContain(messages.graphicsOfferTitle);
+      expect(status!.textContent).toContain(`“${messages.graphicsPresetBalanced}”`);
+      expect(document.activeElement?.textContent).toBe(main);
+      const [accept, decline] = [...offer.querySelectorAll('button')];
+      expect([accept!.textContent, decline!.textContent])
+        .toEqual([messages.graphicsOfferAccept, messages.graphicsOfferDecline]);
+      for (const button of [accept!, decline!]) expect(button.getAttribute('aria-describedby')).toBe(status!.id);
+      accept!.click();
+      decline!.click();
+      expect(action.mock.calls).toEqual([
+        [{ type: 'answer-graphics-offer', accept: true }], [{ type: 'answer-graphics-offer', accept: false }],
+      ]);
+    });
+
+    it('replaces the question by the answer and moves the focus to it, away from any button', () => {
+      const { element, action, offer, status } = mount(place, asked);
+      offer.querySelector('button')!.focus();
+      refreshGraphicsOffer(element, { ...asked, answer: 'accepted', remembered: true }, action);
+      expect(offer.querySelector('button')).toBeNull();
+      expect(document.activeElement).toBe(status);
+      expect(status!.textContent).toContain(messages.graphicsPresetBalanced);
+      expect(status!.textContent).not.toContain(messages.graphicsOfferTitle);
+      // The pause panel says how to have it at once; the drive in the results is over.
+      if (restart) expect(status!.textContent).toContain(`“${restart}”`);
+      else expect(status!.textContent).not.toContain('“' + messages.retryLesson);
+    });
+
+    it.each([true, false])('says a no is final only when it was saved: %s', (remembered) => {
+      const { status } = mount(place, { ...asked, answer: 'declined', remembered });
+      expect(status!.textContent).toContain(messages.graphicsOfferDeclined);
+      expect(status!.textContent!.includes(messages.graphicsOfferFinal)).toBe(remembered);
+    });
+  });
+
+  it('is no part of the alert after a contact stop', () => {
+    const element = document.createElement('div');
+    document.body.append(element);
+    const state = { kind: 'menu' } as const;
+    mountScreen(element, state, context, vi.fn(),
+      { state, preview: 'paused', pauseReason: 'contact', graphicsOffer: asked }, keyboard);
+    expect(element.querySelector('[role="alertdialog"]')).not.toBeNull();
+    expect(element.querySelector('[data-graphics-offer]')).toBeNull();
+  });
+
+  it('does not take the focus when resuming is not possible yet', () => {
+    const pad: InputSetup = { ...keyboard, source: 'gamepad', ready: false };
+    const { offer } = mount('lesson pause', asked, pad);
+    expect(offer.contains(document.activeElement)).toBe(false);
+    expect(document.activeElement?.textContent).toBe(messages.settingsTitle);
   });
 });

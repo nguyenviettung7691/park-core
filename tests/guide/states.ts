@@ -22,6 +22,8 @@ interface Saved {
 async function openMenu(page: Page, { completed = [], progress = {}, settings }: Saved = {}): Promise<void> {
   const records: Record<string, unknown> = {
     'park-core.onboarding.v1': { version: 1, dismissed: true },
+    // A slow capture computer must not put the offer of lower graphics into the pictures.
+    'park-core.graphics-offer.v1': { version: 1, answered: 'performance' },
     'park-core.progress.v1': { version: 2, completedStages: completed, lastVehicle: 'sedan', ...progress },
   };
   if (settings) {

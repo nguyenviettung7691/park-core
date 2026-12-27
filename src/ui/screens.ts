@@ -228,6 +228,7 @@ export function mountScreen(
         renderControlsFor(input?.source ?? context.settings.inputSource, input?.guideKind),
       ),
       resumeDisabled: input ? !input.ready : false,
+      graphicsOffer: view?.graphicsOffer,
     });
     // Escape cannot re-acquire pointer lock, so it does nothing while paused.
     trapFocus(screen, () => {}, listeners.signal);
@@ -309,7 +310,7 @@ export function mountScreen(
   } else if (state.kind === 'success' || state.kind === 'fail') {
     screen.setAttribute('role', state.kind === 'fail' ? 'alertdialog' : 'dialog');
     screen.setAttribute('aria-modal', 'true');
-    renderRecapPopup(screen, state, { onAction, signal: listeners.signal });
+    renderRecapPopup(screen, state, { onAction, signal: listeners.signal, graphicsOffer: view?.graphicsOffer });
   } else if (state.kind === 'paused') {
     pausePanel({ kind: 'lesson', stageId: state.lesson.stageId });
   } else if (state.kind === 'playing') {
@@ -349,7 +350,7 @@ export function mountScreen(
   root.append(screen);
   if (preview !== 'running') {
     // An information popup's title, else a pending reset confirm, else the active settings tab, else the menu spotlight, else the
-    // pause panel's primary action, else the first enabled, visible button (never the popup's
+    // pause panel's or the results' primary action, else the first enabled, visible button (never the popup's
     // header close).
     const target = screen.querySelector<HTMLElement>('[data-initial-focus]')
       ?? (context.resetRequested
@@ -361,11 +362,15 @@ export function mountScreen(
       ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
         `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
       ))
-      ?? screen.querySelector<HTMLButtonElement>('.pause-dock__actions .primary-action:not(:disabled)');
+      ?? screen.querySelector<HTMLButtonElement>(
+        '.pause-dock__actions .primary-action:not(:disabled), .recap-popup .popup-actions .primary-action');
     // The menu opens at its top, where the header and the chosen lesson are.
     (target ?? screen.querySelector<HTMLButtonElement>(
       'button:not(:disabled):not([hidden]):not(.popup-close)'))
       ?.focus({ preventScroll: target?.dataset.stageId !== undefined });
+    // With an offer above them, the buttons under the results' main one can be below the edge.
+    screen.querySelector('.recap-popup [data-graphics-offer][data-open] + .popup-actions')
+      ?.scrollIntoView?.({ block: 'nearest' });
   }
   return () => {
     unmountBenchmark?.();

@@ -1,4 +1,6 @@
 export type GraphicsPreset = 'high' | 'balanced' | 'performance' | 'custom';
+/** The presets below the default, the ones a learner with a slow computer is offered (#174). */
+export type LowerGraphicsPreset = 'balanced' | 'performance';
 export type ResolutionScale = 1 | 0.75 | 0.5;
 export type FrameRateCap = 'display' | 30 | 60 | 120 | 144;
 export type GraphicsQuality = 'high' | 'low';
@@ -196,6 +198,29 @@ export function applyGraphicsPreset(
 ): GraphicsSettings {
   validateCapabilities(capabilities);
   return settingsForPreset(preset, capabilities);
+}
+
+const rateOf = (cap: FrameRateCap) => cap === 'display' ? Infinity : cap;
+
+/**
+ * The highest preset that makes a frame cheaper and raises nothing; null when there is none. So what the learner
+ * turned down by hand stays down. A lower frame rate cap alone makes no frame cheaper.
+ */
+export function lowerGraphicsPreset(
+  current: GraphicsSettings, capabilities: GraphicsCapabilities,
+): LowerGraphicsPreset | null {
+  validateCapabilities(capabilities);
+  return (['balanced', 'performance'] as const).find((preset) => {
+    const next = settingsForPreset(preset, capabilities);
+    const changes = [
+      next.resolutionScale - current.resolutionScale,
+      Number(next.antialias) - Number(current.antialias),
+      Number(next.mirrorQuality === 'high') - Number(current.mirrorQuality === 'high'),
+      Number(next.overheadQuality === 'high') - Number(current.overheadQuality === 'high'),
+    ];
+    return rateOf(next.frameRateCap) <= rateOf(current.frameRateCap) &&
+      changes.every((change) => change <= 0) && changes.some((change) => change < 0);
+  }) ?? null;
 }
 
 export function updateGraphicsSettings(

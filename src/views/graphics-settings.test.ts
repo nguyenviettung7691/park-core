@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   applyGraphicsPreset,
   createDefaultGraphicsSettings,
+  DEFAULT_GRAPHICS_CAPABILITIES,
   getGraphicsOptions,
+  lowerGraphicsPreset,
   parseGraphicsSettings,
   updateGraphicsSettings,
   type GraphicsCapabilities,
@@ -104,5 +106,40 @@ describe('graphics settings capability handling', () => {
       preset: 'custom',
       resolutionScale: 0.75,
     });
+  });
+});
+
+describe('the level below the current one (#174)', () => {
+  const custom = (patch: Parameters<typeof updateGraphicsSettings>[1]) =>
+    updateGraphicsSettings(applyGraphicsPreset('high', DEFAULT_GRAPHICS_CAPABILITIES), patch,
+      DEFAULT_GRAPHICS_CAPABILITIES);
+  const below = (settings: GraphicsSettings) => lowerGraphicsPreset(settings, DEFAULT_GRAPHICS_CAPABILITIES);
+
+  it('goes one preset down at a time, and ends at the lowest', () => {
+    const preset = (name: 'high' | 'balanced' | 'performance') =>
+      applyGraphicsPreset(name, DEFAULT_GRAPHICS_CAPABILITIES);
+    expect(below(preset('high'))).toBe('balanced');
+    expect(below(preset('balanced'))).toBe('performance');
+    expect(below(preset('performance'))).toBeNull();
+  });
+
+  it('never turns up what the learner turned down by hand', () => {
+    // Balanced would switch edge smoothing on again.
+    expect(below(custom({ antialias: false }))).toBe('performance');
+    // Balanced would raise the resolution.
+    expect(below(custom({ resolutionScale: 0.5 }))).toBe('performance');
+    expect(below(custom({ mirrorQuality: 'low' }))).toBe('balanced');
+  });
+
+  it('has nothing for a 30 FPS cap: every preset allows more', () => {
+    expect(below(custom({ frameRateCap: 30 }))).toBeNull();
+    expect(below(custom({ frameRateCap: 60 }))).toBe('balanced');
+  });
+
+  it('has nothing for custom settings no higher than the lowest preset', () => {
+    const lowest = { resolutionScale: 0.5, antialias: false, mirrorQuality: 'low', overheadQuality: 'low' } as const;
+    // A lower cap alone draws no frame faster.
+    expect(below(custom({ ...lowest, frameRateCap: 'display' }))).toBeNull();
+    expect(below(custom({ ...lowest, antialias: true }))).toBe('performance');
   });
 });

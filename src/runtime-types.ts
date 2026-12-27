@@ -27,6 +27,7 @@ import type {
   ProgressSave,
 } from './contracts';
 import type { ContactWith } from './contact-stop';
+import type { GraphicsOfferView } from './graphics-offer';
 
 export interface PhysicsSnapshot {
   readonly telemetry: VehicleTelemetry;
@@ -223,6 +224,7 @@ export type ScreenAction =
       readonly gamepadIndex: number | null }
   | { readonly type: 'update-settings'; readonly settings: SettingsSaveV1 }
   | { readonly type: 'quick-setting'; readonly setting: QuickSetting }
+  | { readonly type: 'answer-graphics-offer'; readonly accept: boolean }
   | { readonly type: 'recenter-view' }
   | { readonly type: 'reset-mirrors' }
   | { readonly type: 'set-seat'; readonly seat: SavedSeatPosition }
@@ -261,6 +263,8 @@ export interface ShellView {
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   readonly assetLoadProgress?: AssetLoadProgress | null;
+  /** The offer of lower graphics for the pause panel and the results (#174). */
+  readonly graphicsOffer?: GraphicsOfferView | null;
   /** Offline status for the main menu (#4). */
   readonly offline?: OfflineStatus;
   /** The browser offers installation (#4). */

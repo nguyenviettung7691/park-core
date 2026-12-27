@@ -120,6 +120,8 @@ export interface PreviewFrameSample {
 }
 export interface PreviewEvents {
   onFrame?(sample: PreviewFrameSample): void;
+  /** Every turn of the drive's loop, also the ones the frame rate cap leaves undrawn. A number: nothing is allocated. */
+  onLoop?(elapsedS: number): void;
   /** `contactWith` is set only when a 'contact' pause hit NPC traffic or the map end. */
   onPaused(reason: PreviewPauseReason, contactWith?: ContactWith): void;
   onFault(kind: 'context-lost' | 'runtime-error', error?: unknown): void;
@@ -586,6 +588,8 @@ export function createPreview(
     input.selectSource(prototype.source, prototype.gamepadIndex ?? undefined);
     let lastTime = deps.now();
     let lastRenderTime = Number.NEGATIVE_INFINITY;
+    /** When the frame rate cap lets the next frame be drawn. */
+    let renderDueTime = Number.NEGATIVE_INFINITY;
     let lastTelemetry = -Infinity;
     let latestSensors: SensorSnapshot | null = null;
     let audio: AudioOutput | null = null;
@@ -927,6 +931,7 @@ export function createPreview(
         if (running) flushDrivingFeedback();
         lastTime = time;
         if (!running || disposed || faulted) return;
+        events.onLoop?.(elapsedS);
         mirrorDtS += Math.min(0.1, Math.max(0, elapsedS));
         // Only a car that has carried out this frame's actions can say whether it is held: with Space and
         // M in one frame, the parking brake decides about the mirror. A frame can also run no step.
@@ -936,7 +941,13 @@ export function createPreview(
           mirrorDtS = 0;
         }
         const frameRateCap = currentSettings.frameRateCap;
-        if (frameRateCap === 'display' || time - lastRenderTime >= 1000 / frameRateCap) {
+        if (frameRateCap === 'display' || time >= renderDueTime) {
+          if (frameRateCap !== 'display') {
+            // Due one interval after the last frame was due, not after it was drawn: a 60 Hz screen's frame that comes
+            // a hair early would be left out, and a 60 FPS cap drew 37 (#174). A long frame is not made up for.
+            const capMs = 1000 / frameRateCap;
+            renderDueTime = Math.max(renderDueTime, time - capMs) + capMs;
+          }
           sceneContent.apply({ previous, current, alpha });
           actorsScene.update(previousPoses, currentPoses, alpha, simulationTime, learnerBody);
           carShadows.update();
@@ -1082,6 +1093,7 @@ export function createPreview(
         lastTime = deps.now();
         mirrorDtS = 0;
         lastRenderTime = Number.NEGATIVE_INFINITY;
+        renderDueTime = Number.NEGATIVE_INFINITY;
         running = true;
         frameId = deps.requestFrame(tick);
         return true;

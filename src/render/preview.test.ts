@@ -1832,6 +1832,65 @@ describe('preview frame observer', () => {
     expect(limited.physicsSteps).toBe(display.physicsSteps);
   });
 
+  /** Starts a drive with this cap; `second(hz)` runs one second of a screen whose frames come up to 1.5 ms early or late. */
+  function cappedDrive(frameRateCap: PrototypeOptions['settings']['frameRateCap']) {
+    const f = fixture();
+    const onFrame = vi.fn(), onLoop = vi.fn();
+    const p = startPreview(f.canvas, f.container, { ...f.events, onFrame, onLoop },
+      options({ ...settings, frameRateCap }), f.deps);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    let time = 0;
+    return {
+      p, f, onFrame, onLoop,
+      wait(ms: number) { time += ms; },
+      second(hz: number) {
+        onFrame.mockClear();
+        for (let i = 0; i < hz; i++) f.frame(time + (i + 1) * 1000 / hz + 1.5 * Math.sin(i * 2.4));
+        time += 1000;
+        return onFrame.mock.calls.length;
+      },
+    };
+  }
+
+  it.each([
+    [60, 60, 60], [60, 144, 60], [30, 60, 30], [120, 144, 120], [60, 30, 30], ['display', 60, 60],
+  ] as const)('a cap of %s on a %i Hz screen draws %i frames a second', (cap, hz, expected) => {
+    const drive = cappedDrive(cap);
+    drive.second(hz);
+    const drawn = drive.second(hz);
+    expect(Math.abs(drawn - expected), `${drawn} frames`).toBeLessThanOrEqual(1);
+    drive.p.dispose();
+  });
+
+  it('a cap does not make up for the frames of a long stop', () => {
+    const drive = cappedDrive(30);
+    drive.second(60);
+    drive.wait(500);
+    expect(drive.second(60)).toBeLessThanOrEqual(32);
+    drive.p.dispose();
+  });
+
+  it('reports every turn of the loop as a number, also the ones the cap leaves undrawn (#174)', () => {
+    const drive = cappedDrive(30);
+    drive.second(60);
+    expect(drive.onLoop).toHaveBeenCalledTimes(60);
+    expect(drive.onFrame.mock.calls.length).toBeLessThan(35);
+    const total = drive.onLoop.mock.calls.reduce((sum, [elapsedS]) => sum + (elapsedS as number), 0);
+    expect(total).toBeCloseTo(1, 1);
+    drive.p.pause();
+    // The pause itself is no turn of the loop, and the first one after it counts from the resume.
+    drive.wait(60_000);
+    drive.f.setTime(61_000);
+    void drive.p.requestPointerLock();
+    drive.p.resume();
+    drive.f.frame(61_016);
+    expect(drive.onLoop).toHaveBeenCalledTimes(61);
+    expect(drive.onLoop.mock.lastCall![0]).toBeCloseTo(0.016, 6);
+    drive.p.dispose();
+  });
+
   it('runs without an observer and does not emit for the initial static render', () => {
     const f = fixture();
     const onFrame = vi.fn();

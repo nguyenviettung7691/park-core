@@ -35,6 +35,8 @@ Kéo tiếp xuống trong mục {ui:viewTab} là tới phần này. Hình càng 
 
 Ba mức này đổi cùng lúc cả năm ô bên dưới. Khi bạn đổi riêng một ô, mức đồ họa ghi là {ui:graphicsPresetCustom}.
 
+Sau một lượt lái bị giật nhiều giây, bảng tạm dừng hoặc bảng kết quả có thể hỏi bạn giảm một mức. Nhấn {ui:graphicsOfferAccept} thì mức mới dùng từ lượt lái sau. Nhấn {ui:graphicsOfferDecline} thì Park-Core không hỏi lại. Mức đồ họa không bao giờ tự đổi.
+
 ## {ui:graphicsBenchmarkTitle}
 
 Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Cả phép đo mất hơn bảy phút, gồm sáu tình huống, mỗi bản đồ một tình huống; tình huống cuối là một đêm giông bão.
