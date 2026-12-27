@@ -18,13 +18,12 @@ Park-Core has nine lessons, from easy to hard. Finish one and the next one opens
 
 A laptop or desktop computer is enough, with nothing to install first.
 
-1. **Screen.** It must be at least 1024 pixels wide, so a phone is not suitable. If the window is narrower, a notice in Vietnamese appears at the top: widen the window or zoom out.
-2. **Browser.** It needs WebGL2, which draws 3D pictures on web pages. Use an up-to-date Chrome or Edge.
-3. **Keyboard and mouse.** You can drive with them straight away, with nothing to set up.
-4. **Gamepad or steering wheel, if you have one.** Choose it under {ui:inputSource} and set it up before you drive.
-5. **Internet.** You need it only the first time. Once the main menu shows {ui:offlineReady}, you can disconnect and still drive.
-
-> Not sure whether your computer has WebGL2? Just open a lesson. If it is not supported, Park-Core tells you so.
+1. **Computer.** The weakest one measured is a laptop with an Intel Core i5-13420H, built-in graphics and 16 GB of memory. It shows about 60 pictures per second on all six maps, at the highest graphics level. A weaker one may work too. If the picture is jerky, lower the graphics level as in [chapter 11](11-settings.md).
+2. **Screen.** It must be at least 1024 pixels wide, so a phone is not suitable. If the window is narrower, a notice in Vietnamese appears at the top: widen the window or zoom out.
+3. **Browser.** It needs WebGL2, which draws 3D pictures on web pages. Use an up-to-date Chrome or Edge. Not sure whether your computer has WebGL2? Just open a lesson. If it is not supported, Park-Core tells you so.
+4. **Keyboard and mouse.** You can drive with them straight away, with nothing to set up.
+5. **Gamepad or steering wheel, if you have one.** Choose it under {ui:inputSource} and set it up before you drive.
+6. **Internet.** You need it only the first time. Once the main menu shows {ui:offlineReady}, you can disconnect and still drive.
 
 ## How to read this guide
 

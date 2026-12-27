@@ -78,9 +78,9 @@ warns. [Changing the user guide](guide/README.md) explains how.
 ## Performance benchmark
 
 The target is 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS and no lost
-simulation time. The reference computer met it on 27 December 2026 with workload version 4. No
-computer has been measured with version 5, and no minimum computer has been set.
-[Results](#results-so-far) has the numbers.
+simulation time. The reference computer meets it. The minimum computer is a laptop with a Core
+i5-13420H, built-in Intel UHD Graphics and 16 GB of memory. [Results](#results-so-far) has the
+numbers for both.
 
 `/benchmark.html` runs six fixed cases with the traffic running: one for every map, time of day and
 weather. Each warms up for 10 seconds and is measured for 60, so a full run takes about seven
@@ -149,22 +149,33 @@ physics rate or hide mirrors to reach the target.
 
 ### Results so far
 
-Measured on 26 and 27 December 2026 at 60 Hz, with the four basement cases and the street that
-versions 3 and 4 had. Version 3 drew without edge smoothing. No computer lost simulation time.
+Measured on 27 December 2026 with workload version 5, at 60 Hz. Neither computer lost simulation time.
 
-| Computer | Version | Drawn at | Mean FPS | p95, basement | p95, street | Longest frame |
+- **Reference:** the computer described above, on its Radeon RX 7700 XT, Windows 11, Chrome 159, drawn at
+  2560x1440.
+- **Laptop:** Core i5-13420H, built-in Intel UHD Graphics, 16 GB, Linux, Brave (Chromium 159), drawn at
+  1920x1200.
+
+| Case | Reference: mean FPS | p95 | Longest frame | Laptop: mean FPS | p95 | Longest frame |
 | --- | --- | --- | --- | --- | --- | --- |
-| Reference, on its Radeon RX 7700 XT | 4 | 2560x1440 | 59.9 | 17.2 ms | 17.5 ms | 50.2 ms |
-| The same | 3 | 2560x1440 | 59.9 | 17.2 ms | 17.5 ms | 50.6 ms |
-| The same computer, on the processor's built-in Radeon graphics | 3 | 2559x1440 | 59.9 | 17.2 ms | 17.5 ms | 38.0 ms |
-| Laptop: Core i5-13420H, built-in Intel UHD Graphics, 16 GB, Linux, Brave | 3 | 1920x1200 | 60.0 | 19.3 to 19.6 ms | 21.2 ms | 34.1 ms |
+| 1 Basement | 59.9 | 17.2 ms | 37.6 ms | 59.9 | 19.9 ms | 84.1 ms |
+| 2 Two-way street | 59.9 | 17.2 ms | 17.7 ms | 60.0 | 19.6 ms | 24.6 ms |
+| 3 Alley | 59.9 | 17.2 ms | 35.4 ms | 60.0 | 19.6 ms | 23.8 ms |
+| 4 Park | 59.9 | 17.2 ms | 22.8 ms | 60.0 | 19.8 ms | 45.9 ms |
+| 5 Car park | 59.9 | 17.2 ms | 34.5 ms | 60.0 | 20.3 ms | 27.3 ms |
+| 6 One-way street | 59.9 | 17.4 ms | 19.7 ms | 60.0 | 21.2 ms | 35.9 ms |
 
-- **The reference computer meets the target** in all five cases, with edge smoothing and without. The
-  street is exactly on the p95 limit.
-- **The laptop has no verdict**, because the target is for 2560x1440. At its own size it keeps the mean
-  and loses no time, but is over the p95 limit. It still drew about 3,600 frames in each 60 seconds,
-  one for every refresh: what varies is when in each refresh a frame is finished.
-- The screens hold every computer at 60 FPS, so these numbers do not say how much room is left.
+- **The reference computer meets the target** in all six cases.
+- **The laptop is the minimum computer:** the weakest one measured, and it holds 60 FPS on every map with
+  the graphics a new learner gets. A weaker one may do as well, but none has been measured.
+- The laptop has no verdict on the target, which is for 2560x1440. At its own size it is over the p95
+  limit in every case. It still drew about 3,600 frames in each 60 seconds, one for every refresh: what
+  varies is when in each refresh a frame is finished.
+- The screens hold both computers at 60 FPS, so these numbers do not say how much room is left.
+
+On 26 December, version 3 also ran on the graphics built into the reference computer's processor: 59.9
+FPS and p95 17.2 to 17.5 ms at 2559x1440, in the basement and on the one-way street, without edge
+smoothing.
 
 ## Deployment and recovery
 
@@ -226,7 +237,7 @@ started by hand. Edit documents here, never in the wiki, where edits are overwri
 
 ## Still to be validated
 
-- Performance with edge smoothing on, and a minimum computer
+- Performance on a computer weaker than the minimum one, or on Windows with built-in Intel graphics
 - Real steering wheels and controllers
 - Mirrors and car behaviour against a real car
 - Lesson wording and looking reminders, by a Vietnamese driving instructor

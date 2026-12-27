@@ -1,4 +1,7 @@
 [
+  { "edition": 14, "date": "2026-12-27", "ticket": 144,
+    "vi": "Chương 1 cho biết máy tính nào chạy được Park-Core, theo kết quả đo thật.",
+    "en": "Chapter 1 says what computer runs Park-Core well, from real measurements." },
   { "edition": 13, "date": "2026-12-27", "ticket": 144,
     "vi": "Đo hiệu năng nay có sáu tình huống, mỗi bản đồ một tình huống, với thời điểm và thời tiết khác nhau.",
     "en": "Measure performance now has six test scenes, one on each map, at different times of day and in different weather." },

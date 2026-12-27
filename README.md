@@ -15,7 +15,8 @@ Park-Core is a 3D parking simulator that runs in the browser. It teaches slow ma
 spatial awareness, with an interface in Vietnamese.
 
 **[Open Park-Core](https://park-core.nguyenviettung.id.vn/)** in a desktop browser such as
-Chrome or Edge, in a window at least 1024 px wide.
+Chrome or Edge, in a window at least 1024 px wide. A laptop with built-in graphics can be enough:
+the weakest one [measured](docs/development.md#results-so-far) holds 60 frames per second.
 
 **User guide (PDF):** [Hướng dẫn sử dụng](docs/guide/park-core-huong-dan-su-dung.pdf) ·
 [English guide](docs/guide/park-core-user-guide-en.pdf). The game opens the Vietnamese one
