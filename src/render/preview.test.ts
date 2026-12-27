@@ -1488,7 +1488,7 @@ describe('preview lifecycle', () => {
     const p = startPreview(f.canvas, f.container, f.events, { ...options(), settings: initial }, f.deps);
     const scene = f.renderer.render.mock.calls[0]![0];
     expect(f.renderer.render.mock.calls.some(([, camera]) => camera.name === 'chase-camera')).toBe(true);
-    expect(f.renderer.render.mock.calls.some(([, camera]) => camera.name === 'overhead-camera')).toBe(true);
+    expect(f.renderer.render.mock.calls.some(([, camera]) => camera.name === 'overhead-ground-camera')).toBe(true);
     expect(scene.getObjectByName('trajectory-estimate')?.visible).toBe(true);
     const compositesBefore = f.renderer.render.mock.calls.filter(([, camera]) =>
       camera.name === 'overhead-composite').length;
@@ -1584,8 +1584,8 @@ describe('preview lifecycle', () => {
     p.dispose();
     expect(f.deps.exitPointerLock).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    // Five view targets plus the 1x1 target used only to prewarm render-target programs.
-    expect(targetDispose).toHaveBeenCalledTimes(6);
+    // Ten view targets plus the 1x1 target used only to prewarm render-target programs.
+    expect(targetDispose).toHaveBeenCalledTimes(11);
     expect(add.mock.calls.some(([type]) => type === 'mousemove')).toBe(true);
   });
 
@@ -2592,7 +2592,7 @@ describe('preview look and seat wiring', () => {
     if (!(main instanceof PerspectiveCamera)) throw new Error('Driver camera was not rendered');
     expect(main.fov).toBe(75);
     expect(after.some((camera) => camera.name === 'chase-camera')).toBe(false);
-    expect(after.some((camera) => camera.name === 'overhead-camera')).toBe(false);
+    expect(after.some((camera) => camera.name === 'overhead-ground-camera')).toBe(false);
     expect(scene.getObjectByName('trajectory-estimate')?.visible).toBe(false);
     p.dispose();
   });

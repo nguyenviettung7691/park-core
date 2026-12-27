@@ -17,6 +17,7 @@ import {
 } from 'three';
 import type { EnvironmentId, VehicleProfile, VehicleTelemetry } from '../contracts';
 import type { GraphicsPreset } from '../views/graphics-settings';
+import { OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import { rainStrength, type Conditions } from '../world/weather/conditions';
 import { coversWholeMap, isCovered } from '../world/weather/covered';
 import { createCabinVolume, readGlassPanes } from './cabin-glass';
@@ -170,6 +171,8 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
   });
   const rain = new LineSegments(rainGeometry, rainMaterial);
   rain.name = 'weather-rain';
+  // The 360° camera's four low cameras would show each drop near them as a long streak.
+  rain.layers.set(OVERHEAD_EXCLUDED_LAYER);
   rain.frustumCulled = false;
   rain.visible = false;
   scene.add(rain);
