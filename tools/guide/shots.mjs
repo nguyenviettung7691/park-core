@@ -61,7 +61,7 @@ export const SHOTS = [
   {
     id: 'pause', group: 'drive', state: 'pause', window: [1280, 1200],
     // Its top part: with the list of controls below it, the panel is too tall to read in print.
-    crop: '.pause-dock > .eyebrow, .pause-dock__title, .pause-dock__actions:has(+ .pause-dock__controls)',
+    crop: '.pause-dock > .eyebrow, .pause-dock__title, .pause-dock__actions:has(~ .pause-dock__controls)',
     margin: 14, width: 800,
   },
   {
