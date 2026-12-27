@@ -64,8 +64,11 @@ jobs:
             filter: --grep=cuv.completes.every.lesson
           - name: driving
             filter: --grep=driving.spec
+          # Half of what is left. On a slow runner both halves together take longer than the time limit.
+          - name: maps
+            filter: --grep="(maps|first-draws|npc-headlights|asset-review).spec"
           - name: other
-            filter: --grep-invert="completes.every.lesson|driving.spec"
+            filter: --grep-invert="completes.every.lesson|(driving|maps|first-draws|npc-headlights|asset-review).spec"
             production: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
