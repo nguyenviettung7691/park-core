@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
 import {
-  Box3, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3,
-  Vector4,
+  Box3, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Light, Mesh, MeshBasicMaterial,
+  PerspectiveCamera, SpotLight, Vector3, Vector4,
   Matrix4,
 } from 'three';
 import * as ambienceModel from '../audio/ambience-model';
@@ -424,6 +424,30 @@ describe('preview lifecycle', () => {
     expect(f.renderer.getRenderTarget()).toBeNull();
     const firstRender = f.renderer.render.mock.invocationCallOrder[0] ?? Infinity;
     expect(f.renderer.compile.mock.invocationCallOrder[0]).toBeLessThan(firstRender);
+    p.dispose();
+  });
+
+  it('drive start draws everything once for every number of lights, on the canvas and in a target (#171)', () => {
+    const f = fixture();
+    const drawn = new Set<string>();
+    let overheadFrames = 0;
+    f.renderer.render.mockImplementation((scene, camera) => {
+      if (camera.name === 'overhead-composite') overheadFrames++;
+      if (camera.name) return;
+      let lights = 0;
+      let hidden = 0;
+      scene.traverse((object) => {
+        if (object instanceof SpotLight) lights += Number(object.visible);
+        else if (!(object instanceof Light)) hidden += Number(!object.visible);
+      });
+      expect(hidden).toBe(0);
+      drawn.add(`${lights} ${f.renderer.getRenderTarget() ? 'target' : 'canvas'}`);
+    });
+    const p = startPreview(f.canvas, f.container, f.events, options({ ...settings, overhead: false }), f.deps);
+    // The learner's two headlights and the garage's three cars.
+    expect([...drawn].sort()).toEqual([0, 1, 2, 3, 4, 5].flatMap((n) => [`${n} canvas`, `${n} target`]));
+    expect(overheadFrames).toBe(1);
+    expect(f.renderer.getRenderTarget()).toBeNull();
     p.dispose();
   });
 
@@ -1079,6 +1103,7 @@ describe('preview lifecycle', () => {
     );
     f.canvas.focus();
     void p.requestPointerLock();
+    f.renderer.render.mockClear();
     expect(p.resume()).toBe(true);
     p.enqueue({ type: 'acknowledge-step' });
 
@@ -1606,12 +1631,13 @@ describe('preview lifecycle', () => {
     const f = fixture();
     f.setTime(1000);
     const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.renderer.render.mockClear();
     const [id, callback] = f.frames.entries().next().value!;
     f.frames.delete(id);
     callback(999);
     expect(f.events.onFault).not.toHaveBeenCalled();
     expect(f.renderer.render.mock.calls.filter(([, camera]) => camera.name === 'driver-camera'))
-      .toHaveLength(2);
+      .toHaveLength(1);
     p.dispose();
   });
 
