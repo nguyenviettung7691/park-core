@@ -61,7 +61,7 @@ Record each position once, in the order the screen gives:
 1. Press {ui:calibrate}. In the box {ui:calibrationIllustrationType}, choose {ui:gamepadIllustration} or {ui:wheelIllustration}.
 2. Move the part to the position the screen asks for and keep it there. While you hold it, press {ui:captureCalibrationStep}.
 3. Repeat for all the positions. A gamepad has 7: steering left, centre and right, accelerator released and pressed, brake released and pressed. A steering wheel has 9, with the R and D gear buttons last. Hold each of these buttons down while you click.
-4. Assign the other buttons if you like: press the one you want each time. For anything you do not need, press {ui:skipLookStep}. The screen asks in this order: left indicator, right indicator, look left, look right, look behind, look ahead, pause, mirrors, headlights, wipers, seat belt, hazard lights, engine, confirm a step, switch view, 360° camera, path estimate, sensors. If a gamepad already has a pair of buttons for it, the screen says so: just skip it. Last comes the right stick: push it sideways, then up or down.
+4. Assign the other buttons if you like: press the one you want each time. For anything you do not need, press {ui:skipLookStep}. The screen asks in this order: left indicator, right indicator, look left, look right, look behind, look ahead, pause, mirrors, headlights, wipers, seat belt, hazard lights, engine, confirm a step, switch view, 360° camera, path estimate, sensors, reversing camera. If a gamepad already has a pair of buttons for it, the screen says so: just skip it. Last comes the right stick: push it sideways, then up or down.
 5. Press {ui:saveCalibration}.
 
 > It keeps recording wrongly? Open {ui:rawValues}, move that part and see which axis or button number changes. Correct the boxes below the picture to match, then record again from the beginning.
@@ -79,7 +79,7 @@ Some buttons do more than the picture says:
 3. Hold {pad:lookBack} to look behind the car.
 4. {pad:headlights} is a button hidden under the left stick: press the stick down. Press it briefly to turn on the headlights, or hold it for about half a second to turn on the wipers.
 5. {pad:recenter} is under the right stick. Hold it, then press the D-pad: left for the seat belt, up for the hazard lights, right for the engine, down to confirm a step.
-6. Press {pad:mirror} briefly to choose a mirror. Hold it, then press the D-pad: up to switch the view, right for the 360° camera, left for the path estimate, down for the sensors.
+6. Press {pad:mirror} briefly to choose a mirror. Hold it, then press the D-pad: up to switch the view, right for the 360° camera, left for the path estimate, down for the sensors. Hold it and press {pad:lookBack} for the reversing camera.
 
 > When you drive with a gamepad or steering wheel, the function keys on the keyboard still work. Only the keys {key:throttle} {key:brake} {key:steer} do not.
 

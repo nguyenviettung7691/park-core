@@ -22,7 +22,7 @@ This section is in the tab {ui:viewTab}. With the seat at the right height, you 
 3. Not happy with it? Press {ui:resetSeat}. Each car remembers its own seat position.
 4. Want to choose for yourself when to steer? Turn off {ui:steeringCues}. The step card then no longer tells you each time, as it does in [chapter 8](08-lessons.md).
 
-While you are driving, you can adjust the seat only if the car is stopped and in P or has the parking brake set. {ui:overheadView}, {ui:trajectoryView} and the mirrors are in [chapter 6](06-views.md).
+While you are driving, you can adjust the seat only if the car is stopped and in P or has the parking brake set. {ui:overheadView}, {ui:reversingCameraView}, {ui:trajectoryView} and the mirrors are in [chapter 6](06-views.md).
 
 ## {ui:settingsGroupGraphics}
 

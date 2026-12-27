@@ -17,7 +17,7 @@ Nhấn {ui:metricDetails} để mở các số đo của lượt vừa rồi. V�
 
 - {ui:historyClosestClearance}: do cảm biến đo, nên không tính hai bên hông.
 - {ui:historyNearMisses}: người hoặc xe phải phanh vì bạn.
-- {ui:historyAids}: camera 360°, quỹ đạo, góc nhìn ngoài xe hoặc trợ giúp mà bạn đã mở.
+- {ui:historyAids}: camera 360°, camera lùi, quỹ đạo, góc nhìn ngoài xe hoặc trợ giúp mà bạn đã mở.
 - {ui:historyObservation}: từng lần xuất phát, bật xi-nhan và lùi, bạn đã nhìn đủ những chỗ nào.
 
 ## Khi bạn chưa đạt

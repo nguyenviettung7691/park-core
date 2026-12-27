@@ -55,7 +55,7 @@ not tested.
 | `src/vehicle` | Car profiles, steering, drivetrain, tyres and telemetry |
 | `src/world` | Maps, colliders, weather rules, road users and asset loading |
 | `src/lessons` | Scenarios, steps, observation checks, parking, failure and recap |
-| `src/render`, `src/views` | Scene, lighting, rain, cameras, mirrors, overhead view and path lines |
+| `src/render`, `src/views` | Scene, lighting, rain, cameras, mirrors, overhead view, reversing camera and path lines |
 | `src/sensors`, `src/audio`, `src/haptics` | Parking sensors, sound and rumble |
 | `src/ui`, `src/storage`, `src/pwa` | Screens and HUD, saved data, offline use |
 | `src/benchmark` | The separate performance page |
@@ -186,9 +186,20 @@ device. The HUD, Help and calibration read their labels from it.
   ceiling only for itself; the ceiling still collides.
 - **Path lines** follow a simple bicycle model for up to 3 m, or to the first overlap. They
   ignore slip and later steering, so they are an estimate.
+- **Reversing camera** (`src/views/reversing-camera.ts`) sits 0.8 m above the ground just outside the
+  drawn bumper, looks 45° down and sees 125° across, mirrored. Its pass has two steps: a flat picture
+  into a target, then a shader that bends it like the lens in `src/views/lens.ts`.
+  `src/views/lens-picture.ts` does both for any lens. The guide lines are SVG over the canvas, placed by
+  the same lens formula: fixed ones at 0.5, 1.5 and 3 m, and bending ones from the path lines' own
+  samples. Distances count from the physics body, like the parking sensors, which ends 13 cm (sedan) to
+  18 cm (CUV) behind the drawn bumper. Outdoors at night the bending step also lifts the dark parts.
+- **Picture layout** (`src/views/layout.ts`) puts both pictures at the bottom right, as high as they can
+  be without covering the gear letter on the dashboard. `src/views/picture-frames.ts` draws the borders,
+  names and guide lines. Keep other panels out of that corner:
+  `tests/browser/reversing-camera.spec.ts` measures every lesson step with its longest texts.
 
 Extra views draw into their own targets and must restore the renderer's state, even when a
-pass throws. A mirror or overhead picture is an aid, not proof that the learner looked.
+pass throws. A mirror, overhead or reversing camera picture is an aid, not proof that the learner looked.
 
 ## Sensors, sound and rumble
 

@@ -78,6 +78,14 @@ export const SHOTS = [
     window: SCREEN, width: 800,
   },
   {
+    id: 'view-reversing', group: 'drive', state: 'drive',
+    args: {
+      map: 'two-way', settings: { overhead: true, reversingCamera: true }, gear: 'R',
+      keys: [['b', 0.1], ['s', 0.5], ['d', 0.6]], settleS: 0.1,
+    },
+    window: [1280, 720], crop: '.picture-frame, .picture-name', margin: 10, zoom: 2, width: 800,
+  },
+  {
     id: 'mirrors', group: 'drive', state: 'drive',
     // A little way into the alley, so that the mirrors have houses to show.
     args: {

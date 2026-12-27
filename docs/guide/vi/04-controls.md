@@ -79,7 +79,7 @@ Vài nút làm được nhiều việc hơn tên ghi trong hình:
 3. Giữ {pad:lookBack} để nhìn ra phía sau xe.
 4. {pad:headlights} là nút ẩn dưới cần analog trái: nhấn cần xuống. Nhấn nhanh để bật đèn pha, giữ khoảng nửa giây để bật gạt mưa.
 5. {pad:recenter} nằm dưới cần analog phải. Giữ nút này rồi nhấn D-pad: trái là dây an toàn, lên là đèn khẩn cấp, phải là động cơ, xuống là xác nhận bước.
-6. Nhấn nhanh {pad:mirror} để chọn gương. Giữ nút này rồi nhấn D-pad để đổi góc nhìn: lên là trong xe hoặc bám theo xe, phải là camera 360°, trái là quỹ đạo, xuống là cảm biến.
+6. Nhấn nhanh {pad:mirror} để chọn gương. Giữ nút này rồi nhấn D-pad để đổi góc nhìn: lên là trong xe hoặc bám theo xe, phải là camera 360°, trái là quỹ đạo, xuống là cảm biến. Giữ nút này rồi nhấn {pad:lookBack} để bật camera lùi.
 
 > Khi lái bằng tay cầm hoặc vô lăng, các phím chức năng trên bàn phím vẫn dùng được. Chỉ các phím {key:throttle} {key:brake} {key:steer} là không.
 

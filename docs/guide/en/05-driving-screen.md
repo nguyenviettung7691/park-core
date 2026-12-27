@@ -76,15 +76,16 @@ The card in the bottom left corner shows the state of the car. Before you move, 
 
 ## Quick settings
 
-While you drive, the mouse is for looking around, so you turn the driving aids on and off with keys. The six boxes in the top right corner show which key does what.
+While you drive, the mouse is for looking around, so you turn the driving aids on and off with keys. The seven boxes in the top right corner show which key does what.
 
 1. Find the box you need. A purple box is on.
-2. Press the key shown in that box. Press it again to go back. On a gamepad, the first four boxes show its buttons: hold Menu, then press the D-pad as the arrow shows.
+2. Press the key shown in that box. Press it again to go back. On a gamepad, the first five boxes show its buttons: hold Menu, then press the D-pad as the arrow shows, or {pad:lookBack}.
 
 | Box on screen | Key | What it does |
 |---|---|---|
 | {ui:viewTab} | {key:cameraView} | Switches between {ui:driverCamera} and {ui:chaseCamera} |
 | {ui:quickOverhead} | {key:camera360} | Shows the car from above in the bottom right corner |
+| {ui:quickReversingCamera} | {key:reversingCamera} | Shows what is behind the car while you are in R |
 | {ui:aidTrajectory} | {key:trajectory} | Draws the car’s likely path on the ground, in D or R |
 | {ui:quickSensors} | {key:sensors} | Turns the sensor card and the beeps on or off |
 | {ui:audioTab} | {key:sound} | Turns all sound on or off |

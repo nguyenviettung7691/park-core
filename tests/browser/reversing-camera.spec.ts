@@ -10,6 +10,10 @@ import { waitForSimulation } from './frames';
  */
 
 const SIZES = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]] as const;
+/** Either picture is larger alone. */
+const SHOWN = [
+  { overhead: true, reversing: true }, { overhead: false, reversing: true }, { overhead: true, reversing: false },
+] as const;
 const CARS = ['sedan', 'cuv'] as const;
 /** Of a picture 390 pixels wide. At the red line that is less than 2 cm on the ground. */
 const POLE_LIMIT_PX = 1.5;
@@ -64,7 +68,7 @@ for (const car of CARS) {
       const heightM = 0.6;
       await page.evaluate((at) => {
         window.reversing!.pole(...at);
-        window.reversing!.run(0.1);
+        window.reversing!.run(0.05);
       }, [rightM, behindM, heightM] as const);
       const pole = await page.evaluate((box) => window.reversing!.findPole(box), picture);
       expect(pole.pixels, `pole at ${behindM} m`).toBeGreaterThan(0);
@@ -125,30 +129,43 @@ for (const [width, height] of SIZES) {
     await page.goto('/tests/browser/fixtures/hud-layout.html');
     await page.waitForFunction(() => window.hudLayout !== undefined);
     await page.evaluate(() => document.fonts.ready);
-    const { screens, covered, pictures } = await page.evaluate(() => window.hudLayout!.check());
-    expect(screens).toBeGreaterThan(1000);
-    expect(covered).toEqual([]);
-    for (const box of Object.values(pictures)) {
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.right).toBeLessThanOrEqual(width);
-      expect(box.bottom).toBeLessThanOrEqual(height);
+    for (const on of SHOWN) {
+      const { screens, covered, pictures } = await page.evaluate((shown) => window.hudLayout!.check(shown), on);
+      expect(screens).toBeGreaterThan(1000);
+      expect(covered).toEqual([]);
+      for (const box of Object.values(pictures)) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width);
+        expect(box.bottom).toBeLessThanOrEqual(height);
+      }
+      if (on.overhead && on.reversing) expect(pictures.reversing!.right).toBeLessThan(pictures.overhead!.x);
     }
-    expect(pictures.reversing.right).toBeLessThan(pictures.overhead.x);
   });
 }
 
 test('leaves the gear letter on the dashboard clear, in both cars', async ({ page }) => {
+  test.setTimeout(120_000);
   for (const vehicleId of CARS) {
+    await open(page, { ...OPEN, vehicleId });
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
-      await open(page, { ...OPEN, vehicleId });
+      await expect.poll(() => page.evaluate(() => {
+        window.reversing!.run(0.02);
+        return document.querySelector('canvas')!.width;
+      })).toBe(width);
       const letter = await page.evaluate(() => window.reversing!.gearLetter());
-      const frame = (await page.locator('#reversing-frame').boundingBox())!;
-      const what = `${vehicleId} at ${width}x${height}`;
-      test.info().annotations.push({ type: 'gap', description: `${what}: ${(frame.x - letter.right).toFixed(1)} px` });
-      expect(letter.bottom, what).toBeLessThan(height);
-      expect(frame.x - letter.right, what).toBeGreaterThan(0);
+      for (const { overhead, reversing } of SHOWN) {
+        await page.evaluate((settings) => {
+          window.reversing!.settings(settings);
+          window.reversing!.run(0.02);
+        }, { overhead, reversingCamera: reversing });
+        const frame = (await page.locator(reversing ? '#reversing-frame' : '#overhead-frame').boundingBox())!;
+        const what = `${vehicleId} at ${width}x${height}, ${overhead ? '360 ' : ''}${reversing ? 'camera' : ''}`;
+        test.info().annotations.push({ type: 'gap', description: `${what}: ${(frame.x - letter.right).toFixed(1)} px` });
+        expect(letter.bottom, what).toBeLessThan(height);
+        expect(frame.x - letter.right, what).toBeGreaterThan(0);
+      }
     }
   }
 });

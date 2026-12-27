@@ -31,7 +31,7 @@ from the main menu and from Help.
 - **Free drive** on six maps, with six times of day and six kinds of weather
 - **Other road users**: walkers and cars that react to the learner
 - **Two cars** with working dashboards, live mirrors and parking sensors
-- **Inside, chase and overhead views**, with an estimate of the car's path
+- **Inside, chase and overhead views and a reversing camera**, with an estimate of the car's path
 - **Keyboard, gamepad or steering wheel**, with rumble where supported
 - **Works offline** after one visit, and can be installed as an app
 - **Private**: progress stays in the browser, with no account

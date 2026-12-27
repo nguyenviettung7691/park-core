@@ -178,6 +178,7 @@ The keyboard is the default.
 | `F` | Confirm a lesson step, when stopped |
 | `C` | Inside or chase view |
 | `O` | Overhead view |
+| `U` | Reversing camera |
 | `T` | Path estimate |
 | `R` | Parking sensors |
 | `N` | Sound |
@@ -209,9 +210,10 @@ a standard Xbox-style gamepad:
 | `Menu` | Tap to choose a mirror, then tilt it with the D-pad |
 | `Menu` + D-pad up / right | Inside or chase view / overhead view |
 | `Menu` + D-pad left / down | Path estimate / parking sensors |
+| `Menu` + `Y` | Reversing camera |
 | `View` | Pause; press again to resume |
 
-Hold the first button of a combination, then press the D-pad. Only sound and full screen need the
+Hold the first button of a combination, then press the second. Only sound and full screen need the
 keyboard.
 
 The D-pad moves the stick, and the combinations work, only on controllers the browser reports as standard. On any other
@@ -226,7 +228,7 @@ recapture the mouse, click the resume button.
 Choose *Tay lái / gamepad* as the input, then pick a suggested profile and check each
 movement, or capture every control by hand. Wheels change gear with their own R and D
 buttons. The optional steps assign buttons for indicators, looking, pausing, mirrors, lights,
-wipers and the other switches, confirming a step and the four views.
+wipers and the other switches, confirming a step and the five views.
 
 ![Calibration: a controller drawing, the current instruction and the capture button](images/app/calibration.png)
 
@@ -247,6 +249,9 @@ cao)*), each with its own size, cockpit and working dashboard. Pictures are in t
 - **Inside view:** look around, lean to look over a shoulder, and use three live mirrors.
 - **Chase view:** follows from behind.
 - **Overhead view:** a small picture from above, in the corner.
+- **Reversing camera:** a picture of what is behind the car, beside the overhead view, only while the
+  car is in R. Lines on the ground mark 0.5, 1.5 and 3 m behind it, and dashed lines bend with the
+  steering. Looking at it does not count as looking around.
 - **Path estimate:** shows where the car goes at the current steering angle.
 - **Mirrors and seat** can be adjusted when the car is stopped in P or on the parking brake.
 
@@ -259,14 +264,14 @@ a beep. They can miss objects and do not confirm that the way is clear.
 
 *Cài đặt* has three tabs, from the menu or a paused drive:
 
-- *Góc nhìn*: view, overhead view, path estimate, steering cues, field of view, seat, mirrors and graphics.
+- *Góc nhìn*: view, overhead view, reversing camera, path estimate, steering cues, field of view, seat, mirrors and graphics.
 - *Âm thanh*: overall volume, driving sounds, and rumble strength.
 - *Điều khiển*: keyboard or controller, and calibration.
 
 ![Settings, view tab: camera, field of view and seat position](images/app/settings.png)
 
 Graphics has three presets, for quality, balance and performance, and separate controls for
-resolution, frame rate, edge smoothing, mirrors and the overhead view. *Đo hiệu năng*
+resolution, frame rate, edge smoothing, mirrors and the overhead view (the reversing camera follows the overhead view's). *Đo hiệu năng*
 measures the chosen settings on this computer. Both can be used only from the menu, not from a
 paused drive.
 

@@ -68,3 +68,18 @@ You turn each one on separately, and press the same key again to turn it off:
 On a gamepad, {pad:camera360} opens the 360° picture and {pad:trajectory} the path.
 
 > The path estimate does not take people or moving cars into account. You still have to look around yourself.
+
+## Reversing camera
+
+{ui:aidReversingCamera} shows what is right behind the car, like the screen in many real cars. The picture appears only while the car is in R, to the left of the 360° picture.
+
+{shot:view-reversing | The car is in R with the wheel turned, so the two dashed white lines bend the way it will go back.}
+
+1. Press {key:reversingCamera}, then change to R. The picture is like a mirror: what is on the left of the car is on the left of the picture.
+2. Look at the coloured lines on the ground. They are as wide as the car with its mirrors, and lie half a metre (red), one and a half metres (yellow) and three metres (green) behind it.
+3. Steer and watch the two dashed white lines. They are the way the rear corners of the car go if you keep the steering wheel where it is. When something is in the way, they stop there.
+4. Stop before anything reaches the lower ends of the lines. The car touches it there, a little before it meets the bumper in the picture.
+
+On a gamepad, {pad:reversingCamera} opens the reversing camera. At night its picture is brighter than the mirrors.
+
+> The camera does not count as looking. In a lesson you still have to look in the mirrors and through the rear window before you reverse.

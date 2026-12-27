@@ -2695,10 +2695,10 @@ describe('calibration popup', () => {
     // Seeded profile defaults not yet reached are pending, as in the checklist.
     expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 19`);
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 18`);
-    for (let step = 1; step < 18; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
-    // The wiper step and the eight combination steps have no default, so they stay unbound.
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 9 / 18`);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 19`);
+    for (let step = 1; step < 19; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+    // The wiper step and the nine combination steps have no default, so they stay unbound.
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 9 / 19`);
     unmountProfile();
   });
 

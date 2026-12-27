@@ -21,6 +21,7 @@ In ra để cạnh màn hình. Tên nút tay cầm, vô lăng theo hồ sơ có 
 | | Đèn khẩn cấp | {key:hazard} | {pad:hazard} | {wheel:hazard} |
 | **Hỗ trợ** | Đổi góc nhìn | {key:cameraView} | {pad:cameraView} | {wheel:cameraView} |
 | | Camera 360° | {key:camera360} | {pad:camera360} | {wheel:camera360} |
+| | Camera lùi | {key:reversingCamera} | {pad:reversingCamera} | {wheel:reversingCamera} |
 | | Quỹ đạo | {key:trajectory} | {pad:trajectory} | {wheel:trajectory} |
 | | Cảm biến | {key:sensors} | {pad:sensors} | {wheel:sensors} |
 | **Khác** | Xác nhận bước | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |

@@ -54,7 +54,6 @@ const hud = mountHud(root, () => undefined);
 hud.updateSettings(settings);
 hud.setSession('running');
 const frames = mountPictureFrames(root, profiles.sedan);
-frames.show({ overhead: true, reversing: true });
 const status = document.querySelector<HTMLElement>('#status-message')!;
 
 function useDevice(source: InputSource, calibration: ControllerCalibration | null, kind: 'gamepad' | 'wheel') {
@@ -76,18 +75,22 @@ export interface LayoutReport {
   readonly screens: number;
   /** What covers a picture, or is pushed out of the window by it: where, and by how many pixels. */
   readonly covered: readonly string[];
-  readonly pictures: Readonly<Record<'overhead' | 'reversing', { x: number; y: number; right: number; bottom: number }>>;
+  readonly pictures: Readonly<Partial<Record<'overhead' | 'reversing', { x: number; y: number; right: number; bottom: number }>>>;
 }
 
-function check(): LayoutReport {
-  frames.place(getPictureLayout(innerWidth, innerHeight, { overhead: true, reversing: true }));
+/** Each picture is larger when the other one is switched off. */
+function check(on: { readonly overhead: boolean; readonly reversing: boolean }): LayoutReport {
+  frames.show(on);
+  frames.place(getPictureLayout(innerWidth, innerHeight, on));
   const boxOf = (id: 'overhead' | 'reversing') => {
     const frame = document.querySelector(`#${id}-frame`)!;
     const name = frame.querySelector('.picture-name')!.getBoundingClientRect();
     const { left, right, bottom } = frame.getBoundingClientRect();
     return { x: left, y: name.top, right, bottom };
   };
-  const pictures = { overhead: boxOf('overhead'), reversing: boxOf('reversing') };
+  const pictures = {
+    ...(on.overhead ? { overhead: boxOf('overhead') } : {}), ...(on.reversing ? { reversing: boxOf('reversing') } : {}),
+  };
   const covered = new Set<string>();
   let screens = 0;
   const look = (where: string) => {

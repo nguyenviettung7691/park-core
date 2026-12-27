@@ -1,4 +1,7 @@
 [
+  { "edition": 15, "date": "2026-12-27", "ticket": 164,
+    "vi": "Thêm camera lùi: hình phía sau xe hiện khi ở số R, có vạch khoảng cách và đường xe sẽ lùi. Camera lùi và camera 360° nay có viền và tên.",
+    "en": "New reversing camera: in R you see what is behind the car, with lines for the distance and for the way it will go back. It and the 360° camera now have a border and a name." },
   { "edition": 14, "date": "2026-12-27", "ticket": 144,
     "vi": "Chương 1 cho biết máy tính nào chạy được Park-Core, theo kết quả đo thật.",
     "en": "Chapter 1 says what computer runs Park-Core well, from real measurements." },

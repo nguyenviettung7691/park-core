@@ -345,7 +345,7 @@ test('explicit calibration, physical brake and gamepad gear, disconnect and same
   for (const index of [6, 7]) await setButton(page, index, 0);
   await page.evaluate(() => { window.testPad.axes[0] = 0; });
   const skip = page.locator('[data-look-skip]');
-  for (let step = 0; step < 19; step++) await skip.click();
+  for (let step = 0; step < 20; step++) await skip.click();
   await expect(page.locator('[data-calibration-step]')).toHaveText(vi.lookSetupComplete);
   await page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true }).click();
   await startFreeDrive(page);
@@ -414,7 +414,7 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   for (const value of [-1, 1]) await hold(() => axis(value), () => axis(0));
   for (const index of [7, 6]) await hold(() => setButton(page, index, 1), () => setButton(page, index, 0));
   const skip = page.locator('[data-look-skip]');
-  for (let step = 0; step < 18; step++) await skip.click();
+  for (let step = 0; step < 19; step++) await skip.click();
   await expect(page.locator('[data-calibration-step]')).toHaveText(vi.lookSetupComplete);
   await page.getByRole('button', { name: 'Lưu hiệu chuẩn', exact: true }).click();
   // Skipping keeps the Xbox profile's defaults: L3 (10) stays the headlights button, wipers stay unbound.
@@ -457,6 +457,19 @@ test('Xbox pad signals, pauses and adjusts a mirror without the keyboard', async
   await expect(page.locator('#status-message')).toHaveText(vi.mirrorAdjustDone);
   await expect.poll(async () => Math.abs((await savedLeft())?.yawDeg ?? 0)).toBeGreaterThan(1);
   await expect(gear).toHaveText('P');
+
+  // Menu + Y switches the reversing camera, and chooses no mirror when Menu is let go (#164).
+  const reversing = page.locator('[data-quick-setting="reversing-camera"]');
+  await expect(reversing.locator('kbd')).toHaveText('Menu Y');
+  for (const active of ['true', 'false']) {
+    await setButton(page, 9, 1);
+    await waitForAnimationFrames(page, 3);
+    await press(3);
+    await setButton(page, 9, 0);
+    await waitForAnimationFrames(page, 3);
+    await expect(reversing).toHaveAttribute('data-active', active);
+    await expect(page.locator('#status-message')).not.toContainText(vi.mirrorAdjustLeft.split('—')[0]!.trim());
+  }
 
   // View (8) pauses, and a fresh press in the pause menu goes back to the drive (#116).
   const resume = page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true });
