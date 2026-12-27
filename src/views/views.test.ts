@@ -849,8 +849,8 @@ describe('the 360° camera (#165)', () => {
     expect(drawn('high', [0, 17, 33, 50, 67])).toEqual([all, 'front rear', 'left right', 'ground', 'front rear']);
     // At most 90 times a second.
     expect(drawn('high', [0, 7, 14, 21, 28])).toEqual([all, '', 'front rear', '', 'left right']);
-    // No more often than the single picture of old.
-    expect(drawn('low', [0, 17, 34, 50, 68, 84, 102])).toEqual([all, '', 'front rear', '', 'left right', '', 'ground']);
+    // At most 20 times a second, to cost no more than the single picture of old.
+    expect(drawn('low', [0, 17, 34, 51, 68, 85, 102, 119, 136, 153])).toEqual([all, '', '', 'front rear', '', '', 'left right', '', '', 'ground']);
   });
 
   it('opens on new pictures, however old the last ones are', () => {

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Mesh, MeshBasicMaterial, Vector3, WebGLRenderer, type Camera, type Scene,
+  BoxGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type Camera, type Scene,
 } from 'three';
 import '../../../src/ui/theme.css';
 import '../../../src/style.css';
@@ -16,7 +16,7 @@ import { loadSceneAssets } from '../../../src/world/assets';
 import type { Conditions } from '../../../src/world/weather/conditions';
 import type { WorldElements } from '../../../src/world/world-elements';
 
-// The app's own preview, standing in R at a place of the test's choosing, on a clock of its own (#164).
+// The app's own preview, standing in R at a place of the test's choosing, on a clock of its own (#164, #165).
 
 /** Every pole is this wide, and painted in a colour nothing else has. */
 const POLE_WIDTH_M = 0.04;
@@ -33,6 +33,12 @@ export interface ReversingPlan {
   readonly switches?: readonly InputAction[];
 }
 
+/** A part of the canvas, in page pixels. */
+export interface Box { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
+/** A painted block round the car: where its middle is, right of and behind the car's, and how wide and high it is. */
+export interface Block { readonly rightM: number; readonly backM: number; readonly widthM: number; readonly heightM: number }
+
 /** Draw calls of one frame, by the camera that drew it. */
 export type DrawCalls = Readonly<Record<string, number>>;
 
@@ -41,6 +47,12 @@ interface Drive {
   run(seconds: number): DrawCalls;
   /** Stands one pole behind the car, by its rear end and its middle line, and takes the last one away. */
   pole(rightM: number, behindM: number, heightM: number): void;
+  /** Stands these blocks on the ground the tyres stand on, and takes the last ones away. */
+  blocks(blocks: readonly Block[]): void;
+  /** The middle and the edges of what shows painted in each box, in page pixels. All NaN where nothing does. */
+  painted(boxes: readonly Box[]): { x: number; y: number; left: number; top: number; right: number; bottom: number }[];
+  /** The edges of what changes in the box with these settings, in page pixels. The settings stay. */
+  changed(box: Box, change: Partial<SettingsSaveV1>): { left: number; top: number; right: number; bottom: number };
   /** Where the pole shows on the canvas: the middle of its painted pixels, in canvas pixels, and how many. */
   findPole(box: { x: number; y: number; width: number; height: number }): { x: number; top: number; bottom: number; pixels: number };
   /** How bright that part of the canvas is on average, from 0 to 255. */
@@ -110,6 +122,7 @@ async function open(plan: ReversingPlan): Promise<void> {
   const geometry = new BoxGeometry(1, 1, 1);
   const paint = new MeshBasicMaterial({ color: '#ff00ff', fog: false, toneMapped: false });
   let standing: Mesh | null = null;
+  let blocks: Mesh[] = [];
   const run = (seconds: number): DrawCalls => {
     const most: Record<string, number> = {};
     for (let frame = 0; frame < Math.ceil(seconds * 60) && next && stopped === null; frame++) {
@@ -147,6 +160,54 @@ async function open(plan: ReversingPlan): Promise<void> {
       standing.position.set(
         x + rightM * cos + rear * sin, y - profile.centerOfMassHeightM + heightM / 2, z - rightM * sin + rear * cos);
       scene!.add(standing);
+    },
+    blocks(wanted) {
+      for (const block of blocks) block.removeFromParent();
+      const { positionM, rotation } = telemetry.pose;
+      const turned = new Quaternion(...rotation);
+      blocks = wanted.map(({ rightM, backM, widthM, heightM }) => {
+        const block = new Mesh(geometry, paint);
+        block.scale.set(widthM, heightM, widthM);
+        block.quaternion.copy(turned);
+        block.position.set(rightM, heightM / 2 - profile.centerOfMassHeightM, backM).applyQuaternion(turned)
+          .add(new Vector3(...positionM));
+        scene!.add(block);
+        return block;
+      });
+    },
+    painted: (boxes) => boxes.map((box) => {
+      const { data, width, height, ratio } = read(box);
+      let sumX = 0, sumY = 0, sum = 0;
+      const edges = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
+        const at = 4 * (row * width + column);
+        // How much of the pixel is painted, more or less: the paint has no green and all else has.
+        const weight = Math.min(data[at]!, data[at + 2]!) - data[at + 1]!;
+        if (weight < 40) continue;
+        const [x, y] = [box.x + column / ratio, box.y + box.height - (row + 1) / ratio];
+        sumX += weight * (x + 0.5 / ratio);
+        sumY += weight * (y + 0.5 / ratio);
+        sum += weight;
+        if (weight < 128) continue;
+        edges.left = Math.min(edges.left, x); edges.right = Math.max(edges.right, x + 1 / ratio);
+        edges.top = Math.min(edges.top, y); edges.bottom = Math.max(edges.bottom, y + 1 / ratio);
+      }
+      return { x: sumX / sum, y: sumY / sum, ...edges };
+    }),
+    changed(box, change) {
+      const before = read(box).data;
+      window.reversing!.settings(change);
+      run(0.2);
+      const { data, width, height, ratio } = read(box);
+      const edges = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
+        const at = 4 * (row * width + column);
+        if ([0, 1, 2].every((i) => Math.abs(data[at + i]! - before[at + i]!) < 24)) continue;
+        const [x, y] = [box.x + column / ratio, box.y + box.height - (row + 1) / ratio];
+        edges.left = Math.min(edges.left, x); edges.right = Math.max(edges.right, x + 1 / ratio);
+        edges.top = Math.min(edges.top, y); edges.bottom = Math.max(edges.bottom, y + 1 / ratio);
+      }
+      return edges;
     },
     findPole(box) {
       const { data, width, height, ratio } = read(box);

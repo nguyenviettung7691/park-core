@@ -50,7 +50,8 @@ const PARTS = ['ground', ...SURROUND_SIDES] as const satisfies readonly Part[];
 const QUALITY = {
   /** At most 90 turns a second: every frame at 60 Hz. */
   high: { pxPerM: 32, samples: 4, intervalMs: 1000 / 90 },
-  low: { pxPerM: 16, samples: 0, intervalMs: 1000 / 30 },
+  /** Seldom enough to cost no more than the single picture of before. The ground still moves with every frame. */
+  low: { pxPerM: 16, samples: 0, intervalMs: 1000 / 20 },
 } as const;
 /** Every picture shows this much more on each side, for the way the car goes until it is drawn again. */
 const MARGIN_M = 0.5;
