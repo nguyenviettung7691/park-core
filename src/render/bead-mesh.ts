@@ -19,6 +19,9 @@ const FLATTEN = 0.4;
 /** Keeps a bead's rim from fighting the surface for depth. */
 const LIFT_M = 0.0005;
 const UP = new Vector3(0, 1, 0);
+const TAIL = new Vector3(0, 0, 1);
+/** Flatter than this (sine of the slope) a surface is roof, hood or boot lid: its drops point to the tail. */
+const NEAR_LEVEL = 0.35;
 const EMPTY = new Matrix4().makeScale(0, 0, 0);
 
 /** A drop shows the scene upside down: dark where the ground would be at its top, sky at its bottom. */
@@ -28,7 +31,7 @@ const SIDES = 6;
 
 /**
  * A unit dome on y = 0 with an underside for looking through the glass. Every normal points out of
- * the car, so both sides take the light outside. Local +Z ends up pointing up a sloping surface.
+ * the car, so both sides take the light outside. Local +Z is the dark edge: `place` points it up the glass.
  */
 function dropGeometry(): BufferGeometry {
   const positions: number[] = [], normals: number[] = [], colors: number[] = [], index: number[] = [];
@@ -73,14 +76,21 @@ export function createBeadMesh(name: string, capacity: number): BeadMesh {
   mesh.raycast = () => {};
   const matrix = new Matrix4();
   const rotation = new Quaternion();
+  const basis = new Matrix4();
   const position = new Vector3();
   const normal = new Vector3();
+  const up = new Vector3();
+  const across = new Vector3();
   const scale = new Vector3();
   let placed = 0;
   function place(i: number, bead: Bead) {
     normal.set(...bead.normal);
     position.set(...bead.position).addScaledVector(normal, LIFT_M);
-    rotation.setFromUnitVectors(UP, normal);
+    // The dome's axes: out of the surface, up it, and across. So every window is lit from the same side.
+    up.copy(UP).addScaledVector(normal, -normal.y);
+    if (up.length() < NEAR_LEVEL) up.copy(TAIL).addScaledVector(normal, -normal.z);
+    across.crossVectors(normal, up.normalize());
+    rotation.setFromRotationMatrix(basis.makeBasis(across, normal, up));
     mesh.setMatrixAt(i, matrix.compose(position, rotation, scale.setScalar(bead.radiusM)));
   }
   return {

@@ -276,6 +276,9 @@ const scenarios: Readonly<Record<StageId, ScenarioDefinition>> = Object.freeze({
   // (x = 13.6) ends it. One reverse S-curve of radius 5 m covers the 2.45 m sideways step in
   // 6.56 m. Starting on the bay side of the lane keeps the swinging front clear of house c4 at the
   // mouth of lane C (x = 14.8, z = -3.6) and the mirror clear of n7's front: ~0.13 m each.
+  // So the front right sensor reads STOP at the start (0.29 m to n7). The start stays all the same (#176): the
+  // sedan's front clears the far side by almost nothing while it swings, and 2 cm further from n7 already loses
+  // 45 of the 155 timings of the user guide's keyboard steps (of 350 tried) that park the sedan; 3 cm loses 75.
   5: scenario({
     stageId: 5,
     environmentId: 'alley',
