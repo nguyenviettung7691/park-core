@@ -1,7 +1,7 @@
 import * as CANNON from 'cannon-es';
 import { describe, expect, it } from 'vitest';
 import type { BodyPose, GroundPoint, StageId, Vec3Data, VehicleProfile } from '../contracts';
-import { createSensors, sensorIgnoredBodies } from '../sensors/proximity';
+import { classifyDistance, createSensors, sensorIgnoredBodies } from '../sensors/proximity';
 import {
   addColliderBoxes, collidersForEnvironment, collidersForScenario, createWorld,
 } from '../world/colliders';
@@ -11,6 +11,7 @@ import { vi as messages } from '../messages';
 import { scenarios as authoredScenarios } from './scenarios';
 import { STRICTNESS } from './strictness';
 import { lessonGear } from './lesson-direction';
+import { STAGE_IDS } from './stage-ids';
 import { updateParking } from './parking';
 import { CARPARK_FLOORS_Y, carparkBay, carparkBayRows, carparkLayout } from '../world/maps/carpark';
 import { twoWayCrossings, twoWayLayout } from '../world/maps/twoWay';
@@ -285,6 +286,17 @@ describe('authored lesson scenarios', () => {
         },
       },
     };
+
+    // STOP (0.30 m or less) before the learner has moved. Lesson 5 keeps it (#176): see its start in scenarios.ts.
+    it.each(STAGE_IDS)('lesson %i: which sensors read STOP at the start', (stageId) => {
+      for (const profile of Object.values(profiles)) {
+        const at = poseFromSpawn(authoredScenarios[stageId].spawnByVehicle[profile.id]);
+        const stopped = Object.entries(readingsAt(stageId, profile, at))
+          .filter(([, [, distanceM]]) => classifyDistance(distanceM as number, 'clear') === 'stop')
+          .map(([sensor]) => sensor);
+        expect(stopped, profile.id).toEqual(stageId === 5 ? ['front-right-outer'] : []);
+      }
+    });
 
     it.each([3, 5, 7, 8] as const)('lesson %i sensor readings at its spawn and its target', (stageId) => {
       const { spawnByVehicle, target: goal } = authoredScenarios[stageId];

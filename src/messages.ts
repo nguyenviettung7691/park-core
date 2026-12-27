@@ -403,7 +403,6 @@ export const vi = {
   aid360: 'Camera 360°',
   aidTrajectory: 'Quỹ đạo',
   aidHelp: 'Trợ giúp',
-  lessonUnavailable: 'Bài học này chưa được triển khai. Hiện chỉ có khu thử xe Garage.',
   sessionOnlyNotice: 'Thay đổi chỉ lưu trong phiên này; không thể ghi vào bộ nhớ thiết bị.',
   resetRequiredNotice: 'Dữ liệu chưa được đặt lại; hãy xác nhận riêng mục bị lỗi.',
   sessionOnlyRecord: 'Chỉ lưu trong phiên này; thay đổi chưa được ghi bền vững.',
