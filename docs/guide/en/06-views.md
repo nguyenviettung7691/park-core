@@ -56,7 +56,7 @@ On a gamepad, press {pad:mirror} briefly and use the D-pad instead of the arrow 
 
 {ui:aid360} shows the car from above, with about five metres around it on each side. {ui:aidTrajectory} draws on the ground the path the car is likely to take if you keep the steering wheel where it is.
 
-{shot:view-360 | The car is moving forward and steering right, so the path in the small picture curves to the right.}
+{shot:view-360 | The car is steering left, past a parked car. In the small picture the path curves to the left and the parked car leans away.}
 
 You turn each one on separately, and press the same key again to turn it off:
 
