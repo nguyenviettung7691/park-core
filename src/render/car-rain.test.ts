@@ -175,6 +175,29 @@ describe('rain on one car', () => {
     expect(root.getObjectByName('WiperArmLeft')!.visible).toBe(true);
   });
 
+  it('leaves hidden drops alone and shows them as a car in view would when it comes near', () => {
+    /** The same drops every time. */
+    const seeded = () => { let i = 0; return () => (++i * 0.618034) % 1; };
+    const root = exterior(), nearRoot = exterior();
+    const far = car(root, { mode: 'npc', startWet: true, random: seeded() });
+    const near = car(nearRoot, { mode: 'npc', startWet: true, random: seeded() });
+    const { instanceMatrix } = meshes(root)[0]!;
+    far.setDetailVisible(false);
+    const { version } = instanceMatrix;
+    run(far, 2, 1, true);
+    run(near, 2, 1, true);
+    expect(far.state).toEqual(near.state);
+    expect(instanceMatrix.version).toBe(version);
+
+    far.setDetailVisible(true);
+    expect(instanceMatrix.version).toBe(version + 1);
+    expect(meshes(root)[0]!.count).toBe(meshes(nearRoot)[0]!.count);
+    expect(drawn(meshes(root)[0]!)).toEqual(drawn(meshes(nearRoot)[0]!));
+    // Nothing landed or was wiped since: shown again, nothing to do.
+    far.setDetailVisible(true);
+    expect(instanceMatrix.version).toBe(version + 1);
+  });
+
   it('leaves the car as it found it', () => {
     const root = exterior(), rain = car(root, { startWet: true });
     run(rain, 0.4, 1, true);

@@ -71,6 +71,13 @@ export function createCarRain(options: CarRainOptions): CarRain {
     return node ? [{ node, rest: node.quaternion.clone() }] : [];
   });
   const sweep = new Quaternion();
+  let detailVisible = true;
+  /** Drops changed while the beads were hidden; they are placed when the car shows them again. */
+  let stale = false;
+  function placeWindshield() {
+    stale = !detailVisible;
+    if (detailVisible) beads?.setFirst(windshieldBeads(), MAX_DROPS);
+  }
   function poseArms() {
     sweep.setFromAxisAngle(SWEEP_AXIS, wiperAngleRad(drops.wiper.phase, glass.sweepRad));
     for (const { node, rest } of arms) node.quaternion.copy(rest).multiply(sweep);
@@ -83,12 +90,14 @@ export function createCarRain(options: CarRainOptions): CarRain {
       const falling = rainy ? rain : 0;
       const before = drops.drops;
       drops = stepDrops(drops, dtS, falling, wipers, random, glass);
-      if (drops.drops !== before) beads?.setFirst(windshieldBeads(), MAX_DROPS);
+      if (drops.drops !== before) placeWindshield();
       if (falling > 0 && wet < 1) wet = Math.min(1, wet + falling * dtS / FILL_S);
       showWet();
       poseArms();
     },
     setDetailVisible(visible) {
+      detailVisible = visible;
+      if (visible && stale) placeWindshield();
       for (const { mesh } of meshes) mesh.visible = visible;
       for (const { node } of arms) node.visible = visible;
     },
