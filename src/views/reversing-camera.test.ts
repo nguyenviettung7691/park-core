@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3Data, VehicleTelemetry } from '../contracts';
 import type { ColliderBox } from '../runtime-types';
 import { profiles } from '../vehicle/profiles';
+import { createVehicleRig } from '../vehicle/rig';
+import { addColliderBoxes, createWorld, prototypeSpawn, prototypeYard } from '../world/colliders';
 import { bentHalfSize } from './lens';
-import { distanceGuides, pathGuides, placeReversingCamera, rearEndM, REVERSING_LENS, reversingSpot } from './reversing-camera';
+import { distanceGuides, pathGuides, placeReversingCamera, rearEndM, REVERSING_LENS, reversingSpot, type Spot } from './reversing-camera';
 import { sampleTrajectory } from './trajectory';
 
 const cars = Object.values(profiles);
@@ -86,5 +88,50 @@ describe.each(cars)('reversing camera of the $id', (car) => {
     expect(guides.left).toHaveLength(sampleTrajectory(telemetry, car, [wall]).length);
     expect(guides.left).toHaveLength(13);
     expect(guides.left.at(-1)![1]).toBeCloseTo(reversingSpot(car, -car.mirrorWidthM / 2, 1.2)![1], 6);
+  });
+
+  it.each([-1, -0.5, 0, 0.5, 1])('bends its lines along the way the car then drives back, steering at %s', (steering) => {
+    const STEP_S = 1 / 120;
+    const world = createWorld();
+    addColliderBoxes(world, prototypeYard);
+    const rig = createVehicleRig(world, car);
+    rig.settle(prototypeSpawn(car), 'R');
+    const drive = (seconds: number, brake: number, each?: (telemetry: VehicleTelemetry) => boolean) => {
+      for (let t = 0; t < seconds; t += STEP_S) {
+        rig.applyInput({ source: 'gamepad', steering, throttle: 0, brake }, [], STEP_S);
+        world.step(STEP_S);
+        if (each?.(rig.snapshot(t).telemetry)) return;
+      }
+    };
+    // The wheel is turned standing still; then the car creeps back with the wheel held.
+    drive(3, 1);
+    const start = rig.snapshot(0).telemetry;
+    const guides = pathGuides(start, car, []);
+    rig.applyInput({ source: 'gamepad', steering, throttle: 0, brake: 1 }, [{ type: 'toggle-parking-brake' }], STEP_S);
+
+    const toLine = ([x, y]: Spot, line: readonly Spot[]) => Math.min(...line.slice(1).map((end, i) => {
+      const [fromX, fromY] = line[i]!;
+      const [dx, dy] = [end[0] - fromX, end[1] - fromY];
+      const t = Math.min(1, Math.max(0, ((x - fromX) * dx + (y - fromY) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - fromX - t * dx, (y - fromY - t * dy) / REVERSING_LENS.aspect);
+    }));
+    let worst = 0, drivenM = 0;
+    const [startX, , startZ] = start.pose.positionM;
+    const cos = Math.cos(start.headingRad), sin = Math.sin(start.headingRad);
+    drive(20, 0, ({ pose, headingRad }) => {
+      const [x, , z] = pose.positionM;
+      drivenM = Math.hypot(x - startX, z - startZ);
+      for (const [side, line] of [[-1, guides.left], [1, guides.right]] as const) {
+        const right = side * car.mirrorWidthM / 2, back = rearEndM(car);
+        const cornerX = x + right * Math.cos(headingRad) + back * Math.sin(headingRad) - startX;
+        const cornerZ = z - right * Math.sin(headingRad) + back * Math.cos(headingRad) - startZ;
+        const spot = reversingSpot(car, cornerX * cos - cornerZ * sin, cornerX * sin + cornerZ * cos - back);
+        if (spot) worst = Math.max(worst, toLine(spot, line));
+      }
+      return drivenM > 2.7;
+    });
+    expect(drivenM).toBeGreaterThan(2.7);
+    // Of the picture's width: about 2 pixels.
+    expect(worst).toBeLessThan(0.005);
   });
 });

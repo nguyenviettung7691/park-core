@@ -268,7 +268,7 @@ const LOOK_CALIBRATION_STEPS: readonly { id: string; button: number | null }[] =
   { id: 'look-right', button: LOOK_RIGHT_BUTTON },
   { id: 'look-back', button: LOOK_BACK_BUTTON },
   ...['recenter', 'pause', 'mirror', 'headlights', 'wipers', 'seatbelt', 'hazard', 'ignition',
-    'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors', 'look-stick']
+    'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors', 'view-reversing', 'look-stick']
     .map((id) => ({ id, button: null })),
 ];
 

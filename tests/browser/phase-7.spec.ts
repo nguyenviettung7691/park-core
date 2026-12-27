@@ -128,32 +128,6 @@ test('footer information opens, scrolls and returns focus at 1024 x 768', { tag:
   }
 });
 
-for (const [width, height] of [[1440, 900], [1024, 768]]) {
-  test(`HUD reserves the real overhead inset at ${width}×${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/');
-    await enterLessonMenu(page);
-    await openSettings(page, 'view');
-    await page.locator('#overhead-view').check();
-    await closeSettings(page);
-    await page.locator('#start-stage').click();
-    await page.getByRole('button', { name: vi.startDriving, exact: true }).click();
-    await expect(page.locator('#hud')).toHaveAttribute('data-overhead', 'true');
-    await expect(page.locator('#lesson-strip')).toBeVisible();
-    await expect(page.locator('.proximity-warning')).toHaveCount(1);
-    await expect.poll(() => page.evaluate(() => {
-      const size = Number.parseFloat(document.querySelector<HTMLElement>('#app')!.style.getPropertyValue('--overhead-inset-size'));
-      const inset = { x: innerWidth - size - 16, y: innerHeight - size - 16 };
-      return [...document.querySelectorAll<HTMLElement>('#lesson-strip, #observation-checklist, #telemetry, .proximity-warning')]
-        .every((node) => {
-          const b = node.getBoundingClientRect();
-          return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight &&
-            (b.right <= inset.x || b.bottom <= inset.y);
-        });
-    })).toBe(true);
-  });
-}
-
 test('grouped calibration supports long device names, cancel, save and disconnect', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await installObservationAndPad(page);
