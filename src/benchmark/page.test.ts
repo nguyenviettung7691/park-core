@@ -222,7 +222,7 @@ describe('the suite of cases', () => {
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 3, workloadVersion: 5, buildRevision: 'abc123',
+      schemaVersion: 3, workloadVersion: 6, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
       suite: { status: 'complete', completeCases: COUNT, requiredCases: COUNT, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
