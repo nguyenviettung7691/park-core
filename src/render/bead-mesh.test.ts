@@ -92,6 +92,32 @@ it('is dark towards the top and bright towards the bottom, to stand out on sky a
   expect(new Vector3().setFromMatrixColumn(matrix, 2).normalize().distanceTo(new Vector3(0, 0.8, 0.6))).toBeLessThan(1e-6);
 });
 
+/** The way the dome's dark top edge (local +Z) points on the car, for a bead on a surface facing `normal`. */
+function darkEdge(normal: Bead['normal']): Vector3 {
+  const { mesh, set } = createBeadMesh('test', 1);
+  set([bead(0, normal)]);
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(0, matrix);
+  return new Vector3().setFromMatrixColumn(matrix, 2).normalize();
+}
+
+it.each([
+  ['windscreen', [0, 0.6, -0.8]], ['rear window', [0, 0.6, 0.8]],
+  ['left window', [-0.96, 0.28, 0]], ['right window', [0.96, 0.28, 0]],
+  ['quarter window', [0.6, 0.28, 0.75]],
+] as const)('lights the drops on the %s from the same side: dark edge up the glass', (_, [x, y, z]) => {
+  const normal = new Vector3(x, y, z).normalize();
+  const edge = darkEdge(normal.toArray());
+  // The steepest way up the glass.
+  const uphill = new Vector3(0, 1, 0).addScaledVector(normal, -normal.y).normalize();
+  expect(edge.distanceTo(uphill)).toBeLessThan(1e-6);
+});
+
+it.each([[0, 1, 0], [0, 0.995, 0.1], [0, 0.995, -0.1], [0.1, 0.995, 0]] as const)(
+  'points the drops on near-level paint %s, %s, %s to the tail', (x, y, z) => {
+    expect(darkEdge(new Vector3(x, y, z).normalize().toArray()).z).toBeGreaterThan(0.99);
+  });
+
 it('frees everything it owns', () => {
   const beads = createBeadMesh('test', 1);
   const freed = [vi.spyOn(beads.mesh.geometry, 'dispose'), vi.spyOn(beads.mesh.material as Material, 'dispose'),
