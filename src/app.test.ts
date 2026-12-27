@@ -540,6 +540,47 @@ describe('menu lesson preview', () => {
     app.dispose();
   });
 
+  it.each(['settings', 'pause'])('device controls of the %s panel keep keyboard focus across redraws (#175)', async (place) => {
+    const f = fixture();
+    const pad = testGamepad();
+    const app = f.app({ getGamepads: () => [pad] });
+    await f.openPreview();
+    f.events.onPaused('focus');
+    if (place === 'settings') { f.click('Cài đặt'); f.click(messages.inputTab); }
+    const change = (id: string, value: string) => {
+      const select = f.root.querySelector<HTMLSelectElement>(`select#${id}`)!;
+      select.focus();
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    change('input-source', 'gamepad');
+    expect(document.activeElement?.id).toBe('input-source');
+    change('input-device', '0');
+    expect(document.activeElement?.id).toBe('input-device');
+    window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }));
+    expect(document.activeElement?.id).toBe('input-device');
+    if (place === 'settings') {
+      const scan = f.root.querySelector<HTMLButtonElement>('#discover-devices')!;
+      scan.focus();
+      scan.click();
+      expect(document.activeElement?.id).toBe('discover-devices');
+    }
+    change('input-source', 'keyboard');
+    expect(document.activeElement?.id).toBe('input-source');
+    app.dispose();
+  });
+
+  it('a settings tab chosen with an arrow key still takes the focus', async () => {
+    const f = fixture();
+    const app = f.app();
+    f.click('Cài đặt');
+    const tab = document.activeElement!;
+    expect(tab.id).toBe('settings-tab-view');
+    tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(document.activeElement?.id).toBe('settings-tab-audio');
+    app.dispose();
+  });
+
   it('free drive clears a locked preview', async () => {
     const { f, app, card } = previewApp();
     card(6).click();
