@@ -6,6 +6,7 @@ import { lessonGear } from '../../src/lessons/lesson-direction';
 import { scenarios } from '../../src/lessons/scenarios';
 import { STAGE_IDS, nextStageId } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
+import { keepPicture } from './keep-picture';
 import {
   calibrateThroughUi, driveLesson, ensureGamepadReady, installObservationAndPad, releasePad, tapPad,
   useLightGraphics,
@@ -110,7 +111,7 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
     await page.goto('/');
     if (vehicleId === 'sedan') {
       await expect(page.locator('[data-onboarding-step="0"]')).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath('onboarding.png') });
+      await keepPicture(page, testInfo, 'onboarding.png');
     }
     await enterLessonMenu(page);
     await expect(page.locator('#start-stage')).toBeVisible();
@@ -125,7 +126,7 @@ for (const vehicleId of ['sedan', 'cuv'] as const) {
       for (const stageId of STAGE_IDS) {
         await test.step(`stage ${stageId} ${vehicleId}`, async () => {
           const capture = vehicleId === 'sedan' && stageId === 1
-            ? async (name: string) => { await page.screenshot({ path: testInfo.outputPath(name) }); }
+            ? (name: string) => keepPicture(page, testInfo, name)
             : undefined;
           const result = await completeStage(page, vehicleId, stageId, log, capture);
           const line = `RESULT stage=${stageId} vehicle=${vehicleId} wallMs=${result.wallMs}` +

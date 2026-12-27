@@ -11,6 +11,9 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_REVISION__: JSON.stringify(process.env.GITHUB_SHA ?? 'unavailable'),
   },
+  // `.superpowers` holds throwaway work, such as recordings of browser tests. Watching it slows the dev server
+  // with every file written there, until models take seconds to arrive.
+  server: { watch: { ignored: ['**/.superpowers/**'] } },
   build: {
     rollupOptions: {
       input: { main: 'index.html', benchmark: 'benchmark.html' },
