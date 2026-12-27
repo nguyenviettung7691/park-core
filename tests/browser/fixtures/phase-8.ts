@@ -380,7 +380,8 @@ async function setup() {
   let recording = true, passes: Pass[] = [], mirrorIndex = 0;
   const mirrorTargets = new Map<string, WebGLRenderTarget>();
   const mirrorCameras = new Map<string, PerspectiveCamera>();
-  let overheadTarget: WebGLRenderTarget | null = null;
+  /** The in-game 360° picture as it is put together, for a square viewport of any size. */
+  let overheadPicture: { scene: Scene; camera: Camera } | null = null;
   const render = renderer.render.bind(renderer);
   renderer.info.autoReset = false;
   renderer.render = (scene, camera) => {
@@ -391,9 +392,9 @@ async function setup() {
       mirrorTargets.set(camera.name, target);
       if (camera instanceof PerspectiveCamera) mirrorCameras.set(camera.name, camera);
     }
-    if (target && camera.name === 'overhead-camera') overheadTarget = target;
+    if (camera.name === 'overhead-composite') overheadPicture = { scene: scene as Scene, camera };
     if (recording) {
-      const name = target ? camera.name === 'overhead-camera' ? 'overhead' : `mirror-${mirrorIndex++}`
+      const name = target ? camera.name.startsWith('overhead-') ? 'overhead' : `mirror-${mirrorIndex++}`
         : scene === content.scene ? 'main' : 'inset-composite';
       passes.push({ name, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         ceilingVisible: ceilingMeshes.some((node) => node.layers.test(camera.layers)) });
@@ -491,14 +492,13 @@ async function setup() {
     mirrorMaterial.needsUpdate = true;
     renderer.render(mirrorScene, mirrorCamera);
   }
-  /** The in-game overhead inset (square target) at full height, centred. */
+  /** The in-game 360° picture at full height, centred. */
   function showOverheadInset() {
-    if (!overheadTarget) throw new Error('Missing overhead target');
-    mirrorMaterial.map = overheadTarget.texture;
-    mirrorMaterial.needsUpdate = true;
-    mirrorPlane.scale.x = height / width;
-    renderer.render(mirrorScene, mirrorCamera);
-    mirrorPlane.scale.x = 1;
+    if (!overheadPicture) throw new Error('Missing 360° picture');
+    renderer.clear();
+    renderer.setViewport((width - height) / 2, 0, height, height);
+    renderer.render(overheadPicture.scene, overheadPicture.camera);
+    renderer.setViewport(0, 0, width, height);
   }
   const studioFloor = new Mesh(new PlaneGeometry(100, 100), new MeshBasicMaterial({ color: '#b8b0a5' }));
   studioFloor.rotation.x = -Math.PI / 2;

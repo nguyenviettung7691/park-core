@@ -459,7 +459,7 @@ export function createPreview(
           carShadows.setDarkness(weather.lighting.carShadow);
         },
         // Such a camera sees far more at night than a mirror shows. Under cover the lamps are enough.
-        reversingGain: (camera) => prototype.conditions.timeOfDay === 'night' &&
+        nightGain: (camera) => prototype.conditions.timeOfDay === 'night' &&
           !isCovered(prototype.environmentId, camera.getWorldPosition(cameraPosition).toArray()) ? NIGHT_GAIN : 1,
         frames: pictureFrames,
       },

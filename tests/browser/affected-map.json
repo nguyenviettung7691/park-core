@@ -11,11 +11,11 @@
     },
     {
       "paths": ["src/render/**"],
-      "specs": ["first-draws.spec.ts", "car-shadows.spec.ts", "reversing-camera.spec.ts", "main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["first-draws.spec.ts", "car-shadows.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/vehicle/**"],
-      "specs": ["driving.spec.ts", "reversing-camera.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-8-assets.spec.ts", "asset-review.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["driving.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-8-assets.spec.ts", "asset-review.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/input/**", "src/haptics/**"],
@@ -23,7 +23,7 @@
     },
     {
       "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["first-draws.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts", "reversing-camera.spec.ts", "car-shadows.spec.ts"]
+      "specs": ["first-draws.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "phase-8-assets.spec.ts", "car-shadows.spec.ts"]
     },
     {
       "paths": ["src/storage/**"],
@@ -47,7 +47,7 @@
     },
     {
       "paths": ["tests/browser/fixtures/reversing-camera.*"],
-      "specs": ["reversing-camera.spec.ts", "car-shadows.spec.ts"]
+      "specs": ["reversing-camera.spec.ts", "surround-camera.spec.ts", "car-shadows.spec.ts"]
     },
     {
       "paths": ["tests/browser/fixtures/hud-layout.*"],
