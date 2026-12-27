@@ -62,6 +62,11 @@ interface Drive {
   telemetry(): VehicleTelemetry;
   settings(change: Partial<SettingsSaveV1>): void;
   stopped(): string | null;
+  /** What the app draws, and with what, for a fixture that measures something else (car-shadows.ts). */
+  scene(): Scene;
+  renderer(): WebGLRenderer;
+  /** Every camera that has drawn the drive, by name. */
+  cameras(): ReadonlyMap<string, Camera>;
 }
 
 async function open(plan: ReversingPlan): Promise<void> {
@@ -81,7 +86,7 @@ async function open(plan: ReversingPlan): Promise<void> {
   let telemetry!: VehicleTelemetry;
   let scene: Scene | null = null;
   let renderer!: WebGLRenderer;
-  let driver: Camera | null = null;
+  const cameras = new Map<string, Camera>();
   let calls: Record<string, number> = {};
   const deps: Partial<PreviewDeps> = {
     now: () => timeMs,
@@ -92,7 +97,7 @@ async function open(plan: ReversingPlan): Promise<void> {
       const render = renderer.render;
       renderer.render = (of: Scene, camera: Camera) => {
         scene ??= of;
-        if (camera.name === 'driver-camera') driver = camera;
+        if (of === scene) cameras.set(camera.name, camera);
         const before = renderer.info.autoReset ? 0 : renderer.info.render.calls;
         render.call(renderer, of, camera);
         calls[camera.name] = renderer.info.render.calls - before;
@@ -244,7 +249,7 @@ async function open(plan: ReversingPlan): Promise<void> {
         if (!(node instanceof Mesh)) return;
         const corners = (node as Mesh).geometry.getAttribute('position');
         for (let i = 0; i < corners.count; i++) {
-          const { x, y } = new Vector3().fromBufferAttribute(corners, i).applyMatrix4(node.matrixWorld).project(driver!);
+          const { x, y } = new Vector3().fromBufferAttribute(corners, i).applyMatrix4(node.matrixWorld).project(cameras.get('driver-camera')!);
           const [left, top] = [(x + 1) / 2 * canvas.clientWidth, (1 - y) / 2 * canvas.clientHeight];
           box.left = Math.min(box.left, left); box.right = Math.max(box.right, left);
           box.top = Math.min(box.top, top); box.bottom = Math.max(box.bottom, top);
@@ -258,6 +263,9 @@ async function open(plan: ReversingPlan): Promise<void> {
       preview.updateSettings(settings);
     },
     stopped: () => stopped,
+    scene: () => scene!,
+    renderer: () => renderer,
+    cameras: () => cameras,
   };
 }
 

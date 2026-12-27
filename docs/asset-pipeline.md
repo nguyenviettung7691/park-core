@@ -290,6 +290,7 @@ renders through the glass rectangle, so there is no separate mirror camera ancho
 loader rejects glass off its pivot or off the contract size. Exact anchors are in the
 catalog.
 
+Whatever a map draws on a floor stays at most 3 cm over it, under the dark patches of the cars.
 The environment floor contract and named Ground/ParkingMarkings/WallsAndCurbs
 groups remain. What a map draws only in lessons or only in free drive goes under an optional
 `LessonOnly` or `FreeDriveOnly` node, as in the car park; the app shows the one for the current mode. Garage pipes and fixtures belong to Ceiling, whose rendering

@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
 import { enterLessonMenu, startFreeDrive } from '../ui-journey';
+import { untilSimulated, WALL_MS_PER_SIMULATED_S } from './frames';
+import { useLightGraphics } from './lesson-driver';
 
 declare global {
   interface Window {
@@ -17,6 +19,9 @@ async function openStageOne(page: Page) {
 
 async function startStageOne(page: Page) {
   await page.goto('/');
+  await enterLessonMenu(page);
+  await useLightGraphics(page);
+  await page.reload();
   await enterLessonMenu(page);
   await openStageOne(page);
   await page.getByRole('button', { name: 'Bắt đầu lái', exact: true }).click();
@@ -55,8 +60,8 @@ async function shiftToDrive(page: Page) {
 async function secureVehicle(page: Page) {
   await page.keyboard.down('s');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
-  await page.waitForFunction(() => window.phase6Telemetry !== null &&
-    Math.abs(window.phase6Telemetry.signedSpeedMps) < 0.05, undefined, { timeout: 10000 });
+  await untilSimulated(page, 10, () => page.evaluate(() => window.phase6Telemetry !== null &&
+    Math.abs(window.phase6Telemetry.signedSpeedMps) < 0.05), 'the car standing still');
   await shiftThroughGate(page, DRIVE_TO_PARK);
   await expect.poll(() => page.evaluate(() => window.phase6Telemetry?.gear)).toBe('P');
   await page.keyboard.up('s');
@@ -66,7 +71,8 @@ async function secureVehicle(page: Page) {
 }
 
 test('lesson outcomes, persistence, progression and free drive pass browser acceptance', async ({ page }) => {
-  test.setTimeout(180000);
+  // A hang guard, not a speed check: the waits below are bound by simulated time.
+  test.setTimeout(300_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -82,11 +88,11 @@ test('lesson outcomes, persistence, progression and free drive pass browser acce
   await expect(page.getByRole('button', { name: /ghi nhận thành công/i })).toHaveCount(0);
   await shiftToDrive(page);
   await page.keyboard.down('d');
-  await page.waitForFunction(() => window.phase6Telemetry !== null &&
-    Math.abs(window.phase6Telemetry.headingRad) >= 0.25, undefined, { timeout: 10000 });
+  await untilSimulated(page, 10, () => page.evaluate(() => window.phase6Telemetry !== null &&
+    Math.abs(window.phase6Telemetry.headingRad) >= 0.25), 'the car turned out of its way');
   await page.keyboard.up('d');
-  await expect(page.getByRole('heading', { name: 'Lượt lái chưa đạt', exact: true }))
-    .toBeVisible({ timeout: 30000 });
+  await untilSimulated(page, 30, () =>
+    page.getByRole('heading', { name: 'Lượt lái chưa đạt', exact: true }).isVisible(), 'the contact that ends the lesson');
   await expect(page.locator('#screen-layer')).toContainText('Va chạm');
   await page.getByRole('button', { name: 'Thử lại bài học', exact: true }).click();
   await expect(page.getByRole('heading', { name: /giai đoạn 1/i })).toBeVisible();
@@ -110,12 +116,13 @@ test('lesson outcomes, persistence, progression and free drive pass browser acce
   await expect.poll(() => page.evaluate(() =>
     document.pointerLockElement === document.querySelector('#simulation'))).toBe(true);
   await shiftToDrive(page);
+  // Watched in the page, at every frame: the car must brake at once.
   await page.waitForFunction(() => window.phase6Telemetry !== null &&
-    window.phase6Telemetry.pose.positionM[2] <= -4.9, undefined, { timeout: 90000 });
+    window.phase6Telemetry.pose.positionM[2] <= -4.9, undefined, { timeout: 20 * WALL_MS_PER_SIMULATED_S });
   await secureVehicle(page);
 
-  await expect(page.getByRole('heading', { name: 'Hoàn thành bài học', exact: true }))
-    .toBeVisible({ timeout: 15000 });
+  await untilSimulated(page, 10, () =>
+    page.getByRole('heading', { name: 'Hoàn thành bài học', exact: true }).isVisible(), 'the lesson completed');
   await page.getByText('Xem chi tiết lượt lái', { exact: true }).click();
   await expect(page.getByText('Tốc độ cao nhất', { exact: true })).toBeVisible();
 

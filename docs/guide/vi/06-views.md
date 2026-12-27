@@ -38,6 +38,8 @@ Gương cho bạn thấy phía sau và hai bên xe mà không phải ngoái lạ
 
 Gương thứ ba nằm bên phải, ngoài cửa ghế phụ. Di chuột sang phải để thấy nó.
 
+> Hãy nhìn vệt tối mềm trên mặt đất dưới gầm xe khác. Nó cho thấy xe đó đứng ở đâu, nên bạn ước lượng khoảng cách dễ hơn, cả trong gương và trong hình camera.
+
 ## Chỉnh gương
 
 Nếu gương cho thấy quá nhiều bầu trời hoặc quá nhiều hông xe, bạn chỉnh lại như trên xe thật.

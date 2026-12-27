@@ -32,6 +32,13 @@ Keep the renderer, physics loop and interface light. Do not add a UI framework, 
 renderer or simulation loop, dynamic shadows, or a general engine layer such as an ECS or
 event bus.
 
+The dark patch on the ground under every car is a fixed shape, not a computed shadow.
+`src/render/car-shadows.ts` lays all patches as one mesh, so they take one draw call in each view
+and in each part of the overhead view. Each patch follows the floors, ramps and curbs under its car. They lie 3.5 cm over the floor: nothing a map
+paints on a floor may be higher than 3 cm, or it shows through. `src/render/lighting-presets.ts`
+says how dark they are at each time of day and in each weather.
+`tests/browser/car-shadows.spec.ts` measures that they never flicker.
+
 Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
 for simple lit ones at load, so time of day, weather and headlights work. It adds one small
 shader patch, which keeps the dashboard readable at night. three.js compiles one program
@@ -185,7 +192,7 @@ device. The HUD, Help and calibration read their labels from it.
 - **Overhead view** (`src/views/surround-camera.ts`, `src/views/surround-picture.ts`) is put together
   like the 360° picture of a real car:
   - The ground, which is all that lies less than 5 cm up, is drawn from straight above. Lines, the lessons'
-    purple areas and patches on the road are in their true place, whatever their height.
+    purple areas and the dark patches under cars are in their true place, whatever their height.
   - What stands on it is drawn from four cameras as high as on a real car: 0.65 m in front, 0.8 m behind
     and just under both mirrors. Their pictures are laid out over the ground, so upright things lean away
     from the car with their feet in place. Two pictures meet at 45° from each corner.

@@ -1,7 +1,10 @@
 [
-  { "edition": 16, "date": "2026-12-27", "ticket": 165,
+  { "edition": 17, "date": "2026-12-27", "ticket": 165,
     "vi": "Camera 360° nay cho hình như trên xe thật, ghép từ bốn camera: vạch kẻ hiện đúng chỗ, còn người, cột và xe ngả ra xa. Chương 6 giải thích vì sao.",
     "en": "The 360° camera now shows a picture like that of a real car, put together from four cameras: lines are in their true place, while people, pillars and cars lean away. Chapter 6 explains why." },
+  { "edition": 16, "date": "2026-12-27", "ticket": 173,
+    "vi": "Dưới mỗi ô tô nay có một vệt tối mềm trên mặt đất, nên bạn dễ thấy xe đứng ở đâu và cách bao xa. Vệt này mờ hơn vào ban đêm, trong sương mù và khi trời mưa.",
+    "en": "Every car now has a soft dark patch on the ground under it, so you see better where it stands and how far away it is. The patch is fainter at night, in fog and in rain." },
   { "edition": 15, "date": "2026-12-27", "ticket": 164,
     "vi": "Thêm camera lùi: hình phía sau xe hiện khi ở số R, có vạch khoảng cách và đường xe sẽ lùi. Camera lùi và camera 360° nay có viền và tên.",
     "en": "New reversing camera: in R you see what is behind the car, with lines for the distance and for the way it will go back. It and the 360° camera now have a border and a name." },

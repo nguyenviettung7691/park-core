@@ -46,6 +46,8 @@ export interface WeatherScene {
   readonly headlights: readonly SpotLight[];
   /** Applies covered or outdoor lighting, fog and sky for the pass rendered from `camera`. */
   beforeView(camera: Camera): void;
+  /** What `beforeView` last applied. */
+  readonly lighting: LightingState;
   /** Moves the rain with the camera, follows the headlight switch and runs storm lightning. */
   update(dtS: number, telemetry: VehicleTelemetry, camera: Camera): void;
   dispose(): void;
@@ -286,6 +288,7 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
       apply(state, !overhead && state === outdoor);
       rain.visible = rainCount > 0 && !covered;
     },
+    get lighting() { return current; },
     update(dtS, telemetry, camera) {
       if (disposed) return;
       for (const { spot } of headlights) spot.visible = telemetry.headlights;

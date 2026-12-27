@@ -63,6 +63,7 @@ import { createActorsScene } from './actors-scene';
 import { drawAllOnce } from './first-draw';
 import { prewarmLightVariants } from './light-variants';
 import { createAssetScene, type AssetScene } from './asset-scene';
+import { createCarShadows } from './car-shadows';
 import { createWeatherScene, rainCountFor } from './weather-scene';
 import { gripMultiplier, type Conditions } from '../world/weather/conditions';
 import { isCovered, nearOutside } from '../world/weather/covered';
@@ -410,12 +411,18 @@ export function createPreview(
       random: prototype.random,
     });
     cleanups.push(() => weather.dispose());
+    const parkedCars = [...propsScene.parkedCars, ...lessonScene?.parkedCars ?? []];
+    const carShadows = createCarShadows({
+      boxes, learner: prototype.sceneAssets.vehicle, profile, npcCars: actorsScene.cars, parkedCars,
+    });
+    sceneContent.scene.add(carShadows.mesh);
+    cleanups.push(() => carShadows.dispose());
     // Before the shader prewarm below, so the beads never compile a program mid-drive.
     const rainScene = createRainScene({
       vehicle: prototype.sceneAssets.vehicle,
       vehicleId: prototype.vehicleId,
       npcCars: actorsScene.cars,
-      parkedCars: [...propsScene.parkedCars, ...lessonScene?.parkedCars ?? []],
+      parkedCars,
       environmentId: prototype.environmentId,
       conditions: prototype.conditions,
       preset: prototype.settings.preset,
@@ -449,6 +456,7 @@ export function createPreview(
       {
         beforeView: (camera) => {
           weather.beforeView(camera);
+          carShadows.setDarkness(weather.lighting.carShadow);
         },
         // Such a camera sees far more at night than a mirror shows. Under cover the lamps are enough.
         nightGain: (camera) => prototype.conditions.timeOfDay === 'night' &&
@@ -931,6 +939,7 @@ export function createPreview(
         if (frameRateCap === 'display' || time - lastRenderTime >= 1000 / frameRateCap) {
           sceneContent.apply({ previous, current, alpha });
           actorsScene.update(previousPoses, currentPoses, alpha, simulationTime, learnerBody);
+          carShadows.update();
           views.setLookPose(renderedLookPose(alpha));
           const renderDtS = Number.isFinite(lastRenderTime)
             ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0;

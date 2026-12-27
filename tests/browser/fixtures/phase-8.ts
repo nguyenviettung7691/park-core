@@ -11,6 +11,7 @@ import { scenarios } from '../../../src/lessons/scenarios';
 import { isStageId } from '../../../src/lessons/stage-ids';
 import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
+import { createCarShadows } from '../../../src/render/car-shadows';
 import { createLessonScene } from '../../../src/render/lesson-scene';
 import { createPropsScene } from '../../../src/render/props-scene';
 import { createRainScene } from '../../../src/render/rain-scene';
@@ -331,16 +332,21 @@ async function setup() {
     return { ...scene, advance(toS: number) {
       stepTo(toS);
       pose();
+      carShadows.update();
       return activeActorCount(state);
     } };
   })();
+  const parkedCars = [...props.parkedCars, ...lesson?.parkedCars ?? []];
+  const carShadows = createCarShadows({
+    boxes, learner: assets.vehicle, profile: profiles[vehicle], npcCars: actors?.cars ?? [], parkedCars,
+  });
+  content.scene.add(carShadows.mesh);
   let randomState = 118;
   const random = () => (randomState = (randomState * 48271) % 2147483647) / 2147483647;
   const wiperArm = assets.vehicle.getObjectByName('WiperArmLeft');
   const wiperRest = wiperArm?.quaternion.clone();
   const rainScene = rain === null ? null : createRainScene({
-    vehicle: assets.vehicle, vehicleId: vehicle, npcCars: actors?.cars ?? [],
-    parkedCars: [...props.parkedCars, ...lesson?.parkedCars ?? []],
+    vehicle: assets.vehicle, vehicleId: vehicle, npcCars: actors?.cars ?? [], parkedCars,
     environmentId: environment, conditions, preset: 'high', random,
   });
   const weather = rain === null && timeOfDay === null ? null : createWeatherScene({
@@ -353,10 +359,15 @@ async function setup() {
     rainScene?.update(dtS, learnerRain, from);
     weather?.update(dtS, current.telemetry, from);
   }
+  function beforeView(view: Camera) {
+    if (!weather) return;
+    weather.beforeView(view);
+    carShadows.setDarkness(weather.lighting.carShadow);
+  }
   const views = createViews(renderer, content.scene, assets, profiles[vehicle], boxes, {
     mirrorQuality: quality,
     overheadQuality: 'high',
-  }, { beforeView: (view) => weather?.beforeView(view) });
+  }, { beforeView });
   views.resize(width, height, 1);
   views.setFov(fov);
   views.setOverhead(true);
@@ -517,7 +528,7 @@ async function setup() {
   /** The world from a review camera. */
   function renderFrom(view: Camera) {
     updateRain(0, view);
-    weather?.beforeView(view);
+    beforeView(view);
     renderer.render(content.scene, view);
   }
   window.phase8Capture = {
@@ -690,6 +701,7 @@ async function setup() {
       if (lesson) lesson.group.visible = !studio;
       if (actors) actors.group.visible = !studio;
       props.group.visible = !studio;
+      carShadows.mesh.visible = !studio;
       studioFloor.visible = studio;
       alignment.visible = shot === 'alignment';
       alignment.position.copy(assets.vehicle.position);
@@ -796,6 +808,7 @@ async function setup() {
     },
   };
   window.addEventListener('beforeunload', () => {
+    carShadows.dispose();
     rainScene?.dispose();
     weather?.dispose();
     views.dispose();
