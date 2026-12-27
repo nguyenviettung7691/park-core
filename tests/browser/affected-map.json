@@ -74,6 +74,10 @@
       "specs": []
     },
     {
+      "paths": ["tests/browser/keep-picture.ts"],
+      "specs": ["keep-picture.spec.ts", "lesson-completion.spec.ts"]
+    },
+    {
       "paths": ["tools/guide/**", "tests/guide/**", "playwright.guide.config.ts", "src/test/guide-*.test.mjs"],
       "specs": []
     }
