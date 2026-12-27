@@ -35,6 +35,8 @@ Scroll further down in the tab {ui:viewTab} to reach this section. The better th
 
 Each of these three levels sets all five boxes below it at once. When you change one box yourself, the level shows {ui:graphicsPresetCustom}.
 
+After a drive that was jerky for several seconds, the pause panel or the result panel may offer you one level lower. Press {ui:graphicsOfferAccept}, and the new level is used from the next drive. Press {ui:graphicsOfferDecline}, and Park-Core does not ask again. The level never changes by itself.
+
 ## {ui:graphicsBenchmarkTitle}
 
 This measurement shows how smoothly your computer runs the current graphics settings. It takes more than seven minutes in all and has six scenes, one on each map; the last one is a stormy night.

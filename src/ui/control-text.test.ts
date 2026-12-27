@@ -92,8 +92,8 @@ describe('device context store', () => {
 });
 
 describe('message templates', () => {
-  it('only use known control actions (or the calibration {button} placeholder)', () => {
-    const known = new Set<string>([...Object.keys(KEYBOARD_BINDINGS), 'button']);
+  it('only use known control actions (or the placeholders {button} and {level})', () => {
+    const known = new Set<string>([...Object.keys(KEYBOARD_BINDINGS), 'button', 'level']);
     for (const [key, value] of Object.entries(vi)) {
       if (typeof value !== 'string') continue;
       for (const match of value.matchAll(/\{(?:kb:)?([A-Za-z0-9]+)\}/g)) {

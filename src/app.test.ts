@@ -3,6 +3,8 @@ import { getDeviceContext } from './ui/control-text';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import { scenarios } from './lessons/scenarios';
+import { createGraphicsOffer } from './graphics-offer';
+import { createGraphicsOfferRecord } from './storage/graphics-offer';
 import { vi as messages } from './messages';
 import {
   PreviewStartError, type Preview, type PreviewEvents, type PreviewSessionMode,
@@ -1284,10 +1286,11 @@ it('hydrates storage before mounting the menu without touching WebGL', () => {
   expect(f.root.querySelector('#vehicle')).not.toBeNull();
   expect(f.root.querySelector('canvas')).toBeNull();
   expect(context).not.toHaveBeenCalled();
-  expect(storage).toHaveBeenCalledTimes(3);
+  expect(storage).toHaveBeenCalledTimes(4);
   expect(storage).toHaveBeenCalledWith('park-core.progress.v1');
   expect(storage).toHaveBeenCalledWith('park-core.settings.v1');
   expect(storage).toHaveBeenCalledWith('park-core.calibration.v1');
+  expect(storage).toHaveBeenCalledWith('park-core.graphics-offer.v1');
   expect(f.factory).not.toHaveBeenCalled();
   app.dispose();
 });
@@ -2703,5 +2706,204 @@ describe('the pause button resumes from the pause menu (#116)', () => {
     await d.poll(false); await d.poll(true);
     expect(d.resume).not.toHaveBeenCalled();
     d.app.dispose();
+  });
+});
+
+describe('the offer of lower graphics after a slow drive (#174)', () => {
+  const SLOW = messages.graphicsOfferTitle;
+  /** The app on a 60 Hz screen; `measure()` lets it see that once a drive has stopped. */
+  function slowApp() {
+    const f = fixture();
+    const persistence = appPersistence();
+    let measured: ((frameMs: number) => void) | null = null;
+    const app = f.app({
+      createPersistence: () => persistence.store,
+      createAttemptHistoryStore: () => appHistory(),
+      createGraphicsOffer: () => createGraphicsOffer(createGraphicsOfferRecord(() => localStorage), (done) => {
+        measured = done;
+        return () => { measured = null; };
+      }),
+    });
+    return {
+      f, app, persistence,
+      drive(fps: number, seconds = 15) { for (let i = 0; i < fps * seconds; i++) f.events.onLoop!(1 / fps); },
+      measure() { measured?.(1000 / 60); measured = null; },
+      measuring: () => measured !== null,
+      offer: () => f.root.querySelector<HTMLElement>('[data-graphics-offer]'),
+      settings: () => JSON.parse(persistence.values.get('park-core.settings.v1')!) as Record<string, unknown>,
+      async startLesson() {
+        f.click(messages.startStage);
+        await f.flush();
+        f.click(messages.startDriving);
+        await f.flush();
+      },
+    };
+  }
+
+  it('shows nothing during the drive, then the offer in the pause panel, with the focus left on resume', async () => {
+    const { f, app, drive, measure } = slowApp();
+    await f.openPreview();
+    drive(30);
+    expect(f.root.textContent).not.toContain(SLOW);
+    f.events.onPaused('user');
+    expect(f.root.textContent).not.toContain(SLOW);
+    measure();
+    expect(f.root.querySelector('.pause-dock')!.textContent).toContain(SLOW);
+    expect(document.activeElement?.textContent).toBe(messages.resumePreview);
+    app.dispose();
+  });
+
+  it('shows nothing on a computer that keeps up, or after one long stop such as loading', async () => {
+    const { f, app, drive, measure } = slowApp();
+    await f.openPreview();
+    f.events.onLoop!(12);
+    drive(60, 60);
+    f.events.onLoop!(12);
+    drive(60, 5);
+    f.events.onPaused('user');
+    measure();
+    expect(f.root.textContent).not.toContain(SLOW);
+    app.dispose();
+  });
+
+  it('a yes is saved at once, leaves the paused drive as it was built, and counts from the next one', async () => {
+    const { f, app, drive, measure, settings } = slowApp();
+    await f.openPreview();
+    drive(30);
+    f.events.onPaused('user');
+    measure();
+    f.click(messages.graphicsOfferAccept);
+    expect(settings()).toMatchObject({
+      preset: 'balanced', resolutionScale: 0.75, frameRateCap: 60, mirrorQuality: 'low', overheadQuality: 'low',
+    });
+    expect(f.previews[0]!.updateSettings).not.toHaveBeenCalled();
+    // Anything else changed in this drive must not bring the new graphics into it.
+    dispatched.onAction!({ type: 'quick-setting', setting: 'overhead' });
+    f.click(messages.settingsTitle);
+    const mode = f.root.querySelector<HTMLSelectElement>('#camera-mode')!;
+    mode.value = 'chase';
+    mode.dispatchEvent(new Event('change'));
+    expect(f.previews[0]!.updateSettings).toHaveBeenCalledTimes(2);
+    expect(f.previews[0]!.updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      overhead: true, cameraMode: 'chase',
+      preset: 'high', resolutionScale: 1, frameRateCap: 'display', mirrorQuality: 'high',
+    }));
+    expect(settings()).toMatchObject({ preset: 'balanced', cameraMode: 'chase' });
+    f.click(messages.tutorialBack);
+    f.click(messages.resetPreview);
+    await f.flush();
+    expect(f.prototypes[1]).toMatchObject({ settings: { preset: 'balanced', resolutionScale: 0.75, cameraMode: 'chase' } });
+    app.dispose();
+  });
+
+  it('a no changes nothing and is not asked again, also after the app was closed', async () => {
+    const first = slowApp();
+    await first.f.openPreview();
+    first.drive(30);
+    first.f.events.onPaused('user');
+    first.measure();
+    first.f.click(messages.graphicsOfferDecline);
+    expect(first.offer()!.textContent).toContain(messages.graphicsOfferFinal);
+    expect(first.persistence.values.has('park-core.settings.v1')).toBe(false);
+    first.app.dispose();
+    first.f.root.remove();
+
+    const next = slowApp();
+    await next.f.openPreview();
+    next.drive(20, 60);
+    next.f.events.onPaused('user');
+    next.measure();
+    expect(next.f.root.textContent).not.toContain(SLOW);
+    next.app.dispose();
+  });
+
+  it('shows the offer in the results, also when the saved history redraws them, with the focus on the main button', async () => {
+    const { f, app, drive, measure, offer, startLesson } = slowApp();
+    await startLesson();
+    drive(30);
+    f.events.onAttemptOutcome!(attemptSummary);
+    measure();
+    expect(offer()!.textContent).toContain(SLOW);
+    await f.flush();
+    await vi.waitFor(() => expect(f.root.textContent).toContain(messages.historyPersistent));
+    expect(offer()!.textContent).toContain(SLOW);
+    expect(document.activeElement?.textContent).toBe(messages.continue);
+    f.click(messages.graphicsOfferAccept);
+    f.click(messages.retryLesson);
+    await f.flush();
+    f.click(messages.startDriving);
+    await f.flush();
+    expect(f.prototypes[1]).toMatchObject({ settings: { preset: 'balanced' } });
+    app.dispose();
+  });
+
+  it('does not repeat the answer at the next pause, and looks at the drive afresh after each resume', async () => {
+    const { f, app, drive, measure } = slowApp();
+    await f.openPreview();
+    // Two seconds after each start do not count, however often it is paused.
+    for (let stop = 0; stop < 10; stop++) {
+      drive(30, 2);
+      f.events.onPaused('user');
+      measure();
+      expect(f.root.textContent).not.toContain(SLOW);
+      f.click(messages.resumePreview);
+      await f.flush();
+    }
+    drive(30);
+    f.events.onPaused('user');
+    measure();
+    f.click(messages.graphicsOfferDecline);
+    expect(f.root.textContent).toContain(messages.graphicsOfferDeclined);
+    f.click(messages.resumePreview);
+    await f.flush();
+    f.events.onPaused('user');
+    expect(f.root.textContent).not.toContain(messages.graphicsOfferDeclined);
+    app.dispose();
+  });
+
+  it('stops looking at the screen when the learner goes back to the menu', async () => {
+    const { f, app, drive, measuring } = slowApp();
+    await f.openPreview();
+    drive(30);
+    f.events.onPaused('user');
+    expect(measuring()).toBe(true);
+    f.click(messages.closePreview);
+    expect(measuring()).toBe(false);
+    app.dispose();
+  });
+
+  it('stays out of the alert after a contact stop, also when it was already on the screen', async () => {
+    const { f, app, drive, measure } = slowApp();
+    await f.openPreview();
+    drive(30);
+    f.events.onPaused('contact');
+    measure();
+    expect(f.root.textContent).not.toContain(SLOW);
+    f.click(messages.resetPreview);
+    await f.flush();
+    drive(30);
+    f.events.onPaused('user');
+    measure();
+    expect(f.root.textContent).toContain(SLOW);
+    f.click(messages.resumePreview);
+    await f.flush();
+    f.events.onPaused('contact');
+    measure();
+    expect(f.root.querySelector('[role="alertdialog"]')).not.toBeNull();
+    expect(f.root.textContent).not.toContain(SLOW);
+    app.dispose();
+  });
+
+  it('keeps an offer that came while the settings were open for when they close', async () => {
+    const { f, app, drive, measure } = slowApp();
+    await f.openPreview();
+    drive(30);
+    f.events.onPaused('user');
+    f.click(messages.settingsTitle);
+    measure();
+    expect(f.root.textContent).not.toContain(SLOW);
+    f.click(messages.tutorialBack);
+    expect(f.root.querySelector('.pause-dock')!.textContent).toContain(SLOW);
+    app.dispose();
   });
 });

@@ -4,7 +4,7 @@ Find your message in the tables below. Most problems take only a step or two.
 
 ## Picture and sound
 
-Except for the last one, these messages appear in a panel in place of the driving screen.
+Except for the last two, these messages appear in a panel in place of the driving screen. The last one is in the pause panel or the result panel.
 
 | Message | Cause | What to do |
 |---|---|---|
@@ -15,6 +15,7 @@ Except for the last one, these messages appear in a panel in place of the drivin
 | {ui:physicsStartFailed} | The car could not come to rest at the start | Press {ui:retry} |
 | {ui:assetLoadFailed} | Some data did not load. The message may name the car model or the surroundings | Check your internet, then press {ui:retry} |
 | {ui:audioUnavailable} | The browser cannot play sound. You can still drive | Check your speakers or headphones, then reload the page |
+| {ui:graphicsOfferTitle} | The picture was jerky for several seconds in this drive | Press {ui:graphicsOfferAccept} for a smoother picture from the next drive, or {ui:graphicsOfferDecline}. See [chapter 11](11-settings.md) |
 
 ## Keyboard, gamepad and steering wheel
 

@@ -1,9 +1,11 @@
 import { contactStopKey, type ContactWith } from '../contact-stop';
 import type { AppState, FailureReason, StageId, VehicleId } from '../contracts';
+import type { GraphicsOfferView } from '../graphics-offer';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { failureText, historyStatusText, summaryRows } from './attempt-summary';
+import { renderGraphicsOffer } from './graphics-offer';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
 import { prepareIcon } from './session-prepare';
@@ -19,6 +21,7 @@ export interface PauseDeps {
   /** Controls guide for the selected input source. */
   controlsHelp(parent: HTMLElement): void;
   readonly resumeDisabled: boolean;
+  readonly graphicsOffer?: GraphicsOfferView | null;
 }
 
 export type PauseVariant =
@@ -90,6 +93,7 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
     action(top, vi.resumeLesson, { type: 'resume' }, true).disabled = deps.resumeDisabled;
     action(top, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
     action(top, vi.help, { type: 'open-help' });
+    renderGraphicsOffer(screen, deps.graphicsOffer ?? null, onAction, vi.retryLesson);
     controls();
     const bottom = actions();
     action(bottom, vi.retryLesson, { type: 'retry' });
@@ -113,6 +117,7 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
   }
 
   controls();
+  renderGraphicsOffer(screen, deps.graphicsOffer ?? null, onAction, vi.resetPreview);
   const list = actions();
   action(list, vi.resumePreview, { type: 'resume' }, true).disabled = deps.resumeDisabled;
   action(list, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
@@ -134,6 +139,7 @@ const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {
 export interface RecapDeps {
   readonly onAction: (action: ScreenAction) => void;
   readonly signal: AbortSignal;
+  readonly graphicsOffer?: GraphicsOfferView | null;
 }
 
 /** The recap title; the recap screen is labelled by it. */
@@ -215,6 +221,7 @@ export function renderRecapPopup(
     el('dd', '', list, row[1]);
   }
 
+  renderGraphicsOffer(body, deps.graphicsOffer ?? null, onAction);
   const actions = el('div', 'popup-actions popup-actions--stack', body);
   if (success) action(actions, vi.continue, { type: 'continue' }, true);
   action(actions, vi.retryLesson, { type: 'retry' }, !success);
