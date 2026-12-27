@@ -1,0 +1,121 @@
+import { DataUtils, HalfFloatType, Matrix4, WebGLRenderTarget, type Camera } from 'three';
+import './reversing-camera';
+
+// Measures the soft dark patches under the cars (#173) in the app's own drive, which `openReversing` starts.
+
+/** How far a camera moves between two pictures: too little to see, but enough to upset two surfaces that fight. */
+const NUDGE_M = 0.0007;
+const PICTURES = 8;
+/** Of 255, as the screen shows it. A smaller step in a pixel's shade cannot be seen. */
+const STEP = 6;
+const SIZE = { width: 640, height: 360 };
+
+export interface ShadeReport {
+  /** Pixels that a patch darkens. */
+  readonly shaded: number;
+  /** The share of the whole picture's light that the patches take away. */
+  readonly share: number;
+  /**
+   * Pixels whose shade jumps up and down again while the scene without the patches stays the same there.
+   * An edge that passes over a pixel changes it once, so it does not count.
+   */
+  readonly flickering: number;
+}
+
+export interface ShadeOptions {
+  /** What happens between two pictures: the camera moves by less than a millimetre, or the app draws on. */
+  readonly between: 'nudges' | 'frames';
+  /** Moves all patches up or down. */
+  readonly raiseM?: number;
+}
+
+const total = (values: Float32Array) => values.reduce((sum, value) => sum + value, 0);
+/** From 0 to 255: the sRGB curve. */
+const onScreen = (light: number) =>
+  255 * (light < 0.0031308 ? light * 12.92 : 1.055 * Math.min(1, light) ** 0.41666 - 0.055);
+
+/** Measures the picture of each of these cameras. */
+function measureShade(cameraNames: readonly string[], { between, raiseM = 0 }: ShadeOptions): readonly ShadeReport[] {
+  const drive = window.reversing!;
+  const scene = drive.scene(), renderer = drive.renderer();
+  const patches = scene.getObjectByName('car-shadows');
+  if (!patches) throw new Error('The drive has no car shadows');
+  const target = new WebGLRenderTarget(SIZE.width, SIZE.height, { samples: 4, type: HalfFloatType });
+  const pixels = SIZE.width * SIZE.height;
+  const data = new Uint16Array(pixels * 4);
+  /** How bright every pixel is, from 0 to 1: the mean of red, green and blue, before the screen's curve. */
+  const picture = (camera: Camera, withPatches: boolean): Float32Array => {
+    patches.visible = withPatches;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.readRenderTargetPixels(target, 0, 0, SIZE.width, SIZE.height, data);
+    renderer.setRenderTarget(null);
+    patches.visible = true;
+    const light = new Float32Array(pixels);
+    for (let i = 0; i < data.length; i++) if (i % 4 < 3) light[i >> 2]! += DataUtils.fromHalfFloat(data[i]!) / 3;
+    return light;
+  };
+  const views = cameraNames.map((name) => {
+    const camera = drive.cameras().get(name);
+    if (!camera) throw new Error(`No picture from ${name}`);
+    return {
+      camera, start: camera.matrixWorld.clone(), up: new Uint8Array(pixels), down: new Uint8Array(pixels),
+      last: null as { plain: Float32Array; shade: Float32Array } | null, shaded: 0, share: 0,
+    };
+  });
+
+  patches.position.y = raiseM;
+  patches.updateMatrixWorld();
+  const nudge = new Matrix4();
+  for (let i = 0; i < PICTURES; i++) {
+    // In this time every view is drawn once, so the scene is always left as the same one had it.
+    if (between === 'frames') drive.run(1 / 15);
+    for (const view of views) {
+      const { camera, up, down, last } = view;
+      const { matrixWorldAutoUpdate } = camera;
+      if (between === 'nudges') {
+        camera.matrixWorldAutoUpdate = false;
+        camera.matrixWorld.copy(view.start)
+          .premultiply(nudge.makeTranslation(i * NUDGE_M * 0.61, i * NUDGE_M * 0.37, i * NUDGE_M * 0.7));
+        camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+      }
+      const bright = picture(camera, false), dark = picture(camera, true);
+      const plain = bright.map(onScreen), shade = dark.map((light, p) => plain[p]! - onScreen(light));
+      if (last) for (let p = 0; p < pixels; p++) {
+        if (Math.abs(plain[p]! - last.plain[p]!) > 2) continue;
+        if (shade[p]! - last.shade[p]! > STEP) up[p] = 1;
+        if (last.shade[p]! - shade[p]! > STEP) down[p] = 1;
+      }
+      else {
+        view.shaded = shade.filter((s) => s > 2).length;
+        view.share = 1 - total(dark) / total(bright);
+      }
+      view.last = { plain, shade };
+      if (between === 'nudges') {
+        camera.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
+        camera.matrixWorld.copy(view.start);
+        camera.matrixWorldInverse.copy(view.start).invert();
+      }
+    }
+  }
+  patches.position.y = 0;
+  patches.updateMatrixWorld();
+  target.dispose();
+  return views.map(({ shaded, share, up, down }) =>
+    ({ shaded, share, flickering: up.filter((jumped, p) => jumped && down[p]).length }));
+}
+
+/** The most draw calls each camera has in one frame, with the patches or without. */
+function countDrawCalls(withPatches: boolean): Readonly<Record<string, number>> {
+  const drive = window.reversing!;
+  const patches = drive.scene().getObjectByName('car-shadows')!;
+  patches.visible = withPatches;
+  const calls = drive.run(0.2);
+  patches.visible = true;
+  return calls;
+}
+
+declare global {
+  interface Window { carShadows?: { measureShade: typeof measureShade; countDrawCalls: typeof countDrawCalls } }
+}
+window.carShadows = { measureShade, countDrawCalls };
