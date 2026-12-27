@@ -67,6 +67,13 @@ You turn each one on separately, and press the same key again to turn it off:
 
 On a gamepad, {pad:camera360} opens the 360° picture and {pad:trajectory} the path.
 
+As on a real car, the picture is put together from four cameras low on the car: front, rear and under both mirrors. That is why some things look bent:
+
+- **What lies on the ground is in its true place.** Judge distances by the lines, the foot of the kerb and the purple bay.
+- **What stands up leans away from your car and looks longer.** People, pillars and parked cars are right only where they touch the ground.
+- **What sticks out above the ground is nearer than it looks**, such as the bumper of the next car. Leave more room there.
+- **At the four corners two pictures meet.** Something standing there can look broken or partly fade away.
+
 > The path estimate does not take people or moving cars into account. You still have to look around yourself.
 
 ## Reversing camera
