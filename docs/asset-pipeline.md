@@ -142,9 +142,10 @@ basement and the park. The spec is skipped without the
 review environment variables.
 
 > [!NOTE]
-> A fixture page opened without `time` or `rain` has no lights and renders lit materials black.
-> The map review passes `time=daytime`. The car review does not yet, so add it before judging a
-> car's appearance from those captures.
+> A fixture page opened without `time` or `rain` has no lights and renders lit materials black,
+> so give every new review capture a `time`. The car review passes `time=noon` and the map review
+> `time=daytime`. `asset-review.spec.ts` fails a picture that is more than 98% one colour, or more
+> than 5% black, which an unlit car or cockpit exceeds.
 
 The developer approves each map by hash and captures; only then is the GLB
 promoted into `public\assets\environments` and the default asset set.

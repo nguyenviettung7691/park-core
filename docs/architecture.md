@@ -35,8 +35,13 @@ event bus.
 Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
 for simple lit ones at load, so time of day, weather and headlights work. It adds one small
 shader patch, which keeps the dashboard readable at night. three.js compiles one program
-per number of visible lights, so `src/render/light-variants.ts` compiles every count while
-loading to avoid stutter during a drive.
+per number of visible lights, so `src/render/light-variants.ts` prepares every count while
+loading to avoid stutter during a drive. Compiling is not enough: the graphics driver finishes a
+program when it first draws, and shapes and textures are uploaded then. So
+`src/render/first-draw.ts` draws the whole scene once for every count, hidden objects included,
+into a single pixel. `tests/browser/first-draws.spec.ts` fails when a drive still draws, compiles
+or uploads something for the first time. Whatever a drive can show must be in the scene, hidden,
+before that step in `src/render/preview.ts`.
 
 The supported target is desktop Chromium with WebGL2 on Windows 11 and Linux. Firefox is
 not tested.
@@ -334,7 +339,10 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - While the pointer is locked, `Escape` is the reliable way to pause.
 - No instruction depends only on colour, sound or hovering.
 - Popups hold keyboard focus and give it back. Closing one never resumes the drive.
-- Screen readers hear lesson changes, not every telemetry update.
+- Screen readers hear lesson changes, not every telemetry update. The step card is rebuilt at every tick, so it
+  is no live region: `#lesson-announcement` reads a new step with what it asks, then each requirement the first
+  time it is met. Lesson 9 reads only step titles. The steering cue and the parking messages on the card have
+  live regions of their own, which stay in place when the card is rebuilt.
 - Reduced-motion settings are respected. Main controls are at least 44 px; a few
   compact switches are smaller.
 - Loading shows no percentage unless the total size is known.
