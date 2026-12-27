@@ -35,8 +35,13 @@ event bus.
 Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
 for simple lit ones at load, so time of day, weather and headlights work. It adds one small
 shader patch, which keeps the dashboard readable at night. three.js compiles one program
-per number of visible lights, so `src/render/light-variants.ts` compiles every count while
-loading to avoid stutter during a drive.
+per number of visible lights, so `src/render/light-variants.ts` prepares every count while
+loading to avoid stutter during a drive. Compiling is not enough: the graphics driver finishes a
+program when it first draws, and shapes and textures are uploaded then. So
+`src/render/first-draw.ts` draws the whole scene once for every count, hidden objects included,
+into a single pixel. `tests/browser/first-draws.spec.ts` fails when a drive still draws, compiles
+or uploads something for the first time. Whatever a drive can show must be in the scene, hidden,
+before that step in `src/render/preview.ts`.
 
 The supported target is desktop Chromium with WebGL2 on Windows 11 and Linux. Firefox is
 not tested.

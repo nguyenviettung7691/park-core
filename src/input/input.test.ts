@@ -1529,6 +1529,26 @@ describe('mirror adjustment mode', () => {
     expect(controller.poll().actions).toEqual([{ type: 'shift', move: 'left' }]);
   });
 
+  it('refuses a selection the next verdict does not allow, but only ends one it had allowed (#170)', () => {
+    const { target, controller } = allowed();
+    key(target, 'keydown', 'KeyM');
+    controller.setMirrorAdjustAllowed(false);
+    expect(controller.mirrorInput()).toMatchObject({ selected: null, blocked: true });
+
+    controller.setMirrorAdjustAllowed(true);
+    key(target, 'keydown', 'KeyM');
+    controller.setMirrorAdjustAllowed(true);
+    controller.setMirrorAdjustAllowed(false);
+    expect(controller.mirrorInput()).toMatchObject({ selected: null, blocked: false });
+  });
+
+  it('selects after all when the next verdict allows it (#170)', () => {
+    const { target, controller } = setup();
+    key(target, 'keydown', 'KeyM');
+    controller.setMirrorAdjustAllowed(true);
+    expect(controller.mirrorInput()).toMatchObject({ selected: 'left', blocked: false });
+  });
+
   it('deselects when disallowed and a still-held arrow does not shift until re-pressed', () => {
     const { target, controller } = allowed();
     key(target, 'keydown', 'KeyM');

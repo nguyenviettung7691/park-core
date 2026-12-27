@@ -19,14 +19,15 @@ function npcBeam(): Object3D {
 }
 
 describe('prewarmLightVariants', () => {
-  it('compiles every learner on/off x NPC beam count once', () => {
+  it('prepares every number of lights the drive can have once', () => {
     const learner = [new Object3D(), new Object3D()];
     const beams = [npcBeam(), npcBeam()];
     const seen: string[] = [];
     prewarmLightVariants(() => {
       seen.push(`${learner.filter(effective).length},${beams.filter(effective).length}`);
     }, learner, beams);
-    expect([...seen].sort()).toEqual(['0,0', '0,1', '0,2', '2,0', '2,1', '2,2']);
+    // The learner's two alone are as many as two beams.
+    expect(seen).toEqual(['0,0', '0,1', '0,2', '2,1', '2,2']);
   });
 
   it('restores every visibility it touched', () => {

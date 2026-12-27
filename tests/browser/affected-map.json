@@ -7,11 +7,11 @@
     },
     {
       "paths": ["src/world/**"],
-      "specs": ["maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "environment-review.spec.ts", "lesson-completion.spec.ts"]
+      "specs": ["first-draws.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "environment-review.spec.ts", "lesson-completion.spec.ts"]
     },
     {
       "paths": ["src/render/**"],
-      "specs": ["main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["first-draws.spec.ts", "main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts"]
     },
     {
       "paths": ["src/vehicle/**"],
@@ -23,7 +23,7 @@
     },
     {
       "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts"]
+      "specs": ["first-draws.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts"]
     },
     {
       "paths": ["src/storage/**"],
@@ -39,7 +39,11 @@
     },
     {
       "paths": ["public/assets/**", "tools/asset*", "tools/asset-designs/**", "tools/generate-assets*"],
-      "specs": ["asset-review.spec.ts", "rain-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts", "capture-page.spec.ts"]
+      "specs": ["first-draws.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts", "capture-page.spec.ts"]
+    },
+    {
+      "paths": ["tests/browser/fixtures/first-draws.*"],
+      "specs": ["first-draws.spec.ts"]
     },
     {
       "paths": ["src/pwa/**"],
