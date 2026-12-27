@@ -713,7 +713,7 @@ describe('batch 06 HUD corners', () => {
     expect(corner('session-controls')).toBe(element);
     expect([...hudNode.children].map((child) => child.id || child.className)).toEqual([
       'hud-corner hud-corner--tl', 'hud-corner hud-corner--bl', 'hud-corner hud-corner--br',
-      'status-message', 'sensor-announcement',
+      'status-message', 'sensor-announcement', 'lesson-announcement',
     ]);
     hud.dispose();
   });

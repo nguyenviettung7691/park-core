@@ -10,7 +10,7 @@ import { selectMostSevereWarning } from '../sensors/warnings';
 import type { ObservationPrompt } from '../lessons/observation';
 import { OBSERVATION_TARGET_MESSAGES } from './observation-labels';
 import { scenarios } from '../lessons/scenarios';
-import { lessonChecklist, type ChecklistStep } from '../lessons/checklist';
+import { checkpointLabel, lessonChecklist, type ChecklistStep } from '../lessons/checklist';
 import { PARKING_HINT_MESSAGES, type ParkingHint } from '../lessons/parking-hints';
 import {
   CUE_ACTION_MESSAGES, CUE_GO_MESSAGES, CUE_WATCH_MESSAGES, type SteeringCue,
@@ -89,14 +89,34 @@ function symbolLamp(name: 'headlights' | 'wipers' | 'seatbelt' | 'hazard', path:
   return lamp;
 }
 
-/** Rebuilds a live region's children only when its content key changes. */
+/** Fills a node, leaving the children it already has in place: a live region put back would be read again. */
+function fill(node: HTMLElement, children: ReadonlyArray<Node | string>) {
+  const nodes = children.map((child) => typeof child === 'string' ? document.createTextNode(child) : child);
+  for (const child of [...node.childNodes]) if (!nodes.includes(child)) child.remove();
+  nodes.reduceRight<Node | null>((next, child) => {
+    if (child.parentNode !== node || child.nextSibling !== next) node.insertBefore(child, next);
+    return child;
+  }, null);
+}
+
+/** Rebuilds a node's children only when its content key changes. */
 function keyedContent(node: HTMLElement): (key: string, build: () => Array<Node | string>) => void {
   let current = '';
   return (key, build) => {
     if (key === current) return;
     current = key;
-    node.replaceChildren(...(key ? build() : []));
+    fill(node, key ? build() : []);
   };
+}
+
+/** An unseen line that is read out whenever its text changes. */
+function announcer(id: string): HTMLDivElement {
+  const node = el('div', 'sr-only');
+  node.id = id;
+  node.setAttribute('role', 'status');
+  node.setAttribute('aria-live', 'polite');
+  node.setAttribute('aria-atomic', 'true');
+  return node;
 }
 
 /**
@@ -201,8 +221,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const brakeMeter = pedalMeter('brake', vi.brake);
   const coach = nodes.get('lesson-strip')!;
   coach.className = 'hud-panel hud-reticle';
-  coach.setAttribute('aria-live', 'polite');
-  coach.setAttribute('role', 'status');
+  // Not a live region: every tick rebuilds the card, and `announceLesson` says what changed on it.
   const renderCoach = keyedContent(coach);
   // Its own live region, kept across rebuilds of the card: a new hint is read out without the steps.
   const parkingNode = el('div', 'parking-hints');
@@ -232,13 +251,9 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const sensorCar = createSensorCar();
   proximityNode.append(sensorCar);
   proximityNode.setAttribute('aria-live', 'off');
-  const sensorAnnouncement = document.createElement('div');
-  sensorAnnouncement.id = 'sensor-announcement';
-  sensorAnnouncement.className = 'sr-only';
-  sensorAnnouncement.setAttribute('role', 'status');
-  sensorAnnouncement.setAttribute('aria-live', 'polite');
-  sensorAnnouncement.setAttribute('aria-atomic', 'true');
-  hud.append(sensorAnnouncement);
+  const sensorAnnouncement = announcer('sensor-announcement');
+  const lessonAnnouncement = announcer('lesson-announcement');
+  hud.append(sensorAnnouncement, lessonAnnouncement);
   let announcedWarnings = '';
   let lastSensors: SensorSnapshot | null = null;
   let sensorsEnabled = true;
@@ -329,6 +344,48 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       ];
     });
   }
+  /** The step last read out, and its requirements that were seen open: true once read out as met. */
+  let announcedStep = '';
+  const announcedItems = new Map<MessageKey, boolean>();
+  /**
+   * Reads out a new step with what it asks, then each requirement the first time it is met, so a value that
+   * flickers near its limit is read once. Runs with the car's state, after a step's first steering cue has come.
+   */
+  function announceLesson() {
+    const lesson = lastLesson;
+    const step = lesson ? `${lesson.stageId}:${lesson.stepIndex}` : 'free-drive';
+    if (!lesson) {
+      if (announcedStep !== step) {
+        setText(lessonAnnouncement, `${vi.previewBadge} ${formatControls('{pause}')} ${vi.pauseHintShort}`);
+      }
+      announcedStep = step;
+      return;
+    }
+    const scenario = scenarios[lesson.stageId];
+    const detailed = scenario.guidance !== 'on-request';
+    const current = lessonChecklist(scenario, lesson, lastTelemetry)[lesson.stepIndex];
+    // After the last step no new one follows, so what completed it is still to be read.
+    const items = current?.items
+      ?? scenario.steps.at(-1)!.required.map((value) => ({ labelKey: checkpointLabel(value), done: true }));
+    if (current && announcedStep !== step) {
+      announcedStep = step;
+      announcedItems.clear();
+      // A steering cue takes the place of the instruction, here as on the card.
+      const asks = cueNode.hidden ? vi[current.instructionKey] : items.map((item) => vi[item.labelKey]).join(', ');
+      const acknowledge = items.some((item) => item.labelKey === 'checkItemAcknowledge') ? ` ${vi.acknowledgeHint}` : '';
+      setText(lessonAnnouncement,
+        formatControls(vi[current.titleKey] + (detailed ? `. ${asks}${acknowledge}` : '')));
+    }
+    if (!detailed) return;
+    const met = items.filter((item) => item.done && announcedItems.get(item.labelKey) === false);
+    for (const item of items) {
+      if (!item.done && !announcedItems.has(item.labelKey)) announcedItems.set(item.labelKey, false);
+    }
+    if (!met.length) return;
+    for (const item of met) announcedItems.set(item.labelKey, true);
+    setText(lessonAnnouncement,
+      met.map((item) => `${formatControls(vi[item.labelKey])}: ${vi.checklistStateDone}`).join('. '));
+  }
   function renderSensors() {
     const sensors = sensorsEnabled ? lastSensors : null;
     if (!sensors) {
@@ -371,6 +428,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   return {
     updateLesson(lesson) {
       lastLesson = lesson;
+      if (!lesson && hud.dataset.session === 'closed') announcedStep = '';
       renderLesson();
     },
     updateParkingHints(hints) {
@@ -425,6 +483,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     update(telemetry, source) {
       lastTelemetry = telemetry;
       if (lastLesson) renderLesson();
+      if (telemetry) announceLesson();
+      else setText(lessonAnnouncement, '');
       telemetryNode.hidden = telemetry === null;
       const ignitionOff = telemetry !== null && !telemetry.ignition;
       if (ignitionOff !== engineOff) {

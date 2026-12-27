@@ -334,7 +334,10 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - While the pointer is locked, `Escape` is the reliable way to pause.
 - No instruction depends only on colour, sound or hovering.
 - Popups hold keyboard focus and give it back. Closing one never resumes the drive.
-- Screen readers hear lesson changes, not every telemetry update.
+- Screen readers hear lesson changes, not every telemetry update. The step card is rebuilt at every tick, so it
+  is no live region: `#lesson-announcement` reads a new step with what it asks, then each requirement the first
+  time it is met. Lesson 9 reads only step titles. The steering cue and the parking messages on the card have
+  live regions of their own, which stay in place when the card is rebuilt.
 - Reduced-motion settings are respected. Main controls are at least 44 px; a few
   compact switches are smaller.
 - Loading shows no percentage unless the total size is known.
