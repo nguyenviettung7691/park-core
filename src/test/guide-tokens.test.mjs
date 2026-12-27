@@ -174,7 +174,7 @@ describe('loadAppFacts', () => {
 
   it('reads the names and controls from the app', () => {
     const counts = Object.fromEntries(Object.entries(app).map(([name, map]) => [name, Object.keys(map).length]));
-    expect(counts).toMatchObject({ stage: 9, map: 6, time: 6, weather: 6, fail: 7, key: 25, pad: 25, wheel: 25 });
+    expect(counts).toMatchObject({ stage: 9, map: 6, time: 6, weather: 6, fail: 7, key: 26, pad: 26, wheel: 26 });
     expect(app.ui.startStage).toBe('Bắt đầu bài học');
     expect(app.map.alley).toBe(app.ui.mapAlley);
     expect(app.fail.collision).toBe(app.ui.failureCollision);

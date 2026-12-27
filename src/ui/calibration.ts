@@ -60,7 +60,7 @@ function stepsFor<T extends { readonly id: string }>(steps: readonly T[], kind: 
 /**
  * Optional steps after the required controls, one per OPTIONAL_BUTTON_KEYS entry and in that
  * order; the stick step is offered on the manual path only. `message` is the prompt shown when
- * the step has no default button; `combo` marks an action that a D-pad combination may serve.
+ * the step has no default button; `combo` marks an action that a combination may serve.
  */
 const BUTTON_STEPS = [
   { id: 'signal-left', key: 'indicatorLeftButton', message: 'signalLeftStep', part: 'signal-left' },
@@ -81,6 +81,7 @@ const BUTTON_STEPS = [
   { id: 'view-360', key: 'camera360Button', message: 'view360Step', part: 'view-360', combo: 'camera360' },
   { id: 'view-trajectory', key: 'trajectoryButton', message: 'viewTrajectoryStep', part: 'view-trajectory', combo: 'trajectory' },
   { id: 'view-sensors', key: 'sensorsButton', message: 'viewSensorsStep', part: 'view-sensors', combo: 'sensors' },
+  { id: 'view-reversing', key: 'reversingCameraButton', message: 'viewReversingStep', part: 'view-reversing', combo: 'reversingCamera' },
 ] as const satisfies readonly { readonly id: string; readonly key: OptionalButtonKey;
   readonly message: MessageKey; readonly part: CalibrationPart; readonly combo?: ComboName }[];
 const LOOK_STICK_STEP = { id: 'look-stick', part: 'look-stick' } as const;
@@ -117,6 +118,7 @@ const CHECK_LABELS: Record<string, MessageKey> = {
   seatbelt: 'checkSeatbelt', hazard: 'checkHazard', ignition: 'checkIgnition',
   acknowledge: 'checkAcknowledge', 'view-camera': 'checkViewCamera', 'view-360': 'checkView360',
   'view-trajectory': 'checkViewTrajectory', 'view-sensors': 'checkViewSensors',
+  'view-reversing': 'checkViewReversing',
   'look-left': 'checkLookLeft', 'look-right': 'checkLookRight', 'look-back': 'checkLookBack',
   recenter: 'checkRecenter', 'look-stick': 'checkLookStick',
 };

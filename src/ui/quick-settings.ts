@@ -16,6 +16,11 @@ export function steeringCuesOn(settings: SettingsSaveV1): boolean {
   return settings.steeringCues !== false;
 }
 
+/** The reversing camera, like the 360° one, is off until the learner switches it on. */
+export function reversingCameraOn(settings: SettingsSaveV1): boolean {
+  return settings.reversingCamera === true;
+}
+
 /** Flips one in-session quick setting; every other field is left untouched. */
 export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetting): SettingsSaveV1 {
   switch (setting) {
@@ -23,6 +28,8 @@ export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetti
       return { ...settings, cameraMode: settings.cameraMode === 'driver' ? 'chase' : 'driver' };
     case 'overhead':
       return { ...settings, overhead: !settings.overhead };
+    case 'reversing-camera':
+      return { ...settings, reversingCamera: !reversingCameraOn(settings) };
     case 'trajectory':
       return { ...settings, trajectory: !settings.trajectory };
     case 'sensors':
@@ -36,10 +43,10 @@ export function toggleQuickSetting(settings: SettingsSaveV1, setting: QuickSetti
 const FULLSCREEN_KEY = 'KeyV';
 
 const QUICK_SETTING_KEYS: Readonly<Record<string, QuickSetting>> = {
-  KeyC: 'camera', KeyO: 'overhead', KeyT: 'trajectory', KeyR: 'sensors', KeyN: 'mute',
+  KeyC: 'camera', KeyO: 'overhead', KeyU: 'reversing-camera', KeyT: 'trajectory', KeyR: 'sensors', KeyN: 'mute',
 };
 
-/** C/O/T/R/N toggle a quick setting and V full screen while `target` is the focused element. Never repeats. */
+/** C/O/U/T/R/N toggle a quick setting and V full screen while `target` is the focused element. Never repeats. */
 export function bindQuickSettingKeys(
   target: HTMLElement, onToggle: (setting: QuickSetting) => void, signal: AbortSignal,
   onFullscreen?: () => void,
@@ -67,6 +74,7 @@ export interface QuickSettingsStrip {
 const CHIPS: ReadonlyArray<{ setting: QuickSetting; action: ControlAction }> = [
   { setting: 'camera', action: 'cameraView' },
   { setting: 'overhead', action: 'camera360' },
+  { setting: 'reversing-camera', action: 'reversingCamera' },
   { setting: 'trajectory', action: 'trajectory' },
   { setting: 'sensors', action: 'sensors' },
   { setting: 'mute', action: 'sound' },
@@ -77,6 +85,7 @@ function chipLabel(setting: QuickSetting, settings: SettingsSaveV1): string {
     case 'camera':
       return `${vi.viewTab}: ${settings.cameraMode === 'driver' ? vi.driverCamera : vi.chaseCamera}`;
     case 'overhead': return vi.quickOverhead;
+    case 'reversing-camera': return vi.quickReversingCamera;
     case 'trajectory': return vi.aidTrajectory;
     case 'sensors': return vi.quickSensors;
     case 'mute': return vi.audioTab;
@@ -88,6 +97,7 @@ function chipOn(setting: QuickSetting, settings: SettingsSaveV1): boolean | null
   switch (setting) {
     case 'camera': return null;
     case 'overhead': return settings.overhead;
+    case 'reversing-camera': return reversingCameraOn(settings);
     case 'trajectory': return settings.trajectory;
     case 'sensors': return sensorsOn(settings);
     case 'mute': return !settings.muted;

@@ -23,11 +23,11 @@ describe('controls guide', () => {
 
   it('controls guide renders quick-settings keys as keycaps', () => {
     expect(vi.controlsHelp).toContain(
-      '{cameraView}: đổi góc nhìn; {camera360}: bật/tắt camera 360°; {trajectory}: bật/tắt quỹ đạo; {sound}: tắt/bật âm thanh; {sensors}: bật/tắt cảm biến; {fullscreen}: bật/tắt toàn màn hình; {pause}: tạm dừng.',
+      '{cameraView}: đổi góc nhìn; {camera360}: bật/tắt camera 360°; {reversingCamera}: bật/tắt camera lùi; {trajectory}: bật/tắt quỹ đạo; {sound}: tắt/bật âm thanh; {sensors}: bật/tắt cảm biến; {fullscreen}: bật/tắt toàn màn hình; {pause}: tạm dừng.',
     );
     const list = renderControlsGuide(vi.controlsHelp);
     const caps = [...list.querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent);
-    for (const key of ['C', 'O', 'T', 'N']) {
+    for (const key of ['C', 'O', 'U', 'T', 'N']) {
       expect(caps).toContain(key);
     }
     // Letters inside Vietnamese words are not keycapped.

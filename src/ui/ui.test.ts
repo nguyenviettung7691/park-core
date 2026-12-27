@@ -441,7 +441,7 @@ it('keeps unavailable HUD features empty and hidden with a discrete live status'
   const element = root();
   const hud = mountHud(element, vi.fn());
   for (const id of [
-    'lesson-strip', 'proximity', 'telemetry', 'overhead-frame',
+    'lesson-strip', 'proximity', 'telemetry',
   ]) {
     const node = element.querySelector<HTMLElement>('#' + id);
     expect(node?.hidden).toBe(true);
@@ -592,7 +592,7 @@ it('keeps the weather hint out of the telemetry panel so showing it moves nothin
 
 const NO_BUTTONS: SwitchBinding = {
   seatbelt: null, hazard: null, ignition: null, acknowledge: null, cameraView: null, camera360: null,
-  trajectory: null, sensors: null, chord: true, viewChord: true,
+  reversingCamera: null, trajectory: null, sensors: null, chord: true, viewChord: true, reversingChord: true,
 };
 const gamepadContext = (over: Partial<DeviceContext> = {}): DeviceContext => ({
   ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad', kind: 'gamepad', ...over,
@@ -700,7 +700,6 @@ describe('batch 06 HUD corners', () => {
     for (const [id, name] of [
       ['lesson-strip', 'tl'], ['observation-checklist', 'tl'],
       ['weather-hint', 'bl'], ['proximity', 'bl'], ['telemetry', 'bl'],
-      ['overhead-frame', 'br'],
     ] as const) {
       expect(corner(id).classList.contains(`hud-corner--${name}`), id).toBe(true);
       expect(corner(id).parentElement).toBe(hudNode);
@@ -712,7 +711,7 @@ describe('batch 06 HUD corners', () => {
     expect(corner('sensor-announcement')).toBe(hudNode);
     expect(corner('session-controls')).toBe(element);
     expect([...hudNode.children].map((child) => child.id || child.className)).toEqual([
-      'hud-corner hud-corner--tl', 'hud-corner hud-corner--bl', 'hud-corner hud-corner--br',
+      'hud-corner hud-corner--tl', 'hud-corner hud-corner--bl',
       'status-message', 'sensor-announcement', 'lesson-announcement',
     ]);
     hud.dispose();
@@ -1192,6 +1191,23 @@ it('view and graphics cards share one settings copy, so neither reverts the othe
   trajectory.checked = true;
   trajectory.dispatchEvent(new Event('change'));
   expect(action.mock.lastCall![0].settings).toMatchObject({ overhead: true, trajectory: true, preset: 'performance' });
+  mounted.dispose();
+});
+
+it('switches the reversing camera beside the 360° one, off for a save that does not mention it (#164)', () => {
+  const element = root();
+  const action = vi.fn();
+  const mounted = mountViewSettings(element, context.settings, 'view', action);
+  const camera = element.querySelector<HTMLInputElement>('#reversing-camera')!;
+  const switches = [...element.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(({ id }) => id);
+  expect(switches.indexOf('reversing-camera')).toBe(switches.indexOf('overhead-view') + 1);
+  expect(camera.checked).toBe(false);
+  expect(camera.labels?.[0]?.textContent).toBe(messages.reversingCameraView);
+  camera.checked = true;
+  camera.dispatchEvent(new Event('change'));
+  expect(action).toHaveBeenLastCalledWith({
+    type: 'update-settings', settings: { ...context.settings, reversingCamera: true },
+  });
   mounted.dispose();
 });
 
@@ -2026,11 +2042,12 @@ function calibrationStep(element: HTMLElement) {
 
 const OPTIONAL_STEP_IDS = ['signal-left', 'signal-right', 'look-left', 'look-right', 'look-back',
   'recenter', 'pause', 'mirror', 'headlights', 'wipers', 'seatbelt', 'hazard', 'ignition',
-  'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors'] as const;
+  'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors',
+  'view-reversing'] as const;
 const OPTIONAL_KEYS = ['indicatorLeftButton', 'indicatorRightButton', 'lookLeftButton',
   'lookRightButton', 'lookBackButton', 'recenterButton', 'pauseButton', 'mirrorButton', 'headlightsButton',
   'wipersButton', 'seatbeltButton', 'hazardButton', 'ignitionButton', 'acknowledgeButton',
-  'cameraViewButton', 'camera360Button', 'trajectoryButton', 'sensorsButton'] as const;
+  'cameraViewButton', 'camera360Button', 'trajectoryButton', 'sensorsButton', 'reversingCameraButton'] as const;
 
 /** The steps a standard pad already serves with a combination, and what each says. */
 const COMBO_STEPS = [
@@ -2039,6 +2056,7 @@ const COMBO_STEPS = [
   ['view-camera', messages.checkViewCamera, 'Menu + D-pad Lên'], ['view-360', messages.checkView360, 'Menu + D-pad Phải'],
   ['view-trajectory', messages.checkViewTrajectory, 'Menu + D-pad Trái'],
   ['view-sensors', messages.checkViewSensors, 'Menu + D-pad Xuống'],
+  ['view-reversing', messages.checkViewReversing, 'Menu + Y'],
 ] as const;
 const comboPrompt = (name: string, combination: string) =>
   `${name}: ${messages.comboButtonStep.replaceAll('{button}', combination)}`;
@@ -2111,7 +2129,9 @@ it('captures optional buttons and the look stick, rejecting controls already in 
   skip.click();
   for (const [step, name, combination] of COMBO_STEPS) {
     expect(calibrationStep(element)).toBe(step);
-    expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(comboPrompt(name, combination));
+    // Y re-centres the view on this pad, so Menu + Y does not serve the reversing camera (#164).
+    expect(element.querySelector('[data-calibration-step]')?.textContent)
+      .toBe(step === 'view-reversing' ? messages.viewReversingStep : comboPrompt(name, combination));
     skip.click();
   }
   expect(calibrationStep(element)).toBe('look-stick');
@@ -2244,7 +2264,7 @@ it('maps each optional step to its illustration part', () => {
   captureManualRequired(element, pad);
   const parts = ['signal-left', 'signal-right', 'look', 'look', 'look', 'recenter', 'pause', 'mirror',
     'headlights', 'wipers', 'seatbelt', 'hazard', 'ignition', 'acknowledge', 'view-camera', 'view-360',
-    'view-trajectory', 'view-sensors', 'look-stick'];
+    'view-trajectory', 'view-sensors', 'view-reversing', 'look-stick'];
   const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
   for (const [index, step] of [...OPTIONAL_STEP_IDS, 'look-stick'].entries()) {
     expect(calibrationStep(element)).toBe(step);
@@ -2372,7 +2392,7 @@ it('gamepad profile offers headlight and wiper steps with L3 as the headlight de
   expect(calibrationStep(element)).toBe('wipers');
   expect(text()).toBe(messages.wipersStep);
   expect(element.querySelector('svg[role="img"]')?.getAttribute('data-highlighted-part')).toBe('wipers');
-  for (let step = 0; step < 9; step++) skip.click();
+  for (let step = 0; step < 10; step++) skip.click();
   expect(calibrationStep(element)).toBe('complete');
   unmount();
   vi.restoreAllMocks();
@@ -2415,7 +2435,7 @@ it('wheel calibration offers headlight and wiper steps with no default', () => {
   for (const [step, prompt, index] of [
     ['acknowledge', messages.acknowledgeStep, 8], ['view-camera', messages.viewCameraStep, 9],
     ['view-360', messages.view360Step, 10], ['view-trajectory', messages.viewTrajectoryStep, 11],
-    ['view-sensors', messages.viewSensorsStep, 1],
+    ['view-sensors', messages.viewSensorsStep, 1], ['view-reversing', messages.viewReversingStep, 2],
   ] as const) {
     expect(calibrationStep(element)).toBe(step);
     expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(prompt);
@@ -2425,7 +2445,8 @@ it('wheel calibration offers headlight and wiper steps with no default', () => {
   expect(calibrationStep(element)).toBe('complete');
   saveButton(element).click();
   expect(complete).toHaveBeenCalledWith({ ...calibrationForProfile('logitech-g29', pad.id),
-    acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 1 });
+    acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 1,
+    reversingCameraButton: 2 });
   unmount();
   vi.restoreAllMocks();
 });
@@ -2532,7 +2553,7 @@ it('rebinding to a later step\'s default displaces that default', () => {
   expect(calibrationStep(element)).toBe('look-right');
   // No default is left to name, so the plain prompt is shown.
   expect(element.querySelector('[data-calibration-step]')?.textContent).toBe(messages.lookRightStep);
-  for (let step = 0; step < 15; step++) skip.click();
+  for (let step = 0; step < 16; step++) skip.click();
   expect(calibrationStep(element)).toBe('complete');
   saveButton(element).click();
   const { lookRightButton: _displaced, ...rest } = calibrationForProfile('xbox-series-x', pad.id);
@@ -2660,7 +2681,7 @@ describe('calibration popup', () => {
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
     expect(look().hidden).toBe(false);
     // A skipped step is not a bound button, so it does not count as done.
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 19`);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 20`);
     expect(fill().style.width).toBe('100%');
     unmountManual();
 
@@ -2672,7 +2693,7 @@ describe('calibration popup', () => {
     expect(element.querySelector('[data-capture-progress]')?.textContent).toContain('4 / 4');
     expect(fill().style.width).toBe('100%');
     // Seeded profile defaults not yet reached are pending, as in the checklist.
-    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 18`);
+    expect(look().textContent).toBe(`${messages.lookStepsProgress}: 0 / 19`);
     element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
     expect(look().textContent).toBe(`${messages.lookStepsProgress}: 1 / 18`);
     for (let step = 1; step < 18; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
@@ -2704,7 +2725,7 @@ describe('calibration popup', () => {
     captureManualRequired(element, manualPad);
     expect(banner().dataset.tone).toBe('prompt');
     const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-    for (let step = 0; step < 19; step++) skip.click();
+    for (let step = 0; step < 20; step++) skip.click();
     expect(banner().textContent).toBe(messages.lookSetupComplete);
     expect(banner().dataset.tone).toBe('complete');
     unmountManual();
@@ -2739,7 +2760,7 @@ describe('calibration popup', () => {
     expect(figure().hidden).toBe(false);
     expect(svg().getAttribute('data-highlighted-part')).toBe('signal-left');
     const skip = element.querySelector<HTMLButtonElement>('[data-look-skip]')!;
-    for (let step = 0; step < 18; step++) skip.click();
+    for (let step = 0; step < 19; step++) skip.click();
     expect(calibrationStep(element)).toBe('look-stick');
     expect(figure().hidden).toBe(false);
     expect(svg().getAttribute('data-controller-kind')).toBe('gamepad');
@@ -2792,7 +2813,8 @@ describe('calibration popup', () => {
           messages.checkLookRight, messages.checkLookBack, messages.checkRecenter, messages.checkPause,
           messages.checkMirror, messages.checkHeadlights, messages.checkWipers, messages.checkSeatbelt,
           messages.checkHazard, messages.checkIgnition, messages.checkAcknowledge, messages.checkViewCamera,
-          messages.checkView360, messages.checkViewTrajectory, messages.checkViewSensors, messages.checkLookStick]);
+          messages.checkView360, messages.checkViewTrajectory, messages.checkViewSensors, messages.checkViewReversing,
+          messages.checkLookStick]);
       unmount();
       const profile = controllerProfiles.find(({ id }) => id === 'xbox-series-x')!;
       const unmountProfile = mountCalibration(element, 0, () => [profileGamepad()], vi.fn(), vi.fn(), profile);
@@ -2837,7 +2859,7 @@ describe('calibration popup', () => {
       expect(row('signal-right').dataset.checkState).toBe('skipped');
       expect(tag(row('signal-right'))).toBe(messages.checklistSkipped);
       expect(row('look-left').dataset.checkState).toBe('current');
-      for (let step = 0; step < 16; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
+      for (let step = 0; step < 17; step++) element.querySelector<HTMLButtonElement>('[data-look-skip]')!.click();
       clock.tick(2);
       pad.axes[2] = 1; clock.tick(); pad.axes[2] = 0; clock.tick();
       pad.axes[3] = -1; clock.tick(); pad.axes[3] = 0;

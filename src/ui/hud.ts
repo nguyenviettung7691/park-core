@@ -131,12 +131,10 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   const corners = {
     tl: el('div', 'hud-corner hud-corner--tl'),
     bl: el('div', 'hud-corner hud-corner--bl'),
-    br: el('div', 'hud-corner hud-corner--br'),
   };
   for (const [id, parent] of [
     ['lesson-strip', corners.tl], ['observation-checklist', corners.tl],
     ['weather-hint', corners.bl], ['proximity', corners.bl], ['telemetry', corners.bl],
-    ['overhead-frame', corners.br],
     ['status-message', hud],
   ] as const) {
     const element = document.createElement('div');
@@ -148,7 +146,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     nodes.set(id, element);
     parent.append(element);
   }
-  hud.prepend(corners.tl, corners.bl, corners.br);
+  hud.prepend(corners.tl, corners.bl);
   const telemetryNode = nodes.get('telemetry')!;
   telemetryNode.className = 'hud-panel hud-reticle';
   const telemetryMain = el('div', 'telemetry-main', telemetryNode);

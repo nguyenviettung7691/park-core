@@ -275,7 +275,9 @@ describe('the suite of cases', () => {
     await h.runCases(COUNT);
     for (const [index, live] of h.lives.entries()) {
       const { conditions, startAt, switches } = BENCHMARK_CASES[index]!;
-      expect(live.prototype).toMatchObject({ conditions, startAt });
+      expect(live.prototype).toMatchObject({
+        conditions, startAt, startGear: 'R', settings: { overhead: true, reversingCamera: true, trajectory: true },
+      });
       const wet = /rain|storm/.test(conditions.weather);
       expect(switches.includes('toggle-wipers')).toBe(wet);
       expect(vi.mocked(live.preview.enqueue).mock.calls.map(([action]) => action.type)).toEqual([...switches]);

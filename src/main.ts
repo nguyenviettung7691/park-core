@@ -1,5 +1,6 @@
 import './ui/theme.css';
 import './style.css';
+import './views/picture-frames.css';
 import './benchmark/style.css';
 import { createApp } from './app';
 import { dispatchAppObservation } from './app-observation';

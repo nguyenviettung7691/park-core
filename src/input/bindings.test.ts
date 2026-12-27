@@ -67,6 +67,7 @@ describe('gamepad labels', () => {
       expect(controlLabel('acknowledge', ctx)).toEqual({ text: 'R3 + D-pad Xuống', caps: ['R3', 'D-pad Xuống'], keyboardOnly: false });
       expect(controlLabel('cameraView', ctx).caps).toEqual(['Menu', 'D-pad Lên']);
       expect(controlLabel('camera360', ctx).caps).toEqual(['Menu', 'D-pad Phải']);
+      expect(controlLabel('reversingCamera', ctx).caps).toEqual(['Menu', 'Y']);
       expect(controlLabel('trajectory', ctx).caps).toEqual(['Menu', 'D-pad Trái']);
       expect(controlLabel('sensors', ctx).caps).toEqual(['Menu', 'D-pad Xuống']);
     }
@@ -82,6 +83,7 @@ describe('gamepad labels', () => {
     const ctx = pad({ ...rest, wipersButton: 9 }, 'gamepad');
     expect(controlLabel('cameraView', ctx)).toMatchObject({ caps: ['C'], keyboardOnly: true });
     expect(controlLabel('acknowledge', ctx).keyboardOnly).toBe(false);
+    expect(controlLabel('reversingCamera', ctx)).toMatchObject({ caps: ['U'], keyboardOnly: true });
   });
 
   it('shortens a combination to an arrow where there is little room', () => {
@@ -89,6 +91,7 @@ describe('gamepad labels', () => {
     expect(controlShortLabel('camera360', xbox())).toBe('Menu →');
     expect(controlShortLabel('trajectory', xbox())).toBe('Menu ←');
     expect(controlShortLabel('sensors', xbox())).toBe('Menu ↓');
+    expect(controlShortLabel('reversingCamera', xbox())).toBe('Menu Y');
     expect(controlShortLabel('sound', xbox())).toBe('N');
     expect(controlShortLabel('cameraView', keyboard)).toBe('C');
     expect(controlShortLabel('cameraView', g29({ cameraViewButton: 9 }))).toBe('nút 9');
@@ -117,9 +120,9 @@ describe('wheel labels', () => {
   });
 
   it('names the buttons that confirm and switch views (#141)', () => {
-    const ctx = g29({ acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 12 });
-    expect((['acknowledge', 'cameraView', 'camera360', 'trajectory', 'sensors'] as const)
-      .map((action) => controlLabel(action, ctx).text)).toEqual(['nút 8', 'nút 9', 'nút 10', 'nút 11', 'nút 12']);
+    const ctx = g29({ acknowledgeButton: 8, cameraViewButton: 9, camera360Button: 10, trajectoryButton: 11, sensorsButton: 12, reversingCameraButton: 13 });
+    expect((['acknowledge', 'cameraView', 'camera360', 'trajectory', 'sensors', 'reversingCamera'] as const)
+      .map((action) => controlLabel(action, ctx).text)).toEqual(['nút 8', 'nút 9', 'nút 10', 'nút 11', 'nút 12', 'nút 13']);
     expect(controlLabel('acknowledge', g29())).toMatchObject({ caps: ['F'], keyboardOnly: true });
   });
 

@@ -369,6 +369,8 @@ describe('versioned persistence', () => {
       JSON.stringify({ ...initialSettings, sensors: 'x' })],
     ['a non-boolean steering cues switch', 'settings', keys.settings,
       JSON.stringify({ ...initialSettings, steeringCues: 1 })],
+    ['a non-boolean reversing camera switch', 'settings', keys.settings,
+      JSON.stringify({ ...initialSettings, reversingCamera: 1 })],
     ['unsupported calibration version', 'calibration', keys.calibration,
       JSON.stringify({ version: 2, entries: [calibration] })],
     ['invalid calibration entry', 'calibration', keys.calibration,
@@ -576,6 +578,21 @@ describe('steering cues switch in settings (#140)', () => {
     const storage = memoryStorage();
     createPersistence(() => storage).saveSettings({ ...initialSettings, steeringCues: false });
     expect(createPersistence(() => storage).snapshot().settings.steeringCues).toBe(false);
+  });
+});
+
+describe('reversing camera switch in settings (#164)', () => {
+  it('loads older saves without it as absent (camera off)', () => {
+    const storage = memoryStorage([[keys.settings, JSON.stringify(initialSettings)]]);
+    const snapshot = createPersistence(() => storage).snapshot();
+    expect(snapshot.recordStatus.settings).toBe('persistent');
+    expect(snapshot.settings.reversingCamera).toBeUndefined();
+  });
+
+  it('round-trips the camera on', () => {
+    const storage = memoryStorage();
+    createPersistence(() => storage).saveSettings({ ...initialSettings, reversingCamera: true });
+    expect(createPersistence(() => storage).snapshot().settings.reversingCamera).toBe(true);
   });
 });
 

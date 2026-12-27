@@ -1,0 +1,69 @@
+/* The pictures over the main view: each has its border, its name on top and, for the reversing
+   camera, its guide lines. The renderer draws the pictures themselves, on the canvas below. */
+.picture-frame {
+  position: absolute;
+  z-index: 1;
+  box-sizing: content-box;
+  margin: 0 -2px;
+  border: 2px solid var(--accent-400);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--obsidian-950) 80%, transparent);
+  pointer-events: none;
+}
+
+.picture-name {
+  position: absolute;
+  right: -2px;
+  bottom: 100%;
+  left: -2px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 2px solid var(--accent-400);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--obsidian-800);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--obsidian-950) 80%, transparent);
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+.picture-frame svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.picture-frame polyline {
+  fill: none;
+  stroke-width: 3px;
+}
+
+.guide-red { stroke: #ff4d4d; }
+.guide-yellow { stroke: #ffd23f; }
+.guide-green { stroke: #4be07b; }
+
+.guide-path {
+  stroke: #fff;
+  stroke-dasharray: 9 6;
+}
+
+.picture-frame .guide-outline {
+  stroke: rgb(0 0 0 / 60%);
+  stroke-width: 5px;
+}
+
+.guide-label {
+  fill: #fff;
+  stroke: rgb(0 0 0 / 75%);
+  stroke-width: 3px;
+  paint-order: stroke;
+  font: 700 11px/1 var(--font-mono);
+}

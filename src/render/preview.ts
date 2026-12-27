@@ -1,9 +1,9 @@
-import { WebGLRenderer, WebGLRenderTarget, type Object3D } from 'three';
+import { Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D } from 'three';
 import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
   MessageKey, ObservationRecord, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
-  ActorKind, ViewSwitch,
+  ActorKind, Gear, ViewSwitch,
 } from '../contracts';
 import type {
   PhysicsSnapshot, PreviewPauseReason, SceneAssets, SettingsSaveV1,
@@ -72,7 +72,7 @@ import { createRainScene } from './rain-scene';
 import { fitDrawingBuffer } from './fit';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
-import { getOverheadInset } from '../views/layout';
+import { mountPictureFrames } from '../views/picture-frames';
 
 export type PreviewRenderer = RendererPort &
   Pick<WebGLRenderer, 'setSize' | 'dispose' | 'forceContextLoss' | 'compile'>;
@@ -104,6 +104,8 @@ export interface PrototypeOptions {
   readonly worldElements: WorldElements;
   /** Sandbox only: stands the car here, not at the map's start (the benchmark's fixed views). `y` is the floor. */
   readonly startAt?: { readonly x: number; readonly y?: number; readonly z: number; readonly yawRad: number };
+  /** Sandbox only: the gear it stands in there, P unless given (the benchmark draws the reversing camera). */
+  readonly startGear?: Gear;
   /** Numbers in [0, 1) for the rain and the lightning; defaults to Math.random. */
   readonly random?: () => number;
 }
@@ -185,13 +187,18 @@ function expectedPointerLockDenial(error: unknown): boolean {
     error.name === 'NotSupportedError';
 }
 
-function activeAids(settings: SettingsSaveV1): AttemptSummary['usedAids'] {
+/** The reversing camera counts only once its picture has shown: in every other gear it is dark. */
+function activeAids(settings: SettingsSaveV1, gear: Gear): AttemptSummary['usedAids'] {
   const aids: AttemptSummary['usedAids'][number][] = [];
   if (settings.cameraMode === 'chase') aids.push('chase');
   if (settings.overhead) aids.push('360');
+  if (settings.reversingCamera && gear === 'R') aids.push('reversing-camera');
   if (settings.trajectory) aids.push('trajectory');
   return aids;
 }
+
+/** How much the reversing camera lifts the dark at night. */
+const NIGHT_GAIN = 10;
 
 function rumbleSettingsOf(settings: SettingsSaveV1): RumbleSettings {
   return {
@@ -295,12 +302,12 @@ export function createPreview(
     const rig = createVehicleRig(world, profile, colliderCleanup.idForBody,
       colliderCleanup.edges);
     cleanups.push(() => rig.dispose());
-    const { startAt } = prototype;
+    const { startAt, startGear } = prototype;
     rig.settle(mode.kind === 'lesson'
       ? mode.scenario.spawnByVehicle[prototype.vehicleId]
       : startAt
         ? { positionM: [startAt.x, (startAt.y ?? 0) + profile.centerOfMassHeightM, startAt.z], yawRad: startAt.yawRad }
-        : sandboxSpawn(prototype.environmentId, profile));
+        : sandboxSpawn(prototype.environmentId, profile), mode.kind === 'sandbox' ? startGear : undefined);
     let current = rig.snapshot(0);
     let previous = current;
     // A fresh object every step: the actor world keeps the previous one for trigger edges.
@@ -430,6 +437,9 @@ export function createPreview(
       }
     }
     updateWeatherState(current.telemetry);
+    const pictureFrames = mountPictureFrames(container, profile);
+    cleanups.push(() => pictureFrames.dispose());
+    const cameraPosition = new Vector3();
     const views: ViewSystem = createViews(
       renderer, sceneContent.scene, prototype.sceneAssets, profile, boxes,
       {
@@ -440,6 +450,10 @@ export function createPreview(
         beforeView: (camera) => {
           weather.beforeView(camera);
         },
+        // Such a camera sees far more at night than a mirror shows. Under cover the lamps are enough.
+        reversingGain: (camera) => prototype.conditions.timeOfDay === 'night' &&
+          !isCovered(prototype.environmentId, camera.getWorldPosition(cameraPosition).toArray()) ? NIGHT_GAIN : 1,
+        frames: pictureFrames,
       },
     );
     cleanups.push(() => views.dispose());
@@ -521,6 +535,7 @@ export function createPreview(
     function applySettings(value: SettingsSaveV1) {
       views.setCamera(value.cameraMode);
       views.setOverhead(value.overhead);
+      views.setReversingCamera(value.reversingCamera === true);
       views.setTrajectory(value.trajectory);
       views.setFov(value.driverFovDeg);
     }
@@ -660,7 +675,6 @@ export function createPreview(
     }
     function resize() {
       const rect = container.getBoundingClientRect();
-      container.style.setProperty('--overhead-inset-size', `${getOverheadInset(rect.width, rect.height).size}px`);
       const requestedPixelRatio = window.devicePixelRatio * currentSettings.resolutionScale;
       const size = fitDrawingBuffer(rect.width, rect.height, requestedPixelRatio);
       if (!size) {
@@ -789,7 +803,7 @@ export function createPreview(
                 current.telemetry,
                 sample,
                 actions,
-                activeAids(currentSettings),
+                activeAids(currentSettings, current.telemetry.gear),
                 runtime,
                 1 / 120,
                 curbBegan,
@@ -870,7 +884,7 @@ export function createPreview(
               current.telemetry,
               sample,
               actions,
-              activeAids(currentSettings),
+              activeAids(currentSettings, current.telemetry.gear),
               lessonRuntime,
               1 / 120,
               curbBegan,
@@ -994,7 +1008,6 @@ export function createPreview(
     container.addEventListener('keydown', onKey);
     container.addEventListener('focusin', onFocus);
     cleanups.push(() => {
-      container.style.removeProperty('--overhead-inset-size');
       window.removeEventListener('resize', onResize);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -1023,12 +1036,8 @@ export function createPreview(
     resize();
     sceneContent.apply({ previous, current, alpha: 0 });
     views.setLookPose(look.pose());
-    if (!currentSettings.overhead) {
-      // Once with the overhead view, which has a picture and a frame of its own (#171).
-      views.setOverhead(true);
-      views.render({ previous, current, alpha: 0 }, lastTime);
-      views.setOverhead(false);
-    }
+    // The pictures over the main view have a scene and a target of their own to prepare (#171).
+    views.renderEverything({ previous, current, alpha: 0 }, lastTime);
     views.render({ previous, current, alpha: 0 }, lastTime);
     return {
       unlockAudio() {

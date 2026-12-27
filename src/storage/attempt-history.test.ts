@@ -19,7 +19,7 @@ const summary: AttemptSummary = {
   nearMisses: [],
   observations: [],
   acknowledgedStepIds: [],
-  usedAids: [],
+  usedAids: ['360', 'reversing-camera'],
 };
 
 function createStore(

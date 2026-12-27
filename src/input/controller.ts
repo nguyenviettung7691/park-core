@@ -6,7 +6,7 @@ import type { InputPoll } from '../runtime-types';
 import { LAMP_PRESS_IDLE, claimedButtons, lampBinding, stepLampPress, type LampPressState } from './lamp-buttons';
 import {
   CHORD_DIRECTIONS, CHORD_MODIFIER_BUTTON, COMBO_ACTIONS, COMBO_NAMES, switchBinding,
-  VIEW_DIRECTIONS, VIEW_MODIFIER_BUTTON, type ComboName,
+  REVERSING_CHORD_BUTTON, VIEW_DIRECTIONS, VIEW_MODIFIER_BUTTON, type ComboName,
 } from './switch-buttons';
 import { normalizePedal, normalizeSteering, validateCalibration } from './calibration';
 import type { MirrorId } from '../vehicle/asset-contract';
@@ -92,6 +92,8 @@ type GamepadRead =
       readonly switches: ReadonlySet<ComboName>;
       /** What each D-pad direction does while R3 or Menu is held; null while neither is. */
       readonly combination: Readonly<Record<number, ComboName>> | null;
+      /** Y is down, where Menu + Y switches the reversing camera; and whether Y alone looks back. */
+      readonly chordY: boolean; readonly chordLooksBack: boolean;
       /** Actions with a calibrated button, which replaces their combination. */
       readonly captured: ReadonlySet<ComboName>;
       /** R3 doubles as the chord modifier and recenter: recenter fires on release. */
@@ -129,7 +131,7 @@ export function createInputController(
   let gamepadEdges: {
     reverse: boolean; drive: boolean; parkingBrake: boolean;
     indicatorLeft: boolean; indicatorRight: boolean; wipers: boolean; pause: boolean;
-    mirror: boolean; dpad: readonly boolean[]; switches: ReadonlySet<ComboName>;
+    mirror: boolean; dpad: readonly boolean[]; switches: ReadonlySet<ComboName>; chordY: boolean;
   } | null = null;
   let lampPress: LampPressState = LAMP_PRESS_IDLE;
   let look: LookInput = NEUTRAL_LOOK;
@@ -390,6 +392,8 @@ export function createInputController(
         switches: new Set(COMBO_NAMES.filter((name) => pressedAt(bindings[name] ?? undefined))),
         combination: bindings.chord && pressedAt(CHORD_MODIFIER_BUTTON) ? CHORD_DIRECTIONS
           : bindings.viewChord && pressedAt(VIEW_MODIFIER_BUTTON) ? VIEW_DIRECTIONS : null,
+        chordY: bindings.reversingChord && pressedAt(REVERSING_CHORD_BUTTON),
+        chordLooksBack: cal.lookBackButton === REVERSING_CHORD_BUTTON,
         captured: new Set(COMBO_NAMES.filter((name) => bindings[name] !== null)),
         deferRecenter: bindings.chord && cal.recenterButton === CHORD_MODIFIER_BUTTON,
         deferMirror: bindings.viewChord && cal.mirrorButton === VIEW_MODIFIER_BUTTON,
@@ -488,13 +492,19 @@ export function createInputController(
         actions.push({ type: 'shift', move });
       }
     });
+    // Y pressed while Menu is held combines too; it does not look back until it is pressed again.
+    if (combination === VIEW_DIRECTIONS && read.chordY && gamepadEdges?.chordY === false) {
+      if (!read.captured.has('reversingCamera')) actions.push(COMBO_ACTIONS.reversingCamera);
+      if (read.chordLooksBack) glanceBlocked?.add('back');
+      combinationUsed = true;
+    }
     // Menu selects a mirror on release, unless a combination used it meanwhile.
     if (combinationUsed) mirrorPending = false;
     gamepadEdges = {
       reverse: read.reverse, drive: read.drive, parkingBrake: read.parkingBrake,
       indicatorLeft: read.indicatorLeft, indicatorRight: read.indicatorRight,
       wipers: read.wipers, pause: read.pause, mirror: read.mirror, dpad: read.dpad,
-      switches: read.switches,
+      switches: read.switches, chordY: read.chordY,
     };
     // Like recenter, a glance button already held at a reset stays inert until released.
     if (glanceBlocked === null) glanceBlocked = new Set(read.glances);

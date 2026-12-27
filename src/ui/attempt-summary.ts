@@ -153,6 +153,11 @@ export function failureText(summary: AttemptSummary): string {
   return `${message}: ${missed.map((target) => vi[OBSERVATION_TARGET_MESSAGES[target]]).join(', ')}`;
 }
 
+const AID_MESSAGES = {
+  chase: 'aidChase', '360': 'aid360', 'reversing-camera': 'aidReversingCamera', trajectory: 'aidTrajectory',
+  help: 'aidHelp',
+} as const satisfies Record<AttemptSummary['usedAids'][number], keyof typeof vi>;
+
 export function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
   const clearances = summary.closestSampledClearanceM === null
     ? vi.noRecordedValue
@@ -165,8 +170,7 @@ export function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
       }).join('; ')
     : vi.noRecordedValue;
   const aids = summary.usedAids.length
-    ? summary.usedAids.map((aid) => vi[aid === 'chase' ? 'aidChase'
-      : aid === '360' ? 'aid360' : aid === 'trajectory' ? 'aidTrajectory' : 'aidHelp']).join(', ')
+    ? summary.usedAids.map((aid) => vi[AID_MESSAGES[aid]]).join(', ')
     : vi.noRecordedValue;
   const kinds = [...new Set(summary.nearMisses.map((miss) =>
     miss.actorId.startsWith('car-') ? vi.nearMissCar : vi.nearMissPedestrian))];

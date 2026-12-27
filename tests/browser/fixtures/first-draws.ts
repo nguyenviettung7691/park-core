@@ -43,7 +43,7 @@ export interface FirstDrawsReport {
 const FRAME_S = 1 / 15;
 /** Only every third is drawn: often enough to catch a blinking lamp, and software GL is slow (CI). */
 const DRAWN_PER_S = 5;
-/** What a learner can switch, one a second, over and over. The car stays in P. */
+/** What a learner can switch, one a second, over and over. The car stands still, in R. */
 const SWITCHES: readonly InputAction[] = [
   { type: 'toggle-headlights' }, { type: 'toggle-hazard' }, { type: 'toggle-wipers' },
   { type: 'toggle-hazard' }, { type: 'set-indicator', indicator: 'left' }, { type: 'toggle-seatbelt' },
@@ -52,10 +52,10 @@ const SWITCHES: readonly InputAction[] = [
 ];
 /** Starts with every extra view off, so that each first shows during the drive. */
 const VIEWS: readonly Partial<SettingsSaveV1>[] = [
-  { cameraMode: 'driver', overhead: false, trajectory: false },
-  { cameraMode: 'driver', overhead: true, trajectory: false },
-  { cameraMode: 'chase', overhead: true, trajectory: true },
-  { cameraMode: 'chase', overhead: false, trajectory: true },
+  { cameraMode: 'driver', overhead: false, reversingCamera: false, trajectory: false },
+  { cameraMode: 'driver', overhead: true, reversingCamera: true, trajectory: false },
+  { cameraMode: 'chase', overhead: true, reversingCamera: false, trajectory: true },
+  { cameraMode: 'chase', overhead: false, reversingCamera: true, trajectory: true },
 ];
 
 function pathOf(object: Object3D): string {
@@ -108,7 +108,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
       };
       const render = renderer.render;
       renderer.render = (of: Scene, camera: Camera) => {
-        // The first scene drawn is the drive; the other one is the overhead view's frame.
+        // The first scene drawn is the drive; the others belong to the pictures over it.
         scene ??= of;
         render.call(renderer, of, camera);
       };
@@ -130,7 +130,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
     onLessonUpdate: () => undefined, onAttemptOutcome: ({ outcome }) => { stopped = `lesson ended: ${outcome}`; },
   }, {
     environmentId, vehicleId: plan.vehicleId, sceneAssets, conditions: plan.conditions,
-    worldElements: DEFAULT_WORLD_ELEMENTS, source: 'keyboard', gamepadIndex: null, calibration: null,
+    worldElements: DEFAULT_WORLD_ELEMENTS, startGear: 'R', source: 'keyboard', gamepadIndex: null, calibration: null,
     getGamepads: () => [], settings,
   }, deps, mode);
   try {

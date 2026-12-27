@@ -13,7 +13,7 @@ export type ControlAction =
   | 'throttle' | 'brake' | 'steer' | 'gearShift' | 'handbrake'
   | 'indicatorLeft' | 'indicatorRight' | 'lookLeft' | 'lookRight' | 'lookBack' | 'recenter'
   | 'pause' | 'mirror' | 'headlights' | 'wipers' | 'seatbelt' | 'hazard' | 'ignition'
-  | 'acknowledge' | 'cameraView' | 'camera360' | 'trajectory' | 'sound' | 'sensors' | 'fullscreen';
+  | 'acknowledge' | 'cameraView' | 'camera360' | 'reversingCamera' | 'trajectory' | 'sound' | 'sensors' | 'fullscreen';
 
 export interface DeviceContext {
   readonly source: InputSource;
@@ -56,6 +56,7 @@ export const KEYBOARD_BINDINGS: Readonly<Record<ControlAction, { readonly code: 
   acknowledge: { code: 'KeyF', label: 'F' },
   cameraView: { code: 'KeyC', label: 'C' },
   camera360: { code: 'KeyO', label: 'O' },
+  reversingCamera: { code: 'KeyU', label: 'U' },
   trajectory: { code: 'KeyT', label: 'T' },
   sound: { code: 'KeyN', label: 'N' },
   sensors: { code: 'KeyR', label: 'R' },
@@ -79,11 +80,12 @@ const DIRECTIONS: Readonly<Record<number, { readonly cap: string; readonly arrow
   14: { cap: 'D-pad Trái', arrow: '←' }, 15: { cap: 'D-pad Phải', arrow: '→' },
 };
 
-/** The held button and D-pad direction that serve an action without a button of its own. */
+/** The held button and the press that serve an action without a button of its own. */
 const COMBINATIONS = Object.fromEntries([
   ...Object.entries(CHORD_DIRECTIONS).map(([index, name]) => [name, ['R3', DIRECTIONS[Number(index)]!.cap]]),
   ...Object.entries(VIEW_DIRECTIONS).map(([index, name]) => [name, ['Menu', DIRECTIONS[Number(index)]!.cap]]),
-]) as Readonly<Record<ComboName, readonly [held: 'R3' | 'Menu', direction: string]>>;
+  ['reversingCamera', ['Menu', 'Y']],
+]) as Readonly<Record<ComboName, readonly [held: 'R3' | 'Menu', pressed: string]>>;
 
 function label(caps: readonly string[]): ControlLabel {
   return { text: caps.join(' + '), caps, keyboardOnly: false };
@@ -114,7 +116,8 @@ function padButton(action: ControlAction, ctx: DeviceContext): ControlLabel | nu
 const DEFAULT_LAMPS: LampBinding = { headlights: L3_BUTTON, wipers: null, holdForWipers: true };
 const DEFAULT_SWITCHES: SwitchBinding = {
   seatbelt: null, hazard: null, ignition: null, acknowledge: null,
-  cameraView: null, camera360: null, trajectory: null, sensors: null, chord: true, viewChord: true,
+  cameraView: null, camera360: null, reversingCamera: null, trajectory: null, sensors: null,
+  chord: true, viewChord: true, reversingChord: true,
 };
 const isUncalibratedPad = (ctx: DeviceContext): boolean => ctx.kind === 'gamepad' && ctx.calibration === null;
 
@@ -142,7 +145,9 @@ function switchLabel(action: ComboName, ctx: DeviceContext): ControlLabel | null
   const index = switches[action];
   if (index !== null) return label([buttonCap(index)]);
   const combination = COMBINATIONS[action];
-  return (combination[0] === 'R3' ? switches.chord : switches.viewChord) ? label(combination) : null;
+  const available = combination[0] === 'R3' ? switches.chord
+    : action === 'reversingCamera' ? switches.reversingChord : switches.viewChord;
+  return available ? label(combination) : null;
 }
 
 function deviceLabel(action: ControlAction, ctx: DeviceContext): ControlLabel | null {
@@ -158,7 +163,7 @@ function deviceLabel(action: ControlAction, ctx: DeviceContext): ControlLabel | 
     case 'handbrake': return pad ? label(['A']) : null;
     case 'headlights': case 'wipers': return lampLabel(action, ctx);
     case 'seatbelt': case 'hazard': case 'ignition': case 'acknowledge':
-    case 'cameraView': case 'camera360': case 'trajectory': case 'sensors':
+    case 'cameraView': case 'camera360': case 'reversingCamera': case 'trajectory': case 'sensors':
       return switchLabel(action, ctx);
     case 'sound': case 'fullscreen': return null;
     default: return padButton(action, ctx);

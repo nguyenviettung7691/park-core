@@ -26,7 +26,7 @@ const summary: AttemptSummary = {
       performed: ['mirror-rear'], missed: ['mirror-left', 'mirror-right', 'rear-window'] },
   ],
   acknowledgedStepIds: [],
-  usedAids: ['chase', 'help'],
+  usedAids: ['chase', '360', 'reversing-camera', 'help'],
 };
 
 const FIRST = `✓ ${vi.observationMirrorRear} · ✓ ${vi.observationMirrorLeft} · ✓ ${vi.observationMirrorRight} · ✓ ${vi.observationRearWindow}`;
@@ -121,7 +121,7 @@ describe('attempt summary', () => {
       [vi.metricCurbTouches, '1'],
       [vi.historyNearMisses, `2 (${vi.nearMissCar}, ${vi.nearMissPedestrian})`],
       [vi.historyAcknowledged, vi.noRecordedValue],
-      [vi.historyAids, `${vi.aidChase}, ${vi.aidHelp}`],
+      [vi.historyAids, `${vi.aidChase}, ${vi.aid360}, ${vi.aidReversingCamera}, ${vi.aidHelp}`],
       [vi.historyFailure, FAILURE],
       [vi.historyObstacle, vi.obstacleStage1Left],
       vi.historyObservation,

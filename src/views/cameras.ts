@@ -29,7 +29,10 @@ import {
 import { sampleTrajectory, trajectoryLines } from './trajectory';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
-import { getOverheadInset } from './layout';
+import { getPictureLayout, type PictureRect } from './layout';
+import { createLensPicture } from './lens-picture';
+import type { PictureFrames } from './picture-frames';
+import { pathGuides, placeReversingCamera, REVERSING_LENS } from './reversing-camera';
 import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
 import type { MirrorOffsets } from './mirror-adjust';
 import { headEyeLocal, LOOK_LEFT_LIMIT_RAD, LOOK_RIGHT_LIMIT_RAD, ZERO_SEAT, type SeatOffset } from './head-pose';
@@ -37,6 +40,7 @@ import type { LookPose } from './look';
 
 const MIRROR_INTERVAL_MS = 1000 / 15;
 const OVERHEAD_INTERVAL_MS = 1000 / 30;
+const REVERSING_INTERVAL_MS = 1000 / 30;
 export const CAMERA_COLLISION_MARGIN_M = 0.2;
 const CHASE_RESTORE_SECONDS = 0.4;
 const CHASE_OFFSET_LOCAL = new Vector3(0, 2.5, 5);
@@ -55,12 +59,18 @@ const MIRROR_IDS = ['rear', 'left', 'right'] as const;
 type MirrorId = typeof MIRROR_IDS[number];
 
 export interface ViewOptions {
-  /** Called before each scene pass (mirrors, main view, overhead) with that pass's camera. */
+  /** Called before each scene pass (mirrors, main view, reversing camera, overhead) with that pass's camera. */
   readonly beforeView?: (camera: Camera) => void;
+  /** How much the reversing camera lifts the dark where it is now (1 for not at all). */
+  readonly reversingGain?: (camera: Camera) => number;
+  /** Draws the border, the name and the guide lines of the pictures over the main view. */
+  readonly frames?: PictureFrames;
 }
 
 export interface ViewSystem {
   render(frame: RenderFrame, nowMs: number): void;
+  /** Draws a frame with every picture in it, switched on or not, so that none has its first draw mid-drive (#171). */
+  renderEverything(frame: RenderFrame, nowMs: number): void;
   /** Sets the glance/look pose; yaw is positive to the left and is clamped to the look limits. */
   setLookPose(pose: LookPose): void;
   /** Moves the driver's seat from its nominal position (clamped by the head clearance box). */
@@ -73,6 +83,8 @@ export interface ViewSystem {
   /** The main view camera for the current mode (driver or chase). */
   mainCamera(): Camera;
   setOverhead(enabled: boolean): void;
+  /** Lets the reversing camera come on; it shows only while the gear is in R. */
+  setReversingCamera(enabled: boolean): void;
   setTrajectory(enabled: boolean): void;
   setFov(degrees: number): void;
   /** Tilts each mirror glass from its default aim (the reflection follows). */
@@ -356,6 +368,16 @@ export function createViews(
   overlay.name = 'overhead-composite-surface';
   overlayScene.add(overlay);
 
+  const reversingHigh = quality.overheadQuality === 'high';
+  const reversing = createLensPicture(REVERSING_LENS, {
+    // The flat picture is about twice as wide as the bent one cut out of it.
+    widthPx: reversingHigh ? 1024 : 512, samples: reversingHigh ? 4 : 0, mirrored: true, nearM: 0.04, farM: 100,
+  });
+  reversing.camera.name = 'reversing-camera';
+  reversing.camera.layers.mask = MIRROR_LAYERS;
+  const reversingOverlayCamera = overlayCamera.clone();
+  reversingOverlayCamera.name = 'reversing-composite';
+
   const trajectoryGroup = new Group();
   trajectoryGroup.name = 'trajectory-estimate';
   const pathMaterial = new LineBasicMaterial({ color: '#9b59b6', depthWrite: false });
@@ -389,7 +411,13 @@ export function createViews(
   let lastChaseTime = Number.NaN;
   let lastMirrorTime = Number.NEGATIVE_INFINITY;
   let lastOverheadTime = Number.NEGATIVE_INFINITY;
-  let insetViewport: readonly [number, number, number, number] = [0, 0, 0, 0];
+  let reversingEnabled = false;
+  /** Set while its picture is off, so that it never opens on an old one. */
+  let lastReversingTime = Number.NEGATIVE_INFINITY;
+  type Viewport = readonly [number, number, number, number];
+  let overheadViewport: Viewport | null = null;
+  let reversingViewport: Viewport | null = null;
+  let windowSize = { widthCss: 0, heightCss: 0, pixelRatio: 1 };
   let disposed = false;
 
   function setPose(yawRad: number, pitchRad: number) {
@@ -486,62 +514,112 @@ export function createViews(
     envelope.update(lines.envelope);
   }
 
+  function placePictures(on = { overhead: overheadEnabled, reversing: reversingEnabled }) {
+    const { widthCss, heightCss, pixelRatio } = windowSize;
+    const layout = getPictureLayout(widthCss, heightCss, on);
+    const viewport = (rect: PictureRect | null): Viewport | null => rect && [
+      Math.round(rect.x * pixelRatio), Math.round((heightCss - rect.y - rect.height) * pixelRatio),
+      Math.round(rect.width * pixelRatio), Math.round(rect.height * pixelRatio),
+    ];
+    overheadViewport = viewport(layout.overhead);
+    reversingViewport = viewport(layout.reversing);
+    options.frames?.place(layout);
+  }
+
+  function drawPicture(pictureScene: Scene, camera: Camera, viewport: Viewport | null) {
+    if (!viewport) return;
+    renderAuxiliaryPass(renderer, {
+      scene: pictureScene, camera, target: null, viewport, scissor: viewport, scissorTest: true, layerMask: 1,
+    });
+  }
+
+  function drawReversing(telemetry: VehicleTelemetry, nowMs: number) {
+    if (nowMs - lastReversingTime >= REVERSING_INTERVAL_MS) {
+      const { camera, target: picture } = reversing;
+      placeReversingCamera(camera, assets.vehicle, profile);
+      reversing.setGain(options.reversingGain?.(camera) ?? 1);
+      beforeView(camera);
+      // It has bending lines of its own.
+      const pathShown = trajectoryGroup.visible;
+      trajectoryGroup.visible = false;
+      try {
+        renderAuxiliaryPass(renderer, {
+          scene, camera, target: picture, viewport: [0, 0, picture.width, picture.height],
+          scissor: null, scissorTest: false, layerMask: MIRROR_LAYERS,
+        });
+      } finally {
+        trajectoryGroup.visible = pathShown;
+      }
+      options.frames?.path(pathGuides(telemetry, profile, boxes));
+      lastReversingTime = nowMs;
+    }
+    drawPicture(reversing.scene, reversingOverlayCamera, reversingViewport);
+  }
+
+  function drawOverhead(nowMs: number) {
+    updateOverheadCamera();
+    if (nowMs - lastOverheadTime >= OVERHEAD_INTERVAL_MS) {
+      beforeView(overheadCamera);
+      renderAuxiliaryPass(renderer, {
+        scene,
+        camera: overheadCamera,
+        target: overheadTarget,
+        viewport: [0, 0, overheadTarget.width, overheadTarget.height],
+        scissor: null,
+        scissorTest: false,
+        layerMask: OVERHEAD_LAYERS,
+      });
+      lastOverheadTime = nowMs;
+    }
+    drawPicture(overlayScene, overlayCamera, overheadViewport);
+  }
+
+  function render(
+    frame: RenderFrame, nowMs: number,
+    pictures = { overhead: overheadEnabled, reversing: reversingEnabled && frame.current.telemetry.gear === 'R' },
+  ) {
+    if (disposed) return;
+    assets.vehicle.updateMatrixWorld(true);
+    updateDriverCamera();
+    updateChaseCamera(nowMs);
+    updateMirrorCameras();
+    if (trajectoryEnabled) updateTrajectory(frame.current.telemetry);
+
+    if (nowMs - lastMirrorTime >= MIRROR_INTERVAL_MS) {
+      for (const id of MIRROR_IDS) {
+        beforeView(mirrorCameras[id]);
+        renderAuxiliaryPass(renderer, {
+          scene,
+          camera: mirrorCameras[id],
+          target: mirrorTargets[id],
+          viewport: [0, 0, mirrorTargets[id].width, mirrorTargets[id].height],
+          scissor: null,
+          scissorTest: false,
+          layerMask: MIRROR_LAYERS,
+        });
+      }
+      lastMirrorTime = nowMs;
+    }
+
+    const mainCamera = cameraMode === 'driver' ? driverCamera : chaseCamera;
+    beforeView(mainCamera);
+    renderer.render(scene, mainCamera);
+
+    options.frames?.show(pictures);
+    if (pictures.reversing) drawReversing(frame.current.telemetry, nowMs);
+    else lastReversingTime = Number.NEGATIVE_INFINITY;
+    if (pictures.overhead) drawOverhead(nowMs);
+  }
+
   return {
-    render(frame, nowMs) {
-      if (disposed) return;
-      assets.vehicle.updateMatrixWorld(true);
-      updateDriverCamera();
-      updateChaseCamera(nowMs);
-      updateMirrorCameras();
-      if (trajectoryEnabled) updateTrajectory(frame.current.telemetry);
-
-      if (nowMs - lastMirrorTime >= MIRROR_INTERVAL_MS) {
-        for (const id of MIRROR_IDS) {
-          beforeView(mirrorCameras[id]);
-          renderAuxiliaryPass(renderer, {
-            scene,
-            camera: mirrorCameras[id],
-            target: mirrorTargets[id],
-            viewport: [0, 0, mirrorTargets[id].width, mirrorTargets[id].height],
-            scissor: null,
-            scissorTest: false,
-            layerMask: MIRROR_LAYERS,
-          });
-        }
-        lastMirrorTime = nowMs;
-      }
-
-      const mainCamera = cameraMode === 'driver' ? driverCamera : chaseCamera;
-      beforeView(mainCamera);
-      renderer.render(scene, mainCamera);
-
-      if (overheadEnabled) {
-        updateOverheadCamera();
-        if (nowMs - lastOverheadTime >= OVERHEAD_INTERVAL_MS) {
-          beforeView(overheadCamera);
-          renderAuxiliaryPass(renderer, {
-            scene,
-            camera: overheadCamera,
-            target: overheadTarget,
-            viewport: [0, 0, overheadTarget.width, overheadTarget.height],
-            scissor: null,
-            scissorTest: false,
-            layerMask: OVERHEAD_LAYERS,
-          });
-          lastOverheadTime = nowMs;
-        }
-        if (insetViewport[2] > 0 && insetViewport[3] > 0) {
-          renderAuxiliaryPass(renderer, {
-            scene: overlayScene,
-            camera: overlayCamera,
-            target: null,
-            viewport: insetViewport,
-            scissor: insetViewport,
-            scissorTest: true,
-            layerMask: 1,
-          });
-        }
-      }
+    render: (frame, nowMs) => render(frame, nowMs),
+    renderEverything(frame, nowMs) {
+      const everything = { overhead: true, reversing: true };
+      placePictures(everything);
+      render(frame, nowMs, everything);
+      placePictures();
+      lastOverheadTime = Number.NEGATIVE_INFINITY;
+      lastReversingTime = Number.NEGATIVE_INFINITY;
     },
     setLookPose(pose) {
       if (!Number.isFinite(pose.yawRad) || !Number.isFinite(pose.pitchRad)) {
@@ -570,6 +648,11 @@ export function createViews(
     setOverhead(enabled) {
       if (enabled && !overheadEnabled) lastOverheadTime = Number.NEGATIVE_INFINITY;
       overheadEnabled = enabled;
+      placePictures();
+    },
+    setReversingCamera(enabled) {
+      reversingEnabled = enabled;
+      placePictures();
     },
     setTrajectory(enabled) {
       trajectoryEnabled = enabled;
@@ -599,25 +682,13 @@ export function createViews(
           !Number.isFinite(pixelRatio) || widthCss < 0 || heightCss < 0 || pixelRatio <= 0) {
         throw new RangeError('Invalid view dimensions or pixel ratio');
       }
-      if (widthCss === 0 || heightCss === 0) {
-        insetViewport = [0, 0, 0, 0];
-        return;
-      }
+      windowSize = { widthCss, heightCss, pixelRatio };
+      placePictures();
+      if (widthCss === 0 || heightCss === 0) return;
       driverCamera.aspect = widthCss / heightCss;
       chaseCamera.aspect = widthCss / heightCss;
       driverCamera.updateProjectionMatrix();
       chaseCamera.updateProjectionMatrix();
-      const { x: insetX, size: insetCss } = getOverheadInset(widthCss, heightCss);
-      if (insetCss < 1) {
-        insetViewport = [0, 0, 0, 0];
-        return;
-      }
-      const insetPx = Math.round(insetCss * pixelRatio);
-      const marginPx = Math.round(16 * pixelRatio);
-      const bufferHeight = Math.round(heightCss * pixelRatio);
-      const x = Math.round(insetX * pixelRatio);
-      const y = marginPx;
-      insetViewport = [x, y, insetPx, insetPx];
     },
     dispose() {
       if (disposed) return;
@@ -636,6 +707,7 @@ export function createViews(
         highlightGeometries[id].dispose();
       }
       overheadTarget.dispose();
+      reversing.dispose();
       overlayGeometry.dispose();
       overlayMaterial.dispose();
       pathMaterial.dispose();

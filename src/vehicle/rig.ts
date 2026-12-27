@@ -24,7 +24,7 @@
  */
 import * as CANNON from 'cannon-es';
 import type {
-  BodyPose, Indicator, InputAction, InputFrame, SpawnPose, Vec3Data, VehicleProfile,
+  Gear, BodyPose, Indicator, InputAction, InputFrame, SpawnPose, Vec3Data, VehicleProfile,
 } from '../contracts';
 import type {
   ColliderBox, ControlNotice, PhysicsSnapshot, WheelEdgeContact,
@@ -34,7 +34,7 @@ import { GRAVITY_MPS2, deriveGeometry } from './geometry';
 import { ackermann, stepKeyboardSteering } from './steering';
 import { tyreEdge, type TyreEdgeResult } from './tyre-edges';
 import {
-  PARKED_SHIFTER, engagedGear, pathTo, stepShifter, type ShiftMove, type ShifterState,
+  PARKED_SHIFTER, engagedGear, pathTo, seatedAt, stepShifter, type ShiftMove, type ShifterState,
 } from './shifter';
 
 /** Time the stick takes for one gate move while travelling a gear request. */
@@ -53,7 +53,8 @@ export class SimulationStateError extends Error {
 
 export interface VehicleRig {
   readonly body: CANNON.Body; readonly vehicle: CANNON.RaycastVehicle;
-  settle(spawn: SpawnPose): void;
+  /** Stands the car still with the parking brake on, the stick in `gear` (P unless given). */
+  settle(spawn: SpawnPose, gear?: Gear): void;
   applyInput(frame: InputFrame, actions: readonly InputAction[], h: number): readonly ControlNotice[];
   /** Drop any queued gear travel silently (no notice); the stick stays where it is. */
   cancelTravel(): void;
@@ -632,7 +633,7 @@ export function createVehicleRig(
     body,
     vehicle,
 
-    settle(spawn) {
+    settle(spawn, gear = 'P') {
       if (disposed) throw new Error('Vehicle rig is disposed');
       armed = false;
       shifter = PARKED_SHIFTER; travel = []; travelClockS = 0;
@@ -661,6 +662,7 @@ export function createVehicleRig(
       body.position.set(x, body.position.y, z);
       clearMotion();
       for (let i = 0; i < 4; i++) vehicle.updateWheelTransform(i);
+      shifter = seatedAt(gear);
       armed = true;
     },
 

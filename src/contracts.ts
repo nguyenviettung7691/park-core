@@ -37,7 +37,7 @@ export interface InputFrame {
 }
 
 /** The views a gamepad or wheel can switch while driving (#141). */
-export type ViewSwitch = 'camera' | 'overhead' | 'trajectory' | 'sensors';
+export type ViewSwitch = 'camera' | 'overhead' | 'reversing-camera' | 'trajectory' | 'sensors';
 
 export type InputAction =
   /** Travel the gate to this gear, one move per SHIFT_STEP_S. */
@@ -388,7 +388,7 @@ export interface AttemptSummary {
   readonly nearMisses: readonly { readonly actorId: string; readonly atS: number }[];
   readonly observations: readonly ObservationRecord[];
   readonly acknowledgedStepIds: readonly string[];
-  readonly usedAids: readonly ('chase' | '360' | 'trajectory' | 'help')[];
+  readonly usedAids: readonly ('chase' | '360' | 'reversing-camera' | 'trajectory' | 'help')[];
 }
 
 export interface CompletedAttemptRecord {
@@ -455,6 +455,7 @@ export interface ControllerCalibration {
   readonly camera360Button?: number;
   readonly trajectoryButton?: number;
   readonly sensorsButton?: number;
+  readonly reversingCameraButton?: number;
   readonly lookStick?: { readonly xAxis: number; readonly yAxis: number };
 }
 

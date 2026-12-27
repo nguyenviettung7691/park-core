@@ -81,7 +81,7 @@ body {
 
 /* Session HUD: game-style corners. Top left: lesson step card and observation checklist;
    bottom left: sensors silhouette and telemetry; bottom right: left clear for the
-   overhead inset drawn by the renderer; top right (outside #hud): the status-only
+   pictures over the main view (views/picture-frames.css); top right (outside #hud): the status-only
    quick-settings strip. */
 #hud {
   position: absolute;
@@ -92,8 +92,8 @@ body {
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'tl . .'
-    '. status br'
-    'bl . br';
+    '. status .'
+    'bl . .';
   gap: var(--space-1);
   padding: var(--space-2);
   pointer-events: none;
@@ -122,11 +122,6 @@ body {
 #weather-hint {
   width: 0;
   min-width: 100%;
-}
-
-.hud-corner--br {
-  grid-area: br;
-  align-self: end;
 }
 
 #hud[data-session='paused'] > :not(#status-message) {
@@ -745,10 +740,6 @@ body {
   align-items: center;
   gap: var(--space-1);
   justify-content: space-between;
-}
-
-#overhead-frame {
-  align-self: flex-end;
 }
 
 #screen-layer {

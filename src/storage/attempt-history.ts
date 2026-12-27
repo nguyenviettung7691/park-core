@@ -23,7 +23,7 @@ const OBSERVATION_TARGETS = new Set<ObservationTarget>([
 ]);
 const OBSERVATION_KEYS = ['moment', 'atS', 'side', 'performed', 'missed'];
 const AIDS = new Set<AttemptSummary['usedAids'][number]>([
-  'chase', '360', 'trajectory', 'help',
+  'chase', '360', 'reversing-camera', 'trajectory', 'help',
 ]);
 const SUMMARY_KEYS = [
   'stageId', 'vehicleId', 'outcome', 'failureReason', 'obstacleId',

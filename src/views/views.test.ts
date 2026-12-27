@@ -369,12 +369,69 @@ describe('camera and auxiliary views', () => {
     expect(overheadCamera.up.z).toBeCloseTo(-1, 6);
 
     const composite = lastCameraCall(fixture.renderer, 'overhead-composite');
-    expect(composite.viewport).toEqual(new Vector4(1888, 32, 640, 640));
-    expect(composite.scissor).toEqual(new Vector4(1888, 32, 640, 640));
+    expect(composite.viewport).toEqual(new Vector4(1924, 36, 600, 600));
+    expect(composite.scissor).toEqual(new Vector4(1924, 36, 600, 600));
     expect(composite.scissorTest).toBe(true);
     expect(overhead.every((call) => (call.layerMask & (1 << 2)) === 0)).toBe(true);
     expect(calls.filter((call) => call.camera.name.startsWith('mirror-'))
       .every((call) => (call.layerMask & (1 << 1)) === 0)).toBe(true);
+  });
+
+  describe('the reversing camera (#164)', () => {
+    const inGear = (fixture: ReturnType<typeof makeFixture>, gear: VehicleTelemetry['gear'], timeMs: number) => {
+      const frame = makeFrame([0, 0.52, 0], 0, 0, gear);
+      fixture.content.apply(frame, new PerspectiveCamera());
+      const from = fixture.renderer.calls.length;
+      fixture.views.render(frame, timeMs);
+      return fixture.renderer.calls.slice(from).map(({ camera }) => camera.name).filter((name) => name.startsWith('reversing-'));
+    };
+
+    it('shows while the gear is in R and it is switched on, at 30 pictures a second', () => {
+      const fixture = makeFixture();
+      fixtures.push(fixture);
+      fixture.views.resize(1920, 1080, 1);
+      expect(inGear(fixture, 'R', 0)).toEqual([]);
+      fixture.views.setReversingCamera(true);
+      for (const gear of ['P', 'N', 'D'] as const) expect(inGear(fixture, gear, 1)).toEqual([]);
+      expect(inGear(fixture, 'R', 2)).toEqual(['reversing-camera', 'reversing-composite']);
+      expect(inGear(fixture, 'R', 20)).toEqual(['reversing-composite']);
+      expect(inGear(fixture, 'R', 36)).toEqual(['reversing-camera', 'reversing-composite']);
+      expect(inGear(fixture, 'D', 40)).toEqual([]);
+      // Back in R it opens on a new picture, however soon.
+      expect(inGear(fixture, 'R', 41)).toEqual(['reversing-camera', 'reversing-composite']);
+      expect(lastCameraCall(fixture.renderer, 'reversing-camera').target?.width).toBe(1024);
+    });
+
+    it('leaves the path estimate out of its picture, and only out of its picture', () => {
+      const fixture = makeFixture();
+      fixtures.push(fixture);
+      fixture.views.resize(1920, 1080, 1);
+      fixture.views.setReversingCamera(true);
+      fixture.views.setTrajectory(true);
+      fixture.views.setOverhead(true);
+      const path = fixture.content.scene.getObjectByName('trajectory-estimate')!;
+      const shown = new Map<string, boolean>();
+      fixture.renderer.onRender = () => { shown.set(fixture.renderer.calls.at(-1)!.camera.name, path.visible); };
+      inGear(fixture, 'R', 0);
+      expect(shown.get('reversing-camera')).toBe(false);
+      expect(shown.get('overhead-camera')).toBe(true);
+      expect(path.visible).toBe(true);
+    });
+
+    it('draws every picture once when asked for everything, and then only what is on', () => {
+      const fixture = makeFixture();
+      fixtures.push(fixture);
+      fixture.views.resize(1920, 1080, 1);
+      const frame = makeFrame([0, 0.52, 0], 0, 0, 'P');
+      fixture.content.apply(frame, new PerspectiveCamera());
+      fixture.views.renderEverything(frame, 0);
+      const names = fixture.renderer.calls.map(({ camera }) => camera.name);
+      for (const name of ['reversing-camera', 'reversing-composite', 'overhead-camera', 'overhead-composite']) {
+        expect(names.filter((candidate) => candidate === name)).toHaveLength(1);
+      }
+      fixture.views.render(frame, 1);
+      expect(fixture.renderer.calls.slice(names.length).map(({ camera }) => camera.name)).toEqual(['driver-camera']);
+    });
   });
 
   it('captures the mirrors on the next render after invalidateMirrors, keeping the cap otherwise', () => {
@@ -612,12 +669,13 @@ describe('camera and auxiliary views', () => {
     expect(highlight()?.visible ?? false).toBe(false);
   });
 
-  it('disposes each mirror and overhead target exactly once', () => {
+  it('disposes each mirror and picture target exactly once', () => {
     const fixture = makeFixture();
     fixture.views.setOverhead(true);
-    fixture.draw(0);
+    fixture.views.setReversingCamera(true);
+    fixture.draw(0, makeFrame([0, 0.52, 0], 0, 0, 'R'));
     const targets = [...fixture.renderer.targets];
-    expect(targets).toHaveLength(4);
+    expect(targets).toHaveLength(5);
     const dispose = targets.map((target) => vi.spyOn(target, 'dispose'));
 
     fixture.views.dispose();

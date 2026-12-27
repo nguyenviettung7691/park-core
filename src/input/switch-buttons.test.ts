@@ -43,8 +43,8 @@ describe('switch buttons (#100)', () => {
   it('a standard Xbox pad uses the chord for every switch', () => {
     expect(bind(xbox())).toEqual({
       seatbelt: null, hazard: null, ignition: null, acknowledge: null,
-      cameraView: null, camera360: null, trajectory: null, sensors: null,
-      chord: true, viewChord: true,
+      cameraView: null, camera360: null, reversingCamera: null, trajectory: null, sensors: null,
+      chord: true, viewChord: true, reversingChord: true,
     });
   });
 
@@ -64,6 +64,17 @@ describe('switch buttons (#100)', () => {
       const { mirrorButton: _freed, ...rest } = xbox();
       expect(bind({ ...rest, mirrorButton: index }), `D-pad ${index}`).toMatchObject({ chord: false });
     }
+  });
+
+  it('Menu + Y needs the Menu combinations, and Y free or looking back (#164)', () => {
+    expect(bind(xbox())).toMatchObject({ reversingChord: true });
+    const { lookBackButton: _freed, ...rest } = xbox();
+    expect(bind(rest)).toMatchObject({ reversingChord: true });
+    expect(bind({ ...rest, wipersButton: 3 })).toMatchObject({ viewChord: true, reversingChord: false });
+    const { mirrorButton: _mirror, ...noMenu } = xbox();
+    expect(bind({ ...noMenu, wipersButton: 9 })).toMatchObject({ viewChord: false, reversingChord: false });
+    expect(bind({ ...xbox(), reversingCameraButton: 20 })).toMatchObject({ reversingCamera: 20 });
+    expect(bind(calibrationForProfile('logitech-g29', 'wheel'))).toMatchObject({ reversingCamera: null, reversingChord: false });
   });
 
   it('R3 may be claimed by recenter but not by another control', () => {
