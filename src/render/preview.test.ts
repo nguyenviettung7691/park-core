@@ -1948,6 +1948,139 @@ describe('preview mirror adjustment while rolling', () => {
   });
 });
 
+describe('a mirror key in the same frame as the parking brake (#170)', () => {
+  /** Stopped in D with the parking brake on; the last frame was at 20 ms. */
+  function heldInDrive() {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.key('KeyS'); shiftTo(f, 'D');
+    f.frame(20);
+    f.key('KeyS', 'keyup');
+    expect(f.events.onTelemetry.mock.lastCall?.[0]).toMatchObject({ gear: 'D', parkingBrake: true });
+    f.events.onNotice.mockClear();
+    return { f, p };
+  }
+  const notices = (f: ReturnType<typeof fixture>) => f.events.onNotice.mock.calls.map(([key]) => key);
+
+  it('refuses the mirror when the brake comes off just before', () => {
+    const { f, p } = heldInDrive();
+    f.key('Space'); f.key('KeyM');
+    for (let i = 1; i <= 5; i++) f.frame(20 + i * 1000 / 60);
+    expect(notices(f)).toEqual(['mirrorAdjustBlocked']);
+    expect(f.events.onMirrorOffsets).not.toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('refuses it in the frame after the brake came off', () => {
+    const { f, p } = heldInDrive();
+    f.key('Space');
+    f.frame(40);
+    f.key('KeyM');
+    f.frame(60); f.frame(80);
+    expect(notices(f)).toEqual(['mirrorAdjustBlocked']);
+    p.dispose();
+  });
+
+  it('refuses it above 120 Hz, where a frame may run no simulation step', () => {
+    const { f, p } = heldInDrive();
+    const step = vi.spyOn(f.world, 'step');
+    f.key('Space'); f.key('KeyM');
+    f.frame(24);
+    expect(step).not.toHaveBeenCalled();
+    for (let i = 2; i <= 10; i++) f.frame(20 + i * 4);
+    expect(step).toHaveBeenCalled();
+    expect(notices(f)).toEqual(['mirrorAdjustBlocked']);
+    expect(f.events.onMirrorOffsets).not.toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('selects the mirror when the brake goes on just before', () => {
+    const { f, p } = heldInDrive();
+    f.key('KeyS'); f.key('Space');
+    f.frame(40);
+    expect(f.events.onTelemetry.mock.lastCall?.[0].parkingBrake).toBe(true);
+    f.frame(100);
+    expect(f.events.onTelemetry.mock.lastCall?.[0].parkingBrake).toBe(false);
+    f.key('Space'); f.key('KeyM');
+    for (let i = 1; i <= 5; i++) f.frame(100 + i * 1000 / 60);
+    expect(notices(f)).toEqual(['mirrorAdjustLeft']);
+    p.dispose();
+  });
+
+  it('turns a mirror at the same speed when frames without a step hold actions back', () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.frame(20);
+    f.key('KeyM');
+    f.frame(24);
+    f.key('ArrowLeft');
+    for (let i = 1; i <= 125; i++) {
+      p.enqueue({ type: 'toggle-headlights' });
+      f.frame(24 + i * 4);
+    }
+    p.pause();
+    expect(f.events.onMirrorOffsets).toHaveBeenCalledTimes(1);
+    // Half a second at 8 degrees a second; the last frame may still hold its 4 ms.
+    expect(f.events.onMirrorOffsets.mock.calls[0]![1].left.yawRad * 180 / Math.PI).toBeCloseTo(-4, 1);
+    p.dispose();
+  });
+
+  it('leaves no mirror selected when a contact stops the drive in that frame', () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.frame(20);
+    f.key('KeyM');
+    driveIntoWall(f.world.bodies.find((candidate) => candidate.mass > 0)!);
+    f.frame(100);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    expect(notices(f)).toEqual(['contactStop']);
+    p.dispose();
+  });
+
+  it('saves the mirror once when a contact stops the drive while it turns', () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.frame(20);
+    f.key('KeyM'); f.frame(40);
+    f.key('ArrowLeft'); f.frame(60);
+    driveIntoWall(f.world.bodies.find((candidate) => candidate.mass > 0)!);
+    f.frame(140);
+    expect(notices(f)).toEqual(['mirrorAdjustLeft', 'mirrorAdjustDone', 'contactStop']);
+    expect(f.events.onMirrorOffsets).toHaveBeenCalledTimes(1);
+    p.dispose();
+  });
+
+  it.each([
+    ['refuses', true, 'mirrorAdjustBlocked'], ['selects', false, 'mirrorAdjustLeft'],
+  ] as const)('%s it on a gamepad when A and the end of a Menu tap share a frame', (_, brakeOn, expected) => {
+    const f = fixture();
+    const { pad, options: base } = gamepadOptions();
+    const hold = (...pressed: number[]) => pad.buttons.forEach((_button, index) => {
+      const down = pressed.includes(index);
+      pad.buttons[index] = { value: Number(down), pressed: down, touched: down };
+    });
+    const p = startPreview(f.canvas, f.container, f.events, {
+      ...base, calibration: calibrationForProfile('xbox-series-x', 'wheel'),
+    }, f.deps);
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.frame(20);
+    // P to D on the D-pad with the brake pedal (LT) down.
+    let t = 20;
+    for (const button of [15, 13, 13, 13, 14]) { hold(6, button); f.frame(t += 20); hold(6); f.frame(t += 20); }
+    if (!brakeOn) { hold(6, 0); f.frame(t += 20); hold(6); f.frame(t += 60); }
+    expect(f.events.onTelemetry.mock.lastCall?.[0]).toMatchObject({ gear: 'D', parkingBrake: brakeOn });
+    f.events.onNotice.mockClear();
+    hold(6, 9); f.frame(t += 20);
+    hold(6, 0); f.frame(t += 20);
+    hold(6);
+    for (let i = 0; i < 5; i++) f.frame(t += 20);
+    expect(notices(f)).toEqual([expected]);
+    expect(f.events.onViewSwitch).not.toHaveBeenCalled();
+    p.dispose();
+  });
+});
+
 describe('preview actors', () => {
   type ActorPath = Parameters<typeof pedestrian>[1];
   function actorLesson(id: string, path: ActorPath, cruiseMps?: number) {
