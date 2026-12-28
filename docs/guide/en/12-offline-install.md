@@ -7,7 +7,7 @@ Park-Core saves itself on your computer the first time you open it. From then on
 You do this only once, while you still have internet.
 
 1. Open Park-Core and stay on the main menu.
-2. Wait until the line {ui:offlineReady} appears. If you have waited a long time and it is still not there, reload the page.
+2. Wait until the line {ui:offlineReady} appears in the top right corner. If you have waited a long time and it is still not there, reload the page.
 3. Next time, open the same address in the same browser. You can drive even without internet.
 
 The Vietnamese guide is saved too. Without internet, you can still open it with {ui:guideVi} at the top of the main menu. This English guide is not saved: keep a copy of the file if you need it offline.
@@ -26,10 +26,15 @@ This button appears only when the browser allows the app to be installed. No but
 
 ## Get a new version
 
-When you have internet, Park-Core looks for a new version by itself and does not interrupt your drive.
+When you have internet, Park-Core looks for a new version by itself each time the main menu opens, and does not interrupt your drive. The top right corner of the main menu shows how far it is.
 
-1. When there is one, the main menu shows the line {ui:updateAvailable}.
-2. Press {ui:updateNow} right beside it. The page reloads by itself, and your progress and settings are kept.
+{shot:update-ready | The top right corner of the main menu when there is a new version.}
+
+1. If looking takes a while, you see the line {ui:updateChecking} with a moving bar of light.
+2. If there is a new version, that line changes to {ui:updateFetching}. You need not wait: go on driving as usual.
+3. Once it is downloaded, you see the line {ui:updateAvailable}. Press {ui:updateNow} right beside it. The page reloads by itself, and your progress and settings are kept.
+
+The small line below {ui:offlineReady} is the version and the build you are using. When you report a problem, include that line.
 
 ## Where your data is
 

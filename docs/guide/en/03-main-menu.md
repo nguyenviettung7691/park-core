@@ -27,6 +27,8 @@ The rest of Park-Core is in the row of buttons just below the name of the app.
 | {ui:settingsTitle} | View, graphics, sound and controls ([chapter 11](11-settings.md)) |
 | {ui:guideVi} | The Vietnamese version of this guide, in a new tab |
 
+The top right corner tells you which version you have, whether you can already drive without internet, and whether there is a new version ([chapter 12](12-offline-install.md)).
+
 The small buttons at the bottom of the page open information about the licence, the disclaimer, security, privacy and the app. Beside those is a link to the source code on GitHub.
 
 ## Choose a car

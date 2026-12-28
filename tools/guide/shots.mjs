@@ -46,6 +46,10 @@ export const SHOTS = [
     window: [1024, 2300], crop: '.free-drive-panel', width: 800,
   },
   {
+    id: 'update-ready', group: 'ui', state: 'update-ready', window: [1280, 720],
+    crop: '.menu-status', margin: 14, zoom: 2, width: 800,
+  },
+  {
     id: 'gamepad-guide', group: 'ui', state: 'help', window: PAGE,
     // Without the caption, which names a make of controller.
     crop: '.gamepad-guide figure svg', zoom: 2, width: 800,

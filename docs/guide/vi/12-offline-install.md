@@ -7,7 +7,7 @@ Park-Core tự lưu vào máy bạn ở lần mở đầu tiên. Từ đó, bạ
 Bạn chỉ làm việc này một lần, khi còn mạng.
 
 1. Mở Park-Core và ở lại màn hình chính.
-2. Chờ tới khi dòng {ui:offlineReady} hiện ra. Nếu chờ lâu mà chưa thấy, tải lại trang.
+2. Chờ tới khi dòng {ui:offlineReady} hiện ra ở góc trên bên phải. Nếu chờ lâu mà chưa thấy, tải lại trang.
 3. Lần sau, mở đúng địa chỉ đó bằng cùng trình duyệt. Không có mạng vẫn lái được.
 
 Tài liệu này cũng được lưu cùng. Khi mất mạng, bạn vẫn mở được bằng nút {ui:guideVi} ở đầu màn hình chính.
@@ -26,10 +26,15 @@ Nút này chỉ hiện khi trình duyệt cho phép cài. Không thấy nút? C�
 
 ## Cập nhật bản mới
 
-Khi có mạng, Park-Core tự tìm bản mới và không ngắt chuyến lái của bạn.
+Khi có mạng, Park-Core tự tìm bản mới mỗi lần màn hình chính mở ra và không ngắt chuyến lái của bạn. Góc trên bên phải của màn hình chính cho biết việc này đến đâu.
 
-1. Khi có bản mới, trên màn hình chính hiện dòng {ui:updateAvailable}
-2. Nhấn {ui:updateNow} ngay bên cạnh. Trang tự tải lại, tiến độ và cài đặt của bạn vẫn còn.
+{shot:update-ready | Góc trên bên phải của màn hình chính khi đã có bản mới.}
+
+1. Nếu việc tìm mất một lúc, bạn thấy dòng {ui:updateChecking} cùng một vạch sáng chuyển động.
+2. Có bản mới thì dòng đó đổi thành {ui:updateFetching} Bạn không cần chờ, cứ lái như thường.
+3. Tải xong, bạn thấy dòng {ui:updateAvailable} Nhấn {ui:updateNow} ngay bên cạnh. Trang tự tải lại, tiến độ và cài đặt của bạn vẫn còn.
+
+Dòng nhỏ dưới {ui:offlineReady} là phiên bản và bản dựng bạn đang dùng. Khi báo lỗi, hãy ghi kèm dòng này.
 
 ## Dữ liệu của bạn nằm ở đâu
 

@@ -31,15 +31,29 @@ export const REPO_URL = 'https://github.com/nguyenviettung7691/park-core';
 /** Footer order. */
 export const INFO_TOPICS: readonly InfoTopic[] = ['license', 'disclaimer', 'security', 'privacy', 'about'];
 
-/** Only a build made on GitHub knows its commit; any other build gets no link. */
+/** This build, as `vite.config.ts` fills it in. */
+export const APP_BUILD = {
+  version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '',
+  revision: typeof __BUILD_REVISION__ === 'string' ? __BUILD_REVISION__ : 'unavailable',
+};
+
+/** Only a build made on GitHub knows its commit. */
+const isPublished = (revision: string) => /^[0-9a-f]{40}$/.test(revision);
+const buildName = (revision: string) => (isPublished(revision) ? revision.slice(0, 7) : 'cục bộ');
+
+/** The version and the build in full; any build not made on GitHub gets no link. */
 export function versionSection(version: string, revision: string): InfoSection {
-  const published = /^[0-9a-f]{40}$/.test(revision);
   return {
     heading: 'Phiên bản',
-    paragraphs: [`Phiên bản ${version}, bản dựng ${published ? revision.slice(0, 7) : 'cục bộ'}`],
-    ...(published
+    paragraphs: [`Phiên bản ${version}, bản dựng ${buildName(revision)}`],
+    ...(isPublished(revision)
       ? { links: [{ text: 'Xem bản dựng này trên GitHub', href: `${REPO_URL}/commit/${revision}` }] } : {}),
   };
+}
+
+/** The same in one short line, for the menu's header (#198). */
+export function versionLine(version: string, revision: string): string {
+  return `${version} · ${isPublished(revision) ? '' : 'bản dựng '}${buildName(revision)}`;
 }
 
 export const INFO_PAGES: Readonly<Record<InfoTopic, InfoPage>> = {
@@ -182,10 +196,7 @@ export const INFO_PAGES: Readonly<Record<InfoTopic, InfoPage>> = {
   about: {
     title: 'Về ứng dụng',
     sections: [
-      versionSection(
-        typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '',
-        typeof __BUILD_REVISION__ === 'string' ? __BUILD_REVISION__ : 'unavailable',
-      ),
+      versionSection(APP_BUILD.version, APP_BUILD.revision),
       {
         heading: 'Lưu trữ và phát hành',
         paragraphs: ['Trang web tĩnh trên GitHub Pages, không có máy chủ ứng dụng riêng. GitHub Actions kiểm thử và phát hành tự động mỗi khi nhánh main thay đổi.'],

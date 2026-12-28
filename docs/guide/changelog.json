@@ -1,4 +1,7 @@
 [
+  { "edition": 19, "date": "2026-12-28", "ticket": 198,
+    "vi": "Tin về bản mới và nút cập nhật nay ở góc trên bên phải của màn hình chính, cùng phiên bản bạn đang dùng. Khi Park-Core tìm hoặc tải bản mới, ở đó có một vạch sáng chuyển động.",
+    "en": "The news of a new version and the button to update are now in the top right corner of the main menu, with the version you are using. While Park-Core looks for a new version or downloads it, a moving bar of light shows there." },
   { "edition": 18, "date": "2026-12-27", "ticket": 174,
     "vi": "Sau một lượt lái bị giật, bảng tạm dừng hoặc bảng kết quả hỏi bạn có muốn giảm đồ họa một mức không. Park-Core không tự đổi, và đã từ chối thì không hỏi lại.",
     "en": "After a jerky drive, the pause panel or the result panel asks whether you want the graphics one level lower. Park-Core never changes them by itself, and does not ask again after a no." },
