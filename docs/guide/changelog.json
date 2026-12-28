@@ -1,4 +1,7 @@
 [
+  { "edition": 20, "date": "2026-12-28", "ticket": 199,
+    "vi": "Đèn sau của mọi xe nay giống xe thật: đỏ mờ khi bật đèn pha, đỏ sáng khi phanh, trắng ngay trên đèn đỏ khi lùi. Chương 7 giải thích từng loại đèn.",
+    "en": "The rear lights of every car are now like those of a real one: dim red with the headlights on, bright red when braking, white just above the red in reverse. Chapter 7 explains each light." },
   { "edition": 18, "date": "2026-12-27", "ticket": 174,
     "vi": "Sau một lượt lái bị giật, bảng tạm dừng hoặc bảng kết quả hỏi bạn có muốn giảm đồ họa một mức không. Park-Core không tự đổi, và đã từ chối thì không hỏi lại.",
     "en": "After a jerky drive, the pause panel or the result panel asks whether you want the graphics one level lower. Park-Core never changes them by itself, and does not ask again after a no." },

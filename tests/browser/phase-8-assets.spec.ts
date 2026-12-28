@@ -158,13 +158,13 @@ for (const [environment, actorsAtS, busiest, pose = ''] of [['garage', 162, 5, '
 
 // The most main-pass calls found in free drive on the maps with traffic, with the chase camera.
 // The street: the learner stopped across both lanes at its north end, night storm, traffic queued
-// behind (five actors from 86 to 94 s) and the camera turned back at it. The lit learner lamps make it
-// 96 calls and a picked mirror 97. The basement by day, as rain never falls there: 79 calls at the
-// start, 93 in the south aisle and 88 on the top lane with the cars held up, and 92 when the learner
-// drives up across the south aisle as they come through. The alley in a night storm: 73 calls in the
-// cross lane as the car and two walkers come up behind. The two-way street and the park: 84 calls each,
-// from the west end down the whole road with five actors out. The car park: 97 calls on L1
-// and 98 on the roof, both looking south-west; 82 at the start, by day, with the camera turned to the north-east.
+// behind (five actors from 86 to 94 s) and the camera turned back at it: 88 calls with the learner's
+// lamps lit. The basement by day, as rain never falls there: 72 calls at the
+// start, 81 in the south aisle and 80 on the top lane with the cars held up, and 84 when the learner
+// drives up across the south aisle as they come through. The alley in a night storm: 66 calls in the
+// cross lane as the car and two walkers come up behind. The two-way street and the park: 76 calls each,
+// from the west end down the whole road with five actors out. The car park: 88 calls on L1
+// and 90 on the roof, both looking south-west; 74 at the start, by day, with the camera turned to the north-east.
 const busiestPlaces = [
   { environment: 'roadside', pose: 'north-end', conditions: '&time=night&rain=storm', atS: 88, yawRad: -2.8, actors: 5 },
   { environment: 'garage', pose: 'spawn', conditions: '&time=daytime', atS: 160, yawRad: 0, actors: 4 },

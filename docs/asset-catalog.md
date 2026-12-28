@@ -12,8 +12,8 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 
 | Model | Size, W x H x L (m) | Triangles | Bytes |
 |---|---|---:|---:|
-| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 6,896 | 516,828 |
-| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 7,486 | 555,176 |
+| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,554 | 539,216 |
+| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,168 | 579,428 |
 | [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,004,652 |
 | [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,166,232 |
 | [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,008 |
@@ -25,8 +25,8 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 
 | Model | SHA-256 |
 |---|---|
-| Sedan | `ee1dbcf1b7e6266f18a2a9e130dacf14d8aff13fab9eda811eb95053db632fd3` |
-| CUV | `13db6fc2a2676d9e0d177b3abe8281a1c9ba16bbb029f6b3b5e4179895e7757a` |
+| Sedan | `1fd2c2b0c14c9280fdc354c2eaefb81baf04d2028b5d6e31b01c863f2b3aef00` |
+| CUV | `ac9d00c830f5d5b655704ffd23353dd5e70b25e42a3eca8dfed54a4b1bc99ad5` |
 | Basement | `ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` |
 | One-way street | `e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` |
 | Alley | `24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8` |
@@ -49,7 +49,7 @@ measured from a real car.
 
 | Front | Rear |
 |---|---|
-| ![Ivory CUV from the front right](images/vehicles/cuv-front.png) | ![Ivory CUV from the rear, with tall red corner lamps](images/vehicles/cuv-rear.png) |
+| ![Ivory CUV from the front right](images/vehicles/cuv-front.png) | ![Ivory CUV from the rear, with tall corner lamps: white above red above amber](images/vehicles/cuv-rear.png) |
 
 ### Cockpits
 
@@ -80,7 +80,10 @@ the wipers.
 | `ParkingBrakeLever`, `ParkingBrakeLamp` | Follow the parking brake |
 | `IndicatorLeftLamp`, `IndicatorRightLamp` | Flash at 1.5 Hz |
 | `HeadlightLamp`, `WiperLamp`, `SeatbeltLamp`, `HazardLamp` | Lit while they apply |
-| `BrakeLampsLit`, `ReverseLampsLit`, `TurnSignalLeftLit`, `TurnSignalRightLit` | Exterior lamps |
+| `RearLampsLit` | Dim red rear lights, lit with the headlights |
+| `BrakeLampsLit` | Bright red with a lighter middle and a soft glow, and a bar of light in the middle of the car |
+| `ReverseLampsLit` | White, right above the red, lit in R |
+| `TurnSignalLeftLit`, `TurnSignalRightLit` | Amber, flash with the indicators |
 | `DriverSeat` | Moves with the seat setting |
 | `WiperArmLeft`, `WiperArmRight` | Sweep while the wipers run |
 | `MirrorRear`, `MirrorLeft`, `MirrorRight` | Tilt; each carries its own live glass |
@@ -161,13 +164,12 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, free drive | 100 |
 | Main-view draw calls, lesson | 140 |
 
-The highest main-view count found in free drive is 97, on the car park's roof in a storm at night
-with every lamp lit. On the one-way street it is 96, in a storm at night with every lamp lit and a
-mirror picked for adjustment. In the basement it is 92, by day in the south aisle. At night in a
-storm it is 83 on the two-way street and in the park, and 72 in the alley. In lessons 4 and 9, the
-storm review found at most 64, and in lessons 1, 2 and 6 the highest is 63. At the start of lessons
-3, 5 and 8 it is 58, 55 and 57, and in lesson 7 at most 65. These are the highest found, not proven
-maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
+The highest main-view count found in free drive is 90, on the car park's roof in a storm at night
+with every lamp lit. On the one-way street and on the car park's first level it is 88, also in a storm at
+night with every lamp lit. In the basement it is 84, by day where the learner crosses the south aisle.
+At night in a storm it is 76 on the two-way street and in the park, and 66 in the alley. In the lessons,
+with every lamp lit as the other cars and walkers come, it is at most 69, in lesson 9 in a storm. These
+are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
 frame-rate measurement.
 
 ## Provenance and licence
