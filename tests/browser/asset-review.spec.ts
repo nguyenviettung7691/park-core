@@ -297,14 +297,15 @@ ${Object.keys(seats).flatMap((seatName) => seatShots.map((shot) => `<h2>${seatNa
   });
 }
 
-const lampStates: LampState[] = ['unlit', 'brake', 'reverse', 'left', 'right', 'all-lit'];
-const lampExpected: Record<LampState, readonly [boolean, boolean, boolean, boolean]> = {
-  unlit: [false, false, false, false],
-  brake: [true, false, false, false],
-  reverse: [false, true, false, false],
-  left: [false, false, true, false],
-  right: [false, false, false, true],
-  'all-lit': [true, true, true, true],
+const lampStates: LampState[] = ['unlit', 'lights', 'brake', 'reverse', 'left', 'right', 'all-lit'];
+const lampExpected: Record<LampState, readonly [boolean, boolean, boolean, boolean, boolean]> = {
+  unlit: [false, false, false, false, false],
+  lights: [true, false, false, false, false],
+  brake: [false, true, false, false, false],
+  reverse: [false, false, true, false, false],
+  left: [false, false, false, true, false],
+  right: [false, false, false, false, true],
+  'all-lit': [true, true, true, true, true],
 };
 
 for (const vehicle of vehicles) {
@@ -322,7 +323,7 @@ for (const vehicle of vehicles) {
     const probe = await page.evaluate(() => window.phase8Capture.setLamps('unlit'));
     const hasLamps = Object.values(probe).every((visible) => visible !== null);
     // The approved lamps are promoted (issue #11): public and candidate GLBs both carry them.
-    expect(hasLamps, 'served GLB must have all four lit lamp nodes').toBe(true);
+    expect(hasLamps, 'served GLB must have all five lit lamp nodes').toBe(true);
     const output = process.env.PARK_CORE_REVIEW_OUTPUT
       ? join(resolve(process.env.PARK_CORE_REVIEW_OUTPUT), `${vehicle}-lamps`)
       : info.outputPath('lamps');

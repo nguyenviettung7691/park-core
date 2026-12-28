@@ -197,7 +197,7 @@ for (const { environment, pose, conditions, atS, yawRad, actors } of busiestPlac
     await page.screenshot({ path: info.outputPath(`${vehicle}-${pose}-all-lit.png`) });
     expect((await page.evaluate(() => window.phase8Capture.report())).actorsVisible).toBe(actors);
     expect(nodes).toEqual(['BrakeLampsLit', 'GearLampR', 'HazardLamp', 'HeadlightLamp', 'IndicatorLeftLamp',
-      'IndicatorRightLamp', 'ParkingBrakeLamp', 'ReverseLampsLit', 'SeatbeltLamp', 'TurnSignalLeftLit',
+      'IndicatorRightLamp', 'ParkingBrakeLamp', 'RearLampsLit', 'ReverseLampsLit', 'SeatbeltLamp', 'TurnSignalLeftLit',
       'TurnSignalRightLit', 'WiperLamp', 'mirror-highlight']);
     expect(lit, 'the lit lamps are drawn').toBeGreaterThan(plain);
     expect(lit).toBeLessThanOrEqual(100);
