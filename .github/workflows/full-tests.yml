@@ -3,11 +3,14 @@ name: Full tests
 # What PR CI (pages.yml) does not run: the whole browser suite, and the unit test sweeps with every case.
 # Nightly on main, on demand, and on pull requests that carry the `full-tests` label (#65, #146).
 #
-# The browser suite is cut into four jobs that run side by side, so a run lasts as long as its slowest
+# The browser suite is cut into six jobs that run side by side, so a run lasts as long as its slowest
 # job instead of the sum of all of them (a single job took over an hour). The two lesson journeys
-# (tests/browser/lesson-completion.spec.ts) are the longest tests by far, one per vehicle;
-# driving.spec.ts is next; every other spec, new ones included, runs in the last job. Playwright's
-# own --shard is not used: it cuts by file and left one half three times the other.
+# (tests/browser/lesson-completion.spec.ts) are the longest tests by far, one job per vehicle.
+# driving.spec.ts has a job, the map and first-draw specs share one, and so do the camera, car shadow and
+# graphics offer specs. Every other spec, new ones included, runs in `other`, with the production tests.
+# The groups are by measured time (#197); src/test/full-test-jobs.test.mjs fails when a browser test
+# would run in no job or in two. Playwright's own --shard is not used: it cuts by file and left one half
+# three times the other.
 on:
   schedule:
     - cron: '17 19 * * *' # 02:17 in Vietnam
@@ -64,11 +67,13 @@ jobs:
             filter: --grep=cuv.completes.every.lesson
           - name: driving
             filter: --grep=driving.spec
-          # Half of what is left. On a slow runner both halves together take longer than the time limit.
+          # The rest in three: maps, cameras and graphics, and all others. In two, a slow runner came near the limit.
           - name: maps
             filter: --grep="(maps|first-draws|npc-headlights|asset-review).spec"
+          - name: cameras
+            filter: --grep="(car-shadows|surround-camera|reversing-camera|graphics-offer).spec"
           - name: other
-            filter: --grep-invert="completes.every.lesson|(driving|maps|first-draws|npc-headlights|asset-review).spec"
+            filter: --grep-invert="completes.every.lesson|(driving|maps|first-draws|npc-headlights|asset-review|car-shadows|surround-camera|reversing-camera|graphics-offer).spec"
             production: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
