@@ -77,12 +77,12 @@ export const SECONDARY_DEFAULT = true;
  */
 export const WIPER_ARMS_DEFAULT = true;
 
-function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms }) {
+function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms, rearLights }) {
   const profile = profiles[id];
   return { ...profile, clearanceM: profile.groundClearanceM,
     comHeightM: profile.centerOfMassHeightM,
     contract: deriveVehicleAssetContract(profile), mirrorHousing: MIRROR_HOUSING, lamps, driverSeat,
-    shifter, telltales, secondary, wiperArms };
+    shifter, telltales, secondary, wiperArms, rearLights };
 }
 
 /**
@@ -138,7 +138,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
 
   function addFloatAccessor(values, type, target, withBounds = false) {
     const view = pushBinary(floatBuffer(values), target);
-    const count = values.length / (type === 'VEC3' ? 3 : type === 'VEC2' ? 2 : 1);
+    const count = values.length / ({ VEC4: 4, VEC3: 3, VEC2: 2 }[type] ?? 1);
     const accessor = { bufferView: view, componentType: 5126, count, type };
     if (withBounds) {
       const triples = Array.from({ length: count }, (_, index) =>
@@ -175,13 +175,14 @@ function createGltf(assetId, dimensionsM, origin, options) {
   function addMesh(name, parent, geometry, materialColor, translation = [0, 0, 0], rotation) {
     const positionAccessor = addFloatAccessor(geometry.positions, 'VEC3', 34962, true);
     const normalAccessor = addFloatAccessor(geometry.normals, 'VEC3', 34962);
-    const colorAccessor = addFloatAccessor(geometry.colors, 'VEC3', 34962);
+    const colorAccessor = addFloatAccessor(geometry.colors, geometry.rgba ? 'VEC4' : 'VEC3', 34962);
     const indexAccessor = addIndexAccessor(geometry.indices);
     const materialIndex = materials.length;
     materials.push({
       name: `${name} vertex-color`,
       pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 },
       doubleSided: !geometry.singleSided,
+      ...(geometry.rgba ? { alphaMode: 'BLEND' } : {}),
       extensions: { KHR_materials_unlit: {} },
     });
     const meshIndex = meshes.length;
@@ -253,14 +254,14 @@ function createGltf(assetId, dimensionsM, origin, options) {
  */
 export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat = DRIVER_SEAT_DEFAULT,
   pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT, telltales = TELLTALES_DEFAULT,
-  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT } = {}) {
+  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT, rearLights = null } = {}) {
   if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
     : environmentDimensions[assetId];
   return createGltf(assetId, dimensionsM,
     vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
-    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms });
+    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms, rearLights });
 }
 
 /** @param {string} outputRoot
