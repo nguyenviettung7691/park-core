@@ -1,4 +1,4 @@
-import { Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D } from 'three';
+import { Vector3, WebGLRenderer, type Object3D } from 'three';
 import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
@@ -60,7 +60,7 @@ import {
 import { deriveVehicleAssetContract, type MirrorId } from '../vehicle/asset-contract';
 import type { RendererPort } from '../views/auxiliary';
 import { createActorsScene } from './actors-scene';
-import { drawAllOnce } from './first-draw';
+import { drawAllOnce, onePixelOfEachKind } from './first-draw';
 import { prewarmLightVariants } from './light-variants';
 import { createAssetScene, type AssetScene } from './asset-scene';
 import { createCarShadows } from './car-shadows';
@@ -469,16 +469,16 @@ export function createPreview(
     cleanups.push(() => views.dispose());
     // Everything a drive can show is prepared now, for every number of lights, so that NPC cars, their
     // beams and lamps, and the learner's switches never hold up a frame (#171).
-    // Programs are also keyed on the render target's colour space, and the mirror and overhead
-    // passes draw into default-option render targets, so every variant is prepared for both.
-    const prewarmTarget = new WebGLRenderTarget(1, 1);
+    // Programs are also keyed on whether they draw to the screen or into a picture. The driver may finish
+    // each once more for every kind of picture, so all are drawn into all kinds (#195).
+    const pixels = onePixelOfEachKind(views.pictureTargets());
     try {
       // All programs first: the browser links them side by side, and the drawing below waits for them.
       prewarmLightVariants(() => {
         const camera = views.mainCamera();
         renderer.compile(sceneContent.scene, camera);
         const previous = renderer.getRenderTarget();
-        renderer.setRenderTarget(prewarmTarget);
+        renderer.setRenderTarget(pixels[0]!);
         try {
           renderer.compile(sceneContent.scene, camera);
         } finally {
@@ -486,10 +486,10 @@ export function createPreview(
         }
       }, weather.headlights, actorsScene.beams);
       prewarmLightVariants(() => {
-        drawAllOnce(renderer, sceneContent.scene, [null, prewarmTarget]);
+        drawAllOnce(renderer, sceneContent.scene, [null, ...pixels]);
       }, weather.headlights, actorsScene.beams);
     } finally {
-      prewarmTarget.dispose();
+      for (const pixel of pixels) pixel.dispose();
     }
     if (import.meta.env.DEV) {
       // Dev-only browser-test hook (tree-shaken from production builds): compiled shader programs,

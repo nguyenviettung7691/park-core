@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { createPictureTimetable } from './picture-timetable';
+
+/** As in cameras.ts at high quality. */
+const PICTURES = {
+  rear: 1000 / 15, left: 1000 / 15, right: 1000 / 15, reversing: 1000 / 30, surround: 1000 / 90,
+} as const;
+type Id = keyof typeof PICTURES;
+const ALL = new Set(Object.keys(PICTURES) as Id[]);
+
+/** Starts of the frames of a screen, each up to 6 % of a frame early or late. */
+const frameTimes = (hz: number, seconds: number): number[] =>
+  Array.from({ length: Math.round(hz * seconds) }, (_, i) => (i + 0.06 * Math.sin(i * 2.4)) * 1000 / hz);
+
+/** How often each picture was drawn before #195: whenever its interval had passed, on a clock of its own. */
+function onClocksOfTheirOwn(times: readonly number[], intervalMs: number): number {
+  let count = 0, last = Number.NEGATIVE_INFINITY;
+  for (const time of times) if (time - last >= intervalMs) { count++; last = time; }
+  return count;
+}
+
+describe('createPictureTimetable', () => {
+  it.each([20, 30, 45, 50, 59.95, 60, 75, 90, 100, 120, 144, 165, 240])(
+    'spreads the pictures evenly at %s Hz, none less often than on a clock of its own', (hz) => {
+      const times = frameTimes(hz, 20);
+      const timetable = createPictureTimetable(PICTURES);
+      const frames = times.map((time) => [...timetable.next(time, ALL)]);
+      expect(frames[0]).toHaveLength(ALL.size);
+
+      // What a frame has to draw on average, one more for the odd ones. A screen's frames are not all the same length.
+      const average = [...ALL].reduce((sum, id) => sum + Math.min(1, 1000 / hz / PICTURES[id]), 0);
+      const most = Math.max(...frames.slice(1).map((drawn) => drawn.length));
+      expect(most).toBeLessThanOrEqual(Math.min(ALL.size, Math.ceil(average * 1.13)));
+
+      for (const id of ALL) {
+        const drawn = times.filter((_, i) => frames[i]!.includes(id));
+        expect(drawn.length, id).toBeGreaterThanOrEqual(onClocksOfTheirOwn(times, PICTURES[id]) - 1);
+        const gaps = drawn.slice(1).map((time, i) => time - drawn[i]!);
+        // At the usual 60 Hz never older than on a clock of its own: its interval and the frame it just missed.
+        const mostMs = (hz === 60 || hz === 59.95 ? 1 : 1.5) * PICTURES[id] + 1.15 * 1000 / hz;
+        expect(Math.max(...gaps), id).toBeLessThanOrEqual(mostMs);
+      }
+    });
+
+  it('draws at 60 Hz one mirror or the reversing camera beside the 360° picture, and two in every fourth frame', () => {
+    const timetable = createPictureTimetable(PICTURES);
+    const others = Array.from({ length: 240 }, (_, i) =>
+      [...timetable.next(i * 1000 / 60, ALL)].filter((id) => id !== 'surround').length).slice(1);
+    expect(Math.max(...others)).toBe(2);
+    expect(Math.min(...others)).toBe(1);
+    expect(others.filter((count) => count === 2).length / others.length).toBeCloseTo(0.25, 1);
+  });
+
+  it('draws a picture at once when it comes on, and takes nothing from the others for it', () => {
+    const timetable = createPictureTimetable(PICTURES);
+    const mirrors = new Set<Id>(['rear', 'left', 'right']);
+    const times = frameTimes(60, 4);
+    const without = times.map((time) => timetable.next(time, mirrors));
+    const other = createPictureTimetable(PICTURES);
+    const on = new Set<Id>([...mirrors, 'reversing']);
+    times.forEach((time, i) => {
+      // It is on in every tenth frame only.
+      const drawn = other.next(time, i % 10 === 0 ? on : mirrors);
+      expect(drawn.has('reversing')).toBe(i % 10 === 0);
+      expect([...drawn].filter((id) => id !== 'reversing')).toEqual([...without[i]!]);
+    });
+  });
+
+  it('draws a renewed picture in the next frame, even at the same time', () => {
+    const timetable = createPictureTimetable(PICTURES);
+    timetable.next(0, ALL);
+    expect(timetable.next(0, ALL).size).toBe(0);
+    timetable.renew('left', 'reversing');
+    expect([...timetable.next(0, ALL)]).toEqual(['left', 'reversing']);
+    expect(timetable.next(0, ALL).size).toBe(0);
+  });
+
+  it('draws each picture once after a long stop, and is even again from then on', () => {
+    const timetable = createPictureTimetable(PICTURES);
+    for (const time of frameTimes(60, 1)) timetable.next(time, ALL);
+    expect(timetable.next(60_000, ALL).size).toBe(ALL.size);
+    const after = frameTimes(60, 2).slice(1).map((time) => timetable.next(60_000 + time, ALL).size);
+    expect(Math.max(...after)).toBeLessThanOrEqual(3);
+  });
+
+  it('finds room for one more picture', () => {
+    const more = { ...PICTURES, extra: 1000 / 15 };
+    const all = new Set(Object.keys(more) as (keyof typeof more)[]);
+    const timetable = createPictureTimetable(more);
+    const frames = frameTimes(60, 10).map((time) => timetable.next(time, all));
+    expect(Math.max(...frames.slice(1).map((drawn) => drawn.size))).toBe(3);
+    expect(frames.filter((drawn) => drawn.has('extra')).length).toBeGreaterThanOrEqual(149);
+  });
+});

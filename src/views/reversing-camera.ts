@@ -1,9 +1,8 @@
 import { Euler, Quaternion, Vector3, type Object3D, type PerspectiveCamera } from 'three';
 import type { VehicleId, VehicleProfile, VehicleTelemetry } from '../contracts';
-import type { ColliderBox } from '../runtime-types';
 import { bentSpot, type Lens } from './lens';
 import { REVERSING_ASPECT } from './layout';
-import { sampleTrajectory } from './trajectory';
+import type { TrajectorySample } from './trajectory';
 
 /* The reversing camera (#164): where it sits, what its lens shows, and the lines drawn over its picture. */
 
@@ -88,14 +87,13 @@ export interface PathGuides {
   readonly right: readonly Spot[];
 }
 
-/** The bending lines: the way of the car's two rear corners in the path estimate. */
+/** The bending lines: the way of the car's two rear corners in the path estimate (`sampleTrajectory`). */
 export function pathGuides(
-  telemetry: VehicleTelemetry, profile: VehicleProfile, boxes: readonly ColliderBox[],
+  telemetry: VehicleTelemetry, profile: VehicleProfile, samples: readonly TrajectorySample[],
 ): PathGuides {
   const [carX, , carZ] = telemetry.pose.positionM;
   const cos = Math.cos(telemetry.headingRad), sin = Math.sin(telemetry.headingRad);
   const rear = rearEndM(profile);
-  const samples = sampleTrajectory(telemetry, profile, boxes);
   const way = (corner: 2 | 3) => line(profile, samples.map(({ envelope }) => {
     const x = envelope[corner][0] - carX, z = envelope[corner][2] - carZ;
     return [x * cos - z * sin, x * sin + z * cos - rear] as const;
