@@ -33,6 +33,8 @@ export interface SurroundOptions {
 export interface SurroundPicture {
   /** The whole picture: it fills any square viewport. */
   readonly scene: Scene;
+  /** What the scene is drawn into. */
+  readonly targets: readonly WebGLRenderTarget[];
   /** One of the groups is due to be drawn again this long after the one before. */
   readonly intervalMs: number;
   /** Lays the pictures under the car's ground frame (`wheelGround`), and draws the next group of them if it is due. */
@@ -284,6 +286,7 @@ export function createSurroundPicture(
 
   return {
     scene: composite,
+    targets: [...PARTS.map((part) => pictures[part].target), carTarget],
     intervalMs,
     draw(ground, due) {
       if (!carDrawn) drawCar();

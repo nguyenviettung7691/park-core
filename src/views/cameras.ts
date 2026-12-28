@@ -87,6 +87,8 @@ export interface ViewSystem {
   setCamera(mode: CameraMode): void;
   /** The main view camera for the current mode (driver or chase). */
   mainCamera(): Camera;
+  /** Every picture that the scene is drawn into, apart from the screen. */
+  pictureTargets(): readonly WebGLRenderTarget[];
   setOverhead(enabled: boolean): void;
   /** Lets the reversing camera come on; it shows only while the gear is in R. */
   setReversingCamera(enabled: boolean): void;
@@ -572,6 +574,7 @@ export function createViews(
     mainCamera() {
       return cameraMode === 'driver' ? driverCamera : chaseCamera;
     },
+    pictureTargets: () => [...MIRROR_IDS.map((id) => mirrorTargets[id]), reversing.target, ...surround.targets],
     setCamera(mode) {
       cameraMode = mode;
     },

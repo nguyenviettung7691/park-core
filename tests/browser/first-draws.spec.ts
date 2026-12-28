@@ -4,7 +4,8 @@ import type { FirstDrawsPlan, FirstDrawsReport } from './fixtures/first-draws';
 
 /*
  * The picture hitched whenever something drew for the first time: the first car with its headlights on,
- * its first turn signal, its first time in the overhead view (#171). All of that is done while loading now.
+ * its first turn signal, its first time in the overhead view (#171), and again for the first car in the
+ * reversing camera, which draws into another kind of picture (#195). All of that is done while loading now.
  * This counts it, so it says the same on a slow computer as on a fast one.
  */
 
@@ -15,13 +16,14 @@ test.use({ viewport: { width: 640, height: 360 } });
 
 const drives: readonly (FirstDrawsPlan & { readonly name: string })[] = [
   ...ENVIRONMENT_IDS.map((environmentId, i) => ({
-    name: `free drive, ${environmentId}`, environmentId, seconds: DRIVE_S,
+    name: `free drive, ${environmentId}`, environmentId, seconds: DRIVE_S, pictures: 'low' as const,
     vehicleId: i % 2 === 0 ? 'sedan' as const : 'cuv' as const,
     conditions: { timeOfDay: 'night', weather: 'storm' } as const,
   })),
-  // The other way to drive, in the lesson where the traffic has its headlights on.
+  // The other way to drive, in the lesson where the traffic has its headlights on. Also the better pictures:
+  // once, because software GL takes long over them.
   {
-    name: 'lesson 7', environmentId: 'garage', lesson: 7, seconds: LESSON_S, vehicleId: 'sedan',
+    name: 'lesson 7', environmentId: 'garage', lesson: 7, seconds: LESSON_S, vehicleId: 'sedan', pictures: 'high',
     conditions: { timeOfDay: 'noon', weather: 'clear' },
   },
 ];

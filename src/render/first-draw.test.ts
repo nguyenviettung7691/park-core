@@ -1,10 +1,11 @@
 import {
-  BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, Scene, SpotLight, Vector4, WebGLRenderTarget,
+  BoxGeometry, Color, Group, HalfFloatType, InstancedMesh, Mesh, MeshBasicMaterial, Scene, SpotLight, SRGBColorSpace,
+  Vector4, WebGLRenderTarget,
   type Camera, type Object3D,
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { RendererPort } from '../views/auxiliary';
-import { drawAllOnce } from './first-draw';
+import { drawAllOnce, onePixelOfEachKind } from './first-draw';
 
 function setup() {
   const scene = new Scene();
@@ -35,6 +36,22 @@ function setup() {
   return { scene, wrapper, lamp, beads, beam, renderer, state, target: () => target,
     onRender: (next: typeof render) => { render = next; } };
 }
+
+describe('onePixelOfEachKind', () => {
+  it('tells apart how pixels are stored and how many samples they have, not how large a picture is', () => {
+    const pixels = onePixelOfEachKind([
+      new WebGLRenderTarget(512, 128), new WebGLRenderTarget(64, 64),
+      new WebGLRenderTarget(512, 128, { colorSpace: SRGBColorSpace }),
+      new WebGLRenderTarget(1024, 640, { colorSpace: SRGBColorSpace, samples: 4 }),
+      new WebGLRenderTarget(320, 320, { colorSpace: SRGBColorSpace, samples: 4, generateMipmaps: false }),
+      new WebGLRenderTarget(512, 128, { type: HalfFloatType }),
+    ]);
+    expect(pixels.map(({ width, height, samples, texture: { colorSpace, type } }) =>
+      [width, height, samples, colorSpace, type === HalfFloatType])).toEqual([
+      [1, 1, 0, '', false], [1, 1, 0, SRGBColorSpace, false], [1, 1, 4, SRGBColorSpace, false], [1, 1, 0, '', true],
+    ]);
+  });
+});
 
 describe('drawAllOnce', () => {
   it('draws hidden, culled, layered and empty objects into every target, with the lights as they are', () => {

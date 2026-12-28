@@ -1,12 +1,13 @@
 import {
   WebGLRenderer, type BufferGeometry, type Camera, type Material, type Mesh, type Object3D, type Scene,
+  type WebGLRenderTarget,
 } from 'three';
 import type { EnvironmentId, InputAction, StageId, VehicleId } from '../../../src/contracts';
 import { scenarios } from '../../../src/lessons/scenarios';
 import { createPreview, type PreviewDeps, type PreviewSessionMode } from '../../../src/render/preview';
 import type { SettingsSaveV1 } from '../../../src/runtime-types';
 import {
-  createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES,
+  createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES, type GraphicsQuality,
 } from '../../../src/views/graphics-settings';
 import { npcCarModels, scheduleForMode } from '../../../src/world/actor-schedules';
 import { loadSceneAssets } from '../../../src/world/assets';
@@ -14,7 +15,7 @@ import type { Conditions } from '../../../src/world/weather/conditions';
 import { DEFAULT_WORLD_ELEMENTS } from '../../../src/world/world-elements';
 
 // The app's own preview on a clock of its own, so a minute of traffic takes as long as its frames do.
-// It lists what the graphics card first got to do after loading (#171).
+// It lists what the graphics card first got to do after loading (#171, #195).
 
 export interface FirstDrawsPlan {
   readonly environmentId: EnvironmentId;
@@ -22,6 +23,8 @@ export interface FirstDrawsPlan {
   readonly conditions: Conditions;
   /** Free drive without it. */
   readonly lesson?: StageId;
+  /** Of the mirrors, the reversing camera and the 360° picture: `high` smooths the edges of the last two. */
+  readonly pictures: GraphicsQuality;
   /** Simulated seconds. */
   readonly seconds: number;
 }
@@ -29,8 +32,8 @@ export interface FirstDrawsPlan {
 export interface FirstDrawsReport {
   /** What the drive made the graphics card do for the first time: when, what, and for which object. */
   readonly late: readonly string[];
-  /** Programs that drew something while loading. */
-  readonly drawnPrograms: number;
+  /** Kinds of target that something was drawn into while loading, each with its number of programs. */
+  readonly prepared: Readonly<Record<string, number>>;
   /** The most cars and walkers in the drive at once. */
   readonly mostActors: number;
   /** Every number of lights that lit the scene. */
@@ -64,6 +67,11 @@ function pathOf(object: Object3D): string {
   return names.join('/');
 }
 
+/** Drivers may finish a program once for each of these: how a pixel is stored, and how many samples it has. */
+function kindOf(target: WebGLRenderTarget | null): string {
+  return target ? `${target.texture.colorSpace || 'linear'} picture, ${target.samples} samples` : 'the canvas';
+}
+
 async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
   const scenario = plan.lesson === undefined ? null : scenarios[plan.lesson];
   const environmentId = scenario?.environmentId ?? plan.environmentId;
@@ -85,7 +93,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
   let scene: Scene | null = null;
   let loading = true;
   const late: string[] = [];
-  const drawn = new Set<unknown>();
+  const drawn = new Map<string, Set<number>>();
   const lightCounts = new Set<number>();
   const note = (what: string) => { if (!loading) late.push(`${(timeMs / 1000).toFixed(2)} s: ${what}`); };
   const deps: Partial<PreviewDeps> = {
@@ -102,9 +110,12 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
         if ((object as Mesh & { count?: number }).count === 0) return;
         // A program finishes in the driver when it first draws, long after `info.programs` counts it.
         const { currentProgram } = (renderer.properties.get(material) as { currentProgram: { id: number } });
-        if (drawn.has(currentProgram)) return;
-        drawn.add(currentProgram);
-        note(`program ${currentProgram.id} first draws, for ${pathOf(object)}`);
+        const kind = kindOf(renderer.getRenderTarget());
+        const programs = drawn.get(kind) ?? new Set();
+        drawn.set(kind, programs);
+        if (programs.has(currentProgram.id)) return;
+        programs.add(currentProgram.id);
+        note(`program ${currentProgram.id} first draws into ${kind}, for ${pathOf(object)}`);
       };
       const render = renderer.render;
       renderer.render = (of: Scene, camera: Camera) => {
@@ -118,7 +129,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
   const settings: SettingsSaveV1 = {
     ...createDefaultGraphicsSettings(DEFAULT_GRAPHICS_CAPABILITIES), version: 1, volume: 0, muted: true,
     driverFovDeg: 60, inputSource: 'keyboard', cameraMode: 'driver', overhead: false, trajectory: false,
-    mirrorQuality: 'low', overheadQuality: 'low', ...VIEWS[0],
+    mirrorQuality: plan.pictures, overheadQuality: plan.pictures, ...VIEWS[0],
     // Not a choice in the app, hence the cast. A little more, so that rounding never skips a frame.
     frameRateCap: (DRAWN_PER_S + 0.1) as SettingsSaveV1['frameRateCap'],
   };
@@ -137,7 +148,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
     canvas.focus();
     if (!await preview.requestPointerLock() || !preview.resume()) throw new Error('the drive did not start');
     loading = false;
-    const drawnPrograms = drawn.size;
+    const prepared = Object.fromEntries([...drawn].map(([kind, programs]) => [kind, programs.size]));
     const counts = () => ({ programs: renderer.info.programs?.length ?? 0, ...renderer.info.memory });
     let before = counts();
     const frames = Math.ceil(plan.seconds / FRAME_S);
@@ -163,7 +174,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
       }
       before = after;
     }
-    return { late, drawnPrograms, mostActors, lightCounts: [...lightCounts].sort((a, b) => a - b), stopped };
+    return { late, prepared, mostActors, lightCounts: [...lightCounts].sort((a, b) => a - b), stopped };
   } finally {
     preview.dispose();
   }
