@@ -25,11 +25,13 @@ full suite.
   until you do.
 - Browser specs wait on the app, not the clock. Use the helpers in `tests/browser/frames.ts`.
   Use `page.waitForTimeout` only when nothing observable exists, with a comment saying why.
-- The full-tests workflow runs all unit tests in one job, and the browser suite in five jobs beside it: one lesson
-  journey per vehicle, `driving.spec.ts`, the map and first-draw specs, and every other spec. A job that passes 35
-  minutes on a slow runner needs splitting again: it is stopped at 45. Lesson journeys save the "performance" graphics preset
-  (`useLightGraphics`) because they test lesson logic and software GL is slow. Wait on simulated time (`untilSimulated`, `untilText` in driving.spec), never a wall-clock
-  `timeout:`, for anything the drive produces.
+- The full-tests workflow runs all unit tests in one job, and the browser suite in six jobs beside it: one lesson
+  journey per vehicle, `driving.spec.ts`, the map and first-draw specs, the camera, car shadow and graphics offer
+  specs, and every other spec, new ones included. A unit test fails when a browser test would run in no job or
+  in two. No browser job should take more than about 20 minutes on an ordinary runner; one that passes that, or
+  35 on a slow runner, needs splitting again: it is stopped at 45. Lesson journeys save the "performance" graphics
+  preset (`useLightGraphics`) because they test lesson logic and software GL is slow. Wait on simulated time
+  (`untilSimulated`, `untilText` in driving.spec), never a wall-clock `timeout:`, for anything the drive produces.
 
 # Keep the cursor free
 
