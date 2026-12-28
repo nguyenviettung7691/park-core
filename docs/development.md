@@ -78,9 +78,9 @@ warns. [Changing the user guide](guide/README.md) explains how.
 ## Performance benchmark
 
 The target is 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS and no lost
-simulation time. The reference computer meets it. The minimum computer is a laptop with a Core
-i5-13420H, built-in Intel UHD Graphics and 16 GB of memory. [Results](#results-so-far) has the
-numbers for both.
+simulation time. The reference computer keeps the last two limits and misses the first by about
+1 ms. The minimum computer is a laptop with a Core i5-13420H, built-in Intel UHD Graphics and
+16 GB of memory. [Results](#results-so-far) has the numbers for both.
 
 `/benchmark.html` runs six fixed cases with the traffic running: one for every map, time of day and
 weather. Each warms up for 10 seconds and is measured for 60, so a full run takes about seven
@@ -150,8 +150,7 @@ physics rate or hide mirrors to reach the target.
 
 ### Results so far
 
-Measured on 27 December 2026 with workload version 5, at 60 Hz. Neither computer lost simulation time.
-Version 6 has not been measured yet.
+Measured on 28 December 2026 with workload version 6, at 60 Hz. Neither computer lost simulation time.
 
 - **Reference:** the computer described above, on its Radeon RX 7700 XT, Windows 11, Chrome 159, drawn at
   2560x1440.
@@ -160,19 +159,26 @@ Version 6 has not been measured yet.
 
 | Case | Reference: mean FPS | p95 | Longest frame | Laptop: mean FPS | p95 | Longest frame |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 Basement | 59.9 | 17.2 ms | 37.6 ms | 59.9 | 19.9 ms | 84.1 ms |
-| 2 Two-way street | 59.9 | 17.2 ms | 17.7 ms | 60.0 | 19.6 ms | 24.6 ms |
-| 3 Alley | 59.9 | 17.2 ms | 35.4 ms | 60.0 | 19.6 ms | 23.8 ms |
-| 4 Park | 59.9 | 17.2 ms | 22.8 ms | 60.0 | 19.8 ms | 45.9 ms |
-| 5 Car park | 59.9 | 17.2 ms | 34.5 ms | 60.0 | 20.3 ms | 27.3 ms |
-| 6 One-way street | 59.9 | 17.4 ms | 19.7 ms | 60.0 | 21.2 ms | 35.9 ms |
+| 1 Basement | 59.9 | 18.5 ms | 19.9 ms | 60.0 | 21.2 ms | 27.9 ms |
+| 2 Two-way street | 59.9 | 18.0 ms | 19.5 ms | 60.0 | 21.6 ms | 30.7 ms |
+| 3 Alley | 59.9 | 18.3 ms | 19.6 ms | 60.0 | 20.9 ms | 30.0 ms |
+| 4 Park | 59.9 | 18.2 ms | 19.7 ms | 60.0 | 22.2 ms | 31.8 ms |
+| 5 Car park | 59.9 | 18.7 ms | 20.0 ms | 60.0 | 23.7 ms | 33.6 ms |
+| 6 One-way street | 59.9 | 18.4 ms | 21.7 ms | 60.0 | 22.4 ms | 42.7 ms |
 
-- **The reference computer meets the target** in all six cases.
+- **The reference computer misses the target** in all six cases, by one of the three limits: p95 is 18.0 to
+  18.7 ms, and the limit is 17.5 ms. With version 5 it was 17.2 to 17.4 ms. The other two limits are kept, and
+  it missed no refresh of the screen. The mirrors, the reversing camera and the parts of the 360° picture are
+  each drawn again at a rate of their own, so the frames now differ more in how much they draw, and with that
+  in when they are finished.
 - **The laptop is the minimum computer:** the weakest one measured, and it holds 60 FPS on every map with
   the graphics a new learner gets. A weaker one may do as well, but none has been measured.
 - The laptop has no verdict on the target, which is for 2560x1440. At its own size it is over the p95
-  limit in every case. It still drew about 3,600 frames in each 60 seconds, one for every refresh: what
-  varies is when in each refresh a frame is finished.
+  limit in every case. It missed 36 of about 21,600 refreshes in the six cases together; with version 5 it
+  missed 10, so it has less room left than before.
+- The longest frames of version 5, 84 ms in the basement and 46 ms in the park on the laptop, are gone. One
+  is left: on the one-way street the laptop stops for 43 ms, about 15 seconds into the drive, as it did with
+  versions 3 and 5.
 - The screens hold both computers at 60 FPS, so these numbers do not say how much room is left.
 
 On 26 December, version 3 also ran on the graphics built into the reference computer's processor: 59.9

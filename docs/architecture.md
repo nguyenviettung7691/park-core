@@ -442,8 +442,9 @@ If a value misses its target, fix the behaviour and measure again; do not move t
 | Repeated use | Ten retries or map changes leave nothing behind |
 | Performance | 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS, no lost simulation time |
 
-The reference computer met the performance target on all six maps, with the graphics a new learner
-gets. The minimum computer, a laptop with built-in Intel graphics, held 60 FPS at 1920x1200
+The reference computer held 60 FPS and lost no simulation time on all six maps, with the graphics a
+new learner gets, but its p95 was 18.0 to 18.7 ms, over the limit. The minimum computer, a laptop
+with built-in Intel graphics, held 60 FPS at 1920x1200
 ([results](development.md#results-so-far)). These remain unverified: real wheels and controllers,
 mirrors against a real car, lesson wording reviewed by a Vietnamese driving instructor, and learning
 results with real learners. Passing tests do not establish any of them.
