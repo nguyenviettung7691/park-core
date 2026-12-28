@@ -1584,8 +1584,8 @@ describe('preview lifecycle', () => {
     p.dispose();
     expect(f.deps.exitPointerLock).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    // Ten view targets plus the 1x1 target used only to prewarm render-target programs.
-    expect(targetDispose).toHaveBeenCalledTimes(11);
+    // Ten pictures, and one pixel of each kind of them for the first drawing while loading.
+    expect(new Set(targetDispose.mock.contexts).size).toBe(12);
     expect(add.mock.calls.some(([type]) => type === 'mousemove')).toBe(true);
   });
 

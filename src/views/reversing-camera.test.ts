@@ -6,10 +6,13 @@ import { profiles } from '../vehicle/profiles';
 import { createVehicleRig } from '../vehicle/rig';
 import { addColliderBoxes, createWorld, prototypeSpawn, prototypeYard } from '../world/colliders';
 import { bentHalfSize } from './lens';
-import { distanceGuides, pathGuides, placeReversingCamera, rearEndM, REVERSING_LENS, reversingSpot, type Spot } from './reversing-camera';
+import { distanceGuides, pathGuides as guidesAlong, placeReversingCamera, rearEndM, REVERSING_LENS, reversingSpot, type Spot } from './reversing-camera';
 import { sampleTrajectory } from './trajectory';
 
 const cars = Object.values(profiles);
+
+const pathGuides = (telemetry: VehicleTelemetry, car: typeof cars[number], boxes: readonly ColliderBox[]) =>
+  guidesAlong(telemetry, car, sampleTrajectory(telemetry, car, boxes));
 
 function reversing(car: typeof cars[number], steeringWheelRad: number, headingRad = 0.7): VehicleTelemetry {
   return {

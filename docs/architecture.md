@@ -52,7 +52,9 @@ per number of visible lights, so `src/render/light-variants.ts` prepares every c
 loading to avoid stutter during a drive. Compiling is not enough: the graphics driver finishes a
 program when it first draws, and shapes and textures are uploaded then. So
 `src/render/first-draw.ts` draws the whole scene once for every count, hidden objects included,
-into a single pixel. `tests/browser/first-draws.spec.ts` fails when a drive still draws, compiles
+into a single pixel. It does so on the screen and in every kind of picture the views draw into, because a
+driver may finish a program once more for another way to store pixels or another edge smoothing.
+`tests/browser/first-draws.spec.ts` fails when a drive still draws, compiles
 or uploads something for the first time. Whatever a drive can show must be in the scene, hidden,
 before that step in `src/render/preview.ts`.
 
@@ -97,7 +99,8 @@ Failure therefore wins when a failure and a success fall in the same step.
 |---|---|
 | Sensors | 20 Hz, simulation time |
 | HUD telemetry | up to 20 Hz |
-| Mirrors | up to 15 Hz |
+| Mirrors | up to 15 Hz each, not all in the same frame |
+| Reversing camera | up to 30 Hz |
 | Overhead view | every frame, from parts drawn 20 times a second at 60 FPS (about 7 at low quality) |
 
 Car and wheel positions are interpolated from the same two steps, so wheels never lag the
@@ -221,10 +224,18 @@ device. The HUD, Help and calibration read their labels from it.
   into a target, then a shader that bends it like the lens in `src/views/lens.ts`.
   `src/views/lens-picture.ts` does both for any lens. The guide lines are SVG over the canvas, placed by
   the same lens formula: fixed ones at 0.5, 1.5 and 3 m, and bending ones from the path lines' own
-  samples. Distances count from the physics body, like the parking sensors, which ends 13 cm (sedan) to
+  samples, which are worked out once a frame for both. Distances count from the physics body, like the parking sensors, which ends 13 cm (sedan) to
   18 cm (CUV) behind the drawn bumper. Outdoors at night the bending step also lifts the dark parts.
 
   ![Reversing camera at the moment the car touches a pole, sedan on the left and CUV on the right: the foot of the pole still stands a little way from the bumper](images/app/reversing-camera-contact.png)
+
+- **One timetable** (`src/views/picture-timetable.ts`) says which small pictures a frame draws: the three
+  mirrors, the reversing camera and the next parts of the overhead view. Each has a rate, and every frame
+  draws its share of all of them: two at 60 FPS, and three in every fourth frame. With a clock for each,
+  some frames drew one and others five, and frames that differ in work are finished at uneven moments. A
+  picture that comes on is drawn at once. A new picture gets a rate in the timetable and is drawn when the
+  timetable says so, never by a clock of its own. `src/views/views.test.ts` fails when a frame draws more
+  than three.
 
 - **Picture layout** (`src/views/layout.ts`) puts both pictures at the bottom right, as high as they can
   be without covering the gear letter on the dashboard. `src/views/picture-frames.ts` draws the borders,

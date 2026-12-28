@@ -82,6 +82,10 @@
       "specs": []
     },
     {
+      "paths": ["src/test/full-test-jobs.test.mjs"],
+      "specs": []
+    },
+    {
       "paths": ["tests/browser/paced-frames.ts"],
       "specs": ["graphics-offer.spec.ts"]
     },

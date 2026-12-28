@@ -25,11 +25,12 @@ import type { ColliderBox, RenderFrame, SceneAssets } from '../runtime-types';
 import type { GraphicsSettings } from './graphics-settings';
 import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import { bottomSurfaceY, rayOrientedBoxDistance, toBoxWorld } from '../world/oriented-box';
-import { sampleTrajectory, trajectoryLines } from './trajectory';
+import { sampleTrajectory, trajectoryLines, type TrajectorySample } from './trajectory';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 import { getPictureLayout, type PictureRect } from './layout';
 import { createLensPicture } from './lens-picture';
 import type { PictureFrames } from './picture-frames';
+import { createPictureTimetable } from './picture-timetable';
 import { pathGuides, placeReversingCamera, REVERSING_LENS } from './reversing-camera';
 import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
 import type { MirrorOffsets } from './mirror-adjust';
@@ -56,6 +57,8 @@ const LOCAL_UP = new Vector3(0, 1, 0);
 const LOCAL_RIGHT = new Vector3(1, 0, 0);
 const MIRROR_IDS = ['rear', 'left', 'right'] as const;
 type MirrorId = typeof MIRROR_IDS[number];
+/** The small pictures, which take turns: `picture-timetable.ts` says which of them a frame draws. */
+type PictureId = MirrorId | 'reversing' | 'overhead';
 
 export interface ViewOptions {
   /**
@@ -77,13 +80,15 @@ export interface ViewSystem {
   setLookPose(pose: LookPose): void;
   /** Moves the driver's seat from its nominal position (clamped by the head clearance box). */
   setSeatOffset(seat: SeatOffset): void;
-  /** Makes the next render capture the mirrors regardless of the 15 FPS mirror cap. */
+  /** Makes the next render capture all three mirrors, whichever is due. */
   invalidateMirrors(): void;
   /** Current vehicle-local eye point after seat, head lean and clearance clamp. */
   driverEyeLocal(): Vec3Data;
   setCamera(mode: CameraMode): void;
   /** The main view camera for the current mode (driver or chase). */
   mainCamera(): Camera;
+  /** Every picture that the scene is drawn into, apart from the screen. */
+  pictureTargets(): readonly WebGLRenderTarget[];
   setOverhead(enabled: boolean): void;
   /** Lets the reversing camera come on; it shows only while the gear is in R. */
   setReversingCamera(enabled: boolean): void;
@@ -349,6 +354,10 @@ export function createViews(
   const surround = createSurroundPicture(renderer, scene, assets, profile, {
     quality: quality.overheadQuality, layerMask: OVERHEAD_LAYERS, path: trajectoryGroup, beforeView, nightGain,
   });
+  const timetable = createPictureTimetable<PictureId>({
+    rear: MIRROR_INTERVAL_MS, left: MIRROR_INTERVAL_MS, right: MIRROR_INTERVAL_MS,
+    reversing: REVERSING_INTERVAL_MS, overhead: surround.intervalMs,
+  });
   const ground = new Matrix4();
 
   const target = new Vector3();
@@ -369,10 +378,7 @@ export function createViews(
   let eyeLocal: Vec3Data = assets.anchors.driverEyeLocalM;
   let chaseArmM = CHASE_OFFSET_LOCAL.length();
   let lastChaseTime = Number.NaN;
-  let lastMirrorTime = Number.NEGATIVE_INFINITY;
   let reversingEnabled = false;
-  /** Set while its picture is off, so that it never opens on an old one. */
-  let lastReversingTime = Number.NEGATIVE_INFINITY;
   type Viewport = readonly [number, number, number, number];
   let overheadViewport: Viewport | null = null;
   let reversingViewport: Viewport | null = null;
@@ -446,8 +452,16 @@ export function createViews(
     }
   }
 
-  function updateTrajectory(telemetry: VehicleTelemetry) {
-    const samples = sampleTrajectory(telemetry, profile, boxes);
+  function drawMirror(id: MirrorId) {
+    const camera = mirrorCameras[id], picture = mirrorTargets[id];
+    beforeView(camera);
+    renderAuxiliaryPass(renderer, {
+      scene, camera, target: picture, viewport: [0, 0, picture.width, picture.height],
+      scissor: null, scissorTest: false, layerMask: MIRROR_LAYERS,
+    });
+  }
+
+  function updateTrajectory(samples: readonly TrajectorySample[], telemetry: VehicleTelemetry) {
     const lines = trajectoryLines(samples, profile, boxes, telemetry.pose.positionM[1]);
     leftPath.update(lines.left);
     rightPath.update(lines.right);
@@ -474,8 +488,8 @@ export function createViews(
     });
   }
 
-  function drawReversing(telemetry: VehicleTelemetry, nowMs: number) {
-    if (nowMs - lastReversingTime >= REVERSING_INTERVAL_MS) {
+  function drawReversing(telemetry: VehicleTelemetry, path: readonly TrajectorySample[], due: boolean) {
+    if (due) {
       const { camera, target: picture } = reversing;
       placeReversingCamera(camera, assets.vehicle, profile);
       reversing.setGain(nightGain(camera));
@@ -493,14 +507,13 @@ export function createViews(
         trajectoryGroup.visible = pathShown;
         if (ownLamps) ownLamps.visible = true;
       }
-      options.frames?.path(pathGuides(telemetry, profile, boxes));
-      lastReversingTime = nowMs;
+      options.frames?.path(pathGuides(telemetry, profile, path));
     }
     drawPicture(reversing.scene, reversingOverlayCamera, reversingViewport);
   }
 
-  function drawOverhead(frame: RenderFrame, nowMs: number) {
-    surround.draw(wheelGround(ground, frame, profile), nowMs);
+  function drawOverhead(frame: RenderFrame, due: boolean) {
+    surround.draw(wheelGround(ground, frame, profile), due);
     drawPicture(surround.scene, overlayCamera, overheadViewport);
   }
 
@@ -513,32 +526,24 @@ export function createViews(
     updateDriverCamera();
     updateChaseCamera(nowMs);
     updateMirrorCameras();
-    if (trajectoryEnabled) updateTrajectory(frame.current.telemetry);
+    const { telemetry } = frame.current;
+    // Once for the lines and the reversing camera's guides, and in every frame: it takes longer than a mirror.
+    const path = trajectoryEnabled || pictures.reversing ? sampleTrajectory(telemetry, profile, boxes) : [];
+    if (trajectoryEnabled) updateTrajectory(path, telemetry);
 
-    if (nowMs - lastMirrorTime >= MIRROR_INTERVAL_MS) {
-      for (const id of MIRROR_IDS) {
-        beforeView(mirrorCameras[id]);
-        renderAuxiliaryPass(renderer, {
-          scene,
-          camera: mirrorCameras[id],
-          target: mirrorTargets[id],
-          viewport: [0, 0, mirrorTargets[id].width, mirrorTargets[id].height],
-          scissor: null,
-          scissorTest: false,
-          layerMask: MIRROR_LAYERS,
-        });
-      }
-      lastMirrorTime = nowMs;
-    }
+    const shown = new Set<PictureId>(MIRROR_IDS);
+    if (pictures.reversing) shown.add('reversing');
+    if (pictures.overhead) shown.add('overhead');
+    const due = timetable.next(nowMs, shown);
+    for (const id of MIRROR_IDS) if (due.has(id)) drawMirror(id);
 
     const mainCamera = cameraMode === 'driver' ? driverCamera : chaseCamera;
     beforeView(mainCamera);
     renderer.render(scene, mainCamera);
 
     options.frames?.show(pictures);
-    if (pictures.reversing) drawReversing(frame.current.telemetry, nowMs);
-    else lastReversingTime = Number.NEGATIVE_INFINITY;
-    if (pictures.overhead) drawOverhead(frame, nowMs);
+    if (pictures.reversing) drawReversing(telemetry, path, due.has('reversing'));
+    if (pictures.overhead) drawOverhead(frame, due.has('overhead'));
   }
 
   return {
@@ -550,7 +555,7 @@ export function createViews(
       render(frame, nowMs, everything);
       placePictures();
       surround.invalidate();
-      lastReversingTime = Number.NEGATIVE_INFINITY;
+      timetable.renew('reversing', 'overhead');
     },
     setLookPose(pose) {
       if (!Number.isFinite(pose.yawRad) || !Number.isFinite(pose.pitchRad)) {
@@ -565,7 +570,7 @@ export function createViews(
       seat = next;
     },
     invalidateMirrors() {
-      lastMirrorTime = Number.NEGATIVE_INFINITY;
+      timetable.renew(...MIRROR_IDS);
     },
     driverEyeLocal() {
       return eyeLocal;
@@ -573,6 +578,7 @@ export function createViews(
     mainCamera() {
       return cameraMode === 'driver' ? driverCamera : chaseCamera;
     },
+    pictureTargets: () => [...MIRROR_IDS.map((id) => mirrorTargets[id]), reversing.target, ...surround.targets],
     setCamera(mode) {
       cameraMode = mode;
     },

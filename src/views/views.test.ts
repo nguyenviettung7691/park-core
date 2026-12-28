@@ -15,6 +15,13 @@ import { reflectPoint } from './mirror-optics';
 import { ZERO_MIRROR_OFFSETS } from './mirror-adjust';
 import { GROUND_LAYER_M, SURROUND_SIDES, surroundJoins, surroundShare, wheelGround } from './surround-camera';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
+import { sampleTrajectory } from './trajectory';
+
+// Counted, but as it is.
+vi.mock('./trajectory', async (original) => {
+  const actual = await original<typeof import('./trajectory')>();
+  return { ...actual, sampleTrajectory: vi.fn(actual.sampleTrajectory) };
+});
 
 interface RenderCall {
   readonly scene: Scene;
@@ -406,11 +413,12 @@ describe('camera and auxiliary views', () => {
       fixture.views.setReversingCamera(true);
       for (const gear of ['P', 'N', 'D'] as const) expect(inGear(fixture, gear, 1)).toEqual([]);
       expect(inGear(fixture, 'R', 2)).toEqual(['reversing-camera', 'reversing-composite']);
-      expect(inGear(fixture, 'R', 20)).toEqual(['reversing-composite']);
-      expect(inGear(fixture, 'R', 36)).toEqual(['reversing-camera', 'reversing-composite']);
-      expect(inGear(fixture, 'D', 40)).toEqual([]);
+      const second = Array.from({ length: 60 }, (_, i) => inGear(fixture, 'R', 2 + (i + 1) * 1000 / 60));
+      expect(second.every((names) => names.at(-1) === 'reversing-composite')).toBe(true);
+      expect(second.filter((names) => names.length === 2)).toHaveLength(30);
+      expect(inGear(fixture, 'D', 1010)).toEqual([]);
       // Back in R it opens on a new picture, however soon.
-      expect(inGear(fixture, 'R', 41)).toEqual(['reversing-camera', 'reversing-composite']);
+      expect(inGear(fixture, 'R', 1011)).toEqual(['reversing-camera', 'reversing-composite']);
       expect(lastCameraCall(fixture.renderer, 'reversing-camera').target?.width).toBe(1024);
     });
 
@@ -466,6 +474,54 @@ describe('camera and auxiliary views', () => {
       }
       fixture.views.render(frame, 1);
       expect(fixture.renderer.calls.slice(names.length).map(({ camera }) => camera.name)).toEqual(['driver-camera']);
+    });
+  });
+
+  describe('the work of a frame (#195)', () => {
+    /** Frames of a 60 Hz screen, each starting up to 1 ms early or late, with every picture on. */
+    const drawEverything = (seconds: number) => {
+      const fixture = makeFixture([], undefined, {
+        frames: { place: () => undefined, show: () => undefined, path: () => undefined, dispose: () => undefined },
+      });
+      fixtures.push(fixture);
+      fixture.views.resize(1920, 1080, 1);
+      fixture.views.setOverhead(true);
+      fixture.views.setReversingCamera(true);
+      fixture.views.setTrajectory(true);
+      const frame = makeFrame([0, 0.52, 0], 0, 0, 'R');
+      fixture.content.apply(frame, new PerspectiveCamera());
+      return Array.from({ length: seconds * 60 }, (_, i) => {
+        const from = fixture.renderer.calls.length;
+        vi.mocked(sampleTrajectory).mockClear();
+        fixture.views.render(frame, i * 1000 / 60 + Math.sin(i * 2.4));
+        const names = fixture.renderer.calls.slice(from).map(({ camera }) => camera.name);
+        const mirrors = names.filter((name) => name.startsWith('mirror-'));
+        const reversing = names.filter((name) => name === 'reversing-camera');
+        // The parts of the 360° picture that take one turn together count as one small picture.
+        const turns = partNames(fixture.renderer.calls.slice(from)).length > 0 ? 1 : 0;
+        return { mirrors, reversing, small: mirrors.length + reversing.length + turns, paths: vi.mocked(sampleTrajectory).mock.calls.length };
+      });
+    };
+
+    it('spreads the small pictures over the frames, and draws none of them less often than it should', () => {
+      const seconds = 10;
+      const [first, ...frames] = drawEverything(seconds);
+      expect(first).toMatchObject({ mirrors: { length: 3 }, reversing: { length: 1 }, small: 5 });
+      const counts = frames.map(({ small }) => small);
+      // One part of the 360° picture, and one or two of the others: three mirrors and the reversing camera
+      // are drawn 75 times in 60 frames.
+      expect(Math.max(...counts)).toBe(3);
+      expect(Math.min(...counts)).toBe(2);
+      for (const id of ['rear', 'left', 'right']) {
+        expect(frames.filter(({ mirrors }) => mirrors.includes(`mirror-${id}-camera`)).length).toBeGreaterThanOrEqual(15 * seconds - 1);
+      }
+      expect(frames.filter(({ reversing }) => reversing.length === 1).length).toBeGreaterThanOrEqual(30 * seconds - 1);
+    });
+
+    it('works the path out once in every frame, not again in those that draw the reversing camera', () => {
+      const frames = drawEverything(1);
+      expect(frames.some(({ reversing }) => reversing.length === 0)).toBe(true);
+      expect(new Set(frames.map(({ paths }) => paths))).toEqual(new Set([1]));
     });
   });
 
@@ -829,9 +885,9 @@ describe('the 360° camera (#165)', () => {
       const fixture = open('low', {}, vehicleId);
       fixture.draw(0, standing(vehicleId, stands[0]!));
       const calls = partNames(fixture.renderer.calls).length;
-      // 30 ms at 25 km/h, and turning.
+      // As far as in 30 ms at 25 km/h, and turning, but too soon for a new part.
       const moved = standing(vehicleId, { ...stands[0]!, headingRad: 0.05 }, 0.2);
-      fixture.draw(30, moved);
+      fixture.draw(1, moved);
       expect(partNames(fixture.renderer.calls)).toHaveLength(calls);
       const ground = wheelGround(new Matrix4(), moved, profiles[vehicleId]);
       for (const [x, z] of around(vehicleId, 2)) {
@@ -870,10 +926,14 @@ describe('the 360° camera (#165)', () => {
     };
     const all = 'ground front rear left right';
     expect(drawn('high', [0, 17, 33, 50, 67])).toEqual([all, 'front rear', 'left right', 'ground', 'front rear']);
-    // At most 90 times a second.
-    expect(drawn('high', [0, 7, 14, 21, 28])).toEqual([all, '', 'front rear', '', 'left right']);
-    // At most 20 times a second, to cost no more than the single picture of old.
-    expect(drawn('low', [0, 17, 34, 51, 68, 85, 102, 119, 136, 153])).toEqual([all, '', '', 'front rear', '', '', 'left right', '', '', 'ground']);
+    // 90 times a second, or 20 at low quality, to cost no more than the single picture of old.
+    for (const [quality, turns] of [['high', 90], ['low', 20]] as const) {
+      const [first, ...second] = drawn(quality, Array.from({ length: 145 }, (_, i) => i * 1000 / 144));
+      const parts = second.filter((names) => names !== '');
+      expect(first).toBe(all);
+      expect(Math.abs(parts.length - turns), quality).toBeLessThanOrEqual(1);
+      expect(parts).toEqual(parts.map((_, i) => ['front rear', 'left right', 'ground'][i % 3]));
+    }
   });
 
   it('opens on new pictures, however old the last ones are', () => {

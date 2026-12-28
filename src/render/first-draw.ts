@@ -1,5 +1,27 @@
-import { InstancedMesh, Light, PerspectiveCamera, type Scene, type WebGLRenderTarget } from 'three';
+import {
+  InstancedMesh, Light, PerspectiveCamera, WebGLRenderTarget, type ColorSpace, type PixelFormat, type Scene,
+} from 'three';
 import { renderAuxiliaryPass, type RendererPort } from '../views/auxiliary';
+
+/**
+ * One pixel of every kind of target among `targets`. Dispose them after use.
+ *
+ * Many drivers finish a program again for a target that stores its pixels in another way or has more samples.
+ * The reversing camera and the 360° picture differ from the mirrors in both (#195).
+ */
+export function onePixelOfEachKind(targets: readonly WebGLRenderTarget[]): readonly WebGLRenderTarget[] {
+  const kinds = new Map<string, WebGLRenderTarget>();
+  for (const target of targets) {
+    const { texture: { colorSpace, format, type }, samples, depthBuffer, stencilBuffer } = target;
+    const options = {
+      // three.js types both more widely than a target can have them.
+      colorSpace: colorSpace as ColorSpace, format: format as PixelFormat, type, samples, depthBuffer, stencilBuffer,
+    };
+    const kind = JSON.stringify(options);
+    if (!kinds.has(kind)) kinds.set(kind, new WebGLRenderTarget(1, 1, options));
+  }
+  return [...kinds.values()];
+}
 
 /** Runs `draw` with every object shown wherever the camera looks; the lights stay as they are. */
 function withAllShown(scene: Scene, draw: () => void): void {
