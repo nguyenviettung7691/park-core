@@ -33,8 +33,10 @@ export interface SurroundOptions {
 export interface SurroundPicture {
   /** The whole picture: it fills any square viewport. */
   readonly scene: Scene;
-  /** Draws the pictures that are due. `ground` is the car's ground frame (`wheelGround`). */
-  draw(ground: Matrix4, nowMs: number): void;
+  /** One of the groups is due to be drawn again this long after the one before. */
+  readonly intervalMs: number;
+  /** Lays the pictures under the car's ground frame (`wheelGround`), and draws the next group of them if it is due. */
+  draw(ground: Matrix4, due: boolean): void;
   /** Makes the next `draw` draw all of them. */
   invalidate(): void;
   /** Shows the path estimate or not, for a picture this wide on the screen. */
@@ -48,7 +50,7 @@ type Part = typeof TURNS[number][number];
 const PARTS = ['ground', ...SURROUND_SIDES] as const satisfies readonly Part[];
 
 const QUALITY = {
-  /** At most 90 turns a second: every frame at 60 Hz. */
+  /** 90 turns a second, but one in a frame at most: every frame at 60 Hz. */
   high: { pxPerM: 32, samples: 4, intervalMs: 1000 / 90 },
   /** Seldom enough to cost no more than the single picture of before. The ground still moves with every frame. */
   low: { pxPerM: 16, samples: 0, intervalMs: 1000 / 20 },
@@ -273,7 +275,8 @@ export function createSurroundPicture(
   const middle = new OrthographicCamera();
   middle.name = 'overhead-middle';
   let turn = 0;
-  let lastTurnMs = Number.NEGATIVE_INFINITY;
+  /** None of the pictures can be shown: they are old, or were never drawn. */
+  let stale = true;
   const toPicture = new Matrix4().set(
     1 / SURROUND_REACH_M, 0, 0, 0, 0, 0, -1 / SURROUND_REACH_M, 0, 0, 0, 0, 0, 0, 0, 0, 1);
   const flat = new Matrix4(), shift = new Matrix4();
@@ -281,13 +284,13 @@ export function createSurroundPicture(
 
   return {
     scene: composite,
-    draw(ground, nowMs) {
+    intervalMs,
+    draw(ground, due) {
       if (!carDrawn) drawCar();
-      if (nowMs - lastTurnMs >= intervalMs) {
-        const all = lastTurnMs === Number.NEGATIVE_INFINITY;
-        const parts = all ? TURNS.flat() : TURNS[turn]!;
+      if (due || stale) {
+        const parts = stale ? TURNS.flat() : TURNS[turn]!;
         turn = (turn + 1) % TURNS.length;
-        lastTurnMs = nowMs;
+        stale = false;
         middle.position.copy(vehicle.position);
         middle.updateMatrixWorld(true);
         options.beforeView(middle);
@@ -308,7 +311,7 @@ export function createSurroundPicture(
         group.matrixWorldNeedsUpdate = true;
       }
     },
-    invalidate() { lastTurnMs = Number.NEGATIVE_INFINITY; },
+    invalidate() { stale = true; },
     showPath(shown, widthPx) {
       strokePx = widthPx > 0 ? 2 / widthPx : 0;
       strokes.forEach(({ group }, i) => { group.visible = shown && (i === 0 || widthPx >= THICK_LINES_FROM_PX); });
