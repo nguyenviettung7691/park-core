@@ -18,20 +18,32 @@ const ZEBRA: Place = { environmentId: 'two-way', startAt: { x: 17, z: 0, yawRad:
 const RAMP: Place = { environmentId: 'garage', startAt: { x: 22.9, y: 1.5, z: -12, yawRad: Math.PI } };
 const RAMP_FOOT: Place = { environmentId: 'garage', startAt: { x: 22.9, y: 0.15, z: -1.2, yawRad: Math.PI } };
 
+/**
+ * The first drive a job opens can lose its WebGL context while software GL compiles the shaders
+ * (capture-page.ts). That is the browser, not the shadows, so it is opened once more; a second loss fails.
+ */
 async function open(page: Page, place: Place, conditions = NOON): Promise<void> {
-  await page.goto('/tests/browser/fixtures/car-shadows.html');
-  await page.waitForFunction(() => window.carShadows !== undefined && window.openReversing !== undefined);
-  // The path estimate lies on the ground too.
-  await page.evaluate((plan) => window.openReversing!(plan), {
-    ...place, conditions, vehicleId: 'sedan', worldElements: STILL, settings: { trajectory: true },
-  } satisfies ReversingPlan);
-  await page.evaluate(() => {
-    const drive = window.reversing!;
-    drive.run(0.4);
-    drive.settings({ cameraMode: 'chase' });
-    drive.run(0.2);
-  });
-  expect(await page.evaluate(() => window.reversing!.stopped())).toBeNull();
+  for (let attempt = 0; ; attempt++) {
+    await page.goto('/tests/browser/fixtures/car-shadows.html');
+    await page.waitForFunction(() => window.carShadows !== undefined && window.openReversing !== undefined);
+    // The path estimate lies on the ground too.
+    await page.evaluate((plan) => window.openReversing!(plan), {
+      ...place, conditions, vehicleId: 'sedan', worldElements: STILL, settings: { trajectory: true },
+    } satisfies ReversingPlan);
+    await page.evaluate(() => {
+      const drive = window.reversing!;
+      drive.run(0.4);
+      drive.settings({ cameraMode: 'chase' });
+      drive.run(0.2);
+    });
+    const stopped = await page.evaluate(() => window.reversing!.stopped());
+    if (attempt === 0 && stopped?.startsWith('context-lost')) {
+      test.info().annotations.push({ type: 'webgl-context-lost', description: place.environmentId });
+      continue;
+    }
+    expect(stopped).toBeNull();
+    return;
+  }
 }
 
 for (const { name, place, conditions, views, sloping } of [
@@ -93,4 +105,22 @@ test('the shadow under a car is fainter at night, in fog and in rain', async ({ 
     expect(fainter, JSON.stringify(conditions)).toBeGreaterThan(0);
     expect(fainter, JSON.stringify(conditions)).toBeLessThan(day * 0.85);
   }
+});
+
+// Last in the file: its second page has no third try, so it must not be the job's first.
+test('a WebGL context lost while the drive first draws is opened once more', async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  // The first page loses its context at its first draw, as a GPU process reset does.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('lost-once')) return;
+    sessionStorage.setItem('lost-once', '1');
+    const original = WebGL2RenderingContext.prototype.drawElements;
+    WebGL2RenderingContext.prototype.drawElements = function (this: WebGL2RenderingContext, ...args) {
+      WebGL2RenderingContext.prototype.drawElements = original;
+      original.apply(this, args);
+      this.getExtension('WEBGL_lose_context')?.loseContext();
+    };
+  });
+  await open(page, BAY);
+  expect(test.info().annotations.map((note) => note.type)).toContain('webgl-context-lost');
 });
