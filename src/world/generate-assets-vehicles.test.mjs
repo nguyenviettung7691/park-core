@@ -157,6 +157,17 @@ describe('phase 5 original GLB generator', () => {
       expect(glow.some(({ alpha }) => alpha === 0)).toBe(true);
     });
 
+    it('have the front of every panel outside, the only side the app draws', () => {
+      for (const name of ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit']) {
+        const { geometry } = car.getObjectByName(name);
+        const at = (attribute, i) => new Vector3().fromBufferAttribute(geometry.attributes[attribute], geometry.index.getX(i));
+        for (let i = 0; i < geometry.index.count; i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => at('position', i + k));
+          expect(b.sub(a).cross(c.sub(a)).dot(at('normal', i)), `${name} ${i / 3}`).toBeGreaterThan(-1e-9);
+        }
+      }
+    });
+
     it('are darker when off than the dim red light', () => {
       const { x, y } = face('RearLampsLit');
       const inside = (value, [from, to]) => value > from - 0.002 && value < to + 0.002;

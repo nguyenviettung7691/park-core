@@ -1,10 +1,10 @@
 import {
-  BufferAttribute, Color, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene,
+  BufferAttribute, Color, Frustum, Group, LOD, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene,
   ShaderLib, Vector3, type BufferGeometry, type Camera, type Object3D, type WebGLRenderTarget,
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { RendererPort } from '../views/auxiliary';
-import { CAR_LAMPS, joinLamps } from './car-lamps';
+import { joinLamps } from './car-lamps';
 import { drawAllOnce } from './first-draw';
 
 /** A colour of its own for each lamp, so that a test can tell which ones are drawn. */
@@ -12,9 +12,10 @@ const COLORS = { RearLampsLit: 0.1, BrakeLampsLit: 0.2, ReverseLampsLit: 0.3, Tu
   TurnSignalRightLit: 0.5, HeadlampsLit: 0.6 };
 type LampName = keyof typeof COLORS;
 
-/** A panel of 0.2 x 0.1 m facing back, with vertex colours of 3 or 4 parts. */
+/** A panel of 0.2 x 0.1 m facing back, or ahead for the headlamps, with vertex colours of 3 or 4 parts. */
 function panel(name: LampName, parts: 3 | 4, z: number): Mesh {
   const geometry = new PlaneGeometry(0.2, 0.1);
+  if (name === 'HeadlampsLit') geometry.rotateY(Math.PI);
   const { count } = geometry.attributes.position!;
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(Array.from({ length: count }, () =>
     [COLORS[name], 0, 0, 0.5].slice(0, parts)).flat()), parts));
@@ -91,21 +92,43 @@ describe('joinLamps', () => {
     }
   });
 
-  it('is left out of a view that has none of the lit lamps in it', () => {
-    const { root, joined, light } = car();
-    const camera = new PerspectiveCamera(60, 1, 0.1, 100); // at the driver, looking ahead
+  /** Whether a camera at `z` in the middle of the car's lane, turned by `yawRad`, draws the lamps. */
+  function drawnFrom(root: Object3D, z: number, yawRad = 0): boolean {
+    const camera = new PerspectiveCamera(60, 1, 0.1, 100);
+    camera.position.set(0, 0, z);
+    camera.rotation.y = yawRad;
     camera.updateMatrixWorld();
-    const inView = () => {
-      root.updateMatrixWorld();
-      return new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(
-        camera.projectionMatrix, camera.matrixWorldInverse)).intersectsObject(joined());
-    };
+    root.updateMatrixWorld();
+    // As the renderer does before it draws.
+    root.traverseVisible((node) => { if (node instanceof LOD) node.update(camera); });
+    const frustum = new Frustum().setFromProjectionMatrix(
+      new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    let drawn = false;
+    root.traverseVisible((node) => { if (node instanceof Mesh && node.layers.mask !== 0) drawn ||= frustum.intersectsObject(node); });
+    return drawn;
+  }
+
+  it('is left out of a view that has none of the lit lamps in it', () => {
+    const { root, light } = car();
     light('RearLampsLit', 'BrakeLampsLit');
-    expect(inView()).toBe(false);
+    expect(drawnFrom(root, 8), 'from behind').toBe(true);
+    expect(drawnFrom(root, 8, Math.PI), 'from behind, turned away').toBe(false);
+    light('HeadlampsLit');
+    expect(drawnFrom(root, -8, Math.PI), 'from ahead').toBe(true);
+    expect(drawnFrom(root, -8), 'from ahead, turned away').toBe(false);
+  });
+
+  it('is left out where the lit lamps only show their backs', () => {
+    const { root, light } = car();
+    light('RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit');
+    expect(drawnFrom(root, 0, Math.PI), 'from the seat, looking back').toBe(false);
+    expect(drawnFrom(root, -8, Math.PI), 'from ahead of the car').toBe(false);
     light('RearLampsLit', 'HeadlampsLit');
-    expect(inView()).toBe(true);
-    light('BrakeLampsLit');
-    expect(inView()).toBe(false);
+    expect(drawnFrom(root, -8, Math.PI), 'headlamps on, from ahead').toBe(true);
+    expect(drawnFrom(root, 0, Math.PI), 'headlamps on, from the seat').toBe(false);
+    // The headlamps are out of this view, and the rear lights in it face away.
+    expect(drawnFrom(root, -1.5, Math.PI), 'from between the two').toBe(false);
+    expect(drawnFrom(root, 8), 'and again from behind').toBe(true);
   });
 
   it('sends nothing to the GPU again until a lamp changes', () => {
@@ -146,24 +169,30 @@ describe('joinLamps', () => {
     light();
     const scene = new Scene();
     scene.add(root);
-    let seen: ReturnType<typeof drawn> | undefined;
+    let seen: { shown: boolean; corners: number } | undefined;
     let target: WebGLRenderTarget | null = null;
     const renderer = {
-      render: (_: Scene, camera: Camera) => { seen = drawn(root); expect(camera.layers.mask).toBe(-1); },
+      render: (_: Scene, camera: Camera) => {
+        root.updateMatrixWorld();
+        root.traverseVisible((node) => { if (node instanceof LOD) node.update(camera); });
+        const joined = root.getObjectByName('CarLampsLit') as Mesh;
+        seen = { shown: joined.visible, corners: joined.geometry.drawRange.count };
+      },
       setRenderTarget: (next: WebGLRenderTarget | null) => { target = next; }, getRenderTarget: () => target,
       setViewport: () => undefined, getViewport: (v) => v, setScissor: () => undefined, getScissor: (v) => v,
       setScissorTest: () => undefined, getScissorTest: () => false, setClearColor: () => undefined,
       getClearColor: (c) => c, getClearAlpha: () => 1, clear: () => undefined,
     } satisfies RendererPort;
     drawAllOnce(renderer, scene, [null]);
-    expect(seen).toEqual({ calls: 1, lamps: [...CAR_LAMPS, 'HeadlampsLit'] });
+    // Six lamps of two triangles, though the camera of that step may be anywhere.
+    expect(seen).toEqual({ shown: true, corners: 36 });
     expect(drawn(root)).toEqual({ calls: 0, lamps: [] });
   });
 
   it('leaves lamps that a copy of the car can join again', () => {
     const { root } = car();
     const copy = new Group();
-    copy.add(root.children.find(({ name }) => name !== 'CarLampsLit')!.clone(true));
+    copy.add(root.children[0]!.clone(true));
     joinLamps(copy);
     copy.getObjectByName('BrakeLampsLit')!.visible = true;
     expect(drawn(copy)).toEqual({ calls: 1, lamps: ['BrakeLampsLit'] });

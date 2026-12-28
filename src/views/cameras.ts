@@ -329,6 +329,8 @@ export function createViews(
   });
   reversing.camera.name = 'reversing-camera';
   reversing.camera.layers.mask = MIRROR_LAYERS;
+  // It sits right behind the car's own lamps, whose glow would cover the corners of its picture.
+  const ownLamps = assets.vehicle.getObjectByName('CarLamps');
   const reversingOverlayCamera = overlayCamera.clone();
   reversingOverlayCamera.name = 'reversing-composite';
 
@@ -481,6 +483,7 @@ export function createViews(
       // It has bending lines of its own.
       const pathShown = trajectoryGroup.visible;
       trajectoryGroup.visible = false;
+      if (ownLamps) ownLamps.visible = false;
       try {
         renderAuxiliaryPass(renderer, {
           scene, camera, target: picture, viewport: [0, 0, picture.width, picture.height],
@@ -488,6 +491,7 @@ export function createViews(
         });
       } finally {
         trajectoryGroup.visible = pathShown;
+        if (ownLamps) ownLamps.visible = true;
       }
       options.frames?.path(pathGuides(telemetry, profile, boxes));
       lastReversingTime = nowMs;

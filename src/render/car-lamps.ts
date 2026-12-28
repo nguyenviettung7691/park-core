@@ -1,5 +1,6 @@
 import {
-  BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Sphere, Vector3, type Object3D,
+  BufferAttribute, BufferGeometry, LOD, Mesh, MeshBasicMaterial, Plane, Sphere, Triangle, Vector3, type Camera,
+  type Object3D,
 } from 'three';
 
 /** The lit lamps of a car model, in the order they are drawn: dim rear lights under the brake lights. */
@@ -28,48 +29,87 @@ interface Lamp {
   readonly node: Object3D;
   readonly indices: readonly number[];
   readonly bounds: Sphere;
+  /** The planes of its panels, which show only from in front. */
+  readonly fronts: readonly Plane[];
 }
 
-/** Every lamp of a car as one mesh that holds the triangles of the lit ones only. */
-class CarLamps extends Mesh<BufferGeometry, MeshBasicMaterial> {
+/** The planes that triangles lie in, each once. */
+function planesOf(points: readonly Vector3[], indices: readonly number[]): Plane[] {
+  const planes = new Map<string, Plane>();
+  const triangle = new Triangle();
+  for (let i = 0; i < indices.length; i += 3) {
+    triangle.setFromPointsAndIndices(points as Vector3[], indices[i]!, indices[i + 1]!, indices[i + 2]!);
+    if (triangle.getArea() < 1e-9) continue;
+    const plane = triangle.getPlane(new Plane());
+    planes.set([...plane.normal.toArray(), plane.constant].map((value) => value.toFixed(3)).join(), plane);
+  }
+  return [...planes.values()];
+}
+
+/**
+ * Every lamp of a car as one mesh that holds the triangles of the lit ones only. Its one level of detail is
+ * there because the renderer asks for it per camera: a view that sees no lit lamp from in front, such as the
+ * driver's look back over the rear lights, then costs no draw call.
+ */
+class CarLamps extends LOD {
+  readonly #mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
   readonly #lamps: readonly Lamp[];
-  #lit = '';
+  readonly #eye = new Vector3();
+  #lit: readonly Lamp[] = [];
+  #drawn = '';
 
   constructor(geometry: BufferGeometry, lamps: readonly Lamp[]) {
-    super(geometry, lampMaterial());
+    super();
+    this.name = 'CarLamps';
     this.#lamps = lamps;
-    this.follow();
+    this.#mesh = new Mesh(geometry, lampMaterial());
+    this.#mesh.name = 'CarLampsLit';
+    this.add(this.#mesh);
+    this.#follow();
   }
 
   /** Runs before every render, whoever switched the lamps since the last one. */
   override updateMatrixWorld(force?: boolean) {
-    this.follow();
+    this.#follow();
     super.updateMatrixWorld(force);
   }
 
-  follow() {
-    const lit = this.#lamps.filter(({ node }) => node.visible);
-    this.visible = lit.length > 0;
-    const names = lit.map(({ node }) => node.name).join();
-    if (!this.visible || names === this.#lit) return;
-    this.#lit = names;
-    const index = this.geometry.getIndex()!;
+  #follow() {
+    const { geometry } = this.#mesh;
+    this.#lit = this.#lamps.filter(({ node }) => node.visible);
+    this.#mesh.visible = this.#lit.length > 0;
+    this.#fit(this.#lit);
+    const names = this.#lit.map(({ node }) => node.name).join();
+    if (!this.#mesh.visible || names === this.#drawn) return;
+    this.#drawn = names;
+    const index = geometry.getIndex()!;
     let count = 0;
-    for (const { indices } of lit) {
+    for (const { indices } of this.#lit) {
       (index.array as Uint16Array).set(indices, count);
       count += indices.length;
     }
     index.needsUpdate = true;
-    this.geometry.setDrawRange(0, count);
-    // Of the lit lamps only: a view ahead then leaves out the rear lights.
-    const sphere = lit[0]!.bounds.clone();
-    for (const { bounds } of lit.slice(1)) sphere.union(bounds);
-    this.geometry.boundingSphere = sphere;
+    geometry.setDrawRange(0, count);
+  }
+
+  /** Bounds round these lamps only: a view ahead then leaves out the rear lights. */
+  #fit(lamps: readonly Lamp[]) {
+    const sphere = (this.#mesh.geometry.boundingSphere ??= new Sphere());
+    lamps.forEach(({ bounds }, i) => { if (i === 0) sphere.copy(bounds); else sphere.union(bounds); });
+  }
+
+  override update(camera: Camera) {
+    // The step that draws everything once wants the lamps wherever its camera is.
+    if (!this.#mesh.frustumCulled) return;
+    this.worldToLocal(this.#eye.setFromMatrixPosition(camera.matrixWorld));
+    const facing = this.#lit.filter(({ fronts }) => fronts.some((plane) => plane.distanceToPoint(this.#eye) > 0));
+    this.#mesh.visible = facing.length > 0;
+    this.#fit(facing);
   }
 }
 
 /**
- * Draws all the lamps of the car under `root` in one call, as a mesh `CarLampsLit` in `root`. Each lamp's own
+ * Draws all the lamps of the car under `root` in one call, as a mesh `CarLampsLit`. Each lamp's own
  * mesh stays in its place as the switch: set its `visible`. It draws nothing itself, but a copy of the car
  * has the lamps to join again. The lamps must not move under `root`.
  */
@@ -96,7 +136,8 @@ export function joinLamps(root: Object3D): void {
         color?.itemSize === 4 ? color.getW(i) : 1);
     }
     const own = index ? Array.from(index.array) : points.map((_, i) => i);
-    lamps.push({ node, indices: own.map((i) => first + i), bounds: new Sphere().setFromPoints(points) });
+    lamps.push({ node, indices: own.map((i) => first + i), bounds: new Sphere().setFromPoints(points),
+      fronts: planesOf(points, own) });
     node.layers.disableAll();
   }
   if (lamps.length === 0) return;
@@ -104,7 +145,5 @@ export function joinLamps(root: Object3D): void {
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 4));
   geometry.setIndex(new BufferAttribute(new Uint16Array(lamps.reduce((sum, { indices }) => sum + indices.length, 0)), 1));
-  const joined = new CarLamps(geometry, lamps);
-  joined.name = 'CarLampsLit';
-  root.add(joined);
+  root.add(new CarLamps(geometry, lamps));
 }
