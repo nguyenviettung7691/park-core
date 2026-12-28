@@ -169,7 +169,7 @@ and can be left out with `buildGlb(id, { option: false })`:
 
 | Option | Adds |
 |---|---|
-| `lamps` | `BrakeLampsLit`, `ReverseLampsLit`, `TurnSignalLeftLit`, `TurnSignalRightLit` |
+| `lamps` | `RearLampsLit`, `BrakeLampsLit`, `ReverseLampsLit`, `TurnSignalLeftLit`, `TurnSignalRightLit` |
 | `driverSeat` | `DriverSeat` as its own movable part |
 | `shifter` | Gear gate, `ShifterPivot`, gear letters, parking-brake lever and lamp |
 | `telltales` | `HeadlightLamp`, `WiperLamp` |
@@ -271,10 +271,13 @@ backrest, bolsters and headrest as one mesh, `DriverSeatParts`) sits at its auth
 position plus the seat offset, moved with the driver eye. Vehicles without a node are left untouched;
 geometry alone is not the feature.
 Exterior lamp nodes are hidden by default and shown from telemetry:
-`BrakeLampsLit` (brake above 0.05), `ReverseLampsLit` (gear R) and
-`TurnSignalLeftLit`/`TurnSignalRightLit` (the indicator flash). They sit under
+`RearLampsLit` (headlights on), `BrakeLampsLit` (brake above 0.05), `ReverseLampsLit`
+(gear R) and `TurnSignalLeftLit`/`TurnSignalRightLit` (the indicator flash). They sit under
 `Body`, are one batched unlit mesh each, and parked clones hide them (parked
-clones also fit their bounds without the `*Lit` nodes).
+clones also fit their bounds without the `*Lit` nodes). Their vertex colours have an
+alpha, for the soft glow round a lamp. In the app `src\render\car-lamps.ts` draws all lit
+lamps of a car in one call, so a new lamp must be named in its `CAR_LAMPS`.
+Every panel must face outwards: a lamp seen from behind is not drawn.
 The driven exterior uses outward-only opaque glazing: no transparency sorting,
 with open interior sightlines. That glazing is excluded from mirror passes.
 `ParkedGlazing` is hidden on the driven car and enabled on parked clones.

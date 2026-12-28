@@ -1,5 +1,6 @@
-import { Group, Object3D } from 'three';
-import { expect, it, vi } from 'vitest';
+import { Group, Mesh, Object3D, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { buildGlb } from '../../tools/generate-assets.mjs';
 import type { BodyPose, VehicleTelemetry } from '../contracts';
 import type { PhysicsSnapshot, SceneAssets } from '../runtime-types';
 import {
@@ -7,6 +8,7 @@ import {
   SPEEDOMETER_MAX_KMH, createAssetScene, exteriorLampState, gearLampLit, indicatorLit, shifterOffset,
   speedometerAngleRad,
 } from './asset-scene';
+import { parseGlb } from '../test/parse-glb';
 import { GATE_GEARS } from '../vehicle/shifter';
 
 const identity: BodyPose = {
@@ -175,7 +177,7 @@ it('flashes indicator lamps at 1.5 Hz on simulation time and tolerates missing t
   expect(node('ParkingBrakeLever').rotation.x).toBe(0);
 });
 
-const lampNodes = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
+const lampNodes = ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
 
 it('derives exterior lamp state from telemetry', () => {
   const at = (overrides: Partial<VehicleTelemetry>) => telemetryFrame(overrides).telemetry;
@@ -193,6 +195,16 @@ it('derives exterior lamp state from telemetry', () => {
   expect(exteriorLampState(at({ indicator: 'right', simulationTimeS: 0.1 })).right).toBe(true);
 });
 
+it('lights the rear lights with the headlights, whatever the engine and the brake do', () => {
+  const rear = (overrides: Partial<VehicleTelemetry>) => exteriorLampState(telemetryFrame(overrides).telemetry).rear;
+  expect(rear({ headlights: false })).toBe(false);
+  expect(rear({ headlights: false, brake: 1, gear: 'R', hazard: true })).toBe(false);
+  expect(rear({ headlights: true })).toBe(true);
+  expect(rear({ headlights: true, brake: 1 })).toBe(true);
+  // The beams on the road stay on without the engine too.
+  expect(rear({ headlights: true, ignition: false })).toBe(true);
+});
+
 it('toggles the exterior lit lamp nodes from current telemetry and tolerates their absence', () => {
   const { assets, node } = cockpitAssets();
   for (const name of lampNodes) {
@@ -202,8 +214,12 @@ it('toggles the exterior lit lamp nodes from current telemetry and tolerates the
   }
   const sceneContent = createAssetScene(assets);
   for (const name of lampNodes) expect(node(name).visible, name).toBe(false);
+  const lightsOn = telemetryFrame({ headlights: true });
+  sceneContent.apply({ previous: telemetryFrame({}), current: lightsOn, alpha: 0.5 });
+  for (const name of lampNodes) expect(node(name).visible, name).toBe(name === 'RearLampsLit');
   const frame = telemetryFrame({ brake: 0.5, gear: 'R', indicator: 'left', simulationTimeS: 0.1 });
   sceneContent.apply({ previous: telemetryFrame({}), current: frame, alpha: 0.5 });
+  expect(node('RearLampsLit').visible).toBe(false);
   expect(node('BrakeLampsLit').visible).toBe(true);
   expect(node('ReverseLampsLit').visible).toBe(true);
   expect(node('TurnSignalLeftLit').visible).toBe(true);
@@ -401,4 +417,57 @@ it('ignition off darkens the cluster, rests the needle, and keeps hazard flashin
   for (const name of ['ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'GearLampD']) {
     expect(node(name).visible, name).toBe(true);
   }
+});
+
+describe.each(['sedan', 'cuv'] as const)('the outside of the learner\'s %s', (id) => {
+  async function outside() {
+    const { assets } = cockpitAssets();
+    const vehicle = (await parseGlb(buildGlb(id))) as Group;
+    const wheels = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].map((name) => vehicle.getObjectByName(name)!);
+    const sceneContent = createAssetScene({ ...assets, vehicle, npcVehicles: { sedan: vehicle, cuv: vehicle },
+      wheelNodes: wheels as never });
+    /** The meshes a render draws, without those of the cabin. */
+    const drawn = (overrides: Partial<VehicleTelemetry>) => {
+      const frame = telemetryFrame(overrides);
+      sceneContent.apply({ previous: frame, current: frame, alpha: 1 });
+      sceneContent.scene.updateMatrixWorld();
+      const cabin = new Set<Object3D>();
+      vehicle.getObjectByName('Cockpit')!.traverse((node) => { cabin.add(node); });
+      const names: string[] = [];
+      vehicle.traverseVisible((node) => {
+        if (node instanceof Mesh && node.layers.mask !== 0 && !cabin.has(node)) names.push(node.name);
+      });
+      return names;
+    };
+    return { vehicle, drawn };
+  }
+
+  it('is drawn in one call more with any number of lamps lit', async () => {
+    const { drawn } = await outside();
+    const dark = drawn({});
+    const more = (overrides: Partial<VehicleTelemetry>) => drawn(overrides).filter((name) => !dark.includes(name));
+    expect(more({ headlights: true })).toEqual(['CarLampsLit']);
+    expect(more({ headlights: true, brake: 1, gear: 'R', hazard: true, simulationTimeS: 0.1 })).toEqual(['CarLampsLit']);
+    expect(drawn({})).toEqual(dark);
+  });
+
+  it('has the mirror housings in one mesh with the details, which pays for that call', async () => {
+    const raw = (await parseGlb(buildGlb(id))) as Group;
+    const { vehicle } = await outside();
+    const housings = ['MirrorHousingRear', 'MirrorHousingLeft', 'MirrorHousingRight'];
+    const corners = (root: Object3D, names: readonly string[]) => {
+      root.position.set(0, 0, 0);
+      root.updateMatrixWorld(true);
+      return names.flatMap((name) => {
+        const mesh = root.getObjectByName(name) as Mesh;
+        const { position } = mesh.geometry.attributes;
+        return Array.from({ length: position!.count }, (_, i) =>
+          new Vector3().fromBufferAttribute(position!, i).applyMatrix4(mesh.matrixWorld));
+      });
+    };
+    for (const name of housings) expect(vehicle.getObjectByName(name), name).toBeUndefined();
+    const merged = corners(vehicle, ['ExteriorDetails']), separate = corners(raw, ['ExteriorDetails', ...housings]);
+    expect(merged).toHaveLength(separate.length);
+    expect(Math.max(...merged.map((at, i) => at.distanceTo(separate[i]!)))).toBeLessThan(1e-5);
+  });
 });

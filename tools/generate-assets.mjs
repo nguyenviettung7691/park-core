@@ -138,7 +138,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
 
   function addFloatAccessor(values, type, target, withBounds = false) {
     const view = pushBinary(floatBuffer(values), target);
-    const count = values.length / (type === 'VEC3' ? 3 : type === 'VEC2' ? 2 : 1);
+    const count = values.length / ({ VEC4: 4, VEC3: 3, VEC2: 2 }[type] ?? 1);
     const accessor = { bufferView: view, componentType: 5126, count, type };
     if (withBounds) {
       const triples = Array.from({ length: count }, (_, index) =>
@@ -175,13 +175,14 @@ function createGltf(assetId, dimensionsM, origin, options) {
   function addMesh(name, parent, geometry, materialColor, translation = [0, 0, 0], rotation) {
     const positionAccessor = addFloatAccessor(geometry.positions, 'VEC3', 34962, true);
     const normalAccessor = addFloatAccessor(geometry.normals, 'VEC3', 34962);
-    const colorAccessor = addFloatAccessor(geometry.colors, 'VEC3', 34962);
+    const colorAccessor = addFloatAccessor(geometry.colors, geometry.rgba ? 'VEC4' : 'VEC3', 34962);
     const indexAccessor = addIndexAccessor(geometry.indices);
     const materialIndex = materials.length;
     materials.push({
       name: `${name} vertex-color`,
       pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 },
       doubleSided: !geometry.singleSided,
+      ...(geometry.rgba ? { alphaMode: 'BLEND' } : {}),
       extensions: { KHR_materials_unlit: {} },
     });
     const meshIndex = meshes.length;

@@ -56,7 +56,7 @@ describe('parked vehicle artwork', () => {
   it('hides the telemetry-driven exterior lit lamps on parked clones', () => {
     const template = vehicleTemplate();
     const exterior = template.getObjectByName('Exterior')!;
-    const names = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
+    const names = ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
     for (const name of names) {
       const lamp = new Object3D();
       lamp.name = name;
@@ -74,10 +74,12 @@ describe('parked vehicle artwork', () => {
     const plain = createParkedVehicle(vehicleTemplate(), collider);
     const template = vehicleTemplate();
     // A lit panel well outside the body (like a side repeater 7 mm outboard, exaggerated).
-    const lamp = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshBasicMaterial());
-    lamp.name = 'TurnSignalLeftLit';
-    lamp.position.set(-3, 0, 0);
-    template.getObjectByName('Exterior')!.add(lamp);
+    for (const [name, x] of [['TurnSignalLeftLit', -3], ['RearLampsLit', 4]] as const) {
+      const lamp = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshBasicMaterial());
+      lamp.name = name;
+      lamp.position.set(x, 0, 0);
+      template.getObjectByName('Exterior')!.add(lamp);
+    }
     const lit = createParkedVehicle(template, collider);
     const shape = (car: Object3D) => car.children[0]!;
     expect(shape(lit).scale.toArray()).toEqual(shape(plain).scale.toArray());

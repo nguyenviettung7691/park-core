@@ -39,6 +39,12 @@ paints on a floor may be higher than 3 cm, or it shows through. `src/render/ligh
 says how dark they are at each time of day and in each weather.
 `tests/browser/car-shadows.spec.ts` measures that they never flicker.
 
+`src/render/car-lamps.ts` draws all lit lamps of a car as one mesh, so a car takes one draw call for them,
+and none in a view that sees them only from behind. The model's own lamp nodes stay as switches: code
+sets their `visible`, and they draw nothing themselves. Lamps fade in fog at half the rate of the car, so
+that braking still shows. The reversing camera leaves out the learner's own lamps: it sits right behind them,
+and their glow would cover the corners of its picture.
+
 Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
 for simple lit ones at load, so time of day, weather and headlights work. It adds one small
 shader patch, which keeps the dashboard readable at night. three.js compiles one program

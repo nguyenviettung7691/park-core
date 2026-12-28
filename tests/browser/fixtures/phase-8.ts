@@ -45,8 +45,8 @@ export type Shot = 'front' | 'rear' | 'side' | 'driver' | 'driver-neutral' |
   'lamps-rear' | 'lamps-front' | 'curb-closeup' | 'console' | 'overhead-inset' |
   'parked-closeup' | 'npc-closeup';
 /** Exterior lamp states for review: telemetry-driven except all-lit, which shows every lit node. */
-export type LampState = 'unlit' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
-export const LAMP_NODES = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
+export type LampState = 'unlit' | 'lights' | 'brake' | 'reverse' | 'left' | 'right' | 'all-lit';
+export const LAMP_NODES = ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'] as const;
 export const GEAR_LAMP_NODES = ['GearLampP', 'GearLampR', 'GearLampN', 'GearLampD'] as const;
 /**
  * Cluster states for review (issue #96): seatbelt, hazard and ignition, with the other lamps switched on.
@@ -575,6 +575,7 @@ async function setup() {
         ...base,
         // t = 0 is inside the indicator's lit half-period.
         simulationTimeS: 0,
+        headlights: state === 'lights' || state === 'all-lit',
         brake: state === 'brake' || state === 'all-lit' ? 1 : 0,
         gear: state === 'reverse' || state === 'all-lit' ? 'R' as const : 'P' as const,
         indicator: state === 'left' ? 'left' as const : state === 'right' ? 'right' as const : 'off' as const,

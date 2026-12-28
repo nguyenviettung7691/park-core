@@ -437,6 +437,29 @@ describe('camera and auxiliary views', () => {
       expect(path.visible).toBe(true);
     });
 
+    it("leaves out the learner's own lamps, which would glow in its corners, but not those of other cars", () => {
+      const profile = profiles.sedan;
+      const content = buildPrototypeScene(profile, []);
+      const [own, other] = [new Group(), new Group()];
+      for (const lamps of [own, other]) lamps.name = 'CarLamps';
+      content.assets.vehicle.add(own);
+      content.scene.add(other);
+      const renderer = new FakeRenderer();
+      const views = createViews(renderer, content.scene, content.assets, profile, [],
+        { mirrorQuality: 'high', overheadQuality: 'high' });
+      fixtures.push({ content, renderer, views, draw: () => undefined, boxes: [] });
+      views.resize(1920, 1080, 1);
+      views.setReversingCamera(true);
+      const shown = new Map<string, boolean[]>();
+      renderer.onRender = () => { shown.set(renderer.calls.at(-1)!.camera.name, [own.visible, other.visible]); };
+      views.render(makeFrame([0, 0.52, 0], 0, 0, 'R'), 0);
+      expect(shown.get('reversing-camera')).toEqual([false, true]);
+      for (const name of ['driver-camera', 'mirror-rear-camera', 'mirror-left-camera']) {
+        expect(shown.get(name), name).toEqual([true, true]);
+      }
+      expect(own.visible).toBe(true);
+    });
+
     it('draws every picture once when asked for everything, and then only what is on', () => {
       const fixture = makeFixture();
       fixtures.push(fixture);

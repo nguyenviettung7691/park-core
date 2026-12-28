@@ -52,4 +52,8 @@ Xi-nhan báo cho người khác biết bạn sắp rẽ hoặc tấp vào đâu.
 2. Nhấn {key:wipers} để bật gạt mưa.
 3. Nhấn lại phím tương ứng khi không cần nữa.
 
-> Nếu bạn quên, Park-Core nhắc ngay phía trên thẻ cảm biến, trừ khi xe ở dưới mái che.
+Đèn phía sau của mọi xe cho biết xe đang làm gì:
+
+- **Đỏ mờ:** xe đang bật đèn pha.
+- **Đỏ sáng, có thêm vạch sáng ở giữa:** xe đang phanh.
+- **Trắng, ngay trên đèn đỏ:** xe đang cài số lùi.

@@ -6,6 +6,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Indicator, VehicleId } from '../contracts';
 import { profiles } from '../vehicle/profiles';
+import { CAR_LAMPS, HEADLAMPS, joinLamps } from './car-lamps';
 import { makeLit } from './lit-materials';
 import { mergeShell } from './merge-shell';
 import { instanceParts } from './part-instances';
@@ -102,7 +103,6 @@ function beamIntensity(lamp: Vector3, forward: Vector3, aboveM: number, learnerL
 
 const WHEELS = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'] as const;
 const WIPER_ARMS = ['WiperArmLeft', 'WiperArmRight'];
-const LIT_LAMPS = ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
 
 export interface NpcCarPose {
   readonly strideM: number;
@@ -132,7 +132,7 @@ export interface NpcCar {
  * A true-proportion NPC car: the template's exterior and wheels, scaled uniformly to the
  * model's body length. Wheels spin about their axle inside a steer pivot, so roll and steer
  * compose. To cost few draw calls the fixed shell is one mesh, and the wheels and the wiper arms
- * are one instanced mesh each, whose copies follow the named nodes. Lamps are meshes; the
+ * are one instanced mesh each, whose copies follow the named nodes. All lamps are one mesh too; the
  * headlights add one combined `SpotLight` beam (mirroring the learner's lamps) and two additive
  * glare sprites that fade with the viewing angle. All materials are made light-receiving so
  * either model's body picks up other cars' beams.
@@ -190,7 +190,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
   // Lit lamp panels start hidden and stay out of the bounds fit (Box3.setFromObject counts
   // hidden children; outboard panels would rescale the car).
   const lamps: { lamp: Object3D; parent: Object3D }[] = [];
-  for (const name of LIT_LAMPS) {
+  for (const name of CAR_LAMPS) {
     const lamp = shape.getObjectByName(name);
     if (!lamp?.parent) continue;
     lamp.visible = false;
@@ -215,14 +215,14 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
     -(bounds.min.z + bounds.max.z) / 2 * scale);
   root.add(shape);
 
-  // Both panels are one mesh: they switch together, so they cost one draw call.
   const headlamps = new Mesh(mergeGeometries([-1, 1].map((side) =>
     new PlaneGeometry(...HEADLAMP_SIZE_M).rotateY(Math.PI) // faces −z
       .translate(side * (bodyWidthM / 2 - HEADLAMP_INSET_M), HEADLAMP_HEIGHT_M, -bodyLengthM / 2 - HEADLAMP_PROUD_M))),
   new MeshBasicMaterial({ color: HEADLAMP_COLOR }));
-  headlamps.name = 'HeadlampsLit';
+  headlamps.name = HEADLAMPS;
   headlamps.visible = false;
   root.add(headlamps);
+  joinLamps(root);
 
   const forward = new Vector3();
   const lampAt = new Vector3();
@@ -236,7 +236,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
     const sprite = new Sprite(material);
     sprite.name = side < 0 ? 'NpcGlareLeft' : 'NpcGlareRight';
     sprite.scale.setScalar(GLARE_SIZE_M);
-    // Proud of the depth-writing lamp panels so the halo's bright centre never z-fights them.
+    // Proud of the lamp panels so the halo's bright centre never z-fights them.
     sprite.position.set(side * (bodyWidthM / 2 - HEADLAMP_INSET_M), HEADLAMP_HEIGHT_M,
       -bodyLengthM / 2 - GLARE_PROUD_M);
     sprite.visible = false;
@@ -276,6 +276,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
     return beamIntensity(beamFrom, beamForward, aboveM, lengthM);
   }
 
+  const rear = shape.getObjectByName('RearLampsLit');
   const brake = shape.getObjectByName('BrakeLampsLit');
   const reverse = shape.getObjectByName('ReverseLampsLit');
   const turnLeft = shape.getObjectByName('TurnSignalLeftLit');
@@ -287,6 +288,7 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
       const spin = -pose.strideM / profile.tireRadiusM;
       for (const wheel of wheels) wheel.rotation.x = spin;
       for (const pivot of steerPivots) pivot.rotation.y = pose.steerRad;
+      if (rear) rear.visible = headlights;
       if (brake) brake.visible = pose.braking;
       if (reverse) reverse.visible = pose.reversing;
       const flashOn = Math.floor(timeS * BLINK_HZ * 2) % 2 === 0;
