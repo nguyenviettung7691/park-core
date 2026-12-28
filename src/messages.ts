@@ -462,6 +462,8 @@ export const vi = {
   retry: 'Thử lại',
   reload: 'Tải lại trang',
   offlineReady: 'Sẵn sàng dùng ngoại tuyến',
+  updateChecking: 'Đang tìm phiên bản mới…',
+  updateFetching: 'Đang tải phiên bản mới…',
   updateAvailable: 'Đã có phiên bản mới.',
   updateNow: 'Cập nhật ngay',
   installApp: 'Cài đặt ứng dụng',

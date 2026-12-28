@@ -65,11 +65,16 @@ async function leaveDrive(page: Page) {
   await page.getByRole('button', { name: vi.closePreview, exact: true }).click();
 }
 
+/** The menu looks for an update each time it opens. */
+async function reopenMenu(page: Page) {
+  await openSettings(page, 'view');
+  await closeSettings(page);
+}
+
 /** Publishes release 2 and returns to the menu, which checks for it. */
 async function offerReleaseTwo(page: Page) {
   server.publish(2);
-  await openSettings(page, 'view');
-  await closeSettings(page);
+  await reopenMenu(page);
   await expect(page.locator('#update-available')).toHaveText(vi.updateAvailable, { timeout: 60_000 });
 }
 
@@ -187,6 +192,68 @@ test('an update is offered in the menu and replaces the whole release', async ({
     await expect.poll(() => releaseOf(page, path), { message: path }).toBe('2');
   }
   await expect.poll(() => savedCount(page)).toBe(savedPaths().length);
+});
+
+const WORKER = /^\/sw\.js$/;
+const LAST_MAP = /\/alley\.glb$/;
+
+test('the menu says that it looks for an update and that it fetches one (#198)', async ({ page }) => {
+  await openApp(page);
+  await waitReady(page);
+  const progress = page.locator('.menu-header #update-progress');
+  const history = page.getByRole('button', { name: vi.openHistory, exact: true });
+  await expect(progress).toBeHidden();
+  server.publish(2);
+  server.hold(WORKER);
+  await reopenMenu(page);
+  await history.focus();
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveText(vi.updateChecking);
+  server.hold(LAST_MAP);
+  await expect(progress).toHaveText(vi.updateFetching);
+  await expect(progress).toBeVisible();
+  await expect(page.locator('#offline-ready')).toHaveText(vi.offlineReady);
+  server.hold(null);
+  await expect(page.locator('#update-available')).toHaveText(vi.updateAvailable, { timeout: 60_000 });
+  await expect(progress).toBeHidden();
+  await expect(history).toBeFocused();
+});
+
+test('an update that cannot be looked for or fetched leaves the menu as it was (#198)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openApp(page);
+  await waitReady(page);
+  const progress = page.locator('#update-progress');
+  const asBefore = async () => {
+    await expect(progress).toBeHidden({ timeout: 30_000 });
+    await expect(page.locator('#offline-ready')).toHaveText(vi.offlineReady);
+    await expect(page.locator('#update-available')).toHaveText('');
+    await expect(page.locator('#update-now')).toBeHidden();
+  };
+  server.publish(2);
+
+  // The download breaks off.
+  server.hold(LAST_MAP);
+  await reopenMenu(page);
+  await expect(progress).toHaveText(vi.updateFetching);
+  await expect(progress).toBeVisible();
+  server.failOn(LAST_MAP);
+  server.hold(null);
+  await asBefore();
+
+  // The network goes away while the app looks.
+  server.hold(WORKER);
+  await reopenMenu(page);
+  await expect(progress).toHaveText(vi.updateChecking);
+  await expect(progress).toBeVisible();
+  await server.stop();
+  await asBefore();
+
+  // Offline from the start.
+  await reopenMenu(page);
+  await asBefore();
+  expect(errors).toEqual([]);
 });
 
 test('an update keeps saved data', async ({ page }) => {
