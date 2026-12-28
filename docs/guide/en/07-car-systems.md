@@ -52,10 +52,8 @@ The headlights help you see in the dark or in fog. The wipers clear rain off the
 2. Press {key:wipers} to turn on the wipers.
 3. Press the same key again when you no longer need them.
 
-The lights at the back tell you what a car is doing. They work the same on your car and on the others:
+The lights at the back of every car tell you what it is doing:
 
 - **Dim red:** its headlights are on.
 - **Bright red, with a bar of light in the middle:** it is braking.
 - **White, just above the red:** it is in reverse.
-
-> If you forget, Park-Core reminds you above the sensor card, unless the car is under a roof.
