@@ -27,12 +27,12 @@
   },
   "dependencies": {
     "cannon-es": "0.20.0",
-    "three": "0.187.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "^25.9.13",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "31.3.0",
     "marked": "18.4.4",
