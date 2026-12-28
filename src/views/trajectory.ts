@@ -89,18 +89,15 @@ function sweptFootprint(previous: Footprint, current: Footprint): Point2[] {
   return [...lower, ...upper];
 }
 
-function overlapsSolid(
-  vehiclePolygon: readonly Point2[],
-  boxes: readonly ColliderBox[],
-): boolean {
-  return boxes.some((box) => {
-    if (box.kind === 'ground') return false;
-    const obstaclePolygon: readonly Point2[] = boxFootprint(box).map(
-      (point) => [point[0], point[2]],
-    );
-    return !separates(vehiclePolygon, obstaclePolygon);
-  });
+/** Outlines of the solid boxes that come within `reachM` of a point: a map has hundreds, and a path meets a few. */
+function solidsNear(boxes: readonly ColliderBox[], [x, , z]: Vec3Data, reachM: number): readonly (readonly Point2[])[] {
+  return boxes.filter(({ kind, centerM, halfExtentsM }) => kind !== 'ground' &&
+    Math.hypot(centerM[0] - x, centerM[2] - z) <= reachM + Math.hypot(halfExtentsM[0], halfExtentsM[2]))
+    .map((box) => boxFootprint(box).map((point): Point2 => [point[0], point[2]]));
 }
+
+const overlaps = (vehiclePolygon: readonly Point2[], solids: readonly (readonly Point2[])[]): boolean =>
+  solids.some((solid) => !separates(vehiclePolygon, solid));
 
 export function sampleTrajectory(
   telemetry: VehicleTelemetry,
@@ -138,15 +135,16 @@ export function sampleTrajectory(
   };
 
   const samples: TrajectorySample[] = [atDistance(0)];
-  if (direction === 0 || overlapsSolid(
-    samples[0].envelope.map((point) => [point[0], point[2]]), boxes,
-  )) return samples;
+  if (direction === 0) return samples;
+  // No corner of the car is further from its rear axle than its length and width together.
+  const solids = solidsNear(boxes, start, MAX_DISTANCE_M + profile.bodySizeM[2] + profile.mirrorWidthM);
+  if (overlaps(samples[0]!.envelope.map((point) => [point[0], point[2]]), solids)) return samples;
 
   const steps = Math.round(MAX_DISTANCE_M / SAMPLE_STEP_M);
   let previous = samples[0]!;
   for (let step = 1; step <= steps; step++) {
     const sample = atDistance(step * SAMPLE_STEP_M);
-    if (overlapsSolid(sweptFootprint(previous.envelope, sample.envelope), boxes)) break;
+    if (overlaps(sweptFootprint(previous.envelope, sample.envelope), solids)) break;
     samples.push(sample);
     previous = sample;
   }
@@ -187,18 +185,14 @@ export function trajectoryLines(
       sample.rearAxleM[2] + side * rightZ * profile.trackM / 2,
     );
   };
+  // Every corner is an end of up to four lines, but its floor is looked up once.
+  const corners = samples.map((sample) => sample.envelope.map(([x, , z]) => lifted(x, z)));
   const envelope: Vec3Data[] = [];
-  for (let i = 0; i < samples.length; i++) {
-    const sample = samples[i];
-    if (!sample) continue;
-    for (let corner = 0; corner < 4; corner++) {
-      const start = sample.envelope[corner];
-      const end = sample.envelope[(corner + 1) % 4];
-      if (start && end) envelope.push(lifted(start[0], start[2]), lifted(end[0], end[2]));
-      const nextCorner = samples[i + 1]?.envelope[corner];
-      if (nextCorner && start) envelope.push(lifted(start[0], start[2]), lifted(nextCorner[0], nextCorner[2]));
-    }
-  }
+  corners.forEach((outline, i) => outline.forEach((start, corner) => {
+    envelope.push(start, outline[(corner + 1) % 4]!);
+    const next = corners[i + 1]?.[corner];
+    if (next) envelope.push(start, next);
+  }));
   return {
     left: samples.map((sample) => rearWheel(sample, -1)),
     right: samples.map((sample) => rearWheel(sample, 1)),

@@ -130,6 +130,18 @@ describe('sampleTrajectory', () => {
   });
 });
 
+describe('sampleTrajectory beside a long wall', () => {
+  it('ends the path at a wall whose middle is far away', () => {
+    const wall: ColliderBox = {
+      id: 'wall', kind: 'obstacle', centerM: [38, 1, -5], halfExtentsM: [40, 1, 0.2], yawRad: 0,
+    };
+    const near = sampleTrajectory(makeTelemetry(), profile, [{ ...wall, centerM: [0, 1, -5] }]);
+    expect(near.length).toBeGreaterThan(1);
+    expect(near.length).toBeLessThan(31);
+    expect(sampleTrajectory(makeTelemetry(), profile, [wall])).toEqual(near);
+  });
+});
+
 describe('trajectoryLines', () => {
   const l1: ColliderBox = {
     id: 'l1', kind: 'ground', centerM: [0, 2.7, 0], halfExtentsM: [20, 0.1, 20], yawRad: 0,
