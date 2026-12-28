@@ -10,7 +10,7 @@ import { externalLink } from './info-popup';
 import { mountInstallButton } from './install-button';
 import { createLessonIllustration } from './lesson-illustrations';
 import { el, icon, type MenuIcon } from './menu-icons';
-import { mountOfflineReady, mountOfflineUpdate } from './offline-status';
+import { mountOfflineStatus } from './offline-status';
 import type { InputSetup } from './screens';
 import { prepareIcon } from './session-prepare';
 import { renderVehiclePanel } from './vehicle-panel';
@@ -79,7 +79,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   el('span', 'eyebrow eyebrow--chip menu-chip', titleRow, vi.menuChip);
   el('p', 'menu-tagline', titles, vi.menuTitle);
   const status = el('div', 'menu-status', header);
-  mountOfflineReady(status, deps.offline);
+  mountOfflineStatus(status, deps.offline, () => onAction({ type: 'apply-update' }));
   mountInstallButton(status, deps.installAvailable === true, () => onAction({ type: 'install-app' }));
 
   // 2. History, help, settings and the guide
@@ -170,11 +170,10 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
     card.addEventListener('click', () => onAction({ type: 'preview-stage', stageId }), { signal });
   }
 
-  // Storage and update notices sit above the panels.
+  // Storage notices sit above the panels.
   const notices = el('div', 'menu-notices', body);
   deps.persistenceNotices(notices);
   if (!notices.childElementCount) notices.remove();
-  mountOfflineUpdate(body, deps.offline, () => onAction({ type: 'apply-update' }));
 
   // 5. What to drive and how, then free drive
   renderVehiclePanel(body, context, deps);

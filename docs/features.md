@@ -289,10 +289,13 @@ remembered and the app does not ask again; after a yes to the middle level, the 
 
 ## Offline use and installation
 
-After one complete visit online, the whole app works without internet. The download, user guide included, is about 17 MB and runs in the background. The menu shows *Sẵn sàng dùng ngoại tuyến* when it is done.
+After one complete visit online, the whole app works without internet. The download, user guide included, is about 17 MB and runs in the background. The top right corner of the menu shows *Sẵn sàng dùng ngoại tuyến* when it is done, and below it the version and the build, such as *0.5.0 · 61fce57*.
 
-When a new version has downloaded, the menu shows *Đã có phiên bản mới.* with *Cập nhật
-ngay*. It never interrupts a drive, and saved progress is kept.
+Each time the menu opens, the app looks for a new version. The same corner says so with a moving bar,
+*Đang tìm phiên bản mới…* and then *Đang tải phiên bản mới…*, without a percentage, because the browser
+does not report one. A check that ends within 0.3 seconds shows nothing. When the new version has
+downloaded, *Đã có phiên bản mới.* stands there with *Cập nhật ngay*. It never interrupts a drive, and
+saved progress is kept.
 
 In browsers that offer it, such as Chrome and Edge on desktop, the menu also shows *Cài đặt
 ứng dụng*. The installed app has its own window and the same features.

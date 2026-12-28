@@ -3,10 +3,11 @@ import type { AttemptSummary, EnvironmentId, StageId, Vec3Data } from '../../src
 import { STAGE_IDS } from '../../src/lessons/stage-ids';
 import { vi } from '../../src/messages';
 import type { SettingsSaveV1, SettingsTab } from '../../src/runtime-types';
+import { versionLine } from '../../src/ui/info-content';
 import type { TimeOfDay, Weather } from '../../src/world/weather/conditions';
 import { openCapture } from '../browser/capture-page';
 import { calibrateThroughUi, driveLesson, installObservationAndPad } from '../browser/lesson-driver';
-import { choose, openSettings, startFreeDrive } from '../ui-journey';
+import { choose, openSettings, showInHeader, startFreeDrive } from '../ui-journey';
 
 /* Brings a fresh page to each state the user guide pictures (#3). */
 
@@ -60,6 +61,14 @@ const menu: State = async (page, args) => {
     progress: map ? { lastFreeDriveMap: map } : {},
   });
   await selectStage(page, select);
+};
+
+/** The header when a new version is waiting. The version and the build are an example, as in a published app. */
+const updateReady: State = async (page) => {
+  await openMenu(page);
+  await showInHeader(page, { ready: true, updateReady: true });
+  await page.locator('#app-version [aria-hidden]').evaluate((element, line) => { element.textContent = line; },
+    versionLine('0.5.0', '61fce57'.padEnd(40, '0')));
 };
 
 const briefing: State = async (page, args) => {
@@ -349,6 +358,6 @@ const mapOverview: State = async (page, args) => {
 };
 
 export const STATES: Record<string, State> = {
-  onboarding, menu, briefing, history, help, settings, calibration,
+  onboarding, menu, 'update-ready': updateReady, briefing, history, help, settings, calibration,
   lesson, pause, drive, contact, recap, mapOverview,
 };

@@ -134,7 +134,7 @@ function fixture() {
 }
 
 function fakeOffline() {
-  let current: OfflineStatus = { ready: false, updateReady: false, outdated: false };
+  let current: OfflineStatus = { ready: false, checking: false, fetching: false, updateReady: false, outdated: false };
   const listeners = new Set<() => void>();
   const unsubscribe = vi.fn();
   const controller: OfflineController = {
@@ -2338,9 +2338,14 @@ describe('offline status and updates (#4)', () => {
     const details = f.root.querySelector<HTMLDetailsElement>('.full-controls')!;
     details.open = true;
     freeDrive.focus();
-    offline.emit({ ready: true });
+    const steps: Partial<OfflineStatus>[] = [{ ready: true }, { checking: true }, { checking: false, fetching: true },
+      { fetching: false, updateReady: true }];
+    for (const step of steps) {
+      offline.emit(step);
+      expect(document.activeElement).toBe(freeDrive);
+    }
     expect(f.root.querySelector('#offline-ready')?.textContent).toBe('Sẵn sàng dùng ngoại tuyến');
-    expect(document.activeElement).toBe(freeDrive);
+    expect(f.root.querySelector('#update-available')?.textContent).toBe('Đã có phiên bản mới.');
     expect(f.root.querySelector<HTMLDetailsElement>('.full-controls')).toBe(details);
     expect(details.open).toBe(true);
     app.dispose();
