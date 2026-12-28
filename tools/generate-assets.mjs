@@ -77,12 +77,12 @@ export const SECONDARY_DEFAULT = true;
  */
 export const WIPER_ARMS_DEFAULT = true;
 
-function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms, rearLights }) {
+function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms }) {
   const profile = profiles[id];
   return { ...profile, clearanceM: profile.groundClearanceM,
     comHeightM: profile.centerOfMassHeightM,
     contract: deriveVehicleAssetContract(profile), mirrorHousing: MIRROR_HOUSING, lamps, driverSeat,
-    shifter, telltales, secondary, wiperArms, rearLights };
+    shifter, telltales, secondary, wiperArms };
 }
 
 /**
@@ -254,14 +254,14 @@ function createGltf(assetId, dimensionsM, origin, options) {
  */
 export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat = DRIVER_SEAT_DEFAULT,
   pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT, telltales = TELLTALES_DEFAULT,
-  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT, rearLights = null } = {}) {
+  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT } = {}) {
   if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
     : environmentDimensions[assetId];
   return createGltf(assetId, dimensionsM,
     vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
-    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms, rearLights });
+    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms });
 }
 
 /** @param {string} outputRoot

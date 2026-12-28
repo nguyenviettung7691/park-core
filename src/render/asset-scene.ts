@@ -3,7 +3,9 @@ import type { BodyPose, Gear, VehicleTelemetry } from '../contracts';
 import type { RenderFrame, SceneAssets } from '../runtime-types';
 import type { SeatOffset } from '../views/head-pose';
 import { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M } from '../vehicle/asset-contract';
+import { joinLamps } from './car-lamps';
 import { makeLit, type LitMaterials } from './lit-materials';
+import { mergeNamed } from './merge-shell';
 import { GATE_GEARS, shifterOf, type ShifterState } from '../vehicle/shifter';
 
 export { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M };
@@ -55,8 +57,10 @@ export function gearLampLit(t: VehicleTelemetry, gear: Gear): boolean {
 export const BRAKE_LAMP_THRESHOLD = 0.05;
 
 export function exteriorLampState(telemetry: VehicleTelemetry):
-{ brake: boolean; reverse: boolean; left: boolean; right: boolean } {
+{ rear: boolean; brake: boolean; reverse: boolean; left: boolean; right: boolean } {
   return {
+    // With the beams (weather-scene.ts), so whatever the ignition.
+    rear: telemetry.headlights,
     brake: telemetry.brake > BRAKE_LAMP_THRESHOLD,
     reverse: telemetry.gear === 'R',
     left: indicatorLit(telemetry, 'left'),
@@ -80,6 +84,7 @@ function cockpitControls(vehicle: Object3D) {
     brake: find('BrakePedal'),
     accelerator: find('AcceleratorPedal'),
     lever: find('ParkingBrakeLever'),
+    rearLit: find('RearLampsLit'),
     brakeLit: find('BrakeLampsLit'),
     reverseLit: find('ReverseLampsLit'),
     leftLit: find('TurnSignalLeftLit'),
@@ -88,7 +93,7 @@ function cockpitControls(vehicle: Object3D) {
     shifter: find('ShifterPivot'),
     gearLamps: GATE_GEARS.map((gear) => [gear, find(`GearLamp${gear}`)] as const),
   };
-  for (const lamp of [controls.left, controls.right, controls.parking, controls.headlight, controls.wiper, controls.seatbelt, controls.hazard, controls.brakeLit,
+  for (const lamp of [controls.left, controls.right, controls.parking, controls.headlight, controls.wiper, controls.seatbelt, controls.hazard, controls.rearLit, controls.brakeLit,
     controls.reverseLit, controls.leftLit, controls.rightLit, ...controls.gearLamps.map(([, node]) => node)]) {
     if (lamp) lamp.visible = false;
   }
@@ -123,6 +128,9 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
   const currentRotation = new Quaternion();
   const parentRotation = new Quaternion();
   const controls = cockpitControls(assets.vehicle);
+  joinLamps(assets.vehicle);
+  // Pays for the draw call of the rear lights. The housings never move: the glass turns in them.
+  mergeNamed(assets.vehicle, ['MirrorHousingRear', 'MirrorHousingLeft', 'MirrorHousingRight'], 'ExteriorDetails');
   const authoredSeat = controls.driverSeat?.position.clone() ?? null;
   const authoredShifter = controls.shifter?.position.clone() ?? null;
   let disposed = false;
@@ -171,6 +179,7 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
       if (controls.seatbelt) controls.seatbelt.visible = now.ignition && !now.seatbelt;
       if (controls.hazard) controls.hazard.visible = now.hazard && flashOn(now);
       const lamps = exteriorLampState(now);
+      if (controls.rearLit) controls.rearLit.visible = lamps.rear;
       if (controls.brakeLit) controls.brakeLit.visible = lamps.brake;
       if (controls.reverseLit) controls.reverseLit.visible = lamps.reverse;
       if (controls.leftLit) controls.leftLit.visible = lamps.left;

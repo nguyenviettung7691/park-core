@@ -313,6 +313,23 @@ describe('actors scene', () => {
     expect(lit(covered)).toBe(true);
   });
 
+  it('shows a car\'s rear lights whenever its headlights are on', () => {
+    const template = vehicleTemplate();
+    const lamp = new Object3D();
+    lamp.name = 'RearLampsLit';
+    template.getObjectByName('Exterior')!.add(lamp);
+    const poses = [pose('car-1')];
+    const rearLit = (timeOfDay: 'night' | 'noon', covered: boolean) => {
+      const scene = createActorsScene([definitions[1]], templates(template), null, {
+        conditions: { timeOfDay, weather: 'clear' }, isCovered: () => covered });
+      scene.update(poses, poses, 1, 0);
+      return scene.group.getObjectByName('RearLampsLit')!.visible;
+    };
+    expect(rearLit('night', false)).toBe(true);
+    expect(rearLit('noon', false)).toBe(false);
+    expect(rearLit('noon', true)).toBe(true); // in the covered car park
+  });
+
   it('dims a car\'s beam close behind the learner, from where both are drawn', () => {
     const scene = createActorsScene([definitions[1]], templates(), null, {
       conditions: { timeOfDay: 'night', weather: 'clear' }, isCovered: () => false });

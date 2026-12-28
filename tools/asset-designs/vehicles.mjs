@@ -620,22 +620,21 @@ function authorWiperArms({ addMesh }, body, spec) {
 // they stay under Exterior. All panels are original geometry, no extra lights.
 // Authored by default (data.lamps, EXTERIOR_LAMPS_DEFAULT in tools/generate-assets.mjs) since the
 // developer approved them; `{ lamps: false }` leaves them out.
-// Unlit lenses of the rear light candidates: darker than the lit rear light, as on a real car.
+
+// Unlit rear lenses in their dark frame: darker than the lit rear light, as on a real car.
 const lampOff = [0.3, 0.02, 0.035], bezel = [0.03, 0.03, 0.035], clearLens = [0.68, 0.68, 0.72], cuvAmber = [0.6, 0.26, 0.05];
-const litBrake = [1, 0.1, 0.1], litReverse = [1, 1, 0.96], litAmber = [1, 0.62, 0.04];
-function authorLitLamps({ addMesh }, body, part, panels) {
+const litAmber = [1, 0.62, 0.04];
+function authorTurnSignals({ addMesh }, body, part, panels) {
   const build = (list) => mergeGeometry(list.map(([size, center, color]) => part(size, center, color)));
-  if (panels.brake) addMesh('BrakeLampsLit', body, build(panels.brake), litBrake);
-  if (panels.reverse) addMesh('ReverseLampsLit', body, build(panels.reverse), litReverse);
-  addMesh('TurnSignalLeftLit', body, build(panels.turn.filter((panel) => panel[1][0] < 0)), litAmber);
-  addMesh('TurnSignalRightLit', body, build(panels.turn.filter((panel) => panel[1][0] > 0)), litAmber);
+  addMesh('TurnSignalLeftLit', body, build(panels.filter((panel) => panel[1][0] < 0)), litAmber);
+  addMesh('TurnSignalRightLit', body, build(panels.filter((panel) => panel[1][0] > 0)), litAmber);
 }
-// Rear light candidates (issue #199), all with the white reversing light right above the red lamp:
-// `block` lights the whole red lamp, `frame` a line round its edge, `bar` a line across the tail too.
+// The rear lights (issue #199): the whole red lamp is dim with the headlights on; braking makes it bright with
+// a lighter middle and a soft glow, so that not only the colour tells the two apart; the white reversing light
+// is right above it. Flat faces looking back, with alpha in the vertex colours for the glow.
 const dimRed = [0.42, 0.012, 0.012], dimRedCore = [0.6, 0.03, 0.025];
 const brakeEdge = [1, 0.02, 0.015], brakeCore = [1, 0.36, 0.24], glowRed = [1, 0.03, 0.02];
 const reverseEdge = [0.9, 0.93, 1], reverseCore = [1, 1, 1];
-export const REAR_LIGHT_DESIGNS = ['block', 'frame', 'bar'];
 
 /** A flat face looking back, `[x0, x1, y0, y1]`, that turns from `edge` to `core` colour over `insetM`. */
 function lampFace([x0, x1, y0, y1], z, edge, core, insetM) {
@@ -678,40 +677,26 @@ function flatRear(points, z, colors, indices) {
     colors: colors.flat(), indices };
 }
 
-/** A closed line of `widthM` along the inside of a face's edge. */
-function lampFrame([x0, x1, y0, y1], z, color, widthM) {
-  const outer = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-  const inner = [[x0 + widthM, y0 + widthM], [x1 - widthM, y0 + widthM], [x1 - widthM, y1 - widthM], [x0 + widthM, y1 - widthM]];
-  const indices = [];
-  for (let i = 0; i < 4; i++) {
-    const next = (i + 1) % 4;
-    indices.push(i, next, next + 4, i, next + 4, i + 4);
-  }
-  return flatRear([...outer, ...inner], z, Array(8).fill([...color, 1]), indices);
-}
-
 /**
- * The rear lamps of a candidate: `red` and `white` are the faces of the right side, mirrored to the left.
- * `bar` is the line across the tail, `third` the brake light in the middle.
+ * `red` and `white` are the lamp faces of the right side at `z`, mirrored to the left; `third` is the face
+ * of the brake light in the middle and its own z.
  */
-function authorRearLights({ addMesh }, body, design, { red, white, z, bar, third }) {
+function authorRearLights({ addMesh }, body, { red, white, z, third }) {
   const both = (face) => [face, [-face[1], -face[0], face[2], face[3]]];
   const lit = (geometry) => ({ ...geometry, rgba: true, singleSided: true });
   const inset = Math.min(red[1] - red[0], red[3] - red[2]) * 0.42;
-  const tail = both(red).map((face) => design === 'frame' ? lampFrame(face, z, dimRedCore, 0.024)
-    : lampFace(face, z, dimRed, dimRedCore, inset));
-  if (design === 'bar') tail.push(lampFace(bar, z, dimRed, dimRedCore, 0.01));
-  addMesh('RearLampsLit', body, lit(mergeGeometry(tail)), dimRedCore);
+  addMesh('RearLampsLit', body, lit(mergeGeometry(both(red).map((face) => lampFace(face, z, dimRed, dimRedCore, inset)))),
+    dimRedCore);
   const [thirdFace, thirdZ] = third;
   addMesh('BrakeLampsLit', body, lit(mergeGeometry([
     ...both(red).map((face) => lampGlow(face, z, glowRed, 0.62, 0.17)), lampGlow(thirdFace, thirdZ, glowRed, 0.5, 0.06),
     ...both(red).map((face) => lampFace(face, z + 0.002, brakeEdge, brakeCore, inset)),
     lampFace(thirdFace, thirdZ + 0.002, brakeEdge, brakeCore, (thirdFace[3] - thirdFace[2]) * 0.3),
-  ])), litBrake);
+  ])), brakeEdge);
   addMesh('ReverseLampsLit', body, lit(mergeGeometry([
     ...both(white).map((face) => lampGlow(face, z, reverseEdge, 0.5, 0.09)),
     ...both(white).map((face) => lampFace(face, z + 0.002, reverseEdge, reverseCore, 0.012)),
-  ])), litReverse);
+  ])), reverseEdge);
 }
 const LIT_GAP = 0.004, LIT_DEPTH = 0.006;
 // Centre of a panel whose back sits LIT_GAP beyond a surface at z, facing forward (-1) or rearward (+1).
@@ -726,7 +711,7 @@ function authorSedanExterior({ addNode, addMesh }, data, s) {
   const wsFoot = -1.68, rearFoot = 1.75;
   const quarterZ = -1.0, pillarB = 0.1, doorRearZ = 0.95, cPillarTopZ = 0.72;
   const seam = shellSeam;
-  const amber = [0.86, 0.46, 0.06], lampRed = [0.65, 0.06, 0.09];
+  const amber = [0.86, 0.46, 0.06];
   const widthAt = (z) => data.bodySizeM[0] / 2 - Math.max(0, -z - (half - 0.3)) * 0.2 -
     Math.max(0, z - (half - 0.2)) * 0.2;
   const { body, sill, archRadius } = authorClosedShell({ addNode, addMesh }, data, s, {
@@ -755,18 +740,12 @@ function authorSedanExterior({ addNode, addMesh }, data, s) {
   detail.push(transformGeometry(cylinderXGeometry(0.035, 0.16, palette.metal, 10),
     [-0.5, 0.25, half + 0.03], [0, Math.PI / 2, 0]));
   detail.push(part([1.56, 0.006, 0.012], [0, belt + 0.003, rearFoot + 0.05], seam));
-  if (data.rearLights === 'bar') detail.push(part([0.74, 0.035, 0.03], [0, 0.68, half + 0.005], lampOff));
   for (const side of [-1, 1]) {
     detail.push(part([0.34, 0.12, 0.04], [side * 0.56, 0.62, -half - 0.005], [0.98, 0.89, 0.69]));
-    if (data.rearLights) {
-      detail.push(part([0.5, 0.225, 0.036], [side * 0.605, 0.6875, half + 0.005], bezel));
-      detail.push(part([0.26, 0.125, 0.04], [side * 0.5, 0.6525, half + 0.005], lampOff));
-      detail.push(part([0.26, 0.06, 0.04], [side * 0.5, 0.755, half + 0.005], clearLens));
-      detail.push(part([0.2, 0.195, 0.04], [side * 0.74, 0.6875, half + 0.005], amber));
-    } else {
-      detail.push(part([0.26, 0.13, 0.04], [side * 0.5, 0.7, half + 0.005], lampRed));
-      detail.push(part([0.2, 0.13, 0.04], [side * 0.74, 0.7, half + 0.005], amber));
-    }
+    detail.push(part([0.5, 0.225, 0.036], [side * 0.605, 0.6875, half + 0.005], bezel));
+    detail.push(part([0.26, 0.125, 0.04], [side * 0.5, 0.6525, half + 0.005], lampOff));
+    detail.push(part([0.26, 0.06, 0.04], [side * 0.5, 0.755, half + 0.005], clearLens));
+    detail.push(part([0.2, 0.195, 0.04], [side * 0.74, 0.6875, half + 0.005], amber));
     detail.push(part([0.02, 0.06, 0.12], [side * 0.905, 0.7, half - 0.32], amber));
     detail.push(part([0.012, 0.006, half - rearFoot - 0.07], [side * 0.78, belt + 0.003,
       (half + rearFoot + 0.05) / 2], seam));
@@ -781,25 +760,14 @@ function authorSedanExterior({ addNode, addMesh }, data, s) {
   }
   addMesh('ExteriorDetails', body, mergeGeometry(detail), paint);
   if (!data.lamps) return;
-  const tailZ = litZ(half + 0.025, 1), noseZ = litZ(-half - 0.025, -1), bumperZ = litZ(half + 0.05, 1);
-  const panels = { brake: [[[0.5, 0.025, 0.02], [0, belt + 0.02, rearFoot + 0.04], litBrake]],
-    reverse: [], turn: [] };
-  for (const side of [-1, 1]) {
-    panels.brake.push([[0.26, 0.13, LIT_DEPTH], [side * 0.5, 0.7, tailZ], litBrake]);
-    panels.reverse.push([[0.12, 0.05, LIT_DEPTH], [side * 0.62, 0.4, bumperZ], litReverse]);
-    panels.turn.push([[0.2, 0.13, LIT_DEPTH], [side * 0.74, 0.7, tailZ], litAmber],
-      [[0.1, 0.06, LIT_DEPTH], [side * 0.68, 0.62, noseZ], litAmber],
-      [[LIT_DEPTH, 0.06, 0.12], [side * (0.915 + LIT_GAP + LIT_DEPTH / 2), 0.7, half - 0.32], litAmber]);
-  }
-  if (data.rearLights) {
-    authorRearLights({ addMesh }, body, data.rearLights, { red: [0.37, 0.63, 0.59, 0.715],
-      white: [0.37, 0.63, 0.725, 0.785], z: half + 0.025 + LIT_GAP, bar: [-0.37, 0.37, 0.6625, 0.6975],
-      third: [[-0.25, 0.25, belt + 0.0075, belt + 0.0325], rearFoot + 0.05] });
-    authorLitLamps({ addMesh }, body, part, { turn: panels.turn.map(([size, center, color]) =>
-      center[2] === tailZ ? [[0.2, 0.195, LIT_DEPTH], [center[0], 0.6875, tailZ], color] : [size, center, color]) });
-    return;
-  }
-  authorLitLamps({ addMesh }, body, part, panels);
+  authorRearLights({ addMesh }, body, { red: [0.37, 0.63, 0.59, 0.715], white: [0.37, 0.63, 0.725, 0.785],
+    z: half + 0.025 + LIT_GAP, third: [[-0.25, 0.25, belt + 0.0075, belt + 0.0325], rearFoot + 0.05] });
+  const tailZ = litZ(half + 0.025, 1), noseZ = litZ(-half - 0.025, -1);
+  authorTurnSignals({ addMesh }, body, part, [-1, 1].flatMap((side) => [
+    [[0.2, 0.195, LIT_DEPTH], [side * 0.74, 0.6875, tailZ], litAmber],
+    [[0.1, 0.06, LIT_DEPTH], [side * 0.68, 0.62, noseZ], litAmber],
+    [[LIT_DEPTH, 0.06, 0.12], [side * (0.915 + LIT_GAP + LIT_DEPTH / 2), 0.7, half - 0.32], litAmber],
+  ]));
 }
 
 // CUV exterior (issue #12 CUV exterior subtask) on the shared closed shell: a two-box
@@ -814,7 +782,7 @@ function authorCuvExterior({ addNode, addMesh }, data, s) {
   const wsFoot = -1.62, rearFoot = half - 0.2;
   const pillarB = 0.15, dPillar = 0.17;
   const seam = shellSeam, flare = [0.2, 0.19, 0.21], lamp = [0.98, 0.89, 0.69];
-  const lampRed = [0.72, 0.07, 0.11], marker = [0.36, 0.35, 0.4];
+  const marker = [0.36, 0.35, 0.4];
   const frontTaper = 0.38, rearTaper = 0.22;
   const widthAt = (z) => data.bodySizeM[0] / 2 - Math.max(0, -z - (half - 0.45)) * frontTaper -
     Math.max(0, z - (half - 0.2)) * rearTaper;
@@ -853,8 +821,7 @@ function authorCuvExterior({ addNode, addMesh }, data, s) {
   detail.push(part([0.5, 0.04, 0.03], [0, 0.48, -half - 0.03], [0.2, 0.19, 0.22]));
   // Rear: tailgate seam and garnish under the hatch glass, plate, exhaust.
   detail.push(part([1.5, 0.012, 0.012], [0, belt - 0.035, half + 0.005], seam));
-  detail.push(data.rearLights === 'bar' ? part([1.48, 0.04, 0.03], [0, 0.8025, half + 0.005], lampOff)
-    : part([0.5, 0.05, 0.02], [0, 0.82, half + 0.008], palette.trim));
+  detail.push(part([0.5, 0.05, 0.02], [0, 0.82, half + 0.008], palette.trim));
   detail.push(part([0.34, 0.11, 0.015], [0, 0.66, half + 0.008], [0.84, 0.8, 0.71]));
   detail.push(transformGeometry(cylinderXGeometry(0.035, 0.16, palette.metal, 10),
     [-0.5, 0.25, half + 0.03], [0, Math.PI / 2, 0]));
@@ -865,14 +832,12 @@ function authorCuvExterior({ addNode, addMesh }, data, s) {
       [0, side * Math.atan(frontTaper), 0]));
     detail.push(part([0.02, 0.05, 0.14], [side * sideOf(-1.62), 0.8, -1.62], marker));
     // Tall tail lamps on the rear corners, wrapping onto the quarter panels.
-    if (data.rearLights) {
-      const x = side * (widthAt(half) - 0.055);
-      detail.push(part([0.146, 0.366, 0.036], [x, 0.77, half + 0.005], bezel));
-      detail.push(part([0.12, 0.125, 0.04], [x, 0.6625, half + 0.005], cuvAmber));
-      detail.push(part([0.12, 0.145, 0.04], [x, 0.8025, half + 0.005], lampOff));
-      detail.push(part([0.12, 0.06, 0.04], [x, 0.91, half + 0.005], clearLens));
-    } else detail.push(part([0.12, 0.36, 0.04], [side * (widthAt(half) - 0.055), 0.78, half + 0.005], lampRed));
-    detail.push(part([0.03, 0.36, 0.11], [side * (widthAt(tailZ) + 0.003), 0.78, tailZ], data.rearLights ? lampOff : lampRed,
+    const lampX = side * (widthAt(half) - 0.055);
+    detail.push(part([0.146, 0.366, 0.036], [lampX, 0.77, half + 0.005], bezel));
+    detail.push(part([0.12, 0.125, 0.04], [lampX, 0.6625, half + 0.005], cuvAmber));
+    detail.push(part([0.12, 0.145, 0.04], [lampX, 0.8025, half + 0.005], lampOff));
+    detail.push(part([0.12, 0.06, 0.04], [lampX, 0.91, half + 0.005], clearLens));
+    detail.push(part([0.03, 0.36, 0.11], [side * (widthAt(tailZ) + 0.003), 0.78, tailZ], lampOff,
       [0, -side * Math.atan(rearTaper), 0]));
     detail.push(part([0.012, belt - 0.485, 0.012], [side * 0.64, (belt + 0.415) / 2, half + 0.005], seam));
     // Fender flares follow each arch.
@@ -901,26 +866,14 @@ function authorCuvExterior({ addNode, addMesh }, data, s) {
   }
   addMesh('ExteriorDetails', body, mergeGeometry(detail), paint);
   if (!data.lamps) return;
-  const tailFace = litZ(half + 0.025, 1), noseFace = litZ(-half - 0.025, -1), bumperFace = litZ(half + 0.05, 1);
-  const panels = { brake: [[[0.5, 0.03, 0.02], [0, 0.88, litZ(half + 0.018, 1)], litBrake]],
-    reverse: [], turn: [] };
-  for (const side of [-1, 1]) {
-    const tailX = side * (widthAt(half) - 0.055);
-    panels.brake.push([[0.12, 0.18, LIT_DEPTH], [tailX, 0.87, tailFace], litBrake]);
-    panels.reverse.push([[0.14, 0.05, LIT_DEPTH], [side * 0.55, 0.4, bumperFace], litReverse]);
-    panels.turn.push([[0.12, 0.12, LIT_DEPTH], [tailX, 0.7, tailFace], litAmber],
-      [[0.08, 0.05, LIT_DEPTH], [side * 0.62, noseTop - 0.08, noseFace], litAmber]);
-  }
-  if (data.rearLights) {
-    const tailX = widthAt(half) - 0.055;
-    authorRearLights({ addMesh }, body, data.rearLights, { red: [tailX - 0.06, tailX + 0.06, 0.73, 0.875],
-      white: [tailX - 0.06, tailX + 0.06, 0.88, 0.94], z: half + 0.025 + LIT_GAP, bar: [-0.741, 0.741, 0.7825, 0.8225],
-      third: [[-0.25, 0.25, 0.885, 0.915], half + 0.028] });
-    authorLitLamps({ addMesh }, body, part, { turn: panels.turn.map(([size, center, color]) =>
-      center[2] === tailFace ? [[0.12, 0.125, LIT_DEPTH], [center[0], 0.6625, tailFace], color] : [size, center, color]) });
-    return;
-  }
-  authorLitLamps({ addMesh }, body, part, panels);
+  const tailX = widthAt(half) - 0.055;
+  authorRearLights({ addMesh }, body, { red: [tailX - 0.06, tailX + 0.06, 0.73, 0.875],
+    white: [tailX - 0.06, tailX + 0.06, 0.88, 0.94], z: half + 0.025 + LIT_GAP,
+    third: [[-0.25, 0.25, 0.885, 0.915], half + 0.028] });
+  authorTurnSignals({ addMesh }, body, part, [-1, 1].flatMap((side) => [
+    [[0.12, 0.125, LIT_DEPTH], [side * tailX, 0.6625, litZ(half + 0.025, 1)], litAmber],
+    [[0.08, 0.05, LIT_DEPTH], [side * 0.62, noseTop - 0.08, litZ(-half - 0.025, -1)], litAmber],
+  ]));
 }
 
 function authorMirrors({ root, addNode, addMesh }, data, exterior, roofY) {

@@ -2,11 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   DRIVER_SEAT_DEFAULT, EXTERIOR_LAMPS_DEFAULT, SHIFTER_DEFAULT, SECONDARY_DEFAULT, TELLTALES_DEFAULT,
   WIPER_ARMS_DEFAULT, buildGlb,
 } from '../../tools/generate-assets.mjs';
+import { parseGlb } from '../test/parse-glb.ts';
 import { profiles } from '../vehicle/profiles.ts';
 import { windshields } from '../vehicle/asset-contract.ts';
 import {
@@ -84,7 +86,7 @@ describe('phase 5 original GLB generator', () => {
       }
       return chain;
     };
-    for (const name of ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit']) {
+    for (const name of ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit']) {
       expect(glb.nodes[index(name)]?.mesh, name).toBeTypeOf('number');
       expect(ancestors(name), name).toContain('Exterior');
     }
@@ -93,9 +95,76 @@ describe('phase 5 original GLB generator', () => {
 
   it.each(['sedan', 'cuv'])('leaves the lit-lamp nodes out of %s with the lamps: false opt-out', (id) => {
     const names = readGlbBytes(buildGlb(id, { lamps: false })).nodes.map((node) => node.name);
-    for (const name of ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit']) {
+    for (const name of ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit']) {
       expect(names).not.toContain(name);
     }
+  });
+
+  // The owner chose these from pictures (issue #199): the whole red lamp glows with the headlights on,
+  // braking makes it brighter with a glow round it, and the white reversing light is right above it.
+  describe.each([['sedan', 0.83], ['cuv', 0.949]])('the rear lights of the %s', (id, lidEdgeY) => {
+    const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let car;
+    beforeAll(async () => { car = await parseGlb(builtGlb(id)); car.updateMatrixWorld(true); });
+    /** The corners of a node, with heights over the ground. */
+    function corners(name) {
+      const mesh = car.getObjectByName(name);
+      const { position, color } = mesh.geometry.attributes;
+      return Array.from({ length: position.count }, (_, i) => {
+        const [x, y, z] = new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray();
+        return { x, y: y + profiles[id].centerOfMassHeightM, z, rgb: [color.getX(i), color.getY(i), color.getZ(i)],
+          alpha: color.itemSize === 4 ? color.getW(i) : 1 };
+      });
+    }
+    /** The box round the solid part of a lamp on the right-hand side, away from the middle brake light. */
+    function face(name) {
+      const solid = corners(name).filter(({ x, alpha }) => alpha === 1 && x > 0.3);
+      const range = (axis) => [Math.min(...solid.map((c) => c[axis])), Math.max(...solid.map((c) => c[axis]))];
+      return { x: range('x'), y: range('y') };
+    }
+
+    it('are the same on both sides', () => {
+      for (const name of ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit']) {
+        const places = (side) => corners(name).map(({ x, y, z, alpha }) =>
+          [side * x, y, z, alpha].map((value) => (value + 0).toFixed(4)).join()).sort();
+        expect(places(-1), name).toEqual(places(1));
+      }
+    });
+
+    it('brake in the place of the dim red light, and in the middle of the car', () => {
+      const dim = face('RearLampsLit'), brake = face('BrakeLampsLit');
+      for (const axis of ['x', 'y']) for (const end of [0, 1]) expect(brake[axis][end]).toBeCloseTo(dim[axis][end], 4);
+      expect(corners('RearLampsLit').some(({ x }) => Math.abs(x) < 0.3)).toBe(false);
+      expect(corners('BrakeLampsLit').some(({ x, alpha }) => Math.abs(x) < 0.3 && alpha === 1)).toBe(true);
+    });
+
+    it('reverse right above the red light, clear of the edge of the lid and the glass', () => {
+      const red = face('RearLampsLit'), white = face('ReverseLampsLit');
+      expect(white.y[0]).toBeGreaterThan(red.y[1]);
+      expect(white.y[0] - red.y[1]).toBeLessThan(0.02);
+      for (const end of [0, 1]) expect(white.x[end]).toBeCloseTo(red.x[end], 4);
+      expect(white.y[1]).toBeLessThan(lidEdgeY);
+    });
+
+    it('tell braking from lights on by more than colour: brighter all over, and with a glow round them', () => {
+      const dim = corners('RearLampsLit'), brake = corners('BrakeLampsLit');
+      const solid = brake.filter(({ alpha }) => alpha === 1);
+      expect(Math.min(...solid.map(({ rgb }) => luminance(rgb))))
+        .toBeGreaterThan(1.4 * Math.max(...dim.map(({ rgb }) => luminance(rgb))));
+      expect(dim.every(({ alpha }) => alpha === 1)).toBe(true);
+      const glow = brake.filter(({ x, alpha }) => alpha < 1 && x > 0.3);
+      expect(Math.max(...glow.map(({ y }) => y)) - face('BrakeLampsLit').y[1]).toBeGreaterThan(0.1);
+      expect(glow.some(({ alpha }) => alpha === 0)).toBe(true);
+    });
+
+    it('are darker when off than the dim red light', () => {
+      const { x, y } = face('RearLampsLit');
+      const inside = (value, [from, to]) => value > from - 0.002 && value < to + 0.002;
+      const lens = corners('ExteriorDetails').filter((c) => c.z > 0 && inside(c.x, x) && inside(c.y, y));
+      expect(lens.length).toBeGreaterThan(0);
+      expect(Math.max(...lens.map(({ rgb }) => luminance(rgb))))
+        .toBeLessThan(Math.min(...corners('RearLampsLit').map(({ rgb }) => luminance(rgb))));
+    });
   });
 
   it('no longer accepts the retired --lamps candidate flag', () => {

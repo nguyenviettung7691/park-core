@@ -1,5 +1,6 @@
 import { Box3, BufferGeometry, Group, Material, Mesh, Vector3, type Object3D } from 'three';
 import type { ColliderBox } from '../runtime-types';
+import { CAR_LAMPS } from './car-lamps';
 import { mergeShell } from './merge-shell';
 
 export function createParkedVehicle(template: Object3D, collider: ColliderBox): Group {
@@ -38,7 +39,7 @@ export function createParkedVehicle(template: Object3D, collider: ColliderBox): 
   // Telemetry-driven lit lamps belong to the driven car only: hidden, and left out of the
   // bounds fit (Box3.setFromObject counts hidden children; outboard panels would rescale the car).
   const lamps: { lamp: Object3D; parent: Object3D }[] = [];
-  for (const name of ['BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit']) {
+  for (const name of CAR_LAMPS) {
     const lamp = shape.getObjectByName(name);
     if (!lamp?.parent) continue;
     lamp.visible = false;
