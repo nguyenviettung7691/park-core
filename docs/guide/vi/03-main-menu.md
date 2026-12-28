@@ -27,6 +27,8 @@ Phần còn lại của Park-Core nằm trên thanh nút ngay dưới tên ứng
 | {ui:settingsTitle} | Góc nhìn, đồ họa, âm thanh và điều khiển ([chương 11](11-settings.md)) |
 | {ui:guideVi} | Tài liệu này, trong một thẻ mới |
 
+Góc trên bên phải cho biết bạn đang dùng phiên bản nào, đã lái được khi mất mạng chưa và có bản mới hay không ([chương 12](12-offline-install.md)).
+
 Các nút nhỏ ở cuối trang mở thông tin về giấy phép, miễn trừ trách nhiệm, bảo mật, quyền riêng tư và ứng dụng. Cạnh đó là liên kết tới mã nguồn trên GitHub.
 
 ## Chọn xe

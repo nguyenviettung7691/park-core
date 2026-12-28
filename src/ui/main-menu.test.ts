@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
+import pkg from '../../package.json';
 import { mountScreen, type InputSetup } from './screens';
 import { roadmapColumns, shortStageTitle } from './main-menu';
 import { choicesOf, choose, chosen } from '../test/menu-choices';
@@ -356,22 +357,24 @@ it('the roadmap carries its wide-screen column count', () => {
   expect(list.style.getPropertyValue('--stage-columns')).toBe(String(roadmapColumns(STAGE_IDS.length)));
 });
 
-it('the header says the app is ready offline, beside the install button; an update shows above the panels', () => {
+it('the header holds everything about the installed version, before the install button (#198)', () => {
   const element = document.createElement('div');
   document.body.append(element);
   mountScreen(element, { kind: 'menu' }, context, vi.fn(), {
     state: { kind: 'menu' }, preview: 'closed', installAvailable: true,
-    offline: { ready: true, updateReady: true, outdated: false },
+    offline: { ready: true, checking: false, fetching: false, updateReady: true, outdated: false },
   }, keyboard);
-  const header = element.querySelector('.menu-header')!;
-  const ready = element.querySelector('#offline-ready')!;
-  expect(header.contains(ready)).toBe(true);
-  expect(ready.textContent).toBe('Sẵn sàng dùng ngoại tuyến');
-  expect(follows(ready, element.querySelector('#install-app')!)).toBe(true);
-  const update = element.querySelector('#update-available')!;
-  expect(header.contains(update)).toBe(false);
-  expect(update.textContent).toBe('Đã có phiên bản mới.');
-  expect(follows(update, element.querySelector('.vehicle-panel')!)).toBe(true);
+  const status = element.querySelector('.menu-header .menu-status')!;
+  const text = (id: string) => status.querySelector(`#${id}`)?.textContent;
+  expect(text('offline-ready')).toBe('Sẵn sàng dùng ngoại tuyến');
+  expect(text('update-available')).toBe('Đã có phiên bản mới.');
+  expect(text('update-now')).toBe('Cập nhật ngay');
+  expect(text('app-version')).toContain(pkg.version);
+  for (const id of ['offline-ready', 'update-now', 'app-version']) {
+    expect(follows(status.querySelector(`#${id}`)!, status.querySelector('#install-app')!), id).toBe(true);
+  }
+  // Nothing about it is left above the choice of car.
+  expect(element.querySelector('.menu-body')!.textContent).not.toContain('phiên bản mới');
 });
 
 it('the install button sits in the menu header', () => {

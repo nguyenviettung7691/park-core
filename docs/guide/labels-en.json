@@ -164,6 +164,8 @@
   "ui:controllerRumble": { "vi": "Rung tay cầm", "en": "Gamepad vibration" },
   "ui:rumbleIntensity": { "vi": "Cường độ rung", "en": "Vibration strength" },
   "ui:installApp": { "vi": "Cài đặt ứng dụng", "en": "Install app" },
+  "ui:updateChecking": { "vi": "Đang tìm phiên bản mới…", "en": "Looking for a new version" },
+  "ui:updateFetching": { "vi": "Đang tải phiên bản mới…", "en": "Downloading a new version" },
   "ui:updateAvailable": { "vi": "Đã có phiên bản mới.", "en": "A new version is available" },
   "ui:updateNow": { "vi": "Cập nhật ngay", "en": "Update now" },
   "ui:tutorialRecordReset": { "vi": "Đặt lại hướng dẫn", "en": "Reset introduction" },

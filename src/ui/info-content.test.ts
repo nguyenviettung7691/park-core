@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import pkg from '../../package.json';
 import { vi as messages } from '../messages';
-import { INFO_PAGES, INFO_TOPICS, REPO_URL, versionSection, type InfoPage } from './info-content';
+import { INFO_PAGES, INFO_TOPICS, REPO_URL, versionLine, versionSection, type InfoPage } from './info-content';
 
 const links = (page: InfoPage) => page.sections.flatMap((section) =>
   [...(section.links ?? []), ...(section.items ?? []).flatMap((item) => (item.link ? [item.link] : []))]);
@@ -53,6 +53,11 @@ it('shows a local build without a link', () => {
   const section = versionSection('0.2.0', 'unavailable');
   expect(section.paragraphs).toEqual(['Phiên bản 0.2.0, bản dựng cục bộ']);
   expect(section.links).toBeUndefined();
+});
+
+it('names the build the same way in one short line (#198)', () => {
+  expect(versionLine('0.5.0', '61fce57'.padEnd(40, '0'))).toBe('0.5.0 · 61fce57');
+  expect(versionLine('0.5.0', 'unavailable')).toBe('0.5.0 · bản dựng cục bộ');
 });
 
 it('shows the version from package.json', () => {
