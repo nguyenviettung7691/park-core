@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { vi } from '../src/messages';
+import type { OfflineStatus } from '../src/pwa/offline';
 import type { SettingsTab } from '../src/runtime-types';
 
 export async function enterLessonMenu(page: Page): Promise<void> {
@@ -44,4 +45,19 @@ export const freeDriveStart = (page: Page): Locator =>
 
 export async function startFreeDrive(page: Page): Promise<void> {
   await freeDriveStart(page).click();
+}
+
+/**
+ * Shows the menu's header in a state that only the published app reaches: the development server saves no
+ * release and offers no installation.
+ */
+export async function showInHeader(page: Page, status: Partial<OfflineStatus>, install = false): Promise<void> {
+  await page.evaluate(async ({ status, install }) => {
+    const path = '/src/ui/offline-status.ts';
+    const { refreshOfflineStatus } = await import(path) as typeof import('../src/ui/offline-status');
+    refreshOfflineStatus(document.body, {
+      ready: false, checking: false, fetching: false, updateReady: false, outdated: false, ...status,
+    });
+    document.querySelector<HTMLElement>('#install-app')!.hidden = !install;
+  }, { status, install });
 }

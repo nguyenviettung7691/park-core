@@ -1987,11 +1987,98 @@ svg {
   color: var(--text-muted);
 }
 
+/* Everything about the installed version (#4, #198), in small type. What comes and goes stands at the left end,
+   so that nothing beside it moves, and no part is taller than the title, so that the header keeps its height. */
 .menu-status {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 16px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.menu-status p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.menu-status .offline-update p {
+  color: var(--text);
+}
+
+.offline-update {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Empty, it leaves the layout but stays rendered, so that a later change is still read out: display: none would not. */
+.update-available:empty {
+  position: absolute;
+}
+
+.offline-update .primary-action {
+  min-height: 38px;
+  padding: 8px 16px;
+  /* The display face is too tight at this size. */
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.update-progress {
+  display: grid;
+  gap: 5px;
+}
+
+/* It moves without saying how much is done: the browser does not tell. */
+.update-bar {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(168 85 247 / 0.22);
+}
+
+.update-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--accent-400), transparent);
+  animation: update-bar-run 1.4s linear infinite;
+}
+
+@keyframes update-bar-run {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+/* Standing still it is dashed from end to end: a bar lit in part or in full would look like a share that is done. */
+@media (prefers-reduced-motion: reduce) {
+  .update-bar::before {
+    background: repeating-linear-gradient(90deg, var(--accent-400) 0 6px, transparent 6px 12px);
+    animation: none;
+  }
+}
+
+.installed-version {
+  display: grid;
+  justify-items: end;
+}
+
+.offline-ready:not(:empty)::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.app-version {
+  font-variant-numeric: tabular-nums;
 }
 
 /* The bar under the header: what is neither a lesson nor a drive (#133). */
@@ -2315,46 +2402,6 @@ svg {
 .menu-notices {
   display: grid;
   gap: 8px;
-}
-
-/* Offline status (#4). Empty parts leave the layout but stay rendered, so their live
-   regions still announce later changes; display:none would not. */
-.offline-ready:empty,
-.offline-update:has(#update-available:empty) {
-  position: absolute;
-}
-
-.offline-update:not(:has(#update-available:empty)) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid rgb(192 132 252 / 0.4);
-  border-left: 3px solid var(--accent-300);
-  border-radius: var(--radius);
-  background: rgb(168 85 247 / 0.1);
-}
-
-.offline-update p,
-.offline-ready {
-  margin: 0;
-  font-size: 0.8125rem;
-}
-
-.offline-ready {
-  color: var(--text-muted);
-}
-
-.offline-ready:not(:empty)::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--ok);
 }
 
 .menu-notices .storage-notice {
@@ -4245,7 +4292,7 @@ button.quick-chip {
   font-size: 0.85em;
 }
 
-/* Main-menu install button (#4): sits in the header beside the offline status. */
+/* Main-menu install button (#4): sits in the header beside the installed version. */
 .menu-status .install-action {
   display: inline-flex;
   align-items: center;

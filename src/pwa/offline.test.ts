@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createOffline } from './offline';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOffline, type OfflineStatus } from './offline';
 
 /** A service worker that can change state and announce it, like the browser's. */
 class FakeWorker extends EventTarget {
@@ -61,6 +61,9 @@ const saved = (container: FakeContainer) => {
   container.registration.active = worker;
 };
 
+/** Nothing saved, nothing going on. */
+const NONE: OfflineStatus = { ready: false, checking: false, fetching: false, updateReady: false, outdated: false };
+
 describe('createOffline', () => {
   it('registers /sw.js', async () => {
     const { container, offline } = setup();
@@ -74,7 +77,7 @@ describe('createOffline', () => {
     await offline.start();
     expect(offline.status().ready).toBe(false);
     container.takeOver();
-    expect(offline.status()).toEqual({ ready: true, updateReady: false, outdated: false });
+    expect(offline.status()).toEqual({ ...NONE, ready: true });
     expect(listener).toHaveBeenCalled();
     expect(reloadPage).not.toHaveBeenCalled();
   });
@@ -91,7 +94,7 @@ describe('createOffline', () => {
     const worker = registration.found();
     registration.installing = null;
     worker.set('redundant');
-    expect(offline.status()).toEqual({ ready: false, updateReady: false, outdated: false });
+    expect(offline.status()).toEqual(NONE);
   });
 
   it('a downloaded release is offered', async () => {
@@ -188,7 +191,7 @@ describe('createOffline', () => {
       await missing.start();
       missing.checkForUpdate();
       missing.applyUpdate();
-      expect(missing.status()).toEqual({ ready: false, updateReady: false, outdated: false });
+      expect(missing.status()).toEqual(NONE);
 
       const rejected = setup((container) => {
         container.register = vi.fn(async () => { throw new DOMException('blocked', 'SecurityError'); });
@@ -216,7 +219,7 @@ describe('createOffline', () => {
     await expect(offline.start()).resolves.toBeUndefined();
     offline.checkForUpdate();
     offline.applyUpdate();
-    expect(offline.status()).toEqual({ ready: false, updateReady: false, outdated: false });
+    expect(offline.status()).toEqual(NONE);
   });
 
   it('unsubscribe stops notifications', async () => {
@@ -229,5 +232,117 @@ describe('createOffline', () => {
     listener.mockClear();
     container.takeOver();
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('looking for and fetching a newer release (#198)', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** Started with a saved release; each check stays open until `end` or `fail` ends the oldest one. */
+  async function started() {
+    const f = setup(saved);
+    await f.offline.start();
+    await vi.advanceTimersByTimeAsync(5000);
+    const open: { resolve(): void; reject(error: Error): void }[] = [];
+    f.registration.update.mockImplementation(() => new Promise<undefined>((resolve, reject) => {
+      open.push({ resolve: () => resolve(undefined), reject });
+    }));
+    f.listener.mockClear();
+    const flush = () => vi.advanceTimersByTimeAsync(0);
+    return {
+      ...f,
+      end: () => { open.shift()!.resolve(); return flush(); },
+      fail: () => { open.shift()!.reject(new TypeError('Failed to fetch')); return flush(); },
+    };
+  }
+
+  it('a check that takes a while is shown until it ends', async () => {
+    const { offline, listener, end } = await started();
+    offline.checkForUpdate();
+    expect(offline.status().checking).toBe(false);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(offline.status().checking).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(offline.status().checking).toBe(true);
+    await end();
+    expect(offline.status()).toEqual({ ...NONE, ready: true });
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('a quick check is never shown', async () => {
+    const { offline, listener, end } = await started();
+    offline.checkForUpdate();
+    await vi.advanceTimersByTimeAsync(200);
+    await end();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(offline.status().checking).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('a check that ends just after it was shown stays long enough to read', async () => {
+    const { offline, end } = await started();
+    offline.checkForUpdate();
+    await vi.advanceTimersByTimeAsync(400);
+    await end();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(offline.status().checking).toBe(true);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(offline.status().checking).toBe(false);
+  });
+
+  it('a check that fails goes back to the state before', async () => {
+    const { offline, listener, fail } = await started();
+    offline.checkForUpdate();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(offline.status().checking).toBe(true);
+    await fail();
+    expect(offline.status()).toEqual({ ...NONE, ready: true });
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('two checks at once are shown until both end', async () => {
+    const { offline, end } = await started();
+    offline.checkForUpdate();
+    offline.checkForUpdate();
+    await vi.advanceTimersByTimeAsync(3000);
+    await end();
+    expect(offline.status().checking).toBe(true);
+    await end();
+    expect(offline.status().checking).toBe(false);
+  });
+
+  it('a newer release is shown while it is fetched, then offered', async () => {
+    const { registration, offline, listener } = await started();
+    const worker = registration.found();
+    expect(offline.status()).toEqual({ ...NONE, ready: true, fetching: true });
+    expect(listener).toHaveBeenCalledTimes(1);
+    registration.installed(worker);
+    expect(offline.status()).toEqual({ ...NONE, ready: true, updateReady: true });
+  });
+
+  it('a fetch that fails goes back to the state before', async () => {
+    const { registration, offline, listener } = await started();
+    const worker = registration.found();
+    listener.mockClear();
+    // The browser reports the failure before it lets go of the worker.
+    worker.set('redundant');
+    expect(offline.status()).toEqual({ ...NONE, ready: true });
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it('the first download is no update', async () => {
+    const { registration, offline, container } = setup();
+    await offline.start();
+    const worker = registration.found();
+    offline.checkForUpdate();
+    await vi.advanceTimersByTimeAsync(5000);
+    // The browser would hold this check back until the download ends.
+    expect(registration.update).not.toHaveBeenCalled();
+    expect(offline.status()).toEqual(NONE);
+    registration.installed(worker);
+    container.takeOver(worker);
+    expect(offline.status()).toEqual({ ...NONE, ready: true });
   });
 });

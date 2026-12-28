@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
@@ -14,6 +14,8 @@ export interface ReleaseServer {
   publish(release: 1 | 2): void;
   /** Matching paths answer 503; null serves everything again. */
   failOn(pattern: RegExp | null): void;
+  /** Matching paths wait for their answer until a later call no longer matches them; null answers all. */
+  hold(pattern: RegExp | null): void;
   /** Paths requested so far, in order. */
   readonly requests: readonly string[];
   /** Goes offline: closes the server and its open connections. */
@@ -40,10 +42,17 @@ export function releaseTwoWorker(source: string): string {
 export async function startReleaseServer(): Promise<ReleaseServer> {
   let release: 1 | 2 = 1;
   let failing: RegExp | null = null;
+  let held: RegExp | null = null;
+  let waiting: { readonly path: string; answer(): void }[] = [];
   const requests: string[] = [];
   const server: Server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
     requests.push(path);
+    const answer = () => respond(path, response);
+    if (held?.test(path)) waiting.push({ path, answer });
+    else answer();
+  });
+  function respond(path: string, response: ServerResponse) {
     if (failing?.test(path)) {
       response.writeHead(503).end();
       return;
@@ -64,7 +73,7 @@ export async function startReleaseServer(): Promise<ReleaseServer> {
         'x-release': String(release),
       }).end(body);
     }, () => response.writeHead(404).end());
-  });
+  }
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('Release server has no port');
@@ -72,6 +81,12 @@ export async function startReleaseServer(): Promise<ReleaseServer> {
     url: `http://127.0.0.1:${address.port}/`,
     publish(next) { release = next; },
     failOn(pattern) { failing = pattern; },
+    hold(pattern) {
+      held = pattern;
+      const free = waiting.filter(({ path }) => !held?.test(path));
+      waiting = waiting.filter(({ path }) => held?.test(path));
+      for (const { answer } of free) answer();
+    },
     requests,
     stop: () => new Promise<void>((resolve) => {
       server.closeAllConnections();
