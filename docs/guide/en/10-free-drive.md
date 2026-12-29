@@ -53,7 +53,7 @@ The time of day changes only the light, not how the car drives.
 
 Street lamps, shop signs and shops light up at {time:daybreak}, {time:sunset} and {time:night}, and in {weather:fog}, {weather:heavy-rain} and {weather:storm}. The lamps under a roof, as in {map:garage}, are always on. Under each lamp there is a faint patch of light on the ground. It helps you see who is standing there, but you still need your headlights.
 
-{shot:night | Night in the alley. You see clearly only the part of the road in your headlights.}
+{shot:night | Night in the one-way street. There is a faint light under each street lamp, but you see clearly only the part of the road in your headlights.}
 
 ## Weather
 

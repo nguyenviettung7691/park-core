@@ -53,7 +53,7 @@ Thời điểm chỉ thay đổi ánh sáng, không thay đổi cách xe chạy.
 
 Đèn đường, biển hiệu và cửa hàng sáng lên vào {time:daybreak}, {time:sunset} và {time:night}, và khi có {weather:fog}, {weather:heavy-rain} hoặc {weather:storm}. Đèn ở chỗ có mái che, như trong {map:garage}, luôn bật. Dưới mỗi đèn có một vệt sáng nhạt trên mặt đất. Vệt sáng giúp bạn thấy ai đang đứng ở đó, nhưng bạn vẫn cần bật đèn pha.
 
-{shot:night | Ban đêm trong ngõ. Bạn chỉ thấy rõ phần đường trong vệt đèn pha.}
+{shot:night | Ban đêm trên đường 1 chiều. Dưới mỗi đèn đường có ánh sáng nhạt, nhưng bạn chỉ thấy rõ phần đường trong vệt đèn pha.}
 
 ## Thời tiết
 
