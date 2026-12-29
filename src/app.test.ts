@@ -2790,6 +2790,23 @@ describe('the pause button resumes from the pause menu (#116)', () => {
     d.app.dispose();
   });
 
+  it('puts the car back without the pad too, and then another device can be chosen (#203)', async () => {
+    const d = await pausedDrive();
+    d.pause('contact');
+    d.pad.connected = false;
+    d.f.click(messages.putBack);
+    await d.f.flush();
+    expect(d.f.previews[0]!.putBack).toHaveBeenCalledOnce();
+    expect(d.resume).not.toHaveBeenCalled();
+    expect(d.f.root.querySelector('[role="alertdialog"]')).toBeNull();
+    choose(d.f.root, 'input-source', 'keyboard');
+    d.f.click(messages.resumePreview);
+    await d.f.flush();
+    expect(d.resume).toHaveBeenCalledOnce();
+    expect(d.running()).toBe(true);
+    d.app.dispose();
+  });
+
   it.each([messages.settingsTitle, messages.help, messages.calibrate])('does nothing while %s is open', async (label) => {
     const d = await pausedDrive();
     d.pause();

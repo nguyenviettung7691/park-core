@@ -533,7 +533,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   }
   /** After a contact in free drive: the same drive goes on from a safe place nearby (#203). */
   function putBack() {
-    if (!preview || view.pauseReason !== 'contact' || view.overlay || view.calibrating || !ready()) return;
+    if (!preview || view.pauseReason !== 'contact' || view.overlay || view.calibrating) return;
     // False only when the drive has failed; the error is on the screen then.
     if (!preview.putBack()) return;
     view = { ...view, pauseReason: null, contactWith: null };
