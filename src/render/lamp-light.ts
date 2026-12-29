@@ -137,7 +137,7 @@ void main() {
     place.xz += side * aShape.x * halfWidth;
     vShape = vec4(aShape.x * halfWidth, halfWidth, 0.0, aShape.w);
     // It fades before the camera comes into it.
-    vTint *= smoothstep(1.0, 2.6, far / max(aShape.y, aShape.z)) ;
+    vTint *= smoothstep(1.0, 2.6, far / max(aShape.y, aShape.z));
   }
   vec4 mvPosition = viewMatrix * vec4(place, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -154,11 +154,13 @@ varying vec4 vShape;
 #include <fog_pars_fragment>
 void main() {
   float amount;
-  if (vShape.w < 0.0) amount = pow(max(0.0, 1.0 - dot(vShape.xy, vShape.xy)), vShape.z);
+  // -1 on a patch. On the foot of a cone it is 0, or just below where a pixel only touches it.
+  if (vShape.w < -0.5) amount = pow(max(0.0, 1.0 - dot(vShape.xy, vShape.xy)), vShape.z);
   else {
+    float up = clamp(vShape.w, 0.0, 1.0);
     float side = vShape.x / max(vShape.y, 1e-4);
     float inside = max(0.0, 1.0 - side * side);
-    amount = uAir * inside * inside * vShape.w * (0.35 + 0.65 * vShape.w);
+    amount = uAir * inside * inside * up * (0.35 + 0.65 * up);
   }
   #ifdef USE_FOG
     // The lamp's light comes through fog better than what stands in it.
@@ -166,8 +168,7 @@ void main() {
   #endif
   vec3 light = vTint * (uStrength * amount);
   // Mirror pictures have few dark shades: without grain the light would end in coloured rings.
-  if (uGrain > 0.0) light += uGrain * smoothstep(0.0, 0.15, amount) * (vec3(
-    rand(gl_FragCoord.xy), rand(gl_FragCoord.xy + 17.0), rand(gl_FragCoord.xy + 41.0)) - 0.5);
+  if (uGrain > 0.0) light += uGrain * smoothstep(0.0, 0.15, amount) * (rand(gl_FragCoord.xy) - 0.5);
   gl_FragColor = vec4(light, 1.0);
 }`;
 
@@ -179,7 +180,10 @@ const CONE_SHARE = 0.8;
  * line. There the light multiplies the ground, which one layer can at most double: so the patches lie twice.
  */
 const LAYERS = 2;
-/** By how much of itself the ground gets brighter in those pictures, in the middle of a patch at night. */
+/**
+ * By how much of itself the ground gets brighter in those pictures, in the middle of a patch at night. It falls
+ * faster than the light on the screen: a bright floor needs less of itself to look as much brighter.
+ */
 const PICTURE_GAIN = 3;
 const MIRROR_GRAIN = 0.4;
 
@@ -283,7 +287,7 @@ export function createLampLight(options: LampLightOptions): LampLight {
     const onScreen = camera.layers.isEnabled(MIRROR_EXCLUDED_LAYER) && camera.layers.isEnabled(OVERHEAD_EXCLUDED_LAYER);
     const { uStrength, uGrain } = material.uniforms;
     material.blendSrc = onScreen ? OneFactor : DstColorFactor;
-    uStrength!.value = onScreen ? STRENGTH * share : Math.min(1, (1 + PICTURE_GAIN * share ** 2) ** (1 / LAYERS) - 1);
+    uStrength!.value = onScreen ? STRENGTH * share : Math.min(1, (1 + PICTURE_GAIN * share ** 2.5) ** (1 / LAYERS) - 1);
     uGrain!.value = camera.name.startsWith('mirror-') ? MIRROR_GRAIN : 0;
     // The cones only show on the screen: from above they would lie over the car and the lines.
     if (onScreen) geometry.setDrawRange((LAYERS - 1) * patches, Infinity);

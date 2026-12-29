@@ -1,7 +1,8 @@
 import { DataUtils, HalfFloatType, Matrix4, WebGLRenderTarget, type Camera } from 'three';
 import './reversing-camera';
 
-// Measures the soft dark patches under the cars (#173) in the app's own drive, which `openReversing` starts.
+// Measures the soft dark patches under the cars (#173), or the faint light under the lamps (#200), in the app's own
+// drive, which `openReversing` starts.
 
 /** How far a camera moves between two pictures: too little to see, but enough to upset two surfaces that fight. */
 const NUDGE_M = 0.0007;
@@ -10,10 +11,13 @@ const PICTURES = 8;
 const STEP = 6;
 const SIZE = { width: 640, height: 360 };
 
+/** What is measured: the name of its mesh. */
+export type Patches = 'car-shadows' | 'lamp-light';
+
 export interface ShadeReport {
-  /** Pixels that a patch darkens. */
+  /** Pixels that a patch darkens, or lightens under a lamp. */
   readonly shaded: number;
-  /** The share of the whole picture's light that the patches take away. */
+  /** The share of the whole picture's light that the patches take away, or add. */
   readonly share: number;
   /**
    * Pixels whose shade jumps up and down again while the scene without the patches stays the same there.
@@ -27,6 +31,7 @@ export interface ShadeOptions {
   readonly between: 'nudges' | 'frames';
   /** Moves all patches up or down. */
   readonly raiseM?: number;
+  readonly of?: Patches;
 }
 
 const total = (values: Float32Array) => values.reduce((sum, value) => sum + value, 0);
@@ -35,11 +40,11 @@ const onScreen = (light: number) =>
   255 * (light < 0.0031308 ? light * 12.92 : 1.055 * Math.min(1, light) ** 0.41666 - 0.055);
 
 /** Measures the picture of each of these cameras. */
-function measureShade(cameraNames: readonly string[], { between, raiseM = 0 }: ShadeOptions): readonly ShadeReport[] {
+function measureShade(cameraNames: readonly string[], { between, raiseM = 0, of = 'car-shadows' }: ShadeOptions): readonly ShadeReport[] {
   const drive = window.reversing!;
   const scene = drive.scene(), renderer = drive.renderer();
-  const patches = scene.getObjectByName('car-shadows');
-  if (!patches) throw new Error('The drive has no car shadows');
+  const patches = scene.getObjectByName(of);
+  if (!patches) throw new Error(`The drive has no ${of}`);
   const target = new WebGLRenderTarget(SIZE.width, SIZE.height, { samples: 4, type: HalfFloatType });
   const pixels = SIZE.width * SIZE.height;
   const data = new Uint16Array(pixels * 4);
@@ -79,8 +84,8 @@ function measureShade(cameraNames: readonly string[], { between, raiseM = 0 }: S
           .premultiply(nudge.makeTranslation(i * NUDGE_M * 0.61, i * NUDGE_M * 0.37, i * NUDGE_M * 0.7));
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
       }
-      const bright = picture(camera, false), dark = picture(camera, true);
-      const plain = bright.map(onScreen), shade = dark.map((light, p) => plain[p]! - onScreen(light));
+      const bare = picture(camera, false), patched = picture(camera, true);
+      const plain = bare.map(onScreen), shade = patched.map((light, p) => Math.abs(plain[p]! - onScreen(light)));
       if (last) for (let p = 0; p < pixels; p++) {
         if (Math.abs(plain[p]! - last.plain[p]!) > 2) continue;
         if (shade[p]! - last.shade[p]! > STEP) up[p] = 1;
@@ -88,7 +93,7 @@ function measureShade(cameraNames: readonly string[], { between, raiseM = 0 }: S
       }
       else {
         view.shaded = shade.filter((s) => s > 2).length;
-        view.share = 1 - total(dark) / total(bright);
+        view.share = Math.abs(1 - total(patched) / total(bare));
       }
       view.last = { plain, shade };
       if (between === 'nudges') {
@@ -106,9 +111,9 @@ function measureShade(cameraNames: readonly string[], { between, raiseM = 0 }: S
 }
 
 /** The most draw calls each camera has in one frame, with the patches or without. */
-function countDrawCalls(withPatches: boolean): Readonly<Record<string, number>> {
+function countDrawCalls(withPatches: boolean, of: Patches = 'car-shadows'): Readonly<Record<string, number>> {
   const drive = window.reversing!;
-  const patches = drive.scene().getObjectByName('car-shadows')!;
+  const patches = drive.scene().getObjectByName(of)!;
   patches.visible = withPatches;
   const calls = drive.run(0.2);
   patches.visible = true;
