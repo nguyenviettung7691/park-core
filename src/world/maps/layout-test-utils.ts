@@ -4,7 +4,7 @@ import { vehicleFootprint } from '../../vehicle/geometry';
 import { profiles } from '../../vehicle/profiles';
 import { collidersForEnvironment } from '../colliders';
 import { orientedRectangle, polygonsOverlap } from '../footprint';
-import { ceilingAbove, groundBelow, toBoxWorld, type OrientedBox } from '../oriented-box';
+import { ceilingAbove, groundBelow, verticalExtent } from '../oriented-box';
 import type { MapLayout, RoutePoint } from './layout';
 
 /** Obstacles lower than this above the floor pass under the body (tyre-edge clearance). */
@@ -17,6 +17,8 @@ const TALLEST_BODY_M = Math.max(...Object.values(profiles).map(({ bodySizeM }) =
 /** Yaw of travel from `from` to `to` (0 faces -Z, -PI/2 faces +X). */
 export const yawOf = (from: RoutePoint, to: RoutePoint): number =>
   Math.atan2(-(to[0] - from[0]), -(to[1] - from[1]));
+
+export { verticalExtent };
 
 export const colliderPolygon = (box: ColliderBox) =>
   orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad);
@@ -53,18 +55,6 @@ export function routeSamples(route: readonly RoutePoint[], stepM: number):
     }
   }
   return samples;
-}
-
-/** Lowest and highest world y of a box (all eight corners when pitched). */
-export function verticalExtent(box: OrientedBox): readonly [low: number, high: number] {
-  const [hx, hy, hz] = box.halfExtentsM;
-  let low = Infinity, high = -Infinity;
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
-    const y = toBoxWorld(box, [sx * hx, sy * hy, sz * hz])[1];
-    low = Math.min(low, y);
-    high = Math.max(high, y);
-  }
-  return [low, high];
 }
 
 /** Blocking colliders with their plan polygon and vertical extent, for band-filtered sweeps. */

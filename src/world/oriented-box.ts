@@ -80,6 +80,18 @@ export function rayOrientedBoxDistance(
   return near;
 }
 
+/** Lowest and highest world y of a box (all eight corners when pitched). */
+export function verticalExtent(box: OrientedBox): readonly [low: number, high: number] {
+  const [hx, hy, hz] = box.halfExtentsM;
+  let low = Infinity, high = -Infinity;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    const y = toBoxWorld(box, [sx * hx, sy * hy, sz * hz])[1];
+    low = Math.min(low, y);
+    high = Math.max(high, y);
+  }
+  return [low, high];
+}
+
 /** World height of the box's local +Y (sign 1) or -Y (sign -1) face at plan point (x, z). */
 function faceY(box: OrientedBox, sign: 1 | -1, x: number, z: number): number | null {
   const [hx, hy, hz] = box.halfExtentsM;

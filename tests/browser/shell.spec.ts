@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from '@playwright/test';
-import { choose, chosen, enterLessonMenu, freeDriveStart, startFreeDrive } from '../ui-journey';
+import { choose, chosen, enterLessonMenu, freeDriveStart, startFreeDrive, untilDriveShows } from '../ui-journey';
 import { vi } from '../../src/messages';
 
 async function checkFreshViewport(browser: Browser, url: string, width: number, height: number) {
@@ -25,7 +25,8 @@ async function checkFreshViewport(browser: Browser, url: string, width: number, 
 }
 
 test('menu, real rendering, resize, keyboard focus and repeated preview lifecycle', async ({ browser, page }) => {
-  test.setTimeout(60000);
+  // A hang guard: eleven drives load here, which takes from 41 s to more than a minute on CI's software GL.
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -40,6 +41,7 @@ test('menu, real rendering, resize, keyboard focus and repeated preview lifecycl
   await expect(open).toBeFocused();
   expect(await open.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none');
   await page.keyboard.press('Enter');
+  await untilDriveShows(page);
   const canvas = page.locator('canvas#simulation');
   await expect(canvas).toBeVisible();
   await expect(page.locator('#telemetry')).toBeVisible();
@@ -84,7 +86,7 @@ test('menu, real rendering, resize, keyboard focus and repeated preview lifecycl
     await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
     await expect(canvas).toHaveCount(0);
     await expect(chosen(page, 'vehicle')).toHaveValue('cuv');
-    await open.click();
+    await startFreeDrive(page);
     await expect(canvas).toHaveCount(1);
     await expect(page.locator('#telemetry')).toBeVisible();
   }
@@ -108,7 +110,7 @@ test('missing WebGL2 shows honest feedback with no retry or training controls', 
   });
   await page.goto('/');
   await enterLessonMenu(page);
-  await startFreeDrive(page);
+  await freeDriveStart(page).click();
   await expect(page.getByRole('alert')).toContainText('không hỗ trợ WebGL2');
   await expect(page.locator('#screen-layer button:not(.popup-close)')).toHaveText(['Quay lại menu']);
   await expect(page.getByRole('button', { name: 'Thử lại' })).toHaveCount(0);
@@ -121,8 +123,7 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await enterLessonMenu(page);
-  const open = freeDriveStart(page);
-  await open.click();
+  await startFreeDrive(page);
   await expect(page.locator('#telemetry')).toBeVisible();
   // Driving holds pointer lock, so the HUD carries no buttons; Escape opens the pause panel.
   await expect(page.locator('#hud button, #session-controls button')).toHaveCount(0);
@@ -144,7 +145,7 @@ test('blur needs explicit resume and context loss returns to an honest recovery 
   await expect(page.getByRole('alert')).toContainText('Mất ngữ cảnh');
   await expect(page.getByRole('button', { name: 'Tải lại trang', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
-  await open.click();
+  await startFreeDrive(page);
   // The canvas shows before the drive runs, and Escape does nothing until it does.
   await expect(page.locator('#telemetry')).toBeVisible();
   await page.keyboard.press('Escape');

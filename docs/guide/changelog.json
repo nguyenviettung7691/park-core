@@ -1,7 +1,10 @@
 [
-  { "edition": 24, "date": "2026-12-29", "ticket": 201,
+  { "edition": 25, "date": "2026-12-29", "ticket": 201,
     "vi": "Khi ngồi ở ghế lái, bạn xem camera lùi và camera 360° trên một màn hình ở giữa xe, như trên xe thật. Màn hình tự đổi hình khi bạn vào số R. Chương 6 giải thích lúc nào hiện hình nào.",
     "en": "In the driver’s seat you now see the reversing camera and the 360° camera on a screen in the middle of the car, like in a real one. It changes by itself when you select R. Chapter 6 explains what it shows when." },
+  { "edition": 24, "date": "2026-12-29", "ticket": 203,
+    "vi": "Sau va chạm khi lái tự do, nút mới “Đặt lại gần đây” đưa xe về một chỗ an toàn bạn vừa đi qua, nên bạn không phải lái lại từ đầu. Chương 10 giải thích.",
+    "en": "After a collision in free drive, a new button puts the car back in a safe place you have just passed, so you do not have to start again. Chapter 10 explains it." },
   { "edition": 23, "date": "2026-12-29", "ticket": 200,
     "vi": "Đèn trên các bản đồ nay bật và tắt theo thời điểm và thời tiết, và dưới mỗi đèn có một vệt sáng nhạt trên mặt đất. Chương 10 cho biết khi nào đèn sáng.",
     "en": "The lamps on the maps now go on and off with the time of day and the weather, and there is a faint patch of light on the ground under each. Chapter 10 says when they are on." },

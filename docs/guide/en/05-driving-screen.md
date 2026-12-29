@@ -118,6 +118,6 @@ You can pause at any time to take a break, look up a key or change a setting. Ev
    - {ui:closePreview}: give up this attempt and go to the main menu.
 3. To carry on, release every key and pedal, then choose {ui:resumeLesson}.
 
-In free drive the button to carry on is {ui:resumePreview}. After a collision you cannot carry on, and you need to choose {ui:resetPreview}.
+In free drive the button to carry on is {ui:resumePreview}. After a collision you cannot carry on from the same spot. [Chapter 10](10-free-drive.md) shows how to put the car back in a safe place.
 
 > Park-Core also pauses by itself when you switch to another window.

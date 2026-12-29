@@ -70,6 +70,7 @@ function fixture() {
     let disposed = false;
     const preview: Preview = {
       resume: vi.fn(() => true),
+      putBack: vi.fn(() => true),
       pause: vi.fn(),
       enqueue: vi.fn(),
       unlockAudio: vi.fn(),
@@ -1744,6 +1745,95 @@ it('tones the status pill rose for a contact stop and clears the tone on reset',
   app.dispose();
 });
 
+describe('putting the car back nearby after a contact (#203)', () => {
+  async function hit(contactWith?: 'car' | 'map-end') {
+    const f = fixture();
+    const persistence = appPersistence();
+    const seen: AppObservation[] = [];
+    const app = f.app({ createPersistence: () => persistence.store, onObservation: (event) => seen.push(event) });
+    await f.openPreview();
+    f.events.onPaused('contact', contactWith);
+    vi.mocked(f.previews[0]!.resume).mockClear();
+    return { f, app, seen, preview: f.previews[0]!, status: f.root.querySelector<HTMLElement>('#status-message')! };
+  }
+
+  it('goes on in the same drive, with nothing loaded again', async () => {
+    const { f, app, seen, preview, status } = await hit('map-end');
+    const canvas = f.root.querySelector('#simulation');
+    expect(document.activeElement?.textContent).toBe(messages.putBack);
+    f.click(messages.putBack);
+    await f.flush();
+    expect(preview.putBack).toHaveBeenCalledOnce();
+    expect(preview.resume).toHaveBeenCalledOnce();
+    expect(preview.dispose).not.toHaveBeenCalled();
+    expect(f.factory).toHaveBeenCalledTimes(1);
+    expect(f.root.querySelector('#simulation')).toBe(canvas);
+    expect(document.activeElement).toBe(canvas);
+    expect(f.root.querySelector('.pause-dock')).toBeNull();
+    expect(status.textContent).toBe('');
+    expect(status.dataset.tone).toBeUndefined();
+    expect(seen.at(-1)).toMatchObject({ kind: 'resumed' });
+    app.dispose();
+  });
+
+  it('forgets what was hit', async () => {
+    const { f, app } = await hit('car');
+    f.click(messages.putBack);
+    await f.flush();
+    f.events.onPaused('user');
+    expect(f.root.querySelector('[role="alertdialog"]')).toBeNull();
+    f.click(messages.resumePreview);
+    await f.flush();
+    f.events.onPaused('contact');
+    expect(f.root.querySelector('.pause-dock__alert')?.textContent).toBe(messages.contactStop);
+    app.dispose();
+  });
+
+  it('waits in the ordinary pause when the drive cannot go on yet', async () => {
+    const { f, app, preview } = await hit();
+    f.setLockResult(false);
+    f.click(messages.putBack);
+    await f.flush();
+    expect(preview.resume).not.toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe(messages.resumePreview);
+    f.setLockResult(true);
+    f.click(messages.resumePreview);
+    await f.flush();
+    expect(preview.resume).toHaveBeenCalledOnce();
+    expect(preview.putBack).toHaveBeenCalledOnce();
+    app.dispose();
+  });
+
+  it('is not possible without a contact, twice, or behind an open popup', async () => {
+    const { f, app, preview } = await hit();
+    f.click(messages.settingsTitle);
+    dispatched.onAction!({ type: 'put-back' });
+    expect(preview.putBack).not.toHaveBeenCalled();
+    f.click(messages.tutorialBack);
+    dispatched.onAction!({ type: 'put-back' });
+    dispatched.onAction!({ type: 'put-back' });
+    await f.flush();
+    expect(preview.putBack).toHaveBeenCalledOnce();
+    f.events.onPaused('user');
+    dispatched.onAction!({ type: 'put-back' });
+    expect(preview.putBack).toHaveBeenCalledOnce();
+    app.dispose();
+  });
+
+  it('leaves the error on the screen when the simulation fails while the car is put down', async () => {
+    const { f, app, preview } = await hit();
+    vi.mocked(preview.putBack).mockImplementationOnce(() => {
+      f.events.onFault('runtime-error');
+      return false;
+    });
+    f.click(messages.putBack);
+    await f.flush();
+    expect(preview.resume).not.toHaveBeenCalled();
+    expect(f.root.textContent).toContain(messages.runtimeError);
+    app.dispose();
+  });
+});
+
 const observedTelemetry: VehicleTelemetry = {
   simulationTimeS: 1, vehicleId: 'sedan',
   pose: { positionM: [1, 0, 2], rotation: [0, 0, 0, 1] },
@@ -2672,11 +2762,48 @@ describe('the pause button resumes from the pause menu (#116)', () => {
     d.app.dispose();
   });
 
-  it('does nothing after a collision stop', async () => {
+  it('puts the car back nearby after a collision stop (#203)', async () => {
+    const d = await pausedDrive();
+    const putBack = vi.mocked(d.f.previews[0]!.putBack);
+    d.pause('contact');
+    await d.poll(true); // still held from the drive
+    expect(putBack).not.toHaveBeenCalled();
+    await d.poll(false); await d.poll(true);
+    expect(putBack).toHaveBeenCalledOnce();
+    expect(d.resume).toHaveBeenCalledOnce();
+    expect(putBack.mock.invocationCallOrder[0]).toBeLessThan(d.resume.mock.invocationCallOrder[0]!);
+    expect(d.running()).toBe(true);
+    d.app.dispose();
+  });
+
+  it('goes on from there with the next press when a pedal was still held (#203)', async () => {
     const d = await pausedDrive();
     d.pause('contact');
+    d.resume.mockReturnValueOnce(false);
     await d.poll(false); await d.poll(true);
+    expect(d.running()).toBe(false);
+    expect(d.f.root.querySelector('[role="alertdialog"]')).toBeNull();
+    await d.poll(false); await d.poll(true);
+    expect(d.running()).toBe(true);
+    expect(d.f.previews[0]!.putBack).toHaveBeenCalledOnce();
+    expect(d.f.previews).toHaveLength(1);
+    d.app.dispose();
+  });
+
+  it('puts the car back without the pad too, and then another device can be chosen (#203)', async () => {
+    const d = await pausedDrive();
+    d.pause('contact');
+    d.pad.connected = false;
+    d.f.click(messages.putBack);
+    await d.f.flush();
+    expect(d.f.previews[0]!.putBack).toHaveBeenCalledOnce();
     expect(d.resume).not.toHaveBeenCalled();
+    expect(d.f.root.querySelector('[role="alertdialog"]')).toBeNull();
+    choose(d.f.root, 'input-source', 'keyboard');
+    d.f.click(messages.resumePreview);
+    await d.f.flush();
+    expect(d.resume).toHaveBeenCalledOnce();
+    expect(d.running()).toBe(true);
     d.app.dispose();
   });
 
@@ -2863,6 +2990,23 @@ describe('the offer of lower graphics after a slow drive (#174)', () => {
     await f.flush();
     f.events.onPaused('user');
     expect(f.root.textContent).not.toContain(messages.graphicsOfferDeclined);
+    app.dispose();
+  });
+
+  it('waits for the next ordinary pause when the car was put back nearby after a contact (#203)', async () => {
+    const { f, app, drive, measure } = slowApp();
+    await f.openPreview();
+    drive(30);
+    f.events.onPaused('contact');
+    measure();
+    expect(f.root.textContent).not.toContain(SLOW);
+    f.click(messages.putBack);
+    await f.flush();
+    expect(f.root.textContent).not.toContain(SLOW);
+    f.events.onPaused('user');
+    measure();
+    expect(f.root.querySelector('.pause-dock')!.textContent).toContain(SLOW);
+    expect(document.activeElement?.textContent).toBe(messages.resumePreview);
     app.dispose();
   });
 
