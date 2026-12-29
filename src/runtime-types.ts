@@ -231,6 +231,7 @@ export type ScreenAction =
   | { readonly type: 'reset-seat' }
   | { readonly type: 'open-preview' }
   | { readonly type: 'close-preview' }
+  | { readonly type: 'put-back' }
   | { readonly type: 'reset-preview' }
   | { readonly type: 'select-vehicle'; readonly vehicleId: VehicleId }
   | { readonly type: 'select-free-drive-map'; readonly environmentId: EnvironmentId }

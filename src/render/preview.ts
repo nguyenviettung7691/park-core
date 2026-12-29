@@ -46,6 +46,7 @@ import {
   type ActorPose, type ActorWorldState, type LearnerState,
 } from '../world/actors';
 import { scheduleForMode } from '../world/actor-schedules';
+import { createPassedPlaces, freePlaces, placeAt } from '../world/put-back';
 import { showDriveNodes } from '../world/assets';
 import { mapLayouts, showsBaysInLessons } from '../world/maps/index';
 import { filterProps, lessonProps, type WorldElements } from '../world/world-elements';
@@ -156,6 +157,11 @@ interface LessonEvents {
 export interface Preview {
   unlockAudio(): void;
   resume(): boolean;
+  /**
+   * After a contact in free drive: stands the car, in P, at a safe place it passed shortly before, else at the
+   * start. The drive then waits for `resume`. False when there is no such contact.
+   */
+  putBack(): boolean;
   pause(): void;
   enqueue(action: InputAction): void;
   selectSource(source: InputSource, index?: number): void;
@@ -313,6 +319,8 @@ export function createPreview(
         : sandboxSpawn(prototype.environmentId, profile), mode.kind === 'sandbox' ? startGear : undefined);
     let current = rig.snapshot(0);
     let previous = current;
+    const start = placeAt(current.telemetry.pose, profile);
+    const passedPlaces = mode.kind === 'sandbox' ? createPassedPlaces(boxes, profile) : null;
     // A fresh object every step: the actor world keeps the previous one for trigger edges.
     const learnerOf = (telemetry: VehicleTelemetry): LearnerState => ({
       footprint: vehicleFootprint(telemetry.pose, profile),
@@ -668,11 +676,27 @@ export function createPreview(
       if (contactWith) events.onPaused(reason, contactWith);
       else events.onPaused(reason);
     }
-    /** Ends a free drive on contact: only a reset or the menu continue from here. */
+    /** Ends a free drive on contact: only putting the car back, a reset or the menu continue from here. */
     function stopOnContact(contactWith?: ContactWith) {
       contactStopped = true;
       pause('contact', contactWith);
       events.onNotice(contactStopKey(contactWith));
+    }
+    /** Stands the car at the first place that is free, and the traffic as it is then. */
+    function standBack() {
+      const places = passedPlaces!.before(current.telemetry);
+      for (const { place, actors } of freePlaces(actorState, places, start)) {
+        try {
+          rig.standAt(place.pose);
+        } catch (error) {
+          // Another place may still do, but there is none after the start.
+          if (place === start || !(error instanceof SimulationStateError)) throw error;
+          continue;
+        }
+        passedPlaces!.backAt(place);
+        actorState = actors;
+        return;
+      }
     }
     function fault(kind: 'context-lost' | 'runtime-error', error?: unknown) {
       if (disposed || faulted) return;
@@ -701,6 +725,16 @@ export function createPreview(
       if (disposed || faulted) return;
       try { resize(); }
       catch (error) { fault('runtime-error', error); }
+    }
+    function draw(alpha: number, renderDtS: number, time: number) {
+      sceneContent.apply({ previous, current, alpha });
+      actorsScene.update(previousPoses, currentPoses, alpha, simulationTime, learnerBody);
+      carShadows.update();
+      views.setLookPose(renderedLookPose(alpha));
+      weather.update(renderDtS, current.telemetry, views.mainCamera());
+      rainScene.update(renderDtS,
+        { wipers: current.telemetry.wipers, covered: carCovered }, views.mainCamera());
+      views.render({ previous, current, alpha }, time);
     }
     function tick() {
       frameId = null;
@@ -757,6 +791,7 @@ export function createPreview(
           current = rig.snapshot(simulationTime);
           learner = learnerOf(current.telemetry);
           updateWeatherState(current.telemetry);
+          if (running) passedPlaces?.pass(current, rig.supports().every(Boolean));
           // A contact pause inside world.step has already flushed this drive's audio.
           if (running) collectStepEvents(drivingEventState, previous, current, drivingEvents);
           const actorStep = stepActors(actorState, learner, 1 / 120);
@@ -948,16 +983,8 @@ export function createPreview(
             const capMs = 1000 / frameRateCap;
             renderDueTime = Math.max(renderDueTime, time - capMs) + capMs;
           }
-          sceneContent.apply({ previous, current, alpha });
-          actorsScene.update(previousPoses, currentPoses, alpha, simulationTime, learnerBody);
-          carShadows.update();
-          views.setLookPose(renderedLookPose(alpha));
-          const renderDtS = Number.isFinite(lastRenderTime)
-            ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0;
-          weather.update(renderDtS, current.telemetry, views.mainCamera());
-          rainScene.update(renderDtS,
-            { wipers: current.telemetry.wipers, covered: carCovered }, views.mainCamera());
-          views.render({ previous, current, alpha }, time);
+          draw(alpha, Number.isFinite(lastRenderTime)
+            ? Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000)) : 0, time);
           renderedFrames += 1;
           lastRenderTime = time;
           events.onFrame?.({
@@ -1097,6 +1124,34 @@ export function createPreview(
         running = true;
         frameId = deps.requestFrame(tick);
         return true;
+      },
+      putBack() {
+        if (running || disposed || faulted || !contactStopped || !passedPlaces) return false;
+        try {
+          standBack();
+          // Nobody drove it here: no step leads from the contact to this place, and none is heard or felt.
+          current = rig.snapshot(simulationTime);
+          previous = current;
+          learner = learnerOf(current.telemetry);
+          updateWeatherState(current.telemetry);
+          currentPoses = actorPoses(actorState);
+          previousPoses = currentPoses;
+          const nextActive = activeActorCount(actorState);
+          if (nextActive !== activeActors) {
+            activeActors = nextActive;
+            events.onActors?.(activeActors);
+          }
+          look.reset();
+          lookPrevious = look.pose();
+          lookCurrent = lookPrevious;
+          contactStopped = false;
+          views.invalidateMirrors();
+          draw(0, 0, lastTime);
+          return true;
+        } catch (error) {
+          fault('runtime-error', error);
+          return false;
+        }
       },
       pause: () => pause('user'),
       enqueue: (action) => {

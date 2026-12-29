@@ -122,7 +122,7 @@ it('lesson resume is disabled while the input is not ready', () => {
   expect(document.activeElement).not.toBe(resume);
 });
 
-it('contact stop: alertdialog with danger callout, reset first, no resume, guide or input', () => {
+it('contact stop: alertdialog with danger callout, back nearby first, then the reset, no resume, guide or input', () => {
   const { screen } = mountDrivePause('contact');
   expect(screen.getAttribute('role')).toBe('alertdialog');
   expect(screen.querySelector('.eyebrow')?.textContent).toBe(messages.contactStopEyebrow);
@@ -130,12 +130,28 @@ it('contact stop: alertdialog with danger callout, reset first, no resume, guide
   expect(screen.querySelector('.vehicle-chip')?.textContent).toBe(messages.cuv);
   expect(screen.querySelector('.popup-callout--danger')?.textContent).toBe(messages.contactStop);
   expect(buttonNames(screen)).toEqual([
-    messages.resetPreview, messages.settingsTitle, messages.help, messages.closePreview,
+    messages.putBack, messages.resetPreview, messages.settingsTitle, messages.help, messages.closePreview,
   ]);
+  expect([...screen.querySelectorAll('.primary-action')].map((b) => b.textContent)).toEqual([messages.putBack]);
   expect(screen.querySelector('[data-quick-setting]')).toBeNull();
   expect(screen.querySelector('select')).toBeNull();
   expect(screen.querySelector('.controls-guide-list')).toBeNull();
-  expect(document.activeElement?.textContent).toBe(messages.resetPreview);
+  expect(document.activeElement?.textContent).toBe(messages.putBack);
+});
+
+it.each(['contactStop', 'contactStopCar', 'contactStopPedestrian', 'contactStopMapEnd'] as const)(
+  'names the choices of the contact stop in their order: %s', (key) => {
+    const at = [messages.putBack, messages.resetPreview, messages.closePreview]
+      .map((label) => messages[key].toLowerCase().indexOf(label.toLowerCase()));
+    expect(at.every((index) => index > 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+it('offers to put the car back nearby after a contact only', () => {
+  for (const { screen } of [mountLessonPause(), mountDrivePause()]) {
+    expect(buttonNames(screen)).not.toContain(messages.putBack);
+    document.body.replaceChildren();
+  }
 });
 
 it('labels each pause variant as a modal dialog by its title', () => {
@@ -166,9 +182,10 @@ it('dispatches the pause actions', () => {
     { type: 'retry' }, { type: 'menu' },
   ]);
   const contact = mountDrivePause('contact');
-  [...contact.screen.querySelectorAll('button')]
-    .find((b) => b.textContent === messages.resetPreview)!.click();
-  expect(contact.action).toHaveBeenCalledWith({ type: 'reset-preview' });
+  for (const name of [messages.putBack, messages.resetPreview]) {
+    [...contact.screen.querySelectorAll('button')].find((b) => b.textContent === name)!.click();
+  }
+  expect(contact.action.mock.calls.map(([value]) => value)).toEqual([{ type: 'put-back' }, { type: 'reset-preview' }]);
 });
 
 it('has no headlight, wiper or quick-setting buttons in any pause variant', () => {

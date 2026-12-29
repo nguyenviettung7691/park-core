@@ -3464,3 +3464,193 @@ describe('free-drive contact with NPC traffic (#116)', () => {
     p.dispose();
   });
 });
+
+describe('putting the car back nearby after a contact in free drive (#203)', () => {
+  const WEST_AISLE_X = basement.westLineX;
+
+  /** A free drive in the empty garage; `north` drives the car up the west aisle, on to the wall when far enough. */
+  function drive(f = fixture(), config: PrototypeOptions = {
+    ...options(), worldElements: { pedestrians: false, cars: false, obstacles: false },
+  }) {
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps, { kind: 'sandbox' });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    let t = 0;
+    const seconds = (s: number) => {
+      for (let i = 0; i < Math.round(s * 60) && f.frames.size > 0; i++) f.frame(t += 1000 / 60);
+    };
+    const north = (fromZ: number, toZ: number, speedMps = 3) => {
+      for (let z = fromZ; z > toZ && f.frames.size > 0; z -= speedMps / 60) {
+        body.position.x = WEST_AISLE_X;
+        body.position.z = z;
+        body.quaternion.set(0, 0, 0, 1);
+        body.velocity.set(0, 0, -speedMps);
+        f.frame(t += 1000 / 60);
+      }
+    };
+    const resume = () => {
+      f.setTime(t += 5000);
+      void p.requestPointerLock();
+      return p.resume();
+    };
+    return { f, p, body, seconds, north, resume, config };
+  }
+  const lastTelemetry = (f: ReturnType<typeof fixture>) => f.events.onTelemetry.mock.lastCall![0];
+
+  it('stands it where it was a few seconds before, in P, and lets it drive on', () => {
+    const { f, p, body, seconds, north, resume } = drive();
+    p.enqueue({ type: 'toggle-headlights' });
+    north(8, -40);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    const { z: hitZ } = body.position;
+    const hitAtS = lastTelemetry(f).simulationTimeS;
+    expect(p.resume()).toBe(false);
+    expect(p.putBack()).toBe(true);
+    expect(body.position.x).toBeCloseTo(WEST_AISLE_X, 1);
+    expect(body.position.z - hitZ).toBeGreaterThan(8.9);
+    expect(body.position.z - hitZ).toBeLessThan(12);
+    expect(resume()).toBe(true);
+    const { z } = body.position;
+    seconds(2);
+    expect(body.position.z).toBeCloseTo(z, 2);
+    expect(lastTelemetry(f)).toMatchObject({ gear: 'P', parkingBrake: true, headlights: true });
+    expect(lastTelemetry(f).simulationTimeS - hitAtS).toBeCloseTo(2, 0);
+    expect(f.events.onPaused).toHaveBeenCalledTimes(1);
+    expect(f.events.onFault).not.toHaveBeenCalled();
+    p.dispose();
+  });
+
+  it('shows it there at once, in the scene that is already loaded', () => {
+    const { f, p, body, north, config } = drive();
+    north(8, -40);
+    const compiled = f.renderer.compile.mock.calls.length;
+    f.renderer.render.mockClear();
+    p.putBack();
+    expect(f.renderer.render).toHaveBeenCalled();
+    expect(config.sceneAssets.vehicle.position.z).toBeCloseTo(body.position.z, 6);
+    expect(f.renderer.compile.mock.calls.length).toBe(compiled);
+    expect(f.deps.createRenderer).toHaveBeenCalledTimes(1);
+    expect(f.frames.size).toBe(0);
+    p.dispose();
+  });
+
+  it('uses the start when the car had only just set off', () => {
+    const { f, p, body, seconds } = drive();
+    const { x, z } = body.position;
+    f.world.addBody(obstacleAheadOfSpawn());
+    seconds(0.1);
+    body.velocity.set(4, 0, 0);
+    seconds(1);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    expect(body.position.x).not.toBeCloseTo(x, 1);
+    expect(p.putBack()).toBe(true);
+    expect(body.position.x).toBeCloseTo(x, 2);
+    expect(body.position.z).toBeCloseTo(z, 2);
+    p.dispose();
+  });
+
+  it('goes further back when the next contact follows at once', () => {
+    const { f, p, body, north, resume } = drive();
+    north(8, -40);
+    p.putBack();
+    const first = body.position.z;
+    expect(resume()).toBe(true);
+    driveIntoWall(body);
+    body.position.x = WEST_AISLE_X;
+    body.position.z = first - 1;
+    const wall = obstacleAheadOfSpawn();
+    wall.position.set(WEST_AISLE_X, 0.45, first - 3.5);
+    f.world.addBody(wall);
+    f.frame(100_000);
+    f.world.removeBody(wall);
+    expect(f.events.onPaused).toHaveBeenCalledTimes(2);
+    expect(p.putBack()).toBe(true);
+    expect(body.position.z).toBeGreaterThan(first + 2);
+    p.dispose();
+  });
+
+  it('lets the traffic go on from where it was', () => {
+    const cars = { pedestrians: false, cars: true, obstacles: false };
+    const { f, p, seconds, north, resume, config } = drive(undefined, { ...options(), worldElements: cars });
+    const actors = config.sceneAssets.vehicle.parent!.getObjectByName('lesson-actors')!;
+    const where = () => actors.children.map(({ visible, position: { x, y, z } }) => visible ? [x, y, z] : null);
+    seconds(20);
+    north(8, -40);
+    expect(f.events.onPaused).toHaveBeenCalledTimes(1);
+    const at = where();
+    expect(at.some((position) => position !== null)).toBe(true);
+    p.putBack();
+    where().forEach((position, i) => {
+      if (position === null || at[i] === null) expect(position).toEqual(at[i]);
+      // The last frame may have been drawn a step early.
+      else position.forEach((m, axis) => expect(Math.abs(m - at[i]![axis]!)).toBeLessThan(0.15));
+    });
+    expect(resume()).toBe(true);
+    seconds(1);
+    expect(where()).not.toEqual(at);
+    p.dispose();
+  });
+
+  it('makes no sound or rumble of a gear or a brake that nobody moved', () => {
+    const drives: { kind: string }[] = [];
+    const real = vi.mocked(rumbleModule.createRumble).getMockImplementation()!;
+    vi.mocked(rumbleModule.createRumble).mockImplementationOnce((...args) => {
+      const rumble = real(...args);
+      return { ...rumble, drive: (frame) => { drives.push(...frame.events); rumble.drive(frame); } };
+    });
+    const { p, seconds, north, resume } = drive();
+    p.enqueue({ type: 'toggle-parking-brake' });
+    north(8, -40);
+    expect(drives.some(({ kind }) => kind === 'impact')).toBe(true);
+    drives.length = 0;
+    p.putBack();
+    resume();
+    seconds(1);
+    expect(drives).toEqual([]);
+    p.dispose();
+  });
+
+  it('looks straight ahead again, as at the start', () => {
+    const { f, p, north } = drive();
+    /** How far the driver's view of the last frame points up the aisle, 1 for straight. */
+    const ahead = () => {
+      const views = f.renderer.render.mock.calls.map(([, view]) => view as PerspectiveCamera);
+      return -views.findLast(({ name }) => name === 'driver-camera')!.getWorldDirection(new Vector3()).z;
+    };
+    f.mouseMove(-400, 0);
+    north(8, -40);
+    expect(ahead()).toBeLessThan(0.8);
+    p.putBack();
+    expect(ahead()).toBeGreaterThan(0.99);
+    p.dispose();
+  });
+
+  it('does nothing while the drive runs, in an ordinary pause, or once it is closed', () => {
+    const { p, body, north } = drive();
+    north(8, 2);
+    const { z } = body.position;
+    expect(p.putBack()).toBe(false);
+    p.pause();
+    expect(p.putBack()).toBe(false);
+    expect(body.position.z).toBe(z);
+    p.dispose();
+    expect(p.putBack()).toBe(false);
+  });
+
+  it('does nothing in a lesson', () => {
+    const f = fixture();
+    const scenario = scenarios[1]!;
+    const p = startPreview(f.canvas, f.container, f.events,
+      { ...options(), environmentId: scenario.environmentId }, f.deps, { kind: 'lesson', scenario });
+    f.canvas.focus();
+    void p.requestPointerLock();
+    p.resume();
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    driveIntoWall(body);
+    f.frame(100);
+    expect(p.putBack()).toBe(false);
+    p.dispose();
+  });
+});

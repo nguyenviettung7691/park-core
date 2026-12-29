@@ -304,11 +304,11 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     } catch {
       return null;
     }
-  }, () => onAction({ type: 'resume' }));
-  /** The pause menu itself is showing: no popup, calibration, result or collision stop over it. */
+  }, () => onAction({ type: view.pauseReason === 'contact' ? 'put-back' : 'resume' }));
+  /** The pause menu itself, or the collision stop, is showing: no popup, calibration or result over it. */
   function atPauseMenu() {
     return view.preview === 'paused' && (view.state.kind === 'menu' || view.state.kind === 'paused')
-      && !view.overlay && !view.calibrating && view.pauseReason !== 'contact';
+      && !view.overlay && !view.calibrating;
   }
   /** The screen with device controls that is drawn now, if any: the menu, the pause menu or a settings tab. */
   function controlsPlace() {
@@ -530,6 +530,14 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       observe(token, { kind: 'resumed' });
       drawScreen();
     });
+  }
+  /** After a contact in free drive: the same drive goes on from a safe place nearby (#203). */
+  function putBack() {
+    if (!preview || view.pauseReason !== 'contact' || view.overlay || view.calibrating || !ready()) return;
+    // False only when the drive has failed; the error is on the screen then.
+    if (!preview.putBack()) return;
+    view = { ...view, pauseReason: null, contactWith: null };
+    resumePreview();
   }
   function startPreview(
     assets: SceneAssets, token: number, environmentId: EnvironmentId, vehicleId: VehicleId,
@@ -1115,6 +1123,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           layer.querySelector<HTMLElement>('#start-stage')?.focus();
         }
         void deps.install?.prompt();
+        break;
+      case 'put-back':
+        putBack();
         break;
       case 'reset-preview':
       case 'retry':
