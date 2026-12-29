@@ -7,6 +7,7 @@ import {
 } from '../../src/world/maps/park.ts';
 import { mergeChecked, solidsMeshName } from './layout-art.mjs';
 import { withoutHidden } from './hidden-faces.mjs';
+import { addShining } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import {
   bench, binPair, board, exercise, fence, juiceCart, juiceTables, lamp, pavilion, platform, pondEdge, temple,
@@ -259,7 +260,7 @@ const FURNITURE = { bench, bin: binPair, cafe: juiceTables, cart: juiceCart, exe
  * heights the `hems` of its leaves start. The park has no windows.
  */
 export function parkArt(layout) {
-  const dims = environmentDimensions[layout.id], out = { lit: [], words: [], hung: [], plan: [], hems: [], stems: 0 };
+  const dims = environmentDimensions[layout.id], out = { lit: [], lamps: [], words: [], hung: [], plan: [], hems: [], stems: 0 };
   const greenery = [], furniture = [];
   for (const solid of layout.solids) {
     if (solid.art === 'bamboo') greenery.push(...bamboo(solid, layout.solids.filter(({ art }) => art === 'bamboo'), dims, out));
@@ -269,7 +270,7 @@ export function parkArt(layout) {
   }
   // What lies on the ground face down is never seen.
   const seen = (faces) => faces.filter(({ points }) => points.some(([, y]) => y > 0.001));
-  return { greenery: seen(greenery), furniture: seen(furniture), lit: out.lit, words: out.words, openings: [],
+  return { greenery: seen(greenery), furniture: seen(furniture), lit: out.lit, lamps: out.lamps, words: out.words, openings: [],
     hung: out.hung, plan: out.plan, hems: out.hems, stems: out.stems };
 }
 
@@ -279,9 +280,9 @@ export function parkArt(layout) {
  * and the hidden PedestrianTemplate.
  * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
  * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
- * @param {{ pedestrians?: boolean }} [options]
+ * @param {{ pedestrians?: boolean, mapLamps?: boolean }} [options]
  */
-export function authorPark({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
+export function authorPark({ root, addNode, addMesh, box }, layout, { pedestrians = true, mapLamps = false } = {}) {
   const dims = environmentDimensions[layout.id];
   // In pieces, as a mesh of this size is too long for one call to join.
   const pieces = (faces) => Array.from({ length: Math.ceil(faces.length / 4000) },
@@ -293,7 +294,7 @@ export function authorPark({ root, addNode, addMesh, box }, layout, { pedestrian
   const art = parkArt(layout), walls = addNode('WallsAndCurbs', root);
   add(solidsMeshName('greenery'), walls, art.greenery, palette.leafMid);
   add(solidsMeshName('furniture'), walls, art.furniture, palette.benchStone);
-  add('LampsLit', walls, art.lit, palette.lampGlobe);
+  addShining({ addNode, addMesh }, 'LampsLit', walls, art, 'shops', mapLamps);
   authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));
   if (pedestrians) authorPedestrianTemplate({ addNode, addMesh }, root);
 }

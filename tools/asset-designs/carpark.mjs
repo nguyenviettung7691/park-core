@@ -15,6 +15,7 @@ import { house, streetFront, streetPaint } from './carpark-street.mjs';
 import {
   exactBox, faceBox, laneArrow, mergeChecked, parapetParts, pillarParts, rampParts, sideFaces, slabParts,
 } from './layout-art.mjs';
+import { addShining } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
@@ -241,13 +242,13 @@ function raisedArm(housing) {
  * FreeDriveOnly, which the app shows in that mode alone, and PropTemplates) and the hidden PedestrianTemplate.
  * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
  * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
- * @param {{ pedestrians?: boolean }} [options]
+ * @param {{ pedestrians?: boolean, mapLamps?: boolean }} [options]
  */
-export function authorCarpark({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
+export function authorCarpark({ root, addNode, addMesh, box }, layout, { pedestrians = true, mapLamps = false } = {}) {
   const dims = environmentDimensions[layout.id];
   box('Ground', root, [0, -0.12, 0], [dims[0], 0.24, dims[2]], palette.laneConcrete);
   const add = (name, parent, parts, color) => addMesh(name, parent, mergeChecked(name, parts), color);
-  const { structure, overhead, lit, free, lesson, road } = draw(layout);
+  const { structure, overhead, lit, lamps, free, lesson, road } = draw(layout);
   add('FloorPaint', addNode('ParkingMarkings', root), [...bayLines(), facesGeometry(road)], palette.roadWhite);
   const walls = addNode('WallsAndCurbs', root);
   add('StructureSolids', walls, structure, palette.concrete);
@@ -255,7 +256,7 @@ export function authorCarpark({ root, addNode, addMesh, box }, layout, { pedestr
   // From inside a beam or a duct the chase camera looks out through it.
   hung.singleSided = true;
   addMesh('Overhead', walls, hung, palette.yardConcrete);
-  add('SignsLit', walls, [facesGeometry(lit)], palette.light);
+  addShining({ addNode, addMesh }, 'SignsLit', walls, { lit, lamps }, 'always', mapLamps);
   add('LessonSolids', addNode('LessonOnly', walls), lesson, palette.concrete);
   add('FreeDriveArt', addNode('FreeDriveOnly', walls), free, palette.signRed);
   authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));
@@ -264,7 +265,7 @@ export function authorCarpark({ root, addNode, addMesh, box }, layout, { pedestr
 
 /** What each mesh of the car park is made of, and the `words` on its walls. */
 function draw(layout) {
-  const out = { lit: [], hung: [], standing: [], free: [], over: [], words: [], boards: [], openings: [] };
+  const out = { lit: [], lamps: [], hung: [], standing: [], free: [], over: [], words: [], boards: [], openings: [] };
   const faces = (list) => [facesGeometry(list)];
   const building = (solid) => {
     if (solid.id === 'carpark-core') return faces(core(solid, out));
@@ -289,7 +290,7 @@ function draw(layout) {
   structure.push(facesGeometry(out.standing));
   const paints = floorPaint(layout);
   return {
-    structure, road: paints.road, words: out.words, boards: out.boards, lit: out.lit,
+    structure, road: paints.road, words: out.words, boards: out.boards, lit: out.lit, lamps: out.lamps,
     overhead: [...beams(layout), facesGeometry([...out.hung, ...out.over])],
     lesson: [...solidParts('lesson'), ...lessonArrow([10.7, 1.77], palette.roadYellow)],
     free: [...raisedArm(layout.solids.find(({ id }) => id === 'carpark-barrier')), facesGeometry([...out.free, ...paints.free])],

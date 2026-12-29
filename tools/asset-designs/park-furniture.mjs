@@ -4,6 +4,7 @@ import {
 } from '../../src/world/maps/park.ts';
 import { bin, planeFrame, wallFrame, write } from './house-fronts.mjs';
 import { DECOR_MAX_M, toWorld } from './layout-art.mjs';
+import { addLamp } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import { plasticStool } from './street-details.mjs';
 import { block, boxFaces, disc, ground, rangesOf, rect, solidFaces } from './wall-art.mjs';
@@ -119,7 +120,7 @@ function lantern([x, y, z], out) {
   const rings = [ring(0.07, y - 0.36), ring(0.16, y - 0.22), ring(0.07, y - 0.08)], faces = [];
   for (let k = 0; k < 2; k++) rings[k].forEach((point, i) => faces.push({ color: i % 2 ? palette.signRed : palette.awningOrange,
     points: [point, rings[k + 1][i], rings[k + 1][(i + 1) % 6], rings[k][(i + 1) % 6]] }));
-  out.lit.push(...faces);
+  addLamp(out, faces);
   const cord = [...bar([x, y - 0.08, z], [x, y, z], 0.02, palette.lampIron),
     ...bar([x, y - 0.45, z], [x, y - 0.36, z], 0.035, palette.flagYellow)];
   out.hung.push(...faces, ...cord);
@@ -258,7 +259,8 @@ export function juiceCart(solid, out) {
       disc(hub, 0.24, 0.05, -0.004, palette.signRed, 6));
   }
   const [x, , z] = solid.centerM;
-  out.lit.push(...boxFaces([x - 0.3, x + 0.3], [topM - 0.08, topM - 0.03], [z - 0.03, z + 0.03], palette.light));
+  addLamp(out, boxFaces([x - 0.3, x + 0.3], [topM - 0.08, topM - 0.03], [z - 0.03, z + 0.03], palette.light),
+    { kind: 'stall', at: [x, topM - 0.08, z], dir: [1, 0] });
   return [...faces, ...parasol([x, z - 0.1], 2.36, 1.35, [palette.signRed, palette.awningWhite], counter)];
 }
 
@@ -349,8 +351,9 @@ export function lamp(solid, out) {
   const sides = 7, turn = 2 * Math.PI / sides;
   const globe = (r, y) => Array.from({ length: sides }, (_, i) => [x + Math.cos(i * turn) * r, y, z + Math.sin(i * turn) * r]);
   const rings = [globe(0.09, topM + 0.03), globe(0.21, topM + 0.16), globe(0.21, topM + 0.32), globe(0.09, topM + 0.45)];
-  for (let k = 0; k < 3; k++) rings[k].forEach((point, i) => out.lit.push({ color: palette.lampGlobe,
-    points: [point, rings[k + 1][i], rings[k + 1][(i + 1) % sides], rings[k][(i + 1) % sides]] }));
+  addLamp(out, [0, 1, 2].flatMap((k) => rings[k].map((point, i) => ({ color: palette.lampGlobe,
+    points: [point, rings[k + 1][i], rings[k + 1][(i + 1) % sides], rings[k][(i + 1) % sides]] }))),
+    { kind: 'globe', at: [x, topM + 0.24, z], dir: [1, 0] });
   return [...boxFaces(xs, [0, 0.42], zs, iron), ...post(x, z, 0.09, [0.42, 0.62], iron),
     ...post(x, z, 0.045, [0.62, topM - 0.06], dim(iron, 1.15)),
     ...post(x, z, 0.075, [1.5, 1.58], iron), ...boxFaces(xs, [topM - 0.06, topM], zs, iron),

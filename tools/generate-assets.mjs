@@ -77,6 +77,12 @@ export const SECONDARY_DEFAULT = true;
  */
 export const WIPER_ARMS_DEFAULT = true;
 
+/**
+ * Lamps that go on and off (issue #200: the node `Lamps`, and the faces of the shining meshes in its order) wait
+ * for the developer's approval: opt in with `--map-lamps` or `buildGlb(id, { mapLamps: true })`.
+ */
+export const MAP_LAMPS_DEFAULT = false;
+
 function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms }) {
   const profile = profiles[id];
   return { ...profile, clearanceM: profile.groundClearanceM,
@@ -203,7 +209,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
   const root = addNode(`${assetId} asset`, null, { extras: { dimensionsM, origin } });
   const writer = { root, addNode, addMesh, box };
   if (vehicleNames.has(assetId)) authorVehicle(writer, assetId, authoringProfile(assetId, options));
-  else layoutAuthors[assetId](writer, { pedestrians: options.pedestrians });
+  else layoutAuthors[assetId](writer, { pedestrians: options.pedestrians, mapLamps: options.mapLamps });
 
   const binary = Buffer.concat(binaryParts);
   const json = {
@@ -254,14 +260,14 @@ function createGltf(assetId, dimensionsM, origin, options) {
  */
 export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat = DRIVER_SEAT_DEFAULT,
   pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT, telltales = TELLTALES_DEFAULT,
-  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT } = {}) {
+  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT, mapLamps = MAP_LAMPS_DEFAULT } = {}) {
   if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
     : environmentDimensions[assetId];
   return createGltf(assetId, dimensionsM,
     vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
-    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms });
+    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms, mapLamps });
 }
 
 /** @param {string} outputRoot
@@ -286,7 +292,8 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' } },
+    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' },
+      'map-lamps': { type: 'boolean' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -301,5 +308,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (values.vehicle && values.environment) throw new Error('Use --vehicle or --environment, not both');
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
   const selected = values.vehicle ?? values.environment;
-  writeAssets(outputRoot, selected ? [selected] : allAssetIds);
+  writeAssets(outputRoot, selected ? [selected] : allAssetIds, { mapLamps: values['map-lamps'] });
 }

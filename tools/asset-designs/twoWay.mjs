@@ -10,6 +10,7 @@ import {
 import {
   blob, DECOR_MAX_M, hashOf, mergeChecked, regionOutline, sideFaces, solidsMeshName, toWorld,
 } from './layout-art.mjs';
+import { addLamp, addShining } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
@@ -252,7 +253,7 @@ function school(solid, out) {
   out.over.push(...doorCanopy(front, door, palette.roofRed, 0.9));
   // Lamps along the corridor stay on at night.
   for (const s of [-8, -1, 6]) {
-    out.lit.push(...block(front, [s - 0.5, s + 0.5], [4.94, 5.02], [-0.7, -0.6], palette.light));
+    addLamp(out, block(front, [s - 0.5, s + 0.5], [4.94, 5.02], [-0.7, -0.6], palette.light));
   }
   // Notices between the windows.
   faces.push(...posters(front, door - 1.3, 1.2, 1, 2));
@@ -361,7 +362,8 @@ function stripedRoof(solid, color, fringeM, out) {
       faces.push(...block(frame, [at - 0.025, at + 0.025], [0, topM - 0.05], [w, w + 0.05], palette.metal));
     }
   }
-  out.lit.push(...block(frame, [-0.3, 0.3], [topM - 0.1, topM - 0.05], [-depth / 2 - 0.03, -depth / 2 + 0.03], palette.light));
+  addLamp(out, block(frame, [-0.3, 0.3], [topM - 0.1, topM - 0.05], [-depth / 2 - 0.03, -depth / 2 + 0.03], palette.light),
+    { kind: 'stall', at: frame.at(0, topM - 0.1, -depth / 2), dir: [1, 0] });
   return faces;
 }
 
@@ -547,7 +549,8 @@ function pole(solid, out) {
   const head = [x, 5.95, z + side * 1.35];
   faces.push(...ribbon([x, 5.5, z], head, 0.06, palette.metal),
     ...boxFaces([x - 0.13, x + 0.13], [5.93, 6.02], [head[2] - 0.3, head[2] + 0.3], palette.shutterSlat));
-  out.lit.push(...boxFaces([x - 0.1, x + 0.1], [5.87, 5.93], [head[2] - 0.26, head[2] + 0.26], palette.light));
+  addLamp(out, boxFaces([x - 0.1, x + 0.1], [5.87, 5.93], [head[2] - 0.26, head[2] + 0.26], palette.light),
+    { kind: 'street', at: [x, 5.87, head[2]], dir: [1, 0] });
   // A coil of spare cable.
   const ring = (r) => Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * Math.PI / 4) * r, 5.6 + Math.sin(i * Math.PI / 4) * r, z + away * 0.165]);
   const [outer, inner] = [ring(0.3), ring(0.21)];
@@ -780,7 +783,7 @@ function roadMarkings(layout) {
 export function twoWayArt(layout) {
   const dims = environmentDimensions[layout.id];
   // Drawing one thing may add faces to another mesh: over-head parts to the houses, lamps to the unlit one.
-  const out = { over: [], lit: [], words: [], openings: [], leaves: [] };
+  const out = { over: [], lit: [], lamps: [], words: [], openings: [], leaves: [] };
   const walls = wallsOf(layout.solids);
   const buildings = walls.flatMap((solid) => (solid.id === 'two-way-school' ? school(solid, out) : house(solid, walls, dims, out)));
   const draw = { bench, bin, cafe, cart, curb, fence, flagpole, gate, plants, pole, shelter, sign, stall, 'tree-trunk': tree };
@@ -791,7 +794,7 @@ export function twoWayArt(layout) {
   const hung = hangings(layout, out);
   // What lies on the ground face down is never seen.
   const seen = (faces) => faces.filter(({ points }) => points.some(([, y]) => y > 0.001));
-  return { buildings: seen([...buildings, ...out.over]), furniture: seen([...furniture, ...hung]), hung, leaves: out.leaves, lit: out.lit,
+  return { buildings: seen([...buildings, ...out.over]), furniture: seen([...furniture, ...hung]), hung, leaves: out.leaves, lit: out.lit, lamps: out.lamps,
     words: out.words, roadWords: ROAD_WORDS, openings: out.openings };
 }
 
@@ -801,9 +804,9 @@ export function twoWayArt(layout) {
  * PedestrianTemplate.
  * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
  * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
- * @param {{ pedestrians?: boolean }} [options]
+ * @param {{ pedestrians?: boolean, mapLamps?: boolean }} [options]
  */
-export function authorTwoWay({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
+export function authorTwoWay({ root, addNode, addMesh, box }, layout, { pedestrians = true, mapLamps = false } = {}) {
   const dims = environmentDimensions[layout.id];
   const add = (name, parent, faces, color, parts = []) =>
     addMesh(name, parent, mergeChecked(name, [facesGeometry(faces), ...parts]), color);
@@ -813,7 +816,7 @@ export function authorTwoWay({ root, addNode, addMesh, box }, layout, { pedestri
   const art = twoWayArt(layout), walls = addNode('WallsAndCurbs', root);
   add(solidsMeshName('building'), walls, art.buildings, palette.concrete);
   add(solidsMeshName('furniture'), walls, art.furniture, palette.concrete, art.leaves);
-  add('LampsAndShopsLit', walls, art.lit, palette.light);
+  addShining({ addNode, addMesh }, 'LampsAndShopsLit', walls, art, 'shops', mapLamps);
   authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));
   if (pedestrians) authorPedestrianTemplate({ addNode, addMesh }, root);
 }

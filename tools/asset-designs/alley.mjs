@@ -8,6 +8,7 @@ import {
   SIDES, wallFrame, wallsOf, write,
 } from './house-fronts.mjs';
 import { blob, DECOR_MAX_M, hashOf, mergeChecked, regionOutline, sideFaces, solidsMeshName } from './layout-art.mjs';
+import { addLamp, addShining } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
@@ -213,7 +214,7 @@ function shrine(solid, out) {
   for (const dx of [-0.02, 0, 0.02]) faces.push(...ribbon([x + dx, floor + 0.09, z + 0.08],
     [x + dx * 2, floor + 0.27, z + 0.08], 0.008, palette.signRed));
   for (const side of [-1, 1]) {
-    out.lit.push(...boxFaces([x + side * 0.12 - 0.02, x + side * 0.12 + 0.02], [floor + 0.17, floor + 0.23],
+    addLamp(out, boxFaces([x + side * 0.12 - 0.02, x + side * 0.12 + 0.02], [floor + 0.17, floor + 0.23],
       [z0 + 0.1, z0 + 0.13], palette.flagRed));
   }
   // Two tiled slopes, whose corners turn up.
@@ -251,7 +252,8 @@ function pole(solid, out) {
   const head = [x + dx * 0.95, 5.75, z];
   faces.push(...ribbon([x, 5.35, z], head, 0.05, palette.metal),
     ...boxFaces([head[0] - 0.24, head[0] + 0.24], [5.74, 5.82], [z - 0.11, z + 0.11], palette.shutterSlat));
-  out.lit.push(...boxFaces([head[0] - 0.2, head[0] + 0.2], [5.68, 5.74], [z - 0.08, z + 0.08], palette.light));
+  addLamp(out, boxFaces([head[0] - 0.2, head[0] + 0.2], [5.68, 5.74], [z - 0.08, z + 0.08], palette.light),
+    { kind: 'street', at: [head[0], 5.68, z], dir: [0, 1] });
   return faces;
 }
 
@@ -375,7 +377,7 @@ function laneSurface(solids, dims) {
 export function alleyArt(layout) {
   const dims = environmentDimensions[layout.id];
   // Drawing one thing may add faces to another mesh: over-head parts to the houses, lamps to the unlit one.
-  const out = { over: [], lit: [], words: [], openings: [], leaves: [] };
+  const out = { over: [], lit: [], lamps: [], words: [], openings: [], leaves: [] };
   const buildings = layout.solids.filter(({ art }) => art === 'building')
     .flatMap((solid) => building(solid, wallsOf(layout.solids), dims, out));
   const draw = { bin, plants, pole, shrine, stall: teaStall, wall };
@@ -386,7 +388,7 @@ export function alleyArt(layout) {
   archBoard([-13.6, -10.4], -9.3, 'NGÕ 36', [palette.signBlue, palette.trafficWhite], out);
   archBoard([10.4, 13.6], -19.2, 'HẸN GẶP LẠI', [palette.signRed, palette.flagYellow], out);
   const hung = hangings(layout);
-  return { buildings: [...buildings, ...out.over], furniture: [...furniture, ...hung], hung, leaves: out.leaves, lit: out.lit,
+  return { buildings: [...buildings, ...out.over], furniture: [...furniture, ...hung], hung, leaves: out.leaves, lit: out.lit, lamps: out.lamps,
     words: out.words, openings: out.openings };
 }
 
@@ -395,9 +397,9 @@ export function alleyArt(layout) {
  * FurnitureSolids and LampsAndShopsLit, then PropTemplates) and the hidden PedestrianTemplate.
  * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
  * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
- * @param {{ pedestrians?: boolean }} [options]
+ * @param {{ pedestrians?: boolean, mapLamps?: boolean }} [options]
  */
-export function authorAlley({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
+export function authorAlley({ root, addNode, addMesh, box }, layout, { pedestrians = true, mapLamps = false } = {}) {
   const dims = environmentDimensions[layout.id];
   const add = (name, parent, faces, color, parts = []) =>
     addMesh(name, parent, mergeChecked(name, [facesGeometry(faces), ...parts]), color);
@@ -409,7 +411,7 @@ export function authorAlley({ root, addNode, addMesh, box }, layout, { pedestria
   const art = alleyArt(layout), walls = addNode('WallsAndCurbs', root);
   add(solidsMeshName('building'), walls, art.buildings, palette.concrete);
   add(solidsMeshName('furniture'), walls, art.furniture, palette.concrete, art.leaves);
-  add('LampsAndShopsLit', walls, art.lit, palette.light);
+  addShining({ addNode, addMesh }, 'LampsAndShopsLit', walls, art, 'shops', mapLamps);
   authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));
   if (pedestrians) authorPedestrianTemplate({ addNode, addMesh }, root);
 }

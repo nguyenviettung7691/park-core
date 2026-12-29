@@ -6,6 +6,7 @@ import { oneWayStreet } from '../../src/world/maps/oneWay.ts';
 import {
   DECOR_MAX_M, blob, hashOf, laneArrow, mergeChecked, panelBox, sideFaces, solidsMeshName,
 } from './layout-art.mjs';
+import { addLamp, addShining } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
 import { authorPropTemplates } from './props.mjs';
@@ -412,7 +413,8 @@ function pole(solid, out) {
     ...ribbon([x, 5.6, z], [x + side * 1.5, 6.1, z], 0.07, palette.metal),
     ...boxFaces(xs(1.35, 2), [6.08, 6.18], [z - 0.14, z + 0.14], palette.shutterSlat),
   );
-  out.lit.push(...boxFaces(xs(1.4, 1.95), [6.0, 6.08], [z - 0.11, z + 0.11], palette.light));
+  addLamp(out, boxFaces(xs(1.4, 1.95), [6.0, 6.08], [z - 0.11, z + 0.11], palette.light),
+    { kind: 'street', at: [x + side * 1.675, 6, z], dir: [0, 1] });
   return faces;
 }
 
@@ -618,9 +620,9 @@ function banner() {
  * trees and FurnitureSolids, LampsAndShopsLit, then PropTemplates) and the hidden PedestrianTemplate.
  * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
  * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
- * @param {{ pedestrians?: boolean }} [options]
+ * @param {{ pedestrians?: boolean, mapLamps?: boolean }} [options]
  */
-export function authorOneWay({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
+export function authorOneWay({ root, addNode, addMesh, box }, layout, { pedestrians = true, mapLamps = false } = {}) {
   const dims = environmentDimensions[layout.id];
   const add = (name, parent, faces, color, parts = []) =>
     addMesh(name, parent, mergeChecked(name, [facesGeometry(faces), ...parts]), color);
@@ -632,7 +634,7 @@ export function authorOneWay({ root, addNode, addMesh, box }, layout, { pedestri
   add('RoadMarkings', root, roadMarkings(layout, dims), palette.roadWhite);
 
   // Drawing a solid may also add unlit parts, and ready-made geometry to its own mesh.
-  const out = { overhead: [], lit: [], shared: [], trees: [] };
+  const out = { overhead: [], lit: [], lamps: [], shared: [], trees: [] };
   const shops = assignShops(layout);
   const building = (solid) => {
     const faces = shops.has(solid.id) ? shopHouse(solid, shops.get(solid.id), out) : [];
@@ -662,7 +664,7 @@ export function authorOneWay({ root, addNode, addMesh, box }, layout, { pedestri
     add(solidsMeshName(name), walls, faces, palette.concrete,
       name === 'building' ? out.shared : name === 'tree-trunk' ? out.trees : []);
   }
-  add('LampsAndShopsLit', walls, out.lit, palette.light);
+  addShining({ addNode, addMesh }, 'LampsAndShopsLit', walls, out, 'shops', mapLamps);
   authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));
   if (pedestrians) authorPedestrianTemplate({ addNode, addMesh }, root);
 }
