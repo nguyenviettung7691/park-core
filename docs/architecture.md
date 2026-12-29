@@ -402,7 +402,8 @@ first. The road users are simulated 5 s ahead without the learner's car, and a p
 to in that time is passed over. Then `standAt` in `src/vehicle/rig.ts` sets the car down, on a ramp too, and
 refuses a place where it would touch something. The place used and all later ones are forgotten, so another contact
 soon after leads further back. The start comes last: if a road user is in the way there, the
-traffic goes on unseen until it is free. Nothing is loaded again.
+traffic goes on unseen until it is free. Nothing is loaded again. The mirrors and camera pictures are all drawn
+anew at once (`invalidatePictures`), because the drive may wait a while before it goes on.
 
 ## Saved data
 
