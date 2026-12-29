@@ -16,6 +16,8 @@ export const PICTURE_BORDER_PX = 2;
 export const PICTURE_NAME_PX = 28;
 /** Width of the reversing camera's picture over its height; the 360° picture is square. */
 export const REVERSING_ASPECT = 4 / 3;
+/** The picture on the camera screen in the car (#201). The camera pictures it is made of are no sharper. */
+export const CAMERA_SCREEN_PX = { width: 512, height: 512 / REVERSING_ASPECT } as const;
 
 const EDGE_PX = 16;
 const LARGEST_PX = 300;
@@ -24,8 +26,9 @@ const SMALLEST_PX = 160;
 /** Between the two pictures, both borders included. */
 const BETWEEN_PX = 14;
 /**
- * The dashboard's gear letter ends this far right of the window's middle, in window heights, from the
- * default seat and field of view (sedan; the CUV's ends sooner), and stays this clear of the pictures.
+ * From the driver's seat the dashboard's gear letter ends this far right of the window's middle, in window heights
+ * (sedan; the CUV's ends sooner). The pictures stay this clear of it. They show only from outside since the car has
+ * a screen for them (#201), and keep the sizes that learners know.
  */
 const GEAR_LETTER_END = 0.2132;
 const GEAR_LETTER_GAP_PX = 10;

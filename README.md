@@ -30,7 +30,7 @@ from the main menu and from Help.
 - **Step-by-step guidance** with a live checklist, looking reminders and a recap
 - **Free drive** on six maps, with six times of day and six kinds of weather
 - **Other road users**: walkers and cars that react to the learner
-- **Two cars** with working dashboards, live mirrors and parking sensors
+- **Two cars** with working dashboards, a camera screen, live mirrors and parking sensors
 - **Inside, chase and overhead views and a reversing camera**, with an estimate of the car's path
 - **Keyboard, gamepad or steering wheel**, with rumble where supported
 - **Works offline** after one visit, and can be installed as an app

@@ -5,14 +5,16 @@ import type { ReversingPlan } from './fixtures/reversing-camera';
 import { waitForSimulation } from './frames';
 
 /*
- * The reversing camera and the two pictures over the main view (#164). The first tests measure the picture
- * the app draws, on a page of their own; the last one drives the app.
+ * The reversing camera and the two pictures over the main view (#164), and the screen in the dashboard that shows
+ * them from the driver's seat (#201). The first tests measure the picture the app draws, on a page of their own;
+ * the last one drives the app.
  */
 
 const SIZES = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]] as const;
-/** Either picture is larger alone. */
+/** Either picture is larger alone. Without them the screen in the dashboard is looked at, from the driver's seat. */
 const SHOWN = [
   { overhead: true, reversing: true }, { overhead: false, reversing: true }, { overhead: true, reversing: false },
+  { overhead: false, reversing: false },
 ] as const;
 const CARS = ['sedan', 'cuv'] as const;
 /** Of a picture 390 pixels wide. At the red line that is less than 2 cm on the ground. */
@@ -23,10 +25,11 @@ const OPEN: Omit<ReversingPlan, 'vehicleId'> = {
   environmentId: 'roadside', conditions: NOON, startAt: { x: 0, z: 0, yawRad: 0 },
 };
 
+/** Seen from outside, where the pictures are over the main view, unless the plan says otherwise. */
 async function open(page: Page, plan: ReversingPlan): Promise<void> {
   await page.goto('/tests/browser/fixtures/reversing-camera.html');
   await page.waitForFunction(() => window.openReversing !== undefined);
-  await page.evaluate((p) => window.openReversing!(p), plan);
+  await page.evaluate((p) => window.openReversing!(p), { ...plan, settings: { cameraMode: 'chase' as const, ...plan.settings } });
   await page.evaluate(() => window.reversing!.run(0.2));
   expect(await page.evaluate(() => window.reversing!.stopped())).toBeNull();
 }
@@ -144,33 +147,108 @@ for (const [width, height] of SIZES) {
   });
 }
 
-test('leaves the gear letter on the dashboard clear, in both cars', async ({ page }) => {
-  test.setTimeout(120_000);
-  for (const vehicleId of CARS) {
-    await open(page, { ...OPEN, vehicleId });
-    for (const [width, height] of SIZES) {
-      await page.setViewportSize({ width, height });
-      await expect.poll(() => page.evaluate(() => {
-        window.reversing!.run(0.02);
-        return document.querySelector('canvas')!.width;
-      })).toBe(width);
-      const letter = await page.evaluate(() => window.reversing!.gearLetter());
-      for (const { overhead, reversing } of SHOWN) {
-        await page.evaluate((settings) => {
-          window.reversing!.settings(settings);
-          window.reversing!.run(0.02);
-        }, { overhead, reversingCamera: reversing });
-        const frame = (await page.locator(reversing ? '#reversing-frame' : '#overhead-frame').boundingBox())!;
-        const what = `${vehicleId} at ${width}x${height}, ${overhead ? '360 ' : ''}${reversing ? 'camera' : ''}`;
-        test.info().annotations.push({ type: 'gap', description: `${what}: ${(frame.x - letter.right).toFixed(1)} px` });
-        expect(letter.bottom, what).toBeLessThan(height);
-        expect(frame.x - letter.right, what).toBeGreaterThan(0);
-      }
-    }
-  }
+/** At the smallest window the app is made for, from the default seat. */
+async function openInside(page: Page, plan: ReversingPlan): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, { ...plan, settings: { cameraMode: 'driver', ...plan.settings } });
+}
+
+/** The page pixels that hold the screen in the dashboard. */
+async function screenBox(page: Page) {
+  const corners = await page.evaluate(() => window.reversing!.onScreen([[0, 0], [1, 0], [0, 1], [1, 1]]));
+  const [left, right] = [Math.min(...corners.map(({ x }) => x)), Math.max(...corners.map(({ x }) => x))];
+  const [top, bottom] = [Math.min(...corners.map(({ y }) => y)), Math.max(...corners.map(({ y }) => y))];
+  return { x: Math.floor(left), y: Math.floor(top), width: Math.ceil(right - left), height: Math.ceil(bottom - top) };
+}
+
+/** Where a painted plate on the ground shows on that screen, and where it should. */
+async function plate(page: Page, rightM: number, backM: number, spot: { x: number; y: number }) {
+  return page.evaluate(([at, want]) => {
+    const drive = window.reversing!;
+    drive.blocks([{ ...at, widthM: 0.3, heightM: 0.02 }]);
+    drive.run(0.1);
+    const wanted = drive.onScreen([[want.x, want.y]])[0]!;
+    // Only near there: the app has a violet of its own on the screen.
+    const near = { x: Math.round(wanted.x) - 16, y: Math.round(wanted.y) - 16, width: 32, height: 32 };
+    return { shown: drive.painted([near])[0]!, wanted };
+  }, [{ rightM, backM }, spot] as const);
+}
+
+for (const car of CARS) {
+  test(`shows the picture with its lines on the screen in the dashboard of the ${car} (#201)`, async ({ page }) => {
+    await openInside(page, { ...OPEN, vehicleId: car });
+    await expect(page.locator('#reversing-frame')).toBeHidden();
+    await expect(page.locator('#overhead-frame')).toBeHidden();
+    // As far behind the middle of the car as the pole tests put its rear end.
+    const rearM = { sedan: 2.485, cuv: 2.404 }[car];
+    const behind = await plate(page, -0.5, rearM + 1, workedOut(car, -0.5, 1, 0.02));
+    test.info().annotations.push({ type: 'plate behind', description: JSON.stringify(behind) });
+    // The middle of a plate as it is seen lies a little nearer than the middle of the plate.
+    expect(Math.abs(behind.shown.x - behind.wanted.x)).toBeLessThan(2);
+    expect(Math.abs(behind.shown.y - behind.wanted.y)).toBeLessThan(3);
+    // Each line in its colour, across the middle of the car and from a window of this size.
+    const [red, yellow, green] = await page.evaluate((spots) => {
+      const drive = window.reversing!;
+      return drive.colors(drive.onScreen(spots));
+    }, [0.5, 1.5, 3].map((behindM) => { const { x, y } = workedOut(car, 0, behindM, 0); return [x, y] as const; }));
+    test.info().annotations.push({ type: 'lines', description: JSON.stringify({ red, yellow, green }) });
+    expect(red![0] - Math.max(red![1], red![2])).toBeGreaterThan(80);
+    expect(Math.min(yellow![0], yellow![1]) - yellow![2]).toBeGreaterThan(80);
+    expect(green![1] - Math.max(green![0], green![2])).toBeGreaterThan(50);
+  });
+}
+
+test('shows the 360° picture on that screen outside R, says when no camera is on, and goes dark with the engine (#201)', async ({ page }) => {
+  await openInside(page, { ...OPEN, vehicleId: 'sedan', startGear: 'D' });
+  // The square part of the screen shows 5 m to every side.
+  const beside = await plate(page, -1.6, -3, { x: (128 + (-1.6 + 5) / 10 * 384) / 512, y: (-3 + 5) / 10 });
+  test.info().annotations.push({ type: 'plate beside', description: JSON.stringify(beside) });
+  expect(Math.abs(beside.shown.x - beside.wanted.x)).toBeLessThan(2);
+  expect(Math.abs(beside.shown.y - beside.wanted.y)).toBeLessThan(2);
+
+  const box = await screenBox(page);
+  const inner = { x: box.x + 16, y: box.y + 16, width: box.width - 32, height: box.height - 32 };
+  const looks = async () => page.evaluate((within) => {
+    const drive = window.reversing!;
+    // The words, in the lower half.
+    const spots = Array.from({ length: 80 }, (_, i) => [0.3 + 0.4 * i / 79, 0.67] as const);
+    return {
+      average: drive.brightness(within),
+      brightest: Math.max(...drive.colors(drive.onScreen(spots)).map((color) => Math.min(...color))),
+    };
+  }, inner);
+  const picture = await looks();
+  await page.evaluate(() => { window.reversing!.settings({ overhead: false }); window.reversing!.run(0.05); });
+  const none = await looks();
+  await page.evaluate(() => { window.reversing!.act({ type: 'toggle-ignition' }); window.reversing!.run(0.05); });
+  const off = await looks();
+  test.info().annotations.push({ type: 'screen', description: JSON.stringify({ picture, none, off }) });
+  expect(picture.average).toBeGreaterThan(80);
+  expect(none.average).toBeLessThan(40);
+  expect(none.brightest).toBeGreaterThan(90);
+  expect(off.average).toBeLessThan(26);
+  expect(off.brightest).toBeLessThan(26);
 });
 
-test('U switches the camera, which shows only in R, and the choice is kept', async ({ page }) => {
+test('does not dazzle on that screen at night, and still shows the ground (#201)', async ({ page }) => {
+  await openInside(page, {
+    environmentId: 'two-way', conditions: { timeOfDay: 'night', weather: 'clear' }, vehicleId: 'cuv', startGear: 'D',
+    startAt: { x: -1.6, z: 0.5, yawRad: -Math.PI / 2 }, switches: [{ type: 'toggle-headlights' }],
+  });
+  const { brightest, besideTheCar } = await page.evaluate(() => {
+    const drive = window.reversing!;
+    // All over the 360° picture: the headlights light the ground at its upper edge.
+    const all = Array.from({ length: 400 }, (_, i) => [0.27 + 0.71 * (i % 20) / 19, 0.02 + 0.96 * Math.floor(i / 20) / 19] as const);
+    const [beside, ...rest] = drive.colors(drive.onScreen([[(128 + (-2.2 + 5) / 10 * 384) / 512, 0.5], ...all]));
+    return { brightest: Math.max(...rest.flat()), besideTheCar: Math.max(...beside!) };
+  });
+  test.info().annotations.push({ type: 'night', description: JSON.stringify({ brightest, besideTheCar }) });
+  // Against 255 for white, which it reaches at noon.
+  expect(brightest).toBeLessThan(215);
+  expect(besideTheCar).toBeGreaterThan(30);
+});
+
+test('U switches the camera, which shows only in R, over the view from outside, and the choice is kept', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
@@ -189,6 +267,7 @@ test('U switches the camera, which shows only in R, and the choice is kept', asy
   const toR = [['ArrowRight', 'P…'], ['ArrowDown', 'R…'], ['ArrowLeft', 'R']] as const;
   const toP = [['ArrowRight', 'R…'], ['ArrowUp', 'P…'], ['ArrowLeft', 'P']] as const;
   await expect(chip).toHaveAttribute('data-active', 'false');
+  await page.keyboard.press('c');
   await page.keyboard.down('s');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
   // Off for someone who never chose it.
@@ -203,6 +282,10 @@ test('U switches the camera, which shows only in R, and the choice is kept', asy
   await expect(frame).toBeHidden();
   await shift(toR);
   await expect(frame).toBeVisible();
+  // In the car the screen in the dashboard shows it.
+  await page.keyboard.press('c');
+  await expect(frame).toBeHidden();
+  await expect(chip).toHaveAttribute('data-active', 'true');
   await expect.poll(() => page.evaluate(() =>
     (JSON.parse(localStorage.getItem('park-core.settings.v1') ?? '{}') as { reversingCamera?: boolean }).reversingCamera))
     .toBe(true);

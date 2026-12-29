@@ -12,8 +12,8 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 
 | Model | Size, W x H x L (m) | Triangles | Bytes |
 |---|---|---:|---:|
-| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,554 | 539,216 |
-| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,168 | 579,428 |
+| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,568 | 541,604 |
+| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,182 | 581,796 |
 | [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,007,380 |
 | [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,167,064 |
 | [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,580 |
@@ -25,8 +25,8 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 
 | Model | SHA-256 |
 |---|---|
-| Sedan | `1fd2c2b0c14c9280fdc354c2eaefb81baf04d2028b5d6e31b01c863f2b3aef00` |
-| CUV | `ac9d00c830f5d5b655704ffd23353dd5e70b25e42a3eca8dfed54a4b1bc99ad5` |
+| Sedan | `15692a9c2a5ea768466ae4d080e4f0863899f1e908c0a0502cc135b397fce555` |
+| CUV | `2abd233eee40c933f50328276c2e1139fdd8c0d20effdfd286a65bc84468e99d` |
 | Basement | `967aa43ad2f560fdbe31f08ab25215077d15af65d657cc25eb65fffbd12087f5` |
 | One-way street | `7cccc6208cfceb3dcf44acff309a445d30e89847f88d080022ac15b2eb6f1c1a` |
 | Alley | `ccb2aec9b10409350d383b924d3c551c3b0b5c0edc22a22be0e82137a62a0e7c` |
@@ -53,7 +53,7 @@ measured from a real car.
 
 ### Cockpits
 
-Both have a dashboard, instrument cluster, steering wheel, pedals, console with an open gear
+Both have a dashboard, instrument cluster, camera screen, steering wheel, pedals, console with an open gear
 gate, seats and door trims. The sedan has one dial and a parcel shelf; the CUV has two dials
 and a cargo cover.
 
@@ -87,8 +87,9 @@ the wipers.
 | `DriverSeat` | Moves with the seat setting |
 | `WiperArmLeft`, `WiperArmRight` | Sweep while the wipers run |
 | `MirrorRear`, `MirrorLeft`, `MirrorRight` | Tilt; each carries its own live glass |
+| `CameraScreen` | The glass of the camera screen: shows the reversing camera or the overhead view |
 
-With the engine off, the instrument cluster is dark except for the hazard flash.
+With the engine off, the instrument cluster is dark except for the hazard flash, and so is the camera screen.
 
 ### Eye and mirror positions
 
@@ -102,6 +103,10 @@ Metres from the centre of mass: X right, Y up, -Z forward. The eye comes from
 | CUV | (-0.36, 0.68, -0.5462) | (0, 0.82, -1.1062) | (+/-0.965, 0.524, -1.3312) |
 
 The inside glass is 0.24 x 0.06 m and the side glass 0.22 x 0.13 m.
+
+The camera screen comes from `CAMERA_SCREEN` in the same file. Its glass is 0.256 x 0.192 m, stands in the
+middle of the car 0.219 m below and 0.668 m ahead of the eye, and is turned to the driver and leaned back by
+5 degrees each. That is the same place in both cars as the driver sees it.
 
 ## Maps
 
@@ -169,11 +174,11 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, free drive | 100 |
 | Main-view draw calls, lesson | 140 |
 
-The highest main-view count found in free drive is 91, on the car park's roof in a storm at night
-with every lamp lit. On the one-way street and on the car park's first level it is 89, also in a storm at
-night with every lamp lit. In the basement it is 85, by day where the learner crosses the south aisle.
-At night in a storm it is 77 on the two-way street and in the park, and 67 in the alley. In the lessons,
-with every lamp lit as the other cars and walkers come, it is at most 70, in lesson 9 in a storm. These
+The highest main-view count found in free drive is 92, on the car park's roof in a storm at night
+with every lamp lit. On the one-way street and on the car park's first level it is 90, also in a storm at
+night with every lamp lit. In the basement it is 86, by day where the learner crosses the south aisle.
+At night in a storm it is 78 on the two-way street and in the park, and 68 in the alley. In the lessons,
+with every lamp lit as the other cars and walkers come, it is at most 73, in lesson 9 in a storm. These
 are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
 frame-rate measurement.
 

@@ -690,6 +690,22 @@ describe('phase 5 scene asset loading', () => {
       });
   });
 
+  it.each([
+    ['missing', (json, node) => { node.name = 'SomethingElse'; }],
+    ['moved 5 mm', (json, node) => { node.translation[1] += 0.005; }],
+    ['of another size', (json, node) => { node.scale = [1.1, 1, 1]; }],
+    ['without UVs', (json, node) => { delete json.meshes[node.mesh].primitives[0].attributes.TEXCOORD_0; }],
+  ])('rejects a vehicle whose CameraScreen is %s (#201)', async (_name, mutate) => {
+    mockedFetch({
+      ...assetBytes,
+      '/assets/vehicles/sedan.glb': rewriteJson(assetBytes['/assets/vehicles/sedan.glb'], (json) => {
+        mutate(json, json.nodes.find((node) => node.name === 'CameraScreen'));
+      }),
+    });
+    await expect(loadSceneAssets('garage', 'sedan', new AbortController().signal))
+      .rejects.toMatchObject({ reason: 'invalid-contract', cause: { message: expect.stringContaining('CameraScreen') } });
+  });
+
   it('rejects a vehicle with a missing required wheel node as a vehicle failure', async () => {
     const records = {
       ...assetBytes,

@@ -84,7 +84,7 @@ Khi lái, chuột dùng để nhìn quanh, nên bạn bật và tắt các phầ
 | Ô trên màn hình | Phím | Tác dụng |
 |---|---|---|
 | {ui:viewTab} | {key:cameraView} | Đổi giữa {ui:driverCamera} và {ui:chaseCamera} |
-| {ui:quickOverhead} | {key:camera360} | Hiện hình nhìn từ trên xuống ở góc dưới bên phải |
+| {ui:quickOverhead} | {key:camera360} | Hiện hình nhìn xe từ trên xuống |
 | {ui:quickReversingCamera} | {key:reversingCamera} | Hiện hình phía sau xe khi ở số R |
 | {ui:aidTrajectory} | {key:trajectory} | Vẽ trên mặt đất đường xe dự kiến đi, khi ở số D hoặc R |
 | {ui:quickSensors} | {key:sensors} | Bật hoặc tắt thẻ cảm biến và tiếng bíp |

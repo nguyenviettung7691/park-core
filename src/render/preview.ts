@@ -77,6 +77,7 @@ import { switchLamps } from './lamp-switch';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
 import { mountPictureFrames } from '../views/picture-frames';
+import { createScreenArt } from '../views/screen-art';
 
 export type PreviewRenderer = RendererPort &
   Pick<WebGLRenderer, 'setSize' | 'dispose' | 'forceContextLoss' | 'compile'>;
@@ -465,6 +466,8 @@ export function createPreview(
     updateWeatherState(current.telemetry);
     const pictureFrames = mountPictureFrames(container, profile);
     cleanups.push(() => pictureFrames.dispose());
+    const screenArt = createScreenArt(profile);
+    cleanups.push(() => screenArt.dispose());
     const cameraPosition = new Vector3();
     const views: ViewSystem = createViews(
       renderer, sceneContent.scene, prototype.sceneAssets, profile, boxes,
@@ -482,6 +485,7 @@ export function createPreview(
         nightGain: (camera) => prototype.conditions.timeOfDay === 'night' &&
           !isCovered(prototype.environmentId, camera.getWorldPosition(cameraPosition).toArray()) ? NIGHT_GAIN : 1,
         frames: pictureFrames,
+        screenArt,
       },
     );
     cleanups.push(() => views.dispose());
@@ -1093,7 +1097,7 @@ export function createPreview(
     resize();
     sceneContent.apply({ previous, current, alpha: 0 });
     views.setLookPose(look.pose());
-    // The pictures over the main view have a scene and a target of their own to prepare (#171).
+    // The camera pictures, as cards and on the screen in the car, have scenes and targets of their own to prepare (#171).
     views.renderEverything({ previous, current, alpha: 0 }, lastTime);
     views.render({ previous, current, alpha: 0 }, lastTime);
     return {
@@ -1155,7 +1159,7 @@ export function createPreview(
           lookPrevious = look.pose();
           lookCurrent = lookPrevious;
           contactStopped = false;
-          views.invalidateMirrors();
+          views.invalidatePictures();
           draw(0, 0, lastTime);
           return true;
         } catch (error) {

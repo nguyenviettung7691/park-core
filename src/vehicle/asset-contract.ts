@@ -9,6 +9,11 @@ export interface MirrorSpec extends BodyPose {
   readonly convexity: number;
 }
 
+/** The camera screen in the middle of the dashboard (issue #201): its glass, local +Z facing the driver. */
+export interface CameraScreenSpec extends BodyPose {
+  readonly halfSizeM: readonly [number, number];
+}
+
 interface MirrorGlassView {
   readonly halfSizeM: readonly [number, number];
   readonly convexity: number;
@@ -32,6 +37,15 @@ interface VehicleViewProfile {
 }
 
 const DEG = Math.PI / 180;
+
+/**
+ * The camera screen the developer chose (issue #201): from the driver's eye down and ahead, in the middle of the
+ * car, as high as the hood over the gauges. Both cars have the same cockpit round the eye. 4:3 is the shape of
+ * the reversing camera's picture (`REVERSING_ASPECT`).
+ */
+const CAMERA_SCREEN = {
+  downM: 0.219, aheadM: 0.668, halfSizeM: [0.128, 0.096], turnedToDriverRad: 5 * DEG, leanedBackRad: 5 * DEG,
+} as const;
 
 // Sedan and CUV interior subtasks of issue #12: side mirrors sit at the A-pillar base
 // ahead of the driver; the rearview camera and its display (rearDisplayM) share one point
@@ -134,7 +148,7 @@ export const vehicleNodeNames = [
   'Body', 'WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DriverEye',
   'MirrorRear', 'MirrorLeft', 'MirrorRight',
   'MirrorSurfaceRear', 'MirrorSurfaceLeft', 'MirrorSurfaceRight',
-  'Dashboard', 'SteeringWheel', 'Cabin', 'Windshield', 'RearWindow',
+  'Dashboard', 'CameraScreen', 'SteeringWheel', 'Cabin', 'Windshield', 'RearWindow',
 ] as const;
 
 type V3 = [number, number, number];
@@ -171,6 +185,16 @@ function basisQuaternion(normal: V3): QuatData {
   }
   const length = Math.hypot(...q);
   return [q[0] / length, q[1] / length, q[2] / length, q[3] / length];
+}
+
+function cameraScreenSpec(eye: Vec3Data): CameraScreenSpec {
+  const { downM, aheadM, halfSizeM, turnedToDriverRad: turn, leanedBackRad: lean } = CAMERA_SCREEN;
+  return {
+    positionM: [0, eye[1] - downM, eye[2] - aheadM],
+    // The driver sits on the left, towards -X.
+    rotation: basisQuaternion([-Math.sin(turn) * Math.cos(lean), Math.sin(lean), Math.cos(turn) * Math.cos(lean)]),
+    halfSizeM,
+  };
 }
 
 /** Rearward (+Z) ray turned `outwardRad` towards `side` (-1 left, +1 right), pitched down. */
@@ -373,6 +397,7 @@ export function deriveVehicleAssetContract(profile: VehicleProfile) {
   return {
     driverEyeLocalM: profile.driverEyeLocalM,
     mirrors,
+    cameraScreen: cameraScreenSpec(eye),
     seatRangeM: view.seatRangeM,
     headClearance,
     rearDisplayM: rear,

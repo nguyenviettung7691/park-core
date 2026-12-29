@@ -280,6 +280,16 @@ function validateVehicleScene(root: Group, vehicle: VehicleId) {
       throw failure('vehicle', 'invalid-contract', new Error(`${name} needs finite per-vertex UVs`));
     }
   }
+  const { positionM, rotation, halfSizeM } = contract.cameraScreen;
+  const glass = requiredObject(root, 'CameraScreen', 'vehicle');
+  const glassSize = glass instanceof Mesh
+    ? new Box3().setFromBufferAttribute(glass.geometry.getAttribute('position')).getSize(new Vector3()) : null;
+  if (!(glass instanceof Mesh) || !glassSize || !hasUnitWorldScale(glass) || !glass.geometry.getAttribute('uv') ||
+      !closeVector(vectorTuple(glass.getWorldPosition(new Vector3())), positionM, 0.002) ||
+      !quaternionClose(quaternionTuple(glass.getWorldQuaternion(new Quaternion())), rotation) ||
+      !closeVector(vectorTuple(glassSize), [2 * halfSizeM[0], 2 * halfSizeM[1], 0], 0.002)) {
+    throw failure('vehicle', 'invalid-contract', new Error('CameraScreen differs from the camera screen contract'));
+  }
   // Optional: asset-scene offsets DriverSeat in its parent frame along the vehicle axes.
   const driverSeat = root.getObjectByName('DriverSeat');
   const unrotated = (node: Object3D | null) => !node ||

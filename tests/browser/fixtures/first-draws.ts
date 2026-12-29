@@ -51,12 +51,13 @@ const SWITCHES: readonly InputAction[] = [
   { type: 'toggle-headlights' }, { type: 'toggle-hazard' }, { type: 'toggle-wipers' },
   { type: 'toggle-hazard' }, { type: 'set-indicator', indicator: 'left' }, { type: 'toggle-seatbelt' },
   { type: 'set-indicator', indicator: 'right' }, { type: 'set-indicator', indicator: 'off' },
-  { type: 'toggle-seatbelt' },
+  { type: 'toggle-seatbelt' }, { type: 'toggle-ignition' }, { type: 'toggle-ignition' },
 ];
 /** Starts with every extra view off, so that each first shows during the drive. */
 const VIEWS: readonly Partial<SettingsSaveV1>[] = [
   { cameraMode: 'driver', overhead: false, reversingCamera: false, trajectory: false },
   { cameraMode: 'driver', overhead: true, reversingCamera: true, trajectory: false },
+  { cameraMode: 'driver', overhead: true, reversingCamera: false, trajectory: true },
   { cameraMode: 'chase', overhead: true, reversingCamera: false, trajectory: true },
   { cameraMode: 'chase', overhead: false, reversingCamera: true, trajectory: true },
 ];
@@ -73,6 +74,13 @@ function kindOf(target: WebGLRenderTarget | null): string {
 }
 
 async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
+  const stage = document.querySelector<HTMLElement>('#stage')!;
+  const canvas = document.createElement('canvas');
+  canvas.tabIndex = 0;
+  stage.replaceChildren(canvas);
+  // First of all: the browser gives the lock only within 5 s of a gesture, and on a slow runner software GL needs
+  // longer than that to build a drive.
+  await canvas.requestPointerLock();
   const scenario = plan.lesson === undefined ? null : scenarios[plan.lesson];
   const environmentId = scenario?.environmentId ?? plan.environmentId;
   const mode: PreviewSessionMode = scenario ? { kind: 'lesson', scenario } : { kind: 'sandbox' };
@@ -80,10 +88,6 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
     ? { kind: 'lesson', scenario } : { kind: 'sandbox', environmentId, worldElements: DEFAULT_WORLD_ELEMENTS });
   const sceneAssets = await loadSceneAssets(environmentId, plan.vehicleId, new AbortController().signal,
     () => undefined, { npcModels: npcCarModels(schedule) });
-  const stage = document.querySelector<HTMLElement>('#stage')!;
-  const canvas = document.createElement('canvas');
-  canvas.tabIndex = 0;
-  stage.replaceChildren(canvas);
 
   let timeMs = 0;
   let next: ((time: number) => void) | null = null;

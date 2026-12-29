@@ -1,6 +1,6 @@
 import {
   Color, Group, HemisphereLight, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
-  Quaternion, Scene, ShaderMaterial, SpotLight, Vector3, Vector4, WebGLRenderTarget, type Camera,
+  Quaternion, Scene, ShaderMaterial, SpotLight, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BodyPose, Vec3Data, VehicleId, VehicleTelemetry } from '../contracts';
@@ -11,6 +11,7 @@ import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
 import { deriveGeometry } from '../vehicle/geometry';
 import type { GraphicsSettings } from './graphics-settings';
 import { createViews, type ViewOptions } from './cameras';
+import type { ScreenArt } from './screen-art';
 import { reflectPoint } from './mirror-optics';
 import { ZERO_MIRROR_OFFSETS } from './mirror-adjust';
 import { GROUND_LAYER_M, SURROUND_SIDES, surroundJoins, surroundShare, wheelGround } from './surround-camera';
@@ -261,6 +262,11 @@ describe('prototype view assets', () => {
       expect((surface.material as import('three').MeshBasicMaterial).color.getHex())
         .toBe(0xffffff);
     }
+    const screen = content.scene.getObjectByName('CameraScreen') as Mesh<PlaneGeometry>;
+    expect(screen.position.toArray()).toEqual([...contract.cameraScreen.positionM]);
+    expect(screen.quaternion.toArray()).toEqual([...contract.cameraScreen.rotation]);
+    const { width, height } = screen.geometry.parameters;
+    expect([width / 2, height / 2]).toEqual(contract.cameraScreen.halfSizeM);
     content.dispose();
   });
 });
@@ -397,6 +403,14 @@ describe('camera and auxiliary views', () => {
   });
 
   describe('the reversing camera (#164)', () => {
+    /** From outside, where the pictures are cards over the main view. */
+    const makeOutside = () => {
+      const fixture = makeFixture();
+      fixtures.push(fixture);
+      fixture.views.setCamera('chase');
+      fixture.views.resize(1920, 1080, 1);
+      return fixture;
+    };
     const inGear = (fixture: ReturnType<typeof makeFixture>, gear: VehicleTelemetry['gear'], timeMs: number) => {
       const frame = makeFrame([0, 0.52, 0], 0, 0, gear);
       fixture.content.apply(frame, new PerspectiveCamera());
@@ -406,9 +420,7 @@ describe('camera and auxiliary views', () => {
     };
 
     it('shows while the gear is in R and it is switched on, at 30 pictures a second', () => {
-      const fixture = makeFixture();
-      fixtures.push(fixture);
-      fixture.views.resize(1920, 1080, 1);
+      const fixture = makeOutside();
       expect(inGear(fixture, 'R', 0)).toEqual([]);
       fixture.views.setReversingCamera(true);
       for (const gear of ['P', 'N', 'D'] as const) expect(inGear(fixture, gear, 1)).toEqual([]);
@@ -423,9 +435,7 @@ describe('camera and auxiliary views', () => {
     });
 
     it('leaves the path estimate out of its picture', () => {
-      const fixture = makeFixture();
-      fixtures.push(fixture);
-      fixture.views.resize(1920, 1080, 1);
+      const fixture = makeOutside();
       fixture.views.setReversingCamera(true);
       fixture.views.setTrajectory(true);
       const path = fixture.content.scene.getObjectByName('trajectory-estimate')!;
@@ -433,7 +443,7 @@ describe('camera and auxiliary views', () => {
       fixture.renderer.onRender = () => { shown.set(fixture.renderer.calls.at(-1)!.camera.name, path.visible); };
       inGear(fixture, 'R', 0);
       expect(shown.get('reversing-camera')).toBe(false);
-      expect(shown.get('driver-camera')).toBe(true);
+      expect(shown.get('chase-camera')).toBe(true);
       expect(path.visible).toBe(true);
     });
 
@@ -468,12 +478,20 @@ describe('camera and auxiliary views', () => {
       fixture.content.apply(frame, new PerspectiveCamera());
       fixture.views.renderEverything(frame, 0);
       const names = fixture.renderer.calls.map(({ camera }) => camera.name);
-      for (const name of ['reversing-camera', 'reversing-composite', 'overhead-ground-camera', 'overhead-front-camera',
-        'overhead-rear-camera', 'overhead-left-camera', 'overhead-right-camera', 'overhead-car-camera', 'overhead-composite']) {
+      for (const name of ['reversing-camera', 'overhead-ground-camera', 'overhead-front-camera', 'overhead-rear-camera',
+        'overhead-left-camera', 'overhead-right-camera', 'overhead-car-camera']) {
         expect(names.filter((candidate) => candidate === name)).toHaveLength(1);
       }
+      // Each on its card and on the screen in the dashboard, which has two more things to show.
+      const glass = fixture.content.scene.getObjectByName('CameraScreen') as Mesh<PlaneGeometry, MeshBasicMaterial>;
+      const screen = glass.material.map!.renderTarget;
+      for (const name of ['reversing-composite', 'overhead-composite']) {
+        expect(fixture.renderer.calls.filter(({ camera }) => camera.name === name).map(({ target }) => target), name)
+          .toEqual([screen, null]);
+      }
+      expect(names.filter((name) => name === 'camera-screen').length).toBeGreaterThanOrEqual(3);
       fixture.views.render(frame, 1);
-      expect(fixture.renderer.calls.slice(names.length).map(({ camera }) => camera.name)).toEqual(['driver-camera']);
+      expect(fixture.renderer.calls.slice(names.length).map(({ camera }) => camera.name)).toEqual(['camera-screen', 'driver-camera']);
     });
   });
 
@@ -484,6 +502,8 @@ describe('camera and auxiliary views', () => {
         frames: { place: () => undefined, show: () => undefined, path: () => undefined, dispose: () => undefined },
       });
       fixtures.push(fixture);
+      // From outside, where both pictures show at once.
+      fixture.views.setCamera('chase');
       fixture.views.resize(1920, 1080, 1);
       fixture.views.setOverhead(true);
       fixture.views.setReversingCamera(true);
@@ -568,9 +588,11 @@ describe('camera and auxiliary views', () => {
 
     const own = ['mirror-rear-camera', 'mirror-left-camera', 'mirror-right-camera', 'chase-camera'];
     // The 360° camera's stands in the middle of the car, whose light is that of the whole picture.
-    expect(seen).toEqual([...own, 'overhead-car-camera', 'overhead-middle']);
-    expect(order).toEqual([...[...own, 'overhead-car-camera'].flatMap((name) => [`light ${name}`, name]), 'light overhead-middle',
-      ...['ground', ...SURROUND_SIDES].map((part) => `overhead-${part}-camera`), 'overhead-composite']);
+    const mirrors = own.slice(0, 3), passes = (names: readonly string[]) => names.flatMap((name) => [`light ${name}`, name]);
+    expect(seen).toEqual([...mirrors, 'overhead-car-camera', 'overhead-middle', 'chase-camera']);
+    expect(order).toEqual([...passes([...mirrors, 'overhead-car-camera']), 'light overhead-middle',
+      ...['ground', ...SURROUND_SIDES].map((part) => `overhead-${part}-camera`), 'camera-screen',
+      ...passes(['chase-camera']), 'overhead-composite']);
   });
 
   it('halves the mirror render targets at low quality', () => {
@@ -756,12 +778,14 @@ describe('camera and auxiliary views', () => {
 
   it('disposes each mirror and picture target exactly once', () => {
     const fixture = makeFixture();
+    fixture.views.setCamera('chase');
     fixture.views.setOverhead(true);
     fixture.views.setReversingCamera(true);
     fixture.draw(0, makeFrame([0, 0.52, 0], 0, 0, 'R'));
     const targets = [...fixture.renderer.targets];
-    // Three mirrors, the reversing camera, the five parts of the 360° picture and the learner's car in it.
-    expect(targets).toHaveLength(10);
+    // Three mirrors, the reversing camera, the five parts of the 360° picture, the learner's car in it,
+    // and the screen in the dashboard.
+    expect(targets).toHaveLength(11);
     const dispose = targets.map((target) => vi.spyOn(target, 'dispose'));
 
     fixture.views.dispose();
@@ -1030,6 +1054,7 @@ describe('the 360° camera (#165)', () => {
 
   it('lays the path estimate on the ground of the picture, where the car now is', () => {
     const fixture = open();
+    fixture.views.setCamera('chase');
     fixture.views.setTrajectory(true);
     fixture.draw(0, makeFrame([0, 0.52, 0]));
     // Between two drawings.
@@ -1056,6 +1081,7 @@ describe('the 360° camera (#165)', () => {
   it('draws the path thicker on a large screen', () => {
     const count = (width: number, height: number, pixelRatio: number) => {
       const fixture = open();
+      fixture.views.setCamera('chase');
       fixture.views.setTrajectory(true);
       fixture.views.resize(width, height, pixelRatio);
       fixture.draw(0);
@@ -1067,5 +1093,217 @@ describe('the 360° camera (#165)', () => {
     };
     expect(count(1920, 1080, 1)).toBe(3);
     expect(count(1920, 1080, 2)).toBe(9);
+  });
+});
+
+describe('the camera screen in the dashboard (#201)', () => {
+  const fixtures: ReturnType<typeof makeFixture>[] = [];
+  afterEach(() => {
+    for (const fixture of fixtures.splice(0)) {
+      fixture.views.dispose();
+      fixture.content.dispose();
+    }
+  });
+  const makeArt = (): ScreenArt =>
+    ({ none: new Texture(), overhead: new Texture(), reversing: new Texture(), dispose: () => undefined });
+  interface Drive { gear?: VehicleTelemetry['gear']; ignition?: boolean; positionM?: readonly [number, number, number] }
+
+  /** In the driver's seat, on a screen of 60 pictures a second. */
+  function sit(on: { overhead?: boolean; reversing?: boolean; trajectory?: boolean } = {}, options: ViewOptions = {}) {
+    const art = makeArt();
+    const fixture = makeFixture([], undefined, { screenArt: art, ...options });
+    fixtures.push(fixture);
+    const { renderer, views, content } = fixture;
+    views.resize(1280, 720, 1);
+    views.setOverhead(on.overhead ?? false);
+    views.setReversingCamera(on.reversing ?? false);
+    views.setTrajectory(on.trajectory ?? false);
+    const glass = content.scene.getObjectByName('CameraScreen') as Mesh<PlaneGeometry, MeshBasicMaterial>;
+    const target = glass.material.map!.renderTarget as WebGLRenderTarget;
+    let shows = 'nothing yet';
+    renderer.onRender = () => {
+      const call = renderer.calls.at(-1)!;
+      if (call.target !== target) return;
+      if (call.camera.name !== 'camera-screen') { shows = call.camera.name; return; }
+      const still = call.scene.getObjectByName('camera-screen-still') as Mesh<PlaneGeometry, MeshBasicMaterial>;
+      shows = !still.visible ? 'dark' : still.material.map === art.none ? 'no camera' : 'a name';
+    };
+    let timeMs = 0;
+    const frame = ({ gear = 'D', ignition = true, positionM }: Drive = {}, passedMs = 1000 / 60) => {
+      const made = makeFrame(positionM, 0, 0, gear);
+      const current = { ...made.current, telemetry: { ...made.current.telemetry, ignition } };
+      const from = renderer.calls.length;
+      timeMs += passedMs;
+      content.apply({ previous: current, current, alpha: 0 }, new PerspectiveCamera());
+      views.render({ previous: current, current, alpha: 0 }, timeMs);
+      const calls = renderer.calls.slice(from);
+      const names = calls.map(({ camera }) => camera.name);
+      return {
+        calls, names, shows,
+        toScreen: calls.filter((call) => call.target === target).map(({ camera }) => camera.name),
+        onCanvas: calls.filter((call) => call.target === null).map(({ camera }) => camera.name),
+      };
+    };
+    return { ...fixture, art, glass, target, frame };
+  }
+
+  it.each([
+    [false, false], [true, false], [false, true], [true, true],
+  ])('shows one thing at a time, by the gear and the switches: 360° %s, reversing %s', (overhead, reversing) => {
+    const car = sit({ overhead, reversing });
+    const otherwise = overhead ? 'overhead-composite' : 'no camera';
+    for (const gear of ['P', 'R', 'N', 'D', 'R', 'P'] as const) {
+      const { shows, onCanvas, names } = car.frame({ gear });
+      const inReverse = gear === 'R' && reversing;
+      expect(shows, gear).toBe(inReverse ? 'reversing-composite' : otherwise);
+      // What does not show is not drawn either, and there are no cards over the main view.
+      expect(names.some((name) => name === 'reversing-camera'), gear).toBe(inReverse);
+      expect(partNames(car.renderer.calls.slice(-names.length)).length > 0, gear).toBe(overhead && !inReverse);
+      expect(onCanvas, gear).toEqual(['driver-camera']);
+    }
+  });
+
+  it('costs no more than it shows: no samples of its own, as all on it is smooth already', () => {
+    // At high quality, where the reversing camera's own picture has samples.
+    const { target, views } = sit();
+    expect(views.pictureTargets().some(({ samples }) => samples > 0)).toBe(true);
+    expect(target.samples).toBe(0);
+  });
+
+  it('is on the list of pictures to prepare while loading, as no other picture is of its kind', () => {
+    const { target, views } = sit();
+    expect(views.pictureTargets()).toContain(target);
+  });
+
+  it('is dark while the engine is off, and draws no picture then', () => {
+    const car = sit({ overhead: true, reversing: true, trajectory: true });
+    expect(car.frame({ gear: 'R' }).shows).toBe('reversing-composite');
+    const off = car.frame({ gear: 'R', ignition: false });
+    expect(off.shows).toBe('dark');
+    expect(off.names).not.toContain('reversing-camera');
+    expect(partNames(off.calls)).toEqual([]);
+    expect(car.frame({ gear: 'R' }).names).toContain('reversing-camera');
+  });
+
+  it('has the new picture on it in the very frame of the gear change, never an old one', () => {
+    const car = sit({ overhead: true, reversing: true });
+    for (let i = 0; i < 5; i++) car.frame({ gear: 'D' });
+    const inReverse = car.frame({ gear: 'R' }, 1);
+    expect(inReverse.names).toEqual(['reversing-camera', 'reversing-composite', 'driver-camera']);
+    const ahead = car.frame({ gear: 'D' }, 1);
+    expect(partNames(ahead.calls)).toHaveLength(5);
+    expect(ahead.names.at(-1)).toBe('driver-camera');
+    expect(ahead.toScreen).toEqual(['camera-screen', 'overhead-composite']);
+  });
+
+  it('is drawn again only for a new picture: 30 times a second in R, never while no camera is on', () => {
+    const reversing = sit({ reversing: true });
+    reversing.frame({ gear: 'R' });
+    const drawn = Array.from({ length: 60 }, () => reversing.frame({ gear: 'R' }));
+    expect(drawn.filter(({ toScreen }) => toScreen.length > 0)).toHaveLength(30);
+    for (const { names, toScreen } of drawn) expect(toScreen.length > 0).toBe(names.includes('reversing-camera'));
+    // The ground moves under the car in every frame.
+    const overhead = sit({ overhead: true });
+    overhead.frame();
+    for (let i = 0; i < 10; i++) expect(overhead.frame().toScreen).toEqual(['overhead-composite']);
+    const nothing = sit();
+    expect(nothing.frame().toScreen).toEqual(['camera-screen']);
+    for (let i = 0; i < 10; i++) expect(nothing.frame().toScreen).toEqual([]);
+  });
+
+  it('leaves the pictures to the cards when seen from outside, and is dark there', () => {
+    const shown: unknown[] = [];
+    const car = sit({ overhead: true, reversing: true }, {
+      frames: { place: () => undefined, show: (now) => shown.push(now), path: () => undefined, dispose: () => undefined },
+    });
+    expect(car.frame({ gear: 'R' }).onCanvas).toEqual(['driver-camera']);
+    expect(shown.at(-1)).toEqual({ overhead: false, reversing: false });
+    car.views.setCamera('chase');
+    const outside = car.frame({ gear: 'R' }, 1);
+    expect(outside.shows).toBe('dark');
+    expect(outside.onCanvas).toEqual(['chase-camera', 'reversing-composite', 'overhead-composite']);
+    expect(partNames(outside.calls)).toHaveLength(5);
+    expect(shown.at(-1)).toEqual({ overhead: true, reversing: true });
+    expect(car.frame({ gear: 'R' }).toScreen).toEqual([]);
+    car.views.setCamera('driver');
+    // New lines and a new picture, though the last ones are hardly old.
+    expect(car.frame({ gear: 'R' }, 1).names).toEqual(['reversing-camera', 'reversing-composite', 'driver-camera']);
+  });
+
+  it('has the guide lines and labels over its reversing picture, which the card has from the page', () => {
+    const car = sit({ reversing: true });
+    const { scene } = car.frame({ gear: 'R' }).calls.find(({ camera }) => camera.name === 'reversing-composite')!;
+    const guides = scene.getObjectByName('camera-screen-guides')!;
+    const seen: boolean[] = [];
+    car.renderer.onRender = () => { if (car.renderer.calls.at(-1)!.scene === scene) seen.push(guides.visible); };
+    for (let i = 0; i < 4; i++) car.frame({ gear: 'R' });
+    car.views.setCamera('chase');
+    car.frame({ gear: 'R' });
+    expect(seen.slice(0, -1).every(Boolean) && seen.length > 1).toBe(true);
+    expect(seen.at(-1)).toBe(false);
+  });
+
+  it('lays the path estimate over the 360° picture in thick lines, small as that is', () => {
+    const car = sit({ overhead: true, trajectory: true });
+    const { scene } = car.frame().calls.at(-2)!;
+    const lines = () => { let count = 0; scene.traverseVisible((node) => { count += Number(node instanceof Line); }); return count; };
+    expect(lines()).toBe(9);
+    car.views.setTrajectory(false);
+    car.frame();
+    expect(lines()).toBe(0);
+  });
+
+  it('is dimmed where the pictures lift the dark, so that they do not dazzle', () => {
+    let gain = 1;
+    const car = sit({}, { nightGain: () => gain });
+    car.frame();
+    expect(car.glass.material.color.r).toBe(1);
+    gain = 10;
+    car.frame();
+    expect(car.glass.material.color.r).toBeCloseTo(0.6, 6);
+  });
+
+  it('is never drawn from the picture that is being drawn', () => {
+    const car = sit({ overhead: true, reversing: true, trajectory: true });
+    const uses = ({ scene, layerMask }: RenderCall, target: WebGLRenderTarget) => {
+      let found = false;
+      scene.traverseVisible((node) => {
+        if (!(node instanceof Mesh) || !(node.layers.mask & layerMask)) return;
+        const { map, uniforms } = node.material as { map?: Texture; uniforms?: Record<string, { value: unknown }> };
+        const textures = [map, ...Object.values(uniforms ?? {}).flatMap(({ value }) => value as Texture)];
+        found ||= textures.includes(target.texture);
+      });
+      return found;
+    };
+    const wrong: string[] = [];
+    car.renderer.onRender = () => {
+      const call = car.renderer.calls.at(-1)!;
+      if (call.target && uses(call, call.target)) wrong.push(call.camera.name);
+    };
+    for (const gear of ['P', 'R', 'D'] as const) for (let i = 0; i < 6; i++) car.frame({ gear });
+    expect(wrong).toEqual([]);
+    expect(car.glass.material.map).toBe(car.target.texture);
+  });
+
+  it('writes a name again when its font has come', () => {
+    const car = sit({ overhead: true });
+    car.frame();
+    expect(car.frame().toScreen).toEqual(['overhead-composite']);
+    car.art.overhead.needsUpdate = true;
+    expect(car.frame().toScreen).toEqual(['camera-screen', 'overhead-composite']);
+    expect(car.frame().toScreen).toEqual(['overhead-composite']);
+  });
+
+  it('gives the glass back as it was', () => {
+    const car = makeFixture();
+    const glass = car.content.scene.getObjectByName('CameraScreen') as Mesh;
+    const views = createViews(new FakeRenderer(), car.content.scene, car.content.assets, profiles.sedan, [],
+      { mirrorQuality: 'high', overheadQuality: 'high' });
+    const during = glass.material;
+    views.dispose();
+    car.views.dispose();
+    expect(glass.material).not.toBe(during);
+    expect((glass.material as MeshBasicMaterial).map).toBeNull();
+    car.content.dispose();
   });
 });

@@ -54,15 +54,30 @@ Trên tay cầm, nhấn nhanh {pad:mirror} và dùng D-pad thay phím mũi tên.
 
 > Chỉnh hỏng? Nhấn {ui:resetMirrors} trong {ui:settingsTitle}, ở mục {ui:viewTab}.
 
+## Màn hình camera trong xe
+
+Như trên nhiều xe thật, ở giữa xe, cạnh bảng đồng hồ, có một màn hình cho camera 360° và camera lùi. Màn hình chỉ hiện một hình mỗi lúc và tự đổi khi bạn vào số:
+
+| Khi nào | Màn hình hiện |
+|---|---|
+| Xe ở số R và camera lùi đang bật | Hình phía sau xe |
+| Các lúc khác, nếu camera 360° đang bật | Hình nhìn từ trên xuống |
+| Không có hình nào để hiện | {ui:noCameraActive} |
+| Động cơ đang tắt | Màn hình tối |
+
+Khi bạn nhìn từ ngoài xe, hai hình nằm ở góc dưới bên phải và có thể hiện cùng lúc.
+
+> Muốn xem hình 360° khi đang lùi? Hãy tắt camera lùi bằng {key:reversingCamera}.
+
 ## Camera 360° và quỹ đạo
 
 {ui:aid360} cho bạn nhìn xe từ trên xuống, thấy khoảng năm mét về mỗi phía. {ui:aidTrajectory} vẽ trên mặt đất đường đi ước tính nếu bạn giữ nguyên vô lăng.
 
-{shot:view-360 | Xe đang đánh lái sang trái để qua một xe đỗ. Trong hình nhỏ, quỹ đạo cong về bên trái và xe đỗ ngả ra xa.}
+{shot:view-360 | Xe đang đánh lái sang trái để qua một xe đỗ. Trên màn hình camera, quỹ đạo cong về bên trái và xe đỗ ngả ra xa.}
 
 Bạn bật riêng từng phần, và nhấn lại đúng phím đó để tắt:
 
-1. Nhấn {key:camera360}. Hình từ trên xuống hiện ở góc dưới bên phải, đầu xe luôn hướng lên.
+1. Nhấn {key:camera360}. Trong hình từ trên xuống, đầu xe luôn hướng lên.
 2. Nhấn {key:trajectory}, rồi cài số D hoặc R. Quỹ đạo dài tối đa ba mét, vẽ ra phía xe sắp đi.
 3. Đánh lái từ từ và xem quỹ đạo đổi hướng.
 4. Dải nhạt là phần mặt đất xe sẽ quét qua, tính cả gương. Khi vật cản chắn đường, dải ngắn lại hoặc mất hẳn: hãy dừng và đổi hướng lái. Khi lùi, bạn còn thấy hai đường đậm là vệt bánh sau.
@@ -80,7 +95,7 @@ Như trên xe thật, hình được ghép từ bốn camera gắn thấp quanh 
 
 ## Camera lùi
 
-{ui:aidReversingCamera} cho bạn thấy ngay phía sau xe, như màn hình trên nhiều xe thật. Hình chỉ hiện khi xe ở số R, bên trái hình 360°.
+{ui:aidReversingCamera} cho bạn thấy ngay phía sau xe, như màn hình trên nhiều xe thật. Hình chỉ hiện khi xe ở số R.
 
 {shot:view-reversing | Xe đang ở số R và đánh lái, nên hai đường trắng đứt đoạn cong theo hướng xe sẽ lùi.}
 

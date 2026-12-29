@@ -96,6 +96,7 @@
   "ui:resetMirrors": { "vi": "Đặt lại gương", "en": "Reset mirrors" },
   "ui:aid360": { "vi": "Camera 360°", "en": "360° camera" },
   "ui:aidReversingCamera": { "vi": "Camera lùi", "en": "Reversing camera" },
+  "ui:noCameraActive": { "vi": "Không có camera nào đang hoạt động", "en": "No camera is active" },
   "ui:seatHeight": { "vi": "Độ cao ghế lái (cm)", "en": "Seat height in cm" },
   "ui:observationRearWindow": { "vi": "Nhìn kính sau", "en": "Rear window" },
   "ui:observationMirrorRight": { "vi": "Gương phải", "en": "Right mirror" },
