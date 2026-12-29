@@ -120,6 +120,18 @@ describe('lightingFor', () => {
     expect(INDOOR_LIGHTING.carShadow).toBe(shadow('noon', 'clear'));
   });
 
+  it('lets the light under a lamp show most at night, less at dusk and least where it is bright', () => {
+    const light = (timeOfDay: TimeOfDay, weather: Weather = 'clear') => lightingFor({ timeOfDay, weather }, false).lampLight;
+    expect(light('night')).toBe(1);
+    for (const dusk of ['sunset', 'daybreak'] as const) {
+      expect(light(dusk)).toBeLessThan(light('night'));
+      expect(light(dusk)).toBeGreaterThan(light('noon', 'fog'));
+    }
+    expect(light('noon', 'fog')).toBeGreaterThan(0.1);
+    // Tubes under a deck shine at noon as at night.
+    expect(INDOOR_LIGHTING.lampLight).toBe(light('noon'));
+  });
+
   it('never brightens the sky or background in bad weather', () => {
     for (const timeOfDay of TIMES_OF_DAY) {
       const clear = lightingFor({ timeOfDay, weather: 'clear' }, false);

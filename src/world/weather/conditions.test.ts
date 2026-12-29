@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fogFarM, gripMultiplier, isTimeOfDay, isWeather, npcHeadlightsOn, rainStrength,
+  fogFarM, gripMultiplier, isTimeOfDay, isWeather, npcHeadlightsOn, outdoorLampsOn, rainStrength,
   TIMES_OF_DAY, WEATHERS,
 } from './conditions';
 
@@ -53,5 +53,12 @@ describe('conditions', () => {
     expect(npcHeadlightsOn({ timeOfDay: 'noon', weather: 'light-rain' }, false)).toBe(true);
     expect(npcHeadlightsOn({ timeOfDay: 'noon', weather: 'clear' }, true)).toBe(true);
     expect(npcHeadlightsOn({ timeOfDay: 'afternoon', weather: 'cloudy' }, false)).toBe(false);
+  });
+
+  it('switches lamps in the open on in low light, fog, heavy rain and storm, and not for light rain', () => {
+    for (const timeOfDay of TIMES_OF_DAY) for (const weather of WEATHERS) {
+      const dark = ['night', 'sunset', 'daybreak'].includes(timeOfDay) || ['fog', 'heavy-rain', 'storm'].includes(weather);
+      expect(outdoorLampsOn({ timeOfDay, weather }), `${timeOfDay}, ${weather}`).toBe(dark);
+    }
   });
 });

@@ -12,6 +12,8 @@ import { isStageId } from '../../../src/lessons/stage-ids';
 import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
 import { createCarShadows } from '../../../src/render/car-shadows';
+import { createLampLight } from '../../../src/render/lamp-light';
+import { switchLamps } from '../../../src/render/lamp-switch';
 import { createLessonScene } from '../../../src/render/lesson-scene';
 import { createPropsScene } from '../../../src/render/props-scene';
 import { createRainScene } from '../../../src/render/rain-scene';
@@ -226,6 +228,7 @@ async function setup() {
   // Lights the scene for this time of day; without it only a rain capture is lit.
   const timeOfDay = params.get('time');
   if (timeOfDay !== null && !isTimeOfDay(timeOfDay)) throw new Error('Invalid capture time');
+  const hasWeather = rain !== null || timeOfDay !== null;
   const scenario = stage === null ? null : scenarios[stage as StageId];
   if (scenario && scenario.environmentId !== environment) throw new Error('Capture stage/environment mismatch');
   // Actor captures load the other car model when the NPC cars use it, as the app does.
@@ -320,7 +323,7 @@ async function setup() {
     const scene = createActorsScene(plan.schedule.entries.map((entry) => entry.actor),
       assets.npcVehicles, assets.environment.getObjectByName('PedestrianTemplate') ?? null,
       // NPC headlights, as the app switches them; a capture without `time` or `rain` has no lights.
-      rain === null && timeOfDay === null ? undefined
+      !hasWeather ? undefined
         : { conditions, isCovered: (point) => isCovered(environment, point) });
     const pose = () => {
       const poses = actorPoses(state);
@@ -342,6 +345,11 @@ async function setup() {
     boxes, learner: assets.vehicle, profile: profiles[vehicle], npcCars: actors?.cars ?? [], parkedCars,
   });
   content.scene.add(carShadows.mesh);
+  if (hasWeather) switchLamps(assets.environment, conditions);
+  const lampLight = !hasWeather ? null : createLampLight({
+    environment: assets.environment, boxes, drive: scenario ? 'lesson' : 'free-drive', conditions, simple: false,
+  });
+  if (lampLight?.mesh) content.scene.add(lampLight.mesh);
   let randomState = 118;
   const random = () => (randomState = (randomState * 48271) % 2147483647) / 2147483647;
   const wiperArm = assets.vehicle.getObjectByName('WiperArmLeft');
@@ -350,7 +358,7 @@ async function setup() {
     vehicle: assets.vehicle, vehicleId: vehicle, npcCars: actors?.cars ?? [], parkedCars,
     environmentId: environment, conditions, preset: 'high', random,
   });
-  const weather = rain === null && timeOfDay === null ? null : createWeatherScene({
+  const weather = !hasWeather ? null : createWeatherScene({
     scene: content.scene, vehicle: assets.vehicle, lit: content.lit, environmentId: environment,
     conditions, rainCount: rainCountFor('high'), profile: profiles[vehicle], random,
   });
@@ -364,6 +372,7 @@ async function setup() {
     if (!weather) return;
     weather.beforeView(view);
     carShadows.setDarkness(weather.lighting.carShadow);
+    lampLight?.setShare(weather.lighting.lampLight);
   }
   const views = createViews(renderer, content.scene, assets, profiles[vehicle], boxes, {
     mirrorQuality: quality,
@@ -509,8 +518,8 @@ async function setup() {
   content.scene.add(studioFloor);
   const camera = new PerspectiveCamera(40, width / height, 0.05, 200);
   camera.layers.enable(1);
-  // Raindrops, as in the gameplay views.
-  if (rainScene) camera.layers.enable(OVERHEAD_EXCLUDED_LAYER);
+  // Raindrops and the cones of light under lamps, as in the gameplay views.
+  if (hasWeather) camera.layers.enable(OVERHEAD_EXCLUDED_LAYER);
   const consoleCamera = new PerspectiveCamera(55, width / height, 0.02, 50);
   consoleCamera.layers.enable(1);
   const overhead = new OrthographicCamera(-5.4 * width / height, 5.4 * width / height, 5.4, -5.4, 0.1, 100);
@@ -705,6 +714,7 @@ async function setup() {
       if (actors) actors.group.visible = !studio;
       props.group.visible = !studio;
       carShadows.mesh.visible = !studio;
+      if (lampLight?.mesh) lampLight.mesh.visible = !studio;
       studioFloor.visible = studio;
       alignment.visible = shot === 'alignment';
       alignment.position.copy(assets.vehicle.position);
@@ -812,6 +822,7 @@ async function setup() {
   };
   window.addEventListener('beforeunload', () => {
     carShadows.dispose();
+    lampLight?.dispose();
     rainScene?.dispose();
     weather?.dispose();
     views.dispose();

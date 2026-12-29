@@ -77,6 +77,13 @@ export const SECONDARY_DEFAULT = true;
  */
 export const WIPER_ARMS_DEFAULT = true;
 
+/**
+ * Lamps that go on and off (issue #200: the node `Lamps`, and the faces of the shining meshes in its order)
+ * were approved by the developer on 2026-12-29 and are authored by default. `buildGlb(id, { mapLamps: false })`
+ * remains as a programmatic opt-out.
+ */
+export const MAP_LAMPS_DEFAULT = true;
+
 function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms }) {
   const profile = profiles[id];
   return { ...profile, clearanceM: profile.groundClearanceM,
@@ -203,7 +210,7 @@ function createGltf(assetId, dimensionsM, origin, options) {
   const root = addNode(`${assetId} asset`, null, { extras: { dimensionsM, origin } });
   const writer = { root, addNode, addMesh, box };
   if (vehicleNames.has(assetId)) authorVehicle(writer, assetId, authoringProfile(assetId, options));
-  else layoutAuthors[assetId](writer, { pedestrians: options.pedestrians });
+  else layoutAuthors[assetId](writer, { pedestrians: options.pedestrians, mapLamps: options.mapLamps });
 
   const binary = Buffer.concat(binaryParts);
   const json = {
@@ -254,14 +261,14 @@ function createGltf(assetId, dimensionsM, origin, options) {
  */
 export function buildGlb(assetId, { lamps = EXTERIOR_LAMPS_DEFAULT, driverSeat = DRIVER_SEAT_DEFAULT,
   pedestrians = PEDESTRIAN_TEMPLATE_DEFAULT, shifter = SHIFTER_DEFAULT, telltales = TELLTALES_DEFAULT,
-  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT } = {}) {
+  secondary = SECONDARY_DEFAULT, wiperArms = WIPER_ARMS_DEFAULT, mapLamps = MAP_LAMPS_DEFAULT } = {}) {
   if (!buildableIds.includes(assetId)) throw new RangeError(`Unknown asset: ${assetId}`);
   const dimensionsM = vehicleNames.has(assetId)
     ? profiles[assetId].bodySizeM
     : environmentDimensions[assetId];
   return createGltf(assetId, dimensionsM,
     vehicleNames.has(assetId) ? 'center-of-mass' : 'world-ground',
-    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms });
+    { lamps, driverSeat, pedestrians, shifter, telltales, secondary, wiperArms, mapLamps });
 }
 
 /** @param {string} outputRoot

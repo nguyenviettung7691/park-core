@@ -149,9 +149,10 @@ export const SHOTS = [
   ].map((view) => /** @type {const} */ ({
     id: `map-${view.map}`, group: 'fixture', state: 'mapOverview', args: view, window: [800, 500], width: 640,
   })),
-  // The same place each time, with houses ahead for the light, and a gate behind for the mirror.
+  // By day the same place each time, with houses ahead for the light, and a gate behind for the mirror. At night a
+  // street with lamps ahead.
   ...[
-    { id: 'night', args: { time: 'night' } },
+    { id: 'night', args: { map: 'roadside', time: 'night' } },
     { id: 'fog', args: { weather: 'fog' } },
     { id: 'storm', args: { weather: 'storm' }, wipers: true },
   ].map(({ id, args, wipers }) => /** @type {const} */ ({

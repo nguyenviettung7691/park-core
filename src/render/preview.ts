@@ -71,6 +71,8 @@ import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
 import { createRainScene } from './rain-scene';
 import { fitDrawingBuffer } from './fit';
+import { createLampLight } from './lamp-light';
+import { switchLamps } from './lamp-switch';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPropsScene } from './props-scene';
 import { mountPictureFrames } from '../views/picture-frames';
@@ -420,6 +422,13 @@ export function createPreview(
     });
     sceneContent.scene.add(carShadows.mesh);
     cleanups.push(() => carShadows.dispose());
+    switchLamps(prototype.sceneAssets.environment, prototype.conditions);
+    const lampLight = createLampLight({
+      environment: prototype.sceneAssets.environment, boxes, conditions: prototype.conditions,
+      drive: mode.kind === 'lesson' ? 'lesson' : 'free-drive', simple: prototype.settings.preset === 'performance',
+    });
+    if (lampLight.mesh) sceneContent.scene.add(lampLight.mesh);
+    cleanups.push(() => lampLight.dispose());
     // Before the shader prewarm below, so the beads never compile a program mid-drive.
     const rainScene = createRainScene({
       vehicle: prototype.sceneAssets.vehicle,
@@ -462,6 +471,7 @@ export function createPreview(
         beforeView: (camera) => {
           weather.beforeView(camera);
           carShadows.setDarkness(weather.lighting.carShadow);
+          lampLight.setShare(weather.lighting.lampLight);
         },
         // Such a camera sees far more at night than a mirror shows. Under cover the lamps are enough.
         nightGain: (camera) => prototype.conditions.timeOfDay === 'night' &&
