@@ -40,11 +40,21 @@ export async function choose(page: Page, group: MenuChoice, value: string): Prom
   await expect(chosen(page, group)).toHaveValue(value);
 }
 
+/** For a start that is to fail or be cancelled, click this one: `startFreeDrive` waits for the drive. */
 export const freeDriveStart = (page: Page): Locator =>
   page.getByRole('button', { name: vi.startFreeDrive + vi.startFreeDriveSuffix, exact: true });
 
+/**
+ * Waits until a drive that is loading has its canvas. Reading the models and building the scene keep the page busy
+ * for more than the usual 5 s on a slow CI runner with software GL, so this is a hang guard, not a speed check.
+ */
+export async function untilDriveShows(page: Page): Promise<void> {
+  await expect(page.locator('#simulation')).toBeVisible({ timeout: 60_000 });
+}
+
 export async function startFreeDrive(page: Page): Promise<void> {
   await freeDriveStart(page).click();
+  await untilDriveShows(page);
 }
 
 /**
