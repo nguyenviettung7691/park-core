@@ -1159,7 +1159,7 @@ export function createPreview(
           lookPrevious = look.pose();
           lookCurrent = lookPrevious;
           contactStopped = false;
-          views.invalidateMirrors();
+          views.invalidatePictures();
           draw(0, 0, lastTime);
           return true;
         } catch (error) {

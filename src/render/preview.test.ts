@@ -3588,6 +3588,49 @@ describe('putting the car back nearby after a contact in free drive (#203)', () 
     p.dispose();
   });
 
+  /** After a contact up the west aisle, with the 360° picture on. `parts` has the pictures it is made of, as drawn. */
+  function contactWithOverhead(cameraMode: SettingsSaveV1['cameraMode']) {
+    const f = fixture();
+    const parts: { name: string; z: number }[] = [], shownOn: ('canvas' | 'screen')[] = [];
+    f.renderer.render.mockImplementation((_scene, camera) => {
+      if (/^overhead-(ground|front|rear|left|right)-camera$/.test(camera.name)) {
+        parts.push({ name: camera.name, z: new Vector3().setFromMatrixPosition(camera.matrixWorld).z });
+      } else if (camera.name === 'overhead-composite') {
+        shownOn.push(f.renderer.getRenderTarget() ? 'screen' : 'canvas');
+      }
+    });
+    const rest = drive(f, {
+      ...options({ ...settings, cameraMode, overhead: true }),
+      worldElements: { pedestrians: false, cars: false, obstacles: false },
+    });
+    rest.north(8, -40);
+    expect(f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    parts.length = shownOn.length = 0;
+    return { ...rest, parts, shownOn };
+  }
+
+  it.each([['driver', 'screen'], ['chase', 'canvas']] as const)(
+    'shows the ground at the new place in the whole 360° picture at once, in %s view on the %s', (cameraMode, where) => {
+      const { p, body, parts, shownOn } = contactWithOverhead(cameraMode);
+      p.putBack();
+      expect(parts.map(({ name }) => name).sort()).toEqual(
+        ['front', 'ground', 'left', 'rear', 'right'].map((part) => `overhead-${part}-camera`));
+      // The contact was at least 5 m away.
+      for (const { name, z } of parts) expect(Math.abs(z - body.position.z), name).toBeLessThan(3);
+      expect(shownOn).toEqual([where]);
+      p.dispose();
+    });
+
+  it('keeps the 360° picture as it is when the seat moves while the drive waits', () => {
+    const { p, parts, shownOn } = contactWithOverhead('driver');
+    p.putBack();
+    parts.length = shownOn.length = 0;
+    p.setSeatOffset({ foreAftM: 0.05, heightM: 0 });
+    expect(shownOn).toEqual(['screen']);
+    expect(parts).toEqual([]);
+    p.dispose();
+  });
+
   it('uses the start when the car had only just set off', () => {
     const { f, p, body, seconds } = drive();
     const { x, z } = body.position;

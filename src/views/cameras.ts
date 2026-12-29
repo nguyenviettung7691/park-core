@@ -88,6 +88,8 @@ export interface ViewSystem {
   setSeatOffset(seat: SeatOffset): void;
   /** Makes the next render capture all three mirrors, whichever is due. */
   invalidateMirrors(): void;
+  /** Makes the next render draw every small picture anew and whole, for a car that was put somewhere else. */
+  invalidatePictures(): void;
   /** Current vehicle-local eye point after seat, head lean and clearance clamp. */
   driverEyeLocal(): Vec3Data;
   setCamera(mode: CameraMode): void;
@@ -602,6 +604,10 @@ export function createViews(
     },
     invalidateMirrors() {
       timetable.renew(...MIRROR_IDS);
+    },
+    invalidatePictures() {
+      timetable.renew(...MIRROR_IDS, 'reversing', 'overhead');
+      overheadOpen = false;
     },
     driverEyeLocal() {
       return eyeLocal;
