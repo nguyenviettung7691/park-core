@@ -78,5 +78,10 @@ Chuyến lái dừng ngay khi thân xe chạm người, xe khác hoặc vật c�
 {shot:contact | Xe vừa chạm đuôi một xe đang đỗ.}
 
 1. Đọc thông báo để biết vì sao xe dừng: chạm người, chạm xe đang chạy, chạm vật cản như xe đỗ, hay đã hết khu vực lái.
-2. Nhấn {ui:resetPreview} để về chỗ xuất phát và lái lại.
-3. Muốn đổi bản đồ hoặc nghỉ, nhấn {ui:closePreview}.
+2. Nhấn {ui:putBack}. Xe về một chỗ an toàn bạn vừa đi qua, đứng yên ở số P và đã kéo phanh tay. Thời điểm, thời tiết, người và xe trên đường vẫn như trước.
+3. Muốn về chỗ xuất phát và lái lại từ đầu, nhấn {ui:resetPreview}.
+4. Muốn đổi bản đồ hoặc nghỉ, nhấn {ui:closePreview}.
+
+Bạn không cần dùng chuột. {ui:putBack} đã được chọn sẵn, nên chỉ cần nhấn Enter trên bàn phím, hoặc nút tạm dừng trên tay cầm hay vô lăng.
+
+> Nếu lại va chạm ngay sau đó, xe về chỗ xa hơn. Khi không còn chỗ nào an toàn ở gần, xe về chỗ xuất phát.

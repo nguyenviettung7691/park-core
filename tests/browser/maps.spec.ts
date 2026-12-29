@@ -6,9 +6,9 @@ import { basement, basementLayout } from '../../src/world/maps/basement';
 import { choose, chosen, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import type {} from './fixtures/phase-8';
 import { openCapture } from './capture-page';
-import { untilSimulated, waitForFrames, waitForSimulation } from './frames';
+import { renderStats, untilSimulated, waitForFrames, waitForSimulation } from './frames';
 import { backUpFreely, driveFreely, openMenuWithPad, TIGHT_LANES, type DrivePace } from './free-drive-driver';
-import { ensureGamepadReady, useLightGraphics } from './lesson-driver';
+import { ensureGamepadReady, installObservationAndPad, PAUSE_BUTTON, tapPad, useLightGraphics } from './lesson-driver';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -102,6 +102,29 @@ async function pickQuietMap(page: Page, id: string) {
   }
 }
 
+/** After a contact: `take` accepts the offer to put the car back nearby, and the same drive goes on there (#203). */
+async function putBackNearby(page: Page, take: () => Promise<void>) {
+  const telemetry = async () =>
+    (await page.evaluate(() => window.parkObs.poll({ steering: 0, throttle: 0, brake: 0 }))).telemetry;
+  await expect(page.getByRole('button', { name: 'Đặt lại gần đây', exact: true })).toBeFocused();
+  const hit = (await telemetry())!;
+  const { simulationS } = await renderStats(page);
+  await take();
+  await expect(page.locator('.pause-dock')).toHaveCount(0);
+  await expect.poll(async () => (await telemetry())?.gear).toBe('P');
+  const stood = (await telemetry())!;
+  expect(stood.parkingBrake).toBe(true);
+  expect(stood.totalSpeedMps).toBeLessThan(0.05);
+  const [x, , z] = stood.pose.positionM;
+  // The last reading before the contact can be a little back, so less than the 5 m of the way itself.
+  const backM = Math.hypot(x - hit.pose.positionM[0], z - hit.pose.positionM[2]);
+  expect(backM).toBeGreaterThan(3);
+  // Both would begin again in a new drive.
+  expect(stood.simulationTimeS).toBeGreaterThan(hit.simulationTimeS);
+  expect((await renderStats(page)).simulationS).toBeGreaterThanOrEqual(simulationS);
+  return { x, z };
+}
+
 test('driving up the ramp and out of the basement stops the drive with the map-end message', async ({ page }) => {
   // About 30 s of driving, bounded in simulated time below; software GL runs it several times slower.
   test.setTimeout(8 * 60_000);
@@ -147,6 +170,11 @@ test('the obstacles switch takes the basement\'s parked cars out of the way', as
   // Nose against the parked car's side of the bay, not some wall or pillar.
   expect(blocked.positionM[0]).toBeGreaterThan(parked.x - 4.5);
   expect(blocked.positionM[0]).toBeLessThan(parked.x - 2);
+  // One press of the pad's pause button puts the car back on the way it came; the next one pauses as always.
+  const back = await putBackNearby(page, () => tapPad(page, [PAUSE_BUTTON]));
+  expect(back.x).toBeLessThan(blocked.positionM[0]!);
+  await tapPad(page, [PAUSE_BUTTON]);
+  await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   await page.locator('label[for="world-obstacles"]').click();
@@ -316,6 +344,7 @@ test('driving over the north end of the one-way street stops the drive with its 
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await installObservationAndPad(page);
   await page.goto('/');
   await useLightGraphics(page);
   await page.reload();
@@ -351,5 +380,8 @@ test('driving over the north end of the one-way street stops the drive with its 
   await expect(message).toContainText(vi.contactStopMapEnd);
   expect(vi.contactStopMapEnd).toMatch(/^Hết khu vực lái/);
   await expect(page.getByRole('button', { name: 'Đặt lại xe', exact: true })).toBeVisible();
+  // The button has the focus, so one key is enough.
+  await putBackNearby(page, () => page.keyboard.press('Enter'));
+  await expect(message).not.toContainText('Hết khu vực lái');
   expect(errors).toEqual([]);
 });

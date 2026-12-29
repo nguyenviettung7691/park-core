@@ -89,7 +89,7 @@ Each step in `src/render/preview.ts` does this, in order:
 
 1. Apply input and one-shot actions, then step physics.
 2. Move the scripted road users.
-3. In free drive, stop on contact.
+3. In free drive, stop on contact, or else remember the place.
 4. Sample the parking sensors.
 5. In a lesson, check failure, then observation, then at most one lesson step, then parking.
 
@@ -364,7 +364,16 @@ second; or, at the medium and hard levels, a missed look before reversing. The f
 kept for the recap. A retry starts again from the original position and carries nothing over. A physics error is shown as an app error, never as the learner's failure.
 
 Only a real lesson success unlocks the next lesson. Free drive never does; there, contact
-stops the car until the learner chooses Reset or Menu.
+stops the car until the learner puts it back nearby, resets it or returns to the menu.
+
+**Putting the car back** (`src/world/put-back.ts`). While the learner drives, a place is remembered every
+metre, 80 at most, when all wheels stand on the ground and the car has room around it: 0.15 m beside the
+mirrors and 1 m ahead and behind. After a contact, only places at least 5 m and 3 s back count, the latest
+first. The road users are simulated 5 s ahead without the learner's car, and a place that one of them comes
+to in that time is passed over. Then `standAt` in `src/vehicle/rig.ts` sets the car down, on a ramp too, and
+refuses a place where it would touch something. The place used and all later ones are forgotten, so another contact
+soon after leads further back. The start comes last: if a road user is in the way there, the
+traffic goes on unseen until it is free. Nothing is loaded again.
 
 ## Saved data
 

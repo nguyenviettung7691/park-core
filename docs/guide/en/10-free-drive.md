@@ -78,5 +78,10 @@ The drive stops when the body of the car touches a person, another car or an obs
 {shot:contact | The car has just hit the back of a parked car. The message says that it touched an obstacle or the ground.}
 
 1. Read the message. It says what stopped you: a person, a moving car, an obstacle such as a parked car, or the end of the driving area.
-2. Press {ui:resetPreview} to go back to where you started and drive again.
-3. To change the map or take a break, press {ui:closePreview}.
+2. Press {ui:putBack}. The car goes back to a safe place you have just passed and stands there in P, with the parking brake on. The time of day, the weather, the people and the cars on the road stay as they were.
+3. To go back to where you started and begin again, press {ui:resetPreview}.
+4. To change the map or take a break, press {ui:closePreview}.
+
+You do not need the mouse. {ui:putBack} is already selected, so just press Enter on the keyboard, or the pause button on your gamepad or steering wheel.
+
+> If you collide again soon after, the car goes back further. When there is no safe place nearby, it goes back to the start.

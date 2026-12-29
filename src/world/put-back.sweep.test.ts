@@ -54,7 +54,7 @@ it.each(casesNow(cases, ({ few }) => few))('puts the $vehicle back clear of the 
   const lastAtS = new Map<BodyPose, number>();
   let timeS = 0, contacts = 0, atStart = 0;
   let nextContactM = CONTACT_EVERY_M;
-  let backM = 0, routeM = 0, longestWaitS = 0;
+  let routeM = 0;
 
   /** The car stands at a place while the traffic goes on. */
   const expectSafe = (place: PutBackPlace, label: string) => {
@@ -98,7 +98,7 @@ it.each(casesNow(cases, ({ few }) => few))('puts the $vehicle back clear of the 
       atStart += 1;
       // The traffic goes on for a while if it has to, but it does not begin again.
       expect(chosen.actors.timeS, label).toBeGreaterThanOrEqual(actors.timeS);
-      longestWaitS = Math.max(longestWaitS, chosen.actors.timeS - actors.timeS);
+      expect(chosen.actors.timeS - actors.timeS, label).toBeLessThan(30);
       routeM = 0;
     } else {
       const { pose: back } = chosen.place;
@@ -106,7 +106,6 @@ it.each(casesNow(cases, ({ few }) => few))('puts the $vehicle back clear of the 
       expect(timeS - lastAtS.get(back)!, label).toBeGreaterThan(2.9);
       expect(Math.hypot(...back.positionM.map((m, axis) => m - pose.positionM[axis]!)), label).toBeGreaterThanOrEqual(5);
       const backAtM = poses.indexOf(back) * SAMPLE_M;
-      backM += routeM - backAtM;
       routeM = backAtM;
       passed.backAt(chosen.place);
     }
@@ -117,5 +116,4 @@ it.each(casesNow(cases, ({ few }) => few))('puts the $vehicle back clear of the 
   // On the long maps nearly every contact leads to somewhere near; a street of 50 m is soon full of cars.
   expect(atStart / contacts, `${id}: ${atStart} of ${contacts} contacts lead to the start`)
     .toBeLessThanOrEqual(poses.length * SAMPLE_M > 100 ? 0.15 : 0.5);
-  if (process.env.PUT_BACK_REPORT) console.log(id, profile.id, contacts, 'contacts', atStart, 'at start', (backM / (contacts - atStart)).toFixed(1), 'm back', longestWaitS.toFixed(1), 's wait');
 });

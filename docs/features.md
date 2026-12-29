@@ -151,8 +151,11 @@ for as long as it takes, and give way to a learner turning in where the ramps me
 |---|---|
 | ![One-way street at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night, from behind the learner's car, its rear lights dim red: an oncoming car with its headlights on](images/traffic/night-traffic.png) |
 
-**Contact.** Touching an obstacle, car or person stops the drive until the learner chooses
-*Đặt lại xe* or returns to the menu.
+**Contact.** Touching an obstacle, car or person, or leaving the map, stops the drive. *Đặt lại gần
+đây* puts the car back at a safe place it passed a few seconds earlier, standing in P. The time, the
+weather, the road users and the car's switches carry on as they were. *Đặt lại xe* begins the drive again
+at the start, and the learner can also return to the menu. The first choice has the focus, so Enter takes
+it, and so does the pause button of a gamepad or steering wheel. Lessons always begin again.
 
 ## Controls
 
