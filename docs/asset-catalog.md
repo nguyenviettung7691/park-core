@@ -12,8 +12,8 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 
 | Model | Size, W x H x L (m) | Triangles | Bytes |
 |---|---|---:|---:|
-| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,554 | 539,216 |
-| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,168 | 579,428 |
+| [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,568 | 541,604 |
+| [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,182 | 581,796 |
 | [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,004,652 |
 | [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,166,232 |
 | [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,008 |
@@ -25,8 +25,8 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 
 | Model | SHA-256 |
 |---|---|
-| Sedan | `1fd2c2b0c14c9280fdc354c2eaefb81baf04d2028b5d6e31b01c863f2b3aef00` |
-| CUV | `ac9d00c830f5d5b655704ffd23353dd5e70b25e42a3eca8dfed54a4b1bc99ad5` |
+| Sedan | `15692a9c2a5ea768466ae4d080e4f0863899f1e908c0a0502cc135b397fce555` |
+| CUV | `2abd233eee40c933f50328276c2e1139fdd8c0d20effdfd286a65bc84468e99d` |
 | Basement | `ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` |
 | One-way street | `e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` |
 | Alley | `24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8` |
