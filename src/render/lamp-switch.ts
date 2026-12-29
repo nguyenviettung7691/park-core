@@ -3,14 +3,15 @@ import { SWITCHES, type LampList } from '../world/lamps';
 import { outdoorLampsOn, type Conditions } from '../world/weather/conditions';
 import { toLambert } from './lit-materials';
 
-/** Window glass with no lamp behind it, as `palette.glass` of the map models. */
-const DARK_GLASS = [0.24, 0.23, 0.28] as const;
+/** Glass without a lamp behind it next to glass with one: `glass` over `windowWarm` of the models' palette. */
+export const DARK_GLASS = [0.24 / 0.74, 0.23 / 0.58, 0.28 / 0.34] as const;
 
 /**
- * Switches off what does not shine at this time and in this weather (#200): it then takes the light of the day as
- * the walls round it do. Call once, before the map is first drawn: the conditions stay for a whole drive.
+ * Switches off the lamps, signs, shops and windows that do not shine at this time and in this weather (#200): they
+ * then take the light of the day as the walls round them do. Call once, before the map is first drawn: the
+ * conditions stay for a whole drive.
  */
-export function switchLamps(environment: Object3D, conditions: Conditions, signsToo = true): void {
+export function switchLamps(environment: Object3D, conditions: Conditions): void {
   const { shining, shines } = (environment.getObjectByName('Lamps')?.userData ?? {}) as Partial<LampList>;
   if (shining === undefined || shines === undefined || outdoorLampsOn(conditions)) return;
   const mesh = environment.getObjectByName(shining);
@@ -20,8 +21,10 @@ export function switchLamps(environment: Object3D, conditions: Conditions, signs
   let first = 0;
   SWITCHES.forEach((id, i) => {
     const end = first + shines[i]!;
-    if (id === 'always' || (!signsToo && id !== 'lamps')) shine.fill(255, first, end);
-    else if (id === 'windows') for (let k = first; k < end; k++) color!.setXYZ(k, ...DARK_GLASS);
+    if (id === 'always') shine.fill(255, first, end);
+    else if (id === 'windows') for (let k = first; k < end; k++) {
+      DARK_GLASS.forEach((share, axis) => color!.setComponent(k, axis, color!.getComponent(k, axis) * share));
+    }
     first = end;
   });
   const old = mesh.material, material = toLambert(old);

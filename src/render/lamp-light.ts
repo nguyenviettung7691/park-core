@@ -1,6 +1,6 @@
 import {
   BufferGeometry, Color, CustomBlending, DoubleSide, DstColorFactor, Float32BufferAttribute, Mesh, OneFactor,
-  ShaderMaterial, UniformsLib, UniformsUtils, ZeroFactor, type Camera, type Object3D,
+  ShaderMaterial, UniformsLib, UniformsUtils, ZeroFactor, type Object3D,
 } from 'three';
 import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER, type ColliderBox } from '../runtime-types';
 import type { Lamp, LampKind, LampList } from '../world/lamps';
@@ -13,8 +13,11 @@ import { outdoorLampsOn, type Conditions } from '../world/weather/conditions';
  * cars or walls. All of a map's are one mesh, first the patches and then the cones.
  */
 
-/** How strong the light is at night in the middle of a patch: a share of white, as the screen shows it. */
-export const LAMP_LIGHT_STRENGTH = 0.14;
+/**
+ * How strong the light is at night in the middle of a patch: a share of white, as the screen shows it. The developer
+ * chose it from pictures of every map: headlights stay the main light.
+ */
+const STRENGTH = 0.2;
 
 /** Over the highest paint on a floor, as the car shadows (3 cm in the park's lay-bys). */
 const LIFT_M = 0.035;
@@ -60,14 +63,13 @@ export interface LampLightOptions {
   readonly conditions: Conditions;
   /** Patches only. */
   readonly simple: boolean;
-  readonly strength?: number;
 }
 
 export interface LampLight {
   /** All cones and patches: one draw call. Null when no lamp is on. */
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial> | null;
-  /** Call before each picture is drawn; `share` is `LightingState.lampLight`. */
-  beforeView(camera: Camera, share: number): void;
+  /** How much the light shows in the next picture: `LightingState.lampLight`. */
+  setShare(share: number): void;
   dispose(): void;
 }
 
@@ -177,17 +179,17 @@ const CONE_SHARE = 0.8;
  * line. There the light multiplies the ground, which one layer can at most double: so the patches lie twice.
  */
 const LAYERS = 2;
-/** How many times as bright the ground becomes in those pictures, at strength 1 and more than itself. */
-const GAIN = 15;
+/** By how much of itself the ground gets brighter in those pictures, in the middle of a patch at night. */
+const PICTURE_GAIN = 3;
 const MIRROR_GRAIN = 0.4;
 
 export function createLampLight(options: LampLightOptions): LampLight {
-  const { environment, boxes, drive, conditions, simple, strength = LAMP_LIGHT_STRENGTH } = options;
+  const { environment, boxes, drive, conditions, simple } = options;
   const all = (environment.getObjectByName('Lamps')?.userData as LampList | undefined)?.lamps ?? [];
   const outdoorsOn = outdoorLampsOn(conditions);
   const lamps = all.filter(({ kind, only }) =>
     (outdoorsOn || !SHAPES[kind].outdoor) && (only === undefined || only === drive));
-  if (lamps.length === 0) return { mesh: null, beforeView() {}, dispose() {} };
+  if (lamps.length === 0) return { mesh: null, setShare() {}, dispose() {} };
 
   const floors = boxes.map(floorOf).filter((floor) => floor !== null);
   const positions: number[] = [], shapes: number[] = [], dirs: number[] = [], colors: number[] = [], index: number[] = [];
@@ -264,7 +266,7 @@ export function createLampLight(options: LampLightOptions): LampLight {
     transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, toneMapped: false,
     blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
     uniforms: UniformsUtils.merge([UniformsLib.fog, {
-      uStrength: { value: strength },
+      uStrength: { value: STRENGTH },
       uGrain: { value: 0 },
       uAir: { value: conditions.weather === 'clear' || conditions.weather === 'cloudy' ? CLEAR_AIR : THICK_AIR },
     }]),
@@ -275,18 +277,21 @@ export function createLampLight(options: LampLightOptions): LampLight {
   mesh.frustumCulled = false;
   // Before the car shadows, which then darken this light too, and all else that is see-through.
   mesh.renderOrder = -2;
+  let share = 1;
+  // Every picture of a frame is drawn with this one mesh, so it changes for each camera.
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    const onScreen = camera.layers.isEnabled(MIRROR_EXCLUDED_LAYER) && camera.layers.isEnabled(OVERHEAD_EXCLUDED_LAYER);
+    const { uStrength, uGrain } = material.uniforms;
+    material.blendSrc = onScreen ? OneFactor : DstColorFactor;
+    uStrength!.value = onScreen ? STRENGTH * share : Math.min(1, (1 + PICTURE_GAIN * share ** 2) ** (1 / LAYERS) - 1);
+    uGrain!.value = camera.name.startsWith('mirror-') ? MIRROR_GRAIN : 0;
+    // The cones only show on the screen: from above they would lie over the car and the lines.
+    if (onScreen) geometry.setDrawRange((LAYERS - 1) * patches, Infinity);
+    else geometry.setDrawRange(0, LAYERS * patches);
+  };
   return {
     mesh,
-    beforeView(camera, share) {
-      const onScreen = camera.layers.isEnabled(MIRROR_EXCLUDED_LAYER) && camera.layers.isEnabled(OVERHEAD_EXCLUDED_LAYER);
-      material.blendSrc = onScreen ? OneFactor : DstColorFactor;
-      material.uniforms.uStrength!.value = onScreen ? strength * share
-        : Math.min(1, (1 + GAIN * strength * share ** 2) ** (1 / LAYERS) - 1);
-      material.uniforms.uGrain!.value = camera.name.startsWith('mirror-') ? MIRROR_GRAIN : 0;
-      // The cones only show on the screen: from above they would lie over the car and the lines.
-      if (onScreen) geometry.setDrawRange((LAYERS - 1) * patches, Infinity);
-      else geometry.setDrawRange(0, LAYERS * patches);
-    },
+    setShare(next) { share = next; },
     dispose() {
       mesh.removeFromParent();
       geometry.dispose();

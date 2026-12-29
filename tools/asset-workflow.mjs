@@ -216,9 +216,9 @@ export function environmentSourceFiles(environment) {
       .map((file) => `tools/asset-designs/${file}`)] : [];
   return ['src/world/environments.ts', 'src/world/props.ts', 'src/world/maps/layout.ts',
     'src/world/maps/index.ts', ...mapFiles, 'src/world/actor-schedules.ts', 'src/world/actors.ts',
-    'src/world/floor-profile.ts', 'src/world/colliders.ts', 'src/world/assets.ts',
+    'src/world/floor-profile.ts', 'src/world/colliders.ts', 'src/world/assets.ts', 'src/world/lamps.ts',
     'tools/asset-designs/environments.mjs',
-    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/shop-houses.mjs',
+    'tools/asset-designs/layout-art.mjs', 'tools/asset-designs/lamp-art.mjs', 'tools/asset-designs/shop-houses.mjs',
     'tools/asset-designs/wall-art.mjs', 'tools/asset-designs/street-details.mjs',
     'tools/asset-designs/house-fronts.mjs', 'tools/asset-designs/hidden-faces.mjs',
     'tools/asset-designs/props.mjs',

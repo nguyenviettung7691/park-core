@@ -78,10 +78,11 @@ export const SECONDARY_DEFAULT = true;
 export const WIPER_ARMS_DEFAULT = true;
 
 /**
- * Lamps that go on and off (issue #200: the node `Lamps`, and the faces of the shining meshes in its order) wait
- * for the developer's approval: opt in with `--map-lamps` or `buildGlb(id, { mapLamps: true })`.
+ * Lamps that go on and off (issue #200: the node `Lamps`, and the faces of the shining meshes in its order)
+ * were approved by the developer on 2026-12-29 and are authored by default. `buildGlb(id, { mapLamps: false })`
+ * remains as a programmatic opt-out.
  */
-export const MAP_LAMPS_DEFAULT = false;
+export const MAP_LAMPS_DEFAULT = true;
 
 function authoringProfile(id, { lamps, driverSeat, shifter, telltales, secondary, wiperArms }) {
   const profile = profiles[id];
@@ -292,8 +293,7 @@ export function writeAssets(outputRoot, assetIds = allAssetIds, options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' },
-      'map-lamps': { type: 'boolean' } },
+    options: { vehicle: { type: 'string' }, environment: { type: 'string' }, out: { type: 'string' } },
   });
   if (positionals.length > 1 || (positionals.length && values.out)) {
     throw new Error('Use one output root: --out <directory> or the legacy positional directory');
@@ -308,5 +308,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (values.vehicle && values.environment) throw new Error('Use --vehicle or --environment, not both');
   const outputRoot = resolve(values.out ?? positionals[0] ?? projectRoot);
   const selected = values.vehicle ?? values.environment;
-  writeAssets(outputRoot, selected ? [selected] : allAssetIds, { mapLamps: values['map-lamps'] });
+  writeAssets(outputRoot, selected ? [selected] : allAssetIds);
 }

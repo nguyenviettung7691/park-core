@@ -468,7 +468,7 @@ export function createPreview(
         beforeView: (camera) => {
           weather.beforeView(camera);
           carShadows.setDarkness(weather.lighting.carShadow);
-          lampLight.beforeView(camera, weather.lighting.lampLight);
+          lampLight.setShare(weather.lighting.lampLight);
         },
         // Such a camera sees far more at night than a mirror shows. Under cover the lamps are enough.
         nightGain: (camera) => prototype.conditions.timeOfDay === 'night' &&

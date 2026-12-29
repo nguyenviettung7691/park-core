@@ -190,12 +190,12 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
 
   it('builds every map byte for byte as approved', () => {
     const approved = {
-      garage: 'ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f',
-      roadside: 'e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7',
-      alley: '24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8',
-      'two-way': 'c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784',
-      park: '285b1e9a7ad807e4e4851f1c1fd91662acd5cfdfcea7aefa7de63e4285aafdb6',
-      carpark: 'b94c0e172ee81025be39fdd9f0128bc5ad49078731be06f7a81754c39b75fb9e',
+      garage: '967aa43ad2f560fdbe31f08ab25215077d15af65d657cc25eb65fffbd12087f5',
+      roadside: '7cccc6208cfceb3dcf44acff309a445d30e89847f88d080022ac15b2eb6f1c1a',
+      alley: 'ccb2aec9b10409350d383b924d3c551c3b0b5c0edc22a22be0e82137a62a0e7c',
+      'two-way': 'ee774a9b4a8a32901a60939aa084e9320360abcea60f5dfd7494b299bd514275',
+      park: '3f55045e051d235e1acf507f1c27c4b6d4d1eec2091a102244f15c4655dc0287',
+      carpark: '1625cb13ba91507d07d65a78939f4611c48fc08866528a50e38f8095c73b5c13',
     };
     for (const [id, sha256] of Object.entries(approved)) {
       expect(createHash('sha256').update(builtGlb(id)).digest('hex'), id).toBe(sha256);

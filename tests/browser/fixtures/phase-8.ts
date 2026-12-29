@@ -12,7 +12,7 @@ import { isStageId } from '../../../src/lessons/stage-ids';
 import { createAssetScene } from '../../../src/render/asset-scene';
 import { createActorsScene } from '../../../src/render/actors-scene';
 import { createCarShadows } from '../../../src/render/car-shadows';
-import { createLampLight, LAMP_LIGHT_STRENGTH } from '../../../src/render/lamp-light';
+import { createLampLight } from '../../../src/render/lamp-light';
 import { switchLamps } from '../../../src/render/lamp-switch';
 import { createLessonScene } from '../../../src/render/lesson-scene';
 import { createPropsScene } from '../../../src/render/props-scene';
@@ -350,10 +350,10 @@ async function setup() {
     boxes, learner: assets.vehicle, profile: profiles[vehicle], npcCars: actors?.cars ?? [], parkedCars,
   });
   content.scene.add(carShadows.mesh);
-  if (hasWeather) switchLamps(assets.environment, conditions, params.get('signs') !== 'on');
+  if (hasWeather) switchLamps(assets.environment, conditions);
   const lampLight = !hasWeather ? null : createLampLight({
     environment: assets.environment, boxes, drive: scenario ? 'lesson' : 'free-drive', conditions,
-    simple: params.has('simple'), strength: Number(params.get('strength') ?? LAMP_LIGHT_STRENGTH),
+    simple: params.has('simple'),
   });
   if (lampLight?.mesh) content.scene.add(lampLight.mesh);
   let randomState = 118;
@@ -378,7 +378,7 @@ async function setup() {
     if (!weather) return;
     weather.beforeView(view);
     carShadows.setDarkness(weather.lighting.carShadow);
-    lampLight?.beforeView(view, weather.lighting.lampLight);
+    lampLight?.setShare(weather.lighting.lampLight);
   }
   const views = createViews(renderer, content.scene, assets, profiles[vehicle], boxes, {
     mirrorQuality: quality,
