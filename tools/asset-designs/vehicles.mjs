@@ -88,6 +88,39 @@ function glyphParts(part, letter, color, { center, width, height, stroke, depth,
   });
 }
 
+/**
+ * The middle of the dashboard round the camera screen (issue #201): the frame it stands in, its foot, and below it the
+ * centre vents, buttons and knobs. `at` is the middle of the glass in the cockpit frame.
+ */
+function screenStack(part, at, { halfSizeM: [halfW, halfH], rotation }, { dashDark, panel, face }) {
+  const rim = 0.008, below = at[1] - halfH - rim, vent = below - 0.036;
+  return [
+    part([0.28, 0.32, 0.06], [0, 0.69, -1.385], dashDark),
+    part([2 * (halfW + rim), 2 * (halfH + rim), 0.018], [at[0], at[1], at[2] - 0.0095], face, glassTilt(rotation)),
+    part([0.14, 0.1, 0.05], [0, 0.88, -1.378], dashDark),
+    ...[-0.066, 0.066].flatMap((x) => [part([0.11, 0.045, 0.01], [x, vent, -1.352], face),
+      ...[-0.012, 0, 0.012].map((dy) => part([0.1, 0.004, 0.012], [x, vent + dy, -1.349], panel))]),
+    ...[-0.05, 0, 0.05].map((x) => part([0.03, 0.014, 0.01], [x, vent - 0.044, -1.352], panel)),
+    ...[-0.07, 0.07].map((x) => transformGeometry(cylinderXGeometry(0.02, 0.02, panel, 10),
+      [x, vent - 0.0975, -1.35], [0, Math.PI / 2, 0])),
+  ];
+}
+
+/** A flat glass for the app to draw a picture on, which fills it. */
+function glassFace([halfW, halfH], color) {
+  return {
+    positions: [-halfW, -halfH, 0, halfW, -halfH, 0, halfW, halfH, 0, -halfW, halfH, 0],
+    normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+    colors: [0, 1, 2, 3].flatMap(() => color), indices: [0, 1, 2, 0, 2, 3], uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+  };
+}
+
+/** The roll-free rotation of a glass as transformGeometry takes it: pitch, then yaw. */
+function glassTilt([qx, qy, qz, qw]) {
+  const normal = [2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx), 1 - 2 * (qx * qx + qy * qy)];
+  return [-Math.asin(normal[1]), Math.atan2(normal[0], normal[2]), 0];
+}
+
 // Seats and wheel follow the driver eye; the dashboard, console and pedal depths are fixed
 // cabin coordinates (pedal X follows the eye). The windshield, wheel wells and roof come
 // from the exterior. Named controls (SteeringWheelPivot,
@@ -235,6 +268,8 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
     return mergeGeometry([bar(apex, left, color, z), bar(apex, right, color, z), bar(left, right, color, z)]);
   };
   const secondaryLit = [1, 0.2, 0.16];
+  const { cameraScreen } = data.contract;
+  const screenAt = cameraScreen.positionM.map((value, axis) => value - [0, -data.comHeightM + dy, dz][axis]);
   const dashParts = [facesGeometry(dashFaces),
     part([0.44, 0.05, 0.13], [eyeX, 0.955, -1.445], dashDark),
     part([0.38, 0.11, 0.01], cluster, face),
@@ -247,20 +282,19 @@ function authorCabin({ root, addNode, addMesh }, data, { roofFront: roofFrontZ, 
       : [part([0.03, 0.016, 0.002], [cluster[0] + 0.115, cluster[1] - 0.022, dimZ], [0.1, 0.16, 0.24])]),
     ...(data.telltales ? [headlightGlyph([0.1, 0.22, 0.12], dimZ), wiperGlyph([0.17, 0.18, 0.22], dimZ)] : []),
     ...(data.secondary ? [seatbeltGlyph([0.24, 0.09, 0.09], dimZ), hazardGlyph([0.24, 0.09, 0.09], dimZ)] : []),
-    part([0.28, 0.32, 0.06], [0, 0.69, -1.385], dashDark),
-    part([0.18, 0.05, 0.008], [0, 0.765, -1.352], light),
-    ...[-0.05, 0, 0.05].map((x) => part([0.03, 0.018, 0.01], [x, 0.71, -1.352], panel)),
-    ...[-0.07, 0.07].map((x) => transformGeometry(cylinderXGeometry(0.022, 0.02, panel, 10),
-      [x, 0.63, -1.35], [0, Math.PI / 2, 0])),
+    ...screenStack(part, screenAt, cameraScreen, { dashDark, panel, face }),
     part([0.36, 0.13, 0.01], [0.42, 0.72, -1.397], panel),
     part([0.1, 0.018, 0.012], [0.42, 0.765, -1.392], light)];
-  for (const x of [-0.68, -0.07, 0.07, 0.68]) {
-    dashParts.push(part([x === -0.68 || x === 0.68 ? 0.12 : 0.11, 0.06, 0.01], [x, 0.865, -1.397], face));
+  for (const x of [-0.68, 0.68]) {
+    dashParts.push(part([0.12, 0.06, 0.01], [x, 0.865, -1.397], face));
     for (const dy of [-0.015, 0, 0.015]) {
-      dashParts.push(part([x === -0.68 || x === 0.68 ? 0.11 : 0.1, 0.005, 0.012], [x, 0.865 + dy, -1.394], panel));
+      dashParts.push(part([0.11, 0.005, 0.012], [x, 0.865 + dy, -1.394], panel));
     }
   }
   addMesh('Dashboard', cockpit, mergeGeometry(dashParts), dash);
+  // Dark by itself, as a screen that is off, and nothing to see from behind.
+  addMesh('CameraScreen', cockpit, { ...glassFace(cameraScreen.halfSizeM, [0.006, 0.007, 0.01]), singleSided: true },
+    face, screenAt, cameraScreen.rotation);
   addMesh('SpeedometerNeedle', cockpit, mergeGeometry([part([0.004, 0.036 * k, 0.002], [0, 0.016 * k, 0], [0.95, 0.4, 0.18]),
     part([0.012, 0.012, 0.003], [0, 0, 0.001], face)]), face, [dial[0], dial[1], dial[2] + 0.002]);
   addMesh('IndicatorLeftLamp', cockpit, arrow(-1, [0.3, 1, 0.42], litZ), [0.3, 1, 0.42]);
@@ -885,24 +919,13 @@ function authorMirrors({ root, addNode, addMesh }, data, exterior, roofY) {
     // The pivot node and the glass share the contract pose; the runtime tilts only the glass.
     addNode(`Mirror${name}`, root, { translation: position, rotation: pose.rotation });
     const size = [pose.halfSizeM[0] * 2, pose.halfSizeM[1] * 2];
-    const surface = {
-      positions: [-size[0] / 2, -size[1] / 2, 0, size[0] / 2, -size[1] / 2, 0,
-        size[0] / 2, size[1] / 2, 0, -size[0] / 2, size[1] / 2, 0],
-      normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
-      colors: Array(12).fill(1), indices: [0, 1, 2, 0, 2, 3], uvs: [0, 0, 1, 0, 1, 1, 0, 1],
-    };
-    addMesh(`MirrorSurface${name}`, root, surface, [1, 1, 1], position, pose.rotation);
-    // Housings are baked in vehicle axes: the roll-free glass rotation is yaw then pitch,
-    // which transformGeometry applies as Euler [pitch, yaw, 0] (X first, then Y).
-    const [qx, qy, qz, qw] = pose.rotation;
-    const normal = [2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx), 1 - 2 * (qx * qx + qy * qy)];
-    const glassEuler = [-Math.asin(normal[1]), Math.atan2(normal[0], normal[2]), 0];
+    addMesh(`MirrorSurface${name}`, root, glassFace(pose.halfSizeM, [1, 1, 1]), [1, 1, 1], position, pose.rotation);
     // Shared with the collider (mirrorBoxes) so physics covers the visible housing.
     const H = data.mirrorHousing;
     const shellDepth = name === 'Rear' ? H.rearShellDepthM : H.sideShellDepthM;
     const shell = transformGeometry(transformGeometry(
       boxGeometry([size[0] + 2 * H.rimM, size[1] + 2 * H.rimM, shellDepth], palette.trim),
-      [0, 0, -(shellDepth / 2 + H.gapM)]), [0, 0, 0], glassEuler);
+      [0, 0, -(shellDepth / 2 + H.gapM)]), [0, 0, 0], glassTilt(pose.rotation));
     if (name === 'Rear') {
       // Display hangs from the headliner on a short stem; shell sits ahead of the face.
       const headlinerY = roofY - 0.065 - data.comHeightM;

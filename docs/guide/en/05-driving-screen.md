@@ -84,7 +84,7 @@ While you drive, the mouse is for looking around, so you turn the driving aids o
 | Box on screen | Key | What it does |
 |---|---|---|
 | {ui:viewTab} | {key:cameraView} | Switches between {ui:driverCamera} and {ui:chaseCamera} |
-| {ui:quickOverhead} | {key:camera360} | Shows the car from above in the bottom right corner |
+| {ui:quickOverhead} | {key:camera360} | Shows the car from above |
 | {ui:quickReversingCamera} | {key:reversingCamera} | Shows what is behind the car while you are in R |
 | {ui:aidTrajectory} | {key:trajectory} | Draws the car’s likely path on the ground, in D or R |
 | {ui:quickSensors} | {key:sensors} | Turns the sensor card and the beeps on or off |

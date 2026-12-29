@@ -95,6 +95,16 @@ export function buildPrototypeScene(
       .add(new Vector3(0, 0, -0.03).applyQuaternion(housing.quaternion));
   }
 
+  const { cameraScreen } = contract;
+  const screen = new Mesh(
+    new PlaneGeometry(cameraScreen.halfSizeM[0] * 2, cameraScreen.halfSizeM[1] * 2), new MeshBasicMaterial({ color: 0x000000 }));
+  geometries.push(screen.geometry);
+  materials.push(screen.material);
+  screen.name = 'CameraScreen';
+  screen.position.set(...cameraScreen.positionM);
+  screen.quaternion.set(...cameraScreen.rotation);
+  chassis.add(screen);
+
   const tire = new CylinderGeometry(profile.tireRadiusM, profile.tireRadiusM, 0.18, 12);
   tire.rotateZ(Math.PI / 2);
   geometries.push(tire);

@@ -27,7 +27,8 @@ async function open(page: Page, plan: ReversingPlan): Promise<Box> {
   await page.goto('/tests/browser/fixtures/reversing-camera.html');
   await page.waitForFunction(() => window.openReversing !== undefined);
   await page.evaluate((p) => window.openReversing!(p), {
-    ...plan, settings: { reversingCamera: false, ...plan.settings },
+    // From outside, where the picture is over the main view.
+    ...plan, settings: { cameraMode: 'chase' as const, reversingCamera: false, ...plan.settings },
   });
   await page.evaluate(() => window.reversing!.run(0.5));
   expect(await page.evaluate(() => window.reversing!.stopped())).toBeNull();

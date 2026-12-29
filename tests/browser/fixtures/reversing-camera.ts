@@ -7,6 +7,7 @@ import '../../../src/views/picture-frames.css';
 import type { EnvironmentId, Gear, InputAction, VehicleId, VehicleTelemetry } from '../../../src/contracts';
 import { createPreview, type PreviewDeps } from '../../../src/render/preview';
 import type { SettingsSaveV1 } from '../../../src/runtime-types';
+import { deriveVehicleAssetContract } from '../../../src/vehicle/asset-contract';
 import { profiles } from '../../../src/vehicle/profiles';
 import {
   createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES,
@@ -57,8 +58,14 @@ interface Drive {
   findPole(box: { x: number; y: number; width: number; height: number }): { x: number; top: number; bottom: number; pixels: number };
   /** How bright that part of the canvas is on average, from 0 to 255. */
   brightness(box: { x: number; y: number; width: number; height: number }): number;
-  /** Where the dashboard shows the letter of the gear in use, in page pixels. */
-  gearLetter(): { left: number; top: number; right: number; bottom: number };
+  /** Where the window shows these spots of the camera screen in the car, from 0 to 1 from its top left, in page pixels. */
+  onScreen(spots: readonly (readonly [x: number, y: number])[]): { x: number; y: number }[];
+  /** The colour of the canvas there, in page pixels: the average of 3 by 3 pixels, red, green and blue from 0 to 255. */
+  colors(spots: readonly { readonly x: number; readonly y: number }[]): [number, number, number][];
+  /** Moves the driver's seat from where it was built in: back and up are positive. */
+  seat(foreAftM: number, heightM: number): void;
+  /** What the learner can switch while driving. */
+  act(action: InputAction): void;
   telemetry(): VehicleTelemetry;
   settings(change: Partial<SettingsSaveV1>): void;
   stopped(): string | null;
@@ -248,22 +255,31 @@ async function open(plan: ReversingPlan): Promise<void> {
       for (let at = 0; at < data.length; at += 4) sum += (data[at]! + data[at + 1]! + data[at + 2]!) / 3;
       return sum / (width * height);
     },
-    gearLetter() {
-      const letter = scene!.getObjectByName(`GearLamp${telemetry.gear}`)!;
-      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-      letter.updateWorldMatrix(true, true);
-      letter.traverse((node) => {
-        if (!(node instanceof Mesh)) return;
-        const corners = (node as Mesh).geometry.getAttribute('position');
-        for (let i = 0; i < corners.count; i++) {
-          const { x, y } = new Vector3().fromBufferAttribute(corners, i).applyMatrix4(node.matrixWorld).project(cameras.get('driver-camera')!);
-          const [left, top] = [(x + 1) / 2 * canvas.clientWidth, (1 - y) / 2 * canvas.clientHeight];
-          box.left = Math.min(box.left, left); box.right = Math.max(box.right, left);
-          box.top = Math.min(box.top, top); box.bottom = Math.max(box.bottom, top);
-        }
+    onScreen(spots) {
+      const glass = scene!.getObjectByName('CameraScreen')!;
+      const [halfW, halfH] = deriveVehicleAssetContract(profile).cameraScreen.halfSizeM;
+      glass.updateWorldMatrix(true, false);
+      return spots.map(([x, y]) => {
+        const at = new Vector3((2 * x - 1) * halfW, (1 - 2 * y) * halfH, 0).applyMatrix4(glass.matrixWorld)
+          .project(cameras.get('driver-camera')!);
+        return { x: (at.x + 1) / 2 * canvas.clientWidth, y: (1 - at.y) / 2 * canvas.clientHeight };
       });
-      return box;
     },
+    colors(spots) {
+      run(1 / 60);
+      const ratio = canvas.width / canvas.clientWidth;
+      return spots.map(({ x, y }) => {
+        const { data } = readDrawn({ x: x - 1.5 / ratio, y: y - 1.5 / ratio, width: 3 / ratio, height: 3 / ratio });
+        const average = (channel: number) => {
+          let sum = 0;
+          for (let at = channel; at < data.length; at += 4) sum += data[at]!;
+          return sum / (data.length / 4);
+        };
+        return [average(0), average(1), average(2)];
+      });
+    },
+    seat(foreAftM, heightM) { preview.setSeatOffset({ foreAftM, heightM }); },
+    act(action) { preview.enqueue(action); },
     telemetry: () => telemetry,
     settings(change) {
       settings = { ...settings, ...change };

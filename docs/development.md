@@ -102,7 +102,8 @@ the same on every run, and the rain uses the same random numbers.
 
 Every case is drawn with the graphics a new learner gets: the highest preset, edge smoothing
 included. The overhead view, the reversing camera and the path lines are on as well, though a new
-learner has them off.
+learner has them off. In the cases seen from inside, the camera screen shows the reversing camera, as the car is
+in R; the chase cases show both pictures.
 
 The report is workload version 6. The cases and places are those of version 5, but every frame now
 also draws the reversing camera, the 360° camera's four joined pictures and the shadows under the

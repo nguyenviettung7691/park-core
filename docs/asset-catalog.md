@@ -53,7 +53,7 @@ measured from a real car.
 
 ### Cockpits
 
-Both have a dashboard, instrument cluster, steering wheel, pedals, console with an open gear
+Both have a dashboard, instrument cluster, camera screen, steering wheel, pedals, console with an open gear
 gate, seats and door trims. The sedan has one dial and a parcel shelf; the CUV has two dials
 and a cargo cover.
 
@@ -87,8 +87,9 @@ the wipers.
 | `DriverSeat` | Moves with the seat setting |
 | `WiperArmLeft`, `WiperArmRight` | Sweep while the wipers run |
 | `MirrorRear`, `MirrorLeft`, `MirrorRight` | Tilt; each carries its own live glass |
+| `CameraScreen` | The glass of the camera screen: shows the reversing camera or the overhead view |
 
-With the engine off, the instrument cluster is dark except for the hazard flash.
+With the engine off, the instrument cluster is dark except for the hazard flash, and so is the camera screen.
 
 ### Eye and mirror positions
 
@@ -102,6 +103,10 @@ Metres from the centre of mass: X right, Y up, -Z forward. The eye comes from
 | CUV | (-0.36, 0.68, -0.5462) | (0, 0.82, -1.1062) | (+/-0.965, 0.524, -1.3312) |
 
 The inside glass is 0.24 x 0.06 m and the side glass 0.22 x 0.13 m.
+
+The camera screen comes from `CAMERA_SCREEN` in the same file. Its glass is 0.256 x 0.192 m, stands in the
+middle of the car 0.219 m below and 0.668 m ahead of the eye, and is turned to the driver and leaned back by
+5 degrees each. That is the same place in both cars as the driver sees it.
 
 ## Maps
 

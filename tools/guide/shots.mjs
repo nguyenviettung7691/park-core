@@ -85,9 +85,10 @@ export const SHOTS = [
     id: 'view-reversing', group: 'drive', state: 'drive',
     args: {
       map: 'two-way', settings: { overhead: true, reversingCamera: true }, gear: 'R',
-      keys: [['b', 0.1], ['s', 0.5], ['d', 0.6]], settleS: 0.1,
+      keys: [['b', 0.1], ['s', 0.5], ['d', 0.6]], settleS: 0.1, spots: ['CameraScreen'],
     },
-    window: [1280, 720], crop: '.picture-frame, .picture-name', margin: 10, zoom: 2, width: 800,
+    // The camera screen of the car, with its frame.
+    window: [1280, 720], crop: '[data-spot]', margin: 16, zoom: 2, width: 800,
   },
   {
     id: 'mirrors', group: 'drive', state: 'drive',

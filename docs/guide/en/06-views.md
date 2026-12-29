@@ -54,15 +54,30 @@ On a gamepad, press {pad:mirror} briefly and use the D-pad instead of the arrow 
 
 > Made it worse? Press {ui:resetMirrors} in {ui:settingsTitle}, in the tab {ui:viewTab}.
 
+## The camera screen in the car
+
+As in many real cars, a screen in the middle of the car, beside the instrument panel, is there for the 360° camera and the reversing camera. It shows one picture at a time and changes by itself when you change gear:
+
+| When | The screen shows |
+|---|---|
+| The car is in R and the reversing camera is on | What is behind the car |
+| At other times, if the 360° camera is on | The car from above |
+| There is no picture to show | {ui:noCameraActive} |
+| The engine is off | Nothing: the screen is dark |
+
+When you see the car from outside, both pictures are in the bottom right corner and can show at the same time.
+
+> Want the 360° picture while you reverse? Turn off the reversing camera with {key:reversingCamera}.
+
 ## 360° camera and path estimate
 
 {ui:aid360} shows the car from above, with about five metres around it on each side. {ui:aidTrajectory} draws on the ground the path the car is likely to take if you keep the steering wheel where it is.
 
-{shot:view-360 | The car is steering left, past a parked car. In the small picture the path curves to the left and the parked car leans away.}
+{shot:view-360 | The car is steering left, past a parked car. On the camera screen the path curves to the left and the parked car leans away.}
 
 You turn each one on separately, and press the same key again to turn it off:
 
-1. Press {key:camera360}. The picture from above appears in the bottom right corner, always with the front of the car pointing up.
+1. Press {key:camera360}. In the picture from above, the front of the car always points up.
 2. Press {key:trajectory}, then change to D or R. The path is up to three metres long and is drawn in the direction the car is about to go.
 3. Steer slowly and watch the path change direction.
 4. The pale band is the ground the car will sweep over, mirrors included. When an obstacle is in the way, the band gets shorter or disappears: stop and steer another way. When you reverse, you also see two dark lines, the tracks of the rear wheels.
@@ -80,7 +95,7 @@ As on a real car, the picture is put together from four cameras low on the car: 
 
 ## Reversing camera
 
-{ui:aidReversingCamera} shows what is right behind the car, like the screen in many real cars. The picture appears only while the car is in R, to the left of the 360° picture.
+{ui:aidReversingCamera} shows what is right behind the car, like the screen in many real cars. The picture appears only while the car is in R.
 
 {shot:view-reversing | The car is in R with the wheel turned, so the two dashed white lines bend the way it will go back.}
 

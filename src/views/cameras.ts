@@ -27,7 +27,8 @@ import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types
 import { bottomSurfaceY, rayOrientedBoxDistance, toBoxWorld } from '../world/oriented-box';
 import { sampleTrajectory, trajectoryLines, type TrajectorySample } from './trajectory';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
-import { getPictureLayout, type PictureRect } from './layout';
+import { createDashScreen, SCREEN_SHOWS, screenShows, type ShownPicture } from './dash-screen';
+import { CAMERA_SCREEN_PX, getPictureLayout, type PictureRect } from './layout';
 import { createLensPicture } from './lens-picture';
 import type { PictureFrames } from './picture-frames';
 import { createPictureTimetable } from './picture-timetable';
@@ -36,11 +37,14 @@ import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
 import type { MirrorOffsets } from './mirror-adjust';
 import { headEyeLocal, LOOK_LEFT_LIMIT_RAD, LOOK_RIGHT_LIMIT_RAD, ZERO_SEAT, type SeatOffset } from './head-pose';
 import type { LookPose } from './look';
+import type { ScreenArt } from './screen-art';
 import { wheelGround } from './surround-camera';
 import { createSurroundPicture } from './surround-picture';
 
 const MIRROR_INTERVAL_MS = 1000 / 15;
 const REVERSING_INTERVAL_MS = 1000 / 30;
+/** Of the camera screen in the car where the pictures on it lift the dark, against 1 everywhere else. */
+const SCREEN_NIGHT_LIGHT = 0.6;
 export const CAMERA_COLLISION_MARGIN_M = 0.2;
 const CHASE_RESTORE_SECONDS = 0.4;
 const CHASE_OFFSET_LOCAL = new Vector3(0, 2.5, 5);
@@ -68,8 +72,10 @@ export interface ViewOptions {
   readonly beforeView?: (camera: Camera) => void;
   /** How much a camera picture lifts the dark where this camera is now (1 for not at all). */
   readonly nightGain?: (camera: Camera) => number;
-  /** Draws the border, the name and the guide lines of the pictures over the main view. */
+  /** Draws the border, the name and the guide lines of the pictures over the main view, which show from outside. */
   readonly frames?: PictureFrames;
+  /** The words on the camera screen in the car. */
+  readonly screenArt?: ScreenArt;
 }
 
 export interface ViewSystem {
@@ -87,7 +93,7 @@ export interface ViewSystem {
   setCamera(mode: CameraMode): void;
   /** The main view camera for the current mode (driver or chase). */
   mainCamera(): Camera;
-  /** Every picture that the scene is drawn into, apart from the screen. */
+  /** Every picture that a drive draws into, apart from the canvas. */
   pictureTargets(): readonly WebGLRenderTarget[];
   setOverhead(enabled: boolean): void;
   /** Lets the reversing camera come on; it shows only while the gear is in R. */
@@ -360,6 +366,15 @@ export function createViews(
   });
   const ground = new Matrix4();
 
+  // From outside each is a card over the main view; from the driver's seat they take turns on the camera screen.
+  const reversingPicture: ShownPicture = { scene: reversing.scene, camera: reversingOverlayCamera };
+  const overheadPicture: ShownPicture = { scene: surround.scene, camera: overlayCamera };
+  const glass = assets.vehicle.getObjectByName('CameraScreen');
+  if (!(glass instanceof Mesh)) throw new Error('Missing camera screen');
+  const screen = createDashScreen(renderer, glass, profile, {
+    reversing: reversingPicture, overhead: overheadPicture, art: options.screenArt,
+  });
+
   const target = new Vector3();
   const desired = new Vector3();
   const offset = new Vector3();
@@ -370,6 +385,8 @@ export function createViews(
   const driverEye = new Vector3();
   let cameraMode: CameraMode = 'driver';
   let overheadEnabled = false;
+  /** The 360° picture showed in the frame before. */
+  let overheadOpen = false;
   let trajectoryEnabled = false;
   let driverFov = 60;
   let yaw = 0;
@@ -476,57 +493,64 @@ export function createViews(
       Math.round(rect.width * pixelRatio), Math.round(rect.height * pixelRatio),
     ];
     overheadViewport = viewport(layout.overhead);
-    surround.showPath(trajectoryEnabled, overheadViewport?.[2] ?? 0);
     reversingViewport = viewport(layout.reversing);
     options.frames?.place(layout);
   }
 
-  function drawPicture(pictureScene: Scene, camera: Camera, viewport: Viewport | null) {
+  function drawCard(picture: ShownPicture, viewport: Viewport | null) {
     if (!viewport) return;
     renderAuxiliaryPass(renderer, {
-      scene: pictureScene, camera, target: null, viewport, scissor: viewport, scissorTest: true, layerMask: 1,
+      ...picture, target: null, viewport, scissor: viewport, scissorTest: true, layerMask: 1,
     });
   }
 
-  function drawReversing(telemetry: VehicleTelemetry, path: readonly TrajectorySample[], due: boolean) {
-    if (due) {
-      const { camera, target: picture } = reversing;
-      placeReversingCamera(camera, assets.vehicle, profile);
-      reversing.setGain(nightGain(camera));
-      beforeView(camera);
-      // It has bending lines of its own.
-      const pathShown = trajectoryGroup.visible;
-      trajectoryGroup.visible = false;
-      if (ownLamps) ownLamps.visible = false;
-      try {
-        renderAuxiliaryPass(renderer, {
-          scene, camera, target: picture, viewport: [0, 0, picture.width, picture.height],
-          scissor: null, scissorTest: false, layerMask: MIRROR_LAYERS,
-        });
-      } finally {
-        trajectoryGroup.visible = pathShown;
-        if (ownLamps) ownLamps.visible = true;
-      }
-      options.frames?.path(pathGuides(telemetry, profile, path));
+  function drawReversing(telemetry: VehicleTelemetry, path: readonly TrajectorySample[]) {
+    const { camera, target: picture } = reversing;
+    placeReversingCamera(camera, assets.vehicle, profile);
+    reversing.setGain(nightGain(camera));
+    beforeView(camera);
+    // It has bending lines of its own.
+    const pathShown = trajectoryGroup.visible;
+    trajectoryGroup.visible = false;
+    if (ownLamps) ownLamps.visible = false;
+    try {
+      renderAuxiliaryPass(renderer, {
+        scene, camera, target: picture, viewport: [0, 0, picture.width, picture.height],
+        scissor: null, scissorTest: false, layerMask: MIRROR_LAYERS,
+      });
+    } finally {
+      trajectoryGroup.visible = pathShown;
+      if (ownLamps) ownLamps.visible = true;
     }
-    drawPicture(reversing.scene, reversingOverlayCamera, reversingViewport);
+    const guides = pathGuides(telemetry, profile, path);
+    options.frames?.path(guides);
+    screen.path(guides);
   }
 
   function drawOverhead(frame: RenderFrame, due: boolean) {
+    if (!overheadOpen) surround.invalidate();
     surround.draw(wheelGround(ground, frame, profile), due);
-    drawPicture(surround.scene, overlayCamera, overheadViewport);
   }
 
-  function render(
-    frame: RenderFrame, nowMs: number,
-    pictures = { overhead: overheadEnabled, reversing: reversingEnabled && frame.current.telemetry.gear === 'R' },
-  ) {
+  /** With `everything`, each picture is drawn wherever it can show, switched on or not. */
+  function render(frame: RenderFrame, nowMs: number, everything = false) {
     if (disposed) return;
     assets.vehicle.updateMatrixWorld(true);
     updateDriverCamera();
     updateChaseCamera(nowMs);
     updateMirrorCameras();
     const { telemetry } = frame.current;
+    const inCar = cameraMode === 'driver';
+    const on = { overhead: overheadEnabled, reversing: reversingEnabled };
+    const cards = {
+      overhead: everything || (!inCar && on.overhead),
+      reversing: everything || (!inCar && on.reversing && telemetry.gear === 'R'),
+    };
+    // From outside nothing on it could be made out through the windows.
+    const onScreen = inCar ? screenShows(telemetry, on) : 'off';
+    const pictures = {
+      overhead: cards.overhead || onScreen === 'overhead', reversing: cards.reversing || onScreen === 'reversing',
+    };
     // Once for the lines and the reversing camera's guides, and in every frame: it takes longer than a mirror.
     const path = trajectoryEnabled || pictures.reversing ? sampleTrajectory(telemetry, profile, boxes) : [];
     if (trajectoryEnabled) updateTrajectory(path, telemetry);
@@ -536,25 +560,32 @@ export function createViews(
     if (pictures.overhead) shown.add('overhead');
     const due = timetable.next(nowMs, shown);
     for (const id of MIRROR_IDS) if (due.has(id)) drawMirror(id);
+    if (due.has('reversing')) drawReversing(telemetry, path);
+    if (pictures.overhead) drawOverhead(frame, due.has('overhead'));
+    overheadOpen = pictures.overhead;
+    if (inCar) screen.setLight(nightGain(driverCamera) > 1 ? SCREEN_NIGHT_LIGHT : 1);
+    surround.showPath(trajectoryEnabled || everything, CAMERA_SCREEN_PX.height, true);
+    for (const shows of everything ? SCREEN_SHOWS : [onScreen]) screen.draw(shows, due.has('reversing'));
 
     const mainCamera = cameraMode === 'driver' ? driverCamera : chaseCamera;
     beforeView(mainCamera);
     renderer.render(scene, mainCamera);
 
-    options.frames?.show(pictures);
-    if (pictures.reversing) drawReversing(telemetry, path, due.has('reversing'));
-    if (pictures.overhead) drawOverhead(frame, due.has('overhead'));
+    options.frames?.show(cards);
+    if (cards.reversing) drawCard(reversingPicture, reversingViewport);
+    if (cards.overhead) {
+      surround.showPath(trajectoryEnabled || everything, overheadViewport?.[2] ?? 0);
+      drawCard(overheadPicture, overheadViewport);
+    }
   }
 
   return {
     render: (frame, nowMs) => render(frame, nowMs),
     renderEverything(frame, nowMs) {
-      const everything = { overhead: true, reversing: true };
-      placePictures(everything);
-      surround.showPath(true, 0);
-      render(frame, nowMs, everything);
+      placePictures({ overhead: true, reversing: true });
+      render(frame, nowMs, true);
       placePictures();
-      surround.invalidate();
+      overheadOpen = false;
       timetable.renew('reversing', 'overhead');
     },
     setLookPose(pose) {
@@ -578,12 +609,14 @@ export function createViews(
     mainCamera() {
       return cameraMode === 'driver' ? driverCamera : chaseCamera;
     },
-    pictureTargets: () => [...MIRROR_IDS.map((id) => mirrorTargets[id]), reversing.target, ...surround.targets],
+    pictureTargets: () => [...MIRROR_IDS.map((id) => mirrorTargets[id]), reversing.target, ...surround.targets, screen.target],
     setCamera(mode) {
+      // The pictures move between the cards and the screen in the car, and are new wherever they turn up.
+      if (mode !== cameraMode) timetable.renew('reversing', 'overhead');
       cameraMode = mode;
     },
     setOverhead(enabled) {
-      if (enabled && !overheadEnabled) surround.invalidate();
+      if (!enabled) overheadOpen = false;
       overheadEnabled = enabled;
       placePictures();
     },
@@ -594,7 +627,6 @@ export function createViews(
     setTrajectory(enabled) {
       trajectoryEnabled = enabled;
       trajectoryGroup.visible = enabled;
-      placePictures();
     },
     setMirrorOffsets(offsets) {
       if (disposed) return;
@@ -644,6 +676,7 @@ export function createViews(
         mirrorTargets[id].dispose();
         highlightGeometries[id].dispose();
       }
+      screen.dispose();
       surround.dispose();
       reversing.dispose();
       pathMaterial.dispose();

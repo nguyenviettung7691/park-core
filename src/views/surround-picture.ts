@@ -41,8 +41,8 @@ export interface SurroundPicture {
   draw(ground: Matrix4, due: boolean): void;
   /** Makes the next `draw` draw all of them. */
   invalidate(): void;
-  /** Shows the path estimate or not, for a picture this wide on the screen. */
-  showPath(shown: boolean, widthPx: number): void;
+  /** Shows the path estimate or not, for a picture this wide; in thick lines if it is wide, or will be made smaller. */
+  showPath(shown: boolean, widthPx: number, thick?: boolean): void;
   dispose(): void;
 }
 
@@ -315,9 +315,9 @@ export function createSurroundPicture(
       }
     },
     invalidate() { stale = true; },
-    showPath(shown, widthPx) {
+    showPath(shown, widthPx, thick = widthPx >= THICK_LINES_FROM_PX) {
       strokePx = widthPx > 0 ? 2 / widthPx : 0;
-      strokes.forEach(({ group }, i) => { group.visible = shown && (i === 0 || widthPx >= THICK_LINES_FROM_PX); });
+      strokes.forEach(({ group }, i) => { group.visible = shown && (i === 0 || thick); });
     },
     dispose() {
       for (const part of PARTS) pictures[part].target.dispose();

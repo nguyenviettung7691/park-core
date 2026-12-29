@@ -403,6 +403,8 @@ export const vi = {
   aidChase: 'Camera bám theo',
   aid360: 'Camera 360°',
   aidReversingCamera: 'Camera lùi',
+  /** On the camera screen in the car. */
+  noCameraActive: 'Không có camera nào đang hoạt động',
   aidTrajectory: 'Quỹ đạo',
   aidHelp: 'Trợ giúp',
   sessionOnlyNotice: 'Thay đổi chỉ lưu trong phiên này; không thể ghi vào bộ nhớ thiết bị.',

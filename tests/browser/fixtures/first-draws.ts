@@ -51,12 +51,13 @@ const SWITCHES: readonly InputAction[] = [
   { type: 'toggle-headlights' }, { type: 'toggle-hazard' }, { type: 'toggle-wipers' },
   { type: 'toggle-hazard' }, { type: 'set-indicator', indicator: 'left' }, { type: 'toggle-seatbelt' },
   { type: 'set-indicator', indicator: 'right' }, { type: 'set-indicator', indicator: 'off' },
-  { type: 'toggle-seatbelt' },
+  { type: 'toggle-seatbelt' }, { type: 'toggle-ignition' }, { type: 'toggle-ignition' },
 ];
 /** Starts with every extra view off, so that each first shows during the drive. */
 const VIEWS: readonly Partial<SettingsSaveV1>[] = [
   { cameraMode: 'driver', overhead: false, reversingCamera: false, trajectory: false },
   { cameraMode: 'driver', overhead: true, reversingCamera: true, trajectory: false },
+  { cameraMode: 'driver', overhead: true, reversingCamera: false, trajectory: true },
   { cameraMode: 'chase', overhead: true, reversingCamera: false, trajectory: true },
   { cameraMode: 'chase', overhead: false, reversingCamera: true, trajectory: true },
 ];

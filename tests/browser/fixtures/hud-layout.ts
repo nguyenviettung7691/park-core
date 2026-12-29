@@ -1,6 +1,7 @@
 import '../../../src/ui/theme.css';
 import '../../../src/style.css';
 import '../../../src/views/picture-frames.css';
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import type { ControllerCalibration, InputSource, MessageKey, SensorId, VehicleTelemetry } from '../../../src/contracts';
 import { switchBinding } from '../../../src/input/switch-buttons';
 import { calibrationForProfile } from '../../../src/input/profiles';
@@ -13,6 +14,7 @@ import { vi } from '../../../src/messages';
 import type { SettingsSaveV1 } from '../../../src/runtime-types';
 import { formatControls, setDeviceContext } from '../../../src/ui/control-text';
 import { mountHud } from '../../../src/ui/hud';
+import { deriveVehicleAssetContract } from '../../../src/vehicle/asset-contract';
 import { profiles } from '../../../src/vehicle/profiles';
 import {
   createDefaultGraphicsSettings, DEFAULT_GRAPHICS_CAPABILITIES,
@@ -21,7 +23,8 @@ import { getPictureLayout } from '../../../src/views/layout';
 import { mountPictureFrames } from '../../../src/views/picture-frames';
 
 // The app's own driving screen without the drive behind it, so that every lesson step can be held
-// at its fullest (#164): the longest words of each kind, beside both pictures.
+// at its fullest (#164): the longest words of each kind, beside both pictures, or with the camera screen of the
+// car behind them (#201).
 
 const longest = <K extends string>(messages: Readonly<Record<K, MessageKey>>): K[] =>
   (Object.keys(messages) as K[]).sort((a, b) => vi[messages[b]].length - vi[messages[a]].length);
@@ -75,10 +78,25 @@ export interface LayoutReport {
   readonly screens: number;
   /** What covers a picture, or is pushed out of the window by it: where, and by how many pixels. */
   readonly covered: readonly string[];
-  readonly pictures: Readonly<Partial<Record<'overhead' | 'reversing', { x: number; y: number; right: number; bottom: number }>>>;
+  readonly pictures: Readonly<Partial<Record<'overhead' | 'reversing' | 'screen', PageBox>>>;
 }
 
-/** Each picture is larger when the other one is switched off. */
+interface PageBox { readonly x: number; readonly y: number; readonly right: number; readonly bottom: number }
+
+/** Where the window shows the camera screen, from the default seat: the same in both cars. */
+function screenBox(): PageBox {
+  const { driverEyeLocalM, cameraScreen: { positionM, rotation, halfSizeM } } = deriveVehicleAssetContract(profiles.sedan);
+  const camera = new PerspectiveCamera(settings.driverFovDeg, innerWidth / innerHeight, 0.1, 100);
+  camera.position.set(...driverEyeLocalM);
+  camera.updateMatrixWorld(true);
+  const corners = ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([x, y]) =>
+    new Vector3(x * halfSizeM[0], y * halfSizeM[1], 0).applyQuaternion(new Quaternion(...rotation))
+      .add(new Vector3(...positionM)).project(camera));
+  const across = corners.map(({ x }) => (x + 1) / 2 * innerWidth), down = corners.map(({ y }) => (1 - y) / 2 * innerHeight);
+  return { x: Math.min(...across), y: Math.min(...down), right: Math.max(...across), bottom: Math.max(...down) };
+}
+
+/** Each picture is larger when the other one is switched off. Without them, the camera screen of the car is looked at. */
 function check(on: { readonly overhead: boolean; readonly reversing: boolean }): LayoutReport {
   frames.show(on);
   frames.place(getPictureLayout(innerWidth, innerHeight, on));
@@ -88,7 +106,7 @@ function check(on: { readonly overhead: boolean; readonly reversing: boolean }):
     const { left, right, bottom } = frame.getBoundingClientRect();
     return { x: left, y: name.top, right, bottom };
   };
-  const pictures = {
+  const pictures = !on.overhead && !on.reversing ? { screen: screenBox() } : {
     ...(on.overhead ? { overhead: boxOf('overhead') } : {}), ...(on.reversing ? { reversing: boxOf('reversing') } : {}),
   };
   const covered = new Set<string>();

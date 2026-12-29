@@ -54,6 +54,20 @@ describe('shared vehicle asset contract', () => {
     expect(cuv.rearDisplayM).toEqual(cuv.mirrors.rear.positionM);
   });
 
+  it('puts the camera screen in the middle of the dashboard, the same way from the eye in both cars (#201)', () => {
+    for (const id of ['sedan', 'cuv'] as const) {
+      const [, eyeY, eyeZ] = profiles[id].driverEyeLocalM;
+      const { positionM, rotation, halfSizeM } = deriveVehicleAssetContract(profiles[id]).cameraScreen;
+      expect(positionM).toEqual([0, expect.closeTo(eyeY - 0.219, 6), expect.closeTo(eyeZ - 0.668, 6)]);
+      // The shape of the reversing camera's picture, which fills it.
+      expect(halfSizeM).toEqual([0.128, 0.096]);
+      // Turned a little to the driver, on the left, and leaned back.
+      const facing = new Vector3(0, 0, 1).applyQuaternion(new Quaternion(...rotation));
+      expect(Math.atan2(-facing.x, facing.z) * 180 / Math.PI).toBeCloseTo(5, 3);
+      expect(Math.asin(facing.y) * 180 / Math.PI).toBeCloseTo(5, 3);
+    }
+  });
+
   it('rejects inconsistent dimensions instead of silently rescaling the asset', () => {
     expect(() => deriveVehicleAssetContract({ ...profiles.sedan, wheelbaseM: 3 }))
       .toThrow('axle/overhang');

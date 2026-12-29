@@ -222,7 +222,7 @@ device. The HUD, Help and calibration read their labels from it.
 - **Reversing camera** (`src/views/reversing-camera.ts`) sits 0.8 m above the ground just outside the
   drawn bumper, looks 45° down and sees 125° across, mirrored. Its pass has two steps: a flat picture
   into a target, then a shader that bends it like the lens in `src/views/lens.ts`.
-  `src/views/lens-picture.ts` does both for any lens. The guide lines are SVG over the canvas, placed by
+  `src/views/lens-picture.ts` does both for any lens. The guide lines are placed by
   the same lens formula: fixed ones at 0.5, 1.5 and 3 m, and bending ones from the path lines' own
   samples, which are worked out once a frame for both. Distances count from the physics body, like the parking sensors, which ends 13 cm (sedan) to
   18 cm (CUV) behind the drawn bumper. Outdoors at night the bending step also lifts the dark parts.
@@ -237,9 +237,22 @@ device. The HUD, Help and calibration read their labels from it.
   timetable says so, never by a clock of its own. `src/views/views.test.ts` fails when a frame draws more
   than three.
 
-- **Picture layout** (`src/views/layout.ts`) puts both pictures at the bottom right, as high as they can
-  be without covering the gear letter on the dashboard. `src/views/picture-frames.ts` draws the borders,
-  names and guide lines. Keep other panels out of that corner:
+- **Camera screen** (`src/views/dash-screen.ts`) is where both cameras show from the driver's seat: the
+  part `CameraScreen` in the middle of the dashboard.
+  - It shows one thing at a time. `screenShows` picks it in every frame, from the engine, the gear and the two
+    switches: nothing with the engine off, the reversing camera in R, or else the overhead view, or else the
+    words that no camera is active. A camera that does not show is not drawn.
+  - That is put together in a target of 512 by 384, which the glass shows as a mirror shows its picture, before
+    the main view of the same frame. The reversing camera is put there when the timetable has drawn it again,
+    the overhead view in every frame, and the words once.
+  - The page cannot draw on the glass. So `src/views/guide-lines.ts` draws the guide lines as one ribbon in the
+    scene, and `src/views/screen-art.ts` paints the words on canvases when the drive loads.
+  - The glass is unlit, like the gauges. Where the cameras lift the dark at night, it shines at 60%.
+  - `src/world/camera-screen.test.ts` checks both models: from no seat position does the steering wheel, at any
+    angle, hide a part of the screen.
+- **Picture layout** (`src/views/layout.ts`): from outside, both cameras are cards over the main view, at the
+  bottom right. `src/views/picture-frames.ts` draws their borders, names and guide lines, as SVG over the canvas.
+  Keep other panels out of that corner, and off the camera screen:
   `tests/browser/reversing-camera.spec.ts` measures every lesson step with its longest texts.
 
 Extra views draw into their own targets and must restore the renderer's state, even when a

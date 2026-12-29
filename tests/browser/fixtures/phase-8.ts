@@ -26,6 +26,7 @@ import { createVehicleRig } from '../../../src/vehicle/rig';
 import { engagedGear, seatedAt, type ShifterState } from '../../../src/vehicle/shifter';
 import { TYRE_HALF_WIDTH_M } from '../../../src/vehicle/tyre-edges';
 import { createViews } from '../../../src/views/cameras';
+import { createScreenArt } from '../../../src/views/screen-art';
 import { loadSceneAssets, showDriveNodes } from '../../../src/world/assets';
 import { environmentDimensions, isEnvironmentId } from '../../../src/world/environments';
 import {
@@ -367,7 +368,7 @@ async function setup() {
   const views = createViews(renderer, content.scene, assets, profiles[vehicle], boxes, {
     mirrorQuality: quality,
     overheadQuality: 'high',
-  }, { beforeView });
+  }, { beforeView, screenArt: createScreenArt(profiles[vehicle]) });
   views.resize(width, height, 1);
   views.setFov(fov);
   views.setOverhead(true);
@@ -394,8 +395,9 @@ async function setup() {
     }
     if (camera.name === 'overhead-composite') overheadPicture = { scene: scene as Scene, camera };
     if (recording) {
-      const name = target ? camera.name.startsWith('overhead-') ? 'overhead' : `mirror-${mirrorIndex++}`
-        : scene === content.scene ? 'main' : 'inset-composite';
+      const name = camera.name.startsWith('mirror-') ? `mirror-${mirrorIndex++}`
+        : scene === content.scene && !target ? 'main'
+          : camera.name.startsWith('overhead-') && camera.name !== 'overhead-composite' ? 'overhead' : 'camera-screen';
       passes.push({ name, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         ceilingVisible: ceilingMeshes.some((node) => node.layers.test(camera.layers)) });
     }

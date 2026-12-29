@@ -446,7 +446,8 @@ describe('preview lifecycle', () => {
     const p = startPreview(f.canvas, f.container, f.events, options({ ...settings, overhead: false }), f.deps);
     // The learner's two headlights and the garage's three cars.
     expect([...drawn].sort()).toEqual([0, 1, 2, 3, 4, 5].flatMap((n) => [`${n} canvas`, `${n} target`]));
-    expect(pictures).toEqual(['reversing-composite', 'overhead-composite']);
+    // On the camera screen in the car, then as cards over the main view.
+    expect(pictures).toEqual(['overhead-composite', 'reversing-composite', 'reversing-composite', 'overhead-composite']);
     expect(f.renderer.getRenderTarget()).toBeNull();
     p.dispose();
   });
@@ -1584,8 +1585,8 @@ describe('preview lifecycle', () => {
     p.dispose();
     expect(f.deps.exitPointerLock).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    // Ten pictures, and one pixel of each kind of them for the first drawing while loading.
-    expect(new Set(targetDispose.mock.contexts).size).toBe(12);
+    // Eleven pictures, and one pixel of each of their three kinds for the first drawing while loading.
+    expect(new Set(targetDispose.mock.contexts).size).toBe(14);
     expect(add.mock.calls.some(([type]) => type === 'mousemove')).toBe(true);
   });
 
@@ -1778,7 +1779,7 @@ describe('a fixed workload for the benchmark', () => {
     expect({ gear, parkingBrake }).toEqual({ gear: 'R', parkingBrake: true });
     expect(pose.positionM[0]).toBeCloseTo(3, 2);
     expect(pose.positionM[2]).toBeCloseTo(1, 2);
-    expect(f.renderer.render.mock.lastCall?.[1].name).toBe('reversing-composite');
+    expect(f.renderer.render.mock.calls.slice(-10).map(([, camera]) => camera.name)).toContain('reversing-composite');
     p.dispose();
   });
 
@@ -2438,9 +2439,31 @@ describe('preview look and seat wiring', () => {
   describe('the reversing camera (#164)', () => {
     const frameOf = (f: ReturnType<typeof fixture>) => f.container.querySelector<HTMLElement>('#reversing-frame')!;
 
-    it('comes with its frame when the gear reaches R, and goes when it leaves R', () => {
+    it('shows on the screen in the car when the gear reaches R, without a frame over the main view (#201)', () => {
       const f = fixture();
       const p = startPreview(f.canvas, f.container, f.events, options({ ...settings, reversingCamera: true }), f.deps);
+      f.canvas.focus();
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      f.key('KeyS');
+      const composites = () => f.renderer.render.mock.calls.filter(([, { name }]) => name === 'reversing-composite').length;
+      f.frame(20);
+      const inP = composites();
+      f.frame(40);
+      expect(composites()).toBe(inP);
+      shiftTo(f, 'R');
+      travelGate(f, 60);
+      expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('R');
+      expect(composites()).toBeGreaterThan(inP);
+      expect(frameOf(f).hidden).toBe(true);
+      expect(f.renderer.render.mock.lastCall?.[1].name).toBe('driver-camera');
+      p.dispose();
+    });
+
+    it('comes with its frame when the gear reaches R, and goes when it leaves R, seen from outside', () => {
+      const f = fixture();
+      const p = startPreview(f.canvas, f.container, f.events,
+        options({ ...settings, cameraMode: 'chase', reversingCamera: true }), f.deps);
       f.canvas.focus();
       void p.requestPointerLock();
       expect(p.resume()).toBe(true);
@@ -2457,7 +2480,7 @@ describe('preview look and seat wiring', () => {
       travelGate(f, inR + 20);
       expect(f.events.onTelemetry.mock.lastCall?.[0].gear).toBe('P');
       expect(frameOf(f).hidden).toBe(true);
-      expect(f.renderer.render.mock.lastCall?.[1].name).toBe('driver-camera');
+      expect(f.renderer.render.mock.lastCall?.[1].name).toBe('chase-camera');
       p.dispose();
       expect(f.container.querySelector('.picture-frame')).toBeNull();
     });
@@ -2744,7 +2767,8 @@ describe('preview observation checks', () => {
     const p = startStage(f, 6, options({ ...settings, reversingCamera: true }));
     f.frame(20);
     runUntilOutcome(f, selectReverse(f, 40), 600);
-    expect(f.container.querySelector<HTMLElement>('#reversing-frame')!.hidden).toBe(false);
+    // On the screen in the dashboard, where the learner looks at it.
+    expect(f.renderer.render.mock.calls.slice(-20).map(([, camera]) => camera.name)).toContain('reversing-composite');
     const summary = lastOutcome(f)!;
     expect(summary).toMatchObject({ outcome: 'fail', failureReason: 'missed-observation', usedAids: ['reversing-camera'] });
     expect(summary.observations[0]).toMatchObject({ moment: 'reverse', performed: [] });
