@@ -269,6 +269,8 @@ cao)*), each with its own size, cockpit and working dashboard. Pictures are in t
 
 ![Chase view of the CUV in lesson 1, with the overhead view in the corner](images/app/driving.png)
 
+![Inside view of the CUV in R: the screen in the middle of the dashboard shows the reversing camera with its lines](images/app/camera-screen.png)
+
 **Parking sensors** show the nearest distance in front and behind, with a colour, a label and
 a beep. They can miss objects and do not confirm that the way is clear.
 
