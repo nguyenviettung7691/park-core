@@ -181,7 +181,7 @@ Measured on 28 December 2026 with workload version 6, at 60 Hz. Neither computer
   versions 3 and 5.
 - The screens hold both computers at 60 FPS, so these numbers do not say how much room is left.
 - These numbers are from before one timetable spread the small pictures over the frames
-  ([Views and mirrors](architecture.md#views-and-mirrors)). Neither computer has been measured since.
+  ([Views and mirrors](architecture.md#views-and-mirrors)), and before the light under the maps' lamps. Neither computer has been measured since.
 
 On 26 December, version 3 also ran on the graphics built into the reference computer's processor: 59.9
 FPS and p95 17.2 to 17.5 ms at 2559x1440, in the basement and on the one-way street, without edge

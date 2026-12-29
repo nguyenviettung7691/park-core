@@ -109,11 +109,19 @@ headlights and wipers when needed.
 
 | Cloudy sunset | Night with headlights |
 |---|---|
-| ![One-way street at a cloudy sunset, from behind the car](images/weather/sunset-cloudy.png) | ![One-way street at night, with lit shops and the headlights on the road](images/weather/night.png) |
+| ![One-way street at a cloudy sunset, from behind the car](images/weather/sunset-cloudy.png) | ![One-way street at night from the driver's seat: lit shops, a faint cone of light under each street lamp and the headlights on the road](images/weather/night.png) |
 
 | Fog | Storm with wipers |
 |---|---|
 | ![One-way street in fog, the far end fading out](images/weather/fog.png) | ![Rain on the windscreen in a storm, the wipers in mid-sweep](images/weather/storm.png) |
+
+**Lamps on the maps.** Street, park and wall lamps, shop signs, shops and lit windows are on at daybreak,
+sunset and night, and in fog, heavy rain and storm. Otherwise they are off. What hangs under a roof is always
+on: the tubes of the basement and of the car park's covered decks. Every lamp has its own faint cone of light
+and a patch on the ground: a long oval under a street lamp, a round one under a park lamp, half a circle at the
+foot of a wall. It is fainter where it is bright anyway. The headlights stay the main light, and the lamps do
+not light the cars. The mirrors and camera pictures show the patches without the cones, and so does the
+performance preset.
 
 **World switches.** Under *Thế giới*, pedestrians, moving cars and obstacles can each be
 turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixed furniture stays.

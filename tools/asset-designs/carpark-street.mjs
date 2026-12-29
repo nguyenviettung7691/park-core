@@ -31,7 +31,8 @@ function plainWindow(frame, s, y, color, open, lit) {
   if (open) {
     for (const side of [-1, 1]) {
       const pane = [s + side * 0.19 - 0.15, s + side * 0.19 + 0.15];
-      (lit ?? faces).push(rect(frame, pane, [y + 0.06, y1 - 0.06], 0.02, lit ? palette.windowWarm : palette.glass));
+      const glass = rect(frame, pane, [y + 0.06, y1 - 0.06], 0.02, lit ? palette.windowWarm : palette.glass);
+      (lit ?? faces).push(lit ? { ...glass, with: 'windows' } : glass);
     }
   }
   for (const side of [-1, 1]) {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as CANNON from 'cannon-es';
 import {
   Box3, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Light, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, SpotLight, Vector3, Vector4,
+  MeshLambertMaterial, PerspectiveCamera, SpotLight, Vector3, Vector4,
   Matrix4,
 } from 'three';
 import * as ambienceModel from '../audio/ambience-model';
@@ -3237,6 +3237,34 @@ describe('weather conditions in the preview', () => {
     f.frame(20);
     expect(drive.mock.calls.at(-1)![0].ambience).toMatchObject({ covered: false, nearOutside: 0 });
     p.dispose();
+  });
+
+  it('lights the map under its lamps from the first picture on, as the time, the mode and the graphics want', () => {
+    const lit = (at: readonly [number, number, number], kind: string, only?: string) => ({ at, kind, dir: [1, 0], only });
+    const start = (timeOfDay: 'noon' | 'night', preset: 'high' | 'performance' = 'high') => {
+      const f = fixture();
+      const config = { ...mapOptions('roadside'), conditions: { timeOfDay, weather: 'clear' }, settings: { ...settings, preset } } as const;
+      const list = new Group();
+      list.name = 'Lamps';
+      list.userData = { shining: 'SignsLit', shines: [0, 0, 3, 0], lamps: [lit([0, 6, 0], 'street'), lit([0, 6, 9], 'street', 'lesson')] };
+      const signs = new Mesh(new BufferGeometry().setFromPoints([0, 1, 2].map((x) => new Vector3(x, 3, 0))), new MeshBasicMaterial());
+      signs.name = 'SignsLit';
+      signs.geometry.setAttribute('color', signs.geometry.attributes.position!.clone());
+      config.sceneAssets.environment.add(list, signs);
+      const p = startPreview(f.canvas, f.container, f.events, config, f.deps);
+      const light = config.sceneAssets.vehicle.parent!.getObjectByName('lamp-light') as Mesh<BufferGeometry> | undefined;
+      const drawn = { corners: light?.geometry.attributes.position!.count ?? 0, signs: signs.material };
+      p.dispose();
+      expect(light?.parent ?? null).toBeNull();
+      return drawn;
+    };
+    const night = start('night'), simple = start('night', 'performance'), noon = start('noon');
+    expect(simple.corners).toBeGreaterThan(0);
+    // One cone: the lamp of the lessons is not in this free drive.
+    expect(night.corners - simple.corners).toBe(4);
+    expect(noon.corners).toBe(0);
+    expect(night.signs).toBeInstanceOf(MeshBasicMaterial);
+    expect(noon.signs).toBeInstanceOf(MeshLambertMaterial);
   });
 
   it('reports the headlight hint only on change', () => {

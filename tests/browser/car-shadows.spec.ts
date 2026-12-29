@@ -118,7 +118,7 @@ test('the shadow under a car is fainter at night, in fog and in rain', async ({ 
 });
 
 // Last in the file: a second page has no third try, so these must not be the job's first. The two moments fail
-// differently: before the pointer lock the drive does not start, after it the drive only says it has stopped.
+// differently: before the app has its renderer the drive does not open, later it only says it has stopped.
 for (const when of ['while the drive starts', 'once the drive runs'] as const) {
   test(`a WebGL context lost ${when} is opened once more`, async ({ page }) => {
     test.setTimeout(4 * 60_000);
