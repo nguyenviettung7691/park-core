@@ -74,6 +74,13 @@ function kindOf(target: WebGLRenderTarget | null): string {
 }
 
 async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
+  const stage = document.querySelector<HTMLElement>('#stage')!;
+  const canvas = document.createElement('canvas');
+  canvas.tabIndex = 0;
+  stage.replaceChildren(canvas);
+  // First of all: the browser gives the lock only within 5 s of a gesture, and on a slow runner software GL needs
+  // longer than that to build a drive.
+  await canvas.requestPointerLock();
   const scenario = plan.lesson === undefined ? null : scenarios[plan.lesson];
   const environmentId = scenario?.environmentId ?? plan.environmentId;
   const mode: PreviewSessionMode = scenario ? { kind: 'lesson', scenario } : { kind: 'sandbox' };
@@ -81,10 +88,6 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
     ? { kind: 'lesson', scenario } : { kind: 'sandbox', environmentId, worldElements: DEFAULT_WORLD_ELEMENTS });
   const sceneAssets = await loadSceneAssets(environmentId, plan.vehicleId, new AbortController().signal,
     () => undefined, { npcModels: npcCarModels(schedule) });
-  const stage = document.querySelector<HTMLElement>('#stage')!;
-  const canvas = document.createElement('canvas');
-  canvas.tabIndex = 0;
-  stage.replaceChildren(canvas);
 
   let timeMs = 0;
   let next: ((time: number) => void) | null = null;
