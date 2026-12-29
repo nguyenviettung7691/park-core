@@ -97,8 +97,6 @@ declare global {
     phase8ContextLost?: boolean;
     phase8Capture: {
       ready: boolean;
-      /** The world from any place, as a review camera sees it. */
-      setView(from: Vec3Data, at: Vec3Data): void;
       setShot(shot: Shot): void;
       checkMirror(id: MirrorId, flipFault?: boolean): { left: number[]; right: number[] };
       setOcclusionFault(enabled: boolean): void;
@@ -229,10 +227,7 @@ async function setup() {
   // Lights the scene for this time of day; without it only a rain capture is lit.
   const timeOfDay = params.get('time');
   if (timeOfDay !== null && !isTimeOfDay(timeOfDay)) throw new Error('Invalid capture time');
-  // Weather without rain.
-  const dry = params.get('weather');
-  if (dry !== null && (rain !== null || (dry !== 'cloudy' && dry !== 'fog'))) throw new Error('Invalid capture weather');
-  const hasWeather = rain !== null || dry !== null || timeOfDay !== null;
+  const hasWeather = rain !== null || timeOfDay !== null;
   const scenario = stage === null ? null : scenarios[stage as StageId];
   if (scenario && scenario.environmentId !== environment) throw new Error('Capture stage/environment mismatch');
   // Actor captures load the other car model when the NPC cars use it, as the app does.
@@ -273,7 +268,6 @@ async function setup() {
     world.step(1 / 120);
     current = rig.snapshot(1 / 120);
   }
-  if (params.has('headlights')) current = { ...current, telemetry: { ...current.telemetry, headlights: true } };
   const frame = { previous: current, current, alpha: 1 };
   content.apply(frame);
   // Studio shots re-apply this frame; setLamps swaps in overridden telemetry.
@@ -300,7 +294,7 @@ async function setup() {
     assets.environment, assets.vehicle);
   content.scene.add(props.group);
   // The rain of a drive at the High preset: falling streaks, wet cars and their wipers.
-  const conditions = { timeOfDay: timeOfDay ?? 'noon', weather: rain ?? dry ?? 'clear' } as const;
+  const conditions = { timeOfDay: timeOfDay ?? 'noon', weather: rain ?? 'clear' } as const;
   // Scripted actors: triggers forced at 0, stepped to actorsAtS with the learner held at its pose.
   let actorsVisible: number | null = null;
   let actorsMaxVisible: number | null = null;
@@ -327,7 +321,7 @@ async function setup() {
     actorsMaxVisible = maxVisible;
     const scene = createActorsScene(plan.schedule.entries.map((entry) => entry.actor),
       assets.npcVehicles, assets.environment.getObjectByName('PedestrianTemplate') ?? null,
-      // NPC headlights, as the app switches them; a capture without `time`, `rain` or `weather` has no lights.
+      // NPC headlights, as the app switches them; a capture without `time` or `rain` has no lights.
       !hasWeather ? undefined
         : { conditions, isCovered: (point) => isCovered(environment, point) });
     const pose = () => {
@@ -352,8 +346,7 @@ async function setup() {
   content.scene.add(carShadows.mesh);
   if (hasWeather) switchLamps(assets.environment, conditions);
   const lampLight = !hasWeather ? null : createLampLight({
-    environment: assets.environment, boxes, drive: scenario ? 'lesson' : 'free-drive', conditions,
-    simple: params.has('simple'),
+    environment: assets.environment, boxes, drive: scenario ? 'lesson' : 'free-drive', conditions, simple: false,
   });
   if (lampLight?.mesh) content.scene.add(lampLight.mesh);
   let randomState = 118;
@@ -710,11 +703,6 @@ async function setup() {
         if (node instanceof Mesh) { node.geometry.dispose(); node.material.dispose(); }
       });
       return result;
-    },
-    setView(from, at) {
-      camera.position.set(...from);
-      camera.lookAt(new Vector3(...at));
-      renderFrom(camera);
     },
     setShot(shot) {
       const studio = shot === 'front' || shot === 'rear' || shot === 'side' ||
