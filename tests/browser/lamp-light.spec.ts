@@ -7,20 +7,16 @@ import type { ReversingPlan } from './fixtures/reversing-camera';
  * picture is drawn with the light and without it, and compared.
  */
 
-const VIEWS = ['chase-camera', 'mirror-rear-camera', 'reversing-camera', 'overhead-ground-camera'];
+const VIEWS = ['chase-camera', 'mirror-rear-camera', 'reversing-camera', 'overhead-ground-camera', 'driver-camera'];
 interface LampDrive extends Pick<ReversingPlan, 'environmentId' | 'startAt' | 'conditions'> {
   readonly name: string;
-  readonly views: readonly string[];
 }
 const DRIVES: readonly LampDrive[] = [
   { name: 'under a street lamp in a storm at night', environmentId: 'roadside',
-    startAt: { x: -1.45, z: 1.5, yawRad: 0 }, conditions: { timeOfDay: 'night', weather: 'storm' },
-    // Not from the seat: a dark cockpit passing over a dark road measures as flicker.
-    views: VIEWS },
+    startAt: { x: -1.45, z: 1.5, yawRad: 0 }, conditions: { timeOfDay: 'night', weather: 'storm' } },
   // The lamps outside are off, the tubes on: that part of the map's shining mesh has a shader of its own.
   { name: 'between the tubes of the car park at noon', environmentId: 'carpark',
-    startAt: { x: 9.7, y: 2.8, z: 0, yawRad: 0 }, conditions: { timeOfDay: 'noon', weather: 'clear' },
-    views: [...VIEWS, 'driver-camera'] },
+    startAt: { x: 9.7, y: 2.8, z: 0, yawRad: 0 }, conditions: { timeOfDay: 'noon', weather: 'clear' } },
 ];
 
 async function start(page: Page, plan: Omit<ReversingPlan, 'vehicleId'>): Promise<void> {
@@ -55,7 +51,7 @@ async function open(page: Page, plan: Omit<ReversingPlan, 'vehicleId'>): Promise
   }
 }
 
-for (const { name, views, ...plan } of DRIVES) {
+for (const { name, ...plan } of DRIVES) {
   test(`the light ${name} shows in every view without flicker, for one draw call`, async ({ page }) => {
     test.setTimeout(4 * 60_000);
     const errors: string[] = [];
@@ -68,14 +64,13 @@ for (const { name, views, ...plan } of DRIVES) {
         light: measureShade(views, { between: 'nudges', of: 'lamp-light' }),
         with_: countDrawCalls(true, 'lamp-light'), without: countDrawCalls(false, 'lamp-light'),
       };
-    }, views);
+    }, VIEWS);
     test.info().annotations.push({ type: 'lamp-light', description: JSON.stringify({ light, with_ }) });
-    views.forEach((camera, i) => {
+    VIEWS.forEach((camera, i) => {
       expect.soft(light[i]!.shaded, `${camera} shows it`).toBeGreaterThan(200);
       // A pixel that is no number would make this no number either.
       expect.soft(light[i]!.share, `${camera} has numbers in all its pixels`).toBeGreaterThan(0);
-      // An edge can cross a pixel there and back.
-      expect.soft(light[i]!.flickering, camera).toBeLessThanOrEqual(2);
+      expect.soft(light[i]!.flickering, `${camera} flickers`).toBe(0);
       // The drive is in chase view when its draw calls are counted.
       if (camera !== 'driver-camera') expect.soft(with_[camera]! - without[camera]!, `draw calls in ${camera}`).toBe(1);
     });

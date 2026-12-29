@@ -70,14 +70,17 @@ interface Drive {
 }
 
 async function open(plan: ReversingPlan): Promise<void> {
-  const worldElements = plan.worldElements ?? { cars: false, pedestrians: false, obstacles: false };
-  const { schedule } = scheduleForMode({ kind: 'sandbox', environmentId: plan.environmentId, worldElements });
-  const sceneAssets = await loadSceneAssets(plan.environmentId, plan.vehicleId, new AbortController().signal,
-    () => undefined, { npcModels: npcCarModels(schedule) });
   const stage = document.querySelector<HTMLElement>('#stage')!;
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
   stage.replaceChildren(canvas);
+  // First of all: the browser gives the lock only within 5 s of a gesture, and on a slow runner software GL needs
+  // longer than that to build a drive.
+  await canvas.requestPointerLock();
+  const worldElements = plan.worldElements ?? { cars: false, pedestrians: false, obstacles: false };
+  const { schedule } = scheduleForMode({ kind: 'sandbox', environmentId: plan.environmentId, worldElements });
+  const sceneAssets = await loadSceneAssets(plan.environmentId, plan.vehicleId, new AbortController().signal,
+    () => undefined, { npcModels: npcCarModels(schedule) });
   const profile = profiles[plan.vehicleId];
 
   let timeMs = 0;
