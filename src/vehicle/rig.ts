@@ -55,6 +55,11 @@ export interface VehicleRig {
   readonly body: CANNON.Body; readonly vehicle: CANNON.RaycastVehicle;
   /** Stands the car still with the parking brake on, the stick in `gear` (P unless given). */
   settle(spawn: SpawnPose, gear?: Gear): void;
+  /**
+   * Stands the car still where it has been before, also on a ramp: in P with the parking brake on and the
+   * wheels straight. Its other switches and the engine stay as they are. Throws as `settle` does.
+   */
+  standAt(pose: BodyPose): void;
   applyInput(frame: InputFrame, actions: readonly InputAction[], h: number): readonly ControlNotice[];
   /** Drop any queued gear travel silently (no notice); the stick stays where it is. */
   cancelTravel(): void;
@@ -629,40 +634,54 @@ export function createVehicleRig(
     for (const w of vehicle.wheelInfos) { w.deltaRotation = 0; w.engineForce = 0; }
   }
 
+  /** Lets the body, just put somewhere, sink onto its wheels in P with the parking brake on. Contacts go unheard. */
+  function comeToRest() {
+    armed = false;
+    shifter = PARKED_SHIFTER; travel = []; travelClockS = 0;
+    parkingBrake = true; steering = 0; serviceBrake = 0; pedalThrottle = 0;
+    clearMotion();
+    vehicle.resetEdgeState();
+    applySteering();
+    let converged = false;
+    for (let i = 0; i < SETTLE_MAX_STEPS && !converged; i++) {
+      applyBrakes(0, SETTLE_STEP_S);
+      world.step(SETTLE_STEP_S);
+      assertFinite();
+      converged = i + 1 >= SETTLE_MIN_STEPS
+        && body.velocity.length() < SETTLE_SPEED_MPS
+        && body.angularVelocity.length() < SETTLE_SPEED_MPS
+        && vehicle.wheelInfos.every((w) => w.isInContact);
+    }
+    if (touchingStatic()) throw new SimulationStateError('settle-contact');
+    if (!converged) throw new SimulationStateError('settle-failed');
+    support = captureSupport();
+    clearMotion();
+    for (let i = 0; i < 4; i++) vehicle.updateWheelTransform(i);
+  }
+
   return {
     body,
     vehicle,
 
     settle(spawn, gear = 'P') {
       if (disposed) throw new Error('Vehicle rig is disposed');
-      armed = false;
-      shifter = PARKED_SHIFTER; travel = []; travelClockS = 0;
-      parkingBrake = true; indicator = 'off'; headlights = false; wipers = false;
-      ignition = true; seatbelt = false; hazard = false; steering = 0; serviceBrake = 0;
-      pedalThrottle = 0;
-      const [x, y, z] = spawn.positionM;
-      body.position.set(x, y, z);
+      indicator = 'off'; headlights = false; wipers = false;
+      ignition = true; seatbelt = false; hazard = false;
+      const [x, , z] = spawn.positionM;
+      body.position.set(...spawn.positionM);
       body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), spawn.yawRad);
-      clearMotion();
-      vehicle.resetEdgeState();
-      applySteering();
-      let converged = false;
-      for (let i = 0; i < SETTLE_MAX_STEPS && !converged; i++) {
-        applyBrakes(0, SETTLE_STEP_S);
-        world.step(SETTLE_STEP_S);
-        assertFinite();
-        converged = i + 1 >= SETTLE_MIN_STEPS
-          && body.velocity.length() < SETTLE_SPEED_MPS
-          && body.angularVelocity.length() < SETTLE_SPEED_MPS
-          && vehicle.wheelInfos.every((w) => w.isInContact);
-      }
-      if (touchingStatic()) throw new SimulationStateError('settle-contact');
-      if (!converged) throw new SimulationStateError('settle-failed');
-      support = captureSupport();
+      comeToRest();
       body.position.set(x, body.position.y, z);
-      clearMotion();
       for (let i = 0; i < 4; i++) vehicle.updateWheelTransform(i);
       shifter = seatedAt(gear);
+      armed = true;
+    },
+
+    standAt({ positionM, rotation }) {
+      if (disposed) throw new Error('Vehicle rig is disposed');
+      body.position.set(...positionM);
+      body.quaternion.set(...rotation);
+      comeToRest();
       armed = true;
     },
 
