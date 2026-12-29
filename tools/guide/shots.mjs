@@ -97,7 +97,8 @@ export const SHOTS = [
       map: 'alley', settings: { sensors: false, driverFovDeg: 80 }, gear: 'D',
       keys: [['b', 0.1], ['w', 3], ['s', 2]], spots: ['MirrorSurfaceRear', 'MirrorSurfaceLeft'],
     },
-    window: [1280, 720], crop: '[data-spot]', margin: 55, width: 800,
+    // It ends above the words on the camera screen.
+    window: [1280, 720], crop: '[data-spot]', margin: 38, width: 800,
     // 1 rear-view mirror, 2 left mirror.
     markers: ['[data-spot="MirrorSurfaceRear"]', '[data-spot="MirrorSurfaceLeft"]'],
   },
