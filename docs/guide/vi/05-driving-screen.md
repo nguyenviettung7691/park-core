@@ -118,6 +118,6 @@ Bạn có thể tạm dừng bất cứ lúc nào để nghỉ, xem lại phím 
    - {ui:closePreview}: bỏ lượt này và về màn hình chính.
 3. Để lái tiếp, nhả hết phím và bàn đạp, rồi chọn {ui:resumeLesson}.
 
-Khi lái tự do, nút lái tiếp là {ui:resumePreview}. Nếu xe va chạm, bạn không lái tiếp được mà cần chọn {ui:resetPreview}.
+Khi lái tự do, nút lái tiếp là {ui:resumePreview}. Nếu xe va chạm, bạn không lái tiếp từ chỗ cũ được. [Chương 10](10-free-drive.md) chỉ cách đưa xe về chỗ an toàn.
 
 > Park-Core cũng tự tạm dừng khi bạn chuyển sang cửa sổ khác.

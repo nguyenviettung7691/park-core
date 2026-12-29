@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choose, enterLessonMenu, startFreeDrive } from '../ui-journey';
+import { choose, enterLessonMenu, freeDriveStart, startFreeDrive, untilDriveShows } from '../ui-journey';
 import { STAGE_IDS } from '../../src/lessons/stage-ids';
 
 test('all vehicle and environment assets load and render through WebGL', async ({ page }) => {
@@ -63,7 +63,7 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   await expect(page.getByRole('button', { name: /ghi nhận thành công/i })).toHaveCount(0);
 
   await choose(page, 'vehicle', 'cuv');
-  await startFreeDrive(page);
+  await freeDriveStart(page).click();
   await expect(page.locator('#screen-layer [role="status"]')).toContainText('Đang chuẩn bị');
   await expect.poll(() => requests).toContain('/assets/vehicles/cuv.glb');
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
@@ -74,10 +74,10 @@ test('Stage 1 loads selected assets, cancels stale loading, retries and closes r
   await choose(page, 'vehicle', 'sedan');
   await expect(page.locator('[data-car-preview]')).toHaveAttribute('data-live', '');
   failSedan = true;
-  await startFreeDrive(page);
+  await freeDriveStart(page).click();
   await expect(page.getByRole('alert')).toContainText('Không thể tải mẫu xe');
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
-  await expect(page.locator('#simulation')).toBeVisible();
+  await untilDriveShows(page);
   await expect(page.locator('#telemetry')).toBeVisible();
   await expect.poll(() => requests).toContain('/assets/environments/garage.glb');
   await expect.poll(() => requests).toContain('/assets/vehicles/sedan.glb');

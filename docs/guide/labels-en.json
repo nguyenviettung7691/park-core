@@ -36,6 +36,7 @@
   "ui:closePreview": { "vi": "Quay lại menu", "en": "Back to menu" },
   "ui:resumeLesson": { "vi": "Tiếp tục bài học", "en": "Resume lesson" },
   "ui:resumePreview": { "vi": "Tiếp tục lái thử", "en": "Resume driving" },
+  "ui:putBack": { "vi": "Đặt lại gần đây", "en": "Put the car back nearby" },
   "ui:resetPreview": { "vi": "Đặt lại xe", "en": "Reset car" },
   "ui:tutorialNext": { "vi": "Tiếp theo", "en": "Next" },
   "ui:tutorialStepControls": { "vi": "Điều khiển", "en": "Controls" },

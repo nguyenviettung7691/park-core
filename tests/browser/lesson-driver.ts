@@ -69,6 +69,7 @@ const SHIFT_RETRY_MS = 700;
 export const LOOK_LEFT_BUTTON = 2;
 export const LOOK_RIGHT_BUTTON = 1;
 export const LOOK_BACK_BUTTON = 3;
+export const PAUSE_BUTTON = 8;
 const LOOK_BUTTONS = [LOOK_LEFT_BUTTON, LOOK_RIGHT_BUTTON, LOOK_BACK_BUTTON] as const;
 
 /**
@@ -269,7 +270,7 @@ const LOOK_CALIBRATION_STEPS: readonly { id: string; button: number | null }[] =
   { id: 'look-back', button: LOOK_BACK_BUTTON },
   ...['recenter', 'pause', 'mirror', 'headlights', 'wipers', 'seatbelt', 'hazard', 'ignition',
     'acknowledge', 'view-camera', 'view-360', 'view-trajectory', 'view-sensors', 'view-reversing', 'look-stick']
-    .map((id) => ({ id, button: null })),
+    .map((id) => ({ id, button: id === 'pause' ? PAUSE_BUTTON : null })),
 ];
 
 /** Lets the calibration screen's animation-frame poll see the current pad state. */
@@ -319,6 +320,7 @@ export async function calibrateThroughUi(page: Page): Promise<void> {
   const calibrations = record?.entries ?? [];
   expect(calibrations[0]).toMatchObject({
     lookLeftButton: LOOK_LEFT_BUTTON, lookRightButton: LOOK_RIGHT_BUTTON, lookBackButton: LOOK_BACK_BUTTON,
+    pauseButton: PAUSE_BUTTON,
   });
   for (const calibration of calibrations) {
     expect(calibration).not.toHaveProperty('recenterButton');

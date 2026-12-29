@@ -109,7 +109,8 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
     callout.append(prepareIcon('warning'));
     el('p', '', callout, vi[contactStopKey(variant.contactWith)]).id = PAUSE_ALERT_ID;
     const list = actions();
-    action(list, vi.resetPreview, { type: 'reset-preview' }, true);
+    action(list, vi.putBack, { type: 'put-back' }, true);
+    action(list, vi.resetPreview, { type: 'reset-preview' });
     action(list, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
     action(list, vi.help, { type: 'open-help' });
     action(list, vi.closePreview, { type: 'menu' });
