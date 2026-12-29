@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
 import { DECOR_MAX_M, openStretches } from './layout-art.mjs';
+import { addLamp } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import {
   airConditioner, awning, barredWindow, behindGlass, doorCanopy, doubleDoor, downPipe, flag, flowerPot, foldingGate,
@@ -208,7 +209,8 @@ export const KINDS = {
   pipe: (frame, s) => downPipe(frame, s, [0.05, frame.topM - 0.3], palette.coping),
   lamp: (frame, s, options, out) => {
     const { arm, lit } = wallLamp(frame, s, 2.82);
-    out.lit.push(...lit);
+    addLamp(out, lit, { kind: 'wall', at: frame.at(s, 2.82, 0.26), outM: 0.26,
+      dir: frame.axis === 0 ? [frame.sign, 0] : [0, frame.sign] });
     return arm;
   },
   ad: (frame, s, { lines, color, width, y, w = 0.012 }, out) => {

@@ -159,6 +159,7 @@ function lamps(out) {
     const [tx, tz] = range(0.11, 0.68), [lx, lz] = range(0.05, 0.62);
     out.hung.push(...under(tx, [y - 0.045, y], tz, palette.windowFrame));
     out.lit.push(...under(lx, [y - 0.085, y - 0.045], lz, palette.tubeLight));
+    out.lamps.push({ kind: 'tube', at: [x, y - 0.085, z], dir: axis === 0 ? [1, 0] : [0, 1] });
   }
 }
 
@@ -272,7 +273,7 @@ const PLACES = [{ shows: 'XE MÁY', x: -10, z: 20.5, y: 2.27, axis: 2, sign: -1,
 
 /** `hung` hangs under the ceilings and takes the light of the place; `lit` shines. */
 export function basementHung() {
-  const out = { hung: [], lit: [] };
+  const out = { hung: [], lit: [], lamps: [] };
   for (const solid of basementLayout.solids.filter(({ art }) => art === 'ceiling')) {
     const [xs, ys, zs] = solid.centerM.map((center, axis) =>
       [center - solid.halfExtentsM[axis], center + solid.halfExtentsM[axis]]);

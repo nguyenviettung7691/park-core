@@ -39,6 +39,22 @@ paints on a floor may be higher than 3 cm, or it shows through. `src/render/ligh
 says how dark they are at each time of day and in each weather.
 `tests/browser/car-shadows.spec.ts` measures that they never flicker.
 
+The light under the lamps of a map is drawn too, and no light source. `src/render/lamp-light.ts` reads the
+list of lamps that the map's model carries (`src/world/lamps.ts`) and makes one mesh of all their patches and
+cones, so it takes one draw call in each picture. A patch is cut to the floors, ramps and curbs around the
+floor under its lamp, 3.5 cm over them, so it reaches no other deck. A cone is a flat shape that turns to the
+camera. The mesh is drawn differently per picture:
+
+- On the screen it adds light. Colours are stored there as the eye sees them, so a painted line stays as much
+  brighter than the road as it was.
+- The mirror and camera pictures store amounts of light, where the same would drown the lines. There a patch
+  multiplies what is under it. The cones are left out: from above they would cover the car.
+
+`src/render/lamp-switch.ts` runs once before a drive. When the outdoor lamps are off, it gives them, the signs
+and the shops the light of the day, and dark glass to the windows. `outdoorLampsOn` in
+`src/world/weather/conditions.ts` is the rule. `tests/browser/lamp-light.spec.ts` measures that the light shows
+in every view and never flickers.
+
 `src/render/car-lamps.ts` draws all lit lamps of a car as one mesh, so a car takes one draw call for them,
 and none in a view that sees them only from behind. The model's own lamp nodes stay as switches: code
 sets their `visible`, and they draw nothing themselves. Lamps fade in fog at half the rate of the car, so

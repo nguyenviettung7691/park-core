@@ -7,6 +7,7 @@ import { basementPaint } from './basement-paint.mjs';
 import { cabinet, doors, lobby, pillar, rail, wallDetails } from './basement-rooms.mjs';
 import { barrier, booth, earth, front, house } from './basement-street.mjs';
 import { wheelStopGeometry } from './environments.mjs';
+import { addLampList } from './lamp-art.mjs';
 import { exactBox, mergeChecked } from './layout-art.mjs';
 import { palette } from './palette.mjs';
 import { authorPedestrianTemplate } from './pedestrian.mjs';
@@ -29,9 +30,9 @@ export { basementWords } from './basement-rooms.mjs';
  * PedestrianTemplate.
  * @param {{ root: number, addNode: Function, addMesh: Function, box: Function }} writer
  * @param {import('../../src/world/maps/layout.ts').MapLayout} layout
- * @param {{ pedestrians?: boolean }} [options]
+ * @param {{ pedestrians?: boolean, mapLamps?: boolean }} [options]
  */
-export function authorBasement({ root, addNode, addMesh, box }, layout, { pedestrians = true } = {}) {
+export function authorBasement({ root, addNode, addMesh, box }, layout, { pedestrians = true, mapLamps = false } = {}) {
   const [width, , length] = environmentDimensions[layout.id];
   const add = (name, parent, faces, color, parts = []) =>
     addMesh(name, parent, mergeChecked(name, [facesGeometry(faces), ...parts]), color);
@@ -60,12 +61,14 @@ export function authorBasement({ root, addNode, addMesh, box }, layout, { pedest
   add('PillarSolids', addNode('Pillars', root), of('pillar').flatMap(pillar), palette.edgeStone);
 
   const ceiling = addNode('Ceiling', root);
-  const { hung, lit } = basementHung();
+  const { hung, lit, lamps } = basementHung();
   const overhead = facesGeometry(hung);
   // From inside a beam or a duct the chase camera looks out through it.
   overhead.singleSided = true;
   addMesh('CeilingSolids', ceiling, overhead, palette.basementCeiling);
   add('CeilingLampsLit', ceiling, lit, palette.light);
+  // All of it is under a roof and always shines.
+  if (mapLamps) addLampList({ addNode }, root, lamps);
 
   addMesh('WheelStop', addNode('WheelStopTemplate', walls), wheelStopGeometry(), [0.6, 0.58, 0.55]);
   authorPropTemplates({ addNode, addMesh }, walls, templatesFor(layout.props));

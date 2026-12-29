@@ -14,12 +14,12 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 |---|---|---:|---:|
 | [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,554 | 539,216 |
 | [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,168 | 579,428 |
-| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,004,652 |
-| [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,166,232 |
-| [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,008 |
-| [Two-way street](../public/assets/environments/two-way.glb) | 88 x 8 x 52 | 28,234 | 2,246,756 |
-| [Park](../public/assets/environments/park.glb) | 92 x 8 x 52 | 29,682 | 2,680,736 |
-| [Car park](../public/assets/environments/carpark.glb) | 56 x 9 x 68 | 28,913 | 2,242,576 |
+| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,007,380 |
+| [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,167,064 |
+| [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,580 |
+| [Two-way street](../public/assets/environments/two-way.glb) | 88 x 8 x 52 | 28,234 | 2,247,600 |
+| [Park](../public/assets/environments/park.glb) | 92 x 8 x 52 | 29,682 | 2,681,272 |
+| [Car park](../public/assets/environments/carpark.glb) | 56 x 9 x 68 | 28,913 | 2,246,804 |
 
 Triangle counts include hidden parts, such as unlit lamps. Approved file hashes (SHA-256):
 
@@ -27,12 +27,12 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 |---|---|
 | Sedan | `1fd2c2b0c14c9280fdc354c2eaefb81baf04d2028b5d6e31b01c863f2b3aef00` |
 | CUV | `ac9d00c830f5d5b655704ffd23353dd5e70b25e42a3eca8dfed54a4b1bc99ad5` |
-| Basement | `ee2540f654b335d5087f0acaec189203ecd57e7ed2630ca5cdb8fcdd84d6f24f` |
-| One-way street | `e21c3af13934eb345cd022e5540a286a29f7f9b9b61d50b5bc77acdf1c218ca7` |
-| Alley | `24809b2e38ad912335156fac7f277eefa44d16cbc110484330be02f19613b2d8` |
-| Two-way street | `c1022dcf5353af883d06374cbb93a22c1427bb8ba6fe19af53441f19af0cd784` |
-| Park | `285b1e9a7ad807e4e4851f1c1fd91662acd5cfdfcea7aefa7de63e4285aafdb6` |
-| Car park | `b94c0e172ee81025be39fdd9f0128bc5ad49078731be06f7a81754c39b75fb9e` |
+| Basement | `967aa43ad2f560fdbe31f08ab25215077d15af65d657cc25eb65fffbd12087f5` |
+| One-way street | `7cccc6208cfceb3dcf44acff309a445d30e89847f88d080022ac15b2eb6f1c1a` |
+| Alley | `ccb2aec9b10409350d383b924d3c551c3b0b5c0edc22a22be0e82137a62a0e7c` |
+| Two-way street | `ee774a9b4a8a32901a60939aa084e9320360abcea60f5dfd7494b299bd514275` |
+| Park | `3f55045e051d235e1acf507f1c27c4b6d4d1eec2091a102244f15c4655dc0287` |
+| Car park | `1625cb13ba91507d07d65a78939f4611c48fc08866528a50e38f8095c73b5c13` |
 
 ## Cars
 
@@ -132,6 +132,11 @@ Pictures of all six maps are in [features](features.md#free-drive).
   and lift core, ticket windows, and houses and a street with shops around it. `LessonOnly` and
   `FreeDriveOnly` hold what stands in one mode alone, such as the lowered barrier.
 
+Every map lists its lamps in the extras of an empty node, `Lamps`: what kind each is, where it shines
+from and which way it points. The app draws the faint light under them from this list and switches off what
+does not shine by day, so the node also names the mesh of all that shines and how many of its corners are
+lamps, signs and shops, and lit windows. `src/world/lamps.ts` describes the list.
+
 Every map also carries a hidden `PedestrianTemplate`, a 1.7 m adult whose arms and legs
 move. Obstacles such as motorbikes and rocks are templates that the app copies into place.
 
@@ -164,11 +169,11 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, free drive | 100 |
 | Main-view draw calls, lesson | 140 |
 
-The highest main-view count found in free drive is 90, on the car park's roof in a storm at night
-with every lamp lit. On the one-way street and on the car park's first level it is 88, also in a storm at
-night with every lamp lit. In the basement it is 84, by day where the learner crosses the south aisle.
-At night in a storm it is 76 on the two-way street and in the park, and 66 in the alley. In the lessons,
-with every lamp lit as the other cars and walkers come, it is at most 69, in lesson 9 in a storm. These
+The highest main-view count found in free drive is 91, on the car park's roof in a storm at night
+with every lamp lit. On the one-way street and on the car park's first level it is 89, also in a storm at
+night with every lamp lit. In the basement it is 85, by day where the learner crosses the south aisle.
+At night in a storm it is 77 on the two-way street and in the park, and 67 in the alley. In the lessons,
+with every lamp lit as the other cars and walkers come, it is at most 70, in lesson 9 in a storm. These
 are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
 frame-rate measurement.
 

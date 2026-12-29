@@ -64,3 +64,18 @@ export function npcHeadlightsOn(conditions: Conditions, covered: boolean): boole
     default: return false;
   }
 }
+
+/**
+ * Lamps in the open are on in low light and in weather that is as dark. Unlike drivers, nobody switches them on
+ * for light rain. Lamps under a roof are always on.
+ */
+export function outdoorLampsOn(conditions: Conditions): boolean {
+  switch (conditions.timeOfDay) {
+    case 'night': case 'sunset': case 'daybreak': return true;
+    default: break;
+  }
+  switch (conditions.weather) {
+    case 'fog': case 'heavy-rain': case 'storm': return true;
+    default: return false;
+  }
+}

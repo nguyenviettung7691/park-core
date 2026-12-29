@@ -6,6 +6,7 @@ import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { duct, litBoard, pipe, roundMirror, trafficSign, under } from './basement-hung.mjs';
 import { fireCabinet, hazard } from './basement-rooms.mjs';
 import { wallFrame, write } from './house-fronts.mjs';
+import { addLamp } from './lamp-art.mjs';
 import { palette } from './palette.mjs';
 import { ribbon, roofTank } from './street-details.mjs';
 import { boardFrame, boxFaces, disc, lettering, rangesOf, rect, solidFaces } from './wall-art.mjs';
@@ -90,7 +91,15 @@ function services(y, to, out) {
       : [[x - across, x + across], [z - along, z + along]]);
     const [tx, tz] = range(0.1, 0.64), [lx, lz] = range(0.045, 0.6);
     faces(x, z, under(tx, [top - 0.04, top], tz, palette.windowFrame));
-    (inLesson(x, z, y) ? out.free : out.lit).push(...under(lx, [top - 0.075, top - 0.04], lz, palette.tubeLight));
+    const tube = under(lx, [top - 0.075, top - 0.04], lz, palette.tubeLight);
+    const lamp = { kind: 'tube', at: [x, top - 0.075, z], dir: axis === 0 ? [1, 0] : [0, 1] };
+    if (inLesson(x, z, y)) {
+      out.free.push(...tube);
+      out.lamps.push({ ...lamp, only: 'free-drive' });
+    } else {
+      out.lit.push(...tube);
+      out.lamps.push(lamp);
+    }
   }
 }
 
@@ -151,7 +160,8 @@ export function fittings(layout, out) {
     out.standing.push(...boxFaces([x - 0.045, x + 0.045], [foot, top], [z - 0.045, z + 0.045], palette.lampIron),
       ...boxFaces(across(x, tip[0]), [top, top + 0.07], across(z, tip[1]), palette.lampIron));
     const [hx, hz] = [x + dx * 0.85, z + dz * 0.85], [rx, rz] = dx ? [0.3, 0.12] : [0.12, 0.3];
-    out.lit.push(...boxFaces([hx - rx, hx + rx], [top - 0.05, top], [hz - rz, hz + rz], palette.lampGlobe));
+    addLamp(out, boxFaces([hx - rx, hx + rx], [top - 0.05, top], [hz - rz, hz + rz], palette.lampGlobe),
+      { kind: 'roof', at: [hx, top - 0.05, hz], dir: [dx, dz] });
   }
 }
 

@@ -19,7 +19,7 @@ function keptUnlit(node: Object3D): boolean {
   return false;
 }
 
-function toLambert(old: MeshBasicMaterial): MeshLambertMaterial {
+export function toLambert(old: MeshBasicMaterial): MeshLambertMaterial {
   const lit = new MeshLambertMaterial({
     color: old.color, map: old.map, vertexColors: old.vertexColors, transparent: old.transparent,
     opacity: old.opacity, side: old.side, alphaTest: old.alphaTest, depthWrite: old.depthWrite,

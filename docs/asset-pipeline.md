@@ -176,11 +176,15 @@ and can be left out with `buildGlb(id, { option: false })`:
 | `secondary` | `SeatbeltLamp`, `HazardLamp` |
 | `wiperArms` | `WiperArmLeft`, `WiperArmRight` |
 | `pedestrians` | `PedestrianTemplate`, in maps |
+| `mapLamps` | `Lamps`: the list of a map's lamps, and what goes on and off with them |
 
 Rules that go with them:
 
 - A part that glows must be listed in `KEEP_UNLIT` in `src\render\lit-materials.ts`, or it is
   lit like the dashboard and renders dark.
+- A new lamp on a map is built with `addLamp` in `tools\asset-designs\lamp-art.mjs`, which also lists it.
+  Without that it shines, but has no light under it. A new kind of lamp needs its shape in
+  `src\render\lamp-light.ts`.
 - Wiper geometry comes from `windshields` in `src\vehicle\asset-contract.ts`, shared with the
   rain simulation, so a blade clears the glass it covers.
 - `src\world\head-clearance.test.ts` keeps every eye position at least 0.12 m from the car,

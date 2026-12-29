@@ -332,14 +332,16 @@ const mapOverview: State = async (page, args) => {
     `/tests/browser/fixtures/phase-8.html?environment=${map}&actorsAtS=${actorsAtS}`);
   expect(opened).toBe('ready');
   await page.evaluate(async ({ map, from, at }) => {
-    const paths = ['/src/render/weather-scene.ts', '/src/vehicle/profiles.ts'] as const;
+    const paths = ['/src/render/weather-scene.ts', '/src/vehicle/profiles.ts', '/src/render/lamp-switch.ts'] as const;
     const { createWeatherScene } = await import(paths[0]) as typeof import('../../src/render/weather-scene');
     const { profiles } = await import(paths[1]) as typeof import('../../src/vehicle/profiles');
+    const { switchLamps } = await import(paths[2]) as typeof import('../../src/render/lamp-switch');
     const { scene, renderer } = (window as unknown as { guideOverhead: Overhead }).guideOverhead;
+    const conditions = { timeOfDay: 'noon', weather: 'clear' } as const;
+    switchLamps(scene, conditions);
     createWeatherScene({
       scene, vehicle: scene.getObjectByName('Cockpit')!.parent!,
-      lit: { setEmissiveFloor() {} }, environmentId: map,
-      conditions: { timeOfDay: 'noon', weather: 'clear' }, rainCount: 0, profile: profiles.sedan,
+      lit: { setEmissiveFloor() {} }, environmentId: map, conditions, rainCount: 0, profile: profiles.sedan,
     });
     // The driving aid's outline around the car.
     scene.getObjectByName('trajectory-estimate')!.visible = false;

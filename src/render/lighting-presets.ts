@@ -21,6 +21,8 @@ export interface LightingState {
   readonly dashboardEmissive: number;
   /** How dark the ground is under a car (car-shadows.ts): 0 for not at all, 1 for black. */
   readonly carShadow: number;
+  /** How much the light under a map's lamp shows (lamp-light.ts): 1 at night, less the brighter it is. */
+  readonly lampLight: number;
 }
 
 interface TimePreset {
@@ -36,6 +38,7 @@ interface TimePreset {
   readonly background: number;
   readonly dashboardEmissive: number;
   readonly carShadow: number;
+  readonly lampLight: number;
 }
 
 // Tuned by eye on all six maps. Units are "flat colour" (weather-scene scales by pi): on a
@@ -45,32 +48,32 @@ const TIME_PRESETS: Record<TimeOfDay, TimePreset> = {
   daybreak: {
     elevationDeg: 12, azimuthDeg: 100, sunColor: 0xffb98a, sunIntensity: 0.45,
     skyColor: 0xb8c4e0, groundColor: 0x8a8490, hemiIntensity: 0.45,
-    background: 0xf2c9a8, dashboardEmissive: 0.02, carShadow: 0.5,
+    background: 0xf2c9a8, dashboardEmissive: 0.02, carShadow: 0.5, lampLight: 0.6,
   },
   daytime: {
     elevationDeg: 45, azimuthDeg: 120, sunColor: 0xfff4e0, sunIntensity: 0.5,
     skyColor: 0xcfe6ff, groundColor: 0xb8b4ac, hemiIntensity: 0.6,
-    background: 0xbfe0f5, dashboardEmissive: 0, carShadow: 0.6,
+    background: 0xbfe0f5, dashboardEmissive: 0, carShadow: 0.6, lampLight: 0.35,
   },
   noon: {
     elevationDeg: 72, azimuthDeg: 150, sunColor: 0xfffaf0, sunIntensity: 0.5,
     skyColor: 0xdbeeff, groundColor: 0xc8c4bc, hemiIntensity: 0.55,
-    background: 0xbfe0f5, dashboardEmissive: 0, carShadow: 0.6,
+    background: 0xbfe0f5, dashboardEmissive: 0, carShadow: 0.6, lampLight: 0.35,
   },
   afternoon: {
     elevationDeg: 38, azimuthDeg: 220, sunColor: 0xffe6bf, sunIntensity: 0.45,
     skyColor: 0xc8dcf0, groundColor: 0xb0aaa0, hemiIntensity: 0.55,
-    background: 0xb4d4ea, dashboardEmissive: 0, carShadow: 0.6,
+    background: 0xb4d4ea, dashboardEmissive: 0, carShadow: 0.6, lampLight: 0.35,
   },
   sunset: {
     elevationDeg: 8, azimuthDeg: 255, sunColor: 0xff8a4a, sunIntensity: 0.4,
     skyColor: 0xc89aa8, groundColor: 0x6a5e66, hemiIntensity: 0.4,
-    background: 0xe8946a, dashboardEmissive: 0.02, carShadow: 0.5,
+    background: 0xe8946a, dashboardEmissive: 0.02, carShadow: 0.5, lampLight: 0.6,
   },
   night: {
     elevationDeg: 35, azimuthDeg: 200, sunColor: 0x8aa4d8, sunIntensity: 0.12,
     skyColor: 0x1c2848, groundColor: 0x0c0e18, hemiIntensity: 0.14,
-    background: 0x0a1020, dashboardEmissive: 0.05, carShadow: 0.35,
+    background: 0x0a1020, dashboardEmissive: 0.05, carShadow: 0.35, lampLight: 1,
   },
 };
 
@@ -146,6 +149,7 @@ export const INDOOR_LIGHTING: LightingState = Object.freeze({
   fogFarM: null,
   dashboardEmissive: 0,
   carShadow: 0.6,
+  lampLight: 0.35,
 });
 
 export function lightingFor(conditions: Conditions, covered: boolean): LightingState {
@@ -166,5 +170,6 @@ export function lightingFor(conditions: Conditions, covered: boolean): LightingS
     fogFarM: fogFarM(conditions.weather),
     dashboardEmissive: t.dashboardEmissive,
     carShadow: t.carShadow * m.carShadow,
+    lampLight: t.lampLight,
   };
 }
