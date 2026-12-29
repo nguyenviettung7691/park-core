@@ -169,11 +169,11 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, free drive | 100 |
 | Main-view draw calls, lesson | 140 |
 
-The highest main-view count found in free drive is 90, on the car park's roof in a storm at night
-with every lamp lit. On the one-way street and on the car park's first level it is 88, also in a storm at
-night with every lamp lit. In the basement it is 84, by day where the learner crosses the south aisle.
-At night in a storm it is 76 on the two-way street and in the park, and 66 in the alley. In the lessons,
-with every lamp lit as the other cars and walkers come, it is at most 69, in lesson 9 in a storm. These
+The highest main-view count found in free drive is 91, on the car park's roof in a storm at night
+with every lamp lit. On the one-way street and on the car park's first level it is 89, also in a storm at
+night with every lamp lit. In the basement it is 85, by day where the learner crosses the south aisle.
+At night in a storm it is 77 on the two-way street and in the park, and 67 in the alley. In the lessons,
+with every lamp lit as the other cars and walkers come, it is at most 70, in lesson 9 in a storm. These
 are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
 frame-rate measurement.
 
