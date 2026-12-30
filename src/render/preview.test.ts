@@ -1829,6 +1829,17 @@ describe('a fixed workload for the benchmark', () => {
     expect(random).toHaveBeenCalled();
     p.dispose();
   });
+
+  it('starts dry, unless the workload says that it has rained on the car before (#218)', () => {
+    const rain = vi.spyOn(rainSceneModule, 'createRainScene');
+    for (const startWet of [undefined, true]) {
+      const f = fixture();
+      startPreview(f.canvas, f.container, f.events, {
+        ...mapOptions('roadside'), conditions: { timeOfDay: 'night', weather: 'storm' }, startWet,
+      }, f.deps).dispose();
+      expect(rain.mock.lastCall![0].startWet).toBe(startWet);
+    }
+  });
 });
 
 describe('preview frame observer', () => {

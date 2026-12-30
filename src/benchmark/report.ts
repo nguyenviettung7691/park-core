@@ -358,7 +358,8 @@ export function buildReport(input: {
       gear: 'P', parkingBrake: true, settings: sharedSettings,
       note: 'Stationary views with traffic, one on each map, at a place that takes long to draw; not a ' +
         'proven worst-case view. Audio muted. Version 7 measures the busiest 10 seconds of each ' +
-        'case, not 60. No case can be compared with a version before 7.',
+        'case, not 60, with the car wet from the start where it rains. No case can be compared with a ' +
+        'version before 7.',
     },
     targets: {
       drawingBuffer: TARGET_DRAWING_BUFFER, p95MaxMs: TARGET_P95_MS, meanFpsMin: TARGET_MEAN_FPS, totalLossS: 0,

@@ -117,6 +117,8 @@ export interface PrototypeOptions {
   readonly startGear?: Gear;
   /** Sandbox only: how long the traffic has run round the standing car when the drive starts (the benchmark). */
   readonly trafficAheadS?: number;
+  /** Sandbox only: it has rained on the car long before, as after half a minute of a drive (the benchmark). */
+  readonly startWet?: boolean;
   /** Numbers in [0, 1) for the rain and the lightning; defaults to Math.random. */
   readonly random?: () => number;
 }
@@ -473,6 +475,7 @@ export function createPreview(
       environmentId: prototype.environmentId,
       conditions: prototype.conditions,
       preset: prototype.settings.preset,
+      startWet: mode.kind === 'sandbox' ? prototype.startWet : undefined,
       random: prototype.random,
     });
     cleanups.push(() => rainScene.dispose());

@@ -584,6 +584,7 @@ export function createBenchmarkPage(
         worldElements: DEFAULT_WORLD_ELEMENTS,
         startAt: definition.startAt,
         trafficAheadS: definition.trafficAheadS,
+        startWet: true,
         startGear: 'R',
         random: seededRandom(RAIN_SEED),
         source: 'keyboard', gamepadIndex: null, calibration: null, getGamepads: () => [],

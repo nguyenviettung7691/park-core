@@ -284,7 +284,7 @@ describe('the suite of cases', () => {
     for (const [index, live] of h.lives.entries()) {
       const { conditions, startAt, switches, trafficAheadS } = BENCHMARK_CASES[index]!;
       expect(live.prototype).toMatchObject({
-        conditions, startAt, trafficAheadS, startGear: 'R', settings: { overhead: true, reversingCamera: true, trajectory: true },
+        conditions, startAt, trafficAheadS, startWet: true, startGear: 'R', settings: { overhead: true, reversingCamera: true, trajectory: true },
       });
       const wet = /rain|storm/.test(conditions.weather);
       expect(switches.includes('toggle-wipers')).toBe(wet);
