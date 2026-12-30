@@ -261,7 +261,6 @@ export function chaseEyes(layout: MapLayout): (place: Place) => readonly Vec3Dat
   };
 }
 
-
 /** What always hides what is behind it: neither boundaries nor props. */
 function sightBlockers(layout: MapLayout): readonly ColliderBox[] {
   const seeThrough = new Set(layout.solids.filter(({ art }) => SEE_THROUGH.has(art)).map(({ id }) => id));
