@@ -23,7 +23,7 @@ Print it and keep it by the screen. Buttons as in the ready-made profile.
 | | Reversing camera | {key:reversingCamera} | {pad:reversingCamera} | {wheel:reversingCamera} |
 | | Path estimate | {key:trajectory} | {pad:trajectory} | {wheel:trajectory} |
 | | Sensors | {key:sensors} | {pad:sensors} | {wheel:sensors} |
-| **Other** | Confirm a step | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |
+| **Other** | Confirm | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |
 | | Pause | {key:pause} | {pad:pause} | {wheel:pause} |
 
-On a gamepad, look with the right stick. Only on the keyboard: {key:sound} sound, {key:fullscreen} full screen. On a steering wheel, you can give everything marked “(keyboard)” a button when you set it up.
+Gamepad: look with the right stick. Only on the keyboard: {key:sound} sound, {key:fullscreen} full screen. On a wheel, set up a button for anything marked “(keyboard)”. In free drive, Confirm picks a bay.

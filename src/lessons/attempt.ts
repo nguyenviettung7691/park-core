@@ -1,5 +1,6 @@
 import type {
   AttemptSummary,
+  DriveFacts,
   FailureReason,
   InputAction,
   LessonRuntime,
@@ -21,31 +22,23 @@ const AID_ORDER: AttemptSummary['usedAids'][number][] = [
   'help',
 ];
 
-export interface AttemptTracker {
+/** The facts so far, with what the next step needs to count a change of direction. */
+export interface FactsTracker extends DriveFacts {
+  readonly previousDirectionSign: -1 | 0 | 1;
+}
+
+export interface AttemptTracker extends FactsTracker {
   readonly stageId: StageId;
-  readonly vehicleId: VehicleId;
-  readonly elapsedSimulationS: number;
-  readonly closestSampledClearanceM: number | null;
-  readonly peakSpeedMps: number;
-  readonly directionChanges: number;
-  readonly curbTouches: number;
-  readonly nearMisses: AttemptSummary['nearMisses'];
   readonly observations: readonly ObservationRecord[];
   readonly acknowledgedStepIds: readonly string[];
-  readonly usedAids: AttemptSummary['usedAids'];
-  readonly previousDirectionSign: -1 | 0 | 1;
 }
 
 export type AttemptResult =
   | { readonly outcome: 'success' }
   | { readonly outcome: 'fail'; readonly failure: FailureEvent };
 
-export function createAttemptTracker(
-  stageId: StageId,
-  vehicleId: VehicleId,
-): AttemptTracker {
+export function createFactsTracker(vehicleId: VehicleId): FactsTracker {
   return {
-    stageId,
     vehicleId,
     elapsedSimulationS: 0,
     closestSampledClearanceM: null,
@@ -53,11 +46,16 @@ export function createAttemptTracker(
     directionChanges: 0,
     curbTouches: 0,
     nearMisses: [],
-    observations: [],
-    acknowledgedStepIds: [],
     usedAids: [],
     previousDirectionSign: 0,
   };
+}
+
+export function createAttemptTracker(
+  stageId: StageId,
+  vehicleId: VehicleId,
+): AttemptTracker {
+  return { ...createFactsTracker(vehicleId), stageId, observations: [], acknowledgedStepIds: [] };
 }
 
 function directionSign(signedSpeedMps: number): -1 | 0 | 1 {
@@ -66,18 +64,16 @@ function directionSign(signedSpeedMps: number): -1 | 0 | 1 {
   return 0;
 }
 
-export function updateAttemptTracker(
-  tracker: AttemptTracker,
+export function updateFacts(
+  tracker: FactsTracker,
   telemetry: VehicleTelemetry,
   sensors: SensorSnapshot | null,
   actions: readonly InputAction[],
-  activeAids: AttemptSummary['usedAids'],
-  runtime: LessonRuntime,
+  activeAids: DriveFacts['usedAids'],
   deltaS: number,
-  curbTouchBegan = false,
-  nearMissIds: readonly string[] = [],
-  observationRecord: ObservationRecord | null = null,
-): AttemptTracker {
+  curbTouchBegan: boolean,
+  nearMissIds: readonly string[],
+): FactsTracker {
   let closestSampledClearanceM = tracker.closestSampledClearanceM;
   for (const reading of sensors?.readings ?? []) {
     if (reading.distanceM === null) continue;
@@ -92,15 +88,52 @@ export function updateAttemptTracker(
     && currentDirectionSign !== tracker.previousDirectionSign;
   const aids = new Set([...tracker.usedAids, ...activeAids]);
   if (actions.some((action) => action.type === 'help')) aids.add('help');
-  const usedAids = AID_ORDER.filter((aid) => aids.has(aid));
+
+  const elapsedSimulationS = tracker.elapsedSimulationS + deltaS;
+  return {
+    vehicleId: tracker.vehicleId,
+    elapsedSimulationS,
+    closestSampledClearanceM,
+    peakSpeedMps: Math.max(tracker.peakSpeedMps, Math.abs(telemetry.signedSpeedMps)),
+    directionChanges: tracker.directionChanges + Number(directionChanged),
+    curbTouches: tracker.curbTouches + Number(curbTouchBegan),
+    nearMisses: nearMissIds.length
+      ? [...tracker.nearMisses, ...nearMissIds.map((actorId) => ({ actorId, atS: elapsedSimulationS }))]
+      : tracker.nearMisses,
+    usedAids: AID_ORDER.filter((aid) => aids.has(aid)),
+    previousDirectionSign: currentDirectionSign || tracker.previousDirectionSign,
+  };
+}
+
+/** The facts alone, as they are to be shown. */
+export function finishFacts(tracker: FactsTracker): DriveFacts {
+  return {
+    vehicleId: tracker.vehicleId,
+    elapsedSimulationS: tracker.elapsedSimulationS,
+    closestSampledClearanceM: tracker.closestSampledClearanceM,
+    peakSpeedMps: tracker.peakSpeedMps,
+    directionChanges: tracker.directionChanges,
+    curbTouches: tracker.curbTouches,
+    nearMisses: tracker.nearMisses.map((miss) => ({ ...miss })),
+    usedAids: [...tracker.usedAids],
+  };
+}
+
+export function updateAttemptTracker(
+  tracker: AttemptTracker,
+  telemetry: VehicleTelemetry,
+  sensors: SensorSnapshot | null,
+  actions: readonly InputAction[],
+  activeAids: AttemptSummary['usedAids'],
+  runtime: LessonRuntime,
+  deltaS: number,
+  curbTouchBegan = false,
+  nearMissIds: readonly string[] = [],
+  observationRecord: ObservationRecord | null = null,
+): AttemptTracker {
   const acknowledgedStepIds = [
     ...new Set([...tracker.acknowledgedStepIds, ...runtime.acknowledgedStepIds]),
   ];
-
-  const elapsedSimulationS = tracker.elapsedSimulationS + deltaS;
-  const nearMisses = nearMissIds.length
-    ? [...tracker.nearMisses, ...nearMissIds.map((actorId) => ({ actorId, atS: elapsedSimulationS }))]
-    : tracker.nearMisses;
 
   // At the cap, a reverse record with missed targets (the one that fails the attempt) replaces
   // the last stored record so the summary's last reverse is always the failing one.
@@ -113,17 +146,10 @@ export function updateAttemptTracker(
         : tracker.observations;
 
   return {
-    ...tracker,
-    elapsedSimulationS,
-    nearMisses,
+    ...updateFacts(tracker, telemetry, sensors, actions, activeAids, deltaS, curbTouchBegan, nearMissIds),
+    stageId: tracker.stageId,
     observations,
-    closestSampledClearanceM,
-    peakSpeedMps: Math.max(tracker.peakSpeedMps, Math.abs(telemetry.signedSpeedMps)),
-    directionChanges: tracker.directionChanges + Number(directionChanged),
-    curbTouches: tracker.curbTouches + Number(curbTouchBegan),
     acknowledgedStepIds,
-    usedAids,
-    previousDirectionSign: currentDirectionSign || tracker.previousDirectionSign,
   };
 }
 
@@ -135,23 +161,16 @@ export function finishAttempt(
     ? result.failure.reason
     : null;
   return {
+    ...finishFacts(tracker),
     stageId: tracker.stageId,
-    vehicleId: tracker.vehicleId,
     outcome: result.outcome,
     failureReason,
     obstacleId: result.outcome === 'fail' ? result.failure.obstacleId : null,
-    elapsedSimulationS: tracker.elapsedSimulationS,
-    closestSampledClearanceM: tracker.closestSampledClearanceM,
-    peakSpeedMps: tracker.peakSpeedMps,
-    directionChanges: tracker.directionChanges,
-    curbTouches: tracker.curbTouches,
-    nearMisses: tracker.nearMisses.map((miss) => ({ ...miss })),
     observations: tracker.observations.map((record) => ({
       ...record,
       performed: [...record.performed],
       missed: [...record.missed],
     })),
     acknowledgedStepIds: [...tracker.acknowledgedStepIds],
-    usedAids: [...tracker.usedAids],
   };
 }

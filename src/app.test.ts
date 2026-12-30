@@ -2690,6 +2690,103 @@ describe('installation (#4)', () => {
   });
 });
 
+describe('practising in a bay in free drive (#204)', () => {
+  const facts = {
+    vehicleId: 'sedan', elapsedSimulationS: 21, closestSampledClearanceM: 0.4, peakSpeedMps: 1.5, directionChanges: 2,
+    curbTouches: 0, nearMisses: [], usedAids: [],
+  } as const;
+  const target = {
+    id: 'garage-6', number: 1, count: 4, side: 'left', distanceM: 6, inside: false, press: 'other',
+  } as const;
+
+  async function parked() {
+    const f = fixture();
+    const persistence = appPersistence();
+    const history = appHistory();
+    const seen: AppObservation[] = [];
+    const app = f.app({
+      createPersistence: () => persistence.store, createAttemptHistoryStore: () => history,
+      onObservation: (event) => seen.push(event),
+    });
+    await f.openPreview();
+    f.events.onBayPractice!({ near: 4, target, hints: ['hold'] });
+    vi.mocked(f.previews[0]!.resume).mockClear();
+    persistence.saveProgress.mockClear();
+    f.events.onBayParked!(facts);
+    return { f, app, history, persistence, seen, preview: f.previews[0]!,
+      card: () => f.root.querySelector('#lesson-strip')!.textContent };
+  }
+
+  it('shows the recap once, saves nothing and unlocks nothing', async () => {
+    const { f, app, seen, history, persistence } = await parked();
+    expect(f.root.querySelector('.recap-popup h1')?.textContent).toBe(messages.bayParkedTitle);
+    expect(seen.at(-1)).toMatchObject({ kind: 'bay-parked', facts });
+    expect(seen.some(({ kind }) => kind === 'outcome')).toBe(false);
+    f.click(messages.bayDriveOn);
+    await f.flush();
+    f.events.onPaused('user');
+    expect(f.root.querySelector('.recap-popup')).toBeNull();
+    expect(f.root.querySelector('.pause-dock')).not.toBeNull();
+    expect(history.append).not.toHaveBeenCalled();
+    expect(persistence.recordConfirmedStageSuccess).not.toHaveBeenCalled();
+    expect(persistence.saveProgress).not.toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('goes on in the same drive', async () => {
+    const { f, app, preview } = await parked();
+    f.click(messages.bayDriveOn);
+    await f.flush();
+    expect(preview.resume).toHaveBeenCalledOnce();
+    expect(f.factory).toHaveBeenCalledTimes(1);
+    expect(f.root.querySelector('.recap-popup')).toBeNull();
+    expect(document.activeElement).toBe(f.root.querySelector('#simulation'));
+    app.dispose();
+  });
+
+  it('waits in the ordinary pause when the drive cannot go on yet', async () => {
+    const { f, app, preview } = await parked();
+    f.setLockResult(false);
+    f.click(messages.bayDriveOn);
+    await f.flush();
+    expect(preview.resume).not.toHaveBeenCalled();
+    expect(f.root.querySelector('.recap-popup')).toBeNull();
+    expect(document.activeElement?.textContent).toBe(messages.resumePreview);
+    app.dispose();
+  });
+
+  it('starts the next drive with no bay marked, after a reset and from the menu', async () => {
+    const { f, app, card } = await parked();
+    f.click(messages.closePreview);
+    await f.flush();
+    expect(f.root.querySelector('.recap-popup')).toBeNull();
+    await f.openPreview();
+    expect(card()).not.toContain(messages.bayTitle);
+    f.events.onBayPractice!({ near: 4, target, hints: [] });
+    expect(card()).toContain(messages.bayTitle);
+    f.events.onPaused('user');
+    expect(f.root.querySelector('.recap-popup')).toBeNull();
+    f.click(messages.resetPreview);
+    await f.flush();
+    expect(f.factory).toHaveBeenCalledTimes(3);
+    expect(card()).not.toContain(messages.bayTitle);
+    app.dispose();
+  });
+
+  it('ignores a drive that is over', async () => {
+    const { f, app, card } = await parked();
+    const { onBayPractice, onBayParked } = f.events;
+    f.click(messages.closePreview);
+    await f.flush();
+    await f.openPreview();
+    onBayPractice!({ near: 4, target, hints: [] });
+    onBayParked!(facts);
+    expect(card()).not.toContain(messages.bayTitle);
+    expect(f.root.querySelector('.recap-popup')).toBeNull();
+    app.dispose();
+  });
+});
+
 describe('the pause button resumes from the pause menu (#116)', () => {
   async function pausedDrive(open: typeof FREE_DRIVE_START | 'lesson' = FREE_DRIVE_START) {
     const f = fixture();
@@ -2787,6 +2884,38 @@ describe('the pause button resumes from the pause menu (#116)', () => {
     expect(d.running()).toBe(true);
     expect(d.f.previews[0]!.putBack).toHaveBeenCalledOnce();
     expect(d.f.previews).toHaveLength(1);
+    d.app.dispose();
+  });
+
+  it('drives on from the recap of a parked bay (#204)', async () => {
+    const d = await pausedDrive();
+    d.f.events.onBayParked!({
+      vehicleId: 'sedan', elapsedSimulationS: 21, closestSampledClearanceM: null, peakSpeedMps: 1, directionChanges: 0,
+      curbTouches: 0, nearMisses: [], usedAids: [],
+    });
+    d.resume.mockClear();
+    expect(d.f.root.querySelector('.recap-popup')).not.toBeNull();
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).toHaveBeenCalledOnce();
+    expect(d.f.root.querySelector('.recap-popup')).toBeNull();
+    d.app.dispose();
+  });
+
+  it('leads from that recap to the choice of a device when the pad is gone (#204)', async () => {
+    const d = await pausedDrive();
+    d.f.events.onBayParked!({
+      vehicleId: 'sedan', elapsedSimulationS: 21, closestSampledClearanceM: null, peakSpeedMps: 1, directionChanges: 0,
+      curbTouches: 0, nearMisses: [], usedAids: [],
+    });
+    d.resume.mockClear();
+    d.pad.connected = false;
+    d.f.click(messages.bayDriveOn);
+    await d.f.flush();
+    expect(d.resume).not.toHaveBeenCalled();
+    choose(d.f.root, 'input-source', 'keyboard');
+    d.f.click(messages.resumePreview);
+    await d.f.flush();
+    expect(d.resume).toHaveBeenCalledOnce();
     d.app.dispose();
   });
 

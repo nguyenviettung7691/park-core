@@ -1,6 +1,6 @@
 # Free drive
 
-No lessons and no results, just you and the car. Free drive does not unlock lessons and is not recorded in the history.
+No lessons, just you and the car. Free drive does not unlock lessons and is not recorded in the history.
 
 ## Start a drive
 
@@ -44,6 +44,31 @@ Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roads
 {shot:map-carpark | Three levels, one-way, the lower two covered. Good for driving on ramps and entering angled bays.}
 
 In {map:garage} and {map:carpark}, round mirrors hang at the blind corners. [Chapter 6](06-views.md) shows how to use them.
+
+## Practise parking in an empty bay
+
+To practise parking without starting a lesson, choose an empty bay nearby. It turns violet, as in the lessons, and Park-Core tells you when you have parked correctly. Every map has at least three bays.
+
+{shot:bay-practice | A bay just chosen in the park. The card says on which side the bay is and how far away.}
+
+1. Stop completely, no more than 25 m from an empty bay, then press {key:acknowledge}. On a gamepad it is {pad:acknowledge}, and on a steering wheel the button you set up for confirming a step.
+2. Read the card {ui:bayTitle} to see where the bay is. For another bay, press the same key again while the car stands still.
+3. Drive into the bay, change to P, set the parking brake and turn off the engine. If the car stands in the bay but not correctly, the card says what is still wrong.
+4. Keep still for two seconds. The panel {ui:bayParkedTitle} opens with the measurements of this parking, as in [chapter 9](09-results.md).
+5. Press {ui:bayDriveOn}, then press {key:ignition} to start the engine and drive on.
+
+With each press Park-Core moves on to a bay a little further away, up to six bays. A bay straight behind the car comes last. One more press after the last bay clears the choice. You cannot choose a bay with a car or a person in it.
+
+The rules are those of lessons 1 to 4: the whole car is inside the bay and at most 8 degrees off. In a bay beside a kerb, the body of the car is 15 to 30 cm from the kerb. If it is not right yet, correct it: no mistake ends the practice. Only a collision still stops the drive, as always.
+
+| While you practise | The bay you chose |
+|---|---|
+| You drive on, more than 40 m from the bay or to another floor | Cleared by itself, and not counted as a mistake |
+| Another car enters the bay and stands there for two seconds | Cleared, with a message |
+| You collide, then press {ui:putBack} | Kept, with the measurements starting again from zero |
+| You press {ui:resetPreview}, or change the car or the map | Gone |
+
+> This panel is shown only once. It is not saved in the history and does not unlock lessons.
 
 ## Time of day
 

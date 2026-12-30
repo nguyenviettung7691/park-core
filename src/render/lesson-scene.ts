@@ -11,8 +11,8 @@ import type { LessonRuntime, OrientedRegion, ScenarioDefinition } from '../contr
 import type { ColliderBox } from '../runtime-types';
 import { createParkedVehicle } from './parked-vehicle';
 
-const PURPLE = '#9B59B6';
-const REGION_LIFT_M = 0.015;
+export const PURPLE = '#9B59B6';
+export const REGION_LIFT_M = 0.015;
 const HIGHLIGHT_LIFT_M = 0.04;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);

@@ -1,4 +1,7 @@
 [
+  { "edition": 28, "date": "2026-12-30", "ticket": 204,
+    "vi": "Khi lái tự do, bạn có thể chọn một ô trống ở gần để tập đỗ. Park-Core tô tím ô đó, cho biết còn sai ở đâu và báo khi bạn đã đỗ đúng. Chương 10 giải thích.",
+    "en": "In free drive you can choose an empty bay nearby and practise parking in it. Park-Core marks it in violet, says what is still wrong and tells you when you have parked correctly. Chapter 10 explains it." },
   { "edition": 27, "date": "2026-12-30", "ticket": 202,
     "vi": "Gương cầu lồi ở các góc khuất của hầm gửi xe và bãi đỗ xe nhiều tầng nay lớn hơn và phản chiếu thật, nên bạn thấy xe đang tới trước khi vào cua. Chương 6 chỉ cách dùng.",
     "en": "The round mirrors at the blind corners of the basement and the car park are now larger and show real reflections, so you see a car coming before you turn. Chapter 6 shows how to use them." },

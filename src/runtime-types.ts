@@ -16,6 +16,7 @@ import type {
   EnvironmentId,
   ControllerCalibration,
   CompletedAttemptRecord,
+  DriveFacts,
   InputAction,
   InputFrame,
   InputSource,
@@ -263,6 +264,8 @@ export interface ShellView {
   readonly pauseReason?: PreviewPauseReason | null;
   /** What a 'contact' pause hit: NPC traffic or the map end; null for a wall, kerb or the ground. */
   readonly contactWith?: ContactWith | null;
+  /** The learner has parked in the bay marked in free drive (#204): what the recap shows, once. */
+  readonly parkedFacts?: DriveFacts | null;
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
   readonly assetLoadProgress?: AssetLoadProgress | null;

@@ -54,13 +54,13 @@ it('each guide lists its own controls for confirming, the views and the mirrors 
   for (const key of ['Escape', 'F', 'C', 'O', 'T', 'R', 'N', 'V']) expect(caps(renderControlsFor('keyboard')), key).toContain(key);
   const pad = renderControlsFor('gamepad');
   expect(lines(pad)).toEqual(expect.arrayContaining([
-    'R3 + D-pad Xuống: xác nhận khi đã dừng hẳn;', 'Menu + D-pad Lên: đổi góc nhìn;',
+    'R3 + D-pad Xuống: xác nhận khi đã dừng hẳn (khi lái tự do: chọn ô để tập đỗ);', 'Menu + D-pad Lên: đổi góc nhìn;',
     'Menu + D-pad Phải: camera 360°;', 'Menu + D-pad Trái: quỹ đạo;', 'Menu + D-pad Xuống: cảm biến.',
   ]));
   for (const key of ['Escape', 'N', 'V']) expect(caps(pad), key).toContain(key);
   for (const key of ['F', 'C', 'O', 'T', 'R']) expect(caps(pad), key).not.toContain(key);
   // A wheel that has not been given these buttons still needs the keys.
-  expect(lines(renderControlsFor('gamepad', 'wheel'))).toContain('F (bàn phím): xác nhận khi đã dừng hẳn;');
+  expect(lines(renderControlsFor('gamepad', 'wheel'))).toContain('F (bàn phím): xác nhận khi đã dừng hẳn (khi lái tự do: chọn ô để tập đỗ);');
   // Keyboard selects mirrors with M; the gamepad with Menu.
   expect([...renderControlsFor('keyboard').querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent)).toContain('M');
   expect([...renderControlsFor('gamepad').querySelectorAll('kbd.keycap')].map((kbd) => kbd.textContent)).toContain('Menu');

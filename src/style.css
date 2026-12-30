@@ -339,6 +339,23 @@ body {
   display: none;
 }
 
+/* Free drive: which bay is marked, and what a press does while the car stands (#204). */
+.bay-place {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-strong);
+}
+
+.bay-place::first-letter {
+  text-transform: uppercase;
+}
+
+.bay-press {
+  font-size: 0.8125rem;
+  color: var(--text-strong);
+}
+
 /* What still stops the parked car from finishing, or that it only has to stand still. */
 .parking-hints {
   display: flex;

@@ -1,5 +1,5 @@
 import type {
-  AttemptSummary, CompletedAttemptRecord, FailureReason, ObservationRecord, ObservationTarget,
+  AttemptSummary, CompletedAttemptRecord, DriveFacts, FailureReason, ObservationRecord, ObservationTarget,
 } from '../contracts';
 import { formatControls } from './control-text';
 import { vi } from '../messages';
@@ -158,10 +158,39 @@ const AID_MESSAGES = {
   help: 'aidHelp',
 } as const satisfies Record<AttemptSummary['usedAids'][number], keyof typeof vi>;
 
-export function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
-  const clearances = summary.closestSampledClearanceM === null
+/** What was measured, before and after the row of a lesson's steps. */
+function measuredRows(facts: DriveFacts) {
+  const clearances = facts.closestSampledClearanceM === null
     ? vi.noRecordedValue
-    : `${summary.closestSampledClearanceM.toFixed(2)} m`;
+    : `${facts.closestSampledClearanceM.toFixed(2)} m`;
+  const aids = facts.usedAids.length
+    ? facts.usedAids.map((aid) => vi[AID_MESSAGES[aid]]).join(', ')
+    : vi.noRecordedValue;
+  const kinds = [...new Set(facts.nearMisses.map((miss) =>
+    miss.actorId.startsWith('car-') ? vi.nearMissCar : vi.nearMissPedestrian))];
+  const nearMisses = facts.nearMisses.length
+    ? `${facts.nearMisses.length} (${kinds.join(', ')})`
+    : vi.noRecordedValue;
+  return {
+    drive: [
+      [vi.historyElapsed, `${facts.elapsedSimulationS.toFixed(1)} giây`],
+      [vi.historyClosestClearance, clearances],
+      [vi.historyPeakSpeed, `${(facts.peakSpeedMps * 3.6).toFixed(1)} km/h`],
+      [vi.historyDirectionChanges, String(facts.directionChanges)],
+      [vi.metricCurbTouches, String(facts.curbTouches)],
+      [vi.historyNearMisses, nearMisses],
+    ],
+    aids: [vi.historyAids, aids],
+  } as const;
+}
+
+/** The rows of a free drive, which has no steps. */
+export function factRows(facts: DriveFacts): readonly (readonly [string, string])[] {
+  const { drive, aids } = measuredRows(facts);
+  return [...drive, aids];
+}
+
+export function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
   const steps = summary.acknowledgedStepIds.length
     ? summary.acknowledgedStepIds
       .map((id) => {
@@ -169,24 +198,8 @@ export function summaryRows(summary: AttemptSummary): readonly SummaryRow[] {
         return key ? formatControls(vi[key]) : vi.historyUnknownStep;
       }).join('; ')
     : vi.noRecordedValue;
-  const aids = summary.usedAids.length
-    ? summary.usedAids.map((aid) => vi[AID_MESSAGES[aid]]).join(', ')
-    : vi.noRecordedValue;
-  const kinds = [...new Set(summary.nearMisses.map((miss) =>
-    miss.actorId.startsWith('car-') ? vi.nearMissCar : vi.nearMissPedestrian))];
-  const nearMisses = summary.nearMisses.length
-    ? `${summary.nearMisses.length} (${kinds.join(', ')})`
-    : vi.noRecordedValue;
-  const rows: SummaryRow[] = [
-    [vi.historyElapsed, `${summary.elapsedSimulationS.toFixed(1)} giây`],
-    [vi.historyClosestClearance, clearances],
-    [vi.historyPeakSpeed, `${(summary.peakSpeedMps * 3.6).toFixed(1)} km/h`],
-    [vi.historyDirectionChanges, String(summary.directionChanges)],
-    [vi.metricCurbTouches, String(summary.curbTouches)],
-    [vi.historyNearMisses, nearMisses],
-    [vi.historyAcknowledged, steps],
-    [vi.historyAids, aids],
-  ];
+  const { drive, aids } = measuredRows(summary);
+  const rows: SummaryRow[] = [...drive, [vi.historyAcknowledged, steps], aids];
   if (summary.failureReason) {
     rows.push([vi.historyFailure, failureText(summary)]);
   }

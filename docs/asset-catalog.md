@@ -182,6 +182,7 @@ At night in a storm it is 74 on the two-way street and in the park, and 66 in th
 with every lamp lit as the other cars and walkers come, it is at most 71, in lesson 9 in a storm. These
 are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. The live
 round mirrors of the basement and the car park, which came after these counts, add one where one is in view.
+So does the outline of a bay to practise in, in free drive.
 These counts are not a frame-rate measurement.
 
 ## Provenance and licence

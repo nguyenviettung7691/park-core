@@ -374,21 +374,25 @@ export interface ObservationRecord {
   readonly missed: readonly ObservationTarget[];
 }
 
-export interface AttemptSummary {
-  readonly stageId: StageId;
+/** What is measured while a learner parks. */
+export interface DriveFacts {
   readonly vehicleId: VehicleId;
-  readonly outcome: 'success' | 'fail';
-  readonly failureReason: FailureReason | null;
-  readonly obstacleId: string | null;
   readonly elapsedSimulationS: number;
   readonly closestSampledClearanceM: number | null;
   readonly peakSpeedMps: number;
   readonly directionChanges: number;
   readonly curbTouches: number;
   readonly nearMisses: readonly { readonly actorId: string; readonly atS: number }[];
+  readonly usedAids: readonly ('chase' | '360' | 'reversing-camera' | 'trajectory' | 'help')[];
+}
+
+export interface AttemptSummary extends DriveFacts {
+  readonly stageId: StageId;
+  readonly outcome: 'success' | 'fail';
+  readonly failureReason: FailureReason | null;
+  readonly obstacleId: string | null;
   readonly observations: readonly ObservationRecord[];
   readonly acknowledgedStepIds: readonly string[];
-  readonly usedAids: readonly ('chase' | '360' | 'reversing-camera' | 'trajectory' | 'help')[];
 }
 
 export interface CompletedAttemptRecord {

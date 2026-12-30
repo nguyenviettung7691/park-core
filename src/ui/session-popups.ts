@@ -1,10 +1,10 @@
 import { contactStopKey, type ContactWith } from '../contact-stop';
-import type { AppState, FailureReason, StageId, VehicleId } from '../contracts';
+import type { AppState, DriveFacts, FailureReason, StageId, VehicleId } from '../contracts';
 import type { GraphicsOfferView } from '../graphics-offer';
 import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
-import { failureText, historyStatusText, summaryRows } from './attempt-summary';
+import { factRows, failureText, historyStatusText, summaryRows } from './attempt-summary';
 import { renderGraphicsOffer } from './graphics-offer';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
@@ -227,4 +227,35 @@ export function renderRecapPopup(
   if (success) action(actions, vi.continue, { type: 'continue' }, true);
   action(actions, vi.retryLesson, { type: 'retry' }, !success);
   action(actions, vi.closePreview, { type: 'menu' });
+}
+
+/** The learner has parked in the bay marked in free drive (#204): the facts, shown once. */
+export function renderParkedPopup(screen: HTMLElement, facts: DriveFacts, deps: RecapDeps): void {
+  const { onAction, signal } = deps;
+  const driveOn = () => onAction({ type: 'resume' });
+  screen.classList.add('recap-popup');
+  const { body } = createPopupFrame(screen, { context: vi.freeDrive, onClose: driveOn, signal });
+  trapFocus(screen, driveOn, signal);
+  screen.setAttribute('aria-labelledby', RECAP_TITLE_ID);
+
+  const head = el('div', 'recap-head recap-head--ok', body);
+  el('h1', 'popup-title', head, vi.bayParkedTitle).id = RECAP_TITLE_ID;
+  el('p', 'eyebrow', head, `${vi.bayTitle} · ${vi[facts.vehicleId]}`);
+  el('p', 'lead', body, vi.bayParkedLead);
+  const list = el('dl', 'metric-grid', el('div', 'recap-details', body));
+  for (const [label, value] of factRows(facts)) {
+    el('dt', '', list, label);
+    el('dd', '', list, value);
+  }
+  el('p', 'helper-note', body, vi.bayParkedNote);
+
+  renderGraphicsOffer(body, deps.graphicsOffer ?? null, onAction, vi.resetPreview);
+  const actions = el('div', 'popup-actions popup-actions--stack', body);
+  for (const [label, next, primary] of [
+    [vi.bayDriveOn, { type: 'resume' }, true], [vi.closePreview, { type: 'menu' }, false],
+  ] as const) {
+    const button = el('button', primary ? 'primary-action' : 'quiet-action', actions, label);
+    button.type = 'button';
+    button.addEventListener('click', () => onAction(next), { signal });
+  }
 }
