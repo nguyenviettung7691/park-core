@@ -33,7 +33,7 @@ import { CAMERA_SCREEN_PX, getPictureLayout, type PictureRect } from './layout';
 import { createLensPicture } from './lens-picture';
 import type { PictureFrames } from './picture-frames';
 import { createPictureTimetable } from './picture-timetable';
-import { pathGuides, placeReversingCamera, REVERSING_LENS } from './reversing-camera';
+import { pathGuides, placeReversingCamera, REVERSING_LENS, type PathGuides } from './reversing-camera';
 import { applyMirrorCamera, type MirrorGlass } from './mirror-optics';
 import type { MirrorOffsets } from './mirror-adjust';
 import { headEyeLocal, LOOK_LEFT_LIMIT_RAD, LOOK_RIGHT_LIMIT_RAD, ZERO_SEAT, type SeatOffset } from './head-pose';
@@ -68,6 +68,8 @@ const MIRROR_IDS = ['rear', 'left', 'right'] as const;
 type MirrorId = typeof MIRROR_IDS[number];
 /** The small pictures, which take turns: `picture-timetable.ts` says which of them a frame draws. */
 type PictureId = MirrorId | 'reversing' | 'overhead' | 'round';
+/** The path estimate for the lines over the reversing picture takes as long as a small picture, so it has a turn too. */
+type TurnId = PictureId | 'path';
 
 export interface ViewOptions {
   /**
@@ -378,9 +380,10 @@ export function createViews(
   const round = options.roundMirrors?.mirrors.length ? createRoundMirrors(renderer, scene, {
     ...options.roundMirrors, layerMask: VIEW_LAYERS, farM: MIRROR_FAR_M, hidden: [trajectoryGroup, highlight], beforeView,
   }) : null;
-  const timetable = createPictureTimetable<PictureId>({
+  const timetable = createPictureTimetable<TurnId>({
     rear: MIRROR_INTERVAL_MS, left: MIRROR_INTERVAL_MS, right: MIRROR_INTERVAL_MS,
-    reversing: REVERSING_INTERVAL_MS, overhead: surround.intervalMs, round: ROUND_INTERVAL_MS[quality.mirrorQuality],
+    path: REVERSING_INTERVAL_MS, reversing: REVERSING_INTERVAL_MS, overhead: surround.intervalMs,
+    round: ROUND_INTERVAL_MS[quality.mirrorQuality],
   }, { id: 'round', from: MIRROR_IDS });
   const ground = new Matrix4();
 
@@ -405,6 +408,8 @@ export function createViews(
   let overheadEnabled = false;
   /** The 360° picture showed in the frame before. */
   let overheadOpen = false;
+  /** The bending lines over the reversing picture, as last worked out. */
+  let guides: PathGuides | null = null;
   let trajectoryEnabled = false;
   let driverFov = 60;
   let yaw = 0;
@@ -522,7 +527,7 @@ export function createViews(
     });
   }
 
-  function drawReversing(telemetry: VehicleTelemetry, path: readonly TrajectorySample[]) {
+  function drawReversing() {
     const { camera, target: picture } = reversing;
     placeReversingCamera(camera, assets.vehicle, profile);
     reversing.setGain(nightGain(camera));
@@ -540,9 +545,6 @@ export function createViews(
       trajectoryGroup.visible = pathShown;
       if (ownLamps) ownLamps.visible = true;
     }
-    const guides = pathGuides(telemetry, profile, path);
-    options.frames?.path(guides);
-    screen.path(guides);
   }
 
   function drawOverhead(frame: RenderFrame, due: boolean) {
@@ -550,10 +552,20 @@ export function createViews(
     surround.draw(wheelGround(ground, frame, profile), due);
   }
 
-  /** With `everything`, each picture is drawn wherever it can show, switched on or not. */
   function render(frame: RenderFrame, nowMs: number, everything = false) {
     if (disposed) return;
-    assets.vehicle.updateMatrixWorld(true);
+    // Nothing moves between the passes of a frame, so three.js need not work out for each where everything stands.
+    scene.updateMatrixWorld();
+    scene.matrixWorldAutoUpdate = false;
+    try {
+      drawFrame(frame, nowMs, everything);
+    } finally {
+      scene.matrixWorldAutoUpdate = true;
+    }
+  }
+
+  /** With `everything`, each picture is drawn wherever it can show, switched on or not. */
+  function drawFrame(frame: RenderFrame, nowMs: number, everything: boolean) {
     updateDriverCamera();
     updateChaseCamera(nowMs);
     updateMirrorCameras();
@@ -569,18 +581,25 @@ export function createViews(
     const pictures = {
       overhead: cards.overhead || onScreen === 'overhead', reversing: cards.reversing || onScreen === 'reversing',
     };
-    // Once for the lines and the reversing camera's guides, and in every frame: it takes longer than a mirror.
-    const path = trajectoryEnabled || pictures.reversing ? sampleTrajectory(telemetry, profile, boxes) : [];
-    if (trajectoryEnabled) updateTrajectory(path, telemetry);
+    // The lines in the scene move with the car in every frame. The reversing camera takes its own from them.
+    const path = trajectoryEnabled ? sampleTrajectory(telemetry, profile, boxes) : null;
+    if (path) updateTrajectory(path, telemetry);
 
-    const shown = new Set<PictureId>(MIRROR_IDS);
+    const shown = new Set<TurnId>(MIRROR_IDS);
     if (pictures.reversing) shown.add('reversing');
+    if (pictures.reversing && !path) shown.add('path');
     if (pictures.overhead) shown.add('overhead');
     const mainCamera = inCar ? driverCamera : chaseCamera;
     if (round?.look(mainCamera, nowMs, everything)) shown.add('round');
     const due = timetable.next(nowMs, shown);
     for (const id of MIRROR_IDS) if (due.has(id)) drawMirror(id);
-    if (due.has('reversing')) drawReversing(telemetry, path);
+    if (due.has('path')) guides = pathGuides(telemetry, profile, sampleTrajectory(telemetry, profile, boxes));
+    if (due.has('reversing')) {
+      if (path) guides = pathGuides(telemetry, profile, path);
+      drawReversing();
+      if (guides && (everything || !inCar)) options.frames?.path(guides);
+      if (guides && (everything || inCar)) screen.path(guides);
+    }
     if (due.has('round') || everything) round?.draw(nowMs, everything);
     if (pictures.overhead) drawOverhead(frame, due.has('overhead'));
     overheadOpen = pictures.overhead;
@@ -606,7 +625,7 @@ export function createViews(
       render(frame, nowMs, true);
       placePictures();
       overheadOpen = false;
-      timetable.renew('reversing', 'overhead', 'round');
+      timetable.renew('path', 'reversing', 'overhead', 'round');
       round?.invalidate();
     },
     setLookPose(pose) {
@@ -625,7 +644,7 @@ export function createViews(
       timetable.renew(...MIRROR_IDS);
     },
     invalidatePictures() {
-      timetable.renew(...MIRROR_IDS, 'reversing', 'overhead', 'round');
+      timetable.renew(...MIRROR_IDS, 'path', 'reversing', 'overhead', 'round');
       round?.invalidate();
       overheadOpen = false;
     },
@@ -641,7 +660,7 @@ export function createViews(
     ],
     setCamera(mode) {
       // The pictures move between the cards and the screen in the car, and are new wherever they turn up.
-      if (mode !== cameraMode) timetable.renew('reversing', 'overhead', 'round');
+      if (mode !== cameraMode) timetable.renew('path', 'reversing', 'overhead', 'round');
       cameraMode = mode;
     },
     setOverhead(enabled) {
