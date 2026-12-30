@@ -27,8 +27,13 @@ const PLACE_MESSAGES: Readonly<Record<FailureReason, { readonly key: MessageKey;
   'missed-observation': { key: 'pathMissedObservation', onCar: false },
 };
 
-const metres = (value: number) => `${value.toFixed(1)} m`;
-const seconds = (value: number) => `giây ${value.toFixed(1)}`;
+/** The message with its gaps, such as `{metres}`, filled in; numbers get one decimal. */
+function filled(key: MessageKey, values: Readonly<Record<string, string | number>>): string {
+  return vi[key].replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = values[name]!;
+    return typeof value === 'number' ? value.toFixed(1) : value;
+  });
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, parent: HTMLElement, text?: string,
@@ -75,23 +80,27 @@ function pathWords(summary: AttemptSummary, path: ReadPath): readonly (readonly 
   const side = sideSeenFrom(start.headingRad, [start.xM, start.zM], bayAt);
   const rows: (readonly [string, string])[] = [[
     '<rect x="-4" y="-6" width="8" height="12" class="path-bay"/>',
-    `${vi.pathBay}: ${vi[SIDE_MESSAGES[side]]}, cách chỗ bắt đầu ${metres(Math.hypot(bayAt[0] - start.xM, bayAt[1] - start.zM))}`,
+    filled('pathBay', { side: vi[SIDE_MESSAGES[side]], metres: Math.hypot(bayAt[0] - start.xM, bayAt[1] - start.zM) }),
   ]];
   const forwardM = rolledM('forward'), backM = rolledM('back');
-  if (forwardM > 0) rows.push([line('forward'), `${vi.pathForward} ${metres(forwardM)}`]);
-  if (backM > 0) rows.push([line('back'), `${vi.pathBack} ${metres(backM)}`]);
+  if (forwardM > 0) rows.push([line('forward'), filled('pathForward', { metres: forwardM })]);
+  if (backM > 0) rows.push([line('back'), filled('pathBack', { metres: backM })]);
   rows.push([mark('stop'), stops.length === 0 ? vi.pathNoStops
-    : `${vi.pathStops} ${stops.length} lần${stops.length > MOST_LISTED_STOPS ? ''
-      : `: giây ${stops.map(({ atS }) => atS.toFixed(1)).join(', ')}`}`]);
+    : filled(stops.length > MOST_LISTED_STOPS ? 'pathStops' : 'pathStopsAt', {
+      count: String(stops.length), seconds: stops.map(({ atS }) => atS.toFixed(1)).join(', '),
+    })]);
 
   if (summary.failureReason && place) {
     const { key, onCar } = PLACE_MESSAGES[summary.failureReason];
-    const where = onCar ? `ở ${vi[SIDE_MESSAGES[partOfCar(summary, path)]]} của xe, ` : '';
-    rows.push([mark('failure'), `${vi[key]}: ${where}${seconds(place.atS)}`]);
+    rows.push([mark('failure'), filled(onCar ? 'pathPlaceOnCar' : 'pathPlace', {
+      what: vi[key], side: vi[SIDE_MESSAGES[partOfCar(summary, path)]], seconds: place.atS,
+    })]);
   } else if (summary.outcome === 'success') {
     rows.push([mark('closest'), place && summary.closestSampledClearanceM !== null
-      ? `${vi.historyClosestClearance}: ${summary.closestSampledClearanceM.toFixed(2)} m, ở ${
-        vi[SIDE_MESSAGES[partOfCar(summary, path)]]} của xe, ${seconds(place.atS)}`
+      ? filled('pathClosest', {
+        what: vi.historyClosestClearance, metres: summary.closestSampledClearanceM.toFixed(2),
+        side: vi[SIDE_MESSAGES[partOfCar(summary, path)]], seconds: place.atS,
+      })
       : vi.pathNothingNear]);
   }
   return rows;
@@ -137,10 +146,10 @@ export function createPathView(summary: AttemptSummary, signal: AbortSignal): Pa
     const { atS, xM, zM } = moments[at]!;
     // A stop is two moments, when the car came to stand and when it left.
     const stop = stopAt.get(at) ?? (ways[at] === 'still' ? stopAt.get(at - 1) : undefined);
-    const does = at === 0 ? vi.pathAtStart : at === last ? vi.pathAtEnd
-      : stop ? `dừng ${stop.forS.toFixed(1)} giây`
+    const what = at === 0 ? vi.pathAtStart : at === last ? vi.pathAtEnd
+      : stop ? filled('pathStoppedNow', { seconds: stop.forS })
         : ways[at] === 'back' || (ways[at] === 'still' && ways[at + 1] === 'back') ? vi.pathBackNow : vi.pathForwardNow;
-    return `${atS.toFixed(1)} giây, ${does}, cách giữa ô đỗ ${metres(Math.hypot(xM - bay.centerM[0], zM - bay.centerM[2]))}`;
+    return filled('pathMoment', { seconds: atS, what, metres: Math.hypot(xM - bay.centerM[0], zM - bay.centerM[2]) });
   }
 
   const control = el('div', 'setting-slider path-view__slider', figure);

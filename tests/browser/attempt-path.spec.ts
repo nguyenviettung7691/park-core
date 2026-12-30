@@ -51,7 +51,7 @@ test('the results and the history show the drive from above, and the keyboard mo
 
   const words = page.locator('.path-legend');
   await expect(words).toContainText(vi.pathOutOfBounds);
-  await expect(words).toContainText(new RegExp(`${vi.pathForward} [1-9][\\d.]* m`));
+  await expect(words).toContainText(new RegExp(vi.pathForward.replace('{metres}', '[1-9][\\d.]*')));
   const slider = page.getByRole('slider', { name: vi.pathSlider, exact: true });
   const car = page.locator('.path-drawing [data-part="car"]');
   const place = () => car.getAttribute('transform');

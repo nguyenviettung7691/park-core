@@ -92,12 +92,14 @@ describe('device context store', () => {
 });
 
 describe('message templates', () => {
-  it('only use known control actions (or the placeholders {button} and {level})', () => {
+  it('only use known control actions (or the placeholders {button} and {level}, and those of the attempt from above)', () => {
     const known = new Set<string>([...Object.keys(KEYBOARD_BINDINGS), 'button', 'level']);
+    // Filled in by src/ui/attempt-path-view.ts.
+    const ofPath = new Set(['seconds', 'metres', 'side', 'what', 'count']);
     for (const [key, value] of Object.entries(vi)) {
       if (typeof value !== 'string') continue;
       for (const match of value.matchAll(/\{(?:kb:)?([A-Za-z0-9]+)\}/g)) {
-        expect(known.has(match[1]!), `${key}: {${match[1]}}`).toBe(true);
+        expect(known.has(match[1]!) || (key.startsWith('path') && ofPath.has(match[1]!)), `${key}: {${match[1]}}`).toBe(true);
       }
     }
   });

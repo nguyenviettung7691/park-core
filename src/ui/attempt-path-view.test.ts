@@ -78,31 +78,31 @@ describe('an attempt seen from above (#205)', () => {
     expect(part('forward')[0]!.getAttribute('d')).toMatch(/^M/);
     expect(part('back')[0]!.getAttribute('d')).toMatch(/^M/);
     expect(part('stop')).toHaveLength(1);
-    expect(words).toContain(`${vi.pathForward} 8.0 m`);
-    expect(words).toContain(`${vi.pathBack} 2.0 m`);
-    expect(words.find((row) => row!.startsWith(vi.pathStops))).toMatch(/^.+ 1 lần: giây (9\.9|10\.0|10\.1)$/);
+    expect(words).toContain('Tiến 8.0 m');
+    expect(words).toContain('Lùi 2.0 m');
+    expect(words.find((row) => row!.startsWith('Dừng'))).toMatch(/^.+ 1 lần: giây (9\.9|10\.0|10\.1)$/);
   });
 
   it('leaves out what there was none of', () => {
     const { part, words } = show({ path: pathOf(1, 'sedan', [{ speedMps: 1, forS: 5 }]) });
     expect(part('back')).toEqual([]);
     expect(part('stop')).toEqual([]);
-    expect(words.join()).not.toContain(vi.pathBack);
+    expect(words.join()).not.toContain('Lùi');
     expect(words).toContain(vi.pathNoStops);
   });
 
   it('counts many stops without listing them all', () => {
     const legs = Array.from({ length: 18 }, (_, i) => ({ speedMps: i % 2 ? 0 : 1, forS: 1 }));
     const { words } = show({ path: pathOf(1, 'sedan', legs) });
-    expect(words).toContain(`${vi.pathStops} 8 lần`);
+    expect(words).toContain('Dừng giữa đường 8 lần');
   });
 
   it('says where the bay was from the start', () => {
     expect(show({ path: pathOf(1, 'sedan', THERE_AND_BACK) }).words)
-      .toContain(`${vi.pathBay}: ${vi.baySideFront}, cách chỗ bắt đầu 14.0 m`);
+      .toContain(`Ô đỗ: ${vi.baySideFront}, cách chỗ bắt đầu 14.0 m`);
     document.body.replaceChildren();
     expect(show({ stageId: 2, path: pathOf(2, 'sedan', THERE_AND_BACK) }).words)
-      .toContain(`${vi.pathBay}: ${vi.baySideRear}, cách chỗ bắt đầu 17.0 m`);
+      .toContain(`Ô đỗ: ${vi.baySideRear}, cách chỗ bắt đầu 17.0 m`);
   });
 
   describe('the place of the failure', () => {
