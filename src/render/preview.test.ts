@@ -23,11 +23,15 @@ import { profiles } from '../vehicle/profiles';
 import { calibrationForProfile } from '../input/profiles';
 import { deriveGeometry } from '../vehicle/geometry';
 import { SHIFT_STEP_S } from '../vehicle/rig';
+import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
+import type { LookPose } from '../views/look';
+import { lookPoseToward, mirrorCentres } from '../views/look-targets';
+import { roundMirrorsInView } from '../world/round-mirror-sight';
 import { buildPrototypeScene } from './prototype';
 import { testGamepad } from '../test/gamepad';
 import * as rumbleModule from '../haptics/rumble';
 import { wheelStopTemplate } from '../test/vehicle-template';
-import type { EnvironmentId, SensorReading } from '../contracts';
+import type { BodyPose, EnvironmentId, SensorReading } from '../contracts';
 import { scenarios } from '../lessons/scenarios';
 import type { SettingsSaveV1 } from '../runtime-types';
 import { drivingNodes, RecordingContext } from '../test/fake-audio';
@@ -1585,8 +1589,8 @@ describe('preview lifecycle', () => {
     p.dispose();
     expect(f.deps.exitPointerLock).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    // Eleven pictures, and one pixel of each of their three kinds for the first drawing while loading.
-    expect(new Set(targetDispose.mock.contexts).size).toBe(14);
+    // Twelve pictures, and one pixel of each of their three kinds for the first drawing while loading.
+    expect(new Set(targetDispose.mock.contexts).size).toBe(15);
     expect(add.mock.calls.some(([type]) => type === 'mousemove')).toBe(true);
   });
 
@@ -2786,6 +2790,33 @@ describe('preview observation checks', () => {
     q.dispose();
   });
 
+  it('a look into a round mirror of the map is no check of the mirror of the car beside it (#202)', () => {
+    const lesson = scenarios[6]!, contract = deriveVehicleAssetContract(profiles.sedan), seat = contract.driverEyeLocalM;
+    // On the lessons' part of the basement: the round mirror in the corner hangs 14 degrees beside that of the car.
+    const spawn = { positionM: [-7, lesson.spawnByVehicle.sedan.positionM[1], 0] as const, yawRad: Math.PI };
+    const scenario = { ...lesson, spawnByVehicle: { ...lesson.spawnByVehicle, sedan: spawn } };
+    const pose: BodyPose = { positionM: spawn.positionM, rotation: [0, 1, 0, 0] };
+    const [round] = roundMirrorsInView(mapLayouts.garage.roundMirrors!, [], pose, seat)
+      .filter(([x, , z]) => x > 0 && z < 0);
+    const rear = lookPoseToward(seat, mirrorCentres(contract.mirrors).rear), at = lookPoseToward(seat, round!);
+    const done = (look: LookPose) => {
+      const f = fixture(), onObservationPrompt = vi.fn();
+      const p = startPreview(f.canvas, f.container, { ...f.events, onObservationPrompt }, mapOptions('garage'), f.deps,
+        { kind: 'lesson', scenario });
+      f.canvas.focus();
+      void p.requestPointerLock();
+      expect(p.resume()).toBe(true);
+      f.frame(20);
+      // 2 mrad per pixel.
+      f.mouseMove(-look.yawRad / 0.002, -look.pitchRad / 0.002);
+      for (let t = 40; t < 2000; t += STEP_MS) f.frame(t);
+      p.dispose();
+      return onObservationPrompt.mock.lastCall![0].done;
+    };
+    expect(done(rear)).toEqual(['mirror-rear']);
+    expect(done(at)).toEqual([]);
+  });
+
   it('easy-tier reverse without observation is recorded, not failed', () => {
     const f = fixture();
     const p = startStage(f, 2);
@@ -3290,6 +3321,20 @@ describe('weather conditions in the preview', () => {
     expect(night.signs).toBeInstanceOf(MeshBasicMaterial);
     expect(noon.signs).toBeInstanceOf(MeshLambertMaterial);
   });
+
+  it.each([['garage', 4], ['carpark', 7]] as const)(
+    'has live round mirrors in the %s, and the painted ones alone in the "performance" preset (#202)', (environmentId, count) => {
+      expect(mapLayouts[environmentId].roundMirrors).toHaveLength(count);
+      for (const preset of ['high', 'balanced', 'performance'] as const) {
+        const f = fixture();
+        const config = { ...mapOptions(environmentId), settings: { ...settings, preset } };
+        const p = startPreview(f.canvas, f.container, f.events, config, f.deps);
+        const scene = config.sceneAssets.vehicle.parent!;
+        expect(scene.getObjectByName('round-mirrors') !== undefined, preset).toBe(preset !== 'performance');
+        p.dispose();
+        expect(scene.getObjectByName('round-mirrors')).toBeUndefined();
+      }
+    });
 
   it('reports the headlight hint only on change', () => {
     const f = fixture();

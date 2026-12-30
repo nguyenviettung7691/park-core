@@ -1,6 +1,6 @@
 import type { FloorProfile, OrientedRegion } from '../../contracts';
 import type { PropPlacement } from '../props';
-import type { LayoutSolid, MapLayout, RoutePoint } from './layout';
+import type { LayoutSolid, MapLayout, RoundMirror, RoutePoint } from './layout';
 
 // Type-only imports: the asset generator imports this module by explicit `.ts` path.
 
@@ -275,6 +275,14 @@ const route: readonly RoutePoint[] = [
   [westLineX, spawn.z],
 ];
 
+/** 80 cm across, the common size in car parks. */
+const roundMirrors: readonly RoundMirror[] = [
+  { at: [-25.2, 2.52, 20.2], look: [1, -1.4], glassM: 0.4 }, { at: [25.2, 2.52, 20.2], look: [-1, -1.4], glassM: 0.4 },
+  { at: [-20.2, 5.52, -31.65], look: [-1, 1.4], glassM: 0.4 },
+  // In front of the pipes along the wall.
+  { at: [24.85, 5.52, -26.6], look: [-1, -0.6], glassM: 0.4 },
+];
+
 export const basementLayout: MapLayout = {
   id: 'garage',
   solids,
@@ -303,5 +311,6 @@ export const basementLayout: MapLayout = {
     { id: 'ramp-down', x: downLineX, y: TOP_Y / 2, z: HEAD_Z / 2, yawRad: Math.PI },
   ],
   boundaries: [end('out', [upLaneX[0], frontX[0]]), end('in', [frontX[1], downLaneX[1]])],
+  roundMirrors,
   ownLessonBays: true,
 };

@@ -3,6 +3,10 @@ import type { LookPose } from '../views/look';
 import { angleBetween, viewDirection, type MirrorCentres } from '../views/look-targets';
 
 export const MIRROR_CONE_RAD = (18 * Math.PI) / 180;
+/** Whoever looks this close to a round mirror of the map looks into it. */
+const ROUND_MIRROR_CONE_RAD = (5 * Math.PI) / 180;
+/** One that hangs this close to the middle of a mirror of the car is behind it, out of sight. */
+const BEHIND_MIRROR_RAD = (5 * Math.PI) / 180;
 export const DWELL_S = 0.3;
 export const MAX_LOOK_SPEED_RAD_S = (90 * Math.PI) / 180;
 export const SHOULDER_YAW_RAD = (90 * Math.PI) / 180;
@@ -28,6 +32,8 @@ export interface LookSample {
   readonly lookPose: LookPose;
   readonly eyeLocal: Vec3Data;
   readonly cockpitView: boolean;
+  /** Where the round mirrors of the map that can be seen hang, seen from the car: whoever looks at one checks no mirror. */
+  readonly roundMirrors?: () => readonly Vec3Data[];
 }
 
 const MIRROR_TARGETS: readonly (readonly [ObservationTarget, keyof MirrorCentres])[] = [
@@ -40,13 +46,20 @@ export function targetsOn(
   pose: LookPose,
   eye: Vec3Data,
   mirrors: MirrorCentres,
+  roundMirrors?: () => readonly Vec3Data[],
 ): ReadonlySet<ObservationTarget> {
   const on = new Set<ObservationTarget>();
   const dir = viewDirection(pose);
   for (const [target, id] of MIRROR_TARGETS) {
     const c = mirrors[id];
     const toMirror: Vec3Data = [c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]];
-    if (angleBetween(dir, toMirror) <= MIRROR_CONE_RAD) on.add(target);
+    const off = angleBetween(dir, toMirror);
+    if (off > MIRROR_CONE_RAD) continue;
+    const atRound = roundMirrors?.().some(([x, y, z]) => {
+      const toRound: Vec3Data = [x - eye[0], y - eye[1], z - eye[2]];
+      return angleBetween(dir, toRound) < Math.min(off, ROUND_MIRROR_CONE_RAD) && angleBetween(toMirror, toRound) > BEHIND_MIRROR_RAD;
+    });
+    if (!atRound) on.add(target);
   }
   if (pose.yawRad >= SHOULDER_YAW_RAD) on.add('shoulder-left');
   if (pose.yawRad <= -SHOULDER_YAW_RAD) on.add('shoulder-right');
@@ -94,7 +107,7 @@ export function stepLookTargets(
   const elapsedS = oldest === undefined ? 0 : timeS - oldest.timeS;
   const speed = oldest === undefined || elapsedS <= 0 ? 0 : angleBetween(oldest.direction, dir) / elapsedS;
   const counting = sample.cockpitView && speed <= MAX_LOOK_SPEED_RAD_S;
-  const on = counting ? targetsOn(sample.lookPose, sample.eyeLocal, state.mirrors) : new Set<ObservationTarget>();
+  const on = counting ? targetsOn(sample.lookPose, sample.eyeLocal, state.mirrors, sample.roundMirrors) : new Set<ObservationTarget>();
   const dwellS = record(0);
   const completed = { ...state.lastCompletedS };
   for (const t of LOOK_TARGETS) {

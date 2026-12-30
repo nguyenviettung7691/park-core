@@ -28,6 +28,17 @@ export interface LayoutSolid {
 /** A route vertex (x, z) with an optional floor height y (absent = 0). */
 export type RoutePoint = readonly [x: number, z: number, y?: number];
 
+/** What is drawn with gaps, leaves or panes: it stops a car, not a look. A mirror's post is too thin to hide much. */
+export const SEE_THROUGH: ReadonlySet<LayoutSolid['art']> = new Set(['glass', 'rail', 'fence', 'boom', 'stall', 'cafe', 'plants',
+  'cart', 'shelter', 'sign', 'lotus', 'platform', 'pavilion', 'exercise', 'lamp', 'grove', 'temple',
+  'mirror']);
+
+/**
+ * A round mirror at a corner: the middle of its glass, the level way it looks (of any length) and the glass's radius.
+ * The generator paints its glass, and the views show in it what it reflects (#202).
+ */
+export interface RoundMirror { readonly at: Vec3Data; readonly look: GroundPoint; readonly glassM: number }
+
 /**
  * One map's shared geometry: the runtime builds colliders and props from it, the generator draws
  * its art from it. Ambient actors live in `ambientSchedules` (`src/world/actor-schedules.ts`).
@@ -53,6 +64,8 @@ export interface MapLayout {
     /** Stands in that mode alone. */
     readonly only?: DriveKind;
   }[];
+  /** At the corners where a wall hides the next lane. */
+  readonly roundMirrors?: readonly RoundMirror[];
   /** The lessons lay out their own bays, so the map's ParkingMarkings are hidden in them. */
   readonly ownLessonBays?: true;
 }

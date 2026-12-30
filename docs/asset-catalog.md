@@ -14,12 +14,12 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 |---|---|---:|---:|
 | [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,568 | 541,604 |
 | [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,182 | 581,796 |
-| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,007,380 |
+| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,987 | 1,010,068 |
 | [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,167,064 |
 | [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,580 |
 | [Two-way street](../public/assets/environments/two-way.glb) | 88 x 8 x 52 | 28,234 | 2,247,600 |
 | [Park](../public/assets/environments/park.glb) | 92 x 8 x 52 | 29,682 | 2,681,272 |
-| [Car park](../public/assets/environments/carpark.glb) | 56 x 9 x 68 | 28,913 | 2,246,804 |
+| [Car park](../public/assets/environments/carpark.glb) | 56 x 9 x 68 | 29,025 | 2,251,508 |
 
 Triangle counts include hidden parts, such as unlit lamps. Approved file hashes (SHA-256):
 
@@ -27,12 +27,12 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 |---|---|
 | Sedan | `15692a9c2a5ea768466ae4d080e4f0863899f1e908c0a0502cc135b397fce555` |
 | CUV | `2abd233eee40c933f50328276c2e1139fdd8c0d20effdfd286a65bc84468e99d` |
-| Basement | `967aa43ad2f560fdbe31f08ab25215077d15af65d657cc25eb65fffbd12087f5` |
+| Basement | `0bbdd142f4e387f1d0ffc720ecc95a265402fbec672e392c1c41e2354745c257` |
 | One-way street | `7cccc6208cfceb3dcf44acff309a445d30e89847f88d080022ac15b2eb6f1c1a` |
 | Alley | `ccb2aec9b10409350d383b924d3c551c3b0b5c0edc22a22be0e82137a62a0e7c` |
 | Two-way street | `ee774a9b4a8a32901a60939aa084e9320360abcea60f5dfd7494b299bd514275` |
 | Park | `3f55045e051d235e1acf507f1c27c4b6d4d1eec2091a102244f15c4655dc0287` |
-| Car park | `1625cb13ba91507d07d65a78939f4611c48fc08866528a50e38f8095c73b5c13` |
+| Car park | `84c7a37933953ba8427838db9528d9887db2c5d42f57bfeb35b3a6e79ee7acfb` |
 
 ## Cars
 

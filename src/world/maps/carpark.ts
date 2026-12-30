@@ -1,6 +1,6 @@
 import type { OrientedRegion } from '../../contracts';
 import type { PropPlacement } from '../props';
-import type { LayoutSolid, MapLayout, RoutePoint } from './layout';
+import type { LayoutSolid, MapLayout, RoundMirror, RoutePoint } from './layout';
 
 // Type-only imports: the asset generator imports this module by explicit `.ts` path.
 
@@ -375,9 +375,15 @@ const solids: readonly LayoutSolid[] = [
   ...([['l0-sw', L0], ['l1-sw', L1], ['l1-nw', L1], ['l1-se', L1], ['l1-ne', L1], ['l2-nw', L2], ['l2-ne', L2]] as const)
     .map(([id, y]) => {
       const x = id.endsWith('w') ? -IN_X : DOWN_OUT - MIRROR_M, z = id.includes('-s') ? IN_Z - MIRROR_M : -IN_Z;
-      return box(`carpark-mirror-${id}`, 'obstacle', 'mirror', [x, x + MIRROR_M], [y, y + 2.2], [z, z + MIRROR_M]);
+      return box(`carpark-mirror-${id}`, 'obstacle', 'mirror', [x, x + MIRROR_M], [y, y + 2.42], [z, z + MIRROR_M]);
     }),
 ];
+
+/** 80 cm across, on each post under its hood: it looks from its corner into the building. */
+const roundMirrors = solids.filter(({ art }) => art === 'mirror').map(({ centerM: [x, y, z], halfExtentsM: [, halfY] }): RoundMirror => {
+  const look = [x < 0 ? 1 : -1, z < 0 ? 1 : -1] as const;
+  return { at: [x + look[0] * 0.02, y + halfY - 0.51, z + look[1] * 0.02], look, glassM: 0.4 };
+});
 
 /** Unseen, across a gateway to the street: only free drive can reach them. */
 const end = (id: string, x: Range, fromZ: number) => {
@@ -515,4 +521,5 @@ export const carparkLayout: MapLayout = {
     end('in', [AISLE_B[0] - 0.2, AISLE_B[1]], ARM_Z[0]),
     end('out', [DOWN_IN, DOWN_OUT], carparkStreet.gateZ),
   ],
+  roundMirrors,
 };
