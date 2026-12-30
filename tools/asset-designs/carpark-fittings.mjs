@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC-BY-NC-4.0
 import {
-  CARPARK_FLOORS_Y, CARPARK_SLAB_M, carparkBuilding, carparkCoreDoors, carparkDownRamps, carparkRamps, carparkStreet,
+  CARPARK_FLOORS_Y, CARPARK_SLAB_M, carparkBuilding, carparkCoreDoors, carparkDownRamps, carparkLayout, carparkRamps,
+  carparkStreet,
 } from '../../src/world/maps/carpark.ts';
 import { boxGeometry, transformGeometry } from '../asset-geometry.mjs';
 import { duct, litBoard, pipe, roundMirror, trafficSign, under } from './basement-hung.mjs';
@@ -171,11 +172,13 @@ export const cabinet = (solid) => fireCabinet(solid, FACING[solid.id.split('-').
 /** A round mirror on a post in a corner, under a small square hood, for whoever comes along either lane. */
 export function mirror(solid) {
   const [xs, [y0, y1], zs] = rangesOf(solid), [x, , z] = solid.centerM;
-  const look = [x < 0 ? 1 : -1, z < 0 ? 1 : -1], back = look.map((d) => -d * 0.1);
+  const glass = carparkLayout.roundMirrors.find(({ at }) => at.every((value, axis) =>
+    Math.abs(value - solid.centerM[axis]) < solid.halfExtentsM[axis]));
+  const back = glass.look.map((d) => -d * 0.1);
   return [...boxFaces(xs, [y0, y0 + 0.14], zs, palette.kerbPaint), ...hazard([x + back[0] - 0.05, x + back[0] + 0.05], y0 + 0.14, [z + back[1] - 0.05, z + back[1] + 0.05], 4, 0.18, 0),
     ...boxFaces([x + back[0] - 0.04, x + back[0] + 0.04], [y0 + 0.86, y1 - 0.04], [z + back[1] - 0.04, z + back[1] + 0.04], palette.metal),
     ...boxFaces(xs, [y1 - 0.04, y1], zs, palette.signOrange),
-    ...roundMirror([x + look[0] * 0.02, y1 - 0.4, z + look[1] * 0.02], look, { rimM: 0.3, glassM: 0.24, floorColor: palette.yardConcrete })];
+    ...roundMirror(glass, palette.yardConcrete)];
 }
 
 /** A pillar's colour and deck on each side; near lesson 7 they stay as they were. */

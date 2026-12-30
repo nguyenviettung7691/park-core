@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import { environmentDimensions } from './environments.ts';
+import { profiles } from '../vehicle/profiles.ts';
 import { ambientSchedules } from './actor-schedules.ts';
 import { floorHeightAt } from './floor-profile.ts';
 import { polygonsOverlap } from './footprint.ts';
 import { basement, basementFloor, basementLayout } from './maps/basement.ts';
 import { toBoxLocal } from './oriented-box.ts';
 import {
-  basementArrows, basementMirrors, basementSigns, basementWords, bayNames,
+  basementArrows, basementSigns, basementWords, bayNames,
 } from '../../tools/asset-designs/basement.mjs';
 import {
   readGlbBytes, triangleCount, CANOPY_BASE_M, childNames, meshPositions, meshTriangles, drawnMeshes, lowestOver,
@@ -20,6 +21,12 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     const points = (name) => meshPositions(json, bytes, name);
     const triangles = (name) => meshTriangles(json, bytes, name);
     const floorAt = (x, z) => floorHeightAt(basementFloor, x, z);
+    /**
+     * The round mirrors, 0.9 m with their rims under a ceiling of 3 m, hang a little lower than all else (#202): over
+     * corners by the walls, and still well over every car and walker.
+     */
+    const MIRROR_BASE_M = 2.05;
+    const ofMirror = (x, z) => basementLayout.roundMirrors.some(({ at }) => Math.hypot(x - at[0], z - at[2]) < 0.5);
     const drawn = drawnMeshes(json);
     const PAINT = ['BayLines', 'RoadMarkings'];
     const { solids } = basementLayout;
@@ -47,7 +54,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
           expect(Math.abs(x) <= halfX + 1e-4 && Math.abs(z) <= halfZ + 1e-4 && y <= topY + 1e-4, `${name} ${point}`).toBe(true);
           if (PAINT.includes(name)) expect(over >= 0.001 && over <= 0.03, `${name} ${point}`).toBe(true);
           else {
-            expect(over >= CANOPY_BASE_M - 1e-4 || solids.some((solid) => inSolid(solid, point)) || inLobby(point)
+            expect(over >= CANOPY_BASE_M - 1e-4 || (ofMirror(x, z) && over >= MIRROR_BASE_M) || solids.some((solid) => inSolid(solid, point)) || inLobby(point)
               // A raised arm stands on its housing.
               || barriers.some((solid) => inPlan(solid, x, z, 0)), `${name} ${point}`).toBe(true);
           }
@@ -63,7 +70,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
         && !standing.some((solid) => inPlan(solid, x, z, 0.0451)) && !inLobby([x, 0, z]));
       // It looked nearly everywhere: only the street has no roof.
       expect(open.length).toBeGreaterThan(40_000);
-      expect(open.filter(({ over }) => over < CANOPY_BASE_M - 1e-4)).toEqual([]);
+      expect(open.filter(({ x, z, over }) => over < (ofMirror(x, z) ? MIRROR_BASE_M : CANOPY_BASE_M) - 1e-4)).toEqual([]);
     });
 
     it('paints nothing of its own on the lesson area, but in ParkingMarkings, which lessons hide', () => {
@@ -131,11 +138,25 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       }
     });
 
+    it('hangs each round mirror over the heads of all who can come there, and off every driving line', () => {
+      const tallest = Math.max(...Object.values(profiles).map(({ bodySizeM }) => bodySizeM[1]), 1.8);
+      expect(MIRROR_BASE_M - tallest).toBeGreaterThan(0.2);
+      const lines = [basementLayout.route.map(([x, z]) => [x, z]), ...ambientSchedules.garage.map(({ actor }) => actor.path)];
+      for (const { at: [x, , z] } of basementLayout.roundMirrors) {
+        const gaps = lines.flatMap((line) => line.slice(1).map(([bx, bz], i) => {
+          const [ax, az] = line[i], lengthSq = (bx - ax) ** 2 + (bz - az) ** 2;
+          const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / lengthSq));
+          return Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az));
+        }));
+        expect(Math.min(...gaps), `mirror at ${x}, ${z}`).toBeGreaterThan(1);
+      }
+    });
+
     it('hangs each round mirror clear of walls and pipes', () => {
-      const RIM_M = 0.36;
       const parts = triangles('CeilingSolids');
-      for (const { at, look } of basementMirrors) {
-        const length = Math.hypot(...look), [nx, nz] = look.map((value) => value / length);
+      expect(basementLayout.roundMirrors).toHaveLength(4);
+      for (const { at, look, glassM } of basementLayout.roundMirrors) {
+        const [nx, nz] = look.map((value) => value / Math.hypot(...look)), RIM_M = glassM + 0.05;
         const name = `mirror at ${at}`;
         for (let i = 0; i < 24; i++) {
           const [across, up] = [Math.cos(i * Math.PI / 12) * RIM_M, Math.sin(i * Math.PI / 12) * RIM_M];

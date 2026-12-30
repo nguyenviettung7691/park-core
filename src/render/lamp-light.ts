@@ -2,7 +2,7 @@ import {
   BufferGeometry, Color, CustomBlending, DoubleSide, DstColorFactor, Float32BufferAttribute, Mesh, OneFactor,
   ShaderMaterial, UniformsLib, UniformsUtils, ZeroFactor, type Object3D,
 } from 'three';
-import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER, type ColliderBox } from '../runtime-types';
+import type { ColliderBox } from '../runtime-types';
 import type { Lamp, LampKind, LampList } from '../world/lamps';
 import type { DriveKind } from '../world/maps/layout';
 import { outdoorLampsOn, type Conditions } from '../world/weather/conditions';
@@ -283,8 +283,8 @@ export function createLampLight(options: LampLightOptions): LampLight {
   mesh.renderOrder = -2;
   let share = 1;
   // Every picture of a frame is drawn with this one mesh, so it changes for each camera.
-  mesh.onBeforeRender = (_renderer, _scene, camera) => {
-    const onScreen = camera.layers.isEnabled(MIRROR_EXCLUDED_LAYER) && camera.layers.isEnabled(OVERHEAD_EXCLUDED_LAYER);
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
+    const onScreen = renderer.getRenderTarget() === null;
     const { uStrength, uGrain } = material.uniforms;
     material.blendSrc = onScreen ? OneFactor : DstColorFactor;
     uStrength!.value = onScreen ? STRENGTH * share : Math.min(1, (1 + PICTURE_GAIN * share ** 2.5) ** (1 / LAYERS) - 1);

@@ -241,15 +241,11 @@ export function trafficSign(out, { shows, x, z, y, axis, sign }, ceilingY) {
   out.hung.push(...under([x - 0.015, x + 0.015], [middle + r * 0.6, ceilingY], [z - 0.008, z + 0.008], palette.metal));
 }
 
-/** Round mirrors where a wall hides the next lane: [x, middle y, z] and the way each looks. */
-export const basementMirrors = [
-  { at: [-25.2, 2.6, 20.2], look: [1, -1.4] }, { at: [25.2, 2.6, 20.2], look: [-1, -1.4] },
-  { at: [-20.2, 5.6, -31.75], look: [-1, 1.4] },
-  // In front of the pipes along the wall.
-  { at: [24.85, 5.6, -26.6], look: [-1, -0.6] },
-];
-/** A round mirror that looks along [x, z], with a bent picture of the lane: ceiling, walls and floor as three bands. */
-export function roundMirror([x, y, z], look, { rimM = 0.36, glassM = 0.29, floorColor = palette.epoxyGreen } = {}) {
+/** The rim round the glass of a mirror. */
+const RIM_M = 0.05;
+/** A `RoundMirror` with a bent picture of the lane on its glass: ceiling, walls and floor as three bands. */
+export function roundMirror({ at: [x, y, z], look, glassM }, floorColor = palette.epoxyGreen) {
+  const rimM = glassM + RIM_M;
   const length = Math.hypot(...look), [nx, nz] = look.map((value) => value / length);
   const frame = (side) => ({ at: (s, up, w) => [x + side * (s * nz + w * nx), up, z + side * (-s * nx + w * nz)] });
   const glass = [];
@@ -260,12 +256,12 @@ export function roundMirror([x, y, z], look, { rimM = 0.36, glassM = 0.29, floor
     glass.push({ color, points: [...rim, ...rim.map((angle) => Math.PI - angle).reverse()]
       .map((angle) => frame(1).at(Math.cos(angle) * glassM, y + Math.sin(angle) * glassM, 0.024)) });
   }
-  return [disc(frame(1), y, rimM, 0.018, palette.signOrange), disc(frame(-1), y, rimM, 0, palette.trim), ...glass];
+  return [disc(frame(1), y, rimM, 0.018, palette.signOrange, 24), disc(frame(-1), y, rimM, 0, palette.trim, 24), ...glass];
 }
-const roundMirrors = () => basementMirrors.flatMap(({ at, look }) => {
-  const [x, y, z] = at;
-  return [...roundMirror(at, look),
-    ...under([x - 0.02, x + 0.02], [y + 0.3, y > LOW_Y ? HIGH_Y : LOW_Y], [z - 0.02, z + 0.02], palette.metal)];
+const roundMirrors = () => basementLayout.roundMirrors.flatMap((mirror) => {
+  const [x, y, z] = mirror.at;
+  return [...roundMirror(mirror),
+    ...under([x - 0.02, x + 0.02], [y + mirror.glassM, y > LOW_Y ? HIGH_Y : LOW_Y], [z - 0.02, z + 0.02], palette.metal)];
 });
 
 /** Boards that name a place rather than a lane. */

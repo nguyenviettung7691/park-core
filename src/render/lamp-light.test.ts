@@ -35,8 +35,9 @@ function camera(...layers: readonly number[]): Camera {
 }
 const MAIN = camera(MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER);
 const MIRROR = camera(OVERHEAD_EXCLUDED_LAYER), FROM_ABOVE = camera(MIRROR_EXCLUDED_LAYER);
-const drawnFor = ({ mesh }: LampLight, view: Camera) =>
-  mesh!.onBeforeRender({} as WebGLRenderer, null!, view, mesh!.geometry, mesh!.material, null!);
+const drawnFor = ({ mesh }: LampLight, view: Camera, onScreen = view === MAIN) =>
+  mesh!.onBeforeRender({ getRenderTarget: () => (onScreen ? null : {}) } as WebGLRenderer, null!, view, mesh!.geometry,
+    mesh!.material, null!);
 
 interface Corner { readonly at: readonly number[]; readonly shape: readonly number[] }
 type Triangle = readonly [Corner, Corner, Corner];
@@ -180,6 +181,9 @@ describe('the light under the lamps of a map', () => {
       expect(cones(light, view)).toHaveLength(0);
       expect(patches(light, view).length).toBeGreaterThan(0);
     }
+    // A round mirror's picture has all that the screen shows, but is a picture as well (#202).
+    drawnFor(light, MAIN, false);
+    expect([light.mesh!.material.blendSrc, light.mesh!.material.blendDst]).toEqual([DstColorFactor, OneFactor]);
     // The next picture for the screen has its cones again.
     expect(cones(light, MAIN)).toHaveLength(2);
   });

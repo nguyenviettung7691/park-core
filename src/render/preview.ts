@@ -50,7 +50,8 @@ import { scheduleForMode } from '../world/actor-schedules';
 import { emptyBays } from '../world/practice-bays';
 import { createPassedPlaces, freePlaces, placeAt } from '../world/put-back';
 import { showDriveNodes } from '../world/assets';
-import { mapLayouts, showsBaysInLessons } from '../world/maps/index';
+import { mapLayouts, showsBaysInLessons, sightBlockers } from '../world/maps/index';
+import { roundMirrorsInView } from '../world/round-mirror-sight';
 import { filterProps, lessonProps, type WorldElements } from '../world/world-elements';
 import { vehicleFootprint } from '../vehicle/geometry';
 import { createViews, type ViewSystem } from '../views/cameras';
@@ -365,7 +366,7 @@ export function createPreview(
     let simulationTime = 0;
     /** Frames drawn since start: browser tests wait on this instead of wall-clock sleeps. */
     let renderedFrames = 0;
-    const sceneContent = createAssetScene(prototype.sceneAssets);
+    const sceneContent = createAssetScene(prototype.sceneAssets, prototype.vehicleId);
     content = sceneContent;
     ownsAssets = true;
     const lessonScene: LessonScene | null = mode.kind === 'lesson'
@@ -491,6 +492,9 @@ export function createPreview(
     const screenArt = createScreenArt(profile);
     cleanups.push(() => screenArt.dispose());
     const cameraPosition = new Vector3();
+    const roundMirrors = {
+      mirrors: mapLayouts[prototype.environmentId].roundMirrors ?? [], walls: sightBlockers(prototype.environmentId, boxes),
+    };
     const views: ViewSystem = createViews(
       renderer, sceneContent.scene, prototype.sceneAssets, profile, boxes,
       {
@@ -508,6 +512,8 @@ export function createPreview(
           !isCovered(prototype.environmentId, camera.getWorldPosition(cameraPosition).toArray()) ? NIGHT_GAIN : 1,
         frames: pictureFrames,
         screenArt,
+        // Drawing them costs a slow computer more than the painted glass is worth.
+        roundMirrors: prototype.settings.preset === 'performance' ? undefined : roundMirrors,
       },
     );
     cleanups.push(() => views.dispose());
@@ -921,6 +927,8 @@ export function createPreview(
                 eyeLocal: headEyeLocal(anchors.driverEyeLocalM, seatOffset, lookCurrent.yawRad,
                   anchors.headClearance),
                 cockpitView: currentSettings.cameraMode === 'driver',
+                roundMirrors: () => roundMirrorsInView(
+                  roundMirrors.mirrors, roundMirrors.walls, current.telemetry.pose, anchors.driverEyeLocalM),
                 timeS: simulationTime,
                 signedSpeedMps: current.telemetry.signedSpeedMps,
                 gear: current.telemetry.gear,

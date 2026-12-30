@@ -1,12 +1,13 @@
 import {
-  Box3, BoxGeometry, Color, InstancedMesh, Light, Matrix4, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Quaternion, Sprite, SpriteMaterial, Vector3,
+  Box3, BoxGeometry, Color, InstancedMesh, Light, Matrix4, Mesh, MeshBasicMaterial, Object3D, Quaternion, Sprite, Vector3,
 } from 'three';
 import type { VehicleId } from '../contracts';
 import { describe, expect, it } from 'vitest';
 import { buildGlb } from '../../tools/generate-assets.mjs';
 import { parseGlb } from '../test/parse-glb';
 import { vehicleTemplate } from '../test/vehicle-template';
-import { createNpcCar, glareFacing } from './npc-car';
+import { addHeadlamps } from './car-lamps';
+import { createNpcCar } from './npc-car';
 import { casesNow } from '../world/sweep-test-utils';
 
 const LAMPS = ['RearLampsLit', 'BrakeLampsLit', 'ReverseLampsLit', 'TurnSignalLeftLit', 'TurnSignalRightLit'];
@@ -149,26 +150,6 @@ describe('npc car', () => {
     let lights = 0;
     car.root.traverse((node) => { if (node instanceof Light) lights += 1; });
     expect(lights).toBe(1);
-    // Two 0.3 x 0.12 m panels at the nose, inboard of the body sides, facing ahead.
-    expect(litCorners(car.root)).toEqual([]);
-    car.update(calm, true, 0);
-    const corners = litCorners(car.root);
-    expect(corners).toHaveLength(12);
-    for (const { color } of corners) expect(color.getHexString()).toBe('fff4d6');
-    for (const side of [-1, 1]) {
-      const panel = new Box3().setFromPoints(corners.map(({ at }) => at).filter(({ x }) => Math.sign(x) === side));
-      const at = panel.getCenter(new Vector3()), size = panel.getSize(new Vector3());
-      expect(at.x).toBeCloseTo(side * (1.8 / 2 - 0.3), 6);
-      expect(at.y).toBeCloseTo(0.65, 6);
-      expect(at.z).toBeCloseTo(-4.6 / 2 - 0.01, 6);
-      expect(size.x).toBeCloseTo(0.3, 6);
-      expect(size.y).toBeCloseTo(0.12, 6);
-    }
-    // Only their fronts are drawn: corners counter-clockwise as seen from ahead.
-    for (let i = 0; i < corners.length; i += 3) {
-      const [a, b, c] = corners.slice(i, i + 3).map(({ at }) => at) as [Vector3, Vector3, Vector3];
-      expect(b.clone().sub(a).cross(c.clone().sub(a)).normalize().z).toBeCloseTo(-1, 6);
-    }
   });
 
   it('owns its geometries and materials', () => {
@@ -203,53 +184,6 @@ describe('npc car', () => {
     expect(to.y).toBeLessThan(from.y);
     const down = Math.atan2(from.y - to.y, from.z - to.z);
     expect(Math.abs(down - (3 * Math.PI) / 180)).toBeLessThan((0.5 * Math.PI) / 180);
-  });
-
-  it('glare sprites show only with the headlights', () => {
-    const car = createNpcCar(template(), 'sedan');
-    const sprites = ['NpcGlareLeft', 'NpcGlareRight'].map((name) => car.root.getObjectByName(name)!);
-    for (const sprite of sprites) expect(sprite).toBeInstanceOf(Sprite);
-    car.update(calm, false, 0);
-    for (const sprite of sprites) expect(sprite.visible).toBe(false);
-    car.update(calm, true, 0);
-    for (const sprite of sprites) expect(sprite.visible).toBe(true);
-  });
-
-  it('glare sprites sit at the lamps, proud of the lamp panels', () => {
-    const car = createNpcCar(template(), 'sedan');
-    car.root.updateMatrixWorld(true);
-    for (const name of ['NpcGlareLeft', 'NpcGlareRight']) {
-      const at = car.root.getObjectByName(name)!.getWorldPosition(new Vector3());
-      expect(Math.abs(at.x)).toBeCloseTo(1.8 / 2 - 0.3, 6);
-      expect(at.y).toBeCloseTo(0.65, 6);
-      // In front of the depth-writing panels (at -4.6 / 2 - 0.01), so the halo never z-fights.
-      expect(at.z).toBeCloseTo(-4.6 / 2 - 0.05, 6);
-    }
-  });
-
-  it('glare fades from facing to side-on and is gone from behind', () => {
-    const fwd = new Vector3(0, 0, -1);
-    expect(glareFacing(fwd, fwd)).toBe(1);
-    expect(glareFacing(fwd, new Vector3(1, 0, 0))).toBeLessThan(0.05);
-    expect(glareFacing(fwd, new Vector3(0, 0, 1))).toBe(0);
-  });
-
-  it('glare opacity follows the rendering camera', () => {
-    const car = createNpcCar(template(), 'sedan');
-    car.update(calm, true, 0);
-    car.root.updateMatrixWorld(true);
-    const sprite = car.root.getObjectByName('NpcGlareLeft') as Sprite;
-    const material = sprite.material as SpriteMaterial;
-    const render = (camera: PerspectiveCamera) =>
-      (sprite.onBeforeRender as (...args: unknown[]) => void)(null, null, camera);
-    const front = new PerspectiveCamera();
-    front.position.set(sprite.getWorldPosition(new Vector3()).x, 0.65, -20);
-    render(front);
-    expect(material.opacity).toBeGreaterThan(0.9);
-    const behind = new PerspectiveCamera();
-    behind.position.set(0, 0.65, 20);
-    render(behind);
-    expect(material.opacity).toBe(0);
   });
 
   it('NPC car bodies use lit materials for either model', () => {
@@ -399,7 +333,10 @@ describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: Ve
   const WHEELS = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'], ARMS = ['WiperArmLeft', 'WiperArmRight'];
   const shown = (root: Object3D) => {
     const meshes: Mesh[] = [];
-    root.traverseVisible((node) => { if (node instanceof Mesh && node.layers.mask !== 0) meshes.push(node); });
+    root.traverseVisible((node) => {
+      // A sprite is a draw call too.
+      if ((node instanceof Mesh || node instanceof Sprite) && node.layers.mask !== 0) meshes.push(node as Mesh);
+    });
     return meshes;
   };
   /** Every triangle corner in drawing order: place and normal in `frame`, and colour. */
@@ -523,8 +460,22 @@ describe.each(['sedan', 'cuv'] as const)('the fixed shell of an NPC %s', (id: Ve
       return Array.from(mesh.geometry.getIndex()!.array, (i) =>
         new Vector3().fromBufferAttribute(mesh.geometry.attributes.position!, i).applyMatrix4(matrix));
     });
-    // The 12 last corners are the headlamps, which are not in the model.
-    const drawn = litCorners(car.root).slice(0, -12);
+    // The headlamps come first. They are not in the model.
+    const drawn = litCorners(car.root).slice(-inPlace.length);
+    expect(drawn).toHaveLength(inPlace.length);
+    expect(Math.max(...drawn.map(({ at }, i) => at.distanceTo(inPlace[i]!)))).toBeLessThan(1e-5);
+  });
+
+  it('has the headlamps of the learner\'s car of the same model, on the lamps of the model', async () => {
+    const car = createNpcCar(await load(), id);
+    car.update(calm, true, 0);
+    car.root.getObjectByName('RearLampsLit')!.visible = false;
+    // The learner's car has them in its own frame, which `Exterior` shares.
+    const own = addHeadlamps(new Object3D(), id) as Mesh;
+    const placed = car.root.getObjectByName('Exterior')!;
+    const drawn = litCorners(car.root);
+    const inPlace = Array.from(own.geometry.getIndex()!.array, (i) =>
+      new Vector3().fromBufferAttribute(own.geometry.attributes.position!, i).applyMatrix4(placed.matrixWorld));
     expect(drawn).toHaveLength(inPlace.length);
     expect(Math.max(...drawn.map(({ at }, i) => at.distanceTo(inPlace[i]!)))).toBeLessThan(1e-5);
   });

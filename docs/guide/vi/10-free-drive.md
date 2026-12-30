@@ -43,6 +43,8 @@ Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, ch�
 
 {shot:map-carpark | Ba tầng, xe chạy một chiều, hai tầng dưới có mái che. Hợp để tập lên xuống dốc và rẽ vào ô xiên.}
 
+Ở {map:garage} và {map:carpark}, các góc khuất có gương cầu lồi. [Chương 6](06-views.md) chỉ cách dùng.
+
 ## Tập đỗ vào ô trống
 
 Muốn tập đỗ ngoài bài học, bạn chọn một ô trống ở gần. Ô đó hiện màu tím như trong bài học, và Park-Core cho biết khi nào bạn đã đỗ đúng. Bản đồ nào cũng có ít nhất ba ô.

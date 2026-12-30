@@ -137,12 +137,20 @@ reach, and a bay with a car or a person in it cannot be marked.
 **On the ground.** A soft dark patch lies under every car, so the learner sees where it stands and how near
 it is, also in the mirrors and the camera pictures. It is fainter at night, in fog and in rain.
 
+**Round mirrors.** At the blind corners of the basement and the car park hang round mirrors, 80 cm across, that
+show what comes round the corner, curved and small as in a real one, also at night. Falling rain is left out of
+them. Looking into one does not count as looking in the car's mirrors. The performance preset shows a painted
+picture instead.
+
+![A round mirror at a corner of the car park by day and of the basement at night, each showing a car that is still behind the wall](images/app/round-mirrors.png)
+
 ![Cars on the one-way street by day, each with a soft dark patch on the road under it](images/app/ground-patches.png)
 
 **Other road users.** Cars and walkers turn smoothly, cars with their front wheels turned into the
 bend. Cars use their lights and indicators, slow for corners and bad weather,
-and brake for the learner. Every car, the learner's too, shows dim red rear lights while its headlights
-are on, bright red ones with a bar in the middle while it brakes, and white ones right above the red in reverse.
+and brake for the learner. Every car, the learner's too, shows white headlamps with a halo in front and dim red
+rear lights while its headlights are on, bright red ones with a bar in the middle while it brakes, and white
+ones right above the red in reverse.
 Parked cars stay dark. Walkers keep to sidewalks and walls, and cross the
 road at fixed places. For a fast or close car they
 step aside or wait; they walk on when it is slow or far away, and walk round a stopped car or
@@ -165,7 +173,7 @@ for as long as it takes, and give way to a learner turning in where the ramps me
 
 | Daytime | Night |
 |---|---|
-| ![One-way street at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night, from behind the learner's car, its rear lights dim red: an oncoming car with its headlights on](images/traffic/night-traffic.png) |
+| ![One-way street at noon: a car passes the learner while a walker uses the sidewalk](images/traffic/day-traffic.png) | ![Two-way street at night, from behind the learner's car, its rear lights dim red: an oncoming car whose headlamps shine white, each with a halo](images/traffic/night-traffic.png) |
 
 **Contact.** Touching an obstacle, car or person, or leaving the map, stops the drive. *Đặt lại gần
 đây* puts the car back at a safe place it passed a few seconds earlier, standing in P. The time, the

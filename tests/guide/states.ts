@@ -6,6 +6,7 @@ import type { SettingsSaveV1, SettingsTab } from '../../src/runtime-types';
 import { versionLine } from '../../src/ui/info-content';
 import type { TimeOfDay, Weather } from '../../src/world/weather/conditions';
 import { openCapture } from '../browser/capture-page';
+import type {} from '../browser/fixtures/reversing-camera';
 import { calibrateThroughUi, driveLesson, installObservationAndPad } from '../browser/lesson-driver';
 import { choose, openSettings, showInHeader, startFreeDrive } from '../ui-journey';
 
@@ -359,7 +360,47 @@ const mapOverview: State = async (page, args) => {
   }, { map, from, at });
 };
 
+/**
+ * From the driver's seat, looking at a round mirror of the map while a car comes round the corner. On the page of the
+ * reversing camera, which starts a drive at any place. The mirror gets an empty element over it, for `crop`.
+ */
+const roundMirror: State = async (page, args) => {
+  interface Place {
+    map: EnvironmentId; mirror: number; startAt: { x: number; y: number; z: number; yawRad: number };
+    look: [number, number]; car: string; between: [Vec3Data, Vec3Data];
+  }
+  await page.goto('/tests/browser/fixtures/reversing-camera.html');
+  await page.waitForFunction(() => window.openReversing !== undefined);
+  await page.evaluate(async ({ map, mirror, startAt, look: [movementX, movementY], car: name, between: [low, high] }) => {
+    await window.openReversing!({
+      environmentId: map, vehicleId: 'sedan', conditions: { timeOfDay: 'noon', weather: 'clear' }, startAt, startGear: 'P',
+      worldElements: { cars: true, pedestrians: false, obstacles: true },
+      settings: { cameraMode: 'driver', overhead: false, reversingCamera: false },
+    });
+    const drive = window.reversing!;
+    drive.run(0.1);
+    document.dispatchEvent(new MouseEvent('mousemove', { movementX, movementY }));
+    const comes = () => {
+      const car = drive.scene().getObjectByName(name);
+      return car?.visible && car.position.toArray().every((value, axis) => value >= low[axis]! && value <= high[axis]!);
+    };
+    for (let steps = 0; !comes(); steps++) {
+      if (steps > 1200) throw new Error(`"${name}" did not come by`);
+      drive.run(0.1);
+    }
+    const path = '/src/world/maps/index.ts';
+    const { mapLayouts } = await import(path) as typeof import('../../src/world/maps/index');
+    const { at, glassM } = mapLayouts[map].roundMirrors![mirror]!, camera = drive.cameras().get('driver-camera')!;
+    const [middle, top] = [0, glassM].map((up) => camera.position.clone().set(at[0], at[1] + up, at[2]).project(camera));
+    const x = (middle!.x + 1) / 2 * innerWidth, y = (1 - middle!.y) / 2 * innerHeight, half = (top!.y - middle!.y) / 2 * innerHeight;
+    const spot = document.createElement('div');
+    spot.dataset.spot = 'round-mirror';
+    spot.style.cssText = `position:fixed;left:${x - half}px;top:${y - half}px;width:${2 * half}px;height:${2 * half}px`;
+    document.body.append(spot);
+  }, args as unknown as Place);
+};
+
 export const STATES: Record<string, State> = {
   onboarding, menu, 'update-ready': updateReady, briefing, history, help, settings, calibration,
-  lesson, pause, drive, contact, recap, mapOverview,
+  lesson, pause, drive, contact, recap, mapOverview, roundMirror,
 };

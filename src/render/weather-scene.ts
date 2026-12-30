@@ -286,7 +286,8 @@ export function createWeatherScene(options: WeatherSceneOptions): WeatherScene {
       const covered = coveredAt(sample);
       const state = covered ? indoor : outdoor;
       apply(state, !overhead && state === outdoor);
-      rain.visible = rainCount > 0 && !covered;
+      // In the small picture of a round mirror the streaks would cover what comes round the corner.
+      rain.visible = rainCount > 0 && !covered && camera.name !== 'round-mirror-camera';
     },
     get lighting() { return current; },
     update(dtS, telemetry, camera) {

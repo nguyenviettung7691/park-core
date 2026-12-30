@@ -43,6 +43,8 @@ Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roads
 
 {shot:map-carpark | Three levels, one-way, the lower two covered. Good for driving on ramps and entering angled bays.}
 
+In {map:garage} and {map:carpark}, round mirrors hang at the blind corners. [Chapter 6](06-views.md) shows how to use them.
+
 ## Practise parking in an empty bay
 
 To practise parking without starting a lesson, choose an empty bay nearby. It turns violet, as in the lessons, and Park-Core tells you when you have parked correctly. Every map has at least three bays.

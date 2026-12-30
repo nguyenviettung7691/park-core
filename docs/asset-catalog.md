@@ -14,12 +14,12 @@ textures or downloaded meshes. They are authored without lighting and lit by the
 |---|---|---:|---:|
 | [Sedan](../public/assets/vehicles/sedan.glb) | 1.8 x 1.45 x 4.6 | 7,568 | 541,604 |
 | [CUV](../public/assets/vehicles/cuv.glb) | 1.8 x 1.62 x 4.35 | 8,182 | 581,796 |
-| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,923 | 1,007,380 |
+| [Basement](../public/assets/environments/garage.glb) (`garage`) | 52 x 7 x 84 | 12,987 | 1,010,068 |
 | [One-way street](../public/assets/environments/roadside.glb) (`roadside`) | 76 x 8 x 120 | 27,016 | 2,167,064 |
 | [Alley](../public/assets/environments/alley.glb) | 40 x 8 x 56 | 24,059 | 1,894,580 |
 | [Two-way street](../public/assets/environments/two-way.glb) | 88 x 8 x 52 | 28,234 | 2,247,600 |
 | [Park](../public/assets/environments/park.glb) | 92 x 8 x 52 | 29,682 | 2,681,272 |
-| [Car park](../public/assets/environments/carpark.glb) | 56 x 9 x 68 | 28,913 | 2,246,804 |
+| [Car park](../public/assets/environments/carpark.glb) | 56 x 9 x 68 | 29,025 | 2,251,508 |
 
 Triangle counts include hidden parts, such as unlit lamps. Approved file hashes (SHA-256):
 
@@ -27,12 +27,12 @@ Triangle counts include hidden parts, such as unlit lamps. Approved file hashes 
 |---|---|
 | Sedan | `15692a9c2a5ea768466ae4d080e4f0863899f1e908c0a0502cc135b397fce555` |
 | CUV | `2abd233eee40c933f50328276c2e1139fdd8c0d20effdfd286a65bc84468e99d` |
-| Basement | `967aa43ad2f560fdbe31f08ab25215077d15af65d657cc25eb65fffbd12087f5` |
+| Basement | `0bbdd142f4e387f1d0ffc720ecc95a265402fbec672e392c1c41e2354745c257` |
 | One-way street | `7cccc6208cfceb3dcf44acff309a445d30e89847f88d080022ac15b2eb6f1c1a` |
 | Alley | `ccb2aec9b10409350d383b924d3c551c3b0b5c0edc22a22be0e82137a62a0e7c` |
 | Two-way street | `ee774a9b4a8a32901a60939aa084e9320360abcea60f5dfd7494b299bd514275` |
 | Park | `3f55045e051d235e1acf507f1c27c4b6d4d1eec2091a102244f15c4655dc0287` |
-| Car park | `1625cb13ba91507d07d65a78939f4611c48fc08866528a50e38f8095c73b5c13` |
+| Car park | `84c7a37933953ba8427838db9528d9887db2c5d42f57bfeb35b3a6e79ee7acfb` |
 
 ## Cars
 
@@ -80,6 +80,7 @@ the wipers.
 | `ParkingBrakeLever`, `ParkingBrakeLamp` | Follow the parking brake |
 | `IndicatorLeftLamp`, `IndicatorRightLamp` | Flash at 1.5 Hz |
 | `HeadlightLamp`, `WiperLamp`, `SeatbeltLamp`, `HazardLamp` | Lit while they apply |
+| `HeadlampsLit` | White with a halo, lit with the headlights. Not in the files: `src/render/car-lamps.ts` lays it over the model's headlamps |
 | `RearLampsLit` | Dim red rear lights, lit with the headlights |
 | `BrakeLampsLit` | Bright red with a lighter middle and a soft glow, and a bar of light in the middle of the car |
 | `ReverseLampsLit` | White, right above the red, lit in R |
@@ -114,7 +115,7 @@ Pictures of all six maps are in [features](features.md#free-drive).
 
 - **Basement:** a Vietnamese basement car park of about 42 x 53 m under a 3 m ceiling, with 51
   numbered bays, one-way aisles and two 1:8 ramps to a covered lane at street level. It has a
-  motorbike area, a lift lobby, stairs, pipes, signs, hose cabinets and round mirrors. The
+  motorbike area, a lift lobby, stairs, pipes, signs, hose cabinets and four round mirrors, 80 cm across. The
   `Ceiling` is hidden only from the overhead view. `WheelStopTemplate`, 1.8 x 0.11 x 0.15 m,
   is copied for each wheel stop in a lesson.
 - **One-way street:** a Vietnamese shopping street with two 2.9 m lanes, parking bays at the right
@@ -132,7 +133,7 @@ Pictures of all six maps are in [features](features.md#free-drive).
   road.
 - **Car park:** three decks of 36 x 44 m, 2.8 m apart, with two 1:8 ramps up on the west side and two
   down on the east side. Each deck has a colour, numbered angled bays, crossings and one-way arrows,
-  with signs, hose cabinets and round mirrors. The two covered decks also have pipes and ceiling lamps,
+  with signs, hose cabinets and seven round mirrors, 80 cm across. The two covered decks also have pipes and ceiling lamps,
   and the roof has lamps on its parapets. It has parked cars and motorbikes, a stair
   and lift core, ticket windows, and houses and a street with shops around it. `LessonOnly` and
   `FreeDriveOnly` hold what stands in one mode alone, such as the lowered barrier.
@@ -174,13 +175,15 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, free drive | 100 |
 | Main-view draw calls, lesson | 140 |
 
-The highest main-view count found in free drive is 92, on the car park's roof in a storm at night
-with every lamp lit. On the one-way street and on the car park's first level it is 90, also in a storm at
-night with every lamp lit. In the basement it is 86, by day where the learner crosses the south aisle.
-At night in a storm it is 78 on the two-way street and in the park, and 68 in the alley. In the lessons,
-with every lamp lit as the other cars and walkers come, it is at most 73, in lesson 9 in a storm. These
-are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
-frame-rate measurement.
+The highest main-view count found in free drive is 88, on the car park's roof in a storm at night
+with every lamp lit. On the car park's first level it is 86 and on the one-way street 84, also in a storm at
+night with every lamp lit. In the basement it is 80, by day where the learner crosses the south aisle.
+At night in a storm it is 74 on the two-way street and in the park, and 66 in the alley. In the lessons,
+with every lamp lit as the other cars and walkers come, it is at most 71, in lesson 9 in a storm. These
+are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. The live
+round mirrors of the basement and the car park, which came after these counts, add one where one is in view.
+So does the outline of a bay to practise in, in free drive.
+These counts are not a frame-rate measurement.
 
 ## Provenance and licence
 

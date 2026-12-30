@@ -1,9 +1,9 @@
 import { Color, Quaternion, Scene, Vector3, type Object3D } from 'three';
-import type { BodyPose, Gear, VehicleTelemetry } from '../contracts';
+import type { BodyPose, Gear, VehicleId, VehicleTelemetry } from '../contracts';
 import type { RenderFrame, SceneAssets } from '../runtime-types';
 import type { SeatOffset } from '../views/head-pose';
 import { GATE_CHANNEL_X, GATE_NOTCH_X, GATE_ROW_PITCH_M } from '../vehicle/asset-contract';
-import { joinLamps } from './car-lamps';
+import { addHeadlamps, joinLamps } from './car-lamps';
 import { makeLit, type LitMaterials } from './lit-materials';
 import { mergeNamed } from './merge-shell';
 import { GATE_GEARS, shifterOf, type ShifterState } from '../vehicle/shifter';
@@ -57,9 +57,10 @@ export function gearLampLit(t: VehicleTelemetry, gear: Gear): boolean {
 export const BRAKE_LAMP_THRESHOLD = 0.05;
 
 export function exteriorLampState(telemetry: VehicleTelemetry):
-{ rear: boolean; brake: boolean; reverse: boolean; left: boolean; right: boolean } {
+{ head: boolean; rear: boolean; brake: boolean; reverse: boolean; left: boolean; right: boolean } {
   return {
     // With the beams (weather-scene.ts), so whatever the ignition.
+    head: telemetry.headlights,
     rear: telemetry.headlights,
     brake: telemetry.brake > BRAKE_LAMP_THRESHOLD,
     reverse: telemetry.gear === 'R',
@@ -110,7 +111,7 @@ export interface AssetScene {
   dispose(): void;
 }
 
-export function createAssetScene(assets: SceneAssets): AssetScene {
+export function createAssetScene(assets: SceneAssets, vehicleId: VehicleId): AssetScene {
   const scene = new Scene();
   scene.background = new Color('#151318');
   const environmentLit = makeLit(assets.environment);
@@ -128,6 +129,7 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
   const currentRotation = new Quaternion();
   const parentRotation = new Quaternion();
   const controls = cockpitControls(assets.vehicle);
+  const headlamps = addHeadlamps(assets.vehicle, vehicleId);
   joinLamps(assets.vehicle);
   // Pays for the draw call of the rear lights. The housings never move: the glass turns in them.
   mergeNamed(assets.vehicle, ['MirrorHousingRear', 'MirrorHousingLeft', 'MirrorHousingRight'], 'ExteriorDetails');
@@ -179,6 +181,7 @@ export function createAssetScene(assets: SceneAssets): AssetScene {
       if (controls.seatbelt) controls.seatbelt.visible = now.ignition && !now.seatbelt;
       if (controls.hazard) controls.hazard.visible = now.hazard && flashOn(now);
       const lamps = exteriorLampState(now);
+      headlamps.visible = lamps.head;
       if (controls.rearLit) controls.rearLit.visible = lamps.rear;
       if (controls.brakeLit) controls.brakeLit.visible = lamps.brake;
       if (controls.reverseLit) controls.reverseLit.visible = lamps.reverse;

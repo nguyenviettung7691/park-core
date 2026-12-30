@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { ObservationTarget, Vec3Data } from '../contracts';
+import type { BodyPose, ObservationTarget, Vec3Data } from '../contracts';
 import type { LookPose } from '../views/look';
 import { createLookController } from '../views/look';
 import { angleBetween, lookPoseToward, mirrorCentres, viewDirection, type MirrorCentres } from '../views/look-targets';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
 import { profiles } from '../vehicle/profiles';
+import { collidersForEnvironment } from '../world/colliders';
+import { mapLayouts, sightBlockers } from '../world/maps/index';
+import { roundMirrorsInView } from '../world/round-mirror-sight';
 import {
   DWELL_S,
   LOOK_SPEED_WINDOW_STEPS,
@@ -50,6 +53,55 @@ describe('targetsOn thresholds', () => {
     const both = at(-140);
     expect(both.has('shoulder-right')).toBe(true);
     expect(both.has('rear-window')).toBe(true);
+  });
+});
+
+describe('looking into a round mirror of the map (#202)', () => {
+  /** Where a learner waits before a corner: at the head of the ramp in the car park, before the gateway's lane in the basement. */
+  const waiting = [
+    { id: 'carpark', at: [-15.4, 2.8, -13.6], yawRad: 0, mirror: 2 },
+    { id: 'garage', at: [14.5, 3, -29], yawRad: -Math.PI / 2, mirror: 3 },
+  ] as const;
+  const places = waiting.flatMap((place) => Object.values(profiles).map((profile) => ({ ...place, profile, name: `${profile.id} in the ${place.id}` })));
+
+  it.each(places)('is no check of the mirrors of the $name, but a look into those is', ({ id, at, yawRad, mirror, profile }) => {
+    const contract = deriveVehicleAssetContract(profile), seat = contract.driverEyeLocalM, centres = mirrorCentres(contract.mirrors);
+    const pose: BodyPose = {
+      positionM: [at[0], at[1] + profile.centerOfMassHeightM, at[2]], rotation: [0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2)],
+    };
+    const { roundMirrors } = mapLayouts[id], walls = sightBlockers(id, collidersForEnvironment(id));
+    const inView = roundMirrorsInView(roundMirrors!, walls, pose, seat);
+    expect(inView).toHaveLength(1);
+    const looks = (toward: Vec3Data) => {
+      const lookPose = lookPoseToward(seat, toward);
+      let state = createLookTargets(centres);
+      for (let i = 0; i < 240; i++) {
+        state = stepLookTargets(state, { lookPose, eyeLocal: seat, cockpitView: true, roundMirrors: () => inView }, (i + 1) * DT, DT);
+      }
+      return LOOK_TARGETS.filter((target) => lastCompletedS(state, target) !== null);
+    };
+    // Right where it hangs, seen from the car.
+    const [x, y, z] = inView[0]!, far = Math.hypot(x - seat[0], y - seat[1], z - seat[2]);
+    const hangs = roundMirrors![mirror]!.at, eyeY = pose.positionM[1] + seat[1];
+    expect(y - seat[1]).toBeCloseTo(hangs[1] - eyeY, 6);
+    expect(far).toBeLessThan(12);
+    expect(looks(inView[0]!)).toEqual([]);
+    expect(looks(centres.rear)).toEqual(['mirror-rear']);
+    expect(looks(centres.left)).toEqual(['mirror-left']);
+  });
+
+  it('leaves the rest of the way round the mirror of the car as it was, also when a round one is near', () => {
+    const at = (deg: number): Vec3Data => {
+      const [dx, dy, dz] = viewDirection({ yawRad: rearPose.yawRad + deg * D, pitchRad: rearPose.pitchRad });
+      return [eye[0] + 8 * dx, eye[1] + 8 * dy, eye[2] + 8 * dz];
+    };
+    const on = (deg: number, round: number) => targetsOn(
+      { yawRad: rearPose.yawRad + deg * D, pitchRad: rearPose.pitchRad }, eye, mirrors, () => [at(round)]).has('mirror-rear');
+    expect([-15, 0, 8, 11, 14, 17].map((deg) => on(deg, 14))).toEqual([true, true, true, false, false, false]);
+    // Between the two: the nearer one.
+    expect([2, 3, 4, 5].map((deg) => on(deg, 7))).toEqual([true, true, false, false]);
+    // This one hangs behind the mirror of the car.
+    expect([2, 4, 6].map((deg) => on(deg, 4))).toEqual([true, true, true]);
   });
 });
 

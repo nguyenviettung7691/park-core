@@ -70,6 +70,8 @@ export interface AssetLoadProgress {
 
 export const MIRROR_EXCLUDED_LAYER = 1;
 export const OVERHEAD_EXCLUDED_LAYER = 2;
+/** For the screen itself: in no mirror and in no camera picture. */
+export const MAIN_VIEW_LAYER = 3;
 
 export interface VehicleAnchors {
   readonly driverEyeLocalM: Vec3Data;
