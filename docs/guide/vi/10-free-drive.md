@@ -43,6 +43,8 @@ Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, ch�
 
 {shot:map-carpark | Ba tầng, xe chạy một chiều, hai tầng dưới có mái che. Hợp để tập lên xuống dốc và rẽ vào ô xiên.}
 
+Ở {map:garage} và {map:carpark}, các góc khuất có gương cầu lồi. [Chương 6](06-views.md) chỉ cách dùng.
+
 ## Thời điểm
 
 Thời điểm chỉ thay đổi ánh sáng, không thay đổi cách xe chạy.

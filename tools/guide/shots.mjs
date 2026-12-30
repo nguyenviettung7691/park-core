@@ -103,6 +103,15 @@ export const SHOTS = [
     markers: ['[data-spot="MirrorSurfaceRear"]', '[data-spot="MirrorSurfaceLeft"]'],
   },
   {
+    id: 'round-mirror', group: 'fixture', state: 'roundMirror',
+    // At the head of the first ramp, while a car comes along the aisle behind the wall.
+    args: {
+      map: 'carpark', mirror: 2, startAt: { x: -15.4, y: 2.8, z: -13.6, yawRad: 0 }, look: [-60, -20],
+      car: 'car-carpark-l1', between: [[-6, 2, -21], [-5, 4, -18]],
+    },
+    window: [1280, 720], crop: '[data-spot]', margin: 60, zoom: 2, width: 640,
+  },
+  {
     id: 'dashboard', group: 'drive', state: 'drive',
     // From a raised seat, so that the steering wheel hides no lamp.
     args: {

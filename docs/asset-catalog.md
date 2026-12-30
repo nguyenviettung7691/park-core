@@ -114,7 +114,7 @@ Pictures of all six maps are in [features](features.md#free-drive).
 
 - **Basement:** a Vietnamese basement car park of about 42 x 53 m under a 3 m ceiling, with 51
   numbered bays, one-way aisles and two 1:8 ramps to a covered lane at street level. It has a
-  motorbike area, a lift lobby, stairs, pipes, signs, hose cabinets and round mirrors. The
+  motorbike area, a lift lobby, stairs, pipes, signs, hose cabinets and four round mirrors, 80 cm across. The
   `Ceiling` is hidden only from the overhead view. `WheelStopTemplate`, 1.8 x 0.11 x 0.15 m,
   is copied for each wheel stop in a lesson.
 - **One-way street:** a Vietnamese shopping street with two 2.9 m lanes, parking bays at the right
@@ -132,7 +132,7 @@ Pictures of all six maps are in [features](features.md#free-drive).
   road.
 - **Car park:** three decks of 36 x 44 m, 2.8 m apart, with two 1:8 ramps up on the west side and two
   down on the east side. Each deck has a colour, numbered angled bays, crossings and one-way arrows,
-  with signs, hose cabinets and round mirrors. The two covered decks also have pipes and ceiling lamps,
+  with signs, hose cabinets and seven round mirrors, 80 cm across. The two covered decks also have pipes and ceiling lamps,
   and the roof has lamps on its parapets. It has parked cars and motorbikes, a stair
   and lift core, ticket windows, and houses and a street with shops around it. `LessonOnly` and
   `FreeDriveOnly` hold what stands in one mode alone, such as the lowered barrier.
@@ -179,8 +179,9 @@ with every lamp lit. On the one-way street and on the car park's first level it 
 night with every lamp lit. In the basement it is 86, by day where the learner crosses the south aisle.
 At night in a storm it is 78 on the two-way street and in the park, and 68 in the alley. In the lessons,
 with every lamp lit as the other cars and walkers come, it is at most 73, in lesson 9 in a storm. These
-are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
-frame-rate measurement.
+are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. The live
+round mirrors of the basement and the car park, which came after these counts, add one where one is in view.
+These counts are not a frame-rate measurement.
 
 ## Provenance and licence
 

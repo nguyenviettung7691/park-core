@@ -107,6 +107,19 @@ describe('createWeatherScene', () => {
     expect(scene.fog).toBeNull();
   });
 
+  it('leaves the rain out of the round mirrors, whose small pictures it would fill (#202)', () => {
+    const { scene, weather, camera } = setup('carpark', { timeOfDay: 'night', weather: 'storm' });
+    const rain = find<LineSegments>(scene, 'weather-rain');
+    camera.position.set(...CARPARK_ROOF);
+    camera.updateMatrixWorld();
+    const shown = (name: string) => {
+      camera.name = name;
+      weather.beforeView(camera);
+      return rain.visible;
+    };
+    expect(['driver-camera', 'round-mirror-camera', 'mirror-rear-camera'].map(shown)).toEqual([true, false, true]);
+  });
+
   it('keeps the rain falling while the main camera is under cover', () => {
     const { scene, weather, camera } = setup('carpark', { timeOfDay: 'noon', weather: 'heavy-rain' });
     camera.position.set(...CARPARK_INSIDE);

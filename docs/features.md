@@ -129,6 +129,13 @@ turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixe
 **On the ground.** A soft dark patch lies under every car, so the learner sees where it stands and how near
 it is, also in the mirrors and the camera pictures. It is fainter at night, in fog and in rain.
 
+**Round mirrors.** At the blind corners of the basement and the car park hang round mirrors, 80 cm across, that
+show what comes round the corner, curved and small as in a real one, also at night. Falling rain is left out of
+them. Looking into one does not count as looking in the car's mirrors. The performance preset shows a painted
+picture instead.
+
+![A round mirror at a corner of the car park by day and of the basement at night, each showing a car that is still behind the wall](images/app/round-mirrors.png)
+
 ![Cars on the one-way street by day, each with a soft dark patch on the road under it](images/app/ground-patches.png)
 
 **Other road users.** Cars and walkers turn smoothly, cars with their front wheels turned into the

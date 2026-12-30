@@ -54,6 +54,18 @@ On a gamepad, press {pad:mirror} briefly and use the D-pad instead of the arrow 
 
 > Made it worse? Press {ui:resetMirrors} in {ui:settingsTitle}, in the tab {ui:viewTab}.
 
+## Round mirrors at corners
+
+At the blind corners of {map:garage} and {map:carpark} hang round mirrors, as in real car parks. They show you what is round the corner before you can see it yourself.
+
+{shot:round-mirror | Waiting before a corner in the car park. The mirror shows a car that is still behind the wall.}
+
+1. Stop before the corner and look into the round mirror.
+2. Everything in it looks small and far away. A car you see there is nearer than it looks, so let it pass first.
+3. When you face the mirror, a car on the right side of it comes from your right.
+
+> In a lesson, looking into a round mirror does not count as looking in the mirrors of your car. With the graphics at {ui:graphicsPresetPerformance}, round mirrors have only a painted picture, so look round the corner yourself.
+
 ## The camera screen in the car
 
 As in many real cars, a screen in the middle of the car, beside the instrument panel, is there for the 360° camera and the reversing camera. It shows one picture at a time and changes by itself when you change gear:

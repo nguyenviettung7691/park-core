@@ -116,6 +116,7 @@ Failure therefore wins when a failure and a success fall in the same step.
 | Sensors | 20 Hz, simulation time |
 | HUD telemetry | up to 20 Hz |
 | Mirrors | up to 15 Hz each, not all in the same frame |
+| Round mirrors of the map | one at a time, up to 10 Hz (5 at low quality), never in a frame with a mirror of the car |
 | Reversing camera | up to 30 Hz |
 | Overhead view | every frame, from parts drawn 20 times a second at 60 FPS (about 7 at low quality) |
 
@@ -218,6 +219,19 @@ device. The HUD, Help and calibration read their labels from it.
   renders through the glass outline (`src/views/mirror-optics.ts`). The passenger mirror is
   wider, like a convex one. They follow real optics but have not been checked against a real
   car.
+- **Round mirrors of a map** (`src/views/round-mirrors.ts`): the glass is a part of a ball, 80 cm across, which
+  turns 20° from its middle to its rim (`src/views/round-mirror-optics.ts`).
+  - `MapLayout.roundMirrors` says where they hang. The generator paints a still picture on the glass, and the app
+    lays the live one over it, which fades in over 0.3 s. The "performance" preset keeps the painted one.
+  - Every pixel of the glass works out where the look of the eye bounces to, takes what it meets to be 9 m away,
+    and looks that place up in the picture, which is 256 pixels wide. So the picture stays right while the eye
+    moves on between two drawings. Things much nearer than 9 m stand a little off.
+  - Only a mirror within 35 m that no wall hides is drawn (`src/world/round-mirror-sight.ts`), the one that is most
+    out of date for its size. All share one texture and one mesh: one more draw call, on a layer for the driver and
+    chase views alone, so no mirror or camera shows a mirror in a mirror.
+  - Falling rain is left out: its streaks would cover a picture this small.
+  - `tests/browser/round-mirrors.spec.ts` stands a block round the corner and compares where it shows with the law
+    of reflection (`src/test/round-mirror-spot.ts`).
 - **Overhead view** (`src/views/surround-camera.ts`, `src/views/surround-picture.ts`) is put together
   like the 360° picture of a real car:
   - The ground, which is all that lies less than 5 cm up, is drawn from straight above. Lines, the lessons'
@@ -246,11 +260,12 @@ device. The HUD, Help and calibration read their labels from it.
   ![Reversing camera at the moment the car touches a pole, sedan on the left and CUV on the right: the foot of the pole still stands a little way from the bumper](images/app/reversing-camera-contact.png)
 
 - **One timetable** (`src/views/picture-timetable.ts`) says which small pictures a frame draws: the three
-  mirrors, the reversing camera and the next parts of the overhead view. Each has a rate, and every frame
-  draws its share of all of them: two at 60 FPS, and three in every fourth frame. With a clock for each,
+  mirrors, a round mirror of the map, the reversing camera and the next parts of the overhead view. Each has a
+  rate, and every frame draws its share of all of them: two at 60 FPS, and three in every fourth frame. With a clock for each,
   some frames drew one and others five, and frames that differ in work are finished at uneven moments. A
   picture that comes on is drawn at once. A new picture gets a rate in the timetable and is drawn when the
-  timetable says so, never by a clock of its own. `src/views/views.test.ts` fails when a frame draws more
+  timetable says so, never by a clock of its own. A round mirror waits for a frame without a mirror of the car,
+  because each of them draws the whole map again. `src/views/views.test.ts` fails when a frame draws more
   than three.
 
 - **Camera screen** (`src/views/dash-screen.ts`) is where both cameras show from the driver's seat: the
@@ -354,7 +369,8 @@ Difficulty is one of three levels in `src/lessons/strictness.ts`:
 | hard | 5 degrees | must be more recent still; same failure |
 
 A look means the driver view pointed at the mirror or window for long enough. It cannot
-prove that the learner saw anything.
+prove that the learner saw anything. Whoever looks within 5° of a round mirror of the map, and nearer to it than
+to the mirror of the car beside it, does not look into that of the car.
 
 **Steering cues** (`src/lessons/steering-cues.ts`) are the lines on the step card that say when to steer
 in lessons 1 to 4. `nextSteering` is a pure function of its last state, the car and the parking result,
