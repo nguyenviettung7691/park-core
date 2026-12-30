@@ -359,7 +359,7 @@ export function createPreview(
     let simulationTime = 0;
     /** Frames drawn since start: browser tests wait on this instead of wall-clock sleeps. */
     let renderedFrames = 0;
-    const sceneContent = createAssetScene(prototype.sceneAssets);
+    const sceneContent = createAssetScene(prototype.sceneAssets, prototype.vehicleId);
     content = sceneContent;
     ownsAssets = true;
     const lessonScene: LessonScene | null = mode.kind === 'lesson'

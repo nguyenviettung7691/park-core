@@ -46,6 +46,10 @@
       "specs": ["first-draws.spec.ts"]
     },
     {
+      "paths": ["tests/browser/fixtures/headlamps.*"],
+      "specs": ["npc-headlights.spec.ts"]
+    },
+    {
       "paths": ["tests/browser/fixtures/reversing-camera.*"],
       "specs": ["reversing-camera.spec.ts", "surround-camera.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "round-mirrors.spec.ts"]
     },

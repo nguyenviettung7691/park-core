@@ -59,8 +59,8 @@ export const GEAR_LAMP_NODES = ['GearLampP', 'GearLampR', 'GearLampN', 'GearLamp
 export type ClusterState = 'unbuckled' | 'buckled' | 'hazard' | 'ignition-off' | 'ignition-off-hazard' | 'all-lit';
 export const CLUSTER_NODES = ['SeatbeltLamp', 'HazardLamp'] as const;
 /** Everything that shows only when lit: the exterior and cockpit lamps and the picked mirror's outline. */
-const LIT_NODES = [...LAMP_NODES, ...GEAR_LAMP_NODES, ...CLUSTER_NODES, 'IndicatorLeftLamp', 'IndicatorRightLamp',
-  'ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'mirror-highlight'] as const;
+const LIT_NODES = ['HeadlampsLit', ...LAMP_NODES, ...GEAR_LAMP_NODES, ...CLUSTER_NODES, 'IndicatorLeftLamp',
+  'IndicatorRightLamp', 'ParkingBrakeLamp', 'HeadlightLamp', 'WiperLamp', 'mirror-highlight'] as const;
 /** What `setShifter` applied: null fields mean the served GLB lacks that optional node. */
 export interface ShifterReport {
   /** `ShifterPivot` position in its parent (Cockpit) frame. */
@@ -241,7 +241,7 @@ async function setup() {
   const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   const width = window.innerWidth, height = window.innerHeight;
   renderer.setSize(width, height, false);
-  const content = createAssetScene(assets);
+  const content = createAssetScene(assets, vehicle);
   const boxes = scenario ? collidersForScenario(scenario) : collidersForEnvironment(environment);
   const world = createWorld();
   const removeColliders = addColliderBoxes(world, boxes);
