@@ -125,7 +125,7 @@ Failure therefore wins when a failure and a success fall in the same step.
 | Mirrors | up to 15 Hz each, not all in the same frame |
 | Round mirrors of the map | one at a time, up to 10 Hz (5 at low quality), never in a frame with a mirror of the car |
 | Reversing camera | up to 30 Hz |
-| Overhead view | every frame, from parts drawn 20 times a second at 60 FPS (about 7 at low quality) |
+| Overhead view | every frame, from parts drawn 15 times a second each (about 7 at low quality) |
 
 Car and wheel positions are interpolated from the same two steps, so wheels never lag the
 body.
@@ -247,7 +247,12 @@ device. The HUD, Help and calibration read their labels from it.
     and just under both mirrors. Their pictures are laid out over the ground, so upright things lean away
     from the car with their feet in place. Two pictures meet at 45° from each corner.
   - The parts take turns: the ground, then front and rear, then left and right. Every frame moves each
-    one to where the ground now lies under the tyres. The body dips when braking, so it is no guide.
+    one to where the ground now lies under the tyres. The body dips when braking, so it is no guide. A part shows
+    0.5 m more than is needed on each side, for the way the car goes until it is drawn again.
+  - A map has one mesh for all of its kerbs, one for all of its walls and so on, and those reach into every
+    picture. So `src/views/still-parts.ts` notes while the drive loads on which squares of ground each mesh has
+    faces, and each part leaves out the meshes with none where it looks: 21 draw calls for all five parts instead of
+    51. That goes for what never moves (`ViewOptions.still`). Something new that moves does not belong on that list.
   - The learner's own car is one picture, taken in even light while the drive loads. The path lines lie
     under it and over all else.
   - The ceiling and falling rain are hidden only for these cameras; the ceiling still collides.
@@ -261,14 +266,19 @@ device. The HUD, Help and calibration read their labels from it.
   into a target, then a shader that bends it like the lens in `src/views/lens.ts`.
   `src/views/lens-picture.ts` does both for any lens. The guide lines are placed by
   the same lens formula: fixed ones at 0.5, 1.5 and 3 m, and bending ones from the path lines' own
-  samples, which are worked out once a frame for both. Distances count from the physics body, like the parking sensors, which ends 13 cm (sedan) to
+  samples. With the path lines on, those are worked out once a frame for both, and otherwise as often as the camera
+  draws. Distances count from the physics body, like the parking sensors, which ends 13 cm (sedan) to
   18 cm (CUV) behind the drawn bumper. Outdoors at night the bending step also lifts the dark parts.
 
   ![Reversing camera at the moment the car touches a pole, sedan on the left and CUV on the right: the foot of the pole still stands a little way from the bumper](images/app/reversing-camera-contact.png)
 
+- **Size of the camera pictures:** at high quality the reversing camera draws 768 pixels across and the overhead view
+  24 for a metre, with two samples for each pixel. At low quality it is 512 and 16, without extra samples. More
+  could hardly be seen at the size they show at.
 - **One timetable** (`src/views/picture-timetable.ts`) says which small pictures a frame draws: the three
-  mirrors, a round mirror of the map, the reversing camera and the next parts of the overhead view. Each has a
-  rate, and every frame draws its share of all of them: two at 60 FPS, and three in every fourth frame. With a clock for each,
+  mirrors, a round mirror of the map, the reversing camera and the next parts of the overhead view. The bending lines
+  of the reversing camera have a turn as well, as they take as long as a picture. Each has a rate, and every frame
+  draws its share of all of them: two or three at 60 FPS. With a clock for each,
   some frames drew one and others five, and frames that differ in work are finished at uneven moments. A
   picture that comes on is drawn at once. A new picture gets a rate in the timetable and is drawn when the
   timetable says so, never by a clock of its own. A round mirror waits for a frame without a mirror of the car,
@@ -294,7 +304,8 @@ device. The HUD, Help and calibration read their labels from it.
   `tests/browser/reversing-camera.spec.ts` measures every lesson step with its longest texts.
 
 Extra views draw into their own targets and must restore the renderer's state, even when a
-pass throws. A mirror, overhead or reversing camera picture is an aid, not proof that the learner looked.
+pass throws. Where everything stands is worked out once, before the first pass of a frame, so nothing in the scene may
+be moved between two passes. A mirror, overhead or reversing camera picture is an aid, not proof that the learner looked.
 
 ## Sensors, sound and rumble
 
