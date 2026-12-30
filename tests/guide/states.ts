@@ -9,6 +9,7 @@ import { openCapture } from '../browser/capture-page';
 import type {} from '../browser/fixtures/reversing-camera';
 import { calibrateThroughUi, driveLesson, installObservationAndPad } from '../browser/lesson-driver';
 import { choose, openSettings, showInHeader, startFreeDrive } from '../ui-journey';
+import { CORRECTED } from './attempt-from-above';
 
 /* Brings a fresh page to each state the user guide pictures (#3). */
 
@@ -82,24 +83,38 @@ const briefing: State = async (page, args) => {
 
 const history: State = async (page) => {
   await openMenu(page);
-  await writeAttempts(page);
+  await writeAttempts(page, EVENING);
   await press(page, vi.openHistory);
   await expect(page.locator('.history-list')).toBeVisible();
 };
 
+/** One attempt of the history with its drawing from above (#205). */
+const attemptPath: State = async (page) => {
+  await openMenu(page);
+  await writeAttempts(page, [['2026-03-16T19:40:00+07:00', attempt(CORRECTED)]]);
+  await press(page, vi.openHistory);
+  await page.locator('[data-attempt-id]').click();
+  // As drawn from the lesson of today: with another bay, the drawing would leave out what stands around it.
+  await expect(page.locator('.path-drawing [data-part="solid"]')).not.toHaveCount(0);
+};
+
+const attempt = (change: Partial<AttemptSummary>): AttemptSummary => ({
+  stageId: 1, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
+  elapsedSimulationS: 62.4, closestSampledClearanceM: 0.62, peakSpeedMps: 1.4, directionChanges: 0,
+  curbTouches: 0, acknowledgedStepIds: [], usedAids: [], nearMisses: [], observations: [], ...change,
+});
+
+type Attempts = readonly (readonly [date: string, summary: AttemptSummary])[];
+
 /** A learner's evening: two tries at lesson 1, one at lesson 2, and lesson 2 done the next day. */
-async function writeAttempts(page: Page): Promise<void> {
-  const attempt = (change: Partial<AttemptSummary>): AttemptSummary => ({
-    stageId: 1, vehicleId: 'sedan', outcome: 'success', failureReason: null, obstacleId: null,
-    elapsedSimulationS: 62.4, closestSampledClearanceM: 0.62, peakSpeedMps: 1.4, directionChanges: 0,
-    curbTouches: 0, acknowledgedStepIds: [], usedAids: [], nearMisses: [], observations: [], ...change,
-  });
-  const attempts: [string, AttemptSummary][] = [
-    ['2026-03-14T19:05:00+07:00', attempt({ outcome: 'fail', failureReason: 'wheel-stop-mounted' })],
-    ['2026-03-14T19:12:00+07:00', attempt({})],
-    ['2026-03-14T19:26:00+07:00', attempt({ stageId: 2, outcome: 'fail', failureReason: 'missed-observation' })],
-    ['2026-03-15T20:03:00+07:00', attempt({ stageId: 2, directionChanges: 1 })],
-  ];
+const EVENING: Attempts = [
+  ['2026-03-14T19:05:00+07:00', attempt({ outcome: 'fail', failureReason: 'wheel-stop-mounted' })],
+  ['2026-03-14T19:12:00+07:00', attempt({})],
+  ['2026-03-14T19:26:00+07:00', attempt({ stageId: 2, outcome: 'fail', failureReason: 'missed-observation' })],
+  ['2026-03-15T20:03:00+07:00', attempt({ stageId: 2, directionChanges: 1 })],
+];
+
+async function writeAttempts(page: Page, attempts: Attempts): Promise<void> {
   // The app's own store writes them, so they are always in the format it reads.
   await page.evaluate(async (attempts) => {
     const path = '/src/storage/attempt-history.ts';
@@ -401,6 +416,6 @@ const roundMirror: State = async (page, args) => {
 };
 
 export const STATES: Record<string, State> = {
-  onboarding, menu, 'update-ready': updateReady, briefing, history, help, settings, calibration,
+  onboarding, menu, 'update-ready': updateReady, briefing, history, attemptPath, help, settings, calibration,
   lesson, pause, drive, contact, recap, mapOverview, roundMirror,
 };

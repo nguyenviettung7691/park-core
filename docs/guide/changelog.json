@@ -1,4 +1,7 @@
 [
+  { "edition": 31, "date": "2026-12-31", "ticket": 205,
+    "vi": "Sau mỗi lượt lái bài học, bảng kết quả nay có hình đường xe đã đi nhìn từ trên xuống, với những chỗ xe dừng và chỗ có lỗi hoặc gần vật cản nhất. Chương 9 giải thích.",
+    "en": "After each lesson attempt, the result panel now shows where the car went, seen from above, with its stops and the place of the fault or of the closest distance. Chapter 9 explains it." },
   { "edition": 28, "date": "2026-12-30", "ticket": 204,
     "vi": "Khi lái tự do, bạn có thể chọn một ô trống ở gần để tập đỗ. Park-Core tô tím ô đó, cho biết còn sai ở đâu và báo khi bạn đã đỗ đúng. Chương 10 giải thích.",
     "en": "In free drive you can choose an empty bay nearby and practise parking in it. Park-Core marks it in violet, says what is still wrong and tells you when you have parked correctly. Chapter 10 explains it." },

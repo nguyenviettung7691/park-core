@@ -126,6 +126,7 @@
   "stage:9": { "vi": "Giai đoạn 9 — Đường 1 chiều: đỗ song song thích ứng", "en": "Stage 9 – One-way street: adaptive parallel parking" },
   "weather:storm": { "vi": "Giông bão", "en": "Storm" },
   "ui:metricDetails": { "vi": "Xem chi tiết lượt lái", "en": "See attempt details" },
+  "ui:pathSlider": { "vi": "Vị trí xe trên đường đi", "en": "Position of the car on its way" },
   "ui:historyClosestClearance": { "vi": "Khoảng cách gần nhất", "en": "Closest distance" },
   "ui:historyNearMisses": { "vi": "Tình huống suýt va chạm", "en": "Near misses" },
   "ui:historyAids": { "vi": "Hỗ trợ đã dùng", "en": "Aids used" },
