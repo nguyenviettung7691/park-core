@@ -24,7 +24,7 @@ In ra để cạnh màn hình. Tên nút tay cầm, vô lăng theo hồ sơ có 
 | | Camera lùi | {key:reversingCamera} | {pad:reversingCamera} | {wheel:reversingCamera} |
 | | Quỹ đạo | {key:trajectory} | {pad:trajectory} | {wheel:trajectory} |
 | | Cảm biến | {key:sensors} | {pad:sensors} | {wheel:sensors} |
-| **Khác** | Xác nhận bước | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |
+| **Khác** | Xác nhận bước, chọn ô tập đỗ | {key:acknowledge} | {pad:acknowledge} | {wheel:acknowledge} |
 | | Tạm dừng | {key:pause} | {pad:pause} | {wheel:pause} |
 
 Tay cầm nhìn quanh bằng cần analog phải. Hai phím luôn nằm trên bàn phím: {key:sound} âm thanh, {key:fullscreen} toàn màn hình. Với vô lăng, việc nào ghi “(bàn phím)” đều gán được cho một nút khi thiết lập.

@@ -108,6 +108,7 @@ Each step in `src/render/preview.ts` does this, in order:
 3. In free drive, stop on contact, or else remember the place.
 4. Sample the parking sensors.
 5. In a lesson, check failure, then observation, then at most one lesson step, then parking.
+   In free drive, step the practice in a marked bay.
 
 Failure therefore wins when a failure and a success fall in the same step.
 
@@ -404,6 +405,19 @@ refuses a place where it would touch something. The place used and all later one
 soon after leads further back. The start comes last: if a road user is in the way there, the
 traffic goes on unseen until it is free. Nothing is loaded again. The mirrors and camera pictures are all drawn
 anew at once (`invalidatePictures`), because the drive may wait a while before it goes on.
+
+**Practising in a bay** (`src/bay-practice.ts`, #204). Free drive has no lesson, and this adds none: no steps, no
+failures, nothing saved. `createBayPractice` is asked once per physics step and uses the lessons' own `updateParking`,
+`parkingHints` and facts, with the limits of the easy level. What to know before changing it:
+
+- The bays (`src/world/practice-bays.ts`) come from each map's own layout. `emptyBays` leaves out those in which
+  something solid stands; cars and people of the traffic are looked at when the learner presses.
+  `practice-bays.sweep.test.ts` searches a way from the map's start into every bay with both cars.
+- The acknowledge action marks a bay, because free drive has no step to confirm. A press while the car moves only says
+  to stop first. Bays straight behind the car are offered last, since the learner has just left one there.
+- A car of the traffic takes the bay by standing in it for two seconds. Driving through does not count, nor does a person.
+- The outline (`src/render/practice-target.ts`) is one mesh for all bays. It is in the scene from the start, hidden, so
+  that its first draw happens while loading. It costs one draw call in each view that shows it.
 
 ## Saved data
 

@@ -1,6 +1,6 @@
 # Lái tự do
 
-Không có bài học, không có kết quả, chỉ có bạn và chiếc xe. Lái tự do không mở khóa bài học và không ghi vào lịch sử.
+Không có bài học, chỉ có bạn và chiếc xe. Lái tự do không mở khóa bài học và không ghi vào lịch sử.
 
 ## Bắt đầu một chuyến
 
@@ -42,6 +42,31 @@ Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, ch�
 {shot:map-park | Con đường qua công viên có hồ sen và nhiều cây, mỗi bên có một chỗ đỗ rải sỏi. Hợp để tập tấp vào ven đường.}
 
 {shot:map-carpark | Ba tầng, xe chạy một chiều, hai tầng dưới có mái che. Hợp để tập lên xuống dốc và rẽ vào ô xiên.}
+
+## Tập đỗ vào ô trống
+
+Muốn tập đỗ mà không cần mở bài học, bạn chọn một ô trống ở gần. Ô đó hiện màu tím như trong bài học, và Park-Core cho biết khi nào bạn đã đỗ đúng. Bản đồ nào cũng có ít nhất ba ô.
+
+{shot:bay-practice | Ô vừa chọn ở công viên. Thẻ cho biết ô ở phía nào và cách xe bao xa.}
+
+1. Dừng hẳn cách ô trống không quá 25 m, rồi nhấn {key:acknowledge}. Trên tay cầm là {pad:acknowledge}, trên vô lăng là nút bạn đã gán để xác nhận bước.
+2. Đọc thẻ {ui:bayTitle} để biết ô ở đâu. Muốn đổi sang ô khác, nhấn lại phím đó khi xe đang đứng yên.
+3. Lái vào ô, về số P, kéo phanh tay và tắt động cơ. Nếu xe đứng trong ô mà chưa đúng, thẻ ghi rõ còn sai ở đâu.
+4. Giữ yên hai giây. Bảng {ui:bayParkedTitle} hiện ra với các số đo của lần đỗ này, như ở [chương 9](09-results.md).
+5. Nhấn {ui:bayDriveOn}, rồi nhấn {key:ignition} để nổ máy và đi tiếp.
+
+Mỗi lần nhấn, Park-Core chuyển sang ô xa hơn một chút, nhiều nhất là sáu ô. Ô nằm ngay sau xe được chọn sau cùng. Nhấn thêm một lần sau ô cuối là bỏ chọn. Bạn không chọn được ô đang có xe hoặc có người đứng.
+
+Cách kiểm tra giống bài 1 đến 4: cả xe nằm trong ô và lệch không quá 8 độ. Với ô sát lề, thân xe cách lề từ 15 đến 30 cm. Đỗ chưa đúng thì chỉnh lại, không có lỗi nào làm dừng lần tập. Riêng va chạm vẫn dừng chuyến lái như thường lệ.
+
+| Khi bạn đang tập | Ô đã chọn |
+|---|---|
+| Bạn lái đi, cách ô hơn 40 m hoặc sang tầng khác | Tự bỏ chọn, không tính là lỗi |
+| Xe khác vào ô và đứng đó hai giây | Bỏ chọn, có thông báo |
+| Bạn va chạm rồi nhấn {ui:putBack} | Vẫn giữ, các số đo tính lại từ đầu |
+| Bạn nhấn {ui:resetPreview}, hoặc đổi xe hay bản đồ | Không còn |
+
+> Bảng kết quả này chỉ hiện một lần. Nó không được lưu vào lịch sử và không mở khóa bài học.
 
 ## Thời điểm
 

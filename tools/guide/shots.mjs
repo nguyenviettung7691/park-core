@@ -164,6 +164,15 @@ export const SHOTS = [
     },
   })),
   {
+    id: 'bay-practice', group: 'drive', state: 'drive',
+    // Stopped just before the gravel parking place, with its first bay marked.
+    args: {
+      map: 'park', settings: { cameraMode: 'chase' }, gear: 'D',
+      keys: [['b', 0.1], ['w', 5], ['s', 2.2], ['f', 0.05]], settleS: 0.1,
+    },
+    window: SCREEN, width: 800,
+  },
+  {
     id: 'contact', group: 'drive', state: 'contact',
     args: { map: 'two-way', settings: { cameraMode: 'chase' }, keys: [['b', 0.1]] }, window: [1024, 536], width: 800,
   },

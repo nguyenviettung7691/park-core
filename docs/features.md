@@ -126,6 +126,14 @@ performance preset.
 **World switches.** Under *Thế giới*, pedestrians, moving cars and obstacles can each be
 turned off. Obstacles are things such as parked cars, motorbikes and rocks; fixed furniture stays.
 
+**Practising in a bay.** While the car stands, the confirm control (F, R3 with D-pad down, or the button set up
+on a steering wheel) marks an empty bay within 25 m. Each further press takes the next of the six nearest, and one after the
+last clears the choice. The bay is outlined in violet as in the lessons. A card says where it is and, once the car stands
+in it, what is still wrong by the rules of the easy lessons. When the car has stood correctly in P for two seconds, with the
+parking brake on and the engine off, a short recap shows the facts once. Nothing is saved, failed or unlocked. Driving
+more than 40 m away, or to another floor, clears the bay quietly. Every map has at least three bays that both cars can
+reach, and a bay with a car or a person in it cannot be marked.
+
 **On the ground.** A soft dark patch lies under every car, so the learner sees where it stands and how near
 it is, also in the mirrors and the camera pictures. It is fainter at night, in fog and in rain.
 
