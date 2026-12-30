@@ -4,6 +4,7 @@ import type {
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
+import { NO_BAY_PRACTICE, type BayPracticeView, type BaySide, type MarkedBayView } from '../bay-practice';
 import { deviceContextVersion, formatControls, onDeviceContextChange, renderControls } from './control-text';
 import { GATE_GEARS, shifterOf } from '../vehicle/shifter';
 import { selectMostSevereWarning } from '../sensors/warnings';
@@ -23,6 +24,8 @@ export interface Hud {
   updateObservation(prompt: ObservationPrompt | null, guidance: ScenarioDefinition['guidance']): void;
   /** What stops the parked car from finishing the lesson; empty when there is nothing to say. */
   updateParkingHints(hints: readonly ParkingHint[]): void;
+  /** Free drive: the bay to practise in, or that one can be marked here. */
+  updateBayPractice(practice: BayPracticeView): void;
   /** What to do with the wheel now, and what to watch for; null when there is nothing to say. */
   updateSteeringCue(cue: SteeringCue | null): void;
   update(telemetry: VehicleTelemetry | null, source: InputSource): void;
@@ -36,6 +39,16 @@ export interface Hud {
 export function gearLabel(t: VehicleTelemetry): string {
   const stick = shifterOf(t);
   return stick.seated ? t.gear : `${GATE_GEARS[stick.row]}…`;
+}
+
+const BAY_SIDE_MESSAGES = {
+  front: 'baySideFront', 'front-right': 'baySideFrontRight', right: 'baySideRight', 'rear-right': 'baySideRearRight',
+  rear: 'baySideRear', 'rear-left': 'baySideRearLeft', left: 'baySideLeft', 'front-left': 'baySideFrontLeft',
+} as const satisfies Record<BaySide, MessageKey>;
+
+/** Where the marked bay is, such as "phía trước bên phải, 8 m". */
+function bayPlace({ inside, side, distanceM }: MarkedBayView): string {
+  return inside ? vi.bayInside : `${vi[BAY_SIDE_MESSAGES[side]]}, ${distanceM} m`;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -232,6 +245,14 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     renderParking(lastHints.length ? `${lastHints.join()}:${deviceContextVersion()}` : '', () => lastHints.map((hint) =>
       el('p', 'parking-hint', undefined, formatControls(vi[PARKING_HINT_MESSAGES[hint]]))));
   }
+  function showParkingHints(hints: readonly ParkingHint[]) {
+    lastHints = hints;
+    const hidden = hints.length === 0;
+    if (parkingNode.hidden !== hidden) parkingNode.hidden = hidden;
+    const state = hints.includes('hold') ? 'hold' : 'fix';
+    if (parkingNode.dataset.state !== state) parkingNode.dataset.state = state;
+    renderParkingHints();
+  }
   // A live region of its own too. Both lines are read together.
   const cueNode = el('div', 'steering-cue');
   cueNode.setAttribute('role', 'status');
@@ -308,15 +329,36 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     }
     return row;
   }
+  let practice: BayPracticeView = NO_BAY_PRACTICE;
+  function renderFreeDrive() {
+    const { near, target } = practice;
+    const place = target ? bayPlace(target) : '';
+    // What a press does, while the car stands.
+    const press = !target ? near > 0 ? 'bayChoose' : null
+      : target.standing && !target.inside ? target.number < target.count ? 'bayOther' : 'bayUnmark' : null;
+    const key = ['free-drive', place, target?.number, target?.count, press, deviceContextVersion()].join(':');
+    renderCoach(coach.hidden ? '' : key, () => {
+      const pressRow = el('p', 'bay-press');
+      if (press) pressRow.append(renderControls(vi[press]));
+      const below = [...(press ? [pressRow] : []), pauseHintRow()];
+      if (target) {
+        return [
+          el('p', 'step-eyebrow', undefined, `${vi.bayTitle} · ${target.number} / ${target.count}`),
+          el('p', 'bay-place', undefined, place),
+          el('p', 'step-instruction', undefined, formatControls(vi.bayTask)),
+          parkingNode, ...below,
+        ];
+      }
+      const mode = el('p', 'hud-mode');
+      mode.append(ariaHidden(el('span', 'live-dot')), el('span', '', undefined, vi.previewBadge));
+      return [mode, ...below];
+    });
+  }
   function renderLesson() {
     const lesson = lastLesson;
     coach.hidden = lesson === null && hud.dataset.session !== 'running';
     if (!lesson) {
-      renderCoach(coach.hidden ? '' : `free-drive:${deviceContextVersion()}`, () => {
-        const mode = el('p', 'hud-mode');
-        mode.append(ariaHidden(el('span', 'live-dot')), el('span', '', undefined, vi.previewBadge));
-        return [mode, pauseHintRow()];
-      });
+      renderFreeDrive();
       return;
     }
     const scenario = scenarios[lesson.stageId];
@@ -354,7 +396,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     const step = lesson ? `${lesson.stageId}:${lesson.stepIndex}` : 'free-drive';
     if (!lesson) {
       if (announcedStep !== step) {
-        setText(lessonAnnouncement, `${vi.previewBadge} ${formatControls('{pause}')} ${vi.pauseHintShort}`);
+        setText(lessonAnnouncement, `${vi.previewBadge} ${formatControls('{pause}')} ${vi.pauseHintShort}${
+          practice.near > 0 ? `. ${formatControls(vi.bayChoose)}` : ''}`);
       }
       announcedStep = step;
       return;
@@ -429,13 +472,16 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
       if (!lesson && hud.dataset.session === 'closed') announcedStep = '';
       renderLesson();
     },
-    updateParkingHints(hints) {
-      lastHints = hints;
-      const hidden = hints.length === 0;
-      if (parkingNode.hidden !== hidden) parkingNode.hidden = hidden;
-      const state = hints.includes('hold') ? 'hold' : 'fix';
-      if (parkingNode.dataset.state !== state) parkingNode.dataset.state = state;
-      renderParkingHints();
+    updateParkingHints: showParkingHints,
+    updateBayPractice(next) {
+      const before = practice.target, { target } = next;
+      practice = next;
+      if (target && target.id !== before?.id) {
+        setText(lessonAnnouncement, `${vi.bayTitle} ${target.number} / ${target.count}: ${bayPlace(target)}. ${
+          formatControls(vi.bayTask)}`);
+      }
+      showParkingHints(next.hints);
+      renderLesson();
     },
     updateSteeringCue(cue) {
       if (cueNode.hidden !== (cue === null)) cueNode.hidden = cue === null;

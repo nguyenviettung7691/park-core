@@ -1,4 +1,5 @@
 import { vi } from './messages';
+import { NO_BAY_PRACTICE } from './bay-practice';
 import { CONTACT_STOP_KEYS, contactStopKey } from './contact-stop';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, LessonRuntime, MessageKey, StageId,
@@ -473,6 +474,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     hud.updateSensors(null);
     hud.updateObservation(null, 'full');
     hud.updateParkingHints([]);
+    hud.updateBayPractice(NO_BAY_PRACTICE);
     hud.updateSteeringCue(null);
     hud.updateWeatherHint(null);
     audioUnavailable = false;
@@ -524,6 +526,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           : view.state,
         preview: 'running',
         pauseReason: null,
+        parkedFacts: null,
       };
       graphicsOffer.resumed();
       clearStatus();
@@ -652,6 +655,21 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         onParkingHints(hints) {
           if (disposed || token !== generation || mode.kind !== 'lesson') return;
           hud.updateParkingHints(hints);
+        },
+        onBayPractice(practice) {
+          if (disposed || token !== generation) return;
+          hud.updateBayPractice(practice);
+        },
+        onBayParked(facts) {
+          if (disposed || token !== generation) return;
+          resumeAttempt++;
+          resumePending = false;
+          view = { ...view, preview: 'paused', pauseReason: null, parkedFacts: facts };
+          hud.update(null, context.settings.inputSource);
+          observe(token, { kind: 'bay-parked', facts });
+          clearStatus();
+          drawScreen();
+          graphicsOffer.stopped(showGraphicsOffer);
         },
         onSteeringCue(cue) {
           if (disposed || token !== generation || mode.kind !== 'lesson') return;

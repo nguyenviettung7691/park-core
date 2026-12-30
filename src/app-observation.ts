@@ -1,4 +1,4 @@
-import type { AttemptSummary, LessonRuntime, StageId, VehicleId, VehicleTelemetry } from './contracts';
+import type { AttemptSummary, DriveFacts, LessonRuntime, StageId, VehicleId, VehicleTelemetry } from './contracts';
 import type { PreviewPauseReason } from './runtime-types';
 
 export const APP_OBSERVATION_EVENT = 'park-core:observation';
@@ -16,6 +16,7 @@ export type AppObservation = ObservationBase & (
   | { readonly kind: 'actors'; readonly active: number }
   | { readonly kind: 'outcome'; readonly summary: AttemptSummary }
   | { readonly kind: 'paused'; readonly reason: PreviewPauseReason }
+  | { readonly kind: 'bay-parked'; readonly facts: DriveFacts }
   | { readonly kind: 'resumed' }
   | { readonly kind: 'closed' }
 );

@@ -13,7 +13,7 @@ import { renderHelpPopup } from './help-popup';
 import { INFO_PAGES } from './info-content';
 import { renderInfoPopup } from './info-popup';
 import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './session-prepare';
-import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, renderRecapPopup, type PauseVariant } from './session-popups';
+import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, renderParkedPopup, renderRecapPopup, type PauseVariant } from './session-popups';
 import { renderControlsFor } from './controls-guide';
 import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
@@ -330,6 +330,12 @@ export function mountScreen(
     screen.setAttribute('aria-modal', 'true');
     screen.setAttribute('aria-label', vi.appTitle);
     renderErrorPopup(screen, state.messageKey, state.retryable, { onAction, signal: listeners.signal });
+  } else if (state.kind === 'menu' && preview === 'paused' && view?.parkedFacts) {
+    screen.setAttribute('role', 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    renderParkedPopup(screen, view.parkedFacts, {
+      onAction, signal: listeners.signal, graphicsOffer: view.graphicsOffer,
+    });
   } else if (state.kind === 'menu' && preview === 'paused') {
     pausePanel({
       kind: 'drive', vehicleId: context.selectedVehicleId, contact: view?.pauseReason === 'contact',

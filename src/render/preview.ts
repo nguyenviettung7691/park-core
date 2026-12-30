@@ -3,11 +3,12 @@ import type { World } from 'cannon-es';
 import type {
   AttemptSummary, ControllerCalibration, EnvironmentId, InputAction, InputSource, LessonRuntime,
   MessageKey, ObservationRecord, ScenarioDefinition, SensorSnapshot, VehicleId, VehicleTelemetry,
-  ActorKind, Gear, ViewSwitch,
+  ActorKind, DriveFacts, Gear, ViewSwitch,
 } from '../contracts';
 import type {
   PhysicsSnapshot, PreviewPauseReason, SceneAssets, SettingsSaveV1,
 } from '../runtime-types';
+import { createBayPractice, NO_BAY_PRACTICE, type BayPracticeView } from '../bay-practice';
 import { contactStopKey, type ContactWith } from '../contact-stop';
 import { createClock } from '../clock';
 import { createInputController } from '../input/controller';
@@ -42,10 +43,11 @@ import {
   sandboxSpawn,
 } from '../world/colliders';
 import {
-  activeActorCount, actorPoses, createActorWorld, sensorBoxes, stepActors,
+  activeActorCount, actorBoxes, actorPoses, createActorWorld, sensorBoxes, stepActors,
   type ActorPose, type ActorWorldState, type LearnerState,
 } from '../world/actors';
 import { scheduleForMode } from '../world/actor-schedules';
+import { emptyBays } from '../world/practice-bays';
 import { createPassedPlaces, freePlaces, placeAt } from '../world/put-back';
 import { showDriveNodes } from '../world/assets';
 import { mapLayouts, showsBaysInLessons } from '../world/maps/index';
@@ -75,6 +77,7 @@ import { fitDrawingBuffer } from './fit';
 import { createLampLight } from './lamp-light';
 import { switchLamps } from './lamp-switch';
 import { createLessonScene, type LessonScene } from './lesson-scene';
+import { createPracticeTarget } from './practice-target';
 import { createPropsScene } from './props-scene';
 import { mountPictureFrames } from '../views/picture-frames';
 import { createScreenArt } from '../views/screen-art';
@@ -144,6 +147,10 @@ export interface PreviewEvents {
   onParkingHints?(hints: readonly ParkingHint[]): void;
   /** Lessons 1 to 4: what to do with the wheel now; null when nothing, or when the learner switched the cues off. */
   onSteeringCue?(cue: SteeringCue | null): void;
+  /** Free drive only: the bay to practise in, or what can be marked, changed. */
+  onBayPractice?(view: BayPracticeView): void;
+  /** Free drive only: the car is parked in the marked bay, and the drive stands until `resume`. */
+  onBayParked?(facts: DriveFacts): void;
   /** The weather hint for the car's position changed (emitted on change only); null when none. */
   onWeatherHint?(key: MessageKey | null): void;
   /** The driver switched a view from a gamepad or wheel (#141); the app answers with new settings. */
@@ -413,6 +420,19 @@ export function createPreview(
       lessonScene.update(lessonRuntime);
       cleanups.push(() => lessonScene.dispose());
     }
+    const bayPractice = mode.kind === 'sandbox'
+      ? createBayPractice({ bays: emptyBays(prototype.environmentId, boxes), boxes, profile }) : null;
+    const practiceTarget = createPracticeTarget();
+    if (bayPractice) sceneContent.scene.add(practiceTarget.mesh);
+    cleanups.push(() => practiceTarget.dispose());
+    let bayView = NO_BAY_PRACTICE;
+    function showBayPractice() {
+      const view = bayPractice!.view();
+      if (view === bayView) return;
+      if (view.target?.id !== bayView.target?.id) practiceTarget.show(bayPractice!.bay()?.region ?? null);
+      bayView = view;
+      events.onBayPractice?.(view);
+    }
     const weather = createWeatherScene({
       scene: sceneContent.scene,
       vehicle: prototype.sceneAssets.vehicle,
@@ -659,25 +679,7 @@ export function createPreview(
       if (changed) events.onSteeringCue?.(cue);
     }
 
-    function completeAttempt(summary: AttemptSummary) {
-      if (!lessonEvents) return;
-      contactStopped = true;
-      stop();
-      rig.cancelTravel();
-      input.clear();
-      syncMirror(0);
-      flushDrivingFeedback();
-      audio?.suspend();
-      rumble.stop();
-      releasePointerLock();
-      events.onObservationPrompt?.(null);
-      showParkingHints(NO_PARKING_HINTS);
-      showSteering(null);
-      lessonEvents.onAttemptOutcome(summary);
-    }
-
-    function pause(reason: PreviewPauseReason, contactWith?: ContactWith) {
-      if (!running || disposed || faulted) return;
+    function halt() {
       stop();
       // Stale travel would resume with the brake released and reject; leave the stick where it is.
       rig.cancelTravel();
@@ -687,6 +689,21 @@ export function createPreview(
       audio?.suspend();
       rumble.stop();
       releasePointerLock();
+    }
+
+    function completeAttempt(summary: AttemptSummary) {
+      if (!lessonEvents) return;
+      contactStopped = true;
+      halt();
+      events.onObservationPrompt?.(null);
+      showParkingHints(NO_PARKING_HINTS);
+      showSteering(null);
+      lessonEvents.onAttemptOutcome(summary);
+    }
+
+    function pause(reason: PreviewPauseReason, contactWith?: ContactWith) {
+      if (!running || disposed || faulted) return;
+      halt();
       if (contactWith) events.onPaused(reason, contactWith);
       else events.onPaused(reason);
     }
@@ -842,6 +859,20 @@ export function createPreview(
               speedMps: current.telemetry.signedSpeedMps,
               simulationTimeS: simulationTime,
             });
+          }
+          if (bayPractice) {
+            const { parked, notice } = bayPractice.step({
+              telemetry: current.telemetry, traffic: () => actorBoxes(actorState), actions, sensors: sample,
+              activeAids: activeAids(currentSettings, current.telemetry.gear), curbTouchBegan: curbBegan,
+              nearMissIds: actorStep.nearMissIds,
+            }, 1 / 120);
+            showBayPractice();
+            if (notice) events.onNotice(notice);
+            if (parked) {
+              halt();
+              events.onBayParked?.(parked);
+              return;
+            }
           }
           if (mode.kind === 'lesson' && lessonRuntime && attemptTracker) {
             const failure = updateFailure(
@@ -1158,6 +1189,7 @@ export function createPreview(
           look.reset();
           lookPrevious = look.pose();
           lookCurrent = lookPrevious;
+          bayPractice?.startOver();
           contactStopped = false;
           views.invalidatePictures();
           draw(0, 0, lastTime);
