@@ -22,8 +22,8 @@ import {
 } from 'three';
 import type { CameraMode, Vec3Data, VehicleProfile, VehicleTelemetry } from '../contracts';
 import type { ColliderBox, RenderFrame, SceneAssets } from '../runtime-types';
-import type { GraphicsSettings } from './graphics-settings';
-import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
+import type { GraphicsQuality, GraphicsSettings } from './graphics-settings';
+import { MAIN_VIEW_LAYER, MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import { bottomSurfaceY, rayOrientedBoxDistance, toBoxWorld } from '../world/oriented-box';
 import { sampleTrajectory, trajectoryLines, type TrajectorySample } from './trajectory';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
@@ -38,11 +38,15 @@ import type { MirrorOffsets } from './mirror-adjust';
 import { headEyeLocal, LOOK_LEFT_LIMIT_RAD, LOOK_RIGHT_LIMIT_RAD, ZERO_SEAT, type SeatOffset } from './head-pose';
 import type { LookPose } from './look';
 import type { ScreenArt } from './screen-art';
+import { createRoundMirrors } from './round-mirrors';
+import type { RoundMirror } from '../world/maps/layout';
 import { wheelGround } from './surround-camera';
 import { createSurroundPicture } from './surround-picture';
 
 const MIRROR_INTERVAL_MS = 1000 / 15;
 const REVERSING_INTERVAL_MS = 1000 / 30;
+/** A round mirror of the map: small on the screen, and only the traffic in it moves on between two drawings. */
+const ROUND_INTERVAL_MS: Readonly<Record<GraphicsQuality, number>> = { high: 100, low: 200 };
 /** Of the camera screen in the car where the pictures on it lift the dark, against 1 everywhere else. */
 const SCREEN_NIGHT_LIGHT = 0.6;
 export const CAMERA_COLLISION_MARGIN_M = 0.2;
@@ -62,7 +66,7 @@ const LOCAL_RIGHT = new Vector3(1, 0, 0);
 const MIRROR_IDS = ['rear', 'left', 'right'] as const;
 type MirrorId = typeof MIRROR_IDS[number];
 /** The small pictures, which take turns: `picture-timetable.ts` says which of them a frame draws. */
-type PictureId = MirrorId | 'reversing' | 'overhead';
+type PictureId = MirrorId | 'reversing' | 'overhead' | 'round';
 
 export interface ViewOptions {
   /**
@@ -74,6 +78,8 @@ export interface ViewOptions {
   readonly nightGain?: (camera: Camera) => number;
   /** Draws the border, the name and the guide lines of the pictures over the main view, which show from outside. */
   readonly frames?: PictureFrames;
+  /** The map's round mirrors, to show what they reflect, and what hides them. Without it they keep their painted glass. */
+  readonly roundMirrors?: { readonly mirrors: readonly RoundMirror[]; readonly walls: readonly ColliderBox[] };
   /** The words on the camera screen in the car. */
   readonly screenArt?: ScreenArt;
 }
@@ -274,10 +280,10 @@ export function createViews(
   const beforeView = options.beforeView ?? (() => {});
   const driverCamera = new PerspectiveCamera(60, 1, 0.1, 100);
   driverCamera.name = 'driver-camera';
-  driverCamera.layers.mask = VIEW_LAYERS;
+  driverCamera.layers.mask = VIEW_LAYERS | 1 << MAIN_VIEW_LAYER;
   const chaseCamera = new PerspectiveCamera(60, 1, 0.1, 100);
   chaseCamera.name = 'chase-camera';
-  chaseCamera.layers.mask = VIEW_LAYERS;
+  chaseCamera.layers.mask = VIEW_LAYERS | 1 << MAIN_VIEW_LAYER;
   const overlayCamera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   overlayCamera.name = 'overhead-composite';
   overlayCamera.position.z = 1;
@@ -362,10 +368,13 @@ export function createViews(
   const surround = createSurroundPicture(renderer, scene, assets, profile, {
     quality: quality.overheadQuality, layerMask: OVERHEAD_LAYERS, path: trajectoryGroup, beforeView, nightGain,
   });
+  const round = options.roundMirrors?.mirrors.length ? createRoundMirrors(renderer, scene, {
+    ...options.roundMirrors, layerMask: VIEW_LAYERS, farM: MIRROR_FAR_M, hidden: [trajectoryGroup, highlight], beforeView,
+  }) : null;
   const timetable = createPictureTimetable<PictureId>({
     rear: MIRROR_INTERVAL_MS, left: MIRROR_INTERVAL_MS, right: MIRROR_INTERVAL_MS,
-    reversing: REVERSING_INTERVAL_MS, overhead: surround.intervalMs,
-  });
+    reversing: REVERSING_INTERVAL_MS, overhead: surround.intervalMs, round: ROUND_INTERVAL_MS[quality.mirrorQuality],
+  }, { id: 'round', from: MIRROR_IDS });
   const ground = new Matrix4();
 
   // From outside each is a card over the main view; from the driver's seat they take turns on the camera screen.
@@ -560,16 +569,18 @@ export function createViews(
     const shown = new Set<PictureId>(MIRROR_IDS);
     if (pictures.reversing) shown.add('reversing');
     if (pictures.overhead) shown.add('overhead');
+    const mainCamera = inCar ? driverCamera : chaseCamera;
+    if (round?.look(mainCamera, nowMs, everything)) shown.add('round');
     const due = timetable.next(nowMs, shown);
     for (const id of MIRROR_IDS) if (due.has(id)) drawMirror(id);
     if (due.has('reversing')) drawReversing(telemetry, path);
+    if (due.has('round') || everything) round?.draw(nowMs, everything);
     if (pictures.overhead) drawOverhead(frame, due.has('overhead'));
     overheadOpen = pictures.overhead;
     if (inCar) screen.setLight(nightGain(driverCamera) > 1 ? SCREEN_NIGHT_LIGHT : 1);
     surround.showPath(trajectoryEnabled || everything, CAMERA_SCREEN_PX.height, true);
     for (const shows of everything ? SCREEN_SHOWS : [onScreen]) screen.draw(shows, due.has('reversing'));
 
-    const mainCamera = cameraMode === 'driver' ? driverCamera : chaseCamera;
     beforeView(mainCamera);
     renderer.render(scene, mainCamera);
 
@@ -588,7 +599,8 @@ export function createViews(
       render(frame, nowMs, true);
       placePictures();
       overheadOpen = false;
-      timetable.renew('reversing', 'overhead');
+      timetable.renew('reversing', 'overhead', 'round');
+      round?.invalidate();
     },
     setLookPose(pose) {
       if (!Number.isFinite(pose.yawRad) || !Number.isFinite(pose.pitchRad)) {
@@ -606,7 +618,8 @@ export function createViews(
       timetable.renew(...MIRROR_IDS);
     },
     invalidatePictures() {
-      timetable.renew(...MIRROR_IDS, 'reversing', 'overhead');
+      timetable.renew(...MIRROR_IDS, 'reversing', 'overhead', 'round');
+      round?.invalidate();
       overheadOpen = false;
     },
     driverEyeLocal() {
@@ -615,10 +628,13 @@ export function createViews(
     mainCamera() {
       return cameraMode === 'driver' ? driverCamera : chaseCamera;
     },
-    pictureTargets: () => [...MIRROR_IDS.map((id) => mirrorTargets[id]), reversing.target, ...surround.targets, screen.target],
+    pictureTargets: () => [
+      ...MIRROR_IDS.map((id) => mirrorTargets[id]), reversing.target, ...surround.targets, screen.target,
+      ...(round ? [round.target] : []),
+    ],
     setCamera(mode) {
       // The pictures move between the cards and the screen in the car, and are new wherever they turn up.
-      if (mode !== cameraMode) timetable.renew('reversing', 'overhead');
+      if (mode !== cameraMode) timetable.renew('reversing', 'overhead', 'round');
       cameraMode = mode;
     },
     setOverhead(enabled) {
@@ -683,6 +699,7 @@ export function createViews(
         highlightGeometries[id].dispose();
       }
       screen.dispose();
+      round?.dispose();
       surround.dispose();
       reversing.dispose();
       pathMaterial.dispose();

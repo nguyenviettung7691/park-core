@@ -35,7 +35,7 @@ import {
   activeActorCount, actorPoses, createActorWorld, stepActors, type LearnerState,
 } from '../../../src/world/actors';
 import { npcCarModels, scheduleForMode } from '../../../src/world/actor-schedules';
-import { mapLayouts, showsBaysInLessons } from '../../../src/world/maps/index';
+import { mapLayouts, showsBaysInLessons, sightBlockers } from '../../../src/world/maps/index';
 import { lessonProps } from '../../../src/world/world-elements';
 import { wheelStops, wheelStopTouchingPose } from '../../../src/test/wheel-stop-pose';
 import {
@@ -377,7 +377,10 @@ async function setup() {
   const views = createViews(renderer, content.scene, assets, profiles[vehicle], boxes, {
     mirrorQuality: quality,
     overheadQuality: 'high',
-  }, { beforeView, screenArt: createScreenArt(profiles[vehicle]) });
+  }, {
+    beforeView, screenArt: createScreenArt(profiles[vehicle]),
+    roundMirrors: { mirrors: mapLayouts[environment].roundMirrors ?? [], walls: sightBlockers(environment, boxes) },
+  });
   views.resize(width, height, 1);
   views.setFov(fov);
   views.setOverhead(true);

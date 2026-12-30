@@ -13,7 +13,7 @@ import { orientedRectangle, polygonsOverlap } from '../footprint';
 import { boxQuaternion, groundBelow, rayOrientedBoxDistance, toBoxWorld } from '../oriented-box';
 import { DEFAULT_WORLD_ELEMENTS } from '../world-elements';
 import { colliderPolygon, inBand, verticalExtent } from './layout-test-utils';
-import type { LayoutSolid, MapLayout } from './layout';
+import { SEE_THROUGH, type LayoutSolid, type MapLayout } from './layout';
 
 // Test helper: can a learner, anywhere they can drive, see a car appear or vanish?
 
@@ -260,11 +260,6 @@ export function chaseEyes(layout: MapLayout): (place: Place) => readonly Vec3Dat
     return eyes.filter(([eyeX, eyeY, eyeZ]) => eyeY >= 0 || !underGround(eyeX, eyeZ));
   };
 }
-
-/** Solids drawn with gaps, leaves or panes: they stop a car, not a look. */
-const SEE_THROUGH: ReadonlySet<LayoutSolid['art']> = new Set(['glass', 'rail', 'fence', 'boom', 'stall', 'cafe', 'plants',
-  'cart', 'shelter', 'sign', 'lotus', 'platform', 'pavilion', 'exercise', 'lamp', 'grove', 'temple',
-  'mirror']);
 
 /** What always hides what is behind it: neither boundaries nor props. */
 function sightBlockers(layout: MapLayout): readonly ColliderBox[] {

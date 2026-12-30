@@ -19,7 +19,7 @@ import { toBoxLocal } from './oriented-box.ts';
 import { authorPropTemplates } from '../../tools/asset-designs/props.mjs';
 import {
   projectRoot, generator, assetIds, temporaryRoots, removeTemporaryRoots, readGlbBytes, assetPath,
-  triangleCount, CANOPY_BASE_M, childNames, meshPositions, builtGlb, expectSameBytes,
+  triangleCount, CANOPY_BASE_M, childNames, drawnMeshes, meshPositions, builtGlb, expectSameBytes,
 } from './generate-assets-test-utils.mjs';
 
 describe('prop template designs', () => {
@@ -118,6 +118,23 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
     carpark: carparkLayout };
   const layouts = promotedLayouts;
 
+  it.each(['garage', 'carpark'])('paints the glass of every round mirror in the %s where the live picture covers it (#202)', (id) => {
+    const bytes = builtGlb(id), json = readGlbBytes(bytes);
+    const points = drawnMeshes(json).flatMap((name) => meshPositions(json, bytes, name));
+    for (const { at, look, glassM } of layouts[id].roundMirrors) {
+      const [lookX, lookZ] = look.map((value) => value / Math.hypot(...look));
+      // The common size of real ones for car parks.
+      expect(glassM).toBe(0.4);
+      const near = points.map(([x, y, z]) => [x - at[0], y - at[1], z - at[2]]).filter((p) => Math.hypot(...p) < 0.6)
+        .map(([x, y, z]) => ({ ahead: x * lookX + z * lookZ, out: Math.hypot(x * lookZ - z * lookX, y) }));
+      const ring = (outM) => near.filter(({ ahead, out }) => ahead > 0 && ahead < 0.03 && Math.abs(out - outM) < 2e-3);
+      expect(ring(glassM).length, `glass at ${at}`).toBeGreaterThanOrEqual(12);
+      expect(ring(glassM + 0.05).length, `rim at ${at}`).toBeGreaterThanOrEqual(24);
+      // Nothing stands before the glass but its hood, if it has one.
+      expect(near.filter(({ ahead, out }) => ahead > 0.03 && out < glassM)).toEqual([]);
+    }
+  });
+
   it('lists no candidate once the carpark is approved', () => {
     expect(CANDIDATE_ENVIRONMENT_IDS).toEqual([]);
   });
@@ -190,12 +207,12 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
 
   it('builds every map byte for byte as approved', () => {
     const approved = {
-      garage: '967aa43ad2f560fdbe31f08ab25215077d15af65d657cc25eb65fffbd12087f5',
+      garage: '0bbdd142f4e387f1d0ffc720ecc95a265402fbec672e392c1c41e2354745c257',
       roadside: '7cccc6208cfceb3dcf44acff309a445d30e89847f88d080022ac15b2eb6f1c1a',
       alley: 'ccb2aec9b10409350d383b924d3c551c3b0b5c0edc22a22be0e82137a62a0e7c',
       'two-way': 'ee774a9b4a8a32901a60939aa084e9320360abcea60f5dfd7494b299bd514275',
       park: '3f55045e051d235e1acf507f1c27c4b6d4d1eec2091a102244f15c4655dc0287',
-      carpark: '1625cb13ba91507d07d65a78939f4611c48fc08866528a50e38f8095c73b5c13',
+      carpark: '84c7a37933953ba8427838db9528d9887db2c5d42f57bfeb35b3a6e79ee7acfb',
     };
     for (const [id, sha256] of Object.entries(approved)) {
       expect(createHash('sha256').update(builtGlb(id)).digest('hex'), id).toBe(sha256);

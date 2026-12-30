@@ -43,6 +43,8 @@ Just starting? Choose {map:garage}. For parking beside a kerb, choose {map:roads
 
 {shot:map-carpark | Three levels, one-way, the lower two covered. Good for driving on ramps and entering angled bays.}
 
+In {map:garage} and {map:carpark}, round mirrors hang at the blind corners. [Chapter 6](06-views.md) shows how to use them.
+
 ## Time of day
 
 The time of day changes only the light, not how the car drives.

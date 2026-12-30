@@ -18,7 +18,7 @@ import { solidFaces } from './wall-art.mjs';
 // Eight meshes in all, so that whatever the learner looks at, with every lamp and all the traffic on,
 // stays within the draw calls a frame may take.
 
-export { basementMirrors, basementSigns } from './basement-hung.mjs';
+export { basementSigns } from './basement-hung.mjs';
 export { basementArrows, bayNames } from './basement-paint.mjs';
 export { basementWords } from './basement-rooms.mjs';
 

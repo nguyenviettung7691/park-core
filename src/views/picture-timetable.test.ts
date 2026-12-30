@@ -91,4 +91,55 @@ describe('createPictureTimetable', () => {
     expect(Math.max(...frames.slice(1).map((drawn) => drawn.size))).toBe(3);
     expect(frames.filter((drawn) => drawn.has('extra')).length).toBeGreaterThanOrEqual(149);
   });
+
+  describe('with a picture that is never drawn together with some of the others (#202)', () => {
+    const MORE = { ...PICTURES, round: 100 };
+    type More = keyof typeof MORE;
+    const MIRRORS = ['rear', 'left', 'right'] as const;
+    const IN_CAR = new Set<More>([...MIRRORS, 'round']), EVERYTHING = new Set(Object.keys(MORE) as More[]);
+    const create = () => createPictureTimetable<More>(MORE, { id: 'round', from: MIRRORS });
+    const clashes = (drawn: ReadonlySet<More>) => drawn.has('round') && MIRRORS.some((id) => drawn.has(id));
+
+    it.each([30, 45, 60, 75, 120, 144, 240])('keeps them apart at %s Hz, and draws none of them less often', (hz) => {
+      for (const shown of [IN_CAR, EVERYTHING]) {
+        const times = frameTimes(hz, 20), timetable = create();
+        const frames = times.map((time) => timetable.next(time, shown));
+        expect(frames.filter(clashes)).toEqual([]);
+        for (const id of shown) {
+          const drawn = times.filter((_, i) => frames[i]!.has(id));
+          expect(drawn.length, id).toBeGreaterThanOrEqual(onClocksOfTheirOwn(times, MORE[id]) - 1);
+          const gaps = drawn.slice(1).map((time, i) => time - drawn[i]!);
+          expect(Math.max(...gaps), id).toBeLessThanOrEqual(1.5 * MORE[id] + 2.2 * 1000 / hz);
+        }
+      }
+    });
+
+    it('still draws all of them on a computer that is too slow for it', () => {
+      const times = frameTimes(20, 20), timetable = create();
+      const frames = times.map((time) => timetable.next(time, IN_CAR));
+      expect(frames.filter(clashes)).toEqual([]);
+      for (const id of IN_CAR) expect(frames.filter((drawn) => drawn.has(id)).length, id).toBeGreaterThan(20 * 5);
+    });
+
+    it('draws it in the frame after it comes on where the others are due as well, or at once', () => {
+      const start = create();
+      expect([...start.next(0, IN_CAR)]).toEqual(MIRRORS);
+      expect([...start.next(1000 / 60, IN_CAR)]).toEqual(['round']);
+
+      const mirrors = new Set<More>(MIRRORS);
+      for (let quiet = 1; quiet < 30; quiet++) {
+        const timetable = create();
+        for (let i = 0; i < quiet; i++) timetable.next(i * 1000 / 60, mirrors);
+        expect([...timetable.next(quiet * 1000 / 60, IN_CAR)]).toEqual(['round']);
+      }
+    });
+
+    it('draws it after the others when all are renewed', () => {
+      const timetable = create();
+      for (const time of frameTimes(60, 1)) timetable.next(time, IN_CAR);
+      timetable.renew(...IN_CAR);
+      expect([...timetable.next(1000, IN_CAR)]).toEqual(MIRRORS);
+      expect([...timetable.next(1000 + 1000 / 60, IN_CAR)]).toEqual(['round']);
+    });
+  });
 });

@@ -54,6 +54,18 @@ Trên tay cầm, nhấn nhanh {pad:mirror} và dùng D-pad thay phím mũi tên.
 
 > Chỉnh hỏng? Nhấn {ui:resetMirrors} trong {ui:settingsTitle}, ở mục {ui:viewTab}.
 
+## Gương cầu lồi ở góc khuất
+
+Ở các góc khuất của {map:garage} và {map:carpark} có treo gương cầu lồi, như trong bãi xe thật. Gương cho bạn thấy phía sau góc tường, khi bạn chưa nhìn thẳng tới đó được.
+
+{shot:round-mirror | Dừng trước một góc cua trong bãi xe. Gương cho thấy một chiếc xe còn khuất sau tường.}
+
+1. Dừng xe trước góc cua và nhìn vào gương cầu lồi.
+2. Mọi thứ trong gương đều nhỏ và có vẻ ở xa. Xe bạn thấy trong đó thật ra ở gần hơn, nên hãy nhường nó đi trước.
+3. Khi bạn nhìn thẳng vào gương, xe hiện ở nửa bên phải gương là xe đến từ bên phải bạn.
+
+> Trong bài học, nhìn vào gương cầu lồi không được tính là đã nhìn gương xe. Khi chất lượng đồ họa là {ui:graphicsPresetPerformance}, gương cầu lồi chỉ có hình vẽ sẵn, nên bạn phải tự nhìn qua góc tường.
+
 ## Màn hình camera trong xe
 
 Như trên nhiều xe thật, ở giữa xe, cạnh bảng đồng hồ, có một màn hình cho camera 360° và camera lùi. Màn hình chỉ hiện một hình mỗi lúc và tự đổi khi bạn vào số:

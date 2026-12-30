@@ -1,14 +1,15 @@
 import {
-  Color, Group, HemisphereLight, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
+  Color, Group, HemisphereLight, type BufferGeometry, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
   Quaternion, Scene, ShaderMaterial, SpotLight, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BodyPose, Vec3Data, VehicleId, VehicleTelemetry } from '../contracts';
-import type { ColliderBox, RenderFrame } from '../runtime-types';
+import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER, type ColliderBox, type RenderFrame } from '../runtime-types';
 import { buildPrototypeScene } from '../render/prototype';
 import { profiles } from '../vehicle/profiles';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
 import { deriveGeometry } from '../vehicle/geometry';
+import type { RoundMirror } from '../world/maps/layout';
 import type { GraphicsSettings } from './graphics-settings';
 import { createViews, type ViewOptions } from './cameras';
 import type { ScreenArt } from './screen-art';
@@ -1305,5 +1306,212 @@ describe('the camera screen in the dashboard (#201)', () => {
     expect(glass.material).not.toBe(during);
     expect((glass.material as MeshBasicMaterial).map).toBeNull();
     car.content.dispose();
+  });
+});
+
+describe('the round mirrors of a map (#202)', () => {
+  const fixtures: ReturnType<typeof makeFixture>[] = [];
+  afterEach(() => { for (const { views, content } of fixtures.splice(0)) { views.dispose(); content.dispose(); } });
+
+  /** Right ahead of the learner, who stands at the origin and looks along -Z. */
+  const AHEAD: RoundMirror = { at: [0, 2.5, -10], look: [0, 1], glassM: 0.4 };
+  const wall = (centerM: Vec3Data, halfExtentsM: Vec3Data): ColliderBox =>
+    ({ id: `wall ${centerM}`, kind: 'obstacle', centerM, halfExtentsM, yawRad: 0 });
+
+  function open(mirrors: readonly RoundMirror[] = [AHEAD], walls: readonly ColliderBox[] = [],
+    mirrorQuality: 'high' | 'low' = 'high', options: ViewOptions = {}) {
+    const fixture = makeFixture([], { mirrorQuality, overheadQuality: 'high' }, { ...options, roundMirrors: { mirrors, walls } });
+    fixtures.push(fixture);
+    fixture.views.resize(1280, 720, 1);
+    const glass = () => fixture.content.scene.getObjectByName('round-mirrors') as Mesh<BufferGeometry, ShaderMaterial> | undefined;
+    /** How far the live picture covers the painted one in each mirror, as the last frame had it: 0 where it is not drawn. */
+    const covers = () => mirrors.map((_, i) => (glass()?.visible ? glass()!.material.uniforms.uShown!.value[i] as number : 0));
+    let timeMs = 0;
+    /** Frames of a 60 Hz screen. */
+    const run = (seconds: number, frame = makeFrame()) => Array.from({ length: Math.round(seconds * 60) }, () => {
+      const from = fixture.renderer.calls.length;
+      fixture.draw(timeMs, frame);
+      timeMs += 1000 / 60;
+      const calls = fixture.renderer.calls.slice(from), names = calls.map(({ camera }) => camera.name);
+      return {
+        round: calls.filter(({ camera }) => camera.name === 'round-mirror-camera'),
+        mirrors: names.filter((name) => /^mirror-/.test(name)), covers: covers(),
+      };
+    });
+    return { ...fixture, glass, covers, run };
+  }
+  const drawings = (frames: ReturnType<ReturnType<typeof open>['run']>) => frames.reduce((sum, { round }) => sum + round.length, 0);
+
+  it('draws the one ahead ten times a second, at most once in a frame and never beside a mirror of the car', () => {
+    const frames = open().run(10);
+    expect(Math.max(...frames.map(({ round }) => round.length))).toBe(1);
+    expect(frames.filter(({ round, mirrors }) => round.length > 0 && mirrors.length > 0)).toEqual([]);
+    expect(drawings(frames)).toBeGreaterThanOrEqual(98);
+    expect(drawings(frames)).toBeLessThanOrEqual(102);
+    for (const id of ['rear', 'left', 'right']) {
+      expect(frames.filter(({ mirrors }) => mirrors.includes(`mirror-${id}-camera`)).length, id).toBeGreaterThanOrEqual(149);
+    }
+  });
+
+  it('draws it half as often at low mirror quality', () => {
+    const count = drawings(open([AHEAD], [], 'low').run(10));
+    expect(count).toBeGreaterThanOrEqual(48);
+    expect(count).toBeLessThanOrEqual(52);
+  });
+
+  it.each([
+    ['that is behind the learner', { ...AHEAD, at: [0, 2.5, 10], look: [0, -1] }, []],
+    ['that looks the other way', { ...AHEAD, look: [0, -1] }, []],
+    ['too far away to make anything out', { ...AHEAD, at: [0, 2.5, -45] }, []],
+    ['behind a wall', AHEAD, [wall([0, 1.5, -6], [4, 1.5, 0.1])]],
+    ['on the deck above', { ...AHEAD, at: [0, 4.5, -12] }, [wall([0, 2.9, 0], [20, 0.1, 20])]],
+  ] as const)('spends nothing on one %s', (_what, mirror, walls) => {
+    const { run, glass } = open([mirror as RoundMirror], walls);
+    expect(drawings(run(1))).toBe(0);
+    expect(glass()!.visible).toBe(false);
+  });
+
+  it('needs nothing at all on a map without them', () => {
+    const { run, glass, views } = open([]);
+    expect(drawings(run(1))).toBe(0);
+    expect(glass()).toBeUndefined();
+    expect(views.pictureTargets()).toHaveLength(makeFixture().views.pictureTargets().length);
+  });
+
+  it('has the picture ready before a mirror comes out from behind a corner', () => {
+    // The wall ends just left of the line from the driver to the mirror's near edge.
+    const at = (edgeX: number) => drawings(open([AHEAD], [wall([edgeX + 5, 1.5, -6], [5, 3, 0.1])]).run(0.5));
+    expect(at(-3)).toBe(0);
+    expect(at(-0.75)).toBeGreaterThan(0);
+  });
+
+  it('takes turns between two in view, one of them in a frame, and both keep up', () => {
+    const { run, covers } = open([{ ...AHEAD, at: [-2, 2.5, -10] }, { ...AHEAD, at: [3, 2.5, -14] }]);
+    const frames = run(3);
+    expect(Math.max(...frames.map(({ round }) => round.length))).toBe(1);
+    const viewports = frames.flatMap(({ round }) => round.map(({ viewport }) => viewport.x));
+    const [first, second] = [...new Set(viewports)];
+    expect(second).toBeDefined();
+    for (const x of [first, second]) expect(viewports.filter((other) => other === x).length).toBeGreaterThan(8);
+    expect(covers()).toEqual([1, 1]);
+  });
+
+  it('is on the screen alone: no mirror and no camera picture has a mirror in a mirror', () => {
+    const { run, glass, renderer, views } = open();
+    views.setOverhead(true);
+    views.setReversingCamera(true);
+    run(0.5, makeFrame([0, 0.52, 0], 0, 0, 'R'));
+    const seesGlass = ({ layerMask }: RenderCall) => (layerMask & glass()!.layers.mask) !== 0;
+    const by = new Map(renderer.calls.map((call) => [call.camera.name, seesGlass(call)]));
+    expect(by.get('driver-camera')).toBe(true);
+    for (const [name, sees] of by) if (name !== 'driver-camera') expect(sees, name).toBe(false);
+    views.setCamera('chase');
+    run(0.1);
+    expect(seesGlass(lastCameraCall(renderer, 'chase-camera'))).toBe(true);
+  });
+
+  it("shows the learner's own car whole, without the path estimate", () => {
+    const { run, renderer, content, views } = open();
+    views.setTrajectory(true);
+    const path = content.scene.getObjectByName('trajectory-estimate')!, seen = new Map<string, boolean>();
+    renderer.onRender = () => seen.set(renderer.calls.at(-1)!.camera.name, path.visible);
+    run(0.5);
+    expect(seen.get('round-mirror-camera')).toBe(false);
+    expect(seen.get('driver-camera')).toBe(true);
+    const { layerMask } = lastCameraCall(renderer, 'round-mirror-camera');
+    for (const layer of [0, MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER]) expect(layerMask & 1 << layer).not.toBe(0);
+  });
+
+  it('puts the path estimate back when a drawing throws', () => {
+    const { run, renderer, content, views } = open();
+    views.setTrajectory(true);
+    renderer.onRender = () => { if (renderer.calls.at(-1)!.camera.name === 'round-mirror-camera') throw new Error('lost'); };
+    expect(() => run(0.5)).toThrow('lost');
+    expect(content.scene.getObjectByName('trajectory-estimate')!.visible).toBe(true);
+    renderer.onRender = null;
+  });
+
+  it('looks out from the glass to where the driver sees in it, with the light of that place', () => {
+    const lit: string[] = [];
+    const { run, renderer } = open([AHEAD], [], 'high', { beforeView: (camera) => lit.push(camera.name) });
+    run(0.5);
+    const { camera } = lastCameraCall(renderer, 'round-mirror-camera');
+    const place = camera.getWorldPosition(new Vector3()), way = camera.getWorldDirection(new Vector3());
+    expect(place.distanceTo(new Vector3(...AHEAD.at))).toBeLessThan(0.15);
+    // The driver looks up into it, so it looks back over the driver's head.
+    expect(way.z).toBeGreaterThan(0.95);
+    expect(way.y).toBeGreaterThan(0.05);
+    expect(lit).toContain('round-mirror-camera');
+  });
+
+  it('comes over the painted picture little by little, and stays', () => {
+    const frames = open().run(1).map(({ covers }) => covers[0]!);
+    expect(frames[0]).toBe(0);
+    const steps = frames.slice(1).map((now, i) => now - frames[i]!);
+    expect(Math.max(...steps)).toBeLessThan(0.1);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+    expect(frames[Math.round(0.4 * 60)]).toBe(1);
+    expect(frames.at(-1)).toBe(1);
+  });
+
+  it('keeps its picture behind a pillar that passes by, and never brings back an old one', () => {
+    const pillar: ColliderBox[] = [];
+    const { run, covers } = open([AHEAD], pillar);
+    run(1);
+    const hide = (seconds: number) => {
+      pillar.push(wall([0, 1.5, -6], [4, 3, 0.1]));
+      run(seconds);
+      pillar.length = 0;
+      return run(0.2);
+    };
+    expect(Math.min(...hide(0.3).map((frame) => frame.covers[0]!))).toBe(1);
+    // Hidden for long: from the painted picture again.
+    expect(hide(5)[0]!.covers[0]).toBeLessThan(0.1);
+    run(0.5);
+    expect(covers()).toEqual([1]);
+  });
+
+  it('shows no picture from before when the car is put back somewhere else', () => {
+    const { run, views } = open();
+    run(1);
+    views.invalidatePictures();
+    const [first, second] = run(0.05);
+    expect(first).toMatchObject({ mirrors: { length: 3 }, round: { length: 0 }, covers: [0] });
+    expect(second).toMatchObject({ mirrors: { length: 0 }, round: { length: 1 } });
+  });
+
+  it('is new after the change between the seat and the outside view', () => {
+    const { run, views } = open();
+    run(1);
+    for (const mode of ['chase', 'driver'] as const) {
+      views.setCamera(mode);
+      expect(drawings(run(2 / 60))).toBe(1);
+    }
+  });
+
+  it('is drawn once while loading wherever it hangs, like every other picture', () => {
+    const { views, renderer, content, glass } = open([{ ...AHEAD, at: [0, 2.5, 40], look: [0, -1] }]);
+    const seen = new Map<string, boolean>();
+    renderer.onRender = () => seen.set(renderer.calls.at(-1)!.camera.name, glass()!.visible);
+    const frame = makeFrame([0, 0.52, 0], 0, 0, 'P');
+    content.apply(frame, new PerspectiveCamera());
+    views.renderEverything(frame, 0);
+    expect(renderer.calls.filter(({ camera }) => camera.name === 'round-mirror-camera')).toHaveLength(1);
+    expect(seen.get('driver-camera')).toBe(true);
+    expect(views.pictureTargets()).toContain(lastCameraCall(renderer, 'round-mirror-camera').target);
+    views.render(frame, 0);
+    expect(glass()!.visible).toBe(false);
+    expect(renderer.calls.filter(({ camera }) => camera.name === 'round-mirror-camera')).toHaveLength(1);
+  });
+
+  it('gives back all it took', () => {
+    const { run, views, renderer, content, glass } = open();
+    run(0.5);
+    const { target } = lastCameraCall(renderer, 'round-mirror-camera'), mesh = glass()!;
+    const spies = [target!, mesh.geometry, mesh.material].map((thing) => vi.spyOn(thing as { dispose(): void }, 'dispose'));
+    views.dispose();
+    views.dispose();
+    for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
+    expect(content.scene.getObjectByName('round-mirrors')).toBeUndefined();
   });
 });

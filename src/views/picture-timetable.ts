@@ -6,12 +6,14 @@
  * time since the frame before. Over time each is drawn as often as its interval says, whatever the refresh rate,
  * but at most once in a frame.
  *
- * One more picture is one more entry in `intervalsMs`, and a draw where the caller goes through the due ones.
+ * One more picture is one more entry in `intervalsMs`, and a draw where the caller goes through the due ones. One that
+ * takes too long to share a frame with some of the others is kept apart from them (#202).
  */
 export interface PictureTimetable<Id extends string> {
   /**
    * The pictures to draw in the frame at `nowMs`. One that was not in `shown` in the frame before is always among
-   * them, so that it never opens on an old or empty picture.
+   * them, so that it never opens on an old or empty picture; but the one that is kept apart waits for the next frame
+   * without the others.
    */
   next(nowMs: number, shown: ReadonlySet<Id>): ReadonlySet<Id>;
   /** Makes the next frame draw these, whatever else is due. */
@@ -34,11 +36,15 @@ const BEHIND_WEIGHT = 0.5;
 
 export function createPictureTimetable<Id extends string>(
   intervalsMs: Readonly<Record<Id, number>>,
+  /** `id` is never drawn in the same frame as one of `from`. */
+  apart?: { readonly id: Id; readonly from: readonly Id[] },
 ): PictureTimetable<Id> {
   const ids = Object.keys(intervalsMs) as Id[];
   /** One that is missing here is drawn at once. */
   const turns = new Map<Id, Turn>();
   let lastMs = Number.NEGATIVE_INFINITY;
+  const clashes = (id: Id, due: ReadonlySet<Id>) => apart !== undefined &&
+    (id === apart.id ? apart.from.some((other) => due.has(other)) : due.has(apart.id) && apart.from.includes(id));
 
   return {
     next(nowMs, shown) {
@@ -51,17 +57,23 @@ export function createPictureTimetable<Id extends string>(
         const turn = turns.get(id);
         if (!shown.has(id)) {
           turns.delete(id);
-        } else if (!turn) {
+        } else if (!turn && id !== apart?.id) {
           turns.set(id, { drawnAtMs: nowMs, behind: 0 });
           due.add(id);
         } else {
-          turn.behind += Math.min(1, passedMs / intervalsMs[id]);
-          owed += turn.behind;
-          waiting.push({ id, turn, urgency: (nowMs - turn.drawnAtMs) / intervalsMs[id] + BEHIND_WEIGHT * turn.behind });
+          const now = turn ?? { drawnAtMs: Number.NEGATIVE_INFINITY, behind: 1 };
+          if (turn) turn.behind += Math.min(1, passedMs / intervalsMs[id]);
+          else turns.set(id, now);
+          owed += now.behind;
+          waiting.push({ id, turn: now, urgency: (nowMs - now.drawnAtMs) / intervalsMs[id] + BEHIND_WEIGHT * now.behind });
         }
       }
       waiting.sort((a, b) => b.urgency - a.urgency);
-      for (const { id, turn } of waiting.slice(0, Math.floor(owed + ROUNDING))) {
+      let left = Math.floor(owed + ROUNDING);
+      for (const { id, turn } of waiting) {
+        if (left <= 0) break;
+        if (clashes(id, due)) continue;
+        left -= 1;
         turn.drawnAtMs = nowMs;
         turn.behind -= 1;
         due.add(id);
