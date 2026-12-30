@@ -48,7 +48,7 @@ The indicators tell others where you are about to turn or pull in. When the haza
 
 The headlights help you see in the dark or in fog. The wipers clear rain off the windscreen.
 
-1. Press {key:headlights} to turn on the headlights.
+1. Press {key:headlights} to turn on the headlights. You also see them shine when you look at the car from outside.
 2. Press {key:wipers} to turn on the wipers.
 3. Press the same key again when you no longer need them.
 

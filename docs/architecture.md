@@ -61,6 +61,12 @@ sets their `visible`, and they draw nothing themselves. Lamps fade in fog at hal
 that braking still shows. The reversing camera leaves out the learner's own lamps: it sits right behind them,
 and their glow would cover the corners of its picture.
 
+The lit headlamps are not in the models. `addHeadlamps` in the same file lays them just over the model's
+headlamps, on the learner's car and on the other cars alike. Their halos belong to the same mesh, so they
+take no draw call of their own. Each halo turns to the camera, is bright from straight ahead and gone from
+the side, and stands in the plane across the nose of the car: the car never cuts it, and a wall hides it.
+They follow the headlight switch with the beams, also with the engine off.
+
 Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
 for simple lit ones at load, so time of day, weather and headlights work. It adds one small
 shader patch, which keeps the dashboard readable at night. three.js compiles one program

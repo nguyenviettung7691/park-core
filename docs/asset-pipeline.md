@@ -282,6 +282,8 @@ clones also fit their bounds without the `*Lit` nodes). Their vertex colours hav
 alpha, for the soft glow round a lamp. In the app `src\render\car-lamps.ts` draws all lit
 lamps of a car in one call, so a new lamp must be named in its `CAR_LAMPS`.
 Every panel must face outwards: a lamp seen from behind is not drawn.
+The lit headlamps are not nodes of the model: `HEADLAMP_FACES` in that file has their places, so change it
+with the headlamps of a model. `src\render\car-lamps.test.ts` fails while they differ.
 The driven exterior uses outward-only opaque glazing: no transparency sorting,
 with open interior sightlines. That glazing is excluded from mirror passes.
 `ParkedGlazing` is hidden on the driven car and enabled on parked clones.
