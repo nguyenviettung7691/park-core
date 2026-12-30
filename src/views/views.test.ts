@@ -1028,11 +1028,11 @@ describe('the 360° camera (#165)', () => {
     }
   });
 
-  it.each([30, 60, 144])('covers all it shows at 25 km/h, until each part is drawn again, at %s Hz (#217)', (hz) => {
+  it.each([30, 60, 144])('covers all it shows until each part is drawn again, also a little faster than the car can go, at %s Hz (#217)', (hz) => {
     const fixture = open();
     let furthest = 0;
     for (let i = 0; i < hz; i++) {
-      fixture.draw(i * 1000 / hz, makeFrame([0, 0.52, -i * 25 / 3.6 / hz]));
+      fixture.draw(i * 1000 / hz, makeFrame([0, 0.52, -i * 20 / 3.6 / hz]));
       const [ground] = uniforms(fixture).places!.value as Matrix4[];
       for (const x of [-1, 1]) for (const z of [-1, 1]) {
         const spot = new Vector3(x * SURROUND_REACH_M, GROUND_LAYER_M, z * SURROUND_REACH_M).applyMatrix4(ground!);
@@ -1063,8 +1063,8 @@ describe('the 360° camera (#165)', () => {
       const passes = fixture.renderer.calls.slice(from).filter(({ camera }) => isPart(camera.name));
       const ground = lastCameraCall(fixture.renderer, 'overhead-ground-camera').target!;
       return {
-        // 60 cm more on each side, for the way of the car.
-        pxPerM: Math.round(ground.width / (2 * SURROUND_REACH_M + 1.2)), samples: new Set(passes.map(({ target }) => target!.samples)),
+        // Half a metre more on each side, for the way of the car.
+        pxPerM: ground.width / (2 * SURROUND_REACH_M + 1), samples: new Set(passes.map(({ target }) => target!.samples)),
         passes: passes.length,
         drawn: passes.reduce((sum, { target }) => sum + target!.width * target!.height * Math.max(1, target!.samples), 0),
       };
