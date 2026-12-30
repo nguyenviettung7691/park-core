@@ -7,7 +7,7 @@ import type { AttemptSummary } from '../../src/contracts';
 export const CORRECTED: Partial<AttemptSummary> = {
   stageId: 8, elapsedSimulationS: 37.9, closestSampledClearanceM: 0.13, peakSpeedMps: 0.8, directionChanges: 2,
   path: { bay: [-420, 187, 130, 270, -900], moments: [
-  0, 220, -45, -900, 140, 0, 0, 0, 8, -21, -6, 25, 4, -18, -4, 20, 4, -24, -5, 27,
+    0, 220, -45, -900, 140, 0, 0, 0, 8, -21, -6, 25, 4, -18, -4, 20, 4, -24, -5, 27,
     4, -29, -4, 32, 4, -29, -2, 32, 4, -29, -1, 32, 4, -30, 1, 32, 4, -29, 3, 32,
     4, -29, 4, 32, 4, -28, 6, 32, 4, -28, 8, 28, 4, -26, 11, 19, 4, -24, 15, 8,
     4, -23, 17, -3, 4, -21, 18, -14, 4, -21, 20, -20, 4, -20, 20, -27, 4, -22, 20, -30,

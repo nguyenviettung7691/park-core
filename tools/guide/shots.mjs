@@ -146,7 +146,7 @@ export const SHOTS = [
   {
     // `drive`: the drawing shows what stands on the map.
     id: 'attempt-path', group: 'drive', state: 'attemptPath', window: [1280, 1000],
-    crop: '.path-drawing, .path-view__slider', width: 800,
+    crop: '.path-drawing, .path-view__slider', zoom: 2, width: 800,
     // 1 start, 2 bay, 3 stop, 4 closest distance, 5 slider.
     markers: [
       '[data-part="start"]', '[data-part="bay"]', { selector: '[data-part="stop"]', place: 'above' },
