@@ -6,6 +6,11 @@ import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from '../ui/condition-labels';
 import { npcCarModels, scheduleForMode } from '../world/actor-schedules';
 import { loadSceneAssets as defaultLoadSceneAssets } from '../world/assets';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
+import { createComputerDetails } from '../storage/computer-details';
+import type { StoragePort } from '../storage/persistence';
+import { measureRefreshHz, readComputer as defaultReadComputer, type ComputerReading } from './computer';
+import { createDetailsForm } from './details-form';
+import { element } from './dom';
 import { DEFAULT_TIMING, createMeasurement, type Measurement, type MeasurementTiming } from './metrics';
 import { getGraphicsSuggestions, isReferenceComparable } from './results';
 import {
@@ -43,6 +48,11 @@ export interface BenchmarkPageOptions {
   /** Read when a case starts so a mounted panel uses the latest saved choices. */
   readonly getSettings?: () => SettingsSaveV1;
   readonly onSettingsLockChange?: (locked: boolean) => void;
+  /** What the browser says about the computer. */
+  readonly readComputer?: (renderer: EnvironmentInfo['renderer']) => Promise<ComputerReading>;
+  readonly measureRefresh?: () => Promise<number | null>;
+  /** Where the details of the computer are kept. */
+  readonly getStorage?: () => StoragePort | null;
 }
 
 type BenchmarkGraphicsSettings = Pick<SettingsSaveV1,
@@ -97,23 +107,6 @@ export function downloadJson(
   }
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-
-const FIELDS: readonly { key: string; label: string; hint: string; type?: string }[] = [
-  { key: 'cpu', label: 'CPU thực tế', hint: 'Tên CPU và số nhân' },
-  { key: 'gpu', label: 'GPU thực tế', hint: 'Tên GPU và dung lượng VRAM' },
-  { key: 'ram', label: 'RAM thực tế', hint: 'Dung lượng và loại RAM' },
-  { key: 'os', label: 'Hệ điều hành (kèm bản dựng)', hint: 'Ví dụ: Windows 11 build ...' },
-  { key: 'driver', label: 'Phiên bản driver GPU', hint: 'Xem trong trình quản lý driver' },
-  { key: 'browser', label: 'Trình duyệt và phiên bản', hint: 'Chrome hoặc Edge bản ổn định mới nhất' },
-  { key: 'refresh', label: 'Tần số quét màn hình thực tế (Hz)', hint: 'Phải là 60', type: 'number' },
-];
 const VEHICLE_LABEL = { sedan: 'Sedan', cuv: 'CUV' } as const;
 const CAMERA_LABEL = { driver: 'góc nhìn người lái', chase: 'camera bám xe' } as const;
 const placeLabel = ({ environmentId, conditions }: BenchmarkCase) =>
@@ -149,6 +142,9 @@ export function createBenchmarkPage(
   const now = options.now ?? (() => performance.now());
   const readEnvironment = options.readEnvironment ?? createEnvironmentReader();
   const download = options.download ?? ((name: string, json: string) => downloadJson(name, json));
+  const readComputer = options.readComputer ?? ((renderer: EnvironmentInfo['renderer']) => defaultReadComputer(renderer));
+  const measureRefresh = options.measureRefresh ?? (() => measureRefreshHz());
+  const getStorage = options.getStorage ?? (() => localStorage);
   const buildRevision = options.buildRevision ??
     (typeof __BUILD_REVISION__ === 'string' ? __BUILD_REVISION__ : 'unavailable');
   const timing: MeasurementTiming = options.timing
@@ -184,31 +180,12 @@ export function createBenchmarkPage(
   const bar = element('div', { className: 'bm-bar' }, dot, status, cancel);
   const alertBox = element('p', { className: 'bm-alert', hidden: true });
   alertBox.setAttribute('role', 'alert');
-  const inputs = new Map<string, HTMLInputElement>();
-  const fieldset = element('fieldset', { className: 'bm-fields' },
-    element('legend', {
-      textContent: embedded
-        ? 'Thông tin máy thực tế (không tự điền; có thể để trống nếu không rõ)'
-        : 'Thông tin máy thực tế (không tự điền)',
-    }));
-  for (const field of FIELDS) {
-    const input = element('input', {
-      id: `meta-${field.key}`, type: field.type ?? 'text', autocomplete: 'off', required: !embedded,
-    });
-    input.setAttribute('aria-describedby', `meta-${field.key}-hint`);
-    inputs.set(field.key, input);
-    fieldset.append(element('div', { className: 'bm-field' },
-      element('label', { htmlFor: input.id, textContent: field.label }), input,
-      element('small', {
-        id: `${input.id}-hint`,
-        textContent: embedded && field.key === 'refresh'
-          ? 'Nhập số dương; để trống nếu không rõ'
-          : field.hint,
-      })));
-  }
-  const zoom = element('input', { id: 'meta-confirm-zoom', type: 'checkbox' });
-  fieldset.append(element('label', { className: 'bm-check' }, zoom,
-    ' Tôi xác nhận trình duyệt đang ở mức thu phóng 100%.'));
+  const details = createDetailsForm({
+    embedded, saved: createComputerDetails(getStorage),
+    readComputer: async () => readComputer(readEnvironment().renderer),
+    measureRefresh, onFilling: () => refreshControls(),
+  });
+  const { fieldset } = details;
   const start = element('button', { id: 'benchmark-start', type: 'button', className: 'accent-action' });
   const lock = element('button', {
     id: 'benchmark-lock', type: 'button', hidden: true, className: 'accent-action',
@@ -283,7 +260,7 @@ export function createBenchmarkPage(
   function refreshControls() {
     const next = nextCase();
     const retry = next !== null && outcomes.has(next.id);
-    start.disabled = state !== 'setup' || next === null;
+    start.disabled = state !== 'setup' || next === null || details.filling;
     start.textContent = next === null ? `Đã hoàn tất ${CASE_COUNT} tình huống`
       : retry ? `Thử lại: ${caseLabel(next)}`
         : `Tải và chuẩn bị: ${caseLabel(next)}`;
@@ -496,9 +473,7 @@ export function createBenchmarkPage(
   }
 
   function readMachine(): MachineMetadata | null {
-    const raw: Record<string, string> = {};
-    for (const [key, input] of inputs) raw[key] = input.value;
-    const validation = validateMachine(raw, zoom.checked, { allowNonReference: embedded });
+    const validation = validateMachine(details.values(), details.zoomConfirmed, { allowNonReference: embedded });
     if (!validation.machine) {
       showError(validation.errors.join(' '));
       return null;
@@ -506,7 +481,7 @@ export function createBenchmarkPage(
     return validation.machine;
   }
   function onStart() {
-    if (state !== 'setup') return;
+    if (state !== 'setup' || details.filling) return;
     const next = nextCase();
     if (!next) return;
     const validated = readMachine();
@@ -527,6 +502,7 @@ export function createBenchmarkPage(
     setSettingsLocked(suiteSettings !== null);
     machine = validated;
     readEnvironment();
+    details.remember();
     clearError();
     targetCase = next;
     state = 'loading';
@@ -686,6 +662,7 @@ export function createBenchmarkPage(
     dispose() {
       if (state === 'closed') return;
       state = 'closed';
+      details.dispose();
       setSettingsLocked(false);
       attempt++;
       controller?.abort();

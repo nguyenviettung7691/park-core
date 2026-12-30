@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMeasurement } from './metrics';
 import { createBenchmarkPage, createEnvironmentReader, downloadJson, type BenchmarkPageOptions } from './page';
 import { BENCHMARK_CASES, REFERENCE_MACHINE, buildReport, workloadSettings, type CaseOutcome } from './report';
+import type { ComputerReading } from './computer';
 import type { SettingsSaveV1 } from '../runtime-types';
 import type { Preview, PreviewEvents, PreviewFrameSample } from '../render/preview';
 import type { SceneAssets } from '../runtime-types';
-import { createPersistence } from '../storage/persistence';
+import { createPersistence, type StoragePort } from '../storage/persistence';
 import { ENVIRONMENT_IDS } from '../world/environments';
 import { TIMES_OF_DAY, WEATHERS } from '../world/weather/conditions';
 
@@ -42,6 +43,28 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
   const assetsMade: { dispose: ReturnType<typeof vi.fn> }[] = [];
   const loads: { vehicle: string; environment: string; signal: AbortSignal; npcModels: readonly string[] }[] = [];
   const lives: Live[] = [];
+  /** This browser's storage, and what it says about the computer. */
+  const saved = new Map<string, string>();
+  const storage: StoragePort = {
+    getItem: (key) => saved.get(key) ?? null,
+    setItem: (key, value) => { saved.set(key, value); },
+    removeItem: (key) => { saved.delete(key); },
+  };
+  const computer = {
+    reading: {
+      details: {
+        gpu: { text: 'Radeon RX 7700 XT', said: 'Radeon RX 7700 XT' }, ram: { text: '≥32 GB', said: '32' },
+        os: { text: 'Windows 11', said: 'Windows 19.0.0' }, browser: { text: 'Google Chrome 159', said: 'Google Chrome 159' },
+      },
+      threads: 16,
+    } as ComputerReading,
+    refreshHz: 60 as number | null,
+    refreshGate: null as Promise<void> | null,
+  };
+  const measureRefresh = vi.fn(async () => {
+    if (computer.refreshGate) await computer.refreshGate;
+    return computer.refreshHz;
+  });
   const state = {
     loadGate: null as Promise<void> | null,
     loadError: null as Error | null,
@@ -91,6 +114,9 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     download: (name, text) => downloads.push({ name, text }),
     buildRevision: 'abc123',
     lockSettleMs: 0,
+    readComputer: async () => computer.reading,
+    measureRefresh,
+    getStorage: () => storage,
     ...extra,
   });
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
@@ -131,7 +157,7 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
   };
   return {
     root, page, $, flush, fill, begin, live, lives, frame, finishFrames, runCases, report, downloads, state,
-    environment, assetsMade, loads, loadSceneAssets, createPreview,
+    environment, assetsMade, loads, loadSceneAssets, createPreview, saved, storage, computer, measureRefresh,
     setNow: (value: number) => { nowMs = value; },
   };
 }
@@ -196,16 +222,216 @@ describe('setup validation', () => {
     }
   });
 
-  it('never instantiates the learner app or touches persistence', async () => {
+  it('never instantiates the learner app, and keeps only the details of the computer', async () => {
     const getItem = vi.spyOn(Storage.prototype, 'getItem');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
-    const h = setup();
+    const h = setup({ getStorage: undefined });
+    expect(getItem).not.toHaveBeenCalled();
     h.fill();
     await h.begin();
     h.finishFrames();
-    expect(getItem).not.toHaveBeenCalled();
-    expect(setItem).not.toHaveBeenCalled();
+    expect(new Set([...getItem.mock.calls, ...setItem.mock.calls].map(([key]) => key)))
+      .toEqual(new Set(['park-core.computer.v1']));
+    expect(setItem).toHaveBeenCalledTimes(1);
+    localStorage.clear();
     expect(h.root.querySelector('#hud, #app')).toBeNull();
+  });
+});
+
+describe('filling in the details of the computer (#219)', () => {
+  const press = async (h: Harness) => { h.$('benchmark-autofill').click(); await h.flush(); };
+  const boxes = (h: Harness) => Object.fromEntries(['cpu', 'gpu', 'ram', 'os', 'driver', 'browser', 'refresh']
+    .map((key) => [key, h.$<HTMLInputElement>(`meta-${key}`).value]));
+  const source = (h: Harness, key: string) => h.$(`meta-${key}-source`);
+  const kinds = (h: Harness) => Object.fromEntries(Object.keys(boxes(h)).map((key) => [key, source(h, key).dataset.source]));
+  const announced = (h: Harness) => h.$('benchmark-autofill-status').textContent;
+  function type(h: Harness, key: string, value: string) {
+    const input = h.$<HTMLInputElement>(`meta-${key}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  const EVERYTHING = {
+    cpu: 'Ryzen 7 7800X3D', gpu: 'Radeon RX 7700 XT', ram: '32 GB DDR5-5600', os: 'Windows 11 build 26300',
+    driver: '25.11.1', browser: 'Google Chrome 159', refresh: '60',
+  };
+  /** The same browser some days later, after a report was made with everything filled in. */
+  async function laterVisit(extra: Partial<BenchmarkPageOptions> = {}) {
+    const first = setup();
+    await press(first);
+    for (const [key, value] of Object.entries(EVERYTHING)) type(first, key, value);
+    first.$<HTMLInputElement>('meta-confirm-zoom').checked = true;
+    first.$('benchmark-start').click();
+    await first.flush();
+    first.page.dispose();
+    const h = setup({ getStorage: () => first.storage, ...extra });
+    return { h, saved: first.saved };
+  }
+
+  it('is a button with a name, above the boxes, that is described and says what is kept', () => {
+    for (const embedded of [false, true]) {
+      const h = setup({ embedded });
+      const button = h.$<HTMLButtonElement>('benchmark-autofill');
+      expect(button.type).toBe('button');
+      expect(button.textContent).toBe('Tự điền');
+      expect(button.compareDocumentPosition(h.$('meta-cpu')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const about = h.$(button.getAttribute('aria-describedby')!).textContent;
+      expect(about).toContain('chỉ được nhớ trong trình duyệt này');
+      expect(about).toContain('không gửi');
+      expect(h.root.querySelector('legend')!.textContent).not.toContain('không tự điền');
+      expect(h.$('benchmark-autofill-status').getAttribute('role')).toBe('status');
+      h.page.dispose();
+    }
+  });
+
+  it('fills in on a new computer what can be read, and goes to the first box that is still empty', async () => {
+    const h = setup();
+    h.$('benchmark-autofill').focus();
+    await press(h);
+    expect(boxes(h)).toEqual({
+      cpu: '', gpu: 'Radeon RX 7700 XT', ram: '≥32 GB', os: 'Windows 11', driver: '', browser: 'Google Chrome 159', refresh: '60',
+    });
+    expect(kinds(h)).toEqual({
+      cpu: 'missing', gpu: 'read', ram: 'read', os: 'read', driver: 'missing', browser: 'read', refresh: 'read',
+    });
+    expect(source(h, 'cpu').textContent).toContain('16 luồng');
+    expect(source(h, 'ram').textContent).toContain('làm tròn');
+    expect(source(h, 'os').textContent).toContain('bản dựng');
+    expect(h.$('meta-cpu').getAttribute('aria-describedby')).toBe('meta-cpu-hint meta-cpu-source');
+    expect(document.activeElement).toBe(h.$('meta-cpu'));
+    expect(announced(h)).toBe('Đã điền 5 trên 7 ô. Còn trống: CPU thực tế, Phiên bản driver GPU.');
+    expect(h.saved.size).toBe(0);
+  });
+
+  it('fills in all seven boxes with one press where a report was made before', async () => {
+    const { h } = await laterVisit();
+    h.$('benchmark-autofill').focus();
+    await press(h);
+    expect(boxes(h)).toEqual(EVERYTHING);
+    expect(kinds(h)).toEqual({
+      cpu: 'remembered', gpu: 'read', ram: 'remembered', os: 'remembered', driver: 'remembered', browser: 'read', refresh: 'read',
+    });
+    expect(source(h, 'driver').textContent).toContain('cập nhật driver');
+    expect(announced(h)).toBe('Đã điền đủ 7 ô.');
+    expect(document.activeElement).toBe(h.$('benchmark-autofill'));
+  });
+
+  it('updates a remembered detail that the browser can read and that has changed', async () => {
+    const { h } = await laterVisit({
+      readComputer: async () => ({
+        details: { os: { text: 'Windows 11', said: 'Windows 20.0.0' }, browser: { text: 'Google Chrome 160', said: 'Google Chrome 160' } },
+        threads: 16,
+      }),
+    });
+    await press(h);
+    expect(boxes(h)).toEqual({ ...EVERYTHING, os: 'Windows 11', browser: 'Google Chrome 160' });
+  });
+
+  it('never replaces what the person typed, not even while it is measuring', async () => {
+    const { h } = await laterVisit();
+    type(h, 'cpu', 'Core i5-13420H');
+    let release!: () => void;
+    h.computer.refreshGate = new Promise((resolve) => { release = resolve; });
+    h.$('benchmark-autofill').focus();
+    await press(h);
+    h.$('meta-driver').focus();
+    type(h, 'driver', '26.0');
+    release();
+    await h.flush();
+    expect(boxes(h)).toEqual({ ...EVERYTHING, cpu: 'Core i5-13420H', driver: '26.0' });
+    expect(kinds(h)).toMatchObject({ cpu: 'typed', driver: 'typed' });
+    expect(document.activeElement).toBe(h.$('meta-driver'));
+    // Added to what was filled in, it is typed too.
+    type(h, 'gpu', 'Radeon RX 7700 XT 12 GB');
+    await press(h);
+    expect(boxes(h).gpu).toBe('Radeon RX 7700 XT 12 GB');
+    // An emptied box is free again.
+    type(h, 'cpu', '');
+    expect(source(h, 'cpu').textContent).toBe('');
+    await press(h);
+    expect(boxes(h).cpu).toBe('Ryzen 7 7800X3D');
+  });
+
+  it('fills in another refresh rate as it is, and says that 60 is needed', async () => {
+    const h = setup();
+    h.computer.refreshHz = 144;
+    await press(h);
+    expect(boxes(h).refresh).toBe('144');
+    expect(source(h, 'refresh').textContent).toMatch(/144 Hz.*60 Hz/);
+    expect(announced(h)).toMatch(/144 Hz.*60 Hz/);
+    // Once the screen is set right, another press measures again.
+    h.computer.refreshHz = 60;
+    await press(h);
+    expect(boxes(h).refresh).toBe('60');
+    expect(source(h, 'refresh').textContent).not.toContain('144');
+  });
+
+  it('leaves a hidden name empty, and a refresh rate that could not be measured', async () => {
+    const h = setup();
+    h.computer.reading = { details: { browser: { text: 'Brave 159', said: 'Brave 159' } }, threads: null };
+    h.computer.refreshHz = null;
+    await press(h);
+    expect(boxes(h)).toEqual({ cpu: '', gpu: '', ram: '', os: '', driver: '', browser: 'Brave 159', refresh: '' });
+    expect(source(h, 'cpu').textContent).not.toContain('luồng');
+    expect(source(h, 'refresh').textContent).toContain('Không đo được');
+  });
+
+  it('draws nothing else while it measures, and takes one press at a time', async () => {
+    const h = setup();
+    h.fill();
+    let release!: () => void;
+    h.computer.refreshGate = new Promise((resolve) => { release = resolve; });
+    const button = h.$<HTMLButtonElement>('benchmark-autofill');
+    button.focus();
+    await press(h);
+    await press(h);
+    expect(h.measureRefresh).toHaveBeenCalledTimes(1);
+    expect(h.$<HTMLButtonElement>('benchmark-start').disabled).toBe(true);
+    // Not `disabled`: that would lose the focus.
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.disabled).toBe(false);
+    expect(announced(h)).toContain('Đang');
+    release();
+    await h.flush();
+    expect(h.$<HTMLButtonElement>('benchmark-start').disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('works in the settings, where boxes may stay empty and an empty one forgets nothing', async () => {
+    const { h, saved } = await laterVisit({ embedded: true });
+    type(h, 'cpu', 'Core i5-13420H');
+    h.$('benchmark-start').click();
+    await h.flush();
+    expect(JSON.parse(saved.get('park-core.computer.v1')!).details)
+      .toMatchObject({ cpu: { text: 'Core i5-13420H' }, driver: { text: '25.11.1' } });
+  });
+
+  it('writes nothing for boxes that are all empty', async () => {
+    const h = setup({ embedded: true });
+    h.$('benchmark-start').click();
+    await h.flush();
+    expect(h.saved.size).toBe(0);
+  });
+
+  it('still fills in and starts when the browser keeps nothing and says nothing', async () => {
+    const refuse = (): never => { throw new Error('denied'); };
+    const h = setup({ getStorage: refuse, readComputer: () => Promise.reject(new Error('denied')), measureRefresh: () => Promise.reject(new Error('denied')) });
+    await press(h);
+    expect(announced(h)).toContain('Đã điền 0 trên 7 ô.');
+    h.fill();
+    h.$('benchmark-start').click();
+    await h.flush();
+    expect(h.$('benchmark-lock').hidden).toBe(false);
+  });
+
+  it('does nothing more once the page is closed', async () => {
+    const h = setup();
+    let release!: () => void;
+    h.computer.refreshGate = new Promise((resolve) => { release = resolve; });
+    await press(h);
+    h.page.dispose();
+    release();
+    await h.flush();
+    expect(h.root.childElementCount).toBe(0);
   });
 });
 

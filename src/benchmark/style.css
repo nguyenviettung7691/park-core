@@ -140,6 +140,31 @@
   font-weight: 600;
 }
 
+.bm-autofill {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.bm-autofill p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.bm-root .bm-autofill .bm-autofill-status {
+  color: var(--text);
+}
+
+.bm-source:empty {
+  display: none;
+}
+
+.bm-root button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 .bm-field {
   display: grid;
   gap: 4px;
@@ -152,6 +177,21 @@
 
 .bm-field small {
   color: var(--text-muted);
+}
+
+.bm-field .bm-source {
+  padding-left: 10px;
+  color: var(--text-body);
+  border-left: 3px solid var(--line-strong);
+}
+
+.bm-field .bm-source[data-source='read'],
+.bm-field .bm-source[data-source='remembered'] {
+  border-left-color: var(--ok);
+}
+
+.bm-field .bm-source[data-source='missing'] {
+  border-left-color: var(--accent-400);
 }
 
 .bm-root input[type='text'],
