@@ -51,7 +51,7 @@ it('gives the box vehicle a DriverSeat group that the asset scene moves by the s
   // Seat sits under the driver eye on the driver (left) side.
   expect(authored.x).toBeCloseTo(profiles.sedan.driverEyeLocalM[0], 6);
   expect(authored.y).toBeLessThan(profiles.sedan.driverEyeLocalM[1]);
-  const sceneContent = createAssetScene(content.assets);
+  const sceneContent = createAssetScene(content.assets, 'sedan');
   sceneContent.setSeatOffset({ foreAftM: 0.1, heightM: -0.03 });
   expect(seat.position.x).toBeCloseTo(authored.x, 9);
   expect(seat.position.y).toBeCloseTo(authored.y - 0.03, 9);

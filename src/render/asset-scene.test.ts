@@ -60,7 +60,7 @@ it('composes loaded groups, converts wheel world poses into vehicle space, and r
     },
     dispose: disposeAssets,
   };
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   const vehiclePose: BodyPose = {
     positionM: [5, 0, 2],
     rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2],
@@ -112,7 +112,7 @@ function telemetryFrame(overrides: Partial<VehicleTelemetry>): PhysicsSnapshot {
 
 it('drives the named cockpit controls from interpolated telemetry', () => {
   const { assets, node } = cockpitAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   for (const lamp of ['IndicatorLeftLamp', 'IndicatorRightLamp', 'ParkingBrakeLamp']) {
     expect(node(lamp).visible, lamp).toBe(false);
   }
@@ -140,7 +140,7 @@ it('HeadlightLamp and WiperLamp start hidden and follow the switches', () => {
     lamp.name = name;
     assets.vehicle.add(lamp);
   }
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   expect(node('HeadlightLamp').visible).toBe(false);
   expect(node('WiperLamp').visible).toBe(false);
   const first = telemetryFrame({ headlights: true, wipers: false });
@@ -153,16 +153,34 @@ it('HeadlightLamp and WiperLamp start hidden and follow the switches', () => {
   expect(node('WiperLamp').visible).toBe(true);
 });
 
+it.each(['sedan', 'cuv'] as const)('lights the headlamps of the learner\'s %s with the switch, whatever the ignition', (id) => {
+  const { assets, node } = cockpitAssets();
+  const sceneContent = createAssetScene(assets, id);
+  const drawn = () => {
+    const lamps = node('CarLampsLit') as Mesh;
+    return lamps.visible ? lamps.geometry.drawRange.count : 0;
+  };
+  assets.vehicle.updateMatrixWorld();
+  expect(drawn()).toBe(0);
+  for (const ignition of [true, false]) for (const headlights of [true, false, true, false]) {
+    const frame = telemetryFrame({ headlights, ignition });
+    sceneContent.apply({ previous: frame, current: frame, alpha: 1 });
+    expect(node('HeadlampsLit').visible).toBe(headlights);
+    assets.vehicle.updateMatrixWorld();
+    expect(drawn() > 0, `ignition ${ignition}, headlights ${headlights}`).toBe(headlights);
+  }
+});
+
 it('vehicles without lamp nodes are untouched', () => {
   const { assets } = cockpitAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   const frame = telemetryFrame({ headlights: true, wipers: true });
   expect(() => sceneContent.apply({ previous: frame, current: frame, alpha: 1 })).not.toThrow();
 });
 
 it('flashes indicator lamps at 1.5 Hz on simulation time and tolerates missing throttle', () => {
   const { assets, node } = cockpitAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   const states = [0, 0.2, 0.34, 0.5, 0.67].map((simulationTimeS) => {
     const frame = telemetryFrame({ indicator: 'right', simulationTimeS });
     sceneContent.apply({ previous: frame, current: frame, alpha: 1 });
@@ -212,7 +230,7 @@ it('toggles the exterior lit lamp nodes from current telemetry and tolerates the
     lamp.name = name;
     assets.vehicle.add(lamp);
   }
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   for (const name of lampNodes) expect(node(name).visible, name).toBe(false);
   const lightsOn = telemetryFrame({ headlights: true });
   sceneContent.apply({ previous: telemetryFrame({}), current: lightsOn, alpha: 0.5 });
@@ -228,7 +246,7 @@ it('toggles the exterior lit lamp nodes from current telemetry and tolerates the
   sceneContent.apply({ previous: idle, current: idle, alpha: 1 });
   for (const name of lampNodes) expect(node(name).visible, name).toBe(false);
   const bare = cockpitAssets();
-  const bareScene = createAssetScene(bare.assets);
+  const bareScene = createAssetScene(bare.assets, 'sedan');
   expect(() => bareScene.apply({ previous: frame, current: frame, alpha: 1 })).not.toThrow();
 });
 
@@ -238,7 +256,7 @@ it('places DriverSeat at its authored position plus the seat offset and tolerate
   seat.name = 'DriverSeat';
   seat.position.set(-0.31, 0.5, -0.6);
   assets.vehicle.add(seat);
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   sceneContent.setSeatOffset({ foreAftM: 0.1, heightM: 0.05 });
   expect(node('DriverSeat').position.x).toBeCloseTo(-0.31, 9);
   expect(node('DriverSeat').position.y).toBeCloseTo(0.55, 9);
@@ -251,7 +269,7 @@ it('places DriverSeat at its authored position plus the seat offset and tolerate
   expect(node('DriverSeat').position.y).toBeCloseTo(0.47, 9);
   sceneContent.setSeatOffset({ foreAftM: 0, heightM: 0 });
   expect(node('DriverSeat').position.toArray()).toEqual([-0.31, 0.5, -0.6]);
-  const bare = createAssetScene(cockpitAssets().assets);
+  const bare = createAssetScene(cockpitAssets().assets, 'sedan');
   expect(() => bare.setSeatOffset({ foreAftM: 0.1, heightM: 0.05 })).not.toThrow();
 });
 
@@ -276,7 +294,7 @@ it('places ShifterPivot from the shifter state and tolerates its absence', () =>
   expect(shifterOffset({ row: 0, seated: true })).toEqual([GATE_NOTCH_X, 0]);
   expect(shifterOffset({ row: 2, seated: false })).toEqual([GATE_CHANNEL_X, 2 * GATE_ROW_PITCH_M]);
   const { assets, node } = shifterAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   const at = () => node('ShifterPivot').position.toArray().map((v) => Number(v.toFixed(9)));
   const parked = telemetryFrame({ gear: 'P', shifter: { row: 0, seated: true } });
   sceneContent.apply({ previous: parked, current: parked, alpha: 1 });
@@ -291,13 +309,13 @@ it('places ShifterPivot from the shifter state and tolerates its absence', () =>
   const leaving = telemetryFrame({ gear: 'N', shifter: { row: 0, seated: false } });
   sceneContent.apply({ previous: parked, current: leaving, alpha: 0.5 });
   expect(at()).toEqual([Number((0.01 + GATE_CHANNEL_X / 2).toFixed(9)), 0.43, -1.12]);
-  const bare = createAssetScene(cockpitAssets().assets);
+  const bare = createAssetScene(cockpitAssets().assets, 'sedan');
   expect(() => bare.apply({ previous: parked, current: leaving, alpha: 0.5 })).not.toThrow();
 });
 
 it('lights the engaged gear lamp and blinks the stick row in transit', () => {
   const { assets, node } = shifterAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   for (const name of gearLamps) expect(node(name).visible, name).toBe(false);
   const drive = telemetryFrame({ gear: 'D', shifter: { row: 3, seated: true } });
   sceneContent.apply({ previous: drive, current: drive, alpha: 1 });
@@ -318,7 +336,7 @@ it('lights the engaged gear lamp and blinks the stick row in transit', () => {
 it('lifts any ParkingBrakeLever', () => {
   // The sedan (gated shifter, issue #32) also authors a console lever; it is driven like the CUV's.
   const { assets, node } = shifterAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   const applied = telemetryFrame({ vehicleId: 'sedan', parkingBrake: true });
   sceneContent.apply({ previous: applied, current: applied, alpha: 1 });
   expect(node('ParkingBrakeLever').rotation.x).toBeCloseTo(PARKING_LEVER_RAD);
@@ -337,7 +355,7 @@ it('swaps scene materials to lit but keeps mirror surfaces basic', async () => {
   const wheels = vehicle.children.filter((c) => c.name.startsWith('Wheel')) as never;
   const sceneContent = createAssetScene({
     environment: new Group(), vehicle, wheelNodes: wheels, dispose: vi.fn(),
-  } as unknown as SceneAssets);
+  } as unknown as SceneAssets, 'sedan');
   expect(mirror.material).toBeInstanceOf(MeshBasicMaterial);
   expect((vehicle.getObjectByName('Exterior') as InstanceType<typeof Mesh>).material)
     .toBeInstanceOf(MeshLambertMaterial);
@@ -375,7 +393,7 @@ function secondaryAssets() {
 
 it('SeatbeltLamp shows while unbuckled with ignition on; HazardLamp blinks with hazard', () => {
   const { assets, node } = secondaryAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   expect(node('SeatbeltLamp').visible).toBe(false);
   expect(node('HazardLamp').visible).toBe(false);
   const show = (overrides: Partial<VehicleTelemetry>) => {
@@ -396,7 +414,7 @@ it('SeatbeltLamp shows while unbuckled with ignition on; HazardLamp blinks with 
 
 it('ignition off darkens the cluster, rests the needle, and keeps hazard flashing', () => {
   const { assets, node } = secondaryAssets();
-  const sceneContent = createAssetScene(assets);
+  const sceneContent = createAssetScene(assets, 'sedan');
   const show = (overrides: Partial<VehicleTelemetry>) => {
     const frame = telemetryFrame({ ignition: false, parkingBrake: true, headlights: true, wipers: true,
       gear: 'D', indicator: 'left', signedSpeedMps: 5, simulationTimeS: FLASH_ON_S, ...overrides });
@@ -425,7 +443,7 @@ describe.each(['sedan', 'cuv'] as const)('the outside of the learner\'s %s', (id
     const vehicle = (await parseGlb(buildGlb(id))) as Group;
     const wheels = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].map((name) => vehicle.getObjectByName(name)!);
     const sceneContent = createAssetScene({ ...assets, vehicle, npcVehicles: { sedan: vehicle, cuv: vehicle },
-      wheelNodes: wheels as never });
+      wheelNodes: wheels as never }, id);
     /** The meshes a render draws, without those of the cabin. */
     const drawn = (overrides: Partial<VehicleTelemetry>) => {
       const frame = telemetryFrame(overrides);
