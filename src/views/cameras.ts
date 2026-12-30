@@ -109,7 +109,7 @@ export interface ViewSystem {
   setCamera(mode: CameraMode): void;
   /** The main view camera for the current mode (driver or chase). */
   mainCamera(): Camera;
-  /** Every picture that a drive draws into, apart from the canvas. */
+  /** Every picture that a drive draws into once it has loaded, apart from the canvas. */
   pictureTargets(): readonly WebGLRenderTarget[];
   setOverhead(enabled: boolean): void;
   /** Lets the reversing camera come on; it shows only while the gear is in R. */
@@ -352,7 +352,7 @@ export function createViews(
   const reversingHigh = quality.overheadQuality === 'high';
   const reversing = createLensPicture(REVERSING_LENS, {
     // The flat picture is about twice as wide as the bent one cut out of it.
-    widthPx: reversingHigh ? 1024 : 512, samples: reversingHigh ? 4 : 0, mirrored: true, nearM: 0.04, farM: 100,
+    widthPx: reversingHigh ? 768 : 512, samples: reversingHigh ? 2 : 0, mirrored: true, nearM: 0.04, farM: 100,
   });
   reversing.camera.name = 'reversing-camera';
   reversing.camera.layers.mask = MIRROR_LAYERS;

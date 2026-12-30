@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createPictureTimetable } from './picture-timetable';
 
-/** As in cameras.ts at high quality. */
+/** As in cameras.ts at high quality. The path estimate takes a turn like a picture (#217). */
 const PICTURES = {
-  rear: 1000 / 15, left: 1000 / 15, right: 1000 / 15, reversing: 1000 / 30, surround: 1000 / 90,
+  rear: 1000 / 15, left: 1000 / 15, right: 1000 / 15, path: 1000 / 30, reversing: 1000 / 30, surround: 1000 / 45,
 } as const;
 type Id = keyof typeof PICTURES;
 const ALL = new Set(Object.keys(PICTURES) as Id[]);
@@ -42,13 +42,14 @@ describe('createPictureTimetable', () => {
       }
     });
 
-  it('draws at 60 Hz one mirror or the reversing camera beside the 360° picture, and two in every fourth frame', () => {
-    const timetable = createPictureTimetable(PICTURES);
-    const others = Array.from({ length: 240 }, (_, i) =>
-      [...timetable.next(i * 1000 / 60, ALL)].filter((id) => id !== 'surround').length).slice(1);
-    expect(Math.max(...others)).toBe(2);
-    expect(Math.min(...others)).toBe(1);
-    expect(others.filter((count) => count === 2).length / others.length).toBeCloseTo(0.25, 1);
+  it('has at 60 Hz two and three turns in every other frame, and two without the path estimate', () => {
+    for (const [shown, most, average] of [[ALL, 3, 2.5], [new Set([...ALL].filter((id) => id !== 'path')), 2, 2]] as const) {
+      const timetable = createPictureTimetable(PICTURES);
+      const counts = Array.from({ length: 240 }, (_, i) => timetable.next(i * 1000 / 60, shown).size).slice(1);
+      expect(Math.max(...counts)).toBe(most);
+      expect(Math.min(...counts)).toBe(2);
+      expect(counts.reduce((sum, count) => sum + count, 0) / counts.length).toBeCloseTo(average, 1);
+    }
   });
 
   it('draws a picture at once when it comes on, and takes nothing from the others for it', () => {

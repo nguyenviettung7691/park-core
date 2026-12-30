@@ -36,7 +36,7 @@ export interface SurroundOptions {
 export interface SurroundPicture {
   /** The whole picture: it fills any square viewport. */
   readonly scene: Scene;
-  /** What the scene is drawn into. */
+  /** What a drive draws into. The picture of the car itself is not among them, as it is done when the drive starts. */
   readonly targets: readonly WebGLRenderTarget[];
   /** One of the groups is due to be drawn again this long after the one before. */
   readonly intervalMs: number;
@@ -55,13 +55,13 @@ type Part = typeof TURNS[number][number];
 const PARTS = ['ground', ...SURROUND_SIDES] as const satisfies readonly Part[];
 
 const QUALITY = {
-  /** 90 turns a second, but one in a frame at most: every frame at 60 Hz. */
-  high: { pxPerM: 32, samples: 4, intervalMs: 1000 / 90 },
+  /** 45 turns a second, so each part 15 times: three frames in four have one at 60 Hz (#217). */
+  high: { pxPerM: 24, samples: 2, intervalMs: 1000 / 45 },
   /** Seldom enough to cost no more than the single picture of before. The ground still moves with every frame. */
   low: { pxPerM: 16, samples: 0, intervalMs: 1000 / 20 },
 } as const;
-/** Every picture shows this much more on each side, for the way the car goes until it is drawn again. */
-const MARGIN_M = 0.5;
+/** Every picture shows this much more on each side, for the way the car goes until it is drawn again: at 25 km/h. */
+const MARGIN_M = 0.6;
 const NEAR_M = 0.01, BELOW_M = 6;
 /** Up part of the car's own up direction on level ground: upright faces 6 m high show 3 cm of their sides at most. */
 const LEVEL = 0.99999;
@@ -318,7 +318,7 @@ export function createSurroundPicture(
 
   return {
     scene: composite,
-    targets: [...PARTS.map((part) => pictures[part].target), carTarget],
+    targets: PARTS.map((part) => pictures[part].target),
     intervalMs,
     draw(ground, due) {
       if (!carDrawn) drawCar();
