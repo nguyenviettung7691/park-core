@@ -104,10 +104,19 @@ test('a learner marks a bay, backs into it, reads the recap once and drives on',
     }
     await until(gear, 5, (_, { telemetry }) => telemetry!.gear === gear);
   };
-  const stands = () => until('the car stands', 10, (_, { telemetry }) => telemetry!.totalSpeedMps < 0.02);
+  /** After braking it rocks on its springs first, so one still moment is not enough. */
+  const stands = async () => {
+    let since: number | null = null;
+    await until('the car stands', 10, (_, { telemetry }) => {
+      since = telemetry!.totalSpeedMps < 0.02 ? since ?? telemetry!.simulationTimeS : null;
+      return since !== null && telemetry!.simulationTimeS - since > 0.5;
+    });
+  };
   const card = page.locator('#lesson-strip');
+  const says = (text: string, seconds = 3) =>
+    untilSimulated(page, seconds, async () => (await card.textContent())!.includes(text), `"${text}" on the card`);
 
-  await expect(card).toContainText(vi.previewBadge);
+  await says(vi.previewBadge);
   // Straight out of the bay it starts in. The car creeps in gear with the brake let go.
   await page.keyboard.down('KeyS');
   await until('the brake', 5, (_, { telemetry }) => telemetry!.brake > 0.9);
@@ -119,20 +128,18 @@ test('a learner marks a bay, backs into it, reads the recap once and drives on',
   await stands();
 
   // The bay straight behind the car is offered last.
-  await expect(card).toContainText('để chọn một ô trống gần đây');
-  for (let i = 0; i < 6 && !(await card.innerText()).toLowerCase().includes(`${vi.baySideRear}, `); i++) {
-    const shown = await card.innerText();
+  await says('để chọn một ô trống gần đây');
+  for (let number = 1; number === 1 || !(await card.textContent())!.includes(`${vi.baySideRear}, `); number++) {
     await page.keyboard.press('KeyF');
-    await expect(card).not.toHaveText(shown, { useInnerText: true });
+    await says(`${vi.bayTitle} · ${number} / `);
   }
-  await expect(card).toContainText(vi.bayTitle);
   await shift(['ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowLeft'], 'R');
   await page.keyboard.up('KeyS');
   await until('the way in', 40, (x) => x < -17.8);
   await page.keyboard.down('KeyS');
   await stands();
-  await expect(card).toContainText(vi.bayInside);
-  await expect(card.locator('.parking-hints')).toContainText(vi.checkItemGearP);
+  await says(vi.bayInside);
+  await says(vi.checkItemGearP);
   await shift(['ArrowRight', 'ArrowUp', 'ArrowLeft'], 'P');
   await page.keyboard.press('Space');
   await page.keyboard.press('KeyI');
@@ -147,7 +154,7 @@ test('a learner marks a bay, backs into it, reads the recap once and drives on',
   await page.keyboard.press('Enter');
   await expect(recap).toHaveCount(0);
   await until('the drive going on', 5, (x, { telemetry }) => x < -17 && telemetry!.gear === 'P' && !telemetry!.ignition);
-  await expect(card).toContainText(vi.previewBadge);
+  await says(vi.previewBadge);
   // Free drive has no lesson: nothing is unlocked or kept.
   expect((await look()).outcome).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('park-core.progress.v1'))).toBe(saved);

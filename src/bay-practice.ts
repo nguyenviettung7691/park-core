@@ -23,6 +23,8 @@ export const MOST_CHOICES = 6;
 const TAKEN_S = 2;
 /** A car that has moved less than this stands. */
 const STANDS_WITHIN_M = 0.05;
+/** A car that has moved less than this since the bays were offered goes on through the same ones. */
+const SAME_PLACE_M = 0.5;
 /** The bays nearby are looked at again this often while the car stands. */
 const LOOK_S = 0.25;
 
@@ -42,8 +44,8 @@ export interface MarkedBayView {
   readonly distanceM: number;
   /** The middle of the car is in the bay. */
   readonly inside: boolean;
-  /** Another press marks another bay now: the car stands. */
-  readonly standing: boolean;
+  /** What a press does now: marks another bay, or none. Null while the car drives. */
+  readonly press: 'other' | 'none' | null;
 }
 
 /** What the driving screen shows. The same object for as long as nothing in it changes. */
@@ -102,7 +104,11 @@ export function createBayPractice({ bays, boxes, profile }: {
   let marked: Marked | null = null;
   let hints = NO_PARKING_HINTS;
   let taking: { readonly id: string; readonly x: number; readonly z: number; readonly forS: number } | null = null;
+  /** The bays offered in turn, and where the car stood then. Kept, because the order of two that are equally far
+   *  changes as the car rocks, and one of them would be passed over. */
+  let round: { readonly x: number; readonly z: number; readonly bays: readonly PracticeBay[] } | null = null;
   let near = 0;
+  let more = false;
   let sinceLookS = Infinity;
   let shown = NO_BAY_PRACTICE;
 
@@ -123,12 +129,14 @@ export function createBayPractice({ bays, boxes, profile }: {
     return BAY_SIDES[((Math.round(bearingRad / (Math.PI / 4)) % 8) + 8) % 8]!;
   }
 
+  const isFree = (bay: PracticeBay, traffic: readonly ActorBox[]) => !traffic.some((box) => standsIn(bay, box));
+
   /** The nearest bays that can be marked from here, in order of distance; those straight behind the car last. */
   function choices(telemetry: VehicleTelemetry, traffic: readonly ActorBox[]): readonly PracticeBay[] {
     const floorM = floorOf(telemetry);
     return bays
       .filter((bay) => onFloorOf(bay, floorM) && awayM(bay, telemetry) <= CHOOSE_WITHIN_M
-        && !containsPoint(telemetry.pose.positionM, bay.region) && !traffic.some((box) => standsIn(bay, box)))
+        && !containsPoint(telemetry.pose.positionM, bay.region) && isFree(bay, traffic))
       .sort((a, b) => awayM(a, telemetry) - awayM(b, telemetry))
       .slice(0, MOST_CHOICES)
       .sort((a, b) => Number(sideOf(a, telemetry) === 'rear') - Number(sideOf(b, telemetry) === 'rear'));
@@ -140,12 +148,25 @@ export function createBayPractice({ bays, boxes, profile }: {
     taking = null;
   }
 
+  /** What a press leads to: the bay after the marked one, or from another place the nearest that is not marked. */
+  function following(telemetry: VehicleTelemetry, traffic: readonly ActorBox[]) {
+    const [x, , z] = telemetry.pose.positionM;
+    if (marked && round && Math.hypot(x - round.x, z - round.z) < SAME_PLACE_M) {
+      let index = round.bays.findIndex(({ id }) => id === marked!.bay.id) + 1;
+      while (round.bays[index] && !isFree(round.bays[index]!, traffic)) index++;
+      return { round, index };
+    }
+    const offered = choices(telemetry, traffic);
+    return { round: { x, z, bays: offered }, index: marked && offered[0]?.id === marked.bay.id ? 1 : 0 };
+  }
+
   /** One press: the first bay, the one after the marked bay, or none after the last. Returns what to say. */
   function markNext(telemetry: VehicleTelemetry, traffic: readonly ActorBox[]): MessageKey | null {
     if (!(telemetry.totalSpeedMps < LINEAR_SPEED_LIMIT_MPS)) return 'bayStopFirst';
-    const offered = choices(telemetry, traffic);
+    const next = following(telemetry, traffic);
+    const { round: { bays: offered }, index } = next;
     if (offered.length === 0 && !marked) return 'bayNoneNear';
-    const index = marked ? offered.findIndex(({ id }) => id === marked!.bay.id) + 1 : 0;
+    round = next.round;
     const bay = offered[index];
     mark(bay ? { bay, number: index + 1, count: offered.length } : null);
     return bay ? null : 'bayUnmarked';
@@ -171,7 +192,8 @@ export function createBayPractice({ bays, boxes, profile }: {
       const { bay: { id, region }, number, count } = marked;
       target = {
         id, number, count, side: sideOf(marked.bay, telemetry), distanceM: Math.round(awayM(marked.bay, telemetry)),
-        inside: containsPoint(telemetry.pose.positionM, region), standing,
+        inside: containsPoint(telemetry.pose.positionM, region),
+        press: standing ? more ? 'other' : 'none' : null,
       };
     }
     const before = shown.target;
@@ -186,6 +208,7 @@ export function createBayPractice({ bays, boxes, profile }: {
       if (actions.some(({ type }) => type === 'acknowledge-step')) {
         const notice = markNext(telemetry, traffic());
         if (notice) result = { parked: null, notice };
+        sinceLookS = Infinity;
       } else if (marked) {
         const { bay } = marked;
         if (awayM(bay, telemetry) > LEFT_BEHIND_M || !onFloorOf(bay, floorOf(telemetry))) mark(null);
@@ -212,7 +235,10 @@ export function createBayPractice({ bays, boxes, profile }: {
         sinceLookS = Infinity;
       } else if ((sinceLookS += deltaS) >= LOOK_S) {
         sinceLookS = 0;
-        near = choices(telemetry, traffic()).length;
+        const boxesNow = traffic();
+        near = choices(telemetry, boxesNow).length;
+        const next = following(telemetry, boxesNow);
+        more = next.index < next.round.bays.length;
       }
       look(telemetry);
       return result;

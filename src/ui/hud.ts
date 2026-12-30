@@ -335,7 +335,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     const place = target ? bayPlace(target) : '';
     // What a press does, while the car stands.
     const press = !target ? near > 0 ? 'bayChoose' : null
-      : target.standing && !target.inside ? target.number < target.count ? 'bayOther' : 'bayUnmark' : null;
+      : target.press && !target.inside ? target.press === 'other' ? 'bayOther' : 'bayUnmark' : null;
     const key = ['free-drive', place, target?.number, target?.count, press, deviceContextVersion()].join(':');
     renderCoach(coach.hidden ? '' : key, () => {
       const pressRow = el('p', 'bay-press');

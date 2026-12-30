@@ -76,6 +76,55 @@ describe('choosing a bay in free drive', () => {
     expect(chosen).toEqual(['beside', 'ahead', 'behind']);
   });
 
+  it('offers every bay once, though two are equally far and the car rocks between the presses', () => {
+    const practice = practise([bay('left', -5, 0), bay('right', 5, 0), bay('ahead', 0, -8)]);
+    // A few millimetres to the left, to the right and back: the nearer of the two changes each time.
+    const chosen = [-0.004, 0.004, -0.004, 0.004].map((x) => {
+      choose(practice, { x });
+      const { target } = practice.view();
+      return target && `${target.number}/${target.count} ${target.id}`;
+    });
+    expect(chosen).toEqual(['1/3 left', '2/3 right', '3/3 ahead', null]);
+  });
+
+  it('goes by where the car stands now once it has driven a little', () => {
+    const practice = practise([bay('left', -5, 0), bay('right', 5, 0), bay('ahead', 0, -8)]);
+    choose(practice, { x: -0.1 });
+    expect(practice.view().target?.id).toBe('left');
+    // The bay ahead is the nearest there, though it was the last before.
+    const chosen = [0, 0, 0, 0].map(() => {
+      choose(practice, { x: -0.1, z: -4 });
+      return practice.view().target?.id ?? null;
+    });
+    expect(chosen).toEqual(['ahead', 'left', 'right', null]);
+    // Where the marked bay is the nearest, the next one is meant.
+    choose(practice, { x: -0.1 });
+    choose(practice, { x: -1.5 });
+    expect(practice.view().target).toMatchObject({ id: 'right', number: 2 });
+  });
+
+  it('says what the next press does: another bay, or none', () => {
+    const practice = practise([bay('left', -5, 0), bay('ahead', 0, -8)]);
+    choose(practice);
+    expect(practice.view().target?.press).toBe('other');
+    choose(practice);
+    expect(practice.view().target).toMatchObject({ id: 'ahead', press: 'none' });
+    step(practice, { speedMps: 1, z: -2 });
+    expect(practice.view().target?.press).toBeNull();
+    // From another place the other one can be marked again.
+    step(practice, { z: -3 });
+    expect(practice.view().target?.press).toBe('other');
+    choose(practice, { z: -3 });
+    expect(practice.view().target?.id).toBe('left');
+  });
+
+  it('passes over a bay that a car has entered since the first press', () => {
+    const practice = practise();
+    choose(practice);
+    choose(practice, {}, { traffic: () => [box('car-1', 8, 0)] });
+    expect(practice.view().target).toMatchObject({ id: 'behind', number: 3 });
+  });
+
   it('says which of how many the marked bay is, on which side of the car and how far', () => {
     const practice = practise();
     choose(practice);

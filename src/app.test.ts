@@ -2696,7 +2696,7 @@ describe('practising in a bay in free drive (#204)', () => {
     curbTouches: 0, nearMisses: [], usedAids: [],
   } as const;
   const target = {
-    id: 'garage-6', number: 1, count: 4, side: 'left', distanceM: 6, inside: false, standing: true,
+    id: 'garage-6', number: 1, count: 4, side: 'left', distanceM: 6, inside: false, press: 'other',
   } as const;
 
   async function parked() {

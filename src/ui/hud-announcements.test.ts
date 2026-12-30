@@ -201,7 +201,7 @@ describe('what the lesson card says to a screen reader (#175)', () => {
 
 describe('practising in a bay in free drive (#204)', () => {
   const marked = (more: Partial<MarkedBayView> = {}): MarkedBayView => ({
-    id: 'a', number: 1, count: 3, side: 'front-right', distanceM: 8, inside: false, standing: true, ...more,
+    id: 'a', number: 1, count: 3, side: 'front-right', distanceM: 8, inside: false, press: 'other', ...more,
   });
   const view = (more: Partial<BayPracticeView> = {}): BayPracticeView => ({ ...NO_BAY_PRACTICE, ...more });
 
@@ -242,7 +242,7 @@ describe('practising in a bay in free drive (#204)', () => {
       `${messages.bayTitle} · 1 / 3`, `${messages.baySideFrontRight}, 8 m`, formatControls(messages.bayTask),
       formatControls(messages.bayOther), `Escape ${messages.pauseHintShort}`,
     ]);
-    expect(show(view({ near: 3, target: marked({ id: 'b', number: 3, side: 'rear', distanceM: 9 }) })))
+    expect(show(view({ near: 3, target: marked({ id: 'b', number: 3, side: 'rear', distanceM: 9, press: 'none' }) })))
       .toEqual([where(`${messages.baySideRear}, 9 m`, '3 / 3')]);
     expect(card()).toContain(formatControls(messages.bayUnmark));
   });
@@ -250,7 +250,7 @@ describe('practising in a bay in free drive (#204)', () => {
   it('follows the car on the card without reading every metre', () => {
     const { show, card } = freeDrive();
     show(view({ near: 3, target: marked() }));
-    expect(show(view({ target: marked({ distanceM: 7, side: 'right', standing: false }) }))).toEqual([]);
+    expect(show(view({ target: marked({ distanceM: 7, side: 'right', press: null }) }))).toEqual([]);
     expect(card()).toContain(`${messages.baySideRight}, 7 m`);
     expect(card()).not.toContain(formatControls(messages.bayOther));
     expect(show(view({ target: marked({ distanceM: 1, inside: true }) }))).toEqual([]);

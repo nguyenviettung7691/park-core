@@ -3809,7 +3809,7 @@ describe('practising in a bay in free drive (#204)', () => {
     const compiled = d.f.renderer.compile.mock.calls.length;
     d.press('KeyF');
     const { target } = d.view();
-    expect(target).toMatchObject({ number: 1, standing: true });
+    expect(target).toMatchObject({ number: 1, press: 'other' });
     const { centerM, headingRad } = bayAt(target!.id);
     expect(d.outline()).toMatchObject({ visible: true });
     expect(d.outline()!.position.x).toBeCloseTo(centerM[0], 6);
