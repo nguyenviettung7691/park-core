@@ -169,7 +169,7 @@ export const INFO_PAGES: Readonly<Record<InfoTopic, InfoPage>> = {
           { text: 'Tiến độ bài học, xe, bản đồ và điều kiện lái đã chọn.' },
           { text: 'Cài đặt góc nhìn, âm thanh, đồ họa và điều khiển, cùng câu trả lời của bạn khi được hỏi giảm đồ họa.' },
           { text: 'Hiệu chuẩn tay cầm hoặc vô lăng, kèm tên thiết bị do trình duyệt cung cấp.' },
-          { text: 'Lịch sử lượt lái: thời gian, bài học, xe và kết quả.' },
+          { text: 'Lịch sử lượt lái: thời gian, bài học, xe, kết quả và đường xe đã đi trong bài.' },
           { text: 'Việc bạn đã xem phần làm quen, và các tệp ứng dụng để dùng khi không có mạng.' },
         ],
       },

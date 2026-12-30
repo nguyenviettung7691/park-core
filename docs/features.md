@@ -52,6 +52,13 @@ The recap gives the result first, then the measurements on request. After a fail
 the reason and suggests what to practise. *Lịch sử lượt lái* keeps every finished attempt on
 this device.
 
+Beside the result is the attempt from above: the bay, what stands around it, the way of the car
+(a solid line forwards, a dashed one backwards), where it stopped, and the place of the failure
+or, after a success, of the closest pass that the sensors measured. A slider moves the car along
+its way, by mouse or keyboard, and a list says the same in words. After leaving the driving
+area, the drawing also shows its boundary. The history shows the drawing too; attempts saved
+before it existed open without one. Free drive has no recap of this kind and records no path.
+
 ![Recap after finishing lesson 1, with buttons to continue, retry or return to the menu](images/app/recap.png)
 
 ## Free drive

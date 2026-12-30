@@ -36,6 +36,10 @@ it('names every bundled font family and runtime library in the licences', () => 
   for (const name of [...families, ...Object.keys(pkg.dependencies)]) expect(text).toContain(name);
 });
 
+it('says that the way of the car is kept with an attempt (#205)', () => {
+  expect(JSON.stringify(INFO_PAGES.privacy)).toContain('đường xe đã đi');
+});
+
 it('names the history buttons as the app does', () => {
   const text = JSON.stringify(INFO_PAGES.privacy);
   expect(text).toContain(messages.openHistory);

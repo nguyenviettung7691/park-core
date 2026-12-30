@@ -4208,6 +4208,11 @@ button.quick-chip {
   padding-block: 0;
 }
 
+/* The results scroll to their buttons when an offer of lower graphics is above them: the focus ring fits in as well. */
+.path-main .popup-actions {
+  scroll-margin-block: 8px;
+}
+
 .path-view {
   display: grid;
   align-content: start;
@@ -4312,8 +4317,9 @@ button.quick-chip {
   stroke: #c084fc;
 }
 
+/* Colours as in the pictures of the lessons. */
 .path-way--back {
-  stroke: #fb923c;
+  stroke: #fb7185;
   stroke-dasharray: 7 4;
 }
 
