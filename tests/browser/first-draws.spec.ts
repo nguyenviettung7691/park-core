@@ -39,6 +39,8 @@ for (const { name, ...plan } of drives) {
     // Traffic came by, and lights went on and off: without them there is nothing to prepare.
     expect(report.mostActors).toBeGreaterThan(0);
     expect(report.lightCounts.length).toBeGreaterThan(2);
+    // The marked bay to practise in is new in a free drive too. In the alley none is near the start.
+    expect(report.outlined).toBe(!('lesson' in plan) && plan.environmentId !== 'alley');
     expect(report.late).toEqual([]);
   });
 }

@@ -36,6 +36,8 @@ export interface FirstDrawsReport {
   readonly prepared: Readonly<Record<string, number>>;
   /** The most cars and walkers in the drive at once. */
   readonly mostActors: number;
+  /** A bay to practise in was outlined (#204), which only happens in free drive. */
+  readonly outlined: boolean;
   /** Every number of lights that lit the scene. */
   readonly lightCounts: readonly number[];
   /** Why the drive ended early, or null. */
@@ -53,6 +55,8 @@ const SWITCHES: readonly InputAction[] = [
   { type: 'set-indicator', indicator: 'right' }, { type: 'set-indicator', indicator: 'off' },
   { type: 'toggle-seatbelt' }, { type: 'toggle-ignition' }, { type: 'toggle-ignition' },
 ];
+/** In free drive the last marks a bay to practise in, then the next one (#204). */
+const FREE_DRIVE_SWITCHES: readonly InputAction[] = [...SWITCHES, { type: 'acknowledge-step' }];
 /** Starts with every extra view off, so that each first shows during the drive. */
 const VIEWS: readonly Partial<SettingsSaveV1>[] = [
   { cameraMode: 'driver', overhead: false, reversingCamera: false, trajectory: false },
@@ -83,6 +87,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
   await canvas.requestPointerLock();
   const scenario = plan.lesson === undefined ? null : scenarios[plan.lesson];
   const environmentId = scenario?.environmentId ?? plan.environmentId;
+  const switches = scenario ? SWITCHES : FREE_DRIVE_SWITCHES;
   const mode: PreviewSessionMode = scenario ? { kind: 'lesson', scenario } : { kind: 'sandbox' };
   const { schedule } = scheduleForMode(scenario
     ? { kind: 'lesson', scenario } : { kind: 'sandbox', environmentId, worldElements: DEFAULT_WORLD_ELEMENTS });
@@ -93,6 +98,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
   let next: ((time: number) => void) | null = null;
   let stopped: string | null = null;
   let mostActors = 0;
+  let outlined = false;
   let renderer!: WebGLRenderer;
   let scene: Scene | null = null;
   let loading = true;
@@ -160,7 +166,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
     for (let frame = 0; frame < frames && next && stopped === null; frame++) {
       if (frame % perSecond === 0) {
         const second = frame / perSecond;
-        preview.enqueue(SWITCHES[second % SWITCHES.length]!);
+        preview.enqueue(switches[second % switches.length]!);
         preview.updateSettings({ ...settings, ...VIEWS[(second + 1) % VIEWS.length] });
         // Lets the page breathe, and the driver report a lost context.
         await new Promise((resolve) => { setTimeout(resolve); });
@@ -170,7 +176,10 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
       next = null;
       tick(timeMs);
       let lights = 0;
-      (scene as Scene | null)?.traverseVisible((object) => { if ('isLight' in object) lights++; });
+      (scene as Scene | null)?.traverseVisible((object) => {
+        if ('isLight' in object) lights++;
+        if (object.name === 'practice-target') outlined = true;
+      });
       lightCounts.add(lights);
       const after = counts();
       for (const kind of ['programs', 'textures', 'geometries'] as const) {
@@ -178,7 +187,7 @@ async function run(plan: FirstDrawsPlan): Promise<FirstDrawsReport> {
       }
       before = after;
     }
-    return { late, prepared, mostActors, lightCounts: [...lightCounts].sort((a, b) => a - b), stopped };
+    return { late, prepared, mostActors, outlined, lightCounts: [...lightCounts].sort((a, b) => a - b), stopped };
   } finally {
     preview.dispose();
   }
