@@ -80,6 +80,7 @@ the wipers.
 | `ParkingBrakeLever`, `ParkingBrakeLamp` | Follow the parking brake |
 | `IndicatorLeftLamp`, `IndicatorRightLamp` | Flash at 1.5 Hz |
 | `HeadlightLamp`, `WiperLamp`, `SeatbeltLamp`, `HazardLamp` | Lit while they apply |
+| `HeadlampsLit` | White with a halo, lit with the headlights. Not in the files: `src/render/car-lamps.ts` lays it over the model's headlamps |
 | `RearLampsLit` | Dim red rear lights, lit with the headlights |
 | `BrakeLampsLit` | Bright red with a lighter middle and a soft glow, and a bar of light in the middle of the car |
 | `ReverseLampsLit` | White, right above the red, lit in R |
@@ -174,11 +175,11 @@ its simple box collider, so contact is with the box, not the curved body.
 | Main-view draw calls, free drive | 100 |
 | Main-view draw calls, lesson | 140 |
 
-The highest main-view count found in free drive is 92, on the car park's roof in a storm at night
-with every lamp lit. On the one-way street and on the car park's first level it is 90, also in a storm at
-night with every lamp lit. In the basement it is 86, by day where the learner crosses the south aisle.
-At night in a storm it is 78 on the two-way street and in the park, and 68 in the alley. In the lessons,
-with every lamp lit as the other cars and walkers come, it is at most 73, in lesson 9 in a storm. These
+The highest main-view count found in free drive is 88, on the car park's roof in a storm at night
+with every lamp lit. On the car park's first level it is 86 and on the one-way street 84, also in a storm at
+night with every lamp lit. In the basement it is 80, by day where the learner crosses the south aisle.
+At night in a storm it is 74 on the two-way street and in the park, and 66 in the alley. In the lessons,
+with every lamp lit as the other cars and walkers come, it is at most 71, in lesson 9 in a storm. These
 are the highest found, not proven maximums. Mirrors and the overhead view cost extra and are not included. These counts are not a
 frame-rate measurement.
 

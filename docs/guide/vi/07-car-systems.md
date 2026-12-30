@@ -48,7 +48,7 @@ Xi-nhan báo cho người khác biết bạn sắp rẽ hoặc tấp vào đâu.
 
 Đèn pha giúp bạn nhìn khi trời tối hoặc có sương mù. Cần gạt lau nước mưa trên kính trước.
 
-1. Nhấn {key:headlights} để bật đèn pha.
+1. Nhấn {key:headlights} để bật đèn pha. Khi nhìn từ ngoài xe, bạn cũng thấy đèn sáng.
 2. Nhấn {key:wipers} để bật gạt mưa.
 3. Nhấn lại phím tương ứng khi không cần nữa.
 

@@ -1,12 +1,7 @@
-import {
-  AdditiveBlending, Box3, BufferGeometry, DataTexture, Group, LinearFilter, Material, Matrix4, Mesh,
-  MeshBasicMaterial, Object3D, PlaneGeometry, RGBAFormat, Sprite, SpriteMaterial, SpotLight,
-  Vector3,
-} from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Box3, BufferGeometry, Group, Material, Matrix4, Mesh, Object3D, SpotLight, Vector3 } from 'three';
 import type { Indicator, VehicleId } from '../contracts';
 import { profiles } from '../vehicle/profiles';
-import { CAR_LAMPS, HEADLAMPS, joinLamps } from './car-lamps';
+import { addHeadlamps, CAR_LAMPS, joinLamps } from './car-lamps';
 import { makeLit } from './lit-materials';
 import { mergeShell } from './merge-shell';
 import { instanceParts } from './part-instances';
@@ -14,16 +9,11 @@ import { instanceParts } from './part-instances';
 /** Turn-lamp flash rate: on for half of each 1 / BLINK_HZ period. */
 export const BLINK_HZ = 1.5;
 
-const HEADLAMP_COLOR = '#fff4d6';
-const HEADLAMP_SIZE_M: readonly [number, number] = [0.3, 0.12];
-const HEADLAMP_INSET_M = 0.3;
-const HEADLAMP_HEIGHT_M = 0.65;
-const HEADLAMP_PROUD_M = 0.01;
-
 // One combined beam standing in for the learner's two lamps (weather-scene.ts: 2 x 400, 0.45 rad,
 // penumbra 0.4, 1.4 m apart). Angle 0.5 gives the same ~11 m wide pool at 10 m as their union;
 // the wider penumbra stands in for its soft overlapping edge. Intensity sits below 2 x 400 because
 // an oncoming pool is seen whole (the learner's car hides part of its own) and 800 saturated it.
+const BEAM_HEIGHT_M = 0.65;
 const BEAM_COLOR = 0xfff2dc;
 const BEAM_INTENSITY = 650;
 const BEAM_DISTANCE_M = 40;
@@ -47,37 +37,6 @@ const FADE_AIM_COS: readonly [number, number] = [0.7, 0.88];
 // For the same reason a beam on another storey shines through the floor. By this height between the
 // lamps and the learner it is out; a car on the learner's own ramp is nearer than that.
 const STOREY_APART_M: readonly [number, number] = [2.6, 2];
-const GLARE_SIZE_M = 0.9;
-const GLARE_PROUD_M = 0.05;
-const GLARE_POWER = 2;
-const GLARE_TEXTURE_PX = 64;
-
-let glareTexture: DataTexture | undefined;
-/** Soft radial falloff, generated once and shared by every glare sprite. */
-function sharedGlareTexture(): DataTexture {
-  if (glareTexture) return glareTexture;
-  const data = new Uint8Array(GLARE_TEXTURE_PX * GLARE_TEXTURE_PX * 4);
-  for (let y = 0; y < GLARE_TEXTURE_PX; y++) {
-    for (let x = 0; x < GLARE_TEXTURE_PX; x++) {
-      const r = Math.hypot((x + 0.5) / GLARE_TEXTURE_PX * 2 - 1, (y + 0.5) / GLARE_TEXTURE_PX * 2 - 1);
-      const falloff = Math.max(0, 1 - r);
-      const value = Math.round(255 * falloff * falloff);
-      const at = (y * GLARE_TEXTURE_PX + x) * 4;
-      data[at] = 255; data[at + 1] = 244; data[at + 2] = 214; data[at + 3] = value;
-    }
-  }
-  glareTexture = new DataTexture(data, GLARE_TEXTURE_PX, GLARE_TEXTURE_PX, RGBAFormat);
-  glareTexture.magFilter = LinearFilter;
-  glareTexture.minFilter = LinearFilter;
-  glareTexture.needsUpdate = true;
-  return glareTexture;
-}
-
-/** 1 when the camera looks straight into the lamp, fading fast side-on, 0 from behind. */
-export function glareFacing(lampForward: Vector3, toCamera: Vector3): number {
-  const dot = lampForward.clone().normalize().dot(toCamera.clone().normalize());
-  return Math.max(0, dot) ** GLARE_POWER;
-}
 
 /** 0 at `from`, 1 at `to` (which may be the lower), and smooth between. */
 function ease(value: number, [from, to]: readonly [number, number]): number {
@@ -132,14 +91,14 @@ export interface NpcCar {
  * A true-proportion NPC car: the template's exterior and wheels, scaled uniformly to the
  * model's body length. Wheels spin about their axle inside a steer pivot, so roll and steer
  * compose. To cost few draw calls the fixed shell is one mesh, and the wheels and the wiper arms
- * are one instanced mesh each, whose copies follow the named nodes. All lamps are one mesh too; the
- * headlights add one combined `SpotLight` beam (mirroring the learner's lamps) and two additive
- * glare sprites that fade with the viewing angle. All materials are made light-receiving so
+ * are one instanced mesh each, whose copies follow the named nodes. All lamps are one mesh too, the
+ * halos of the headlights included; the headlights add one combined `SpotLight` beam (mirroring the
+ * learner's lamps). All materials are made light-receiving so
  * either model's body picks up other cars' beams.
  */
 export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
   const profile = profiles[model];
-  const [bodyWidthM, , bodyLengthM] = profile.bodySizeM;
+  const [, , bodyLengthM] = profile.bodySizeM;
   const root = new Group();
   root.name = `npc-${model}`;
   const shape = new Group();
@@ -215,50 +174,18 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
     -(bounds.min.z + bounds.max.z) / 2 * scale);
   root.add(shape);
 
-  const headlamps = new Mesh(mergeGeometries([-1, 1].map((side) =>
-    new PlaneGeometry(...HEADLAMP_SIZE_M).rotateY(Math.PI) // faces −z
-      .translate(side * (bodyWidthM / 2 - HEADLAMP_INSET_M), HEADLAMP_HEIGHT_M, -bodyLengthM / 2 - HEADLAMP_PROUD_M))),
-  new MeshBasicMaterial({ color: HEADLAMP_COLOR }));
-  headlamps.name = HEADLAMPS;
-  headlamps.visible = false;
-  root.add(headlamps);
+  // On the model's own lamps, so scaled with it. After the fit, which they must not change.
+  const headlamps = addHeadlamps(shape, model);
   joinLamps(root);
-
-  const forward = new Vector3();
-  const lampAt = new Vector3();
-  const toCamera = new Vector3();
-  const glares: Sprite[] = [];
-  for (const side of [-1, 1]) {
-    const material = new SpriteMaterial({
-      map: sharedGlareTexture(), blending: AdditiveBlending, depthWrite: false, depthTest: true,
-      fog: true, transparent: true, opacity: 0,
-    });
-    const sprite = new Sprite(material);
-    sprite.name = side < 0 ? 'NpcGlareLeft' : 'NpcGlareRight';
-    sprite.scale.setScalar(GLARE_SIZE_M);
-    // Proud of the lamp panels so the halo's bright centre never z-fights them.
-    sprite.position.set(side * (bodyWidthM / 2 - HEADLAMP_INSET_M), HEADLAMP_HEIGHT_M,
-      -bodyLengthM / 2 - GLARE_PROUD_M);
-    sprite.visible = false;
-    // Per rendering camera (mirror and overhead passes share this scene).
-    sprite.onBeforeRender = (_renderer, _scene, camera) => {
-      forward.set(0, 0, -1).transformDirection(root.matrixWorld);
-      sprite.getWorldPosition(lampAt);
-      toCamera.copy(camera.position).sub(lampAt);
-      material.opacity = toCamera.lengthSq() === 0 ? 0 : glareFacing(forward, toCamera);
-    };
-    glares.push(sprite);
-    root.add(sprite);
-  }
 
   const beam = new SpotLight(BEAM_COLOR, BEAM_INTENSITY, BEAM_DISTANCE_M, BEAM_ANGLE_RAD,
     BEAM_PENUMBRA);
   beam.name = 'NpcHeadlightBeam';
   beam.visible = false;
-  beam.position.set(0, HEADLAMP_HEIGHT_M, -bodyLengthM / 2);
+  beam.position.set(0, BEAM_HEIGHT_M, -bodyLengthM / 2);
   const beamTarget = new Object3D();
   beamTarget.name = 'NpcHeadlightBeamTarget';
-  beamTarget.position.set(0, HEADLAMP_HEIGHT_M - BEAM_AIM_M * Math.tan(BEAM_AIM_DOWN_RAD),
+  beamTarget.position.set(0, BEAM_HEIGHT_M - BEAM_AIM_M * Math.tan(BEAM_AIM_DOWN_RAD),
     -bodyLengthM / 2 - BEAM_AIM_M);
   beam.target = beamTarget;
   root.add(beam, beamTarget);
@@ -297,7 +224,6 @@ export function createNpcCar(template: Object3D, model: VehicleId): NpcCar {
       headlamps.visible = headlights;
       beam.visible = headlights;
       if (headlights) beam.intensity = learner ? intensityNear(learner) : BEAM_INTENSITY;
-      for (const glare of glares) glare.visible = headlights;
     },
   };
 }
