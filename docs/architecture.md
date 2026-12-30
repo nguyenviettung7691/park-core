@@ -65,7 +65,7 @@ The lit headlamps are not in the models. `addHeadlamps` in the same file lays th
 headlamps, on the learner's car and on the other cars alike. Their halos belong to the same mesh, so they
 take no draw call of their own. Each halo turns to the camera, is bright from straight ahead and gone from
 the side, and stands in the plane across the nose of the car: the car never cuts it, and a wall hides it.
-They follow the headlight switch with the beams, also with the engine off.
+The headlamps follow the headlight switch as the beams do, also with the engine off.
 
 Models are authored without lighting. `src/render/lit-materials.ts` swaps their materials
 for simple lit ones at load, so time of day, weather and headlights work. It adds one small
