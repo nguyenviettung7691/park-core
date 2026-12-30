@@ -386,6 +386,22 @@ export interface DriveFacts {
   readonly usedAids: readonly ('chase' | '360' | 'reversing-camera' | 'trajectory' | 'help')[];
 }
 
+/**
+ * Where the car went in an attempt, seen from above (#205). `src/lessons/attempt-path.ts` writes and reads it.
+ * Flat lists of small whole numbers, because it is saved with every attempt.
+ */
+export interface AttemptPath {
+  /** The bay of the lesson then: x and z of its middle, half width and half length in cm, heading in 0.1 degrees. */
+  readonly bay: readonly number[];
+  /**
+   * Four numbers for each moment kept: time in 0.1 s, x and z of the car in cm, heading in 0.1 degrees. The first
+   * moment as it is, every other as the difference from the one before.
+   */
+  readonly moments: readonly number[];
+  /** Time in 0.1 s, x and z in cm: where the attempt failed, or else what the sensors came closest to. */
+  readonly place: readonly number[] | null;
+}
+
 export interface AttemptSummary extends DriveFacts {
   readonly stageId: StageId;
   readonly outcome: 'success' | 'fail';
@@ -393,6 +409,8 @@ export interface AttemptSummary extends DriveFacts {
   readonly obstacleId: string | null;
   readonly observations: readonly ObservationRecord[];
   readonly acknowledgedStepIds: readonly string[];
+  /** Attempts saved before #205 have none. */
+  readonly path?: AttemptPath;
 }
 
 export interface CompletedAttemptRecord {

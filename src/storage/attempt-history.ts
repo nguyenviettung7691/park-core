@@ -1,5 +1,5 @@
 import type {
-  AttemptSummary, CheckMoment, CompletedAttemptRecord, FailureReason, ObservationRecord,
+  AttemptPath, AttemptSummary, CheckMoment, CompletedAttemptRecord, FailureReason, ObservationRecord,
   ObservationTarget,
 } from '../contracts';
 import type {
@@ -7,6 +7,7 @@ import type {
   AttemptHistoryStatus,
   AttemptHistoryStore,
 } from '../runtime-types';
+import { MOST_MOMENTS } from '../lessons/attempt-path';
 import { isStageId, LEGACY_STAGE_MAP } from '../lessons/stage-ids';
 
 const DATABASE_NAME = 'park-core.attempt-history';
@@ -32,6 +33,8 @@ const SUMMARY_KEYS = [
 ];
 const SUMMARY_KEYS_WITH_NEAR_MISSES = [...SUMMARY_KEYS, 'nearMisses'];
 const SUMMARY_KEYS_WITH_OBSERVATIONS = [...SUMMARY_KEYS_WITH_NEAR_MISSES, 'observations'];
+const SUMMARY_KEYS_WITH_PATH = [...SUMMARY_KEYS_WITH_OBSERVATIONS, 'path'];
+const PATH_KEYS = ['bay', 'moments', 'place'];
 const RECORD_KEYS = ['id', 'completedAt', 'summary'];
 const STORAGE_ERROR_NAMES = new Set([
   'AbortError', 'ConstraintError', 'DataError', 'InvalidStateError',
@@ -113,10 +116,27 @@ function validateObservations(value: unknown): ObservationRecord[] | null {
   return records;
 }
 
+function isWholeNumbers(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every(Number.isSafeInteger);
+}
+
+function validatePath(value: unknown): AttemptPath | null {
+  if (!isObject(value) || !hasExactKeys(value, PATH_KEYS)) return null;
+  const { bay, moments, place } = value;
+  if (!isWholeNumbers(bay) || bay.length !== 5 || bay[2]! <= 0 || bay[3]! <= 0) return null;
+  if (!isWholeNumbers(moments) || moments.length === 0 || moments.length % 4 !== 0
+    || moments.length > 4 * MOST_MOMENTS) return null;
+  // Every fourth number is a time: the first since the start, the others since the moment before.
+  if (moments.some((number, index) => index % 4 === 0 && number < 0)) return null;
+  if (place !== null && (!isWholeNumbers(place) || place.length !== 3 || place[0]! < 0)) return null;
+  return { bay: [...bay], moments: [...moments], place: place && [...place] };
+}
+
 function validateSummary(value: unknown): AttemptSummary | null {
   if (!isObject(value)
     || !(hasExactKeys(value, SUMMARY_KEYS) || hasExactKeys(value, SUMMARY_KEYS_WITH_NEAR_MISSES)
-      || hasExactKeys(value, SUMMARY_KEYS_WITH_OBSERVATIONS))) {
+      || hasExactKeys(value, SUMMARY_KEYS_WITH_OBSERVATIONS)
+      || hasExactKeys(value, SUMMARY_KEYS_WITH_PATH))) {
     return null;
   }
   const nearMisses = Object.hasOwn(value, 'nearMisses') ? validateNearMisses(value.nearMisses) : [];
@@ -125,6 +145,8 @@ function validateSummary(value: unknown): AttemptSummary | null {
     ? validateObservations(value.observations)
     : [];
   if (!observations) return null;
+  const path = Object.hasOwn(value, 'path') ? validatePath(value.path) : undefined;
+  if (path === null) return null;
   if (!isStageId(value.stageId)
     || (value.vehicleId !== 'sedan' && value.vehicleId !== 'cuv')
     || (value.outcome !== 'success' && value.outcome !== 'fail')) return null;
@@ -162,6 +184,7 @@ function validateSummary(value: unknown): AttemptSummary | null {
     observations,
     acknowledgedStepIds: [...value.acknowledgedStepIds],
     usedAids: [...value.usedAids] as AttemptSummary['usedAids'],
+    ...(path && { path }),
   };
 }
 

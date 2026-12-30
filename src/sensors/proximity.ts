@@ -18,6 +18,22 @@ const EXIT_DISTANCE_M: Partial<Record<SensorBand, number>> = {
   green: 2.55, yellow: 1.25, red: 0.65, stop: 0.35,
 };
 
+/** Where a sensor sits on the car and which way it looks, in the car's own axes: x to its right, z to its back. */
+export function sensorMount(profile: VehicleProfile, id: SensorId) {
+  const place = SENSOR_IDS.indexOf(id);
+  const front = place < 5;
+  const index = place % 5;
+  const halfWidth = profile.bodySizeM[0] / 2;
+  const angle = (index - 2) * Math.PI / 6;
+  return {
+    xM: -halfWidth + index * halfWidth / 2,
+    zM: front ? -((1 - profile.frontWeightFraction) * profile.wheelbaseM + profile.frontOverhangM)
+      : profile.frontWeightFraction * profile.wheelbaseM + profile.rearOverhangM,
+    lookX: Math.sin(angle),
+    lookZ: (front ? -1 : 1) * Math.cos(angle),
+  };
+}
+
 export interface ProximitySensors {
   sample(simulationTimeS: number): SensorSnapshot;
   reset(): void;
@@ -67,28 +83,16 @@ export function createSensors(
   ignored: ReadonlySet<CANNON.Body> = new Set(),
   actorBoxes: () => readonly ActorBox[] = () => [],
 ): ProximitySensors {
-  const halfWidth = profile.bodySizeM[0] / 2;
-  const frontZ = -((1 - profile.frontWeightFraction) * profile.wheelbaseM +
-    profile.frontOverhangM);
-  const rearZ = profile.frontWeightFraction * profile.wheelbaseM + profile.rearOverhangM;
   const localHeight = 0.45 - profile.centerOfMassHeightM;
-  const rays: SensorRay[] = [];
-
-  for (const [ids, front] of [[SENSOR_IDS.slice(0, 5), true], [SENSOR_IDS.slice(5), false]] as const) {
-    ids.forEach((id, index) => {
-      const angle = (index - 2) * Math.PI / 6;
-      rays.push({
-        id,
-        origin: new CANNON.Vec3(
-          -halfWidth + index * halfWidth / 2, localHeight, front ? frontZ : rearZ,
-        ),
-        direction: new CANNON.Vec3(
-          Math.sin(angle), 0, (front ? -1 : 1) * Math.cos(angle),
-        ),
-        ray: new CANNON.Ray(),
-      });
-    });
-  }
+  const rays = SENSOR_IDS.map((id): SensorRay => {
+    const { xM, zM, lookX, lookZ } = sensorMount(profile, id);
+    return {
+      id,
+      origin: new CANNON.Vec3(xM, localHeight, zM),
+      direction: new CANNON.Vec3(lookX, 0, lookZ),
+      ray: new CANNON.Ray(),
+    };
+  });
 
   let lastSampleS = -Infinity;
   let previousSnapshot: SensorSnapshot | null = null;

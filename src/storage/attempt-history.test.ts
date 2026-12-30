@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
-import type { AttemptSummary, CompletedAttemptRecord } from '../contracts';
+import type { AttemptPath, AttemptSummary, CompletedAttemptRecord } from '../contracts';
 import { createAttemptHistoryStore } from './attempt-history';
 
 const DATABASE = 'park-core.attempt-history';
@@ -96,6 +96,54 @@ const { nearMisses: _omittedNearMisses, observations: _o1, ...preNearMissSummary
 const { observations: _o2, ...preObservationSummary } = summary;
 
 describe('completed attempt history', () => {
+  describe('the way of the car (#205)', () => {
+    const path: AttemptPath = {
+      bay: [290, -500, 125, 350, -900], moments: [0, 0, 900, 0, 2, 0, -20, 5, 7, -1, -21, 0], place: [9, -1, 859],
+    };
+
+    it('is saved with the attempt and read back', async () => {
+      const factory = new IDBFactory();
+      const { record, status } = await createStore(factory).append({ ...summary, path });
+      expect(status).toBe('persistent');
+      expect(record.summary.path).toEqual(path);
+      expect((await createStore(factory).list()).records).toEqual([record]);
+    });
+
+    it('may lack a place, and is absent from attempts saved before', async () => {
+      const factory = new IDBFactory();
+      const older = { id: 'old', completedAt: '2026-11-04T10:00:00.000Z', summary };
+      await createStore(factory, ['new']).append({ ...summary, path: { ...path, place: null } });
+      const database = await openDatabase(factory, 3);
+      await new Promise<void>((resolve) => {
+        const transaction = database.transaction('attempts', 'readwrite');
+        transaction.objectStore('attempts').put(older);
+        transaction.oncomplete = () => resolve();
+      });
+      database.close();
+      const { records, status } = await createStore(factory).list();
+      expect(status).toBe('persistent');
+      expect(records.find(({ id }) => id === 'old')!.summary).toEqual(summary);
+      expect(records.find(({ id }) => id === 'new')!.summary.path!.place).toBeNull();
+    });
+
+    it.each([
+      ['no object', []],
+      ['a missing field', { bay: path.bay, moments: path.moments }],
+      ['an unknown field', { ...path, extra: 1 }],
+      ['a bay without its heading', { ...path, bay: path.bay.slice(1) }],
+      ['a bay without a width', { ...path, bay: [0, 0, 0, 350, 0] }],
+      ['no moments', { ...path, moments: [] }],
+      ['half a moment', { ...path, moments: path.moments.slice(1) }],
+      ['more moments than are ever kept', { ...path, moments: Array.from({ length: 4 * 201 }, () => 0) }],
+      ['a number that is not whole', { ...path, moments: [0, 0.5, 0, 0] }],
+      ['time that runs back', { ...path, moments: [5, 0, 0, 0, -1, 0, 0, 0] }],
+      ['a place without its time', { ...path, place: [1, 2] }],
+    ])('is refused with %s', async (_, broken) => {
+      await expect(createStore().append({ ...summary, path: broken as unknown as AttemptPath }))
+        .rejects.toThrow(RangeError);
+    });
+  });
+
   it('migrates v1 records to v2 with curbTouches 0 and keeps them listed', async () => {
     const factory = new IDBFactory();
     const record = { id: 'old', completedAt: '2026-11-04T10:00:00.000Z', summary: v1Summary };
