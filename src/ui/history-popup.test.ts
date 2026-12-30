@@ -2,6 +2,7 @@
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountScreen } from './screens';
+import { pathOf } from '../lessons/attempt-path-test-utils';
 import { recordLabel } from './attempt-summary';
 import type { AppState, AttemptSummary, CompletedAttemptRecord } from '../contracts';
 import type { ScreenContext } from '../runtime-types';
@@ -168,6 +169,22 @@ it('detail', () => {
     byLabel(element, label)!.click();
     expect(action).toHaveBeenLastCalledWith({ type });
   }
+});
+
+it('detail shows the attempt from above, and older attempts open without it', () => {
+  const state = { kind: 'history-detail', status: 'persistent', resetRequested: false } as const;
+  const path = pathOf(2, 'cuv', [{ speedMps: -1, forS: 4 }], { failedAt: [-2, 5] });
+  const { element } = mount({ ...state, record: record('b', { ...fail, path }) });
+  const figure = element.querySelector('.path-view')!;
+  expect(figure.previousElementSibling).toBe(element.querySelector('h1'));
+  // Beside the picture is all the rest, with what it shows in words under the result.
+  const main = figure.nextElementSibling!;
+  const words = main.querySelector('.history-banner')!.nextElementSibling!;
+  expect(words.classList).toContain('path-legend');
+  expect(words.textContent).toContain(messages.pathCollision);
+  expect(main.querySelectorAll('.popup-actions button')).toHaveLength(3);
+  document.body.replaceChildren();
+  expect(mount({ ...state, record: record('b', fail) }).element.querySelector('.path-view')).toBeNull();
 });
 
 it('detail of a success has no near-miss warning', () => {
