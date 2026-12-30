@@ -422,14 +422,16 @@ export function createPreview(
     }
     const bayPractice = mode.kind === 'sandbox'
       ? createBayPractice({ bays: emptyBays(prototype.environmentId, boxes), boxes, profile }) : null;
-    const practiceTarget = createPracticeTarget();
-    if (bayPractice) sceneContent.scene.add(practiceTarget.mesh);
-    cleanups.push(() => practiceTarget.dispose());
+    const practiceTarget = bayPractice && createPracticeTarget();
+    if (practiceTarget) {
+      sceneContent.scene.add(practiceTarget.mesh);
+      cleanups.push(() => practiceTarget.dispose());
+    }
     let bayView = NO_BAY_PRACTICE;
     function showBayPractice() {
       const view = bayPractice!.view();
       if (view === bayView) return;
-      if (view.target?.id !== bayView.target?.id) practiceTarget.show(bayPractice!.bay()?.region ?? null);
+      if (view.target?.id !== bayView.target?.id) practiceTarget!.show(bayPractice!.bay()?.region ?? null);
       bayView = view;
       events.onBayPractice?.(view);
     }

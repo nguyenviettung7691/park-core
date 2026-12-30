@@ -396,8 +396,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     const step = lesson ? `${lesson.stageId}:${lesson.stepIndex}` : 'free-drive';
     if (!lesson) {
       if (announcedStep !== step) {
-        setText(lessonAnnouncement, `${vi.previewBadge} ${formatControls('{pause}')} ${vi.pauseHintShort}${
-          practice.near > 0 ? `. ${formatControls(vi.bayChoose)}` : ''}`);
+        setText(lessonAnnouncement, `${vi.previewBadge} ${formatControls('{pause}')} ${vi.pauseHintShort}. ${
+          formatControls(vi.bayIntro)}`);
       }
       announcedStep = step;
       return;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AttemptSummary, CompletedAttemptRecord } from '../contracts';
 import { vi } from '../messages';
 import {
-  failureText, historyStatusText, metricRows, observationChecks, recordLabel, summaryRows,
+  factRows, failureText, historyStatusText, metricRows, observationChecks, recordLabel, summaryRows,
 } from './attempt-summary';
 import { collidersForEnvironment } from '../world/colliders';
 
@@ -32,6 +32,13 @@ const summary: AttemptSummary = {
 const FIRST = `✓ ${vi.observationMirrorRear} · ✓ ${vi.observationMirrorLeft} · ✓ ${vi.observationMirrorRight} · ✓ ${vi.observationRearWindow}`;
 const SECOND = `✓ ${vi.observationMirrorRear} · ✗ ${vi.observationMirrorLeft} · ✗ ${vi.observationMirrorRight} · ✗ ${vi.observationRearWindow}`;
 const FAILURE = `${vi.failureMissedObservation}: ${vi.observationMirrorLeft}, ${vi.observationMirrorRight}, ${vi.observationRearWindow}`;
+
+describe('the rows of a free drive (#204)', () => {
+  it('are those of a lesson without its steps, outcome and checks', () => {
+    const lesson = summaryRows({ ...summary, observations: [], obstacleId: null, outcome: 'success', failureReason: null });
+    expect(factRows(summary)).toEqual(lesson.filter(([label]) => label !== vi.historyAcknowledged));
+  });
+});
 
 describe('attempt summary', () => {
   const obstacleLabel = (obstacleId: string) =>

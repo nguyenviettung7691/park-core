@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AppState, AttemptSummary } from '../contracts';
-import { summaryRows } from './attempt-summary';
+import type { AppState, AttemptSummary, DriveFacts } from '../contracts';
+import { factRows, summaryRows } from './attempt-summary';
 import { mountScreen, type InputSetup } from './screens';
 import { PAUSE_TITLE_ID, renderPausePanel, type PauseDeps } from './session-popups';
 import type { ScreenContext, ShellView } from '../runtime-types';
@@ -332,6 +332,46 @@ describe('recap popups', () => {
     const shown = [...screen.querySelectorAll('details dt')].map((term, index) =>
       [term.textContent, screen.querySelectorAll('details dd')[index]?.textContent]);
     expect(shown).toEqual(rows);
+  });
+});
+
+describe('the recap of a bay in free drive (#204)', () => {
+  const facts: DriveFacts = {
+    vehicleId: 'cuv', elapsedSimulationS: 42.5, closestSampledClearanceM: 0.31, peakSpeedMps: 2, directionChanges: 3,
+    curbTouches: 1, nearMisses: [{ actorId: 'ped-1', atS: 4 }], usedAids: ['chase'],
+  };
+  function mountParked() {
+    const element = document.createElement('div');
+    document.body.append(element);
+    const action = vi.fn();
+    const state = { kind: 'menu' } as const;
+    mountScreen(element, state, context, action, { state, preview: 'paused', parkedFacts: facts }, keyboard);
+    return { action, screen: element.querySelector<HTMLElement>('main')! };
+  }
+
+  it('shows the facts at once, says they are not kept, and offers to drive on first', () => {
+    const { screen } = mountParked();
+    expect(screen.getAttribute('role')).toBe('dialog');
+    expect(screen.getAttribute('aria-modal')).toBe('true');
+    expect(document.getElementById(screen.getAttribute('aria-labelledby')!)?.textContent).toBe(messages.bayParkedTitle);
+    expect(screen.querySelector('.pause-dock')).toBeNull();
+    const terms = [...screen.querySelectorAll('dt')].map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+    expect(terms).toEqual(factRows(facts));
+    expect(screen.textContent).toContain(messages.bayParkedNote);
+    // Facts, not a verdict or a step of a lesson.
+    expect(terms.map(([label]) => label)).not.toContain(messages.historyAcknowledged);
+    expect(screen.querySelector('[data-recap-outcome], .recap-badge, [data-practice-tip]')).toBeNull();
+    expect(buttonNames(screen)).toEqual([messages.popupClose, messages.bayDriveOn, messages.closePreview]);
+    expect(document.activeElement?.textContent).toBe(messages.bayDriveOn);
+  });
+
+  it('drives on with the button, the cross or Escape, and leaves for the menu only when asked', () => {
+    const { screen, action } = mountParked();
+    screen.querySelector<HTMLButtonElement>('.primary-action')!.click();
+    screen.querySelector<HTMLButtonElement>('.popup-close')!.click();
+    screen.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+    [...screen.querySelectorAll('button')].find((button) => button.textContent === messages.closePreview)!.click();
+    expect(action.mock.calls.map(([{ type }]) => type)).toEqual(['resume', 'resume', 'resume', 'menu']);
   });
 });
 

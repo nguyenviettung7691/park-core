@@ -140,7 +140,7 @@ export function createBayPractice({ bays, boxes, profile }: {
     taking = null;
   }
 
-  /** One press: the first bay, the one after the marked bay, or none after the last. */
+  /** One press: the first bay, the one after the marked bay, or none after the last. Returns what to say. */
   function markNext(telemetry: VehicleTelemetry, traffic: readonly ActorBox[]): MessageKey | null {
     if (!(telemetry.totalSpeedMps < LINEAR_SPEED_LIMIT_MPS)) return 'bayStopFirst';
     const offered = choices(telemetry, traffic);
@@ -148,7 +148,7 @@ export function createBayPractice({ bays, boxes, profile }: {
     const index = marked ? offered.findIndex(({ id }) => id === marked!.bay.id) + 1 : 0;
     const bay = offered[index];
     mark(bay ? { bay, number: index + 1, count: offered.length } : null);
-    return null;
+    return bay ? null : 'bayUnmarked';
   }
 
   /** Another car has come to stand in the marked bay. One that only drives through, or a person, does not take it. */

@@ -14,6 +14,8 @@ import { CARPARK_FLOORS_Y } from '../world/maps/carpark';
 import { mapLayouts } from '../world/maps/index';
 import type { MapLayout } from '../world/maps/layout';
 import { PROP_SPECS, propColliders } from '../world/props';
+import * as actorsModule from '../world/actors';
+import { emptyBays } from '../world/practice-bays';
 import * as rigModule from '../vehicle/rig';
 import * as actorsSceneModule from './actors-scene';
 import * as rainSceneModule from './rain-scene';
@@ -37,6 +39,7 @@ import {
   PreviewStartError,
   type PrototypeOptions,
   type PreviewDeps,
+  type PreviewEvents,
   type PreviewRenderer,
   type PreviewSessionMode,
 } from './preview';
@@ -207,6 +210,8 @@ function fixture() {
     onPaused: vi.fn(), onFault: vi.fn(), onTelemetry: vi.fn(), onNotice: vi.fn(),
     onSensors: vi.fn(), onLessonUpdate: vi.fn(), onAttemptOutcome: vi.fn(),
     onMirrorOffsets: vi.fn(), onActors: vi.fn(), onViewSwitch: vi.fn(),
+    onBayPractice: vi.fn<NonNullable<PreviewEvents['onBayPractice']>>(),
+    onBayParked: vi.fn<NonNullable<PreviewEvents['onBayParked']>>(),
   };
   vi.spyOn(container, 'getBoundingClientRect').mockImplementation(() =>
     new DOMRect(0, 0, width, height));
@@ -3747,5 +3752,200 @@ describe('putting the car back nearby after a contact in free drive (#203)', () 
     f.frame(100);
     expect(p.putBack()).toBe(false);
     p.dispose();
+  });
+});
+
+describe('practising in a bay in free drive (#204)', () => {
+  const empty = { pedestrians: false, cars: false, obstacles: false };
+  const bayAt = (id: string) => emptyBays('garage', collidersForEnvironment('garage')).find((bay) => bay.id === id)!.region;
+
+  /** The garage from its start, in a bay; `mode` may be a lesson. */
+  function drive({ config = { ...options(), worldElements: empty }, mode = { kind: 'sandbox' } }: {
+    config?: PrototypeOptions; mode?: PreviewSessionMode } = {}) {
+    const f = fixture();
+    const p = startPreview(f.canvas, f.container, f.events, config, f.deps, mode);
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    const scene = config.sceneAssets.vehicle.parent!;
+    let t = 0;
+    const seconds = (s: number) => {
+      for (let i = 0; i < Math.round(s * 60) && f.frames.size > 0; i++) f.frame(t += 1000 / 60);
+    };
+    const press = (code: string) => { f.key(code); f.key(code, 'keyup'); seconds(0.05); };
+    const outline = () => scene.getObjectByName('practice-target') as Mesh | undefined;
+    const view = () => f.events.onBayPractice.mock.lastCall![0];
+    /** Puts the car's middle there, at rest, facing `yawRad`. */
+    const stand = (x: number, z: number, yawRad: number) => {
+      const { bodySizeM: [, , lengthM], frontWeightFraction, wheelbaseM, rearOverhangM } = profiles.sedan;
+      // The middle of the body is this far ahead of the centre of mass.
+      const aheadM = lengthM / 2 - (frontWeightFraction * wheelbaseM + rearOverhangM);
+      body.position.x = x + Math.sin(yawRad) * aheadM;
+      body.position.z = z + Math.cos(yawRad) * aheadM;
+      body.quaternion.set(0, Math.sin(yawRad / 2), 0, Math.cos(yawRad / 2));
+      body.velocity.setZero();
+      body.angularVelocity.setZero();
+    };
+    /** Marks the bay with this id, press by press. */
+    const mark = (id: string) => {
+      for (let i = 0; i < 7 && view().target?.id !== id; i++) press('KeyF');
+      expect(view().target?.id).toBe(id);
+    };
+    const resume = () => {
+      f.setTime(t += 5000);
+      void p.requestPointerLock();
+      return p.resume();
+    };
+    return { f, p, body, seconds, press, outline, view, stand, mark, resume };
+  }
+
+  it('has the outline ready before the drive, and shows it round the marked bay', () => {
+    const d = drive();
+    expect(d.outline()?.visible).toBe(false);
+    d.seconds(0.2);
+    expect(d.view()).toMatchObject({ target: null, hints: [] });
+    expect(d.view().near).toBeGreaterThan(2);
+    const compiled = d.f.renderer.compile.mock.calls.length;
+    d.press('KeyF');
+    const { target } = d.view();
+    expect(target).toMatchObject({ number: 1, standing: true });
+    const { centerM, headingRad } = bayAt(target!.id);
+    expect(d.outline()).toMatchObject({ visible: true });
+    expect(d.outline()!.position.x).toBeCloseTo(centerM[0], 6);
+    expect(d.outline()!.position.z).toBeCloseTo(centerM[2], 6);
+    expect(d.outline()!.rotation.y).toBeCloseTo(headingRad, 6);
+    d.press('KeyF');
+    expect(d.view().target?.id).not.toBe(target!.id);
+    expect(d.outline()!.position.x === centerM[0] && d.outline()!.position.z === centerM[2]).toBe(false);
+    expect(d.f.renderer.compile.mock.calls.length).toBe(compiled);
+    d.p.dispose();
+  });
+
+  it('stops with the facts once the car is parked in it, and drives on from there', () => {
+    const d = drive();
+    d.seconds(0.2);
+    d.mark('garage-7');
+    const { centerM: [x, , z], headingRad } = bayAt('garage-7');
+    d.stand(x, z, headingRad);
+    d.seconds(1);
+    expect(d.view().hints).toEqual(['engine-off']);
+    d.press('KeyI');
+    d.seconds(1);
+    expect(d.f.events.onBayParked).not.toHaveBeenCalled();
+    d.seconds(2);
+    expect(d.f.events.onBayParked).toHaveBeenCalledOnce();
+    const facts = d.f.events.onBayParked.mock.lastCall![0];
+    expect(facts).toMatchObject({ vehicleId: 'sedan', curbTouches: 0, nearMisses: [] });
+    expect(facts.elapsedSimulationS).toBeGreaterThan(3);
+    expect(facts.elapsedSimulationS).toBeLessThan(4.5);
+    // The drive stands, without a pause, a result of a lesson or an error.
+    expect(d.f.frames.size).toBe(0);
+    expect(d.f.deps.exitPointerLock).toHaveBeenCalled();
+    for (const event of ['onPaused', 'onAttemptOutcome', 'onLessonUpdate', 'onFault'] as const) {
+      expect(d.f.events[event]).not.toHaveBeenCalled();
+    }
+    expect(d.view().target).toBeNull();
+    expect(d.outline()!.visible).toBe(false);
+    expect(d.resume()).toBe(true);
+    d.seconds(3);
+    expect(d.f.events.onBayParked).toHaveBeenCalledOnce();
+    expect(d.body.position.x).toBeCloseTo(x, 0);
+    d.p.dispose();
+  });
+
+  it('forgets the bay without a word when the car drives on', () => {
+    const d = drive();
+    d.seconds(0.2);
+    d.mark('garage-7');
+    d.stand(16, -17, 0);
+    d.seconds(0.1);
+    expect(d.view().target).toBeNull();
+    expect(d.outline()!.visible).toBe(false);
+    expect(d.f.events.onNotice).not.toHaveBeenCalled();
+    expect(d.f.events.onPaused).not.toHaveBeenCalled();
+    d.p.dispose();
+  });
+
+  it('keeps the bay after a contact and when the car is put back, with facts from zero', () => {
+    const d = drive();
+    d.seconds(0.2);
+    d.mark('garage-7');
+    d.seconds(5);
+    // Against the west wall of the bay itself, so the bay is never far.
+    const { centerM: [x, , z], headingRad } = bayAt('garage-7');
+    d.stand(x, z, headingRad);
+    const wall = obstacleAheadOfSpawn();
+    wall.position.set(d.body.position.x, 0.45, d.body.position.z);
+    d.f.world.addBody(wall);
+    d.seconds(0.1);
+    d.f.world.removeBody(wall);
+    expect(d.f.events.onPaused).toHaveBeenCalledExactlyOnceWith('contact');
+    expect(d.view().target?.id).toBe('garage-7');
+    expect(d.outline()!.visible).toBe(true);
+    expect(d.p.putBack()).toBe(true);
+    expect(d.resume()).toBe(true);
+    d.seconds(0.1);
+    expect(d.view().target?.id).toBe('garage-7');
+    d.stand(x, z, headingRad);
+    d.press('KeyI');
+    d.seconds(3);
+    expect(d.f.events.onBayParked.mock.lastCall![0].elapsedSimulationS).toBeLessThan(3.5);
+    d.p.dispose();
+  });
+
+  it('passes over a bay with a car of the traffic in it, and gives up one that such a car takes', () => {
+    const { centerM: [x, y, z] } = bayAt('garage-7');
+    const there = { id: 'car-1', centerM: [x, y + 0.7, z] as const, halfExtentsM: [0.9, 0.7, 2.2] as const, yawRad: Math.PI / 2 };
+    const boxes = vi.spyOn(actorsModule, 'actorBoxes').mockReturnValue([there]);
+    const d = drive();
+    d.seconds(0.2);
+    const offered = Array.from({ length: 6 }, () => { d.press('KeyF'); return d.view().target?.id; });
+    expect(offered).toContain('garage-9');
+    expect(offered).not.toContain('garage-7');
+    d.press('KeyF');
+    expect(d.f.events.onNotice).toHaveBeenLastCalledWith('bayUnmarked');
+    boxes.mockReturnValue([]);
+    d.mark('garage-7');
+    boxes.mockReturnValue([there]);
+    d.seconds(1.5);
+    expect(d.view().target?.id).toBe('garage-7');
+    d.seconds(1);
+    expect(d.f.events.onNotice).toHaveBeenLastCalledWith('bayTaken');
+    expect(d.view().target).toBeNull();
+    expect(d.f.events.onPaused).not.toHaveBeenCalled();
+    d.p.dispose();
+  });
+
+  it.each([
+    ['a gamepad', calibrationForProfile('xbox-series-x', 'wheel'), [11], [11, 13]],
+    ['a steering wheel', { ...gamepadOptions().options.calibration, acknowledgeButton: 10 }, [], [10]],
+  ] as const)('marks a bay from %s too', (_device, calibration, first, then) => {
+    const { pad, options: base } = gamepadOptions();
+    const hold = (pressed: readonly number[]) => pad.buttons.forEach((_, index) => {
+      const down = pressed.includes(index);
+      pad.buttons[index] = { value: Number(down), pressed: down, touched: down };
+    });
+    const d = drive({ config: { ...base, calibration, worldElements: empty } });
+    d.seconds(0.2);
+    hold(first);
+    d.seconds(0.05);
+    expect(d.view().target).toBeNull();
+    hold(then);
+    d.seconds(0.2);
+    expect(d.view().target).toMatchObject({ number: 1 });
+    d.p.dispose();
+  });
+
+  it('has nothing to mark in a lesson', () => {
+    const scenario = scenarios[1]!;
+    const d = drive({
+      config: { ...options(), environmentId: scenario.environmentId }, mode: { kind: 'lesson', scenario },
+    });
+    d.press('KeyF');
+    d.seconds(0.5);
+    expect(d.outline()).toBeUndefined();
+    expect(d.f.events.onBayPractice).not.toHaveBeenCalled();
+    d.p.dispose();
   });
 });

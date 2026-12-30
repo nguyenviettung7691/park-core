@@ -208,6 +208,8 @@ export const vi = {
   parkingHold: 'Giữ yên hai giây',
   /** Practising in free drive (#204). `bayWhere` joins one of the sides below and a distance in metres. */
   bayChoose: 'Nhấn {acknowledge} để chọn một ô trống gần đây và tập đỗ.',
+  /** For a screen reader, with the start of the drive. */
+  bayIntro: 'Khi xe đứng gần ô trống, nhấn {acknowledge} để chọn ô và tập đỗ.',
   bayTitle: 'Tập đỗ xe',
   bayTask: 'Đỗ cả xe vào ô tím, về P, kéo phanh tay, tắt động cơ ({ignition}).',
   bayOther: 'Nhấn {acknowledge} để chọn ô khác.',

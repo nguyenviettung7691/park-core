@@ -52,7 +52,7 @@ const run = (practice: BayPractice, seconds: number, at: Car, more: Partial<Prac
   return last;
 };
 const PARKED: Car = { gear: 'P', parkingBrake: true, ignition: false };
-/** The car's middle over the bay's: the centre of mass is nearer the nose. */
+/** The car's middle over the bay's; its position is that of its centre of mass. */
 const inBay = (x: number, z: number): Car =>
   ({ x, z: z + profile.bodySizeM[2] / 2 - (profile.frontWeightFraction * profile.wheelbaseM + profile.rearOverhangM) });
 
@@ -61,6 +61,13 @@ describe('choosing a bay in free drive', () => {
     const practice = practise();
     const chosen = Array.from({ length: 5 }, () => { choose(practice); return practice.view().target?.id ?? null; });
     expect(chosen).toEqual(['ahead', 'right', 'behind', null, 'ahead']);
+  });
+
+  it('says so when a press unmarks the bay', () => {
+    const practice = practise([BAYS[2]!]);
+    expect(choose(practice).notice).toBeNull();
+    expect(choose(practice).notice).toBe('bayUnmarked');
+    expect(practice.bay()).toBeNull();
   });
 
   it('offers a bay straight behind the car last, however near it is', () => {

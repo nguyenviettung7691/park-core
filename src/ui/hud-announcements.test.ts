@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LessonRuntime, StageId, VehicleTelemetry } from '../contracts';
 import { vi as messages } from '../messages';
 import { scenarios } from '../lessons/scenarios';
+import { NO_BAY_PRACTICE, type BayPracticeView, type MarkedBayView } from '../bay-practice';
 import type { SteeringCue } from '../lessons/steering-cues';
 import { DEFAULT_DEVICE_CONTEXT, formatControls, setDeviceContext } from './control-text';
 import { mountHud } from './hud';
@@ -185,7 +186,9 @@ describe('what the lesson card says to a screen reader (#175)', () => {
     hud.setSession('running');
     hud.updateLesson(null);
     hud.update(telemetry(), 'keyboard');
-    expect(reader.heard()).toEqual([`${messages.previewBadge} Escape ${messages.pauseHintShort}`]);
+    expect(reader.heard()).toEqual([
+      `${messages.previewBadge} Escape ${messages.pauseHintShort}. ${formatControls(messages.bayIntro)}`,
+    ]);
     hud.update(null, 'keyboard');
     hud.setSession('paused');
     hud.updateLesson(null);
@@ -193,5 +196,89 @@ describe('what the lesson card says to a screen reader (#175)', () => {
     hud.updateLesson(null);
     hud.update(telemetry(), 'keyboard');
     expect(reader.heard()).toEqual([]);
+  });
+});
+
+describe('practising in a bay in free drive (#204)', () => {
+  const marked = (more: Partial<MarkedBayView> = {}): MarkedBayView => ({
+    id: 'a', number: 1, count: 3, side: 'front-right', distanceM: 8, inside: false, standing: true, ...more,
+  });
+  const view = (more: Partial<BayPracticeView> = {}): BayPracticeView => ({ ...NO_BAY_PRACTICE, ...more });
+
+  function freeDrive() {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const hud = mountHud(root, vi.fn());
+    const reader = screenReader(root);
+    hud.setSession('running');
+    hud.updateLesson(null);
+    hud.update(telemetry(), 'keyboard');
+    reader.heard();
+    const show = (next: BayPracticeView) => {
+      hud.updateBayPractice(next);
+      hud.update(telemetry(), 'keyboard');
+      return reader.heard();
+    };
+    const card = () => [...root.querySelectorAll('#lesson-strip p')]
+      .filter((line) => !line.closest('[hidden]')).map((line) => line.textContent!.replace(/\s+/g, ' ').trim());
+    return { hud, show, card };
+  }
+  const where = (place: string, of = '1 / 3') => `${messages.bayTitle} ${of}: ${place}. ${formatControls(messages.bayTask)}`;
+
+  it('shows how to mark a bay only where one is near', () => {
+    const { show, card } = freeDrive();
+    const choose = formatControls(messages.bayChoose);
+    expect(card()).not.toContain(choose);
+    expect(show(view({ near: 2 }))).toEqual([]);
+    expect(card()).toContain(choose);
+    show(view());
+    expect(card()).not.toContain(choose);
+  });
+
+  it('shows and reads which bay is marked and where it is', () => {
+    const { show, card } = freeDrive();
+    expect(show(view({ near: 3, target: marked() }))).toEqual([where(`${messages.baySideFrontRight}, 8 m`)]);
+    expect(card()).toEqual([
+      `${messages.bayTitle} · 1 / 3`, `${messages.baySideFrontRight}, 8 m`, formatControls(messages.bayTask),
+      formatControls(messages.bayOther), `Escape ${messages.pauseHintShort}`,
+    ]);
+    expect(show(view({ near: 3, target: marked({ id: 'b', number: 3, side: 'rear', distanceM: 9 }) })))
+      .toEqual([where(`${messages.baySideRear}, 9 m`, '3 / 3')]);
+    expect(card()).toContain(formatControls(messages.bayUnmark));
+  });
+
+  it('follows the car on the card without reading every metre', () => {
+    const { show, card } = freeDrive();
+    show(view({ near: 3, target: marked() }));
+    expect(show(view({ target: marked({ distanceM: 7, side: 'right', standing: false }) }))).toEqual([]);
+    expect(card()).toContain(`${messages.baySideRight}, 7 m`);
+    expect(card()).not.toContain(formatControls(messages.bayOther));
+    expect(show(view({ target: marked({ distanceM: 1, inside: true }) }))).toEqual([]);
+    expect(card()).toContain(messages.bayInside);
+  });
+
+  it('reads what is still missing once, also while the rest of the card changes', () => {
+    const { show, card } = freeDrive();
+    show(view({ target: marked({ inside: true }) }));
+    expect(show(view({ target: marked({ inside: true }), hints: ['kerb-far'] }))).toEqual([messages.parkingKerbFar]);
+    expect(show(view({ near: 2, target: marked({ inside: false, distanceM: 2 }), hints: ['kerb-far'] }))).toEqual([]);
+    expect(card()).toContain(messages.parkingKerbFar);
+  });
+
+  it('goes back to the free-drive card when no bay is marked, and starts a new drive without one', () => {
+    const { hud, show, card } = freeDrive();
+    show(view({ near: 3, target: marked(), hints: ['kerb-far'] }));
+    expect(show(view({ near: 3 }))).toEqual([]);
+    expect(card()).toEqual([messages.previewBadge, formatControls(messages.bayChoose), `Escape ${messages.pauseHintShort}`]);
+    hud.updateBayPractice(NO_BAY_PRACTICE);
+    expect(card()).toEqual([messages.previewBadge, `Escape ${messages.pauseHintShort}`]);
+  });
+
+  it('names the control of the device in use', () => {
+    const { show, card } = freeDrive();
+    show(view({ near: 1 }));
+    setDeviceContext({ ...DEFAULT_DEVICE_CONTEXT, source: 'gamepad', kind: 'gamepad' });
+    expect(card()).toContain(formatControls(messages.bayChoose));
+    expect(formatControls(messages.bayChoose)).not.toContain('Nhấn F để');
   });
 });

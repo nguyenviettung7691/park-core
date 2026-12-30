@@ -498,6 +498,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     return false;
   }
   function resumePreview() {
+    // The recap of a parked bay is shown once: whatever keeps the drive from going on, the pause panel is next.
+    if (view.parkedFacts) view = { ...view, parkedFacts: null };
     const current = preview;
     const token = generation;
     if (!current || resumePending || !ready() || view.pauseReason === 'contact') return;
@@ -526,7 +528,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
           : view.state,
         preview: 'running',
         pauseReason: null,
-        parkedFacts: null,
       };
       graphicsOffer.resumed();
       clearStatus();
