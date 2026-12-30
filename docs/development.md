@@ -83,8 +83,8 @@ simulation time. The reference computer keeps the last two limits and misses the
 16 GB of memory. [Results](#results-so-far) has the numbers for both.
 
 `/benchmark.html` runs six fixed cases with the traffic running: one for every map, time of day and
-weather. Each warms up for 10 seconds and is measured for 60, so a full run takes about seven
-minutes, and about eight with the loading and clicks in between.
+weather. Each warms up for 5 seconds and is measured for 10, so a full run takes a minute and a half,
+and about three minutes with the loading and clicks in between.
 
 | Case | Map | Time and weather | Car and view | Place |
 | --- | --- | --- | --- | --- |
@@ -100,14 +100,30 @@ place is one of the two with the most draw calls among the places tried on its m
 overhead view included. In timed whole frames at 2560x1440, case 6 was the slowest. The traffic is
 the same on every run, and the rain uses the same random numbers.
 
+The 10 seconds are the busiest ones of the first two minutes of each case. The page gets there by letting
+the traffic drive on before the first frame, which takes a fraction of a second:
+
+| Case | Seconds of traffic measured | Why these |
+| --- | --- | --- |
+| 1 Basement | 100 to 110 | Three cars wait on the ramp with their headlights on |
+| 2 Two-way street | 50 to 60 | The most draw calls |
+| 3 Alley | 26 to 36 | Much the same all the time; the laptop was slowest here |
+| 4 Park | 60 to 70 | The most draw calls |
+| 5 Car park | 24 to 34 | Much the same all the time; the laptop was slowest here |
+| 6 One-way street | 14 to 24 | A third car comes after a second, which once stopped the laptop for 43 ms |
+
+Where it rains, the car is wet from the start, as after a long drive in that rain; otherwise the drops on the
+windows would still be gathering while it measures. Only the benchmark does this: drives and lessons
+start with a dry car.
+
 Every case is drawn with the graphics a new learner gets: the highest preset, edge smoothing
 included. The overhead view, the reversing camera and the path lines are on as well, though a new
 learner has them off. In the cases seen from inside, the camera screen shows the reversing camera, as the car is
 in R; the chase cases show both pictures.
 
-The report is workload version 6. The cases and places are those of version 5, but every frame now
-also draws the reversing camera, the 360° camera's four joined pictures and the shadows under the
-cars, and the traffic turns differently. So a version 6 report cannot be compared with an older one.
+The report is workload version 7, and says how long each case warmed up and was measured. The cases and
+places are those of version 6, but version 6 measured a whole minute, from the tenth second of each case,
+with the car dry at the start. So a version 7 report cannot be compared with an older one.
 
 ### Measuring on two computers
 
@@ -126,16 +142,17 @@ verdict on the target. Do this on each:
 3. Update Chrome, and leave **Use graphics acceleration when available** on in its settings. On a
    computer with two graphics chips, add Chrome under **System > Display > Graphics** and choose
    **High performance**, or Windows may use the weaker chip. Then close and reopen Chrome.
-4. Open a private window (**Ctrl+Shift+N**), which holds no saved copy of an older version, and go to
-   <https://park-core.nguyenviettung.id.vn/benchmark.html>. Check that the page says six cases
-   (`6 tình huống`). Set the zoom to 100% (**Ctrl+0**) and go full screen (**F11**).
-5. Fill in all seven boxes: processor, graphics chip, memory, Windows version and build, graphics
-   driver version, browser version and `60` for the refresh rate. Tick the box that confirms the zoom.
+4. Go to <https://park-core.nguyenviettung.id.vn/benchmark.html> and press **Ctrl+Shift+R**, which skips a
+   saved copy of an older version. Use a normal window: a private one forgets what you enter in step 5.
+   Check that the page says that each case is measured for 10 seconds (`đo 10 giây`). Set the zoom to
+   100% (**Ctrl+0**) and go full screen (**F11**).
+5. Press **Tự điền**, then fill in what is still empty: see
+   [Details of the computer](#details-of-the-computer). Tick the box that confirms the zoom.
 6. Press the button that loads the case, then the one that locks the pointer. Take your hands off the
-   mouse and keyboard until the settings page comes back, about 70 seconds later.
+   mouse and keyboard until the settings page comes back, about 15 seconds later.
 7. Repeat step 6 until the button says all six are done. Any input, resize or loss of focus makes a
    case invalid; the same button then runs it again.
-8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v6-<time>.json`, lands in Downloads.
+8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v7-<time>.json`, lands in Downloads.
    `renderer` in the file names the chip that did the drawing: check that it is the one you meant.
 9. Send both files, saying which computer each is from. Attach them to
    [issue #144](https://github.com/nguyenviettung7691/park-core/issues/144).
@@ -149,9 +166,33 @@ gives a made-up screen size.
 The full measurement is manual and is not part of the automated tests. Do not lower the
 physics rate or hide mirrors to reach the target.
 
+### Details of the computer
+
+The report names the computer in seven boxes. **Tự điền** fills them in, and each box then says where its
+text comes from:
+
+| Box | From the browser | Add or check |
+| --- | --- | --- |
+| Processor | Nothing but the number of threads, shown below the box | The name |
+| Graphics chip | The name | The amount of its memory |
+| Memory | The amount, rounded; browsers stop counting at 8 or 32 GB, shown as `≥8 GB` or `≥32 GB` | The exact amount and the type |
+| System | The name, such as Windows 11 | The build (**Win+R**, `winver`) |
+| Graphics driver | Nothing | The version, again after every update of the driver |
+| Browser | The name and version | |
+| Refresh rate | Measured on the spot | If it is not 60, change it in Windows and press again |
+
+- When a case is loaded, the page saves the boxes in this browser (`park-core.computer.v1`). The next time,
+  **Tự điền** puts them back, so on a computer measured before one press fills all seven.
+- The browser version and the refresh rate are always read again. The graphics chip, memory and system are put
+  back as you completed them, unless the browser now says something else than it did then.
+- It never replaces what you typed. A name that the browser hides or makes up, as Brave does with the graphics
+  chip, is left empty.
+- Nothing is sent anywhere. The details leave the computer only in the report that you save and send.
+
 ### Results so far
 
-Measured on 28 December 2026 with workload version 6, at 60 Hz. Neither computer lost simulation time.
+Measured on 28 December 2026 with workload version 6, which measured 60 seconds of each case, at 60 Hz.
+Neither computer lost simulation time. Version 7 has not been measured yet.
 
 - **Reference:** the computer described above, on its Radeon RX 7700 XT, Windows 11, Chrome 159, drawn at
   2560x1440.
