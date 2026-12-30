@@ -11,6 +11,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  type Object3D,
   OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
@@ -82,6 +83,11 @@ export interface ViewOptions {
   readonly roundMirrors?: { readonly mirrors: readonly RoundMirror[]; readonly walls: readonly ColliderBox[] };
   /** The words on the camera screen in the car. */
   readonly screenArt?: ScreenArt;
+  /**
+   * What never moves, turns or changes its shape during the drive: the map, its props, the light under its lamps. The
+   * 360° camera draws of it only what can show in a picture.
+   */
+  readonly still?: readonly Object3D[];
 }
 
 export interface ViewSystem {
@@ -367,6 +373,7 @@ export function createViews(
   const nightGain = options.nightGain ?? (() => 1);
   const surround = createSurroundPicture(renderer, scene, assets, profile, {
     quality: quality.overheadQuality, layerMask: OVERHEAD_LAYERS, path: trajectoryGroup, beforeView, nightGain,
+    still: options.still ?? [],
   });
   const round = options.roundMirrors?.mirrors.length ? createRoundMirrors(renderer, scene, {
     ...options.roundMirrors, layerMask: VIEW_LAYERS, farM: MIRROR_FAR_M, hidden: [trajectoryGroup, highlight], beforeView,

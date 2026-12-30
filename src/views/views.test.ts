@@ -1,5 +1,5 @@
 import {
-  Color, Group, HemisphereLight, type BufferGeometry, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
+  BoxGeometry, Color, Group, HemisphereLight, type BufferGeometry, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
   Quaternion, Scene, ShaderMaterial, SpotLight, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -1025,6 +1025,77 @@ describe('the 360° camera (#165)', () => {
       fixture.views.setOverhead(false);
       fixture.views.setOverhead(true);
     }
+  });
+
+  describe('what stands still on the map (#217)', () => {
+    const part = (name: string, geometry: BufferGeometry, ...at: Vec3Data) => {
+      const mesh = new Mesh(geometry, new MeshBasicMaterial());
+      mesh.name = name;
+      mesh.position.set(...at);
+      return mesh;
+    };
+    /** Round a car at the origin that looks along -z. */
+    const surroundings = () => [
+      part('floor', new BoxGeometry(40, 0.2, 40), 0, -0.1, 0), part('ceiling', new BoxGeometry(40, 0.2, 40), 0, 2.8, 0),
+      part('pole ahead', new BoxGeometry(0.1, 2.7, 0.1), 0, 1.35, -3.2), part('stop behind', new BoxGeometry(0.4, 0.1, 0.15), 0, 0.05, 3.2),
+      part('wall on the right', new BoxGeometry(0.2, 2.7, 1), 2.4, 1.35, 0),
+      part('pole down the street', new BoxGeometry(0.1, 2.7, 0.1), 0, 1.35, -30),
+    ];
+    /** The 360° camera on a map of these parts, and which of them each picture drew last. */
+    function withMap(parts: readonly Mesh[]) {
+      const map = new Group().add(...parts);
+      const fixture = open('high', { still: [map] });
+      fixture.content.scene.add(map);
+      const drawn = new Map<string, string[]>();
+      fixture.renderer.onRender = () => {
+        const { camera, layerMask } = fixture.renderer.calls.at(-1)!;
+        drawn.set(camera.name.replace(/^overhead-(\w+)-camera$/, '$1'),
+          parts.filter(({ layers: { mask }, visible }) => visible && (mask & layerMask) !== 0).map(({ name }) => name));
+      };
+      return { ...fixture, drawn };
+    }
+
+    it('is drawn only into the parts of the picture that it can show in, and as before into every other', () => {
+      const parts = surroundings();
+      const { draw, drawn } = withMap(parts);
+      draw(0);
+      // The top of the wheel stop is over the 5 cm that the ground picture ends at, and its sides do not show.
+      expect(drawn.get('ground')).toEqual(['floor']);
+      expect(drawn.get('front')).toEqual(['pole ahead']);
+      expect(drawn.get('rear')).toEqual(['stop behind']);
+      expect(drawn.get('left')).toEqual([]);
+      expect(drawn.get('right')).toEqual(['wall on the right']);
+      for (const name of ['driver-camera', 'mirror-rear-camera']) expect(drawn.get(name), name).toEqual(parts.map(({ name: part }) => part));
+    });
+
+    it('is looked for where the car is now', () => {
+      const { draw, drawn } = withMap(surroundings());
+      for (const time of [0, 17, 33, 50]) draw(time, makeFrame([0, 0.52, time === 0 ? 0 : -26.8]));
+      expect(drawn.get('front')).toEqual(['pole down the street']);
+      expect(drawn.get('rear')).toEqual([]);
+    });
+
+    it('shows its upright sides from above when the car stands on a slope, as the picture is tilted with it', () => {
+      const { draw, drawn, views } = withMap([part('retaining wall', new PlaneGeometry(6, 2), 0, -1.02, -3)]);
+      draw(0);
+      expect(drawn.get('ground')).toEqual([]);
+      views.invalidatePictures();
+      draw(1, makeFrame([0, 0.52, 0], 0, 0, 'D', 'sedan', 0.1));
+      expect(drawn.get('ground')).toEqual(['retaining wall']);
+    });
+
+    it('is all there again after the picture, also when a pass throws', () => {
+      const parts = surroundings();
+      parts[2]!.layers.enable(3);
+      const masks = parts.map(({ layers }) => layers.mask);
+      const { draw, renderer, views } = withMap(parts);
+      draw(0);
+      expect(parts.map(({ layers }) => layers.mask)).toEqual(masks);
+      views.invalidatePictures();
+      renderer.onRender = () => { if (renderer.calls.at(-1)!.camera.name === 'overhead-left-camera') throw new Error('left'); };
+      expect(() => { draw(1); }).toThrow('left');
+      expect(parts.map(({ layers }) => layers.mask)).toEqual(masks);
+    });
   });
 
   it("shows a picture of the learner's car taken once, from above and in even light", () => {

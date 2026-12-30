@@ -1,5 +1,5 @@
 import {
-  Color, CustomBlending, Group, HemisphereLight, Light, Line, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
+  Box3, Color, CustomBlending, Group, HemisphereLight, Light, Line, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
   OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, Scene,
   ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderTarget, type Camera, type Object3D,
 } from 'three';
@@ -7,6 +7,7 @@ import type { VehicleProfile } from '../contracts';
 import type { SceneAssets } from '../runtime-types';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
 import type { GraphicsQuality } from './graphics-settings';
+import { createStillParts } from './still-parts';
 import {
   GROUND_LAYER_M, SHARE_GLSL, SURROUND_REACH_M, SURROUND_SIDES, surroundArea, surroundJoins, surroundMounts, type GroundArea,
 } from './surround-camera';
@@ -28,6 +29,8 @@ export interface SurroundOptions {
   readonly beforeView: (camera: Camera) => void;
   /** How much the dark is lifted there: 1 for not at all. */
   readonly nightGain: (camera: Camera) => number;
+  /** What never moves during the drive (`ViewOptions.still`). */
+  readonly still: readonly Object3D[];
 }
 
 export interface SurroundPicture {
@@ -60,6 +63,8 @@ const QUALITY = {
 /** Every picture shows this much more on each side, for the way the car goes until it is drawn again. */
 const MARGIN_M = 0.5;
 const NEAR_M = 0.01, BELOW_M = 6;
+/** Up part of the car's own up direction on level ground: upright faces 6 m high show 3 cm of their sides at most. */
+const LEVEL = 0.99999;
 /** The picture of the car: half its size on the ground, and how sharp it is. */
 const CAR_HALF_M = { x: 1.2, z: 2.6 }, CAR_PX_PER_M = 100;
 const CAR_LIGHT = 3.6;
@@ -100,6 +105,8 @@ void main() {
 
 interface Picture {
   readonly camera: PerspectiveCamera | OrthographicCamera;
+  /** All that can show in it, in the ground frame. */
+  readonly space: Box3;
   readonly target: WebGLRenderTarget;
   /** Where the camera sits in the ground frame. */
   readonly mount: Matrix4;
@@ -114,6 +121,20 @@ function withHidden(nodes: readonly Object3D[], draw: () => void): void {
     draw();
   } finally {
     for (const node of hidden) node.visible = true;
+  }
+}
+
+/**
+ * Without these meshes, but not without their children. `visible` would hide those too, and it is the switch of the
+ * lamps besides.
+ */
+function without(meshes: readonly Mesh[], draw: () => void): void {
+  const masks = meshes.map(({ layers }) => layers.mask);
+  for (const { layers } of meshes) layers.mask = 0;
+  try {
+    draw();
+  } finally {
+    meshes.forEach(({ layers }, i) => { layers.mask = masks[i]!; });
   }
 }
 
@@ -161,6 +182,10 @@ export function createSurroundPicture(
     camera.matrixAutoUpdate = false;
     return {
       camera, target: targetFor(seen), fromWorld: new Matrix4(),
+      space: new Box3(
+        new Vector3(seen.x[0], part === 'ground' ? GROUND_LAYER_M - BELOW_M : GROUND_LAYER_M, seen.z[0]),
+        new Vector3(seen.x[1], part === 'ground' ? GROUND_LAYER_M : y, seen.z[1]),
+      ),
       mount: new Matrix4().compose(new Vector3(x, y, z), LOOK_DOWN, ONE),
     };
   }
@@ -262,14 +287,21 @@ export function createSurroundPicture(
     }
   }
 
+  // Made while the drive loads, not when the camera is first switched on.
+  const still = createStillParts(options.still);
+  const space = new Box3();
   function drawPart(part: Part, ground: Matrix4) {
     const { camera, target, mount, fromWorld } = pictures[part];
     camera.matrix.multiplyMatrices(ground, mount);
     camera.updateMatrixWorld(true);
     fromWorld.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    renderAuxiliaryPass(renderer, {
-      scene, camera, target, viewport: [0, 0, target.width, target.height],
-      scissor: null, scissorTest: false, layerMask: options.layerMask,
+    space.copy(pictures[part].space).applyMatrix4(ground);
+    const straightDown = part === 'ground' && ground.elements[5]! > LEVEL;
+    without(still.outside(space, straightDown), () => {
+      renderAuxiliaryPass(renderer, {
+        scene, camera, target, viewport: [0, 0, target.width, target.height],
+        scissor: null, scissorTest: false, layerMask: options.layerMask,
+      });
     });
   }
 

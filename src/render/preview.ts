@@ -514,6 +514,7 @@ export function createPreview(
         screenArt,
         // Drawing them costs a slow computer more than the painted glass is worth.
         roundMirrors: prototype.settings.preset === 'performance' ? undefined : roundMirrors,
+        still: [prototype.sceneAssets.environment, propsScene.group, ...(lampLight.mesh ? [lampLight.mesh] : [])],
       },
     );
     cleanups.push(() => views.dispose());

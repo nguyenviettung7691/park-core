@@ -380,6 +380,7 @@ async function setup() {
   }, {
     beforeView, screenArt: createScreenArt(profiles[vehicle]),
     roundMirrors: { mirrors: mapLayouts[environment].roundMirrors ?? [], walls: sightBlockers(environment, boxes) },
+    still: [assets.environment, props.group, ...(lampLight?.mesh ? [lampLight.mesh] : [])],
   });
   views.resize(width, height, 1);
   views.setFov(fov);
