@@ -109,7 +109,8 @@ export const SHOTS = [
       map: 'carpark', mirror: 2, startAt: { x: -15.4, y: 2.8, z: -13.6, yawRad: 0 }, look: [-60, -20],
       car: 'car-carpark-l1', between: [[-6, 2, -21], [-5, 4, -18]],
     },
-    window: [1280, 720], crop: '[data-spot]', margin: 90, zoom: 2, width: 800,
+    // A large window, so that the car in the glass is large enough to make out.
+    window: [1920, 1080], crop: '[data-spot]', margin: 60, zoom: 2, width: 800,
   },
   {
     id: 'dashboard', group: 'drive', state: 'drive',
