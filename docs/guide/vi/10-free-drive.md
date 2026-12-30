@@ -45,14 +45,14 @@ Mới bắt đầu, hãy chọn {map:garage}. Muốn tập đỗ sát lề, ch�
 
 ## Tập đỗ vào ô trống
 
-Muốn tập đỗ mà không cần mở bài học, bạn chọn một ô trống ở gần. Ô đó hiện màu tím như trong bài học, và Park-Core cho biết khi nào bạn đã đỗ đúng. Bản đồ nào cũng có ít nhất ba ô.
+Muốn tập đỗ ngoài bài học, bạn chọn một ô trống ở gần. Ô đó hiện màu tím như trong bài học, và Park-Core cho biết khi nào bạn đã đỗ đúng. Bản đồ nào cũng có ít nhất ba ô.
 
 {shot:bay-practice | Ô vừa chọn ở công viên. Thẻ cho biết ô ở phía nào và cách xe bao xa.}
 
 1. Dừng hẳn cách ô trống không quá 25 m, rồi nhấn {key:acknowledge}. Trên tay cầm là {pad:acknowledge}, trên vô lăng là nút bạn đã gán để xác nhận bước.
 2. Đọc thẻ {ui:bayTitle} để biết ô ở đâu. Muốn đổi sang ô khác, nhấn lại phím đó khi xe đang đứng yên.
 3. Lái vào ô, về số P, kéo phanh tay và tắt động cơ. Nếu xe đứng trong ô mà chưa đúng, thẻ ghi rõ còn sai ở đâu.
-4. Giữ yên hai giây. Bảng {ui:bayParkedTitle} hiện ra với các số đo của lần đỗ này, như ở [chương 9](09-results.md).
+4. Giữ yên hai giây. Bảng {ui:bayParkedTitle} hiện ra với các số đo của lần đỗ, như ở [chương 9](09-results.md).
 5. Nhấn {ui:bayDriveOn}, rồi nhấn {key:ignition} để nổ máy và đi tiếp.
 
 Mỗi lần nhấn, Park-Core chuyển sang ô xa hơn một chút, nhiều nhất là sáu ô. Ô nằm ngay sau xe được chọn sau cùng. Nhấn thêm một lần sau ô cuối là bỏ chọn. Bạn không chọn được ô đang có xe hoặc có người đứng.
