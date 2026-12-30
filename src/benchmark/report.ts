@@ -387,6 +387,6 @@ export function buildReport(input: {
     cases,
     invalidAttempts: input.invalidAttempts.slice(-MAX_INVALID_ATTEMPTS),
     disclaimer: 'Delivered-frame and physics-loss measurements only; not GPU profiling. ' +
-      'User-entered machine fields are unverified and do not confer reference-hardware validation.',
+      'The machine fields, typed or filled in by the page, are unverified and do not confer reference-hardware validation.',
   };
 }

@@ -62,6 +62,28 @@ test('built benchmark page serves its assets and blocks start without metadata',
   expect(errors).toEqual([]);
 });
 
+test('one press fills in what the browser tells, and what was entered before (#219)', async ({ page }) => {
+  await page.goto('/benchmark.html');
+  await page.getByRole('button', { name: 'Tự điền' }).press('Enter');
+  const status = page.locator('#benchmark-autofill-status');
+  await expect(status).toContainText('Đã điền');
+  await expect(page.locator('#meta-browser')).toHaveValue(/ \d+/);
+  await expect(page.locator('#meta-refresh')).toHaveValue(/^\d+$/);
+  await expect(page.locator('#meta-cpu')).toHaveValue('');
+  await expect(page.locator('#meta-cpu')).toBeFocused();
+  // Every box, whatever this browser tells.
+  for (const key of ['cpu', 'gpu', 'ram', 'os', 'driver']) await page.locator(`#meta-${key}`).fill(`CI ${key}`);
+  await page.locator('#meta-confirm-zoom').check();
+  await page.locator('#benchmark-start').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('park-core.computer.v1'))).toContain('CI driver');
+
+  await page.reload();
+  await page.locator('#benchmark-autofill').click();
+  await expect(status).toContainText('Đã điền đủ 7 ô.');
+  await expect(page.locator('#meta-driver')).toHaveValue('CI driver');
+  await expect(page.locator('#meta-driver-source')).toHaveAttribute('data-source', 'remembered');
+});
+
 test('resizing during warm-up interrupts the case instead of measuring', async ({ page, browserName }) => {
   test.setTimeout(90000);
   // The resize would confine the developer's cursor (#136). The built app has no stand-in of its own.

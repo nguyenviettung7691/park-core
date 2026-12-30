@@ -1,4 +1,7 @@
 [
+  { "edition": 30, "date": "2026-12-31", "ticket": 219,
+    "vi": "Phép đo hiệu năng nay chỉ mất khoảng ba phút thay vì hơn bảy phút, và một nút điền thông tin máy giúp bạn. Chương 11 giải thích.",
+    "en": "Measuring the performance now takes about three minutes instead of more than seven, and one button fills in the details of your computer for you. Chapter 11 explains it." },
   { "edition": 28, "date": "2026-12-30", "ticket": 204,
     "vi": "Khi lái tự do, bạn có thể chọn một ô trống ở gần để tập đỗ. Park-Core tô tím ô đó, cho biết còn sai ở đâu và báo khi bạn đã đỗ đúng. Chương 10 giải thích.",
     "en": "In free drive you can choose an empty bay nearby and practise parking in it. Park-Core marks it in violet, says what is still wrong and tells you when you have parked correctly. Chapter 10 explains it." },
