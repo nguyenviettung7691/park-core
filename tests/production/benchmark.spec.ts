@@ -85,7 +85,7 @@ test('built benchmark page runs a case on each of the six maps, the last in a st
     if (match) loaded.add(match[2]!);
   });
   if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
-  // The page keeps its real 10 s warm-up and 60 s of measurement; the test jumps the clock over them.
+  // The page keeps its real 5 s warm-up and 10 s of measurement; the test jumps the clock over them.
   await page.clock.install();
   await page.goto('/benchmark.html');
   await fillCiMetadata(page, browserName);
@@ -96,16 +96,16 @@ test('built benchmark page runs a case on each of the six maps, the last in a st
   ]) {
     await beginCase(page);
     await expect(status).toContainText('Đang khởi động', { timeout: 60000 });
-    await page.clock.fastForward(10_500);
+    await page.clock.fastForward(5_500);
     await expect(status).toContainText('Đang đo', { timeout: 60000 });
-    await page.clock.fastForward(60_500);
+    await page.clock.fastForward(10_500);
     await expect(page.locator(`[data-case-id="${id}"][data-status="complete"]`)).toBeVisible({ timeout: 60000 });
   }
   await expect(page.locator('#benchmark-start')).toHaveText('Đã hoàn tất 6 tình huống');
   const download = page.waitForEvent('download');
   await page.locator('#benchmark-export').click();
   const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
-  expect(report.workloadVersion).toBe(6);
+  expect(report.workloadVersion).toBe(7);
   expect(report.suite).toMatchObject({ status: 'complete', completeCases: 6, requiredCases: 6 });
   expect(report.cases[5]).toMatchObject({
     id: 'one-way-night-storm', environmentId: 'roadside', timeOfDay: 'night', weather: 'storm',
@@ -134,9 +134,9 @@ test.describe('on a 1920x1200 laptop at 150%', () => {
     await beginCase(page);
     const status = page.locator('#benchmark-status');
     await expect(status).toContainText('Đang khởi động', { timeout: 60000 });
-    await page.clock.fastForward(10_500);
+    await page.clock.fastForward(5_500);
     await expect(status).toContainText('Đang đo', { timeout: 60000 });
-    await page.clock.fastForward(60_500);
+    await page.clock.fastForward(10_500);
     await expect(page.locator('[data-case-id="basement-noon-clear"][data-status="complete"]')).toBeVisible({ timeout: 60000 });
     const download = page.waitForEvent('download');
     await page.locator('#benchmark-export').click();

@@ -48,7 +48,7 @@ export interface Measurement {
   snapshot(): MeasurementResult;
 }
 
-const DEFAULT_TIMING: MeasurementTiming = { warmupMs: 10000, measurementMs: 60000, testOnly: false };
+export const DEFAULT_TIMING: MeasurementTiming = { warmupMs: 5000, measurementMs: 10000, testOnly: false };
 
 function nearestRank(sorted: readonly number[], p: number): number {
   return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)]!;

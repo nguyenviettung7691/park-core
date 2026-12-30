@@ -10,8 +10,8 @@ import {
   TARGET_MEAN_FPS, TARGET_P95_MS, type MeasurementResult, type MeasurementTiming,
 } from './metrics';
 
-export const REPORT_SCHEMA_VERSION = 3;
-export const WORKLOAD_VERSION = 6;
+export const REPORT_SCHEMA_VERSION = 4;
+export const WORKLOAD_VERSION = 7;
 /** The drawing size the target is for. Another full screen is measured too, without a verdict. */
 export const TARGET_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 export const REQUIRED_REFRESH_HZ = 60;
@@ -26,6 +26,11 @@ export interface BenchmarkCase {
   readonly cameraMode: CameraMode;
   /** Where the car stands: a place on its map that takes long to draw. */
   readonly startAt: NonNullable<PrototypeOptions['startAt']>;
+  /**
+   * How long the traffic has run when the drive starts, so that the seconds measured are its busiest (#218).
+   * They begin after the warm-up: 5 s later.
+   */
+  readonly trafficAheadS: number;
   /** What the driver switches on as the case starts. */
   readonly switches: readonly CaseSwitch[];
 }
@@ -41,25 +46,29 @@ export const BENCHMARK_CASES: readonly BenchmarkCase[] = [
     // On the ramp down, the hall below and the street behind.
     id: 'basement-noon-clear', environmentId: 'garage', conditions: { timeOfDay: 'noon', weather: 'clear' },
     vehicleId: 'sedan', cameraMode: 'driver', startAt: { x: 22.9, y: 1.5, z: -12, yawRad: Math.PI },
+    trafficAheadS: 95,
     switches: ['toggle-headlights'],
   },
   {
     // In the middle of the road at the zebra crossing, traffic held up on both sides.
     id: 'two-way-morning-cloudy', environmentId: 'two-way',
     conditions: { timeOfDay: 'daytime', weather: 'cloudy' },
-    vehicleId: 'cuv', cameraMode: 'chase', startAt: { x: 17, z: 0, yawRad: -Math.PI / 2 }, switches: [],
+    vehicleId: 'cuv', cameraMode: 'chase', startAt: { x: 17, z: 0, yawRad: -Math.PI / 2 },
+    trafficAheadS: 45, switches: [],
   },
   {
     // Down the narrow lane with the parked motorbikes.
     id: 'alley-afternoon-heavy-rain', environmentId: 'alley',
     conditions: { timeOfDay: 'afternoon', weather: 'heavy-rain' },
     vehicleId: 'cuv', cameraMode: 'driver', startAt: { x: 12.35, z: -6.2, yawRad: 0 },
+    trafficAheadS: 21,
     switches: ['toggle-headlights', 'toggle-wipers'],
   },
   {
     // In the lane, a car waiting behind with its headlights on.
     id: 'park-daybreak-fog', environmentId: 'park', conditions: { timeOfDay: 'daybreak', weather: 'fog' },
     vehicleId: 'sedan', cameraMode: 'chase', startAt: { x: 21, z: -1.25, yawRad: Math.PI / 2 },
+    trafficAheadS: 55,
     switches: ['toggle-headlights'],
   },
   {
@@ -67,6 +76,7 @@ export const BENCHMARK_CASES: readonly BenchmarkCase[] = [
     id: 'car-park-sunset-light-rain', environmentId: 'carpark',
     conditions: { timeOfDay: 'sunset', weather: 'light-rain' },
     vehicleId: 'cuv', cameraMode: 'driver', startAt: { x: 9.7, y: 5.6, z: 0, yawRad: Math.PI },
+    trafficAheadS: 19,
     switches: ['toggle-headlights', 'toggle-wipers'],
   },
   // The slowest of all: stopped across both lanes near the street's south end, the whole street ahead
@@ -74,6 +84,8 @@ export const BENCHMARK_CASES: readonly BenchmarkCase[] = [
   {
     id: 'one-way-night-storm', environmentId: 'roadside', conditions: { timeOfDay: 'night', weather: 'storm' },
     vehicleId: 'sedan', cameraMode: 'chase', startAt: { x: -1.15, z: 28, yawRad: 0 },
+    // The third car comes 15 s into the traffic, 1 s after the measurement begins: the laptop stopped there (#195).
+    trafficAheadS: 9,
     switches: ['toggle-headlights', 'toggle-wipers', 'toggle-hazard'],
   },
 ];
@@ -145,6 +157,7 @@ export interface CaseReport {
   readonly timeOfDay: Conditions['timeOfDay'];
   readonly weather: Conditions['weather'];
   readonly startAt: BenchmarkCase['startAt'];
+  readonly trafficAheadS: number;
   readonly switches: BenchmarkCase['switches'];
   readonly vehicleId: VehicleId;
   readonly cameraMode: CameraMode;
@@ -281,6 +294,7 @@ function caseReport(definition: BenchmarkCase, outcome: CaseOutcome, testOnly: b
     timeOfDay: definition.conditions.timeOfDay,
     weather: definition.conditions.weather,
     startAt: definition.startAt,
+    trafficAheadS: definition.trafficAheadS,
     switches: definition.switches,
     vehicleId: definition.vehicleId,
     cameraMode: definition.cameraMode,
@@ -343,8 +357,8 @@ export function buildReport(input: {
     workload: {
       gear: 'P', parkingBrake: true, settings: sharedSettings,
       note: 'Stationary views with traffic, one on each map, at a place that takes long to draw; not a ' +
-        'proven worst-case view. Audio muted. Version 5 replaces the four basement cases: only ' +
-        'one-way-night-storm can be compared with version 4, and no case with a version before that.',
+        'proven worst-case view. Audio muted. Version 7 measures the busiest 10 seconds of each ' +
+        'case, not 60. No case can be compared with a version before 7.',
     },
     targets: {
       drawingBuffer: TARGET_DRAWING_BUFFER, p95MaxMs: TARGET_P95_MS, meanFpsMin: TARGET_MEAN_FPS, totalLossS: 0,

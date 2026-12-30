@@ -6,7 +6,7 @@ import { MAP_NAMES, TIME_NAMES, WEATHER_NAMES } from '../ui/condition-labels';
 import { npcCarModels, scheduleForMode } from '../world/actor-schedules';
 import { loadSceneAssets as defaultLoadSceneAssets } from '../world/assets';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
-import { createMeasurement, type Measurement, type MeasurementTiming } from './metrics';
+import { DEFAULT_TIMING, createMeasurement, type Measurement, type MeasurementTiming } from './metrics';
 import { getGraphicsSuggestions, isReferenceComparable } from './results';
 import {
   BENCHMARK_CASES, MAX_INVALID_ATTEMPTS, TARGET_DRAWING_BUFFER, WORKLOAD_VERSION,
@@ -17,7 +17,7 @@ import {
 
 declare const __BUILD_REVISION__: string | undefined;
 
-const SHIPPING_TIMING: MeasurementTiming = { warmupMs: 10000, measurementMs: 60000, testOnly: false };
+const CASE_TIMES = `mỗi tình huống khởi động ${DEFAULT_TIMING.warmupMs / 1000} giây rồi đo ${DEFAULT_TIMING.measurementMs / 1000} giây`;
 const MODIFIER_CODES = /^(Shift|Control|Alt|Meta|CapsLock)/;
 const RAIN_SEED = 144;
 
@@ -153,7 +153,7 @@ export function createBenchmarkPage(
     (typeof __BUILD_REVISION__ === 'string' ? __BUILD_REVISION__ : 'unavailable');
   const timing: MeasurementTiming = options.timing
     ? { warmupMs: options.timing.warmupMs, measurementMs: options.timing.measurementMs, testOnly: true }
-    : SHIPPING_TIMING;
+    : DEFAULT_TIMING;
 
   const lockSettleMs = options.lockSettleMs ?? 300;
   let state: PageState = 'setup';
@@ -229,11 +229,12 @@ export function createBenchmarkPage(
   const introduction = embedded
     ? 'Phép đo dùng cài đặt đồ họa hiện đã chọn, không tự thay đổi hay lưu lại gợi ý. ' +
       `Mỗi lượt gồm ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống; ` +
-      'mỗi tình huống khởi động 10 giây rồi đo 60 giây.'
+      `${CASE_TIMES}.`
     : 'Công cụ chẩn đoán dùng cùng bộ mô phỏng thật, không lưu tiến độ học viên. ' +
       `Mỗi lần chạy gồm ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống, với thời điểm, ` +
       'thời tiết, xe và góc nhìn khác nhau. ' +
-      'Mỗi tình huống khởi động 10 giây rồi đo 60 giây. Chỉ đo khung hình đã hiển thị và thời gian ' +
+      `${CASE_TIMES.replace('m', 'M')}. ` +
+      'Chỉ đo khung hình đã hiển thị và thời gian ' +
       'vật lý bị bỏ; đây không phải đo hiệu năng GPU.';
   const instructions = embedded
     ? [
@@ -582,6 +583,7 @@ export function createBenchmarkPage(
         conditions: definition.conditions,
         worldElements: DEFAULT_WORLD_ELEMENTS,
         startAt: definition.startAt,
+        trafficAheadS: definition.trafficAheadS,
         startGear: 'R',
         random: seededRandom(RAIN_SEED),
         source: 'keyboard', gamepadIndex: null, calibration: null, getGamepads: () => [],

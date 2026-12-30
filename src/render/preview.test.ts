@@ -1792,6 +1792,31 @@ describe('a fixed workload for the benchmark', () => {
     p.dispose();
   });
 
+  it('starts with the traffic where it is after so many seconds round the standing car (#218)', () => {
+    /** Where the traffic is drawn, after `drivenS` seconds of a drive that starts with it `trafficAheadS` on its way. */
+    const trafficAt = (trafficAheadS: number | undefined, drivenS: number) => {
+      const f = fixture();
+      const step = vi.spyOn(actorsModule, 'actorPoses');
+      const p = startPreview(f.canvas, f.container, f.events,
+        { ...mapOptions('roadside'), startAt: { x: -1.15, z: 28, yawRad: 0 }, startGear: 'R', trafficAheadS }, f.deps);
+      f.canvas.focus();
+      void p.requestPointerLock();
+      p.resume();
+      for (let i = 1; i <= drivenS * 60; i++) f.frame(i * 1000 / 60);
+      const poses = step.mock.results.at(-1)!.value as readonly actorsModule.ActorPose[];
+      expect(f.events.onPaused).not.toHaveBeenCalled();
+      p.dispose();
+      vi.restoreAllMocks();
+      return poses.filter(({ visible }) => visible)
+        .map(({ id, positionM: [x, , z] }) => [id, x.toFixed(2), z.toFixed(2)]);
+    };
+    const waited = trafficAt(undefined, 9);
+    expect(waited.map(([id]) => id)).toEqual(['car-roadside-left', 'car-roadside-right', 'ped-roadside-left']);
+    expect(trafficAt(9, 0)).toEqual(waited);
+    expect(trafficAt(6, 3)).toEqual(waited);
+    expect(trafficAt(undefined, 0)).toEqual([]);
+  });
+
   it('draws the rain and the lightning from the given numbers', () => {
     const f = fixture();
     const weather = vi.spyOn(weatherSceneModule, 'createWeatherScene');

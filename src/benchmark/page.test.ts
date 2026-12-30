@@ -187,6 +187,15 @@ describe('setup validation', () => {
     expect(h.$<HTMLButtonElement>('benchmark-export').disabled).toBe(true);
   });
 
+  it('says on both pages how long a case takes', () => {
+    for (const embedded of [false, true]) {
+      const h = setup({ embedded });
+      expect(h.root.querySelector('.bm-intro')!.textContent)
+        .toContain('tình huống khởi động 5 giây rồi đo 10 giây');
+      h.page.dispose();
+    }
+  });
+
   it('never instantiates the learner app or touches persistence', async () => {
     const getItem = vi.spyOn(Storage.prototype, 'getItem');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
@@ -222,7 +231,7 @@ describe('the suite of cases', () => {
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 3, workloadVersion: 6, buildRevision: 'abc123',
+      schemaVersion: 4, workloadVersion: 7, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
       suite: { status: 'complete', completeCases: COUNT, requiredCases: COUNT, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
@@ -233,14 +242,13 @@ describe('the suite of cases', () => {
       },
       targets: { drawingBuffer: { width: 2560, height: 1440 } },
     });
-    expect(report.workload.note).toContain('only one-way-night-storm can be compared with version 4');
+    expect(report.workload.note).toContain('No case can be compared with a version before 7');
     expect(report.cases.map((c: any) => [c.vehicleId, c.cameraMode, c.environmentId]))
       .toEqual(CASES.map((c) => [...c]));
     expect(report.cases[4]).toMatchObject({
       id: 'car-park-sunset-light-rain', environmentId: 'carpark', timeOfDay: 'sunset', weather: 'light-rain',
       startAt: { x: 9.7, y: 5.6, z: 0, yawRad: Math.PI }, switches: ['toggle-headlights', 'toggle-wipers'],
     });
-    // Unchanged since version 3, so that one case still compares with older reports.
     expect(report.cases[5]).toMatchObject({
       id: 'one-way-night-storm', environmentId: 'roadside', timeOfDay: 'night', weather: 'storm',
       startAt: STREET_START,
@@ -274,9 +282,9 @@ describe('the suite of cases', () => {
     h.fill();
     await h.runCases(COUNT);
     for (const [index, live] of h.lives.entries()) {
-      const { conditions, startAt, switches } = BENCHMARK_CASES[index]!;
+      const { conditions, startAt, switches, trafficAheadS } = BENCHMARK_CASES[index]!;
       expect(live.prototype).toMatchObject({
-        conditions, startAt, startGear: 'R', settings: { overhead: true, reversingCamera: true, trajectory: true },
+        conditions, startAt, trafficAheadS, startGear: 'R', settings: { overhead: true, reversingCamera: true, trajectory: true },
       });
       const wet = /rain|storm/.test(conditions.weather);
       expect(switches.includes('toggle-wipers')).toBe(wet);
@@ -476,10 +484,10 @@ describe('the suite of cases', () => {
     const h = setup({ timing: undefined });
     h.fill();
     await h.begin();
-    for (let t = 100; t <= 65000; t += 100) h.frame(t);
+    for (let t = 100; t <= 14000; t += 100) h.frame(t);
     h.$('benchmark-cancel').click();
     const report = h.report();
-    expect(report.timing).toEqual({ warmupMs: 10000, measurementMs: 60000, testOnly: false });
+    expect(report.timing).toEqual({ warmupMs: 5000, measurementMs: 10000, testOnly: false });
     expect(report.cases[0].status).toBe('invalid');
   });
 });
@@ -820,7 +828,7 @@ describe('loading and ownership', () => {
 describe('report building and export', () => {
   function productionOutcome(intervalMs: number): CaseOutcome {
     const measurement = createMeasurement(0);
-    for (let t = intervalMs; t <= 71000; t += intervalMs) {
+    for (let t = intervalMs; t <= 16000; t += intervalMs) {
       measurement.observe({
         completedAtMs: t, elapsedS: intervalMs / 1000, droppedTimeS: 0, clampedTimeS: 0,
         drawingWidthPx: 2560, drawingHeightPx: 1440,
@@ -841,9 +849,17 @@ describe('report building and export', () => {
       window: { width: 2560, height: 1440 }, fullScreen: true, devicePixelRatio: 1, renderer: null,
     },
     buildRevision: 'unavailable',
-    timing: { warmupMs: 10000, measurementMs: 60000, testOnly: false },
+    timing: { warmupMs: 5000, measurementMs: 10000, testOnly: false },
     generatedAt: '2026-01-01T00:00:00.000Z',
   };
+
+  it('says how long each case warmed up and was measured, and how far its traffic had come', () => {
+    const report = buildReport({ ...base, outcomes: [productionOutcome(16)], invalidAttempts: [] });
+    expect(report.timing).toEqual({ warmupMs: 5000, measurementMs: 10000, testOnly: false });
+    expect(report.cases[0]).toMatchObject({ trafficAheadS: BENCHMARK_CASES[0]!.trafficAheadS });
+    expect(report.cases[0]!.metrics!.elapsedMs).toBeGreaterThanOrEqual(10000);
+    expect(report.cases[0]!.metrics!.elapsedMs).toBeLessThan(10100);
+  });
 
   it('gives a measured pass only when every case passes and never a reference-validated label', () => {
     const passing = BENCHMARK_CASES.map(({ id }) => ({ ...productionOutcome(16), caseId: id }));
