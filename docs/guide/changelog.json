@@ -1,4 +1,7 @@
 [
+  { "edition": 33, "date": "2026-12-31", "ticket": 227,
+    "vi": "Một lần nhấn nay đo hiệu năng cả sáu tình huống, mất khoảng hai phút. Nếu bạn lỡ chạm chuột, chỉ tình huống đó phải đo lại. Màn hình nhanh hơn 60 Hz cũng đo được. Chương 11 giải thích.",
+    "en": "One press now measures the performance in all six scenes, in about two minutes. If you touch the mouse by accident, only that scene has to be measured again. Screens faster than 60 Hz can be measured too. Chapter 11 explains it." },
   { "edition": 31, "date": "2026-12-31", "ticket": 205,
     "vi": "Sau mỗi lượt lái bài học, bảng kết quả nay có hình đường xe đã đi nhìn từ trên xuống, với những chỗ xe dừng và chỗ có lỗi hoặc gần vật cản nhất. Chương 9 giải thích.",
     "en": "After each lesson attempt, the result panel now shows where the car went, seen from above, with its stops and the place of the fault or of the closest distance. Chapter 9 explains it." },

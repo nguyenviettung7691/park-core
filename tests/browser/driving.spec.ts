@@ -647,18 +647,22 @@ test('measures selected graphics on a non-reference setup and keeps tuning manua
 
   const benchmarkRoot = page.locator('#graphics-benchmark-root');
   await benchmarkRoot.locator('#benchmark-start').click();
-  await expect(benchmarkRoot.locator('#benchmark-lock')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#resolution-scale')).toBeDisabled();
-  await benchmarkRoot.locator('#benchmark-lock').click();
+  // Between two cases the stage has no canvas yet, and covers the whole page all the same.
+  expect(await benchmarkRoot.locator('#benchmark-stage').boundingBox()).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
   const canvas = benchmarkRoot.locator('#benchmark-canvas');
-  await expect(canvas).toBeVisible();
+  await expect(canvas).toBeVisible({ timeout: 60000 });
   await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.width))
     .toBe(640);
   await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.height))
     .toBe(360);
 
   const result = benchmarkRoot.locator('[data-case-id="basement-noon-clear"][data-status="complete"]');
-  await expect(result).toBeVisible({ timeout: 90000 });
+  // It goes on by itself, until Escape, which leaves the settings open (#227).
+  await expect(benchmarkRoot.locator('#benchmark-status')).toContainText('Tình huống 2/6', { timeout: 90000 });
+  await page.keyboard.press('Escape');
+  await expect(result).toBeVisible();
+  await expect(benchmarkRoot.locator('#benchmark-start')).toHaveText('Đo tiếp từ tình huống 2/6');
   await expect(result).toContainText('p95');
   await expect(result).toContainText('không so sánh với mục tiêu tham khảo');
   await expect(result).not.toContainText('đạt mục tiêu tham khảo');

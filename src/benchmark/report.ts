@@ -16,7 +16,9 @@ export const WORKLOAD_VERSION = 7;
 export const TARGET_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
 /** A slower screen cannot show the 57 frames a second of the target. A faster one has the same target (#227). */
 export const MIN_REFRESH_HZ = 60;
-export const isFastScreen = (refreshHz: number): boolean => refreshHz > MIN_REFRESH_HZ;
+/** In whole hertz, as the page measures it: many screens of 60 Hz are really at 59.94. */
+export const isSlowScreen = (refreshHz: number): boolean => Math.round(refreshHz) < MIN_REFRESH_HZ;
+export const isFastScreen = (refreshHz: number): boolean => Math.round(refreshHz) > MIN_REFRESH_HZ;
 export const MAX_INVALID_ATTEMPTS = 20;
 
 type CaseSwitch = Extract<InputAction['type'], 'toggle-headlights' | 'toggle-wipers' | 'toggle-hazard'>;
@@ -267,7 +269,7 @@ export function validateMachine(
     errors.push('Thiếu tần số quét thực tế (Hz).');
   } else if (refreshText !== '' && refreshHz <= 0) {
     errors.push('Tần số quét thực tế phải là số dương.');
-  } else if (!allowNonReference && refreshHz < MIN_REFRESH_HZ) {
+  } else if (!allowNonReference && isSlowScreen(refreshHz)) {
     errors.push(`Màn hình ở ${refreshText} Hz nên không đo: mục tiêu là ít nhất ${TARGET_MEAN_FPS} khung hình mỗi giây, ` +
       `màn hình dưới ${MIN_REFRESH_HZ} Hz không hiện kịp. Hãy chọn ${MIN_REFRESH_HZ} Hz trở lên trong cài đặt màn hình.`);
   }

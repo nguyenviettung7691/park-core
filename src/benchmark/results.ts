@@ -4,7 +4,7 @@ import {
   type MeasurementPhase,
 } from './metrics';
 import type { FrameRateCap } from '../views/graphics-settings';
-import { MIN_REFRESH_HZ, isTargetSize } from './report';
+import { isSlowScreen, isTargetSize } from './report';
 
 export interface ReferenceSetup {
   readonly drawingWidthPx: number | null;
@@ -31,7 +31,7 @@ export type GraphicsSuggestion =
 export function isReferenceComparable(setup: ReferenceSetup): boolean {
   const { drawingWidthPx: width, drawingHeightPx: height } = setup;
   return width !== null && height !== null && isTargetSize({ width, height }) &&
-    setup.refreshHz !== null && setup.refreshHz >= MIN_REFRESH_HZ &&
+    setup.refreshHz !== null && !isSlowScreen(setup.refreshHz) &&
     setup.browserZoomPercent === 100 &&
     setup.machineDetailsProvided;
 }

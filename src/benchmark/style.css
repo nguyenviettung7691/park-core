@@ -34,6 +34,16 @@
   max-width: none;
 }
 
+/* While a run covers the page, the card is where it is on the page of its own. */
+.bm-root[data-embedded='true'] .bm-bar:is([data-state='loading'], [data-state='measuring']) {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
 .bm-dot {
   flex: 0 0 auto;
   width: 10px;

@@ -31,7 +31,7 @@ describe('reference comparability', () => {
     expect(isReferenceComparable(referenceSetup)).toBe(true);
   });
 
-  it.each([75, 120, 144, 240])('has the same target for a screen of %i Hz (#227)', (refreshHz) => {
+  it.each([59.94, 75, 120, 144, 240])('has the same target for a screen of %i Hz (#227)', (refreshHz) => {
     expect(isReferenceComparable({ ...referenceSetup, refreshHz })).toBe(true);
   });
 

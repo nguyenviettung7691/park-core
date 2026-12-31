@@ -77,14 +77,15 @@ warns. [Changing the user guide](guide/README.md) explains how.
 
 ## Performance benchmark
 
-The target is 2560x1440 at 60 Hz: p95 frame interval <=18 ms, mean >=57 FPS and no lost
-simulation time. The reference computer keeps all three limits on every map. The minimum computer is a
-laptop with a Core i5-13420H, built-in Intel UHD Graphics and 16 GB of memory.
+The target is 2560x1440 at 60 Hz or more: p95 frame interval <=18 ms, mean >=57 FPS and no lost
+simulation time. It is the same for every screen: that is what the app promises, whatever the screen can
+do. The reference computer keeps all three limits on every map at 60 Hz. The minimum computer is a laptop
+with a Core i5-13420H, built-in Intel UHD Graphics and 16 GB of memory.
 [Results](#results-so-far) has the numbers for both.
 
 `/benchmark.html` runs six fixed cases with the traffic running: one for every map, time of day and
-weather. Each warms up for 5 seconds and is measured for 10, so a full run takes a minute and a half,
-and about three minutes with the loading and clicks in between.
+weather. One click runs them all, one after the other. Each warms up for 5 seconds and is measured for
+10, so a full run takes about two minutes with the loading in between.
 
 | Case | Map | Time and weather | Car and view | Place |
 | --- | --- | --- | --- | --- |
@@ -125,11 +126,39 @@ The report is workload version 7, and says how long each case warmed up and was 
 places are those of version 6, but version 6 measured a whole minute, from the tenth second of each case,
 with the car dry at the start. So a version 7 report cannot be compared with an older one.
 
+### From one case to the next
+
+A browser gives the pointer lock only for a click, and after **Esc** only for a new one. A page that already
+holds the lock may move it to another element without a click
+([specification](https://w3c.github.io/pointerlock/)). So the click that starts the run takes the lock, and the
+page moves it to the canvas of each case and back, without ever letting go. Where a browser refuses, the page
+stops before the next case with one button to go on, and keeps what it has measured and loaded.
+
+What a case measures has not changed, so the workload is still version 7:
+
+- A case is cleared away first: its models, its canvas and its WebGL context. After a second of rest the
+  next one is loaded, then drawn once, and only then its 5 seconds of warm-up begin.
+- The bar at the top changes only as a case begins to load, to warm up and to be measured. A clock that ticks
+  would give the browser something else to draw in the seconds measured.
+
+### Screens above 60 Hz
+
+A screen of 75, 120, 144 Hz or more is measured as it is. Below 60 Hz the page does not measure, and says
+why: such a screen cannot show 57 frames a second. More frames a second is more work for the computer, so
+**never compare a report made above 60 Hz with one made at 60 Hz**. These tell the two kinds apart:
+
+- The name of the file has the refresh rate in it: `park-core-benchmark-v7-144hz-<time>.json`.
+- `refresh` in the report gives the rate, and `kind`: `at-60-hz` or `above-60-hz`.
+- Above 60 Hz, `screenFrames` in each case says how many frames came in time for the screen's next refresh,
+  without a limit. A frame counts as late when it took more than one and a half refreshes.
+
+At 60 Hz a report has the same numbers as before, so the version 7 reports made at 60 Hz can still be compared.
+
 ### Measuring on two computers
 
 Measure the reference computer and an ordinary laptop with built-in graphics. The reference computer
 has a Ryzen 7 7800X3D, a Radeon RX 7700 XT (12 GB) and 32 GB of DDR5-5600, with Windows 11 and a
-2560x1440 screen; every report lists these parts. Set each screen to 60 Hz.
+2560x1440 screen; every report lists these parts. Set each screen to 60 Hz: the results below are for that.
 
 The target is for 2560x1440. Any other screen, such as a 1920x1200 laptop, is measured full screen at
 its own size: the report gives that size, says of each limit whether it was kept there, and gives no
@@ -137,7 +166,8 @@ verdict on the target. Do this on each:
 
 1. On a laptop, plug in the charger. Close other programs and browser tabs.
 2. In Windows **Settings > System > Display**, choose the screen's own (recommended) resolution and,
-   under **Advanced display**, set it to 60 Hz. Leave the scale (125%, 150%) as it is. Under
+   under **Advanced display**, set it to 60 Hz, or to its own rate for a report above 60 Hz. Leave the
+   scale (125%, 150%) as it is. Under
    **Accessibility > Text size**, set 100%: Chrome enlarges the page with it.
 3. Update Chrome, and leave **Use graphics acceleration when available** on in its settings. On a
    computer with two graphics chips, add Chrome under **System > Display > Graphics** and choose
@@ -148,16 +178,18 @@ verdict on the target. Do this on each:
    100% (**Ctrl+0**) and go full screen (**F11**).
 5. Press **Tự điền**, then fill in what is still empty: see
    [Details of the computer](#details-of-the-computer). Tick the box that confirms the zoom.
-6. Press the button that loads the case, then the one that locks the pointer. Take your hands off the
-   mouse and keyboard until the settings page comes back, about 15 seconds later.
-7. Repeat step 6 until the button says all six are done. Any input, resize or loss of focus makes a
-   case invalid; the same button then runs it again.
+6. Press **Đo cả 6 tình huống** and take your hands off the mouse and keyboard. The bar at the top shows
+   which case is running, such as 2/6, and about how long is left. After about two minutes the form comes back.
+7. If it comes back earlier, a case was stopped: any input, resize or loss of focus does that, and so does
+   **Esc**. Press the same button again. It repeats that case and goes on with the rest; finished cases stay.
 8. Press **Xuất báo cáo JSON**. The file, `park-core-benchmark-v7-<time>.json`, lands in Downloads.
    `renderer` in the file names the chip that did the drawing: check that it is the one you meant.
 9. Send both files, saying which computer each is from. Attach them to
    [issue #144](https://github.com/nguyenviettung7691/park-core/issues/144).
 
-If a case is refused because the page does not fill the screen, press **F11** and run it again.
+If a case is stopped because the page does not fill the screen, press **F11** and go on. If the page says
+that the browser did not lock the pointer, press the button it shows: Chrome refuses for about a second
+after **Esc**.
 A missed target is a result too: send the file as it is.
 
 Use Chrome or Edge. Brave also runs the benchmark, but it hides the name of the graphics chip and
@@ -179,9 +211,9 @@ text comes from:
 | System | The name, such as Windows 11 | The build (**Win+R**, `winver`) |
 | Graphics driver | Nothing | The version, again after every update of the driver |
 | Browser | The name and version | |
-| Refresh rate | Measured on the spot | If it is not 60, change it in Windows and press again |
+| Refresh rate | Measured on the spot | If it is not the one you set, or below 60, change it in Windows and press again |
 
-- When a case is loaded, the page saves the boxes in this browser (`park-core.computer.v1`). The next time,
+- When a run starts, the page saves the boxes in this browser (`park-core.computer.v1`). The next time,
   **Tự điền** puts them back, so on a computer measured before one press fills all seven.
 - The browser version and the refresh rate are always read again. The graphics chip, memory and system are put
   back as you completed them, unless the browser now says something else than it did then.
@@ -190,6 +222,10 @@ text comes from:
 - Nothing is sent anywhere. The details leave the computer only in the report that you save and send.
 
 ### Results so far
+
+Results at 60 Hz and above 60 Hz go into separate tables, because they are not compared.
+
+#### At 60 Hz
 
 Measured on 31 December 2026 with workload version 7, one run on each computer, at 60 Hz. Neither
 computer lost simulation time.
@@ -231,6 +267,11 @@ computer lost simulation time.
 On 26 December, version 3 also ran on the graphics built into the reference computer's processor: 59.9
 FPS and p95 17.2 to 17.5 ms at 2559x1440, in the basement and on the one-way street, without edge
 smoothing.
+
+#### Above 60 Hz
+
+Not measured yet. A table here needs the refresh rate of the screen in its heading, and the share of frames
+that came in time next to the FPS and the p95.
 
 ## Deployment and recovery
 

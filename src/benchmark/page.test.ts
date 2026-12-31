@@ -230,6 +230,15 @@ describe('setup validation', () => {
     expect(h.root.querySelector('[role="alert"]')!.textContent).toMatch(/50 Hz.*57 khung hình mỗi giây.*60 Hz trở lên/);
   });
 
+  // What Windows says of many screens that are sold as 60 Hz.
+  it('takes 59.94 Hz for 60 Hz, as its own measuring does', async () => {
+    const h = setup();
+    h.fill({ 'meta-refresh': '59.94' });
+    await h.runCases(1);
+    h.press('Escape');
+    expect(h.report()).toMatchObject({ refresh: { hz: 59.94, kind: 'at-60-hz' }, cases: [{ screenFrames: null }, {}] });
+  });
+
   it('shows no report button before there is a result', () => {
     const h = setup();
     expect(h.$<HTMLButtonElement>('benchmark-export')).toMatchObject({ disabled: true, hidden: true });
@@ -854,6 +863,12 @@ describe('one click for the whole run (#227)', () => {
     const report = h.report();
     expect(report.suite).toMatchObject({ status: 'complete', completeCases: COUNT });
     expect(report.invalidAttempts).toEqual([{ caseId: BENCHMARK_CASES[2]!.id, reason: 'Phát hiện chuyển động chuột.' }]);
+  });
+
+  it('says why it stopped right above the button that goes on', () => {
+    const h = setup();
+    const actions = h.$('benchmark-start').parentElement!;
+    expect(actions.previousElementSibling).toBe(h.root.querySelector('.bm-alert[role="alert"]'));
   });
 
   it('does not press the button for a key that was meant for nothing', async () => {

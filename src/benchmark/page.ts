@@ -267,7 +267,7 @@ export function createBenchmarkPage(
       className: 'bm-alert', textContent: 'Chế độ thử nghiệm: kết quả không hợp lệ làm bằng chứng hiệu năng.',
     })] : []));
   const panel = element('main', { className: 'bm-panel' },
-    intro, alertBox, fieldset,
+    intro, fieldset, alertBox,
     element('div', { className: 'bm-actions' }, start, lock, exportButton, editSettings), results);
   const stage = element('div', { id: 'benchmark-stage', className: 'bm-stage', hidden: true });
   root.classList.add('bm-root');
@@ -776,7 +776,7 @@ export function createBenchmarkPage(
     });
     const stamp = report.generatedAt.replace(/[:.]/g, '-');
     // The two kinds are not compared, so the names tell them apart too.
-    const rate = report.refresh.kind === 'above-60-hz' ? `${report.refresh.hz}hz-` : '';
+    const rate = report.refresh.kind === 'above-60-hz' ? `${Math.round(report.refresh.hz)}hz-` : '';
     download(`park-core-benchmark-v${WORKLOAD_VERSION}-${rate}${stamp}.json`, JSON.stringify(report));
   }
 

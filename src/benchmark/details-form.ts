@@ -4,7 +4,7 @@ import {
 } from '../storage/computer-details';
 import { fillDetail, type ComputerReading } from './computer';
 import { element } from './dom';
-import { MIN_REFRESH_HZ, isFastScreen } from './report';
+import { MIN_REFRESH_HZ, isFastScreen, isSlowScreen } from './report';
 
 const FIELDS: Readonly<Record<DetailKey, { readonly label: string; readonly hint: string; readonly type?: string }>> = {
   cpu: { label: 'CPU thực tế', hint: 'Tên CPU và số nhân' },
@@ -108,7 +108,7 @@ export function createDetailsForm(options: DetailsFormOptions): DetailsForm {
     if (source === 'read') {
       if (key !== 'refresh') return READ_NOTES[key] ?? 'Đọc từ trình duyệt.';
       const hz = Number(textOf(key));
-      return hz < MIN_REFRESH_HZ
+      return isSlowScreen(hz)
         ? `Vừa đo được ${hz} Hz, mục tiêu cần ít nhất ${MIN_REFRESH_HZ} Hz. ` +
           'Hãy đổi trong cài đặt màn hình rồi nhấn lại nút này.'
         : 'Vừa đo trên màn hình này.' +
@@ -157,7 +157,7 @@ export function createDetailsForm(options: DetailsFormOptions): DetailsForm {
       empty.length === 0 ? `Đã điền đủ ${DETAIL_KEYS.length} ô.`
         : `Đã điền ${DETAIL_KEYS.length - empty.length} trên ${DETAIL_KEYS.length} ô. ` +
           `Còn trống: ${empty.map((key) => FIELDS[key].label).join(', ')}.`,
-      ...(refresh !== '' && Number(refresh) < MIN_REFRESH_HZ
+      ...(refresh !== '' && isSlowScreen(Number(refresh))
         ? [`Màn hình ở ${refresh} Hz, mục tiêu cần ít nhất ${MIN_REFRESH_HZ} Hz.`] : []),
     ].join(' ');
     // Only from the button: the person may have gone on to a box in the meantime.
