@@ -144,8 +144,9 @@ What a case measures has not changed, so the workload is still version 7:
 ### Screens above 60 Hz
 
 A screen of 75, 120, 144 Hz or more is measured as it is. Below 60 Hz the page does not measure, and says
-why: such a screen cannot show 57 frames a second. More frames a second is more work for the computer, so
-**never compare a report made above 60 Hz with one made at 60 Hz**. These tell the two kinds apart:
+why: such a screen cannot show 57 frames a second. The rate counts in whole hertz, so 59.94 Hz is 60. More
+frames a second is more work for the computer, so **never compare a report made above 60 Hz with one made at
+60 Hz**. These tell the two kinds apart:
 
 - The name of the file has the refresh rate in it: `park-core-benchmark-v7-144hz-<time>.json`.
 - `refresh` in the report gives the rate, and `kind`: `at-60-hz` or `above-60-hz`.
