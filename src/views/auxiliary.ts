@@ -1,4 +1,4 @@
-import { Color, Vector4, type Camera, type ColorRepresentation, type Scene, type WebGLRenderTarget } from 'three';
+import { Color, Vector4, type Camera, type ColorRepresentation, type Mesh, type Scene, type WebGLRenderTarget } from 'three';
 
 export interface RendererPort {
   render(scene: Scene, camera: Camera): void;
@@ -49,5 +49,19 @@ export function renderAuxiliaryPass(renderer: RendererPort, pass: AuxiliaryPass)
     renderer.setScissorTest(scissorTest);
     renderer.setClearColor(clearColor, clearAlpha);
     pass.camera.layers.mask = layerMask;
+  }
+}
+
+/**
+ * Without these meshes, but not without their children. `visible` would hide those too, and it is the switch of the
+ * lamps besides.
+ */
+export function without(meshes: readonly Mesh[], draw: () => void): void {
+  const masks = meshes.map(({ layers }) => layers.mask);
+  for (const { layers } of meshes) layers.mask = 0;
+  try {
+    draw();
+  } finally {
+    meshes.forEach(({ layers }, i) => { layers.mask = masks[i]!; });
   }
 }

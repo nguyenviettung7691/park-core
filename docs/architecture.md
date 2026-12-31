@@ -122,9 +122,9 @@ Failure therefore wins when a failure and a success fall in the same step.
 |---|---|
 | Sensors | 20 Hz, simulation time |
 | HUD telemetry | up to 20 Hz |
-| Mirrors | up to 15 Hz each, not all in the same frame |
+| Mirrors in view | up to 15 Hz each, 10 below 5 km/h, 2 seen from outside; not all in the same frame |
 | Round mirrors of the map | one at a time, up to 10 Hz (5 at low quality), never in a frame with a mirror of the car |
-| Reversing camera | up to 30 Hz |
+| Reversing camera | up to 20 Hz |
 | Overhead view | every frame, from parts drawn 15 times a second each (about 7 at low quality) |
 
 Car and wheel positions are interpolated from the same two steps, so wheels never lag the
@@ -226,6 +226,15 @@ device. The HUD, Help and calibration read their labels from it.
   renders through the glass outline (`src/views/mirror-optics.ts`). The passenger mirror is
   wider, like a convex one. They follow real optics but have not been checked against a real
   car.
+- **What a mirror costs** (#228): each of its pictures draws the map again, so three things keep that low.
+  - A mirror is drawn only while its glass is in the main view, and always in the frame in which it comes into view.
+    So it never opens on an old picture.
+  - While the car stands or creeps, below 5 km/h, it is drawn less often, but not while its glass is being tilted. From
+    outside, where it is a few pixels wide, it is drawn twice a second.
+  - The parts of the learner's own car whose boxes lie outside the picture are left out, such as the hood, the wheels
+    and the dashboard (`src/views/in-picture.ts`). three.js goes by a ball round each part, which is often far larger.
+  - A lesson counts a look into a mirror by where the eyes point (`src/lessons/observation-looks.ts`), whether or not
+    the mirror was drawn.
 - **Colour space:** every small picture is stored with `SRGBColorSpace`. Without it a picture has very few dark
   shades: at night the light under a lamp gets coloured rings, and dark walls turn navy blue. `src/views/views.test.ts`
   checks all of them.
@@ -282,11 +291,12 @@ device. The HUD, Help and calibration read their labels from it.
 - **One timetable** (`src/views/picture-timetable.ts`) says which small pictures a frame draws: the three
   mirrors, a round mirror of the map, the reversing camera and the next parts of the overhead view. The bending lines
   of the reversing camera have a turn as well, as they take as long as a picture. Each has a rate, and every frame
-  draws its share of all of them: two or three at 60 FPS. With a clock for each, some frames drew one and others
-  five, and frames that differ in work are finished at uneven moments. A picture that comes on is drawn at once. A new picture gets a rate in the timetable and is drawn when the
-  timetable says so, never by a clock of its own. A round mirror waits for a frame without a mirror of the car,
-  because each of them draws the whole map again. `src/views/views.test.ts` fails when a frame draws more
-  than three.
+  draws its share of all of them: one or two at 60 FPS. With a clock for each, some frames drew one and others
+  five, and frames that differ in work are finished at uneven moments. A picture that comes on is drawn at once. A
+  new picture gets a rate in the timetable and is drawn when the timetable says so, never by a clock of its own. A
+  rate may change while driving, as that of the mirrors does. A round mirror waits for a frame without a mirror of the
+  car, because each of them draws the whole map again. `src/views/views.test.ts` fails when a frame draws more
+  than two, or more than three while the learner looks round quickly.
 
 - **Camera screen** (`src/views/dash-screen.ts`) is where both cameras show from the driver's seat: the
   part `CameraScreen` in the middle of the dashboard.

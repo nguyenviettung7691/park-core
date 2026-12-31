@@ -67,6 +67,27 @@ describe('createPictureTimetable', () => {
     });
   });
 
+  it('draws a picture as often as its new pace says from the moment it changes, and the others as before (#228)', () => {
+    const timetable = createPictureTimetable(PICTURES), times = frameTimes(60, 30);
+    const paces = [15, 10, 2, 15] as const, part = times.length / paces.length;
+    const frames = times.map((time, i) => {
+      for (const id of ['rear', 'left', 'right'] as const) timetable.pace(id, 1000 / paces[Math.floor(i / part)]!);
+      return timetable.next(time, ALL);
+    });
+    paces.forEach((hz, k) => {
+      const [from, to] = [Math.ceil(k * part), Math.floor((k + 1) * part)];
+      const seconds = (to - from) / 60, now = frames.slice(Math.max(1, from), to);
+      for (const id of ['rear', 'left', 'right'] as const) {
+        const drawnAt = now.flatMap((drawn, i) => (drawn.has(id) ? [i] : []));
+        expect(Math.abs(drawnAt.length - hz * seconds), `${id} ${hz}`).toBeLessThanOrEqual(1);
+        // It does not wait out the old pace first.
+        expect(drawnAt[0]! / 60, `${id} ${hz}`).toBeLessThanOrEqual(1.5 / hz + 2 / 60);
+      }
+      expect(Math.abs(now.filter((drawn) => drawn.has('reversing')).length - 30 * seconds)).toBeLessThanOrEqual(1);
+      expect(Math.max(...now.map((drawn) => drawn.size))).toBeLessThanOrEqual(3);
+    });
+  });
+
   it('draws a renewed picture in the next frame, even at the same time', () => {
     const timetable = createPictureTimetable(PICTURES);
     timetable.next(0, ALL);

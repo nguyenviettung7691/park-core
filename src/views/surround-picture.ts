@@ -5,7 +5,7 @@ import {
 } from 'three';
 import type { VehicleProfile } from '../contracts';
 import type { SceneAssets } from '../runtime-types';
-import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
+import { renderAuxiliaryPass, without, type RendererPort } from './auxiliary';
 import type { GraphicsQuality } from './graphics-settings';
 import { createStillParts } from './still-parts';
 import {
@@ -121,20 +121,6 @@ function withHidden(nodes: readonly Object3D[], draw: () => void): void {
     draw();
   } finally {
     for (const node of hidden) node.visible = true;
-  }
-}
-
-/**
- * Without these meshes, but not without their children. `visible` would hide those too, and it is the switch of the
- * lamps besides.
- */
-function without(meshes: readonly Mesh[], draw: () => void): void {
-  const masks = meshes.map(({ layers }) => layers.mask);
-  for (const { layers } of meshes) layers.mask = 0;
-  try {
-    draw();
-  } finally {
-    meshes.forEach(({ layers }, i) => { layers.mask = masks[i]!; });
   }
 }
 
