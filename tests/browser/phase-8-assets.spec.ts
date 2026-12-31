@@ -19,9 +19,8 @@ for (const vehicle of ['sedan', 'cuv']) {
         expect(frame.find((pass) => pass.name === 'main')!.calls).toBeLessThanOrEqual(100);
         expect(frame.find((pass) => pass.name === 'main')!.calls).toBeGreaterThan(0);
       }
-      expect(report.frames[0].filter((pass) => pass.name.startsWith('mirror'))).toHaveLength(3);
-      expect(report.frames[1].filter((pass) => pass.name.startsWith('mirror'))).toHaveLength(0);
-      expect(report.frames[2].filter((pass) => pass.name.startsWith('mirror'))).toHaveLength(3);
+      // Looking ahead, the learner sees two of the mirrors. The frames are 20 and 100 ms apart, and the car stands.
+      expect(report.frames.map((frame) => frame.filter((pass) => pass.name.startsWith('mirror')).length)).toEqual([2, 0, 2]);
       if (environment === 'garage') {
         expect(report.passes.find((pass) => pass.name === 'main')!.ceilingVisible).toBe(true);
         expect(report.passes.find((pass) => pass.name === 'overhead')!.ceilingVisible).toBe(false);

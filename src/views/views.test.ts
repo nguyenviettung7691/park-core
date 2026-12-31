@@ -1,6 +1,6 @@
 import {
   BoxGeometry, Color, Group, HemisphereLight, type BufferGeometry, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
-  Quaternion, Scene, ShaderMaterial, SpotLight, SRGBColorSpace, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera,
+  Quaternion, Scene, ShaderMaterial, SpotLight, SRGBColorSpace, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera, type Object3D,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BodyPose, Vec3Data, VehicleId, VehicleTelemetry } from '../contracts';
@@ -130,6 +130,7 @@ function makeFrame(
   vehicleId: VehicleId = 'sedan',
   /** Up a slope ahead of the car. */
   pitchRad = 0,
+  speedMps = 0,
 ): RenderFrame {
   const pose: BodyPose = {
     positionM,
@@ -141,8 +142,8 @@ function makeFrame(
     vehicleId,
     pose,
     headingRad,
-    signedSpeedMps: 0,
-    totalSpeedMps: 0,
+    signedSpeedMps: gear === 'R' ? -speedMps : speedMps,
+    totalSpeedMps: speedMps,
     angularSpeedRadps: 0,
     steeringWheelRad,
     frontWheelAnglesRad: [0, 0],
@@ -176,9 +177,12 @@ function makeFixture(
   },
   options: ViewOptions = {},
   vehicleId: VehicleId = 'sedan',
+  /** More parts of the learner's car. */
+  parts: readonly Object3D[] = [],
 ) {
   const profile = profiles[vehicleId];
   const content = buildPrototypeScene(profile, boxes);
+  content.assets.vehicle.add(...parts);
   const renderer = new FakeRenderer();
   const views = createViews(renderer, content.scene, content.assets, profile, boxes, quality, options);
   const draw = (timeMs: number, frame = makeFrame()) => {
@@ -395,7 +399,7 @@ describe('camera and auxiliary views', () => {
 
     const calls = fixture.renderer.calls;
     expect(calls.filter((call) => call.camera.name === 'chase-camera')).toHaveLength(5);
-    expect(calls.filter((call) => call.camera.name.startsWith('mirror-'))).toHaveLength(9);
+    expect(calls.filter((call) => call.camera.name.startsWith('mirror-'))).toHaveLength(6);
     const composite = lastCameraCall(fixture.renderer, 'overhead-composite');
     expect(composite.viewport).toEqual(new Vector4(1924, 36, 600, 600));
     expect(composite.scissor).toEqual(new Vector4(1924, 36, 600, 600));
@@ -422,7 +426,7 @@ describe('camera and auxiliary views', () => {
       return fixture.renderer.calls.slice(from).map(({ camera }) => camera.name).filter((name) => name.startsWith('reversing-'));
     };
 
-    it('shows while the gear is in R and it is switched on, at 30 pictures a second', () => {
+    it('shows while the gear is in R and it is switched on, at 20 pictures a second', () => {
       const fixture = makeOutside();
       expect(inGear(fixture, 'R', 0)).toEqual([]);
       fixture.views.setReversingCamera(true);
@@ -430,7 +434,7 @@ describe('camera and auxiliary views', () => {
       expect(inGear(fixture, 'R', 2)).toEqual(['reversing-camera', 'reversing-composite']);
       const second = Array.from({ length: 60 }, (_, i) => inGear(fixture, 'R', 2 + (i + 1) * 1000 / 60));
       expect(second.every((names) => names.at(-1) === 'reversing-composite')).toBe(true);
-      expect(second.filter((names) => names.length === 2)).toHaveLength(30);
+      expect(second.filter((names) => names.length === 2)).toHaveLength(20);
       expect(inGear(fixture, 'D', 1010)).toEqual([]);
       // Back in R it opens on a new picture, however soon.
       expect(inGear(fixture, 'R', 1011)).toEqual(['reversing-camera', 'reversing-composite']);
@@ -514,22 +518,26 @@ describe('camera and auxiliary views', () => {
 
   describe('the work of a frame (#195)', () => {
     /** Frames of a 60 Hz screen, each starting up to 1 ms early or late, with every picture on. */
-    const drawEverything = (seconds: number, { trajectory = true, steeringRad = (_frame: number): number => 0 } = {}) => {
+    const drawEverything = (seconds: number, {
+      trajectory = true, steeringRad = (_frame: number): number => 0, camera = 'chase' as 'chase' | 'driver', speedMps = 0,
+      yawRad = (_frame: number): number => 0,
+    } = {}) => {
       let guides: PathGuides | null = null;
       const fixture = makeFixture([], undefined, {
         frames: { place: () => undefined, show: () => undefined, path: (now) => { guides = now; }, dispose: () => undefined },
       });
       fixtures.push(fixture);
-      // From outside, where both pictures show at once.
-      fixture.views.setCamera('chase');
+      // From outside both pictures show at once; from the seat they take turns, but the mirrors are large.
+      fixture.views.setCamera(camera);
       fixture.views.resize(1920, 1080, 1);
       fixture.views.setOverhead(true);
       fixture.views.setReversingCamera(true);
       fixture.views.setTrajectory(trajectory);
       return Array.from({ length: seconds * 60 }, (_, i) => {
         const from = fixture.renderer.calls.length;
-        const frame = makeFrame([0, 0.52, 0], 0, steeringRad(i), 'R');
+        const frame = makeFrame([0, 0.52, 0], 0, steeringRad(i), 'R', 'sedan', 0, speedMps);
         fixture.content.apply(frame, new PerspectiveCamera());
+        fixture.views.setLookPose({ yawRad: yawRad(i), pitchRad: 0 });
         vi.mocked(sampleTrajectory).mockClear();
         fixture.views.render(frame, i * 1000 / 60 + Math.sin(i * 2.4));
         const names = fixture.renderer.calls.slice(from).map(({ camera }) => camera.name);
@@ -546,14 +554,31 @@ describe('camera and auxiliary views', () => {
       const [first, ...frames] = drawEverything(seconds);
       expect(first).toMatchObject({ mirrors: { length: 3 }, reversing: { length: 1 }, small: 5 });
       const counts = frames.map(({ small }) => small);
-      // Three mirrors 15 times a second, the reversing camera 30 times and the 360° picture 45 times: 120 in 60 frames.
-      expect(Math.max(...counts)).toBeLessThanOrEqual(3);
-      expect(Math.min(...counts)).toBeGreaterThanOrEqual(1);
-      expect(counts.reduce((sum, count) => sum + count, 0) / counts.length).toBeCloseTo(2, 1);
+      // Three mirrors twice a second, the reversing camera 20 times and the 360° picture 45 times: 71 in 60 frames.
+      expect(Math.max(...counts)).toBeLessThanOrEqual(2);
+      expect(counts.reduce((sum, count) => sum + count, 0) / counts.length).toBeCloseTo(71 / 60, 1);
       for (const id of ['rear', 'left', 'right']) {
-        expect(frames.filter(({ mirrors }) => mirrors.includes(`mirror-${id}-camera`)).length).toBeGreaterThanOrEqual(15 * seconds - 1);
+        const drawn = frames.filter(({ mirrors }) => mirrors.includes(`mirror-${id}-camera`)).length;
+        expect(Math.abs(drawn - 2 * seconds), id).toBeLessThanOrEqual(1);
       }
-      expect(frames.filter(({ reversing }) => reversing.length === 1).length).toBeGreaterThanOrEqual(30 * seconds - 1);
+      expect(frames.filter(({ reversing }) => reversing.length === 1).length).toBeGreaterThanOrEqual(20 * seconds - 1);
+    });
+
+    it('spreads them in the driver\'s seat too, where the mirrors are drawn more often', () => {
+      for (const [speedMps, hz] of [[0, 10], [3, 15]] as const) {
+        const [, ...frames] = drawEverything(10, { camera: 'driver', speedMps });
+        const counts = frames.map(({ small }) => small);
+        expect(Math.max(...counts)).toBeLessThanOrEqual(2);
+        // The two mirrors that show when looking ahead, and the reversing camera.
+        expect(counts.reduce((sum, count) => sum + count, 0) / counts.length).toBeCloseTo((2 * hz + 20) / 60, 1);
+      }
+    });
+
+    it('has no more small pictures in a frame than before when the learner looks round quickly (#228)', () => {
+      // From shoulder to shoulder and back, 90° in a quarter of a second, with a new mirror coming into view now and then.
+      const yawRad = (i: number) => 1.9 * Math.sin(i / 60 * Math.PI);
+      const [, ...frames] = drawEverything(20, { camera: 'driver', speedMps: 3, trajectory: false, yawRad });
+      expect(Math.max(...frames.map(({ small }) => small))).toBeLessThanOrEqual(3);
     });
 
     it('works the path out once in every frame, not again in those that draw the reversing camera', () => {
@@ -567,18 +592,20 @@ describe('camera and auxiliary views', () => {
       expect(first).toMatchObject({ reversing: { length: 1 }, paths: 1 });
       const worked = frames.filter(({ paths }) => paths > 0);
       expect(worked.every(({ paths }) => paths === 1)).toBe(true);
-      expect(Math.abs(worked.length - 300)).toBeLessThanOrEqual(1);
-      expect(Math.max(...frames.map(({ small, paths }) => small + paths))).toBe(3);
+      expect(Math.abs(worked.length - 200)).toBeLessThanOrEqual(1);
+      expect(Math.max(...frames.map(({ small, paths }) => small + paths))).toBe(2);
     });
 
-    it('has the lines of the reversing picture follow the steering wheel within a twentieth of a second (#217)', () => {
-      const turnedAt = 90, turned = 4;
-      const frames = drawEverything(3, { trajectory: false, steeringRad: (i) => (i < turnedAt ? 0 : turned) });
-      const profile = profiles.sedan;
+    it('has the lines of the reversing picture follow the steering wheel within an eighth of a second (#217)', () => {
+      const turned = 4, profile = profiles.sedan;
       const { telemetry } = makeFrame([0, 0.52, 0], 0, turned, 'R').current;
-      const wanted = pathGuides(telemetry, profile, sampleTrajectory(telemetry, profile, []));
-      expect(frames[turnedAt - 1]!.guides).not.toEqual(wanted);
-      expect(frames.slice(turnedAt + 3).every(({ guides }) => JSON.stringify(guides) === JSON.stringify(wanted))).toBe(true);
+      const wanted = JSON.stringify(pathGuides(telemetry, profile, sampleTrajectory(telemetry, profile, [])));
+      // Whatever turn the wheel comes between.
+      for (const turnedAt of [60, 61, 62, 67, 72, 74, 83]) {
+        const frames = drawEverything(2, { trajectory: false, steeringRad: (i) => (i < turnedAt ? 0 : turned) });
+        expect(JSON.stringify(frames[turnedAt - 1]!.guides)).not.toBe(wanted);
+        expect(frames.slice(turnedAt + 7).every(({ guides }) => JSON.stringify(guides) === wanted), `turned in frame ${turnedAt}`).toBe(true);
+      }
     });
 
     it('works out once a frame where everything stands, however many pictures it has (#217)', () => {
@@ -613,9 +640,175 @@ describe('camera and auxiliary views', () => {
     });
   });
 
+  describe('a mirror is drawn only for whoever can see it (#228)', () => {
+    const IDS = ['rear', 'left', 'right'] as const;
+    type Id = typeof IDS[number];
+    function sit(vehicleId: VehicleId = 'sedan') {
+      const fixture = makeFixture([], undefined, {}, vehicleId);
+      fixtures.push(fixture);
+      const { renderer, views, content } = fixture;
+      views.resize(1280, 720, 1);
+      let timeMs = 0;
+      /** One frame of a 60 Hz screen: the mirrors that it draws. */
+      const frame = (speedMps = 0): Id[] => {
+        const from = renderer.calls.length;
+        fixture.draw(timeMs += 1000 / 60, makeFrame([0, 0.52, 0], 0, 0, 'D', vehicleId, 0, speedMps));
+        return IDS.filter((id) => renderer.calls.slice(from).some(({ camera }) => camera.name === `mirror-${id}-camera`));
+      };
+      /** How often each is drawn in this many seconds. */
+      const rates = (seconds: number, speedMps = 0) => {
+        const drawn = Array.from({ length: seconds * 60 }, () => frame(speedMps)).flat();
+        return Object.fromEntries(IDS.map((id) => [id, Math.round(drawn.filter((other) => other === id).length / seconds)]));
+      };
+      const spot = new Vector3();
+      /** Whether any of its glass is in the driver's picture, from a grid of spots on it. */
+      const shows = (id: Id): boolean => {
+        const camera = lastCameraCall(renderer, 'driver-camera').camera;
+        const glass = content.scene.getObjectByName(`mirror-surface-${id}`) as Mesh;
+        const [halfWidth, halfHeight] = content.assets.anchors.mirrors[id].halfSizeM;
+        const steps = Array.from({ length: 21 }, (_, i) => i / 10 - 1);
+        return steps.some((x) => steps.some((y) => {
+          glass.localToWorld(spot.set(x * halfWidth, y * halfHeight, 0)).applyMatrix4(camera.matrixWorldInverse);
+          if (spot.z >= 0) return false;
+          spot.applyMatrix4(camera.projectionMatrix);
+          return Math.abs(spot.x) <= 1 && Math.abs(spot.y) <= 1;
+        }));
+      };
+      return { ...fixture, frame, rates, shows };
+    }
+
+    it('leaves out the passenger mirror for a driver who looks ahead', () => {
+      const { frame, rates } = sit();
+      expect(frame()).toEqual(['rear', 'left']);
+      expect(rates(2)).toEqual({ rear: 10, left: 10, right: 0 });
+    });
+
+    it.each(['sedan', 'cuv'] as const)('has a new picture in it in the very frame in which it comes into view: %s', (vehicleId) => {
+      const { views, frame, shows } = sit(vehicleId);
+      const drawnAt = new Map<Id, number>(), seen = { came: 0, frames: 0, drawn: 0 };
+      let showed = new Set<Id>();
+      for (let i = 0; i < 1800; i++) {
+        // The head turns and nods at ever other speeds, to every side and back.
+        views.setLookPose({ yawRad: 2 * Math.sin(i / 37) * Math.sin(i / 211), pitchRad: 0.5 * Math.sin(i / 53) });
+        const drawn = frame(3), now = new Set(IDS.filter(shows));
+        for (const id of drawn) drawnAt.set(id, i);
+        seen.drawn += drawn.length;
+        for (const id of now) {
+          seen.frames++;
+          if (!showed.has(id)) seen.came++;
+          // As old as a picture may be at 15 a second, from the first frame in which a spot of the glass shows.
+          expect(i - (drawnAt.get(id) ?? Number.NEGATIVE_INFINITY), `${id} in frame ${i}`).toBeLessThanOrEqual(5);
+        }
+        showed = now;
+      }
+      // It did come and go, and what does not show costs little.
+      expect(seen.came).toBeGreaterThan(20);
+      expect(seen.drawn).toBeLessThan(seen.frames / 4 + 4 * seen.came);
+    });
+
+    it('is drawn 15 times a second on the move, and 10 times below 5 km/h or while the car stands', () => {
+      const { rates, views } = sit();
+      for (const [kmh, hz] of [[0, 10], [4.9, 10], [5.1, 15], [40, 15], [2, 10]] as const) {
+        expect(rates(3, kmh / 3.6), `${kmh} km/h`).toEqual({ rear: hz, left: hz, right: 0 });
+      }
+      // Whoever tilts a glass follows the picture in it.
+      views.setMirrorHighlight('left');
+      expect(rates(3)).toEqual({ rear: 15, left: 15, right: 0 });
+      views.setMirrorHighlight(null);
+      expect(rates(3)).toEqual({ rear: 10, left: 10, right: 0 });
+    });
+
+    it('is drawn twice a second from outside, where it is a few pixels wide, and at once back in the seat', () => {
+      const { rates, views, frame } = sit();
+      frame(8);
+      views.setCamera('chase');
+      expect(rates(5, 8)).toEqual({ rear: 2, left: 2, right: 2 });
+      for (let i = 0; i < 20; i++) {
+        views.setCamera('driver');
+        expect(frame(8)).toEqual(['rear', 'left']);
+        views.setCamera('chase');
+        for (let k = 0; k < i; k++) frame(8);
+      }
+    });
+  });
+
+  describe("the parts of the learner's car that cannot show in a mirror (#228)", () => {
+    const layersOff = (car: Object3D) => {
+      const off = new Set<string>();
+      car.traverse((node) => { if (node instanceof Mesh && node.layers.mask === 0) off.add(node.name); });
+      return off;
+    };
+    /** As on a real car: a lid far ahead of the driver, and a wing beside the glass. */
+    function sit() {
+      const make = (name: string, at: Vec3Data) => {
+        const part = new Mesh(new BoxGeometry(0.4, 0.1, 0.4), new MeshBasicMaterial());
+        part.name = name;
+        part.position.set(...at);
+        return part;
+      };
+      const lid = make('lid', [0, 0.1, -2.2]), wing = make('wing', [-0.8, 0.2, 1]);
+      const fixture = makeFixture([], undefined, {}, 'sedan', [lid, wing]);
+      fixtures.push(fixture);
+      fixture.views.resize(1280, 720, 1);
+      return { ...fixture, vehicle: fixture.content.assets.vehicle, lid };
+    }
+
+    it('are left out of its picture and no other, and are all there again afterwards', () => {
+      const { renderer, draw, content } = sit();
+      const off = new Map<string, Set<string>>();
+      const masks = () => { const all: number[] = []; content.scene.traverse(({ layers }) => all.push(layers.mask)); return all; };
+      renderer.onRender = () => { off.set(renderer.calls.at(-1)!.camera.name, layersOff(content.assets.vehicle)); };
+      const before = masks();
+      draw(0);
+      for (const id of ['rear', 'left']) expect([...off.get(`mirror-${id}-camera`) ?? []], id).toContain('lid');
+      expect([...off.get('mirror-left-camera')!]).not.toContain('wing');
+      expect([...off.get('driver-camera')!]).toEqual([]);
+      expect(masks()).toEqual(before);
+    });
+
+    it('are never one of which a corner is in the picture', () => {
+      const { renderer, views, draw, vehicle } = sit();
+      const corner = new Vector3();
+      let left = 0;
+      renderer.onRender = () => {
+        const { camera } = renderer.calls.at(-1)!;
+        if (!camera.name.startsWith('mirror-')) return;
+        vehicle.traverse((node) => {
+          // The glass itself, which no mirror shows, lies right on the near edge of its own picture.
+          if (!(node instanceof Mesh) || node.layers.mask !== 0 || node.name.startsWith('mirror-surface-')) return;
+          left++;
+          const { position } = (node.geometry as BufferGeometry).attributes;
+          for (let i = 0; i < position!.count; i++) {
+            corner.fromBufferAttribute(position!, i).applyMatrix4(node.matrixWorld).project(camera);
+            expect(Math.max(Math.abs(corner.x), Math.abs(corner.y), Math.abs(corner.z)), `${node.name} in ${camera.name}`).toBeGreaterThan(1);
+          }
+        });
+      };
+      for (let i = 0; i < 60; i++) {
+        views.setLookPose({ yawRad: Math.sin(i), pitchRad: 0 });
+        views.setMirrorOffsets({ ...ZERO_MIRROR_OFFSETS, left: { yawRad: 0.2 * Math.sin(i / 3), pitchRad: 0.1 * Math.cos(i / 5) } });
+        draw(i * 200, makeFrame([i, 0.52, -i], i / 7));
+      }
+      expect(left).toBeGreaterThan(100);
+    });
+
+    it('come back when a pass throws', () => {
+      const { renderer, draw, lid } = sit();
+      const { mask } = lid.layers;
+      renderer.onRender = () => {
+        expect(lid.layers.mask).toBe(0);
+        throw new Error('lost');
+      };
+      expect(() => { draw(0); }).toThrow('lost');
+      expect(lid.layers.mask).toBe(mask);
+    });
+  });
+
   it('captures the mirrors on the next render after invalidateMirrors, keeping the cap otherwise', () => {
     const fixture = makeFixture();
     fixtures.push(fixture);
+    // From outside all three show.
+    fixture.views.setCamera('chase');
     const mirrorCount = () => fixture.renderer.calls.filter((call) =>
       call.camera.name.startsWith('mirror-')).length;
     fixture.draw(0);
@@ -666,6 +859,8 @@ describe('camera and auxiliary views', () => {
   it('halves the mirror render targets at low quality', () => {
     const fixture = makeFixture([], { mirrorQuality: 'low', overheadQuality: 'low' });
     fixtures.push(fixture);
+    // From outside all three show.
+    fixture.views.setCamera('chase');
     fixture.draw(0);
 
     expect(fixture.renderer.calls
@@ -762,21 +957,23 @@ describe('camera and auxiliary views', () => {
     expect(delta.z).toBeCloseTo(-0.05, 6);
   });
 
-  it('shifts mirror cameras with head parallax and keeps three mirror passes per tick', () => {
+  it('shifts mirror cameras with head parallax', () => {
     const fixture = makeFixture();
     fixtures.push(fixture);
+    fixture.views.resize(1280, 720, 1);
     fixture.draw(0);
     const before = lastCameraCall(fixture.renderer, 'mirror-left-camera').camera.position.clone();
-    fixture.views.setLookPose({ yawRad: 110 * Math.PI / 180, pitchRad: 0 });
+    fixture.views.setLookPose({ yawRad: 80 * Math.PI / 180, pitchRad: 0 });
     fixture.draw(100);
     const after = lastCameraCall(fixture.renderer, 'mirror-left-camera').camera.position;
-    expect(after.distanceTo(before)).toBeGreaterThan(0.05);
-    expect(fixture.renderer.calls.filter((call) => call.camera.name.startsWith('mirror-'))).toHaveLength(6);
+    expect(after.distanceTo(before)).toBeGreaterThan(0.02);
   });
 
   it('sizes mirror targets from glass aspect', () => {
     const fixture = makeFixture();
     fixtures.push(fixture);
+    // From outside all three show.
+    fixture.views.setCamera('chase');
     fixture.draw(0);
     expect(fixture.renderer.calls
       .filter((call) => call.camera.name.startsWith('mirror-'))
@@ -787,6 +984,8 @@ describe('camera and auxiliary views', () => {
 
   it('keeps the dark shades apart in the mirrors, as in every other picture: all are stored in steps the eye sees (#226)', () => {
     const { renderer, views, draw } = makeFixture();
+    // From outside all three show.
+    views.setCamera('chase');
     draw(0);
     const mirrors = renderer.calls.filter(({ camera }) => camera.name.startsWith('mirror-'));
     expect(mirrors.map(({ target }) => target?.texture.colorSpace)).toEqual([SRGBColorSpace, SRGBColorSpace, SRGBColorSpace]);
@@ -797,6 +996,8 @@ describe('camera and auxiliary views', () => {
   it('places each mirror camera at the reflected driver eye', () => {
     const fixture = makeFixture();
     fixtures.push(fixture);
+    // From outside all three show.
+    fixture.views.setCamera('chase');
     fixture.draw(0, makeFrame([3, 0.52, -2], 0.4));
     const vehicle = fixture.content.assets.vehicle;
     const eye = new Vector3(...fixture.content.assets.anchors.driverEyeLocalM).applyMatrix4(vehicle.matrixWorld);
@@ -818,6 +1019,7 @@ describe('camera and auxiliary views', () => {
   it('follows glass offsets', () => {
     const fixture = makeFixture();
     fixtures.push(fixture);
+    fixture.views.resize(1280, 720, 1);
     fixture.draw(0);
     const vehicle = fixture.content.assets.vehicle;
     const left = vehicle.getObjectByName('mirror-surface-left') as Mesh;
@@ -1382,11 +1584,11 @@ describe('the camera screen in the dashboard (#201)', () => {
     expect(ahead.toScreen).toEqual(['camera-screen', 'overhead-composite']);
   });
 
-  it('is drawn again only for a new picture: 30 times a second in R, never while no camera is on', () => {
+  it('is drawn again only for a new picture: 20 times a second in R, never while no camera is on', () => {
     const reversing = sit({ reversing: true });
     reversing.frame({ gear: 'R' });
     const drawn = Array.from({ length: 60 }, () => reversing.frame({ gear: 'R' }));
-    expect(drawn.filter(({ toScreen }) => toScreen.length > 0)).toHaveLength(30);
+    expect(drawn.filter(({ toScreen }) => toScreen.length > 0)).toHaveLength(20);
     for (const { names, toScreen } of drawn) expect(toScreen.length > 0).toBe(names.includes('reversing-camera'));
     // The ground moves under the car in every frame.
     const overhead = sit({ overhead: true });
@@ -1416,7 +1618,8 @@ describe('the camera screen in the dashboard (#201)', () => {
     expect(car.frame({ gear: 'R' }).toScreen).toEqual([]);
     car.views.setCamera('driver');
     // New lines and a new picture, though the last ones are hardly old.
-    expect(car.frame({ gear: 'R' }, 1).names).toEqual(['reversing-camera', 'reversing-composite', 'driver-camera']);
+    expect(car.frame({ gear: 'R' }, 1).names).toEqual([
+      'mirror-rear-camera', 'mirror-left-camera', 'reversing-camera', 'reversing-composite', 'driver-camera']);
   });
 
   it('has the guide lines and labels over its reversing picture, which the card has from the page', () => {
@@ -1536,8 +1739,8 @@ describe('the round mirrors of a map (#202)', () => {
     expect(frames.filter(({ round, mirrors }) => round.length > 0 && mirrors.length > 0)).toEqual([]);
     expect(drawings(frames)).toBeGreaterThanOrEqual(98);
     expect(drawings(frames)).toBeLessThanOrEqual(102);
-    for (const id of ['rear', 'left', 'right']) {
-      expect(frames.filter(({ mirrors }) => mirrors.includes(`mirror-${id}-camera`)).length, id).toBeGreaterThanOrEqual(149);
+    for (const id of ['rear', 'left']) {
+      expect(frames.filter(({ mirrors }) => mirrors.includes(`mirror-${id}-camera`)).length, id).toBeGreaterThanOrEqual(99);
     }
   });
 
@@ -1664,7 +1867,7 @@ describe('the round mirrors of a map (#202)', () => {
     run(1);
     views.invalidatePictures();
     const [first, second] = run(0.05);
-    expect(first).toMatchObject({ mirrors: { length: 3 }, round: { length: 0 }, covers: [0] });
+    expect(first).toMatchObject({ mirrors: { length: 2 }, round: { length: 0 }, covers: [0] });
     expect(second).toMatchObject({ mirrors: { length: 0 }, round: { length: 1 } });
   });
 

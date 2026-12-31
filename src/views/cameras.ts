@@ -28,8 +28,9 @@ import type { GraphicsQuality, GraphicsSettings } from './graphics-settings';
 import { MAIN_VIEW_LAYER, MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import { bottomSurfaceY, rayOrientedBoxDistance, toBoxWorld } from '../world/oriented-box';
 import { sampleTrajectory, trajectoryLines, type TrajectorySample } from './trajectory';
-import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
+import { renderAuxiliaryPass, without, type RendererPort } from './auxiliary';
 import { createDashScreen, SCREEN_SHOWS, screenShows, type ShownPicture } from './dash-screen';
+import { canShow, plainParts } from './in-picture';
 import { CAMERA_SCREEN_PX, getPictureLayout, type PictureRect } from './layout';
 import { createLensPicture } from './lens-picture';
 import type { PictureFrames } from './picture-frames';
@@ -45,8 +46,13 @@ import type { RoundMirror } from '../world/maps/layout';
 import { wheelGround } from './surround-camera';
 import { createSurroundPicture } from './surround-picture';
 
-const MIRROR_INTERVAL_MS = 1000 / 15;
-const REVERSING_INTERVAL_MS = 1000 / 30;
+/**
+ * A mirror of the car. While it stands or creeps, most of what a mirror shows stands still or moves slowly too. From
+ * outside a mirror is a few pixels wide (#228).
+ */
+const MIRROR_INTERVAL_MS = { driving: 1000 / 15, slow: 1000 / 10, outside: 1000 / 2 };
+const SLOW_BELOW_MPS = 5 / 3.6;
+const REVERSING_INTERVAL_MS = 1000 / 20;
 /** A round mirror of the map: small on the screen, and only the traffic in it moves on between two drawings. */
 const ROUND_INTERVAL_MS: Readonly<Record<GraphicsQuality, number>> = { high: 100, low: 200 };
 /** Of the camera screen in the car where the pictures on it lift the dark, against 1 everywhere else. */
@@ -383,11 +389,12 @@ export function createViews(
     ...options.roundMirrors, layerMask: VIEW_LAYERS, farM: MIRROR_FAR_M, hidden: [trajectoryGroup, highlight], beforeView,
   }) : null;
   const timetable = createPictureTimetable<TurnId>({
-    rear: MIRROR_INTERVAL_MS, left: MIRROR_INTERVAL_MS, right: MIRROR_INTERVAL_MS,
+    rear: MIRROR_INTERVAL_MS.driving, left: MIRROR_INTERVAL_MS.driving, right: MIRROR_INTERVAL_MS.driving,
     path: REVERSING_INTERVAL_MS, reversing: REVERSING_INTERVAL_MS, overhead: surround.intervalMs,
     round: ROUND_INTERVAL_MS[quality.mirrorQuality],
   }, { id: 'round', from: MIRROR_IDS });
   const ground = new Matrix4();
+  const ownParts = plainParts(assets.vehicle);
 
   // From outside each is a card over the main view; from the driver's seat they take turns on the camera screen.
   const reversingPicture: ShownPicture = { scene: reversing.scene, camera: reversingOverlayCamera };
@@ -497,10 +504,19 @@ export function createViews(
   function drawMirror(id: MirrorId) {
     const camera = mirrorCameras[id], picture = mirrorTargets[id];
     beforeView(camera);
-    renderAuxiliaryPass(renderer, {
-      scene, camera, target: picture, viewport: [0, 0, picture.width, picture.height],
-      scissor: null, scissorTest: false, layerMask: MIRROR_LAYERS,
+    // The hood, the wheels, the dashboard and more of the learner's own car never show in a mirror.
+    without(ownParts.filter((part) => !canShow(part, camera)), () => {
+      renderAuxiliaryPass(renderer, {
+        scene, camera, target: picture, viewport: [0, 0, picture.width, picture.height],
+        scissor: null, scissorTest: false, layerMask: MIRROR_LAYERS,
+      });
     });
+  }
+
+  function mirrorIntervalMs({ totalSpeedMps }: VehicleTelemetry): number {
+    if (cameraMode !== 'driver') return MIRROR_INTERVAL_MS.outside;
+    // Whoever tilts a glass follows the picture in it.
+    return totalSpeedMps < SLOW_BELOW_MPS && !highlight.visible ? MIRROR_INTERVAL_MS.slow : MIRROR_INTERVAL_MS.driving;
   }
 
   function updateTrajectory(samples: readonly TrajectorySample[], telemetry: VehicleTelemetry) {
@@ -587,11 +603,13 @@ export function createViews(
     const path = trajectoryEnabled ? sampleTrajectory(telemetry, profile, boxes) : null;
     if (path) updateTrajectory(path, telemetry);
 
-    const shown = new Set<TurnId>(MIRROR_IDS);
+    const mainCamera = inCar ? driverCamera : chaseCamera;
+    // One that comes into view is drawn in that frame.
+    const shown = new Set<TurnId>(MIRROR_IDS.filter((id) => everything || canShow(mirrorSurfaces[id], mainCamera)));
+    for (const id of MIRROR_IDS) timetable.pace(id, mirrorIntervalMs(telemetry));
     if (pictures.reversing) shown.add('reversing');
     if (pictures.reversing && !path) shown.add('path');
     if (pictures.overhead) shown.add('overhead');
-    const mainCamera = inCar ? driverCamera : chaseCamera;
     if (round?.look(mainCamera, nowMs, everything)) shown.add('round');
     const due = timetable.next(nowMs, shown);
     for (const id of MIRROR_IDS) if (due.has(id)) drawMirror(id);
@@ -662,7 +680,7 @@ export function createViews(
     ],
     setCamera(mode) {
       // The pictures move between the cards and the screen in the car, and are new wherever they turn up.
-      if (mode !== cameraMode) timetable.renew('path', 'reversing', 'overhead', 'round');
+      if (mode !== cameraMode) timetable.renew(...MIRROR_IDS, 'path', 'reversing', 'overhead', 'round');
       cameraMode = mode;
     },
     setOverhead(enabled) {

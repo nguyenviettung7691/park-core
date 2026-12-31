@@ -18,6 +18,8 @@ export interface PictureTimetable<Id extends string> {
   next(nowMs: number, shown: ReadonlySet<Id>): ReadonlySet<Id>;
   /** Makes the next frame draw these, whatever else is due. */
   renew(...ids: readonly Id[]): void;
+  /** From now on this one falls due as often as this says (#228). */
+  pace(id: Id, intervalMs: number): void;
 }
 
 interface Turn {
@@ -40,6 +42,7 @@ export function createPictureTimetable<Id extends string>(
   apart?: { readonly id: Id; readonly from: readonly Id[] },
 ): PictureTimetable<Id> {
   const ids = Object.keys(intervalsMs) as Id[];
+  const intervals: Record<Id, number> = { ...intervalsMs };
   /** One that is missing here is drawn at once. */
   const turns = new Map<Id, Turn>();
   let lastMs = Number.NEGATIVE_INFINITY;
@@ -62,10 +65,10 @@ export function createPictureTimetable<Id extends string>(
           due.add(id);
         } else {
           const now = turn ?? { drawnAtMs: Number.NEGATIVE_INFINITY, behind: 1 };
-          if (turn) turn.behind += Math.min(1, passedMs / intervalsMs[id]);
+          if (turn) turn.behind += Math.min(1, passedMs / intervals[id]);
           else turns.set(id, now);
           owed += now.behind;
-          waiting.push({ id, turn: now, urgency: (nowMs - now.drawnAtMs) / intervalsMs[id] + BEHIND_WEIGHT * now.behind });
+          waiting.push({ id, turn: now, urgency: (nowMs - now.drawnAtMs) / intervals[id] + BEHIND_WEIGHT * now.behind });
         }
       }
       waiting.sort((a, b) => b.urgency - a.urgency);
@@ -82,6 +85,9 @@ export function createPictureTimetable<Id extends string>(
     },
     renew(...renewed) {
       for (const id of renewed) turns.delete(id);
+    },
+    pace(id, intervalMs) {
+      intervals[id] = intervalMs;
     },
   };
 }

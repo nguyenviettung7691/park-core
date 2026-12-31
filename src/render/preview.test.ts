@@ -2779,7 +2779,8 @@ describe('preview look and seat wiring', () => {
     const leftBefore = mirrorCalls().filter(([, camera]) =>
       camera.name === 'mirror-left-camera').at(-1)![1].position.clone();
     p.setSeatOffset({ foreAftM: 0.1, heightM: 0 });
-    expect(mirrorCalls().length).toBe(mirrorsBefore + 3);
+    // The passenger mirror is out of view for a driver who looks ahead.
+    expect(mirrorCalls().length).toBe(mirrorsBefore + 2);
     const leftAfter = mirrorCalls().filter(([, camera]) =>
       camera.name === 'mirror-left-camera').at(-1)![1].position;
     expect(leftAfter.distanceTo(leftBefore)).toBeGreaterThan(0.01);

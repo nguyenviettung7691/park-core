@@ -84,7 +84,7 @@ function measureShade(cameraNames: readonly string[], { between, raiseM = 0, of 
   patches.updateMatrixWorld();
   const nudge = new Matrix4();
   for (let i = 0; i < PICTURES; i++) {
-    // In this time every view is drawn once, so the scene is always left as the same one had it.
+    // A frame draws the main view last, so the scene is always left as that one had it.
     if (between === 'frames') drive.run(1 / 15);
     for (const view of views) {
       const { camera, up, down, last } = view;
@@ -126,7 +126,8 @@ function countDrawCalls(withPatches: boolean, of: Patches = 'car-shadows'): Read
   const drive = window.reversing!;
   const patches = drive.scene().getObjectByName(of)!;
   patches.visible = withPatches;
-  const calls = drive.run(0.2);
+  // From outside a mirror is drawn twice a second (#228).
+  const calls = drive.run(0.6);
   patches.visible = true;
   return calls;
 }
