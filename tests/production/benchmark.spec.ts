@@ -70,6 +70,15 @@ async function goFullScreen(page: Page) {
   await browser.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'fullscreen' } });
 }
 
+/** Frames as a screen of `hertz` gives them. What the page would measure of a busy computer can be any number, or none. */
+async function standInScreen(page: Page, hertz: number) {
+  await page.addInitScript((hz) => {
+    let frame = 0;
+    window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(++frame * 1000 / hz), 0);
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+  }, hertz);
+}
+
 const pageShape = (page: Page) => page.evaluate(() => ({
   saysFullScreen: matchMedia('(display-mode: fullscreen)').matches,
   page: [innerWidth, innerHeight], window: [outerWidth, outerHeight], screen: [screen.width, screen.height],
@@ -100,18 +109,23 @@ test('built benchmark page serves its assets and blocks start without metadata',
 });
 
 test('one press fills in what the browser tells, and what was entered before (#219)', async ({ page }) => {
+  if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
+  await standInScreen(page, 75);
+  // The run gets no car and no map: drawing them can keep the page of a slow computer busy for longer than a check waits.
+  await page.route('**/*.glb', (route) => route.abort());
   await page.goto('/benchmark.html');
   await page.getByRole('button', { name: 'Tự điền' }).press('Enter');
   const status = page.locator('#benchmark-autofill-status');
   await expect(status).toContainText('Đã điền');
   await expect(page.locator('#meta-browser')).toHaveValue(/ \d+/);
-  await expect(page.locator('#meta-refresh')).toHaveValue(/^\d+$/);
+  await expect(page.locator('#meta-refresh')).toHaveValue('75');
   await expect(page.locator('#meta-cpu')).toHaveValue('');
   await expect(page.locator('#meta-cpu')).toBeFocused();
   // Every box, whatever this browser tells.
   for (const key of ['cpu', 'gpu', 'ram', 'os', 'driver']) await page.locator(`#meta-${key}`).fill(`CI ${key}`);
   await page.locator('#meta-confirm-zoom').check();
   await page.locator('#benchmark-start').click();
+  await expect(page.getByRole('alert')).toContainText('Không thể tải tài nguyên');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('park-core.computer.v1'))).toContain('CI driver');
 
   await page.reload();
