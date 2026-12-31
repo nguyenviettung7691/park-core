@@ -34,9 +34,10 @@ const UI_SOURCES = [
   'src/ui/**', 'src/lessons/**', 'src/input/**', 'src/storage/**', 'src/messages.ts', 'src/app.ts', 'src/main.ts',
   'index.html', 'src/runtime-types.ts', 'src/style.css', 'src/benchmark/style.css', 'public/fonts/**', 'public/park-core-mark.svg',
   'public/assets/menu/**', 'src/audio/mix.ts', 'src/bay-practice.ts', 'src/contact-stop.ts', 'src/guide-files.ts', 'src/haptics/rumble-model.ts',
-  'src/sensors/warnings.ts', 'src/vehicle/asset-contract.ts', 'src/vehicle/profiles.ts', 'src/vehicle/shifter.ts',
+  'src/sensors/warnings.ts', 'src/vehicle/asset-contract.ts', 'src/vehicle/geometry.ts', 'src/vehicle/profiles.ts',
+  'src/vehicle/shifter.ts',
   'src/views/graphics-settings.ts', 'src/views/mirror-adjust.ts', 'src/views/seat-position.ts',
-  'src/world/environments.ts', 'src/world/weather/conditions.ts', 'src/world/world-elements.ts',
+  'src/world/colliders.ts', 'src/world/environments.ts', 'src/world/weather/conditions.ts', 'src/world/world-elements.ts',
 ];
 const DRIVE_SOURCES = [
   ...UI_SOURCES, 'src/render/**', 'src/world/**', 'src/vehicle/**', 'src/views/**', 'src/sensors/**',

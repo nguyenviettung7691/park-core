@@ -136,12 +136,22 @@ export const SHOTS = [
     crop: '.lesson-spotlight .illustration-stage', width: 800,
   })),
   {
-    id: 'recap-success', group: 'drive', state: 'recap', args: { result: 'success' }, window: [1280, 1000],
-    crop: '.recap-popup', width: 800,
+    id: 'recap-success', group: 'drive', state: 'recap', args: { result: 'success' }, window: [1024, 1000],
+    crop: '.recap-popup', width: 1280,
   },
   {
-    id: 'recap-fail', group: 'drive', state: 'recap', args: { result: 'fail' }, window: [1280, 1000],
-    crop: '.recap-popup', width: 800,
+    id: 'recap-fail', group: 'drive', state: 'recap', args: { result: 'fail' }, window: [1024, 1000],
+    crop: '.recap-popup', width: 1280,
+  },
+  {
+    // `drive`: the drawing shows what stands on the map.
+    id: 'attempt-path', group: 'drive', state: 'attemptPath', window: [1280, 1000],
+    crop: '.path-drawing, .path-view__slider', zoom: 2, width: 800,
+    // 1 start, 2 bay, 3 stop, 4 closest distance, 5 slider.
+    markers: [
+      '[data-part="start"]', '[data-part="bay"]', { selector: '[data-part="stop"]', place: 'above' },
+      { selector: '[data-part="closest"]', place: 'below' }, '.path-view__slider input',
+    ],
   },
   { id: 'history', group: 'ui', state: 'history', window: PAGE, crop: '.history-list', width: 800 },
   ...[

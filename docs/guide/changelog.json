@@ -1,4 +1,7 @@
 [
+  { "edition": 31, "date": "2026-12-31", "ticket": 205,
+    "vi": "Sau mỗi lượt lái bài học, bảng kết quả nay có hình đường xe đã đi nhìn từ trên xuống, với những chỗ xe dừng và chỗ có lỗi hoặc gần vật cản nhất. Chương 9 giải thích.",
+    "en": "After each lesson attempt, the result panel now shows where the car went, seen from above, with its stops and the place of the fault or of the closest distance. Chapter 9 explains it." },
   { "edition": 30, "date": "2026-12-31", "ticket": 219,
     "vi": "Phép đo hiệu năng nay chỉ mất khoảng ba phút thay vì hơn bảy phút, và một nút điền thông tin máy giúp bạn. Chương 11 giải thích.",
     "en": "Measuring the performance now takes about three minutes instead of more than seven, and one button fills in the details of your computer for you. Chapter 11 explains it." },

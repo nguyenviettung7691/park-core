@@ -2,6 +2,7 @@
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppState, AttemptSummary, DriveFacts } from '../contracts';
+import { pathOf } from '../lessons/attempt-path-test-utils';
 import { factRows, summaryRows } from './attempt-summary';
 import { mountScreen, type InputSetup } from './screens';
 import { PAUSE_TITLE_ID, renderPausePanel, type PauseDeps } from './session-popups';
@@ -322,6 +323,30 @@ describe('recap popups', () => {
     click(messages.continue);
     click(messages.retryLesson);
     expect(action.mock.calls).toEqual([[{ type: 'continue' }], [{ type: 'retry' }]]);
+  });
+
+  it.each([success, fail])('shows the attempt from above between the result and the rest (%#)', (state) => {
+    const path = pathOf(4, 'cuv', [{ speedMps: 1, forS: 3 }], state.kind === 'fail' ? { failedAt: [1, -10] } : {});
+    const { screen } = mountRecap({ ...state, summary: { ...state.summary, path } as AttemptSummary } as typeof state);
+    const figure = screen.querySelector('.path-view')!;
+    const title = screen.querySelector('h1')!, outcome = screen.querySelector('[data-recap-outcome]')!;
+    expect(title.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(figure.compareDocumentPosition(outcome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // What the picture shows, in words: with the result, before the numbers and the buttons.
+    const words = screen.querySelector('.path-legend')!;
+    expect(outcome.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(words.nextElementSibling).toBe(screen.querySelector('.recap-details'));
+    // The picture of the lesson would say less, beside that of the attempt.
+    expect(screen.querySelector('.lesson-illustration')).toBeNull();
+    expect(document.activeElement?.textContent).toBe(state.kind === 'success' ? messages.continue : messages.retryLesson);
+    // The slider is a stop of its own between the cross and the buttons.
+    const stops = [...screen.querySelectorAll('button, input, summary')].map((stop) => stop.id || stop.textContent);
+    expect(stops.slice(1, 3)).toEqual(['path-slider', messages.metricDetails]);
+  });
+
+  it('opens an attempt without a path as before', () => {
+    const { screen } = mountRecap(fail);
+    expect(screen.querySelector('.path-view, input[type="range"]')).toBeNull();
   });
 
   it('details lists the summary rows as term and description pairs', () => {

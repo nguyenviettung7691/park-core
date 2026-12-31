@@ -57,6 +57,26 @@ async function shiftToDrive(page: Page) {
   await page.keyboard.press('Space');
 }
 
+/**
+ * Steers right until the car has turned by `headingRad`. The page itself lets go of the key: a slow runner
+ * answers so late that the car would turn past the parked car it is to touch, and leave the driving area.
+ */
+async function turnRight(page: Page, headingRad: number) {
+  await page.evaluate((limitRad) => {
+    const letGo = (raw: Event) => {
+      const event = (raw as CustomEvent<AppObservation>).detail;
+      if (event.kind !== 'telemetry' || Math.abs(event.telemetry.headingRad) < limitRad) return;
+      window.removeEventListener('park-core:observation', letGo);
+      document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD', key: 'd' }));
+    };
+    window.addEventListener('park-core:observation', letGo);
+  }, headingRad);
+  await page.keyboard.down('d');
+  await untilSimulated(page, 10, () => page.evaluate((limitRad) => window.phase6Telemetry !== null &&
+    Math.abs(window.phase6Telemetry.headingRad) >= limitRad, headingRad), 'the car turned out of its way');
+  await page.keyboard.up('d');
+}
+
 async function secureVehicle(page: Page) {
   await page.keyboard.down('s');
   await expect(page.locator('[data-telemetry="brake"]')).toHaveJSProperty('value', 1);
@@ -87,10 +107,7 @@ test('lesson outcomes, persistence, progression and free drive pass browser acce
   await startStageOne(page);
   await expect(page.getByRole('button', { name: /ghi nhận thành công/i })).toHaveCount(0);
   await shiftToDrive(page);
-  await page.keyboard.down('d');
-  await untilSimulated(page, 10, () => page.evaluate(() => window.phase6Telemetry !== null &&
-    Math.abs(window.phase6Telemetry.headingRad) >= 0.25), 'the car turned out of its way');
-  await page.keyboard.up('d');
+  await turnRight(page, 0.25);
   await untilSimulated(page, 30, () =>
     page.getByRole('heading', { name: 'Lượt lái chưa đạt', exact: true }).isVisible(), 'the contact that ends the lesson');
   await expect(page.locator('#screen-layer')).toContainText('Va chạm');

@@ -33,7 +33,8 @@ import { buildPrototypeScene } from './prototype';
 import { testGamepad } from '../test/gamepad';
 import * as rumbleModule from '../haptics/rumble';
 import { wheelStopTemplate } from '../test/vehicle-template';
-import type { BodyPose, EnvironmentId, SensorReading } from '../contracts';
+import type { AttemptSummary, BodyPose, EnvironmentId, SensorReading } from '../contracts';
+import { readPath } from '../lessons/attempt-path';
 import { scenarios } from '../lessons/scenarios';
 import type { SettingsSaveV1 } from '../runtime-types';
 import { drivingNodes, RecordingContext } from '../test/fake-audio';
@@ -1037,6 +1038,38 @@ describe('preview lifecycle', () => {
     expect(f.frames.size).toBe(0);
     p.dispose();
     expect(f.world.bodies).toHaveLength(0);
+  });
+
+  it('hands over where the car went in a lesson, and where it failed (#205)', () => {
+    const f = fixture();
+    const scenario = scenarios[1]!;
+    const p = startPreview(
+      f.canvas, f.container, f.events, { ...options(), environmentId: scenario.environmentId },
+      f.deps, { kind: 'lesson', scenario },
+    );
+    f.canvas.focus();
+    void p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    const body = f.world.bodies.find((candidate) => candidate.mass > 0)!;
+    // Level with the parked car on the left, whose front is at z = -2.8: rolling at it for about two metres.
+    body.position.set(-3.4, body.position.y, 1.3);
+    for (let i = 0; i < 180 && !f.events.onAttemptOutcome.mock.calls.length; i++) {
+      body.velocity.z = -2;
+      f.frame();
+    }
+    const summary = f.events.onAttemptOutcome.mock.lastCall![0] as AttemptSummary;
+    expect(summary).toMatchObject({ outcome: 'fail', failureReason: 'collision', obstacleId: 'stage1-parked-left' });
+
+    const { bay, moments, ways, place } = readPath(summary.path!);
+    expect(bay).toMatchObject({ centerM: [0, 0, -5], halfWidthM: 1.5, halfLengthM: 3 });
+    expect(moments[0]!.zM).toBeCloseTo(1.3, 0);
+    expect(moments.at(-1)!.zM).toBeCloseTo(-2.8 + 2.115, 1);
+    expect(moments.at(-1)!.atS).toBeCloseTo(summary.elapsedSimulationS, 1);
+    expect(moments.length).toBeGreaterThan(4);
+    expect(new Set(ways.slice(1))).toEqual(new Set(['forward']));
+    expect(place!.xM).toBeCloseTo(-3.4, 1);
+    expect(place!.zM).toBeCloseTo(-2.8, 1);
+    p.dispose();
   });
 
   it('gives a same-step collision precedence over completed parking dwell', () => {

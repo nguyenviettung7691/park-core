@@ -34,6 +34,13 @@ export const BAY_SIDES = [
 ] as const;
 export type BaySide = typeof BAY_SIDES[number];
 
+/** On which side of a car a place is; the points are x and z on the map. */
+export function sideSeenFrom(headingRad: number, car: readonly [number, number], place: readonly [number, number]): BaySide {
+  // Clockwise from the way the car faces: yaw grows anticlockwise, and 0 faces -z.
+  const bearingRad = headingRad - Math.atan2(car[0] - place[0], car[1] - place[1]);
+  return BAY_SIDES[((Math.round(bearingRad / (Math.PI / 4)) % 8) + 8) % 8]!;
+}
+
 export interface MarkedBayView {
   readonly id: string;
   /** Which of the bays offered when it was marked, from 1. */
@@ -122,12 +129,8 @@ export function createBayPractice({ bays, boxes, profile }: {
     && polygonsOverlap(orientedRectangle(centerM, halfWidthM, halfLengthM, headingRad),
       orientedRectangle(box.centerM, box.halfExtentsM[0], box.halfExtentsM[2], box.yawRad));
 
-  /** On which side of the car the bay is. */
-  function sideOf({ region: { centerM } }: PracticeBay, { headingRad, pose: { positionM } }: VehicleTelemetry): BaySide {
-    // Clockwise from the way the car faces: yaw grows anticlockwise, and 0 faces -z.
-    const bearingRad = headingRad - Math.atan2(positionM[0] - centerM[0], positionM[2] - centerM[2]);
-    return BAY_SIDES[((Math.round(bearingRad / (Math.PI / 4)) % 8) + 8) % 8]!;
-  }
+  const sideOf = ({ region: { centerM } }: PracticeBay, { headingRad, pose: { positionM } }: VehicleTelemetry) =>
+    sideSeenFrom(headingRad, [positionM[0], positionM[2]], [centerM[0], centerM[2]]);
 
   const isFree = (bay: PracticeBay, traffic: readonly ActorBox[]) => !traffic.some((box) => standsIn(bay, box));
 

@@ -5,6 +5,7 @@ import { scenarios } from '../lessons/scenarios';
 import { vi } from '../messages';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { factRows, failureText, historyStatusText, summaryRows } from './attempt-summary';
+import { besidePath, createPathView } from './attempt-path-view';
 import { renderGraphicsOffer } from './graphics-offer';
 import { createLessonIllustration } from './lesson-illustrations';
 import { createPopupFrame, trapFocus } from './popup-frame';
@@ -186,30 +187,34 @@ export function renderRecapPopup(
   el('h1', 'popup-title', head, success ? vi.successTitle : vi.failTitle).id = RECAP_TITLE_ID;
   el('p', 'eyebrow', head, `${stageLabel} · ${vi[summary.vehicleId]}`);
 
-  if (success) {
-    const figure = el('div', 'recap-figure', body);
+  const path = createPathView(summary, signal);
+  const main = path ? besidePath(body, path) : body;
+  if (success && !path) {
+    const figure = el('div', 'recap-figure', main);
     figure.append(createLessonIllustration(summary.stageId, summary.vehicleId));
     const badge = el('span', 'recap-badge recap-badge--ok', figure);
     badge.setAttribute('aria-hidden', 'true');
     badge.append(recapCheckBadge());
   }
-  el('p', '', body, state.historyStatus === 'saving'
+  el('p', '', main, state.historyStatus === 'saving'
     ? vi.historyLoading : historyStatusText(state.historyStatus)).setAttribute('role', 'status');
 
   const reasoned = !success && summary.failureReason !== null;
-  const outcome = el('p', reasoned ? 'lead failure-reason-badge' : 'lead', body, success
+  const outcome = el('p', reasoned ? 'lead failure-reason-badge' : 'lead', main, success
     ? vi.recapSuccess : reasoned ? failureText(summary) : vi.outcomeFail);
   if (reasoned) outcome.prepend(prepareIcon('warning'));
   outcome.dataset.recapOutcome = summary.outcome;
 
   if (summary.failureReason) {
-    const tip = el('aside', 'practice-tip coaching-box', body);
+    const tip = el('aside', 'practice-tip coaching-box', main);
     tip.dataset.practiceTip = '';
     el('h2', '', tip, vi.practiceLabel);
     el('p', '', tip, vi[PRACTICE_MESSAGES[summary.failureReason]]);
   }
 
-  const details = el('details', 'recap-details', body);
+  if (path) main.append(path.words);
+
+  const details = el('details', 'recap-details', main);
   el('summary', '', details, vi.metricDetails);
   let list = el('dl', 'metric-grid', details);
   for (const row of summaryRows(summary)) {
@@ -222,8 +227,8 @@ export function renderRecapPopup(
     el('dd', '', list, row[1]);
   }
 
-  renderGraphicsOffer(body, deps.graphicsOffer ?? null, onAction);
-  const actions = el('div', 'popup-actions popup-actions--stack', body);
+  renderGraphicsOffer(main, deps.graphicsOffer ?? null, onAction);
+  const actions = el('div', 'popup-actions popup-actions--stack', main);
   if (success) action(actions, vi.continue, { type: 'continue' }, true);
   action(actions, vi.retryLesson, { type: 'retry' }, !success);
   action(actions, vi.closePreview, { type: 'menu' });

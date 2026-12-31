@@ -14,8 +14,10 @@ import { createClock } from '../clock';
 import { createInputController } from '../input/controller';
 import { advanceLesson } from '../lessons/checkpoints';
 import { createAttemptTracker, finishAttempt, updateAttemptTracker } from '../lessons/attempt';
+import { createPathRecorder } from '../lessons/attempt-path';
 import { curbTouchBegan } from '../lessons/edge-warnings';
 import { updateFailure, type FailureEvent } from '../lessons/failure';
+import { failurePlace } from '../lessons/failure-place';
 import { updateParking } from '../lessons/parking';
 import { NO_PARKING_HINTS, parkingHints, steadyHints, type ParkingHint } from '../lessons/parking-hints';
 import { nextSteering, steeringLesson, type SteeringCue, type SteeringState } from '../lessons/steering-cues';
@@ -420,6 +422,7 @@ export function createPreview(
     let attemptTracker = mode.kind === 'lesson'
       ? createAttemptTracker(mode.scenario.stageId, prototype.vehicleId)
       : null;
+    const pathRecorder = mode.kind === 'lesson' ? createPathRecorder(profile, mode.scenario.target.region) : null;
     let speedEnvelopeDwellS = 0;
     let pendingContactId: string | null = null;
     if (lessonScene && lessonRuntime) {
@@ -890,7 +893,8 @@ export function createPreview(
               return;
             }
           }
-          if (mode.kind === 'lesson' && lessonRuntime && attemptTracker) {
+          if (mode.kind === 'lesson' && lessonRuntime && attemptTracker && pathRecorder) {
+            pathRecorder.step(current.telemetry, sample);
             const failure = updateFailure(
               mode.scenario,
               profile,
@@ -918,7 +922,9 @@ export function createPreview(
                 actorStep.nearMissIds,
                 observationRecord,
               );
-              completeAttempt(finishAttempt(attemptTracker, { outcome: 'fail', failure: event }));
+              completeAttempt(finishAttempt(attemptTracker, { outcome: 'fail', failure: event },
+                pathRecorder.finish(current.telemetry, failurePlace(event, mode.scenario, profile, current,
+                  [...boxes, ...actorBoxes(actorState)]))));
             };
             if (failure.event) {
               failAttempt(failure.event, null);
@@ -1004,7 +1010,8 @@ export function createPreview(
             // Parking alone is not enough: every lesson step, up to the final "secure the vehicle"
             // step (P, brake, hazard off, engine off), must be done first.
             if (parking.complete && lessonRuntime.stepIndex >= mode.scenario.steps.length) {
-              completeAttempt(finishAttempt(attemptTracker, { outcome: 'success' }));
+              completeAttempt(finishAttempt(attemptTracker, { outcome: 'success' },
+                pathRecorder.finish(current.telemetry, null)));
               return;
             }
             const stepsDone = lessonRuntime.stepIndex >= mode.scenario.steps.length;

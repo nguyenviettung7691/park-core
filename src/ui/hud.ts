@@ -4,7 +4,8 @@ import type {
 } from '../contracts';
 import type { PreviewPhase, ScreenAction, SettingsSaveV1 } from '../runtime-types';
 import { vi } from '../messages';
-import { NO_BAY_PRACTICE, type BayPracticeView, type BaySide, type MarkedBayView } from '../bay-practice';
+import { SIDE_MESSAGES } from './side-labels';
+import { NO_BAY_PRACTICE, type BayPracticeView, type MarkedBayView } from '../bay-practice';
 import { deviceContextVersion, formatControls, onDeviceContextChange, renderControls } from './control-text';
 import { GATE_GEARS, shifterOf } from '../vehicle/shifter';
 import { selectMostSevereWarning } from '../sensors/warnings';
@@ -41,14 +42,9 @@ export function gearLabel(t: VehicleTelemetry): string {
   return stick.seated ? t.gear : `${GATE_GEARS[stick.row]}…`;
 }
 
-const BAY_SIDE_MESSAGES = {
-  front: 'baySideFront', 'front-right': 'baySideFrontRight', right: 'baySideRight', 'rear-right': 'baySideRearRight',
-  rear: 'baySideRear', 'rear-left': 'baySideRearLeft', left: 'baySideLeft', 'front-left': 'baySideFrontLeft',
-} as const satisfies Record<BaySide, MessageKey>;
-
 /** Where the marked bay is, such as "phía trước bên phải, 8 m". */
 function bayPlace({ inside, side, distanceM }: MarkedBayView): string {
-  return inside ? vi.bayInside : `${vi[BAY_SIDE_MESSAGES[side]]}, ${distanceM} m`;
+  return inside ? vi.bayInside : `${vi[SIDE_MESSAGES[side]]}, ${distanceM} m`;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

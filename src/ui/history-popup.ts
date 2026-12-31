@@ -4,6 +4,7 @@ import type { ScreenAction } from '../runtime-types';
 import {
   failureText, historyStatusText, metricRows, observationChecks, recordLabel,
 } from './attempt-summary';
+import { besidePath, createPathView } from './attempt-path-view';
 import { renderConfirmCard } from './help-popup';
 import { createPopupFrame } from './popup-frame';
 
@@ -142,14 +143,19 @@ function renderList(body: HTMLElement, state: Extract<HistoryState, { kind: 'his
   actionButton(actions, 'primary-action', vi.closePreview, () => deps.onAction({ type: 'menu' }), deps.signal);
 }
 
-function renderDetail(body: HTMLElement, state: Extract<HistoryState, { kind: 'history-detail' }>,
+function renderDetail(popup: HTMLElement, state: Extract<HistoryState, { kind: 'history-detail' }>,
   deps: HistoryPopupDeps) {
   const { summary } = state.record;
+  const path = createPathView(summary, deps.signal);
+  const body = path ? besidePath(popup, path) : popup;
+  statusLine(body, state.status);
   const banner = el('section', 'popup-card history-banner', body);
   banner.dataset.outcome = summary.outcome;
   el('h2', 'popup-card-title', banner, recordLabel(state.record));
   el('p', 'history-banner-outcome', banner, summary.outcome === 'success' ? vi.recapSuccess
     : summary.failureReason ? failureText(summary) : vi.outcomeFail);
+
+  if (path) body.append(path.words);
 
   const details = el('details', 'run-details', body);
   el('summary', '', details, vi.metricDetails);
@@ -202,7 +208,6 @@ export function renderHistoryPopup(screen: HTMLElement, state: HistoryState, dep
     statusLine(body, state.status);
     renderList(body, state, deps);
   } else {
-    statusLine(body, state.status);
     renderDetail(body, state, deps);
   }
 }

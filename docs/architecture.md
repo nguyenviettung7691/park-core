@@ -426,6 +426,13 @@ wheel stop; leaving the driving area; tipping past 30 degrees; more than 15 km/h
 second; or, at the medium and hard levels, a missed look before reversing. The first reason is
 kept for the recap. A retry starts again from the original position and carries nothing over. A physics error is shown as an app error, never as the learner's failure.
 
+**The path of an attempt** (`src/lessons/attempt-path.ts`) is recorded in every lesson. The recorder looks at the car
+five times a simulated second and keeps a moment for every 0.15 m rolled and for the start and end of each stop. It
+holds at most 200 moments in arrays made before the drive; when they are full, it drops every other one and keeps
+the stops. So a path takes about 0.1 to 1.2 kB, and never more than 2.5 kB. It is saved with the bay in centimetres and
+tenths of a second. The drawing in the recap takes the bay from the attempt, and what stands around it from the
+lesson of today: if the lesson's bay has moved since, the surroundings are left out.
+
 Only a real lesson success unlocks the next lesson. Free drive never does; there, contact
 stops the car until the learner puts it back nearby, resets it or returns to the menu.
 
@@ -464,7 +471,7 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 | `park-core.onboarding.v1` | whether the introduction was finished or skipped |
 | `park-core.graphics-offer.v1` | the answer to the offer of lower graphics |
 | `park-core.computer.v1` | the details of the computer entered for the benchmark |
-| IndexedDB `park-core.attempt-history` | finished attempts |
+| IndexedDB `park-core.attempt-history` | finished attempts, each with the path of the car (none in attempts from before #205) |
 
 - Unlocks are worked out from the finished lessons: each finished lesson, plus the first one not
   finished. Saves upgraded from the old five lessons can have gaps. A stored unlock number is
@@ -501,7 +508,8 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - Loading shows no percentage unless the total size is known.
 - Recaps count a change of direction only when the car really moves the other way, above
   0.2 m/s; moving the gear stick alone does not count.
-- Recaps state what was recorded. They do not praise, compare or claim competence.
+- Recaps state what was recorded. They do not praise, compare or claim competence. The attempt from above follows the
+  same rule: it draws no ideal path, and the boundary of the driving area only after the car has left it.
 - The window must be at least 1024 px wide. Below that, the app shows a notice.
 
 ## Offline and installation

@@ -1,4 +1,5 @@
 import type {
+  AttemptPath,
   AttemptSummary,
   DriveFacts,
   FailureReason,
@@ -156,6 +157,7 @@ export function updateAttemptTracker(
 export function finishAttempt(
   tracker: AttemptTracker,
   result: AttemptResult,
+  path?: AttemptPath,
 ): AttemptSummary {
   const failureReason: FailureReason | null = result.outcome === 'fail'
     ? result.failure.reason
@@ -172,5 +174,6 @@ export function finishAttempt(
       missed: [...record.missed],
     })),
     acknowledgedStepIds: [...tracker.acknowledgedStepIds],
+    ...(path && { path }),
   };
 }
