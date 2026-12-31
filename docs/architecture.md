@@ -47,7 +47,7 @@ camera. The mesh is drawn differently per picture:
 
 - On the screen it adds light. Colours are stored there as the eye sees them, so a painted line stays as much
   brighter than the road as it was.
-- The mirror and camera pictures store amounts of light, where the same would drown the lines. There a patch
+- The mirror and camera pictures add up amounts of light, where the same would drown the lines. There a patch
   multiplies what is under it. The cones are left out: from above they would cover the car.
 
 `src/render/lamp-switch.ts` runs once before a drive. When the outdoor lamps are off, it gives them, the signs
@@ -226,6 +226,9 @@ device. The HUD, Help and calibration read their labels from it.
   renders through the glass outline (`src/views/mirror-optics.ts`). The passenger mirror is
   wider, like a convex one. They follow real optics but have not been checked against a real
   car.
+- **Colour space:** every small picture is stored with `SRGBColorSpace`. Without it a picture has very few dark
+  shades: at night the light under a lamp gets coloured rings, and dark walls turn navy blue. `src/views/views.test.ts`
+  checks all of them.
 - **Round mirrors of a map** (`src/views/round-mirrors.ts`): the glass is a part of a ball, 80 cm across, which
   turns 20° from its middle to its rim (`src/views/round-mirror-optics.ts`).
   - `MapLayout.roundMirrors` says where they hang. The generator paints a still picture on the glass, and the app

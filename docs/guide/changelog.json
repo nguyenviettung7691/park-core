@@ -1,4 +1,7 @@
 [
+  { "edition": 32, "date": "2026-12-31", "ticket": 226,
+    "vi": "Ban đêm, gương trên xe nay cho thấy ánh sáng dưới đèn đường mịn và gần với màu thật hơn, không còn lấm tấm. Tường và cây trong chỗ tối cũng giữ đúng màu của chúng.",
+    "en": "At night the mirrors of the car now show the light under street lamps smoothly and closer to its real colour, without speckles. Walls and trees in the dark keep their own colour too." },
   { "edition": 31, "date": "2026-12-31", "ticket": 205,
     "vi": "Sau mỗi lượt lái bài học, bảng kết quả nay có hình đường xe đã đi nhìn từ trên xuống, với những chỗ xe dừng và chỗ có lỗi hoặc gần vật cản nhất. Chương 9 giải thích.",
     "en": "After each lesson attempt, the result panel now shows where the car went, seen from above, with its stops and the place of the fault or of the closest distance. Chapter 9 explains it." },

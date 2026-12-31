@@ -1,6 +1,6 @@
 import {
   BoxGeometry, Color, Group, HemisphereLight, type BufferGeometry, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
-  Quaternion, Scene, ShaderMaterial, SpotLight, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera,
+  Quaternion, Scene, ShaderMaterial, SpotLight, SRGBColorSpace, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BodyPose, Vec3Data, VehicleId, VehicleTelemetry } from '../contracts';
@@ -785,6 +785,15 @@ describe('camera and auxiliary views', () => {
         ['mirror-right-camera', 256, 151]]);
   });
 
+  it('keeps the dark shades apart in the mirrors, as in every other picture: all are stored in steps the eye sees (#226)', () => {
+    const { renderer, views, draw } = makeFixture();
+    draw(0);
+    const mirrors = renderer.calls.filter(({ camera }) => camera.name.startsWith('mirror-'));
+    expect(mirrors.map(({ target }) => target?.texture.colorSpace)).toEqual([SRGBColorSpace, SRGBColorSpace, SRGBColorSpace]);
+    expect(new Set(views.pictureTargets().map(({ texture }) => texture.colorSpace))).toEqual(new Set([SRGBColorSpace]));
+    views.dispose();
+  });
+
   it('places each mirror camera at the reflected driver eye', () => {
     const fixture = makeFixture();
     fixtures.push(fixture);
@@ -1088,8 +1097,8 @@ describe('the 360° camera (#165)', () => {
     }
     const drawn = new Set(renderer.calls.slice(from).flatMap(({ target }) => target ?? []));
     expect(drawn).toEqual(new Set(views.pictureTargets()));
-    // As they are in the mirrors, in the pictures of the cameras and on the screen that shows those.
-    expect(onePixelOfEachKind(views.pictureTargets()).map(({ samples }) => samples)).toEqual([0, 2, 0]);
+    // As they are in the mirrors and on the screen that shows the cameras, and in the pictures of the cameras.
+    expect(onePixelOfEachKind(views.pictureTargets()).map(({ samples }) => samples)).toEqual([0, 2]);
   });
 
   it("leaves the learner's car and the path estimate out of its pictures, but not the car's lamps", () => {
@@ -1347,7 +1356,7 @@ describe('the camera screen in the dashboard (#201)', () => {
     expect(target.samples).toBe(0);
   });
 
-  it('is on the list of pictures to prepare while loading, as no other picture is of its kind', () => {
+  it('is on the list of pictures to prepare while loading', () => {
     const { target, views } = sit();
     expect(views.pictureTargets()).toContain(target);
   });
