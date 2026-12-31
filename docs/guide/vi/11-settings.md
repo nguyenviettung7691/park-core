@@ -39,15 +39,17 @@ Sau một lượt lái bị giật nhiều giây, bảng tạm dừng hoặc b�
 
 ## {ui:graphicsBenchmarkTitle}
 
-Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Cả phép đo mất khoảng ba phút, gồm sáu tình huống, mỗi bản đồ một tình huống; tình huống cuối là một đêm giông bão.
+Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Một lần nhấn đo lần lượt sáu tình huống, mỗi bản đồ một tình huống; tình huống cuối là một đêm giông bão. Cả phép đo mất khoảng hai phút.
 
 1. Trên màn hình chính, mở {ui:settingsTitle}. Ở cuối phần {ui:settingsGroupGraphics}, nhấn {ui:graphicsBenchmarkTitle}.
-2. Nhấn {ui:benchmarkAutofill} để Park-Core điền thông tin máy giúp bạn. Các ô này có thể để trống. Kéo xuống và nhấn nút tải tình huống đầu tiên.
-3. Tải xong, nhấn nút khóa con trỏ và bắt đầu đo. Trong khoảng 15 giây, đừng chạm chuột, phím hay tay lái. Muốn hủy, nhấn {key:pause}.
-4. Làm lại hai bước trên cho đủ sáu tình huống.
+2. Nhấn {ui:benchmarkAutofill} để Park-Core điền thông tin máy giúp bạn. Các ô này có thể để trống.
+3. Kéo xuống và nhấn nút đo cả sáu tình huống, rồi đừng chạm chuột, phím hay tay lái. Thanh ở trên cùng cho biết đang đo tình huống thứ mấy và còn khoảng bao lâu. Muốn dừng, nhấn {key:pause}.
+4. Nếu bạn lỡ chạm chuột hoặc phím, phép đo dừng ở tình huống đó. Nhấn nút đo lại để đo lại tình huống đó và đo tiếp. Kết quả đã đo vẫn được giữ.
 5. Đọc kết quả và gợi ý. Park-Core không tự đổi cài đặt, bạn tự chọn mức phù hợp ở trên.
 
 Nút {ui:benchmarkAutofill} đọc những gì trình duyệt cho biết và đo tần số quét của màn hình. Trình duyệt không cho biết tên CPU và phiên bản driver: bạn nhập một lần, lần sau nút này điền lại giúp bạn. Nút không thay những gì bạn đã nhập. Thông tin máy chỉ được nhớ trong trình duyệt này và không gửi đi đâu.
+
+Màn hình nhanh hơn 60 Hz cũng đo được, và mục tiêu vẫn như vậy. Mỗi kết quả khi đó còn cho biết bao nhiêu phần trăm khung hình kịp màn hình của bạn. Màn hình càng nhanh, máy càng phải vẽ nhiều, nên đừng so kết quả của hai màn hình khác tần số.
 
 ## {ui:settingsGroupAudio}
 

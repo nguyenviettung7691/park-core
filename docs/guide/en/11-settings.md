@@ -39,15 +39,17 @@ After a drive that was jerky for several seconds, the pause panel or the result 
 
 ## {ui:graphicsBenchmarkTitle}
 
-This measurement shows how smoothly your computer runs the current graphics settings. It takes about three minutes in all and has six scenes, one on each map; the last one is a stormy night.
+This measurement shows how smoothly your computer runs the current graphics settings. One press measures six scenes one after the other, one on each map; the last one is a stormy night. It takes about two minutes in all.
 
 1. On the main menu, open {ui:settingsTitle}. At the end of the section {ui:settingsGroupGraphics}, press {ui:graphicsBenchmarkTitle}.
-2. Press {ui:benchmarkAutofill} to let Park-Core fill in the boxes about your computer. You can also leave them empty. Scroll down and press the wide button just below them, which loads the first test scene.
-3. When it has loaded, a second wide button appears. Press it to lock the pointer and start measuring. For about 15 seconds, do not touch the mouse, keys or steering wheel. To cancel, press {key:pause}.
-4. Repeat the two steps above until all six scenes are done.
+2. Press {ui:benchmarkAutofill} to let Park-Core fill in the boxes about your computer. You can also leave them empty.
+3. Scroll down and press the wide button just below them. Then do not touch the mouse, keys or steering wheel. The bar at the top, which is in Vietnamese, shows which scene is being measured, such as 2/6, and about how long is left. To stop, press {key:pause}.
+4. If you touch the mouse or a key by accident, the measurement stops at that scene. Press the same wide button again: it repeats that scene and goes on with the rest. The finished results stay.
 5. Read the results, which are in Vietnamese. In the line of each scene, the number before the first “FPS” is the average number of pictures per second: the higher, the smoother. If a line contains “Gợi ý” (Suggestion), Park-Core suggests changing a setting, usually to a lower one. It does not change it by itself. You choose a suitable level above.
 
 The button {ui:benchmarkAutofill} reads what the browser tells about your computer and measures the refresh rate of the screen. A browser does not tell the name of the processor (CPU) or the version of the graphics driver. Type them once, and the button fills them in for you the next time. It never replaces what you typed. These details are remembered only in this browser and are not sent anywhere.
+
+A screen faster than 60 Hz can be measured too, and the target stays the same. Each result then also gives the percentage of pictures that came in time for your screen. The faster the screen, the more your computer has to draw, so do not compare the results of two screens with different refresh rates.
 
 ## {ui:settingsGroupAudio}
 

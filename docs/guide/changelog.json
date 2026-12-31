@@ -1,4 +1,7 @@
 [
+  { "edition": 33, "date": "2026-12-31", "ticket": 227,
+    "vi": "Một lần nhấn nay đo hiệu năng cả sáu tình huống, mất khoảng hai phút. Nếu bạn lỡ chạm chuột, chỉ tình huống đó phải đo lại. Màn hình nhanh hơn 60 Hz cũng đo được. Chương 11 giải thích.",
+    "en": "One press now measures the performance in all six scenes, in about two minutes. If you touch the mouse by accident, only that scene has to be measured again. Screens faster than 60 Hz can be measured too. Chapter 11 explains it." },
   { "edition": 32, "date": "2026-12-31", "ticket": 226,
     "vi": "Ban đêm, gương trên xe nay cho thấy ánh sáng dưới đèn đường mịn và gần với màu thật hơn, không còn lấm tấm. Tường và cây trong chỗ tối cũng giữ đúng màu của chúng.",
     "en": "At night the mirrors of the car now show the light under street lamps smoothly and closer to its real colour, without speckles. Walls and trees in the dark keep their own colour too." },

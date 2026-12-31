@@ -556,9 +556,9 @@ repository owner makes an exception, as once for the p95 limit below.
 | Lessons | All nine can be finished with both cars, from an empty profile |
 | Layout | No overlapping panels at 1280x720 and 2560x1440 |
 | Repeated use | Ten retries or map changes leave nothing behind |
-| Performance | 2560x1440 at 60 Hz: p95 frame interval <=18 ms, mean >=57 FPS, no lost simulation time |
+| Performance | 2560x1440 at 60 Hz or more: p95 frame interval <=18 ms, mean >=57 FPS, no lost simulation time |
 
-The reference computer kept all three limits on all six maps, with the graphics a new learner gets:
+The reference computer kept all three limits on all six maps at 60 Hz, with the graphics a new learner gets:
 60 FPS, a p95 of 17.0 to 17.6 ms and no simulation time lost. The p95 limit was 17.5 ms before; the owner
 raised it on 31 December 2026, when the basement missed it by 0.1 ms. The minimum computer, a laptop
 with built-in Intel graphics, held 60 FPS at 1920x1200
