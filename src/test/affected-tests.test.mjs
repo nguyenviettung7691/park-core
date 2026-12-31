@@ -3,12 +3,14 @@ import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { changedFiles, commands, normalizePaths, resolveBase, selectTests } from '../../tools/affected-tests.mjs';
+import {
+  changedFiles, chosenJobs, commands, narrowChanges, normalizePaths, readMap, resolveBase, selectTests, specsForTexts,
+} from '../../tools/affected-tests.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const map = JSON.parse(readFileSync(join(root, 'tests/browser/affected-map.json'), 'utf8'));
+const map = readMap(root);
 const exists = () => true;
-const select = (changed, existing = exists) => selectTests({ changed, existing, map });
+const select = (changed, existing = exists, narrowed = undefined) => selectTests({ changed, existing, map, narrowed });
 const browserSpecs = readdirSync(join(root, 'tests/browser')).filter((name) => name.endsWith('.spec.ts'));
 
 describe('affected test selection', () => {
@@ -21,15 +23,37 @@ describe('affected test selection', () => {
     const selection = select(['src/world/actors.ts']);
     expect(selection.unit).toBe('changed');
     expect(selection.browser.mode).toBe('selected');
-    expect(selection.browser.specs).toEqual(expect.arrayContaining(['maps.spec.ts', 'npc-headlights.spec.ts']));
+    expect(selection.browser.specs).toEqual(expect.arrayContaining(['maps.spec.ts', 'npc-headlights.spec.ts', 'steering-cues.spec.ts']));
     expect(selection.browser.reasons['maps.spec.ts']).toContain('src/world/actors.ts');
   });
 
-  it('shared src file selects full', () => {
-    const selection = select(['src/world/actors.ts', 'src/app.ts']);
-    expect(selection.browser.mode).toBe('full');
-    expect(selection.browser.reasons).toContain('src/app.ts');
+  it('an unknown src file selects full, whatever else changed', () => {
+    const selection = select(['src/world/actors.ts', 'src/a-new-module.ts']);
+    expect(selection.browser).toEqual({ mode: 'full', reasons: ['src/a-new-module.ts'] });
     expect(selection.unit).toBe('changed');
+  });
+
+  it('a file that every screen goes through selects every spec that opens the app (#225)', () => {
+    const { specs } = select(['src/app.ts']).browser;
+    expect(specs).toEqual([...map.groups.app].sort());
+    expect(specs).not.toContain('car-shadows.spec.ts');
+  });
+
+  it('a unit test selects no browser spec (#225)', () => {
+    expect(select(['src/app.test.ts', 'src/world/actors.sweep.test.ts', 'src/world/sweep-test-utils.ts']))
+      .toEqual({ unit: 'changed', browser: { mode: 'smoke' } });
+  });
+
+  it('takes the narrowed choice instead of the one of the map (#225)', () => {
+    const narrowed = new Map([
+      ['src/runtime-types.ts', { specs: [], note: 'only types or comments' }],
+      ['src/messages.ts', { specs: ['main-menu.spec.ts'], note: '1 text' }],
+    ]);
+    expect(select(['src/runtime-types.ts'], exists, narrowed).browser).toEqual({ mode: 'smoke' });
+    expect(select(['src/runtime-types.ts', 'src/messages.ts'], exists, narrowed).browser).toEqual({
+      mode: 'selected', specs: ['main-menu.spec.ts'], reasons: { 'main-menu.spec.ts': ['src/messages.ts: 1 text'] },
+    });
+    expect(select(['src/runtime-types.ts']).browser.mode).toBe('full');
   });
 
   it('root html and configs select full', () => {
@@ -43,7 +67,11 @@ describe('affected test selection', () => {
   it('test helper selects full', () => {
     expect(select(['tests/ui-journey.ts']).browser.mode).toBe('full');
     expect(select(['tests/browser/lesson-driver.ts']).browser.mode).toBe('full');
-    expect(select(['tests/browser/fixtures/phase-8.ts']).browser.mode).toBe('full');
+    expect(select(['tests/browser/fixtures/free-drive-loop.ts']).browser.mode).toBe('full');
+  });
+
+  it('a fixture page selects the specs that open it (#225)', () => {
+    expect(select(['tests/browser/fixtures/first-draws.html']).browser.specs).toEqual(['first-draws.spec.ts']);
   });
 
   it('changed spec selects itself', () => {
@@ -98,8 +126,53 @@ describe('affected map guard', () => {
   });
 
   it('every map glob matches an existing file', () => {
-    const globs = [...map.ignore, ...map.entries.flatMap((entry) => entry.paths)];
+    const globs = [...map.ignore, ...map.noSpecs, ...map.entries.flatMap((entry) => entry.paths)]
+      // Each name of a {list, of, names} on its own, or a deleted file would stay in the map unseen.
+      .flatMap((glob) => {
+        const [, before, names, after] = /^(.*)\{(.*)\}(.*)$/.exec(glob) ?? [];
+        return names ? names.split(',').map((name) => before + name + after) : [glob];
+      });
     expect(globs.filter((glob) => globSync(glob, { cwd: root }).length === 0)).toEqual([]);
+  });
+
+  it('no spec name ends another, as Playwright would run both', () => {
+    expect(browserSpecs.filter((spec) => browserSpecs.some((other) => other !== spec && other.endsWith(spec)))).toEqual([]);
+  });
+});
+
+describe('changed texts (#225)', () => {
+  const sources = new Map([
+    ['src/ui/history-popup.ts', 'vi.historyEmpty; vi.shared'],
+    ['src/ui/session-popups.ts', 'vi.shared'],
+    ['src/ui/screens.ts', 'vi.everywhere'],
+  ]);
+  const specs = new Map([
+    ['a.spec.ts', `getByRole('button', { name: 'Tiếp tục lái' })`],
+    ['b.spec.ts', 'getByText(vi.historyEmpty)'],
+    ['c.spec.ts', `getByRole('heading', { name: /chưa đạt/i })`],
+  ]);
+  const choose = (key, ...wordings) => specsForTexts({ texts: [{ key, wordings }], map, sources, specs });
+  const specsOf = (path) => select([path]).browser.specs;
+
+  it('start the specs that check whether texts fit, and those of the screens with the text', () => {
+    expect(choose('shared', 'xyz')).toEqual([...new Set([
+      ...map.groups.texts, ...specsOf('src/ui/history-popup.ts'), ...specsOf('src/ui/session-popups.ts')])].sort());
+  });
+
+  it('start the specs that look for the text by its key, its old words or its new ones', () => {
+    expect(choose('historyEmpty', 'xyz')).toContain('b.spec.ts');
+    expect(choose('shared', "'Tiếp tục lái'", "'Lái tiếp'")).toContain('a.spec.ts');
+    expect(choose('shared', "'Lượt lái'", "'Lượt lái chưa đạt'")).toContain('c.spec.ts');
+    expect(choose('shared', "'lái'")).not.toContain('a.spec.ts');
+    expect(choose('shared', 'xyz')).not.toContain('a.spec.ts');
+  });
+
+  it('of a file that every screen goes through do not start every screen', () => {
+    expect(choose('everywhere', 'xyz')).toEqual([...map.groups.texts].sort());
+  });
+
+  it('that no source file names start everything', () => {
+    expect(choose('built', 'xyz')).toBeNull();
   });
 });
 
@@ -115,6 +188,53 @@ function fakeGit(responses) {
 const ok = (stdout = '') => ({ status: 0, stdout });
 const VITEST = 'node_modules/vitest/vitest.mjs';
 const PLAYWRIGHT = 'node_modules/@playwright/test/cli.js';
+
+describe('narrowed changes (#225)', () => {
+  const now = (path) => readFileSync(join(root, path), 'utf8');
+  /** The narrowed choice for a file that was as `before` makes it. */
+  const narrow = async (path, before) => {
+    const { git } = fakeGit({ 'merge-base BASE HEAD': ok('abc\n'), [`show abc:${path}`]: before === null ? undefined : ok(before(now(path))) });
+    return (await narrowChanges({ git, root, base: 'BASE', changed: [path], map })).get(path);
+  };
+
+  it('of types and comments start nothing', async () => {
+    expect(await narrow('src/runtime-types.ts', (text) => `${text}\n/** Old. */\nexport interface Gone { a: string }\n`))
+      .toEqual({ specs: [], note: 'only types or comments' });
+    expect(await narrow('src/runtime-types.ts', (text) => `${text}\nexport const gone = 1;\n`)).toBeUndefined();
+  });
+
+  it('of one text start the specs of its screen', async () => {
+    const changed = await narrow('src/messages.ts', (text) => text.replace(/ {2}historyEmpty: .*/, "  historyEmpty: 'Trống',"));
+    expect(changed.note).toBe('1 text');
+    expect(changed.specs).toEqual(expect.arrayContaining(['main-menu.spec.ts', 'phase-6.spec.ts']));
+    expect(changed.specs.length).toBeLessThan(browserSpecs.length / 3);
+  });
+
+  it('leave the choice to the map for new files and for other changes to the texts', async () => {
+    expect(await narrow('src/messages.ts', null)).toBeUndefined();
+    expect(await narrow('src/messages.ts', (text) => `${text}\nexport const gone = 1;\n`)).toBeUndefined();
+  });
+});
+
+describe('the jobs on GitHub for the chosen browser tests (#225)', () => {
+  const jobs = [
+    { name: 'maps', flag: '--grep', pattern: 'maps.spec' }, { name: 'other', flag: '--grep-invert', pattern: 'maps.spec' }];
+  const list = (args) => Promise.resolve(new Map(args.includes('--grep=maps.spec') ? [['id', {}]] : []));
+
+  it('are those of the full tests that have some, without the smoke tests', async () => {
+    expect(await chosenJobs({ browser: { mode: 'selected', specs: ['maps.spec.ts'] } }, jobs, list))
+      .toEqual([{ name: 'maps', args: ['--grep=maps.spec', '--grep-invert=@smoke', 'maps.spec.ts'] }]);
+    expect(await chosenJobs({ browser: { mode: 'full', reasons: ['x'] } }, jobs, () => Promise.resolve(new Map([['id', {}]]))))
+      .toEqual([
+        { name: 'maps', args: ['--grep=maps.spec', '--grep-invert=@smoke'] },
+        { name: 'other', args: ['--grep-invert=maps.spec|@smoke'] },
+      ]);
+  });
+
+  it('are none when the smoke tests are enough', async () => {
+    expect(await chosenJobs({ browser: { mode: 'smoke' } }, jobs, list)).toEqual([]);
+  });
+});
 
 describe('affected test commands', () => {
   it('builds two playwright calls without duplicate smoke', () => {

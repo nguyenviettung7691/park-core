@@ -1,0 +1,18 @@
+/* Main-menu install button (#4): sits in the header beside the installed version. */
+.menu-status .install-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+}
+
+.menu-status .install-action[hidden] {
+  display: none;
+}
+
+.menu-status .install-action .action-icon {
+  width: 14px;
+  height: 14px;
+}

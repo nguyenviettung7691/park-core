@@ -7,7 +7,7 @@ import { renderAuxiliaryPass, type RendererPort } from '../views/auxiliary';
  * One pixel of every kind of target among `targets`. Dispose them after use.
  *
  * Many drivers finish a program again for a target that stores its pixels in another way or has more samples.
- * The reversing camera and the 360° picture differ from the mirrors in both (#195).
+ * The reversing camera and the 360° picture have more samples than the mirrors (#195).
  */
 export function onePixelOfEachKind(targets: readonly WebGLRenderTarget[]): readonly WebGLRenderTarget[] {
   const kinds = new Map<string, WebGLRenderTarget>();

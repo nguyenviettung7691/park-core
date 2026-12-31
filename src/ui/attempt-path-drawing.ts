@@ -8,7 +8,7 @@ import { collidersForScenario } from '../world/colliders';
 
 /*
  * The attempt seen from above (#205), as SVG in metres: x to the right and z down, turned as a whole so that the car
- * sets off upwards. Lines have a width in pixels (see `.path-drawing` in style.css), shapes their true size.
+ * sets off upwards. Lines have a width in pixels (see `.path-drawing` in styles/attempt-path.css), shapes their true size.
  */
 
 /** Width by height of the picture. */

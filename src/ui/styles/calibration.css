@@ -1,0 +1,297 @@
+/* ---------- Calibration popup (UI batch 04) ---------- */
+.calibration-heading {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.calibration-heading h1,
+.calibration-help {
+  margin: 0;
+}
+
+.calibration-help {
+  color: var(--text-body);
+}
+
+.calibration-device {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.calibration-device-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+}
+
+.calibration-device-dot[data-state="ok"] {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.calibration-device-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calibration-progress-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 0.22);
+}
+
+.calibration-progress-card p {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.calibration-progress-card [data-capture-progress] {
+  color: var(--text-strong);
+}
+
+.calibration-look-progress {
+  color: var(--text-muted);
+}
+
+.calibration-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.calibration-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-700), var(--accent-400));
+  box-shadow: 0 0 10px rgb(168 85 247 / 0.6);
+  transition: width 0.3s var(--ease-out);
+}
+
+.calibration-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  color: var(--text-body);
+}
+
+.calibration-figure {
+  width: min(100%, 32rem);
+  margin: 0 auto;
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: radial-gradient(ellipse at center, rgb(139 92 246 / 0.2), rgb(0 0 0 / 0.22) 72%);
+}
+
+.calibration-banner {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid rgb(192 132 252 / 0.45);
+  border-radius: var(--radius);
+  background: rgb(139 92 246 / 0.16);
+  color: var(--accent-200);
+  font-weight: 700;
+}
+
+.calibration-banner[data-tone="waiting"] {
+  border-color: rgb(52 211 153 / 0.45);
+  background: rgb(52 211 153 / 0.1);
+  color: var(--ok);
+}
+
+.calibration-banner[data-tone="complete"] {
+  border-color: var(--accent-400);
+  background: linear-gradient(135deg, rgb(139 92 246 / 0.32), rgb(109 40 217 / 0.22));
+  color: var(--text-strong);
+}
+
+.calibration-controls {
+  min-width: 0;
+}
+
+/* No fieldset (profile path, look steps, complete): drop the empty row and its extra grid gap. */
+.calibration-controls:empty {
+  display: none;
+}
+
+.calibration fieldset {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.03);
+}
+
+.calibration legend {
+  padding: 0 8px;
+  color: var(--accent-300);
+  font-weight: 700;
+}
+
+.calibration fieldset label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-body);
+}
+
+.calibration fieldset label {
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 12rem);
+  align-items: center;
+}
+
+.calibration-actions {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.calibration-capture-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.calibration-capture-row > * {
+  flex: 1 1 12rem;
+}
+
+.calibration-capture-row:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.calibration-actions button {
+  min-height: var(--control-min);
+}
+
+.calibration-fallback {
+  border-color: rgb(192 132 252 / 0.5);
+  color: var(--accent-200);
+}
+
+.calibration-fallback:hover {
+  border-color: var(--accent-400);
+}
+
+.calibration-checklist {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 0.22);
+}
+
+.calibration-checklist > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--control-min);
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calibration-checklist > button::after {
+  content: '▾';
+  color: var(--text-muted);
+  transition: transform 0.15s var(--ease-out);
+}
+
+.calibration-checklist > button[aria-expanded="true"]::after {
+  transform: rotate(180deg);
+}
+
+.calibration-checklist ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px 12px;
+  list-style: none;
+}
+
+.calibration-checklist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.calibration-checklist li[data-check-state="current"] {
+  border-color: var(--line-accent);
+  background: rgb(139 92 246 / 0.12);
+  color: var(--text-strong);
+}
+
+.calibration-check-tag {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.calibration-checklist li[data-check-state="recorded"] .calibration-check-tag {
+  color: var(--ok);
+}
+
+.calibration-checklist li[data-check-state="skipped"] .calibration-check-tag {
+  color: var(--text-faint);
+}
+
+.calibration-raw {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 0.22);
+}
+
+.calibration-raw > summary {
+  padding: 12px 16px;
+  color: var(--text-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calibration-raw pre {
+  max-width: 100%;
+  margin: 0;
+  padding: 0 16px 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
