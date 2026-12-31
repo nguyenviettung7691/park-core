@@ -23,7 +23,7 @@ describe('affected test selection', () => {
     const selection = select(['src/world/actors.ts']);
     expect(selection.unit).toBe('changed');
     expect(selection.browser.mode).toBe('selected');
-    expect(selection.browser.specs).toEqual(expect.arrayContaining(['maps.spec.ts', 'npc-headlights.spec.ts']));
+    expect(selection.browser.specs).toEqual(expect.arrayContaining(['maps.spec.ts', 'npc-headlights.spec.ts', 'steering-cues.spec.ts']));
     expect(selection.browser.reasons['maps.spec.ts']).toContain('src/world/actors.ts');
   });
 

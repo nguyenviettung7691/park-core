@@ -56,10 +56,10 @@ function moduleOf(path) {
   return found;
 }
 
-/** The files and everything they load, however far down. */
-export function withAllTheyLoad(paths) {
+/** The files and everything they load, however far down, but nothing that only `except` loads. */
+export function withAllTheyLoad(paths, except) {
   const seen = new Set(paths);
-  for (const path of seen) for (const source of moduleOf(path).loads) seen.add(source);
+  for (const path of seen) if (path !== except) for (const source of moduleOf(path).loads) seen.add(source);
   return seen;
 }
 
@@ -141,19 +141,21 @@ function smokeNames() {
 
 /**
  * What each spec opens, by file name.
- * @returns {Map<string, { loads: Set<string>, uses: Set<string>, helpers: Set<string>, looksFor: Set<string> }>}
- *   The app's files that its fixture pages load and that it uses itself, the helpers and pages in `tests/` it needs, and
- *   the names it looks for.
+ * @returns {Map<string, { loads: Set<string>, withDrive: Set<string>, uses: Set<string>, helpers: Set<string>, looksFor: Set<string> }>}
+ *   The app's files that its fixture pages load, those they load only as part of a whole drive, and those it uses
+ *   itself; the helpers and pages in `tests/` it needs; and the names it looks for.
  */
 export function whatSpecsOpen() {
   const always = smokeNames();
   return new Map(browserSpecs.map((spec) => {
     const { code, uses, pages } = readSpec(spec);
     const loaded = [...withAllTheyLoad(pages)];
+    const withoutDrive = withAllTheyLoad(pages, 'src/render/preview.ts');
     const ownPages = loaded.filter((path) => path.startsWith('tests/'));
     return [posix.basename(spec), {
       uses,
       loads: new Set(loaded.filter(isAppSource)),
+      withDrive: new Set(loaded.filter((path) => !withoutDrive.has(path))),
       helpers: new Set([...withAllTheyLoad([spec]), ...ownPages].filter((path) => path.startsWith('tests/') && path !== spec)),
       looksFor: new Set([...namesIn(code)].filter((name) => !always.has(name) && !ownPages.some((path) => inCode(path, name)))),
     }];

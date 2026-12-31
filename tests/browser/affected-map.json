@@ -133,8 +133,18 @@
 
     {
       "about": "Lessons: rules and steps",
-      "paths": ["src/lessons/{attempt,checklist,checkpoints,edge-warnings,failure,lesson-direction,observation,observation-looks,region,strictness}.ts", "src/lessons/{parking,parking-hints,scenarios,stage-ids,steering-cues,steering-way}.ts"],
-      "specs": ["@lessons", "asset-review.spec.ts", "first-draws.spec.ts", "phase-5.spec.ts", "rain-review.spec.ts", "reversing-camera.spec.ts"]
+      "paths": ["src/lessons/{attempt,checklist,checkpoints,edge-warnings,failure,lesson-direction,observation,observation-looks,parking,parking-hints,region,steering-cues,steering-way}.ts"],
+      "specs": ["@lessons", "first-draws.spec.ts", "reversing-camera.spec.ts"]
+    },
+    {
+      "about": "Lessons: what each one is made of",
+      "paths": ["src/lessons/{scenarios,stage-ids}.ts"],
+      "specs": ["@capture", "@lessons", "first-draws.spec.ts", "phase-5.spec.ts", "reversing-camera.spec.ts"]
+    },
+    {
+      "about": "Limits that the lessons and the pictures share",
+      "paths": ["src/lessons/strictness.ts"],
+      "specs": ["@capture", "@lessons", "@views"]
     },
     {
       "about": "Practising a bay in free drive",
@@ -154,8 +164,18 @@
     },
     {
       "about": "What the scene is drawn from",
-      "paths": ["src/render/{actors-scene,asset-scene,bead-layout,bead-mesh,cabin-glass,car-lamps,car-rain,car-shadows,first-draw,lamp-light,lamp-switch,lesson-scene,light-variants,lighting-presets,lit-materials,merge-shell,npc-car,parked-vehicle,part-instances,props-scene,rain-scene,weather-scene,windshield-drops}.ts"],
+      "paths": ["src/render/{asset-scene,cabin-glass,car-lamps,car-shadows,first-draw,lamp-light,lamp-switch,lesson-scene,light-variants,lighting-presets,lit-materials,merge-shell,parked-vehicle,props-scene}.ts"],
       "specs": ["@capture", "@views", "npc-headlights.spec.ts", "phase-5.spec.ts", "weather.spec.ts"]
+    },
+    {
+      "about": "Rain, and drops on the car",
+      "paths": ["src/render/{bead-layout,bead-mesh,car-rain,rain-scene,weather-scene,windshield-drops}.ts"],
+      "specs": ["bay-practice.spec.ts", "car-shadows.spec.ts", "environment-review.spec.ts", "first-draws.spec.ts", "lamp-light.spec.ts", "phase-8-assets.spec.ts", "rain-review.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "weather.spec.ts"]
+    },
+    {
+      "about": "Traffic and people",
+      "paths": ["src/render/{actors-scene,npc-car,part-instances}.ts", "src/world/{actors,npc-speed,pedestrian-gap,route-curve}.ts"],
+      "specs": ["environment-review.spec.ts", "first-draws.spec.ts", "lesson-completion.spec.ts", "maps.spec.ts", "npc-headlights.spec.ts", "phase-6.spec.ts", "phase-8-assets.spec.ts", "rain-review.spec.ts", "steering-cues.spec.ts", "weather.spec.ts"]
     },
     {
       "about": "Cameras, mirrors and screens in the car",
@@ -174,8 +194,8 @@
     },
 
     {
-      "about": "The world: traffic, people, ground, models",
-      "paths": ["src/world/{actor-schedules,actors,assets,colliders,environments,floor-profile,footprint,lamps,npc-speed,oriented-box,pedestrian-gap,props,round-mirror-sight,route-curve,world-elements}.ts", "src/world/maps/{index,layout}.ts", "src/world/weather/{conditions,covered}.ts"],
+      "about": "The world: ground, obstacles, models",
+      "paths": ["src/world/{actor-schedules,assets,colliders,environments,floor-profile,footprint,lamps,oriented-box,props,round-mirror-sight,world-elements}.ts", "src/world/maps/{index,layout}.ts", "src/world/weather/{conditions,covered}.ts"],
       "specs": ["@capture", "@views", "lesson-completion.spec.ts", "map-ends.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "steering-cues.spec.ts", "weather.spec.ts"]
     },
     {

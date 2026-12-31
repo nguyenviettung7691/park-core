@@ -23,17 +23,30 @@ const starts = (path, spec) => {
 const missing = (filesOf) => [...opened].flatMap(([spec, found]) =>
   filesOf(found, spec).filter((path) => !starts(path, spec)).map((path) => `${path} does not start ${spec}`));
 
+/** Any page with styles loads all of them: the names that a spec looks for say which it needs. */
+const styles = ['src/style.css', 'src/ui/theme.css', 'src/ui/styles/**'];
 /**
- * What a fixture page with a whole drive loads and its specs never look at: they compare pictures, places and draw
- * calls. The styles come whole with any page that has some, so for them the names count.
+ * What a fixture page loads only as part of a whole drive, and its specs never look at: they compare pictures, places
+ * and draw calls.
  */
-const onlyLoaded = [
-  'src/style.css', 'src/ui/theme.css', 'src/ui/styles/**', 'src/audio/**', 'src/contact-stop.ts', 'src/haptics/**',
-  'src/input/**', 'src/lessons/**', 'src/sensors/**', 'src/world/put-back.ts', 'src/world/weather/hints.ts',
+const onlyDriven = [
+  'src/audio/**', 'src/contact-stop.ts', 'src/haptics/**', 'src/input/**', 'src/lessons/**', 'src/sensors/**',
+  'src/world/put-back.ts', 'src/world/weather/hints.ts',
 ];
-/** The bays to practise in, which only these specs have on their pages. */
-const bays = ['src/bay-practice.ts', 'src/render/practice-target.ts', 'src/world/practice-bays.ts'];
-const withBays = ['bay-practice.spec.ts', 'first-draws.spec.ts'];
+/** What the page of a whole drive always loads, but shows only for the specs that ask it to. */
+const onlyShown = [
+  // The other specs do not practise.
+  { files: ['src/bay-practice.ts', 'src/render/practice-target.ts', 'src/world/practice-bays.ts'],
+    to: ['bay-practice.spec.ts', 'first-draws.spec.ts'] },
+  // The other specs leave the traffic out, so that nothing but what they check changes between two pictures.
+  { files: ['src/render/{actors-scene,npc-car,part-instances}.ts', 'src/world/{actors,npc-speed,pedestrian-gap,route-curve}.ts'],
+    to: ['environment-review.spec.ts', 'first-draws.spec.ts', 'maps.spec.ts', 'phase-8-assets.spec.ts', 'rain-review.spec.ts'] },
+  // The other specs have dry weather, or no weather at all.
+  { files: ['src/render/{bead-layout,bead-mesh,car-rain,rain-scene,weather-scene,windshield-drops}.ts'],
+    to: ['bay-practice.spec.ts', 'car-shadows.spec.ts', 'environment-review.spec.ts', 'first-draws.spec.ts', 'lamp-light.spec.ts',
+      'phase-8-assets.spec.ts', 'rain-review.spec.ts', 'reversing-camera.spec.ts', 'surround-camera.spec.ts'] },
+];
+const isShown = (spec, path) => onlyShown.every(({ files, to }) => to.includes(spec) || !matches(path, files));
 
 /** Names that say where a test is, not what it checks: a drive is on, a lesson is chosen and started. */
 const whereabouts = /^(hud|vi\.startStage|data-stage-id=\d)$/;
@@ -52,8 +65,8 @@ const looksAt = (spec, path) => !matches(path, goesThrough[spec] ?? []);
 
 describe('the map of the affected browser tests', () => {
   it('starts each spec for the modules on its fixture pages', () => {
-    expect(missing(({ loads }, spec) => [...loads].filter((path) => looksAt(spec, path) && !matches(path, onlyLoaded)
-      && (!bays.includes(path) || withBays.includes(spec))))).toEqual([]);
+    expect(missing(({ loads, withDrive }, spec) => [...loads].filter((path) => looksAt(spec, path) && isShown(spec, path)
+      && !matches(path, styles) && !(withDrive.has(path) && matches(path, onlyDriven))))).toEqual([]);
   });
 
   it('starts each spec for the modules it uses itself', () => {
