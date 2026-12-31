@@ -204,6 +204,18 @@ describe('the light under the lamps of a map', () => {
     expect(strength(MAIN, 1)).toBe(0.2);
   });
 
+  it('is the same smooth light in the mirrors as in every other picture (#226)', () => {
+    const light = lightOf([STREET]);
+    const drawnWith = (name: string) => {
+      const view = camera(OVERHEAD_EXCLUDED_LAYER);
+      view.name = name;
+      drawnFor(light, view);
+      return Object.entries(light.mesh!.material.uniforms).map(([uniform, { value }]) => [uniform, value]);
+    };
+    const inAnother = drawnWith('reversing-camera');
+    for (const id of ['rear', 'left', 'right']) expect(drawnWith(`mirror-${id}-camera`), id).toEqual(inAnother);
+  });
+
   it('is one draw call for all lamps, under the car shadows, and hides nothing', () => {
     const { mesh } = lightOf([STREET, { ...STREET, at: [0, 6, 18] }, { ...TUBE, at: [20, 2.5, 0] }]);
     // Two-sided and see-through, three.js would draw it twice.

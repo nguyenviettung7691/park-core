@@ -147,7 +147,6 @@ void main() {
 const FRAGMENT = /* glsl */`
 uniform float uStrength;
 uniform float uAir;
-uniform float uGrain;
 varying vec3 vTint;
 varying vec4 vShape;
 #include <common>
@@ -166,10 +165,7 @@ void main() {
     // The lamp's light comes through fog better than what stands in it.
     amount *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth * 0.7);
   #endif
-  vec3 light = vTint * (uStrength * amount);
-  // Mirror pictures have few dark shades: without grain the light would end in coloured rings.
-  if (uGrain > 0.0) light += uGrain * smoothstep(0.0, 0.15, amount) * (rand(gl_FragCoord.xy) - 0.5);
-  gl_FragColor = vec4(light, 1.0);
+  gl_FragColor = vec4(vTint * (uStrength * amount), 1.0);
 }`;
 
 /** How strong a cone is next to a patch. */
@@ -185,7 +181,6 @@ const LAYERS = 2;
  * faster than the light on the screen: a bright floor needs less of itself to look as much brighter.
  */
 const PICTURE_GAIN = 3;
-const MIRROR_GRAIN = 0.4;
 
 export function createLampLight(options: LampLightOptions): LampLight {
   const { environment, boxes, drive, conditions, simple } = options;
@@ -271,7 +266,6 @@ export function createLampLight(options: LampLightOptions): LampLight {
     blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
     uniforms: UniformsUtils.merge([UniformsLib.fog, {
       uStrength: { value: STRENGTH },
-      uGrain: { value: 0 },
       uAir: { value: conditions.weather === 'clear' || conditions.weather === 'cloudy' ? CLEAR_AIR : THICK_AIR },
     }]),
   });
@@ -283,12 +277,10 @@ export function createLampLight(options: LampLightOptions): LampLight {
   mesh.renderOrder = -2;
   let share = 1;
   // Every picture of a frame is drawn with this one mesh, so it changes for each camera.
-  mesh.onBeforeRender = (renderer, _scene, camera) => {
+  mesh.onBeforeRender = (renderer) => {
     const onScreen = renderer.getRenderTarget() === null;
-    const { uStrength, uGrain } = material.uniforms;
     material.blendSrc = onScreen ? OneFactor : DstColorFactor;
-    uStrength!.value = onScreen ? STRENGTH * share : Math.min(1, (1 + PICTURE_GAIN * share ** 2.5) ** (1 / LAYERS) - 1);
-    uGrain!.value = camera.name.startsWith('mirror-') ? MIRROR_GRAIN : 0;
+    material.uniforms.uStrength!.value = onScreen ? STRENGTH * share : Math.min(1, (1 + PICTURE_GAIN * share ** 2.5) ** (1 / LAYERS) - 1);
     // The cones only show on the screen: from above they would lie over the car and the lines.
     if (onScreen) geometry.setDrawRange((LAYERS - 1) * patches, Infinity);
     else geometry.setDrawRange(0, LAYERS * patches);
