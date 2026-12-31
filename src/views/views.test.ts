@@ -1,10 +1,11 @@
 import {
-  Color, Group, HemisphereLight, type BufferGeometry, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
+  BoxGeometry, Color, Group, HemisphereLight, type BufferGeometry, Line, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
   Quaternion, Scene, ShaderMaterial, SpotLight, Texture, Vector3, Vector4, WebGLRenderTarget, type Camera,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BodyPose, Vec3Data, VehicleId, VehicleTelemetry } from '../contracts';
 import { MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER, type ColliderBox, type RenderFrame } from '../runtime-types';
+import { onePixelOfEachKind } from '../render/first-draw';
 import { buildPrototypeScene } from '../render/prototype';
 import { profiles } from '../vehicle/profiles';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
@@ -15,8 +16,9 @@ import { createViews, type ViewOptions } from './cameras';
 import type { ScreenArt } from './screen-art';
 import { reflectPoint } from './mirror-optics';
 import { ZERO_MIRROR_OFFSETS } from './mirror-adjust';
-import { GROUND_LAYER_M, SURROUND_SIDES, surroundJoins, surroundShare, wheelGround } from './surround-camera';
+import { GROUND_LAYER_M, SURROUND_REACH_M, SURROUND_SIDES, surroundJoins, surroundShare, wheelGround } from './surround-camera';
 import { renderAuxiliaryPass, type RendererPort } from './auxiliary';
+import { pathGuides, type PathGuides } from './reversing-camera';
 import { sampleTrajectory } from './trajectory';
 
 // Counted, but as it is.
@@ -432,7 +434,21 @@ describe('camera and auxiliary views', () => {
       expect(inGear(fixture, 'D', 1010)).toEqual([]);
       // Back in R it opens on a new picture, however soon.
       expect(inGear(fixture, 'R', 1011)).toEqual(['reversing-camera', 'reversing-composite']);
-      expect(lastCameraCall(fixture.renderer, 'reversing-camera').target?.width).toBe(1024);
+    });
+
+    it('is drawn into fewer pixels at low quality, and at high quality into no more than show, with two samples (#217)', () => {
+      const [high, low] = (['high', 'low'] as const).map((quality) => {
+        const fixture = makeFixture([], { mirrorQuality: quality, overheadQuality: quality });
+        fixtures.push(fixture);
+        fixture.views.setCamera('chase');
+        fixture.views.resize(1920, 1080, 1);
+        fixture.views.setReversingCamera(true);
+        inGear(fixture, 'R', 0);
+        return lastCameraCall(fixture.renderer, 'reversing-camera').target!;
+      });
+      expect([high!.width, high!.samples]).toEqual([768, 2]);
+      expect([low!.width, low!.samples]).toEqual([512, 0]);
+      expect(high!.width / high!.height).toBeCloseTo(low!.width / low!.height, 1);
     });
 
     it('leaves the path estimate out of its picture', () => {
@@ -498,9 +514,10 @@ describe('camera and auxiliary views', () => {
 
   describe('the work of a frame (#195)', () => {
     /** Frames of a 60 Hz screen, each starting up to 1 ms early or late, with every picture on. */
-    const drawEverything = (seconds: number) => {
+    const drawEverything = (seconds: number, { trajectory = true, steeringRad = (_frame: number): number => 0 } = {}) => {
+      let guides: PathGuides | null = null;
       const fixture = makeFixture([], undefined, {
-        frames: { place: () => undefined, show: () => undefined, path: () => undefined, dispose: () => undefined },
+        frames: { place: () => undefined, show: () => undefined, path: (now) => { guides = now; }, dispose: () => undefined },
       });
       fixtures.push(fixture);
       // From outside, where both pictures show at once.
@@ -508,11 +525,11 @@ describe('camera and auxiliary views', () => {
       fixture.views.resize(1920, 1080, 1);
       fixture.views.setOverhead(true);
       fixture.views.setReversingCamera(true);
-      fixture.views.setTrajectory(true);
-      const frame = makeFrame([0, 0.52, 0], 0, 0, 'R');
-      fixture.content.apply(frame, new PerspectiveCamera());
+      fixture.views.setTrajectory(trajectory);
       return Array.from({ length: seconds * 60 }, (_, i) => {
         const from = fixture.renderer.calls.length;
+        const frame = makeFrame([0, 0.52, 0], 0, steeringRad(i), 'R');
+        fixture.content.apply(frame, new PerspectiveCamera());
         vi.mocked(sampleTrajectory).mockClear();
         fixture.views.render(frame, i * 1000 / 60 + Math.sin(i * 2.4));
         const names = fixture.renderer.calls.slice(from).map(({ camera }) => camera.name);
@@ -520,7 +537,7 @@ describe('camera and auxiliary views', () => {
         const reversing = names.filter((name) => name === 'reversing-camera');
         // The parts of the 360° picture that take one turn together count as one small picture.
         const turns = partNames(fixture.renderer.calls.slice(from)).length > 0 ? 1 : 0;
-        return { mirrors, reversing, small: mirrors.length + reversing.length + turns, paths: vi.mocked(sampleTrajectory).mock.calls.length };
+        return { mirrors, reversing, small: mirrors.length + reversing.length + turns, paths: vi.mocked(sampleTrajectory).mock.calls.length, guides };
       });
     };
 
@@ -529,10 +546,10 @@ describe('camera and auxiliary views', () => {
       const [first, ...frames] = drawEverything(seconds);
       expect(first).toMatchObject({ mirrors: { length: 3 }, reversing: { length: 1 }, small: 5 });
       const counts = frames.map(({ small }) => small);
-      // One part of the 360° picture, and one or two of the others: three mirrors and the reversing camera
-      // are drawn 75 times in 60 frames.
-      expect(Math.max(...counts)).toBe(3);
-      expect(Math.min(...counts)).toBe(2);
+      // Three mirrors 15 times a second, the reversing camera 30 times and the 360° picture 45 times: 120 in 60 frames.
+      expect(Math.max(...counts)).toBeLessThanOrEqual(3);
+      expect(Math.min(...counts)).toBeGreaterThanOrEqual(1);
+      expect(counts.reduce((sum, count) => sum + count, 0) / counts.length).toBeCloseTo(2, 1);
       for (const id of ['rear', 'left', 'right']) {
         expect(frames.filter(({ mirrors }) => mirrors.includes(`mirror-${id}-camera`)).length).toBeGreaterThanOrEqual(15 * seconds - 1);
       }
@@ -543,6 +560,56 @@ describe('camera and auxiliary views', () => {
       const frames = drawEverything(1);
       expect(frames.some(({ reversing }) => reversing.length === 0)).toBe(true);
       expect(new Set(frames.map(({ paths }) => paths))).toEqual(new Set([1]));
+    });
+
+    it('works it out on a turn of its own when only the reversing camera needs it, as often as that is drawn (#217)', () => {
+      const [first, ...frames] = drawEverything(10, { trajectory: false });
+      expect(first).toMatchObject({ reversing: { length: 1 }, paths: 1 });
+      const worked = frames.filter(({ paths }) => paths > 0);
+      expect(worked.every(({ paths }) => paths === 1)).toBe(true);
+      expect(Math.abs(worked.length - 300)).toBeLessThanOrEqual(1);
+      expect(Math.max(...frames.map(({ small, paths }) => small + paths))).toBe(3);
+    });
+
+    it('has the lines of the reversing picture follow the steering wheel within a twentieth of a second (#217)', () => {
+      const turnedAt = 90, turned = 4;
+      const frames = drawEverything(3, { trajectory: false, steeringRad: (i) => (i < turnedAt ? 0 : turned) });
+      const profile = profiles.sedan;
+      const { telemetry } = makeFrame([0, 0.52, 0], 0, turned, 'R').current;
+      const wanted = pathGuides(telemetry, profile, sampleTrajectory(telemetry, profile, []));
+      expect(frames[turnedAt - 1]!.guides).not.toEqual(wanted);
+      expect(frames.slice(turnedAt + 3).every(({ guides }) => JSON.stringify(guides) === JSON.stringify(wanted))).toBe(true);
+    });
+
+    it('works out once a frame where everything stands, however many pictures it has (#217)', () => {
+      const fixture = makeFixture();
+      fixtures.push(fixture);
+      const { scene } = fixture.content;
+      const child = new Group();
+      scene.add(child);
+      const places: number[] = [];
+      const update = vi.spyOn(scene, 'updateMatrixWorld');
+      fixture.renderer.onRender = () => {
+        const { scene: drawn } = fixture.renderer.calls.at(-1)!;
+        // As three.js does it.
+        if (drawn.matrixWorldAutoUpdate) drawn.updateMatrixWorld();
+        if (drawn === scene) places.push(child.matrixWorld.elements[12]!);
+      };
+      fixture.views.setOverhead(true);
+      for (const x of [1, 2]) {
+        child.position.x = x;
+        update.mockClear();
+        places.length = 0;
+        fixture.views.invalidatePictures();
+        fixture.draw(x);
+        expect(places.length).toBeGreaterThan(5);
+        expect(new Set(places)).toEqual(new Set([x]));
+        expect(update).toHaveBeenCalledTimes(1);
+      }
+      expect(scene.matrixWorldAutoUpdate).toBe(true);
+      fixture.renderer.onRender = () => { throw new Error('lost'); };
+      expect(() => { fixture.draw(3); }).toThrow('lost');
+      expect(scene.matrixWorldAutoUpdate).toBe(true);
     });
   });
 
@@ -950,15 +1017,30 @@ describe('the 360° camera (#165)', () => {
       });
     };
     const all = 'ground front rear left right';
-    expect(drawn('high', [0, 17, 33, 50, 67])).toEqual([all, 'front rear', 'left right', 'ground', 'front rear']);
-    // 90 times a second, or 20 at low quality, to cost no more than the single picture of old.
-    for (const [quality, turns] of [['high', 90], ['low', 20]] as const) {
+    expect(drawn('high', [0, 23, 46, 69, 92])).toEqual([all, 'front rear', 'left right', 'ground', 'front rear']);
+    // 45 times a second, which is each part 15 times, or 20 at low quality.
+    for (const [quality, turns] of [['high', 45], ['low', 20]] as const) {
       const [first, ...second] = drawn(quality, Array.from({ length: 145 }, (_, i) => i * 1000 / 144));
       const parts = second.filter((names) => names !== '');
       expect(first).toBe(all);
       expect(Math.abs(parts.length - turns), quality).toBeLessThanOrEqual(1);
       expect(parts).toEqual(parts.map((_, i) => ['front rear', 'left right', 'ground'][i % 3]));
     }
+  });
+
+  it.each([30, 60, 144])('covers all it shows until each part is drawn again, also a little faster than the car can go, at %s Hz (#217)', (hz) => {
+    const fixture = open();
+    let furthest = 0;
+    for (let i = 0; i < hz; i++) {
+      fixture.draw(i * 1000 / hz, makeFrame([0, 0.52, -i * 20 / 3.6 / hz]));
+      const [ground] = uniforms(fixture).places!.value as Matrix4[];
+      for (const x of [-1, 1]) for (const z of [-1, 1]) {
+        const spot = new Vector3(x * SURROUND_REACH_M, GROUND_LAYER_M, z * SURROUND_REACH_M).applyMatrix4(ground!);
+        furthest = Math.max(furthest, Math.abs(spot.x), Math.abs(spot.y));
+      }
+    }
+    expect(furthest).toBeGreaterThan(0.95);
+    expect(furthest).toBeLessThanOrEqual(1);
   });
 
   it('opens on new pictures, however old the last ones are', () => {
@@ -972,19 +1054,42 @@ describe('the 360° camera (#165)', () => {
     expect(partNames(fixture.renderer.calls.slice(from))).toHaveLength(5);
   });
 
-  it('draws small pictures, at low quality with a quarter of the pixels and no smoothing', () => {
-    const sizes = (quality: 'high' | 'low') => {
+  it('draws small pictures: 24 pixels for a metre with two samples, or 16 with one at low quality, which costs less (#217)', () => {
+    const cost = (quality: 'high' | 'low') => {
       const fixture = open(quality);
       fixture.draw(0);
-      return fixture.renderer.calls.filter(({ camera }) => isPart(camera.name))
-        .map(({ target }) => ({ pixels: target!.width * target!.height, samples: target!.samples }));
+      const from = fixture.renderer.calls.length;
+      for (let i = 1; i <= 60; i++) fixture.draw(i * 1000 / 60);
+      const passes = fixture.renderer.calls.slice(from).filter(({ camera }) => isPart(camera.name));
+      const ground = lastCameraCall(fixture.renderer, 'overhead-ground-camera').target!;
+      return {
+        // Half a metre more on each side, for the way of the car.
+        pxPerM: ground.width / (2 * SURROUND_REACH_M + 1), samples: new Set(passes.map(({ target }) => target!.samples)),
+        passes: passes.length,
+        drawn: passes.reduce((sum, { target }) => sum + target!.width * target!.height * Math.max(1, target!.samples), 0),
+      };
     };
-    const high = sizes('high'), low = sizes('low');
-    const sum = (list: typeof high) => list.reduce((total, { pixels }) => total + pixels, 0);
-    expect(sum(high)).toBeLessThan(400_000);
-    expect(sum(low) / sum(high)).toBeCloseTo(0.25, 1);
-    expect(high.every(({ samples }) => samples === 4)).toBe(true);
-    expect(low.every(({ samples }) => samples === 0)).toBe(true);
+    const high = cost('high'), low = cost('low');
+    expect(high).toMatchObject({ pxPerM: 24, samples: new Set([2]) });
+    expect(low).toMatchObject({ pxPerM: 16, samples: new Set([0]) });
+    expect(low.passes).toBeLessThan(high.passes / 2);
+    expect(low.drawn).toBeLessThan(high.drawn / 8);
+  });
+
+  it('lists the pictures that a drive draws, to be prepared while it loads, but not the one drawn just once by then', () => {
+    const fixture = open();
+    const { views, renderer } = fixture;
+    views.setReversingCamera(true);
+    views.renderEverything(makeFrame([0, 0.52, 0], 0, 0, 'R'), 0);
+    const from = renderer.calls.length;
+    for (const camera of ['driver', 'chase'] as const) {
+      views.setCamera(camera);
+      for (let i = 0; i < 12; i++) fixture.draw(1 + i * 17, makeFrame([0, 0.52, 0], 0, 0, i < 6 ? 'R' : 'D'));
+    }
+    const drawn = new Set(renderer.calls.slice(from).flatMap(({ target }) => target ?? []));
+    expect(drawn).toEqual(new Set(views.pictureTargets()));
+    // As they are in the mirrors, in the pictures of the cameras and on the screen that shows those.
+    expect(onePixelOfEachKind(views.pictureTargets()).map(({ samples }) => samples)).toEqual([0, 2, 0]);
   });
 
   it("leaves the learner's car and the path estimate out of its pictures, but not the car's lamps", () => {
@@ -1025,6 +1130,77 @@ describe('the 360° camera (#165)', () => {
       fixture.views.setOverhead(false);
       fixture.views.setOverhead(true);
     }
+  });
+
+  describe('what stands still on the map (#217)', () => {
+    const part = (name: string, geometry: BufferGeometry, ...at: Vec3Data) => {
+      const mesh = new Mesh(geometry, new MeshBasicMaterial());
+      mesh.name = name;
+      mesh.position.set(...at);
+      return mesh;
+    };
+    /** Round a car at the origin that looks along -z. */
+    const surroundings = () => [
+      part('floor', new BoxGeometry(40, 0.2, 40), 0, -0.1, 0), part('ceiling', new BoxGeometry(40, 0.2, 40), 0, 2.8, 0),
+      part('pole ahead', new BoxGeometry(0.1, 2.7, 0.1), 0, 1.35, -3.2), part('stop behind', new BoxGeometry(0.2, 0.1, 0.15), 0, 0.05, 3.2),
+      part('wall on the right', new BoxGeometry(0.2, 2.7, 1), 2.4, 1.35, 0),
+      part('pole down the street', new BoxGeometry(0.1, 2.7, 0.1), 0, 1.35, -30),
+    ];
+    /** The 360° camera on a map of these parts, and which of them each picture drew last. */
+    function withMap(parts: readonly Mesh[]) {
+      const map = new Group().add(...parts);
+      const fixture = open('high', { still: [map] });
+      fixture.content.scene.add(map);
+      const drawn = new Map<string, string[]>();
+      fixture.renderer.onRender = () => {
+        const { camera, layerMask } = fixture.renderer.calls.at(-1)!;
+        drawn.set(camera.name.replace(/^overhead-(\w+)-camera$/, '$1'),
+          parts.filter(({ layers: { mask }, visible }) => visible && (mask & layerMask) !== 0).map(({ name }) => name));
+      };
+      return { ...fixture, drawn };
+    }
+
+    it('is drawn only into the parts of the picture that it can show in, and as before into every other', () => {
+      const parts = surroundings();
+      const { draw, drawn } = withMap(parts);
+      draw(0);
+      // The top of the wheel stop is over the 5 cm that the ground picture ends at, and its sides do not show.
+      expect(drawn.get('ground')).toEqual(['floor']);
+      expect(drawn.get('front')).toEqual(['pole ahead']);
+      expect(drawn.get('rear')).toEqual(['stop behind']);
+      expect(drawn.get('left')).toEqual([]);
+      expect(drawn.get('right')).toEqual(['wall on the right']);
+      for (const name of ['driver-camera', 'mirror-rear-camera']) expect(drawn.get(name), name).toEqual(parts.map(({ name: part }) => part));
+    });
+
+    it('is looked for where the car is now', () => {
+      const { draw, drawn } = withMap(surroundings());
+      for (const time of [0, 17, 33, 50]) draw(time, makeFrame([0, 0.52, time === 0 ? 0 : -26.8]));
+      expect(drawn.get('front')).toEqual(['pole down the street']);
+      expect(drawn.get('rear')).toEqual([]);
+    });
+
+    it('shows its upright sides from above when the car stands on a slope, as the picture is tilted with it', () => {
+      const { draw, drawn, views } = withMap([part('retaining wall', new PlaneGeometry(6, 2), 0, -1.02, -3)]);
+      draw(0);
+      expect(drawn.get('ground')).toEqual([]);
+      views.invalidatePictures();
+      draw(1, makeFrame([0, 0.52, 0], 0, 0, 'D', 'sedan', 0.1));
+      expect(drawn.get('ground')).toEqual(['retaining wall']);
+    });
+
+    it('is all there again after the picture, also when a pass throws', () => {
+      const parts = surroundings();
+      parts[2]!.layers.enable(3);
+      const masks = parts.map(({ layers }) => layers.mask);
+      const { draw, renderer, views } = withMap(parts);
+      draw(0);
+      expect(parts.map(({ layers }) => layers.mask)).toEqual(masks);
+      views.invalidatePictures();
+      renderer.onRender = () => { if (renderer.calls.at(-1)!.camera.name === 'overhead-left-camera') throw new Error('left'); };
+      expect(() => { draw(1); }).toThrow('left');
+      expect(parts.map(({ layers }) => layers.mask)).toEqual(masks);
+    });
   });
 
   it("shows a picture of the learner's car taken once, from above and in even light", () => {
@@ -1159,7 +1335,7 @@ describe('the camera screen in the dashboard (#201)', () => {
       expect(shows, gear).toBe(inReverse ? 'reversing-composite' : otherwise);
       // What does not show is not drawn either, and there are no cards over the main view.
       expect(names.some((name) => name === 'reversing-camera'), gear).toBe(inReverse);
-      expect(partNames(car.renderer.calls.slice(-names.length)).length > 0, gear).toBe(overhead && !inReverse);
+      if (!overhead || inReverse) expect(partNames(car.renderer.calls.slice(-names.length)), gear).toEqual([]);
       expect(onCanvas, gear).toEqual(['driver-camera']);
     }
   });
@@ -1213,11 +1389,13 @@ describe('the camera screen in the dashboard (#201)', () => {
   });
 
   it('leaves the pictures to the cards when seen from outside, and is dark there', () => {
-    const shown: unknown[] = [];
+    const shown: unknown[] = [], lines: unknown[] = [];
     const car = sit({ overhead: true, reversing: true }, {
-      frames: { place: () => undefined, show: (now) => shown.push(now), path: () => undefined, dispose: () => undefined },
+      frames: { place: () => undefined, show: (now) => shown.push(now), path: (now) => lines.push(now), dispose: () => undefined },
     });
     expect(car.frame({ gear: 'R' }).onCanvas).toEqual(['driver-camera']);
+    // Nor are the lines of the card, which is part of the page, drawn while it is hidden (#217).
+    expect(lines).toHaveLength(0);
     expect(shown.at(-1)).toEqual({ overhead: false, reversing: false });
     car.views.setCamera('chase');
     const outside = car.frame({ gear: 'R' }, 1);
@@ -1225,6 +1403,7 @@ describe('the camera screen in the dashboard (#201)', () => {
     expect(outside.onCanvas).toEqual(['chase-camera', 'reversing-composite', 'overhead-composite']);
     expect(partNames(outside.calls)).toHaveLength(5);
     expect(shown.at(-1)).toEqual({ overhead: true, reversing: true });
+    expect(lines).toHaveLength(1);
     expect(car.frame({ gear: 'R' }).toScreen).toEqual([]);
     car.views.setCamera('driver');
     // New lines and a new picture, though the last ones are hardly old.

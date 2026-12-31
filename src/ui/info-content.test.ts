@@ -46,6 +46,11 @@ it('names the history buttons as the app does', () => {
   expect(text).toContain(messages.historyReset);
 });
 
+it('says that the details of the computer are kept in this browser (#219)', () => {
+  const kept = INFO_PAGES.privacy.sections.find(({ heading }) => heading.includes('trong trình duyệt này'));
+  expect(JSON.stringify(kept)).toMatch(new RegExp(`Thông tin máy.*${messages.graphicsBenchmarkTitle}`));
+});
+
 it('links a published build to its commit', () => {
   const sha = '5712fa9'.padEnd(40, '0');
   const section = versionSection('0.2.0', sha);

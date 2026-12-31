@@ -32,9 +32,9 @@ describe('summarizeIntervals', () => {
 });
 
 describe('measurement timing', () => {
-  it('defaults to 10 s warm-up and 60 s measurement and requires testOnly overrides', () => {
+  it('defaults to 5 s warm-up and 10 s measurement and requires testOnly overrides', () => {
     expect(createMeasurement(0).snapshot().timing)
-      .toEqual({ warmupMs: 10000, measurementMs: 60000, testOnly: false });
+      .toEqual({ warmupMs: 5000, measurementMs: 10000, testOnly: false });
     expect(() => createMeasurement(0, { warmupMs: 1, measurementMs: 2, testOnly: false })).toThrow(RangeError);
     expect(() => createMeasurement(0, { warmupMs: -1, measurementMs: 2, testOnly: true })).toThrow(RangeError);
     expect(() => createMeasurement(0, { warmupMs: 0, measurementMs: 0, testOnly: true })).toThrow(RangeError);

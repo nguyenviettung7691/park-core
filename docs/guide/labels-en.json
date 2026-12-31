@@ -163,6 +163,7 @@
   "ui:graphicsOfferAccept": { "vi": "Giảm đồ họa", "en": "Lower the graphics" },
   "ui:graphicsOfferDecline": { "vi": "Giữ nguyên", "en": "Keep as it is" },
   "ui:graphicsBenchmarkTitle": { "vi": "Đo hiệu năng", "en": "Measure performance" },
+  "ui:benchmarkAutofill": { "vi": "Tự điền", "en": "Fill in for me" },
   "ui:settingsGroupAudio": { "vi": "Âm thanh & rung", "en": "Sound and vibration" },
   "ui:masterVolume": { "vi": "Âm lượng chung", "en": "Overall volume" },
   "ui:drivingSoundsVolume": { "vi": "Âm thanh lái xe", "en": "Driving sounds" },

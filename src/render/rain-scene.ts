@@ -19,6 +19,8 @@ export interface RainSceneOptions {
   readonly conditions: Conditions;
   /** Bead limits; fixed for the drive, like the falling rain. */
   readonly preset: GraphicsPreset;
+  /** The learner's car has long stood in the rain; it starts dry unless given. */
+  readonly startWet?: boolean;
   /** Defaults to Math.random. */
   readonly random?: () => number;
 }
@@ -85,7 +87,7 @@ export function createRainScene(options: RainSceneOptions): RainScene {
   }
 
   const learner = createCarRain({ exterior: exteriorOf(options.vehicle), model: vehicleId, mode: 'learner',
-    layout: layoutFor(vehicleId, options.vehicle, limits.learner), startWet: false, random });
+    layout: layoutFor(vehicleId, options.vehicle, limits.learner), startWet: options.startWet ?? false, random });
   const npcs = options.npcCars.map(({ model, root, template }, index) => ({
     root,
     rain: createCarRain({ exterior: exteriorOf(root), model, mode: 'npc',
