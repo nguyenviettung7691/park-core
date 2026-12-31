@@ -77,10 +77,10 @@ warns. [Changing the user guide](guide/README.md) explains how.
 
 ## Performance benchmark
 
-The target is 2560x1440 at 60 Hz: p95 frame interval <=17.5 ms, mean >=57 FPS and no lost
-simulation time. The reference computer keeps the last two limits and misses the first by about
-1 ms. The minimum computer is a laptop with a Core i5-13420H, built-in Intel UHD Graphics and
-16 GB of memory. [Results](#results-so-far) has the numbers for both.
+The target is 2560x1440 at 60 Hz: p95 frame interval <=18 ms, mean >=57 FPS and no lost
+simulation time. The reference computer keeps all three limits on every map. The minimum computer is a
+laptop with a Core i5-13420H, built-in Intel UHD Graphics and 16 GB of memory.
+[Results](#results-so-far) has the numbers for both.
 
 `/benchmark.html` runs six fixed cases with the traffic running: one for every map, time of day and
 weather. Each warms up for 5 seconds and is measured for 10, so a full run takes a minute and a half,
@@ -191,8 +191,8 @@ text comes from:
 
 ### Results so far
 
-Measured on 28 December 2026 with workload version 6, which measured 60 seconds of each case, at 60 Hz.
-Neither computer lost simulation time. Version 7 has not been measured yet.
+Measured on 31 December 2026 with workload version 7, one run on each computer, at 60 Hz. Neither
+computer lost simulation time.
 
 - **Reference:** the computer described above, on its Radeon RX 7700 XT, Windows 11, Chrome 159, drawn at
   2560x1440.
@@ -201,29 +201,32 @@ Neither computer lost simulation time. Version 7 has not been measured yet.
 
 | Case | Reference: mean FPS | p95 | Longest frame | Laptop: mean FPS | p95 | Longest frame |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 Basement | 59.9 | 18.5 ms | 19.9 ms | 60.0 | 21.2 ms | 27.9 ms |
-| 2 Two-way street | 59.9 | 18.0 ms | 19.5 ms | 60.0 | 21.6 ms | 30.7 ms |
-| 3 Alley | 59.9 | 18.3 ms | 19.6 ms | 60.0 | 20.9 ms | 30.0 ms |
-| 4 Park | 59.9 | 18.2 ms | 19.7 ms | 60.0 | 22.2 ms | 31.8 ms |
-| 5 Car park | 59.9 | 18.7 ms | 20.0 ms | 60.0 | 23.7 ms | 33.6 ms |
-| 6 One-way street | 59.9 | 18.4 ms | 21.7 ms | 60.0 | 22.4 ms | 42.7 ms |
+| 1 Basement | 60.0 | 17.6 ms | 36.0 ms | 60.0 | 18.6 ms | 21.1 ms |
+| 2 Two-way street | 59.9 | 17.0 ms | 17.4 ms | 59.9 | 18.0 ms | 22.7 ms |
+| 3 Alley | 59.9 | 17.2 ms | 17.6 ms | 59.9 | 18.3 ms | 24.4 ms |
+| 4 Park | 59.9 | 17.0 ms | 17.4 ms | 60.0 | 18.8 ms | 23.9 ms |
+| 5 Car park | 59.9 | 17.2 ms | 17.7 ms | 60.0 | 18.5 ms | 27.4 ms |
+| 6 One-way street | 59.9 | 17.0 ms | 17.8 ms | 59.9 | 19.3 ms | 24.1 ms |
 
-- **The reference computer misses the target** in all six cases, by one of the three limits: p95 is 18.0 to
-  18.7 ms, and the limit is 17.5 ms. With version 5 it was 17.2 to 17.4 ms. The other two limits are kept, and
-  it missed no refresh of the screen. The mirrors, the reversing camera and the parts of the 360° picture are
-  each drawn again at a rate of their own, so the frames now differ more in how much they draw, and with that
-  in when they are finished.
+- **The reference computer meets the target** in all six cases, with the p95 limit of 18 ms. The limit was
+  17.5 ms when this was measured, so the report itself, made before the change, says that the basement
+  failed, by 0.1 ms. The repository owner accepted that and raised the limit.
+- **The basement's late frames** all came in the first four seconds measured, up to one frame of 36 ms, the
+  only refresh of the screen that this computer missed. Then it ran as evenly as the other cases. Five runs
+  of that case in a browser without a window showed no such change, and the same work in every frame. So the
+  game is probably not the cause, but that is not proven.
 - **The laptop is the minimum computer:** the weakest one measured, and it holds 60 FPS on every map with
   the graphics a new learner gets. A weaker one may do as well, but none has been measured.
-- The laptop has no verdict on the target, which is for 2560x1440. At its own size it is over the p95
-  limit in every case. It missed 36 of about 21,600 refreshes in the six cases together; with version 5 it
-  missed 10, so it has less room left than before.
-- The longest frames of version 5, 84 ms in the basement and 46 ms in the park on the laptop, are gone. One
-  is left: on the one-way street the laptop stops for 43 ms, about 15 seconds into the drive, as it did with
-  versions 3 and 5.
+- The laptop has no verdict on the target, which is for 2560x1440. At its own size its p95 is over 18 ms in
+  every case but the two-way street. By the browser's own clock it missed no refresh.
+- **Frames are more even than with version 6**, which gave a p95 of 18.0 to 18.7 ms on the reference computer
+  and 20.9 to 23.7 ms on the laptop. The versions do not measure the same seconds, but over the traffic that
+  both cover, in five of the six cases, the new p95 is lower on both computers. In between, one timetable
+  spread the small pictures over the frames ([Views and mirrors](architecture.md#views-and-mirrors)), the
+  cameras became cheaper to draw and Three.js was updated. How much each of them did was not measured.
+- The laptop no longer stops on the one-way street when the third car drives in. It did so with versions 3, 5
+  and 6, for up to 43 ms. The frames at that moment now take 14 to 19 ms.
 - The screens hold both computers at 60 FPS, so these numbers do not say how much room is left.
-- These numbers are from before one timetable spread the small pictures over the frames
-  ([Views and mirrors](architecture.md#views-and-mirrors)), and before the light under the maps' lamps. Neither computer has been measured since.
 
 On 26 December, version 3 also ran on the graphics built into the reference computer's processor: 59.9
 FPS and p95 17.2 to 17.5 ms at 2559x1440, in the basement and on the one-way street, without edge

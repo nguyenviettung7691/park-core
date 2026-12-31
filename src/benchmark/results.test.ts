@@ -57,7 +57,7 @@ describe('graphics suggestions', () => {
   });
 
   it.each([
-    ['high p95 frame time', { p95Ms: 18 }],
+    ['high p95 frame time', { p95Ms: 19 }],
     ['low mean frame rate', { meanFps: 56 }],
   ] as const)('suggests lower render scale for %s', (_name, update) => {
     expect(getGraphicsSuggestions(performanceResult(update))).toEqual(['lower-render-scale']);
@@ -81,7 +81,7 @@ describe('graphics suggestions', () => {
 
   it('suggests both manual changes when both measurements indicate a problem', () => {
     expect(getGraphicsSuggestions(performanceResult({
-      p95Ms: 18,
+      p95Ms: 19,
       catchUpLossS: 0.01,
     }))).toEqual(['lower-render-scale', 'lower-auxiliary-quality']);
   });

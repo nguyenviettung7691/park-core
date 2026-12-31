@@ -1093,7 +1093,7 @@ describe('report building and export', () => {
     expect(pass.suite).toMatchObject({ status: 'complete', measuredVerdict: 'pass' });
     expect(pass.referenceEvidence).toBe('not-assessed');
     expect(pass.cases[0]!.criteria).toMatchObject({
-      p95Ms: { limit: 17.5, pass: true }, meanFps: { limit: 57, pass: true }, lossS: { limit: 0, pass: true },
+      p95Ms: { limit: 18, pass: true }, meanFps: { limit: 57, pass: true }, lossS: { limit: 0, pass: true },
     });
     const fail = buildReport({
       ...base, outcomes: [...passing.slice(0, -1), { ...productionOutcome(20), caseId: 'one-way-night-storm' }],
@@ -1112,7 +1112,7 @@ describe('report building and export', () => {
     expect(report.suite).toMatchObject({ status: 'complete', measuredVerdict: 'other-drawing-size' });
     expect(report.cases[0]).toMatchObject({
       verdictEligible: false, verdict: null,
-      criteria: { p95Ms: { limit: 17.5, pass: true }, meanFps: { pass: true }, lossS: { pass: true } },
+      criteria: { p95Ms: { limit: 18, pass: true }, meanFps: { pass: true }, lossS: { pass: true } },
     });
     // One case at another size is enough: the cases no longer answer the same question.
     const mixed = [{ ...productionOutcome(16), caseId: BENCHMARK_CASES[0]!.id }, ...outcomes.slice(1)];
