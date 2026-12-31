@@ -1,0 +1,658 @@
+/* Session HUD: game-style corners. Top left: lesson step card and observation checklist;
+   bottom left: sensors silhouette and telemetry; bottom right: left clear for the
+   pictures over the main view (views/picture-frames.css); top right (outside #hud): the status-only
+   quick-settings strip. */
+#hud {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr) minmax(0, 24rem);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'tl . .'
+    '. . .'
+    'bl . .';
+  gap: var(--space-1);
+  padding: var(--space-2);
+  pointer-events: none;
+}
+
+.hud-corner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.hud-corner--tl {
+  grid-area: tl;
+  align-self: start;
+}
+
+.hud-corner--bl {
+  grid-area: bl;
+  align-self: end;
+  justify-self: start;
+  max-width: 100%;
+}
+
+/* The tip follows the width of the panels below it and wraps, instead of setting the width. */
+#weather-hint {
+  width: 0;
+  min-width: 100%;
+}
+
+#hud[data-session='paused'] > :not(#status-message) {
+  visibility: hidden;
+}
+
+/* Translucent panel with accent corner ticks; no blur over the canvas. */
+.hud-panel,
+.proximity-warning {
+  position: relative;
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--obsidian-800) 92%, transparent);
+  box-shadow:
+    0 14px 36px color-mix(in srgb, var(--obsidian-950) 70%, transparent),
+    inset 0 1px 0 var(--line);
+  color: var(--text);
+}
+
+.hud-reticle::before,
+.hud-reticle::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.hud-reticle::before {
+  top: 6px;
+  left: 6px;
+  border-top: 1.5px solid var(--accent-400);
+  border-left: 1.5px solid var(--accent-400);
+  border-top-left-radius: 3px;
+}
+
+.hud-reticle::after {
+  right: 6px;
+  bottom: 6px;
+  border-right: 1.5px solid var(--accent-400);
+  border-bottom: 1.5px solid var(--accent-400);
+  border-bottom-right-radius: 3px;
+}
+
+/* Lesson strip: free-drive banner or lesson step card. No transition or animation. */
+#lesson-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left: 3px solid var(--accent-400);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+#lesson-strip p,
+#observation-checklist p {
+  margin: 0;
+}
+
+.hud-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.live-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-400);
+  box-shadow: 0 0 10px var(--accent-400);
+}
+
+.hud-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.step-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-300);
+}
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.step-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.step-row[data-state='upcoming'] {
+  opacity: 0.7;
+}
+
+.step-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.step-mark {
+  flex: none;
+  width: 1em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.step-row[data-state='done'] .step-mark {
+  color: color-mix(in srgb, var(--accent-300) 70%, transparent);
+}
+
+.step-row[data-state='current'] .step-mark {
+  color: var(--accent-300);
+}
+
+.step-row[data-state='current'] .step-title {
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+#lesson-strip .step-row .step-instruction {
+  margin-left: calc(1em + 8px);
+}
+
+.step-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 0 calc(1em + 8px);
+  padding: 0;
+  list-style: none;
+}
+
+.step-item {
+  display: flex;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.step-item[data-done='true'] {
+  color: var(--text-strong);
+}
+
+.step-item[data-done='true'] .step-item-mark {
+  color: var(--accent-300);
+}
+
+.step-instruction {
+  font-weight: 600;
+  line-height: 1.48;
+  color: var(--text-strong);
+}
+
+.step-acknowledge {
+  font-size: 0.8125rem;
+  color: var(--warn);
+}
+
+/* The one thing to do now, and what to watch for (lessons 1 to 4). */
+.steering-cue {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent-300);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent-300) 16%, transparent);
+  color: var(--text-strong);
+}
+
+.steering-cue-do {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.steering-cue-watch {
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.steering-cue:is([data-action='stop'], [data-action='stop-now']) {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.steering-cue[hidden] {
+  display: none;
+}
+
+/* "Stop and secure the car" is not the advice while a cue says how to get there. */
+#lesson-strip:has(.steering-cue:not([hidden])) .step-instruction {
+  display: none;
+}
+
+/* Free drive: which bay is marked, and what a press does while the car stands (#204). */
+.bay-place {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-strong);
+}
+
+.bay-place::first-letter {
+  text-transform: uppercase;
+}
+
+.bay-press {
+  font-size: 0.8125rem;
+  color: var(--text-strong);
+}
+
+/* What still stops the parked car from finishing, or that it only has to stand still. */
+.parking-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--warn);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.parking-hints[data-state='hold'] {
+  border-left-color: var(--accent-300);
+  background: color-mix(in srgb, var(--accent-300) 12%, transparent);
+}
+
+.parking-hints[hidden] {
+  display: none;
+}
+
+/* On a low window they take the place of the general advice, so the car status card stays on screen. */
+@media (max-height: 800px) {
+  #lesson-strip:has(:is(.parking-hints, .steering-cue):not([hidden])) :is(.step-instruction, .hud-hint) {
+    display: none;
+  }
+
+  /* A cue needs more room: the heading still says which step this is. */
+  #lesson-strip:has(.steering-cue:not([hidden])) .step-row[data-state='done'] {
+    display: none;
+  }
+}
+
+/* Observation checklist: title, count tag, one chip per target. */
+#observation-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.obs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+/* The count is drawn from data-count so the region's text stays one readable sentence. */
+.obs-count::before {
+  content: attr(data-count);
+  font-family: var(--font-mono);
+  color: var(--accent-300);
+}
+
+.obs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.obs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--line);
+  color: var(--text-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.obs-chip[data-done='true'] {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+.obs-chip[data-done='false'] .obs-mark::before {
+  content: '\25CB';
+  content: '\25CB' / '';
+  color: var(--text-faint);
+}
+
+/* Sensors card: one top-down car with front and rear arcs, and the nearest distance beside it. */
+.proximity-warning {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  padding: 8px 12px;
+  border-left-width: 4px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.proximity-warning .sensor-car {
+  order: -1;
+  display: block;
+  width: 3.5rem;
+  height: auto;
+}
+
+.sensor-green {
+  border-left-color: var(--color-sensor-green);
+}
+
+.sensor-yellow {
+  border-left-color: var(--color-sensor-yellow);
+  background: color-mix(in srgb, var(--color-sensor-yellow) 8%, var(--obsidian-800));
+}
+
+.sensor-red,
+.sensor-stop {
+  border-left-color: var(--color-sensor-red);
+  background: color-mix(in srgb, var(--color-sensor-red) 12%, var(--obsidian-800));
+}
+
+/* Beside the lesson card, not below it: a tall card would push it down over the reversing camera. */
+#status-message {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  justify-self: center;
+}
+
+/* Telemetry card: speed and the six lamps; then parking brake, P R N D rack, gear label and pedals.
+   It is as wide as its rows need, not the whole 26rem corner. */
+#telemetry {
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-main,
+.telemetry-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.telemetry-sub {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* Number, space and unit stay one text run ("3 km/h"); word-spacing narrows the mono space. */
+[data-telemetry='speed'] {
+  margin-right: auto;
+  word-spacing: -0.35em;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--text-strong);
+}
+
+.speed-unit {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--accent-300);
+}
+
+.indicator-lamps {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.indicator-lamp {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text-faint);
+}
+
+.indicator-lamp svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.indicator-lamp[data-on='true'] {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+  animation: hud-indicator-blink 1s steps(1, end) infinite;
+}
+
+.indicator-lamp[data-lamp='headlights'][data-on='true'],
+.indicator-lamp[data-lamp='wipers'][data-on='true'],
+.indicator-lamp[data-lamp='seatbelt'][data-on='true'] {
+  animation: none;
+}
+
+/* Warning lamps are red: the seatbelt steady, the hazard triangle blinking with the arrows. */
+.indicator-lamp[data-lamp='seatbelt'][data-on='true'],
+.indicator-lamp[data-lamp='hazard'][data-on='true'] {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
+}
+
+/* Ignition off: the readouts are blank and the panel keeps its size, so nothing jumps. */
+#telemetry[data-ignition='off'] [data-telemetry='speed'],
+#telemetry[data-ignition='off'] [data-telemetry='gear'],
+#telemetry[data-ignition='off'] .gear-rack {
+  visibility: hidden;
+}
+
+@keyframes hud-indicator-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.gear-rack {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--obsidian-950);
+}
+
+.gear-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--text-faint);
+}
+
+.gear-cell[data-active='true'] {
+  border-color: var(--accent-300);
+  background: var(--accent-600);
+  color: var(--text-strong);
+  box-shadow: var(--glow-accent);
+}
+
+.gear-cell[data-gear='R'][data-active='true'] {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 70%, var(--obsidian-950));
+}
+
+.gear-cell[data-gear='D'][data-active='true'] {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 60%, var(--obsidian-950));
+}
+
+[data-telemetry='gear'] {
+  min-width: 2.25rem;
+  padding: 0 6px;
+  border: 1px solid var(--line-accent);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-align: center;
+  color: var(--accent-300);
+}
+
+[data-telemetry='parking-brake'] {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--line);
+  color: var(--text-faint);
+}
+
+[data-telemetry='parking-brake'] .hud-icon {
+  width: 20px;
+  height: 20px;
+}
+
+[data-telemetry='parking-brake'][data-on='true'] {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
+}
+
+/* Gas and brake pedal bars: one icon row each, gas green and brake rose. */
+.pedal-meters {
+  display: grid;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.pedal-meter {
+  display: grid;
+  grid-template-columns: 18px 4.5rem;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.pedal-meter .hud-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.pedal-meter[data-pedal='throttle'] .hud-icon { color: var(--ok); }
+.pedal-meter[data-pedal='brake'] .hud-icon { color: var(--danger); }
+
+.pedal-meter meter {
+  width: 100%;
+  height: 8px;
+}
+
+[data-telemetry='throttle']::-webkit-meter-optimum-value { background: var(--ok); }
+[data-telemetry='throttle']::-moz-meter-bar { background: var(--ok); }
+[data-telemetry='brake']::-webkit-meter-optimum-value { background: var(--danger); }
+[data-telemetry='brake']::-moz-meter-bar { background: var(--danger); }
+
+#session-controls {
+  position: absolute;
+  z-index: 3;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  max-width: min(45%, 32rem);
+}
+
+#session-controls .quick-settings__tag {
+  display: none;
+}
+
+/* Three chips a row with no title row: the strip is only as wide as its widest chips. */
+#session-controls .quick-settings {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: end;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line-accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--obsidian-800) 92%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator-lamp[data-on='true'] {
+    animation: none;
+  }
+}
+
+
+@media (max-height: 800px) {
+  #telemetry {
+    max-height: 36vh;
+    overflow-y: auto;
+    font-size: 0.875rem;
+  }
+}

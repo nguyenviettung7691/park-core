@@ -8,10 +8,10 @@ export interface OpenCaptureOptions {
 }
 
 /**
- * The first fixture a job opens compiles its shaders cold on software GL in CI and has needed over 5 s,
- * Playwright's default expect timeout. A ready fixture is seen on the next poll, so the margin costs nothing.
+ * A hang guard, not a speed check. The first fixture a job opens compiles its shaders cold on software GL in CI, which
+ * has needed over 10 s on a slow runner (#225). A ready fixture is seen on the next poll, so the margin costs nothing.
  */
-const SETTLE_TIMEOUT_MS = 10_000;
+const SETTLE_TIMEOUT_MS = 30_000;
 
 /**
  * Opens the phase-8 capture fixture and returns 'ready' or the fixture's failure text.

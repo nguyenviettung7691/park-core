@@ -23,6 +23,19 @@ const misplaced = (page: Page) => page.evaluate(() => {
   ]);
 });
 
+/**
+ * Brakes at the frame that shows a cue. The page itself presses the key: a slow runner answers so late that the car
+ * would turn on, past the place the cue is for, and the next one would be on the screen.
+ */
+const brakeAtCue = (page: Page, action: string) => page.evaluate((awaited) => {
+  const cue = document.querySelector<HTMLElement>('.steering-cue')!;
+  new MutationObserver((_, observer) => {
+    if (cue.dataset.action !== awaited) return;
+    observer.disconnect();
+    document.querySelector('#simulation')!.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS', key: 's' }));
+  }).observe(cue, { attributes: true, attributeFilter: ['data-action'] });
+}, action);
+
 /** A message with whatever key names it is filled in with. */
 const filledIn = (message: string) => new RegExp(`^${message.split(/\{\w+\}/)
   .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`);
@@ -116,6 +129,7 @@ test('lesson 4 tells the learner when to steer, follows the car, and can be swit
   await untilSimulated(page, 30, () => page.evaluate(() => window.movingActors === 0), 'the car from behind gone past');
   await waitForSimulation(page, 3);
   await expect(cue.locator('.steering-cue-do')).toHaveText(vi.cueFullRight + vi.cueThenBack);
+  await brakeAtCue(page, 'straighten');
   await page.keyboard.down('d');
   await page.keyboard.up('s');
   await untilSimulated(page, 15, async () => await cue.getAttribute('data-action') === 'straighten',

@@ -1,0 +1,129 @@
+/* ---------- Recap popups (UI batch 06) ---------- */
+#screen-layer .app-popup.recap-popup:not(:has(.path-columns)) {
+  width: min(100%, 640px);
+}
+
+/* Closer together with an offer of lower graphics, so that the result itself stays in view on a small screen. */
+#screen-layer .recap-popup .popup-body:has(> .graphics-offer[data-open]) {
+  gap: 12px;
+}
+
+.recap-head {
+  display: grid;
+  gap: 4px;
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--ok);
+}
+
+.recap-head--fail {
+  border-left-color: var(--danger);
+}
+
+.recap-head .eyebrow,
+.recap-head .popup-title {
+  margin: 0;
+}
+
+.recap-figure {
+  position: relative;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 0.28);
+}
+
+.recap-figure .lesson-illustration {
+  display: block;
+  width: min(100%, 22rem);
+  max-height: 12rem;
+  margin: 0 auto;
+}
+
+.recap-badge {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 18%, var(--obsidian-800));
+  color: var(--ok);
+}
+
+.recap-badge .recap-check {
+  width: 20px;
+  height: 20px;
+}
+
+.recap-popup .failure-reason-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 14px 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.recap-popup .failure-reason-badge .action-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.recap-popup .coaching-box {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-2);
+  border: 1px solid var(--line-accent);
+  border-left: 3px solid var(--accent-400);
+  border-radius: var(--radius);
+  background: rgb(168 85 247 / 0.1);
+}
+
+.recap-popup .coaching-box h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-300);
+}
+
+.recap-popup .coaching-box p {
+  margin: 0;
+  color: var(--text-strong);
+}
+
+.recap-details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
+}
+
+.recap-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.recap-details[open] > summary {
+  margin-bottom: var(--space-1);
+}
+
+.recap-details h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: 0.9rem;
+  color: var(--accent-300);
+}
+
+.recap-details .metric-grid {
+  padding: 0;
+}
