@@ -51,8 +51,20 @@ After changing `public/park-core-mark.svg`, run `npm run icons:generate` and com
 | When | What runs |
 |---|---|
 | Before a pull request | `npm run test:affected` |
+| Every pull request without the `full-tests` label | The browser tests and wide sweeps that its change can affect |
 | Every pull request and `main` | Unit tests, model check, type check, build, `@smoke` browser tests, production checks, user guide check. Model review runs on `main`, and on pull requests that change 3D files or their code |
 | Every night, on request, or with the `full-tests` label | The whole browser suite, and all unit tests, the wide sweeps with all their cases |
+
+`tests/browser/affected-map.json` says which browser tests a changed file starts. A file that the map does
+not know starts all of them. A unit test compares the map with what each browser test opens: the
+modules of its pages, the modules it uses, and the files that make what it looks for on the screen. Two
+changes are read more closely (`tools/change-kinds.mjs`): one to types or comments starts no browser
+test, and one to a text starts the tests that check whether texts fit, those of the screens with the text, and
+those that look for it.
+
+On GitHub the browser tests run in seven jobs side by side, 12 to 17 minutes each on an ordinary runner.
+A pull request starts only the jobs that have a test for its change. The result of all of them together
+is the check `affected-tests`.
 
 `npm test` has a budget of 120 seconds in CI. Past it, CI shows a warning with the slowest files. It does
 not fail, because the same tests take twice as long on a slow CI runner as on a fast one. To stay
