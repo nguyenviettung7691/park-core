@@ -16,14 +16,18 @@ browser specs mapped in `tests/browser/affected-map.json`. Any path the map does
 full suite. A change to types or comments only starts no browser spec, and a changed text in
 `src/messages.ts` starts the specs of the screens that show it.
 - Do not run the full `npm run test:browser` by default. CI runs everything nightly on main.
-- A PR without the `full-tests` label runs the same choice of browser specs and sweeps on GitHub (the "Affected
-  tests" workflow).
+- On GitHub the "Affected tests" workflow runs the same choice of browser specs and sweeps for each PR. A PR may be
+  merged after only these: its checks are green, `affected-tests` among them (the owner's decision, #225). All tests
+  run every night on main and before each release.
 - `npm test` runs on every PR and has a budget of 120 s in CI; past it, CI warns and names the slowest files. Wide
   sweeps go in a `*.sweep.test.ts` file and take their cases from `src/world/sweep-test-utils.ts`: a few fixed ones in
   `npm test`, all of them in `npm run test:nightly` and the full-tests workflow. `npm run test:affected` and the
   "Affected tests" workflow run all cases of the sweeps that the change can affect.
-- Add the `full-tests` label to a PR when the change is broad, or when the script fell back to the
-  full suite and you did not run it. The label runs every browser spec on that PR.
+- The `full-tests` label is optional. Add it when a change could break something that no chosen spec looks at. Every
+  test then runs in the full-tests workflow instead, and `affected-tests` is green without running any: merge only
+  when the full tests are green too.
+- When the nightly run finds a fault that a PR let through, fix it, and make the map start the spec that found it for
+  the file that caused it.
 - Keep `tests/browser/affected-map.json` true when you add a browser spec or a file in `src/`. Name single files or
   small groups, never a whole folder. `src/test/affected-evidence.test.mjs` reads what each spec opens and looks for
   on the screen, and fails until the map starts that spec for those files.

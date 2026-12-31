@@ -66,6 +66,11 @@ On GitHub the browser tests run in seven jobs side by side, 12 to 17 minutes eac
 A pull request starts only the jobs that have a test for its change. The result of all of them together
 is the check `affected-tests`.
 
+A pull request can be merged when its checks are green, `affected-tests` among them. It does not have to
+run every test. A fault that shows only in a test outside the choice is found by the nightly run, and a
+release waits until all tests pass on `main`. With the `full-tests` label every test runs before the merge.
+`affected-tests` is then green without running any, so wait for the full tests as well.
+
 `npm test` has a budget of 120 seconds in CI. Past it, CI shows a warning with the slowest files. It does
 not fail, because the same tests take twice as long on a slow CI runner as on a fast one. To stay
 within it, a test that tries many places or times goes in a file named `*.sweep.test.ts`. Such a file
