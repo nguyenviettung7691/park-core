@@ -19,11 +19,33 @@ async function fillCiMetadata(page: Page, browserVersion: string) {
   await page.locator('#meta-confirm-zoom').check();
 }
 
+/** Lets time pass at once until the page says so. The clock stands still, so each jump draws one frame. */
+async function jumpUntil(page: Page, ms: number, text: string) {
+  await expect(async () => {
+    await page.clock.fastForward(ms);
+    await expect(page.locator('#benchmark-status')).toContainText(text, { timeout: 500 });
+  }).toPass({ timeout: 60000 });
+}
+
+/**
+ * Starts the next case and stops the clock as it begins to warm up. Needs `page.clock.install()`. With a running
+ * clock the 15 s of a case can be over before the test looks: in software GL the first frames take up to 13 s.
+ */
 async function beginCase(page: Page) {
+  await page.clock.resume();
   await page.locator('#benchmark-start').click();
   await expect(page.locator('#benchmark-lock')).toBeVisible({ timeout: 60000 });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5_000));
   await page.locator('#benchmark-lock').click();
   await expect(page.locator('#benchmark-canvas')).toBeVisible();
+  await jumpUntil(page, 400, 'Đang khởi động');
+}
+
+/** The page keeps its real 5 s warm-up and 10 s of measurement; the test jumps over them. */
+async function finishCase(page: Page, id: string) {
+  await jumpUntil(page, 5_500, 'Đang đo');
+  await jumpUntil(page, 10_500, 'hoàn tất');
+  await expect(page.locator(`[data-case-id="${id}"][data-status="complete"]`)).toBeVisible();
 }
 
 /** What F11 does. GitHub's browser has a real window, with tabs; the headless shell has none. */
@@ -62,10 +84,33 @@ test('built benchmark page serves its assets and blocks start without metadata',
   expect(errors).toEqual([]);
 });
 
+test('one press fills in what the browser tells, and what was entered before (#219)', async ({ page }) => {
+  await page.goto('/benchmark.html');
+  await page.getByRole('button', { name: 'Tự điền' }).press('Enter');
+  const status = page.locator('#benchmark-autofill-status');
+  await expect(status).toContainText('Đã điền');
+  await expect(page.locator('#meta-browser')).toHaveValue(/ \d+/);
+  await expect(page.locator('#meta-refresh')).toHaveValue(/^\d+$/);
+  await expect(page.locator('#meta-cpu')).toHaveValue('');
+  await expect(page.locator('#meta-cpu')).toBeFocused();
+  // Every box, whatever this browser tells.
+  for (const key of ['cpu', 'gpu', 'ram', 'os', 'driver']) await page.locator(`#meta-${key}`).fill(`CI ${key}`);
+  await page.locator('#meta-confirm-zoom').check();
+  await page.locator('#benchmark-start').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('park-core.computer.v1'))).toContain('CI driver');
+
+  await page.reload();
+  await page.locator('#benchmark-autofill').click();
+  await expect(status).toContainText('Đã điền đủ 7 ô.');
+  await expect(page.locator('#meta-driver')).toHaveValue('CI driver');
+  await expect(page.locator('#meta-driver-source')).toHaveAttribute('data-source', 'remembered');
+});
+
 test('resizing during warm-up interrupts the case instead of measuring', async ({ page, browserName }) => {
   test.setTimeout(90000);
   // The resize would confine the developer's cursor (#136). The built app has no stand-in of its own.
   if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
+  await page.clock.install();
   await page.goto('/benchmark.html');
   await fillCiMetadata(page, browserName);
   await beginCase(page);
@@ -85,27 +130,21 @@ test('built benchmark page runs a case on each of the six maps, the last in a st
     if (match) loaded.add(match[2]!);
   });
   if (standInEnv().PARK_CORE_STAND_IN_LOCK) await page.addInitScript(installStandInLock);
-  // The page keeps its real 10 s warm-up and 60 s of measurement; the test jumps the clock over them.
   await page.clock.install();
   await page.goto('/benchmark.html');
   await fillCiMetadata(page, browserName);
-  const status = page.locator('#benchmark-status');
   for (const id of [
     'basement-noon-clear', 'two-way-morning-cloudy', 'alley-afternoon-heavy-rain', 'park-daybreak-fog',
     'car-park-sunset-light-rain', 'one-way-night-storm',
   ]) {
     await beginCase(page);
-    await expect(status).toContainText('Đang khởi động', { timeout: 60000 });
-    await page.clock.fastForward(10_500);
-    await expect(status).toContainText('Đang đo', { timeout: 60000 });
-    await page.clock.fastForward(60_500);
-    await expect(page.locator(`[data-case-id="${id}"][data-status="complete"]`)).toBeVisible({ timeout: 60000 });
+    await finishCase(page, id);
   }
   await expect(page.locator('#benchmark-start')).toHaveText('Đã hoàn tất 6 tình huống');
   const download = page.waitForEvent('download');
   await page.locator('#benchmark-export').click();
   const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
-  expect(report.workloadVersion).toBe(6);
+  expect(report.workloadVersion).toBe(7);
   expect(report.suite).toMatchObject({ status: 'complete', completeCases: 6, requiredCases: 6 });
   expect(report.cases[5]).toMatchObject({
     id: 'one-way-night-storm', environmentId: 'roadside', timeOfDay: 'night', weather: 'storm',
@@ -132,12 +171,7 @@ test.describe('on a 1920x1200 laptop at 150%', () => {
     }).toBe(true);
     await fillCiMetadata(page, browserName);
     await beginCase(page);
-    const status = page.locator('#benchmark-status');
-    await expect(status).toContainText('Đang khởi động', { timeout: 60000 });
-    await page.clock.fastForward(10_500);
-    await expect(status).toContainText('Đang đo', { timeout: 60000 });
-    await page.clock.fastForward(60_500);
-    await expect(page.locator('[data-case-id="basement-noon-clear"][data-status="complete"]')).toBeVisible({ timeout: 60000 });
+    await finishCase(page, 'basement-noon-clear');
     const download = page.waitForEvent('download');
     await page.locator('#benchmark-export').click();
     const report = JSON.parse(readFileSync(await (await download).path(), 'utf8'));

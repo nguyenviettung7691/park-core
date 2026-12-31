@@ -77,6 +77,18 @@ describe('rain on every car', () => {
     expect(count(vehicle)).toBe(450);
   });
 
+  it('starts the learner as wet as the rain can make the car, when the workload says so (#218)', () => {
+    for (const weather of ['light-rain', 'storm'] as const) {
+      const { vehicle, rain, step } = setup('roadside', weather, { startWet: true });
+      expect(count(vehicle)).toBe(450);
+      expect(rain.learner).toMatchObject({ windshieldDrops: MAX_DROPS, bodyBeads: 300 });
+      step(1, { wipers: true, covered: false });
+      expect(rain.learner.windshieldDrops).toBeLessThan(MAX_DROPS);
+      expect(rain.learner.bodyBeads).toBe(300);
+    }
+    expect(count(setup('roadside', 'cloudy', { startWet: true }).vehicle)).toBe(0);
+  });
+
   it('draws the beads of every car in one call', () => {
     const { vehicle, npcCars, parked } = setup('roadside', 'storm');
     for (const root of [vehicle, parked, ...npcCars.map((car) => car.root)]) expect(beads(root)).toHaveLength(1);

@@ -463,14 +463,15 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 | `park-core.calibration.v1` | controller calibration |
 | `park-core.onboarding.v1` | whether the introduction was finished or skipped |
 | `park-core.graphics-offer.v1` | the answer to the offer of lower graphics |
+| `park-core.computer.v1` | the details of the computer entered for the benchmark |
 | IndexedDB `park-core.attempt-history` | finished attempts |
 
 - Unlocks are worked out from the finished lessons: each finished lesson, plus the first one not
   finished. Saves upgraded from the old five lessons can have gaps. A stored unlock number is
   never trusted.
 - Stored values are checked when read. An unreadable record is left untouched until the
-  learner confirms a reset of that record only. The answer to the graphics offer is the exception: if it cannot be
-  read, the next answer replaces it.
+  learner confirms a reset of that record only. The answer to the graphics offer and the details of the computer
+  are the exceptions: if one cannot be read, the next answer or benchmark replaces it.
 - When storage is blocked or full, practice continues and the interface says the data will
   not be kept. A failed save is never shown as saved.
 - Older formats are upgraded when read. The key names keep `v1`; the version is inside the

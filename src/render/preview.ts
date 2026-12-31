@@ -115,6 +115,10 @@ export interface PrototypeOptions {
   readonly startAt?: { readonly x: number; readonly y?: number; readonly z: number; readonly yawRad: number };
   /** Sandbox only: the gear it stands in there, P unless given (the benchmark draws the reversing camera). */
   readonly startGear?: Gear;
+  /** Sandbox only: how long the traffic has run round the standing car when the drive starts (the benchmark). */
+  readonly trafficAheadS?: number;
+  /** Sandbox only: it has rained on the car long before, as after half a minute of a drive (the benchmark). */
+  readonly startWet?: boolean;
   /** Numbers in [0, 1) for the rain and the lightning; defaults to Math.random. */
   readonly random?: () => number;
 }
@@ -358,6 +362,8 @@ export function createPreview(
         }
         : {});
     let learner = learnerOf(current.telemetry);
+    const stepsAhead = mode.kind === 'sandbox' ? Math.round((prototype.trafficAheadS ?? 0) * 120) : 0;
+    for (let step = 0; step < stepsAhead; step += 1) actorState = stepActors(actorState, learner, 1 / 120).state;
     let currentPoses: readonly ActorPose[] = actorPoses(actorState);
     let previousPoses = currentPoses;
     let activeActors = activeActorCount(actorState);
@@ -469,6 +475,7 @@ export function createPreview(
       environmentId: prototype.environmentId,
       conditions: prototype.conditions,
       preset: prototype.settings.preset,
+      startWet: mode.kind === 'sandbox' ? prototype.startWet : undefined,
       random: prototype.random,
     });
     cleanups.push(() => rainScene.dispose());

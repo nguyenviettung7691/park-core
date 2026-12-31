@@ -661,6 +661,7 @@ export const vi = {
   graphicsHigh: 'Cao',
   graphicsLow: 'Thấp',
   graphicsBenchmarkTitle: 'Đo hiệu năng',
+  benchmarkAutofill: 'Tự điền',
   graphicsOfferTitle: 'Máy đang chạy hơi chậm',
   /** `{level}` is the name of a graphics level, here and in the next one. */
   graphicsOfferBody: 'Giảm đồ họa xuống mức “{level}” để hình mượt hơn? Hình sẽ kém nét hơn. Mức mới dùng từ lượt lái sau.',

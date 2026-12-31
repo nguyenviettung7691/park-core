@@ -1,4 +1,7 @@
 [
+  { "edition": 30, "date": "2026-12-31", "ticket": 219,
+    "vi": "Phép đo hiệu năng nay chỉ mất khoảng ba phút thay vì hơn bảy phút, và một nút điền thông tin máy giúp bạn. Chương 11 giải thích.",
+    "en": "Measuring the performance now takes about three minutes instead of more than seven, and one button fills in the details of your computer for you. Chapter 11 explains it." },
   { "edition": 29, "date": "2026-12-31", "ticket": 217,
     "vi": "Hình của camera 360° và camera lùi nay kém nét đi một chút, để máy tính đỡ phải vẽ nhiều. Các vạch và khoảng cách trong hình vẫn như cũ.",
     "en": "The pictures of the 360° camera and the reversing camera are now slightly less sharp, so that your computer has less to draw. The lines and distances in them are the same as before." },

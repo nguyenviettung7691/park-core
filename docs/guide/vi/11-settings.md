@@ -39,13 +39,15 @@ Sau một lượt lái bị giật nhiều giây, bảng tạm dừng hoặc b�
 
 ## {ui:graphicsBenchmarkTitle}
 
-Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Cả phép đo mất hơn bảy phút, gồm sáu tình huống, mỗi bản đồ một tình huống; tình huống cuối là một đêm giông bão.
+Phần đo này cho biết máy bạn chạy cài đặt đồ họa hiện tại mượt đến đâu. Cả phép đo mất khoảng ba phút, gồm sáu tình huống, mỗi bản đồ một tình huống; tình huống cuối là một đêm giông bão.
 
 1. Trên màn hình chính, mở {ui:settingsTitle}. Ở cuối phần {ui:settingsGroupGraphics}, nhấn {ui:graphicsBenchmarkTitle}.
-2. Các ô thông tin máy có thể để trống. Kéo xuống và nhấn nút tải tình huống đầu tiên.
-3. Tải xong, nhấn nút khóa con trỏ và bắt đầu đo. Trong hơn một phút, đừng chạm chuột, phím hay tay lái. Muốn hủy, nhấn {key:pause}.
+2. Nhấn {ui:benchmarkAutofill} để Park-Core điền thông tin máy giúp bạn. Các ô này có thể để trống. Kéo xuống và nhấn nút tải tình huống đầu tiên.
+3. Tải xong, nhấn nút khóa con trỏ và bắt đầu đo. Trong khoảng 15 giây, đừng chạm chuột, phím hay tay lái. Muốn hủy, nhấn {key:pause}.
 4. Làm lại hai bước trên cho đủ sáu tình huống.
 5. Đọc kết quả và gợi ý. Park-Core không tự đổi cài đặt, bạn tự chọn mức phù hợp ở trên.
+
+Nút {ui:benchmarkAutofill} đọc những gì trình duyệt cho biết và đo tần số quét của màn hình. Trình duyệt không cho biết tên CPU và phiên bản driver: bạn nhập một lần, lần sau nút này điền lại giúp bạn. Nút không thay những gì bạn đã nhập. Thông tin máy chỉ được nhớ trong trình duyệt này và không gửi đi đâu.
 
 ## {ui:settingsGroupAudio}
 
