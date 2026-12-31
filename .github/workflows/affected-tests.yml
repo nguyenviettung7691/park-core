@@ -50,8 +50,9 @@ jobs:
         if: steps.label.outputs.everything != 'true'
         shell: bash
         run: |
-          node tools/affected-tests.mjs --matrix --no-fetch --base "$(git rev-parse HEAD^1)" | tee choice.txt
-          { echo '```'; cat choice.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Not in the checkout, which holds the change and nothing else.
+          node tools/affected-tests.mjs --matrix --no-fetch --base "$(git rev-parse HEAD^1)" | tee "$RUNNER_TEMP/choice.txt"
+          { echo '```'; cat "$RUNNER_TEMP/choice.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   browser:
     needs: choose
