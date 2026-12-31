@@ -415,7 +415,7 @@ async function setup() {
         ceilingVisible: ceilingMeshes.some((node) => node.layers.test(camera.layers)) });
     }
   };
-  for (const now of [0, 20, 80]) {
+  for (const now of [0, 20, 120]) {
     passes = [];
     mirrorIndex = 0;
     updateRain(0, views.mainCamera());
@@ -540,6 +540,12 @@ async function setup() {
     updateRain(0, views.mainCamera());
     views.render(frame, time += 100);
   }
+  /** All three mirrors as they are now, whether or not they are in view. */
+  function renderMirrors() {
+    updateRain(0, views.mainCamera());
+    views.invalidateMirrors();
+    views.renderEverything(frame, time += 100);
+  }
   /** The world from a review camera. */
   function renderFrom(view: Camera) {
     updateRain(0, view);
@@ -564,7 +570,6 @@ async function setup() {
       passes = [];
       mirrorIndex = 0;
       recording = true;
-      // Mirrors are due (15 FPS) so their targets reflect this eye before any mirror shot.
       renderViews();
       recording = false;
       const main = passes.find((pass) => pass.name === 'main');
@@ -669,7 +674,7 @@ async function setup() {
       const markers = new Group();
       // Markers sit in the reflected view: placed through the live mirror camera (virtual eye
       // and off-axis frustum), red on the camera's left and yellow on its right.
-      views.render(frame, time += 100);
+      renderMirrors();
       const mirrorView = mirrorCameras.get(`mirror-${id}-camera`);
       if (!mirrorView) throw new Error(`Missing mirror camera ${id}`);
       const at = (x: number, y: number) => new Vector3(x, y, 0.5).unproject(mirrorView);
@@ -689,7 +694,7 @@ async function setup() {
       studioFloor.visible = false;
       alignment.visible = false;
       content.scene.add(markers);
-      views.render(frame, time += 100);
+      renderMirrors();
       const target = mirrorTargets.get(`mirror-${id}-camera`)!;
       target.texture.repeat.x = flipFault ? 1 : -1;
       target.texture.offset.x = flipFault ? 0 : 1;
@@ -726,7 +731,7 @@ async function setup() {
       content.scene.background = !studio && weatherBackground
         ? weatherBackground : new Color(studio ? '#b8b0a5' : framing.background);
       if (shot.startsWith('mirror-')) {
-        renderViews();
+        renderMirrors();
         showMirror(shot.slice(7) as MirrorId);
         return;
       }
