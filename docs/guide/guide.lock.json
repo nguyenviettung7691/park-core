@@ -1,22 +1,22 @@
 {
   "pdfs": {
     "en": {
-      "file": "12c9c0667fb6632af4e45d1ade4c6b60b12bbabfc79fc4f08eae0feeb6ea52c8",
-      "inputs": "e1b1a79d2f18bef2066340a18e2e32894dea02328d81f75c40ca33e23bf6f88e"
+      "file": "015f89d478225444571fd0ccc486f93919a61bf0f6ceda1e4665a538aaaa344b",
+      "inputs": "7e2fe351b4d1c0b33b12d74200543888d4df1d2bb40e76a78f4a4dd0324cb887"
     },
     "vi": {
-      "file": "6643874bc42894d268215292967431d94f5c43e0c082f73fea478e0bfbf6ee58",
-      "inputs": "42eac2e995dff7d654e5caabdbaeec37cda256a51dfcd96f6ec9eefb635e2679"
+      "file": "b9d7981e010e892e1ee78a7a79d2136fb13d7bef27ef8c3f637d697220286fdc",
+      "inputs": "03dc9661135561b06458ab42f39415575c70df6df5fe51e93a7f58f6e8e6719b"
     }
   },
   "shots": {
     "attempt-path": {
       "image": "9e30b5c479bd08a6ed510d68d85c041e771276570e081b789704d2c948e957eb",
-      "inputs": "9441e966fa409653b84895f0f9e724ca2cb0d41aa549252cf2d11a4b6f6dc360"
+      "inputs": "14c601ec64606fc6e2feb09414767c0defeb84e2931c80daec60a44b65a84c29"
     },
     "bay-practice": {
       "image": "f93229877b38e86ab588c26f1b4620eda9d2ffa6d9b6379d68eecc9466b7954b",
-      "inputs": "798107402fabf8a48b9bde15f63bac96b72e6b3797294911e625c42373a64837"
+      "inputs": "67245c62c2601709211df7bcb6aa6f47dcebd49e956ebc2f9d8f4284bade2374"
     },
     "briefing-1": {
       "image": "599941c2cd4be4488b0cc22b21be445c0e934ae49ff2b095cc17ef1daebcd577",
@@ -32,15 +32,15 @@
     },
     "contact": {
       "image": "e9cdace543802461910dde5b00430ea3f988110ceca3e16a9cf3adba09ee0ff0",
-      "inputs": "2afff60945c135fd7c06c71500966a1a9c25ddf92920dcab81278dfdf97adb58"
+      "inputs": "81010eccc9358840581298627c9e3c5e120984d257f5741f5ea3b14cfde3dcce"
     },
     "dashboard": {
       "image": "e3d8e0460189f27e1fee4e5c8c286ab04284c557946a6550fb8cae1bf35c95a3",
-      "inputs": "6bd00e024e6bdf1cd4c7b53efee89589d7dd9fba51b543762fbcc768a61d4dff"
+      "inputs": "fdd38abf32e8022570e89fff4451cd0f8c02bcd9ebffc2a4e4f8ca255b9224e7"
     },
     "fog": {
       "image": "80481e2d55542a92bfe63572d077f17b27297c823ed3c5fa97db6f73d38ea5a7",
-      "inputs": "9dcfdfb21e55a242cdce4fb294e69545661609adda3f3d7c04b7da57d43f9c8f"
+      "inputs": "7128435f84004434aa15130509f1f59fd70c290a78870ea10f1962d341c5f072"
     },
     "gamepad-guide": {
       "image": "39ff530803753312ff480de53a9796c6ead3462d7d0974b7f3d89b00f450d29b",
@@ -51,8 +51,8 @@
       "inputs": "ed4a778f39e56bf68bd66e5e143fbd3a225988d986df38cb72e6c42e2c005d9d"
     },
     "hud-lesson": {
-      "image": "8a5283848213d3d8e71e7860fd86f823d56026d21900c20fc3178b2aadd938e5",
-      "inputs": "7f34ac04e26d67a0c3b399144729ae3c00a6eb12d0dfcb07bedbdf1e997f9662"
+      "image": "d94f6e107722db21ad5ef1f9e178ca1ccbb455beacec6850e8ee0f25de90b3fb",
+      "inputs": "c9c21143fb222a61a551e7d37c56b14ea751efd5cd77e93329638a5f271a5207"
     },
     "lesson-1": {
       "image": "6b56e1c664ab711f5c373fef8aa3572d15b5a522462b830ee49e166834c7219d",
@@ -92,27 +92,27 @@
     },
     "map-alley": {
       "image": "fd8884ae142dde06bf0c5e01f4fbac655ed180342f638847e40f2aeea421b7ec",
-      "inputs": "38fb5e1a50ce49302fe0f09df1b72b03f0dc689aea7dea780418d4d42f1d99d3"
+      "inputs": "d6990bd287dbb850622c5b48125f1e3bd89757bdc3c0547d4bb81cbfa24bbce2"
     },
     "map-carpark": {
       "image": "b5fbd55e5faebc5f3d49a6f9d58ed392021f20260c29f171f11d29671eca99ad",
-      "inputs": "a8243e41a64ab7c44ec6cda073e5ad5cd42b250707b26fc215a503312eae6504"
+      "inputs": "655dcc0121fd9f1574ccf5b8e8af09d7aafba632f9b9625a34a58423050992aa"
     },
     "map-garage": {
       "image": "fd6eca1aa17aa0e8bc4569e594954c9f03c65e3048c6cd156f5e4759f52def36",
-      "inputs": "53fad780c821c165b7499e102771d7788f43229e8129817440945c68de813e21"
+      "inputs": "63a81c5adcbdc44add6b899e278f10ca6c1357eb51666564defa33bbd173c943"
     },
     "map-park": {
       "image": "7dc784c96568415c82d71016cd8c75e8e35fc5795b3765ecaf27a96cd4bfed72",
-      "inputs": "f0d447d08560f93ab5efdd0c2985078e88de84033ea9b67a3859a8c548691b0d"
+      "inputs": "8e06c0f4cf599a28bdc999efcef347ea664ab440c6134628effde96c5a3645b8"
     },
     "map-roadside": {
       "image": "20fe5417cf17f3caba173da5a9f0d4e1690bc6938e5ec026f81100346b7745da",
-      "inputs": "91029d1b05424b560f0c6c189e3e1e69f7b11fe1733011fbd82f80d989d47eea"
+      "inputs": "937a7f0c48ed701b68d7496e740e999bf9e8bb42c2148425e9240cc4dd5d871e"
     },
     "map-two-way": {
       "image": "db76f492700edb590ffacb344b1d92af7ea417ffd4d83ebb77d357986cefafbb",
-      "inputs": "fe72fb6223476fc9f250483df39298db554bca2f0df57b8ed822aa328d2d0fc0"
+      "inputs": "abd3303de40a8c590216036d31038e97ac97892be8b9b52e669880e09fdfe184"
     },
     "menu": {
       "image": "4b7104b2c837448a4b2d4990f81b78fb716d70779132bb3d316605a0db99466c",
@@ -124,11 +124,11 @@
     },
     "mirrors": {
       "image": "491f28d70900d527150057555d6c5be2ce6d358ac943b720097192d08178a6d7",
-      "inputs": "fed2818235ade2ce1dee12e5dbbd8aba6f322e9dff5a6d9dad85553cfed87cb6"
+      "inputs": "ad685dbd577593d9342b3c573618f1a06e2514b1a4f3781259d1f6a17b9fa7a4"
     },
     "night": {
-      "image": "98a2ef6b74df504ba9a0b47e7acf95ed56471e5f5f3cc4f0b40920a166664d67",
-      "inputs": "f5878b1c7a35930f476b1c86282fe9a613295aff1978f60f1591c7620326344b"
+      "image": "f6dbe2a480455bfeb338842fac6bb9d9b795ab81869df82946160ed6c461c6c3",
+      "inputs": "ad40506285cbde9434b95a2a22240e2043415354371e3f23a71ed6978212fe74"
     },
     "onboarding-goal": {
       "image": "6cb3880ea555aabec6a286110d88298de887f57eb670fe0deeb95537e12fdcad",
@@ -136,19 +136,19 @@
     },
     "pause": {
       "image": "a1bd4001511d7a6bc17270639684a8f1f9cc676b3862af6146a53b36505124c8",
-      "inputs": "dc7d09a1d50a371688be6396edc0f0ac76953f75195e6190d7675efbeafec9a0"
+      "inputs": "5be25aa0e0f69b63c881f5b119608644cf6bf85f8a3cc6d8d6f712695042647e"
     },
     "recap-fail": {
       "image": "a0d6a412212aaf3f37c504dd2722f409666609602d9b9a371851d067eb40258d",
-      "inputs": "49048c2fb42e5d92810e83c0c13bbc0109c104978bb01c0a381be7f5aaff46cf"
+      "inputs": "ba4f4b6087a5045c3d13e5cc55246670ec1ba1d27a8aaa68ca89845a71c8e934"
     },
     "recap-success": {
-      "image": "c264a113013af63c927fa250117b2a20a13d16568f3db4e5ad943572bbe0fa81",
-      "inputs": "cf2a11aaa7eeb47e489e6e6581b56e4cca2b7610015130a73f92d81224c99e01"
+      "image": "57e4ad72fcd77e0c50ee00ead5b426bf1b36742a1893cfabe549b0b029de0fb2",
+      "inputs": "823b423e0f4014d445d6dc47f1c9ca2213e2328ee3bb7ad15985b39882818339"
     },
     "round-mirror": {
       "image": "852efe031889ef5c99116f096c7ed2bb9f6cfce9097d969a871c92b167cded49",
-      "inputs": "ef186e11e86c479209a9b0ec648ce20a09ec258c917203064e88e9de239d7232"
+      "inputs": "082f1a501e4acb0d3d1561f23ab2563ab4126a8c6bd71edf5bb82107b3823b71"
     },
     "settings-audio": {
       "image": "6404d62b55ff43b5240aff434bad86073ba16d48790c692f832cac120c774fbc",
@@ -163,8 +163,8 @@
       "inputs": "6bbe41de67fc47ff5f4f27f2dc07e333305a9a031e210bff104f84cde890b190"
     },
     "storm": {
-      "image": "c39cd21c7c4d2e0c52bbcfd2c6d46a030ce041830b17d17e136aa36d3ac82d25",
-      "inputs": "5631ee73e091132779699e9b397cced05ead86e4f9e6af56fb0baa530d82f309"
+      "image": "09b8b69555be54288614d96f62aca1aacfe0bf4816e04c8aa74fc12706faa5b8",
+      "inputs": "8cab664d75610979655ce63d0fe343a2af04aa287c8d2421b08b80d7a9dc9adb"
     },
     "update-ready": {
       "image": "5942ee950bffbc0a6c602e9c5de5ddddd2dda5f581d6de295fbdac9cd6078459",
@@ -172,15 +172,15 @@
     },
     "view-360": {
       "image": "ee639ab57806c38609f3a3ca15dc2d711e305813e614a4041f5806a306b3d8ae",
-      "inputs": "c2041f9e407dfa6b53fc9c8ff3c720b24ee215d2a4233dd82b6a234a6877e223"
+      "inputs": "d5aa6c7f4f597a1f8c379268049c2e62c7d779922ed9cdea99f5a2d38faea788"
     },
     "view-chase": {
       "image": "dec008a6bf7612a182ca5dc268ccc7ca741a99b822daef07430c028b3e023d16",
-      "inputs": "0ff74564d259c3e7de2ded04be0e8ec14a53e83991b52221c0114074ff3bf689"
+      "inputs": "0c84189dc6863243e85176ee558a7137d933ab364700b3c6940b2d53f7df30ce"
     },
     "view-reversing": {
       "image": "1d2ef7291c446f9d8413c8f224acb053de3116326471718a98bf4991b5b2869b",
-      "inputs": "1dcb3804ebd78c099599dd4fc524e09f1d21da58c1abfe62fbd2669fd1bc03bb"
+      "inputs": "8c10543e4e7c23e96ef3335dc0874ebeed51da816ffad3a79db774ecb6967304"
     }
   },
   "version": 1
