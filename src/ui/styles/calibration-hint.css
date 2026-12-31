@@ -1,0 +1,5 @@
+.calibration-kind-hint {
+  flex-basis: 100%;
+  color: var(--text-muted, var(--text-body));
+  font-size: 0.85em;
+}

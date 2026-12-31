@@ -1,10 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 const theme = () => read('src/ui/theme.css');
+/** The parts of src/style.css. */
+const styles = readdirSync(resolve(root, 'src/ui/styles')).map((name) => `src/ui/styles/${name}`);
 
 it('declares the violet accent scale', () => {
   const css = theme().toLowerCase();
@@ -29,7 +31,7 @@ it('self-hosts every declared font', () => {
 });
 
 it('requests nothing remote', () => {
-  for (const path of ['src/ui/theme.css', 'src/style.css', 'index.html']) {
+  for (const path of ['src/ui/theme.css', 'src/style.css', ...styles, 'index.html']) {
     const text = read(path);
     expect(text, path).not.toMatch(/fonts\.googleapis|fonts\.gstatic|cdn\.|@import\s+url\(\s*['"]?http/);
   }
@@ -52,7 +54,13 @@ it('logo is the violet P emblem', () => {
 
 it('leaves no legacy amethyst colour literals in UI styles or illustrations', () => {
   const legacy = /#9b59b6|#d5b1e3|#50345b|#38243f|#211d25|155 89 182|#75408c|#86499f/i;
-  for (const path of ['src/style.css', 'src/ui/lesson-illustrations.ts', 'src/ui/controller-illustrations.ts']) {
+  for (const path of [...styles, 'src/ui/lesson-illustrations.ts', 'src/ui/controller-illustrations.ts']) {
     expect(read(path), path).not.toMatch(legacy);
   }
+});
+
+it('takes every part of the styles into the app once', () => {
+  const taken = [...read('src/style.css').matchAll(/^@import '\.\/(.+)';\r?$/gm)].map((match) => `src/${match[1]}`);
+  expect(taken.length).toBeGreaterThan(0);
+  expect([...taken].sort()).toEqual([...styles].sort());
 });

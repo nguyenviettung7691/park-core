@@ -1,49 +1,236 @@
 {
   "ignore": ["docs/**", "*.md", ".github/**", "LICENSE"],
+  "noSpecs": [
+    "src/**/*.test.{ts,mjs}", "src/**/*test-utils*", "src/vehicle/ramp-test-world.ts",
+    "src/test/browser-evidence.mjs", "src/test/fake-audio.ts", "src/test/gamepad.ts", "src/test/guide-imports.mjs",
+    "src/test/map-glb.ts", "src/test/menu-choices.ts", "src/test/parse-glb.ts", "src/test/vehicle-*.ts",
+    "src/pwa/**", "public/icons/**", "public/CNAME", "tools/generate-icons.mjs",
+    "tools/asset-designs/**", "tools/asset-geometry.mjs", "tools/generate-assets*",
+    "tools/menu-pictures.*", "tests/browser/fixtures/car-picture.*",
+    "tools/affected-tests.mjs", "tools/change-kinds.mjs", "tools/full-test-jobs.mjs", "tests/browser/affected-map.json",
+    "tools/release-check.mjs", "tools/test-report-summary.mjs", "tools/unit-time-budget.mjs", "tools/wiki-pages.mjs",
+    "tools/guide/**", "tests/guide/**", "playwright.guide.config.ts",
+    "tests/production/**", "playwright.production.config.ts"
+  ],
+  "groups": {
+    "drives": ["attempt-path.spec.ts", "bay-practice.spec.ts", "driver-view.spec.ts", "driving.spec.ts", "gamepad.spec.ts", "graphics-offer.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "maps.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "secondary-features.spec.ts", "sensors.spec.ts", "settings.spec.ts", "shell.spec.ts", "steering-cues.spec.ts", "weather.spec.ts"],
+    "app": ["@drives", "device-controls.spec.ts", "lesson-completion.spec.ts", "main-menu.spec.ts", "phase-8-assets.spec.ts"],
+    "capture": ["asset-review.spec.ts", "environment-review.spec.ts", "maps.spec.ts", "phase-8-assets.spec.ts", "rain-review.spec.ts"],
+    "views": ["bay-practice.spec.ts", "car-shadows.spec.ts", "first-draws.spec.ts", "lamp-light.spec.ts", "reversing-camera.spec.ts", "round-mirrors.spec.ts", "surround-camera.spec.ts"],
+    "lessons": ["attempt-path.spec.ts", "bay-practice.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "lesson-pad.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "phase-8-assets.spec.ts", "steering-cues.spec.ts"],
+    "texts": ["attempt-path.spec.ts", "graphics-offer.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "steering-cues.spec.ts"]
+  },
   "entries": [
     {
-      "paths": ["src/lessons/**"],
-      "specs": ["attempt-path.spec.ts", "bay-practice.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "phase-8-assets.spec.ts", "steering-cues.spec.ts"]
+      "about": "What every screen goes through",
+      "paths": ["src/app.ts", "src/app-observation.ts", "src/main.ts", "src/ui/screens.ts", "src/ui/popup-frame.ts", "src/style.css", "src/ui/theme.css", "src/ui/styles/{base,screen-layer,preview-shell,popups}.css"],
+      "specs": ["@app"],
+      "everyScreen": true
     },
     {
-      "paths": ["src/bay-practice.ts", "src/bay-practice.test.ts"],
+      "about": "What every drive goes through",
+      "paths": ["src/render/preview.ts", "src/render/fit.ts", "src/clock.ts"],
+      "specs": ["@app", "@views"],
+      "everyScreen": true
+    },
+
+    {
+      "about": "Main menu: the lessons",
+      "paths": ["src/ui/main-menu.ts", "src/ui/lesson-illustrations.ts", "src/ui/menu-icons.ts", "src/ui/styles/main-menu.css", "src/ui/styles/menu-info.css"],
+      "specs": ["main-menu.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "shell.spec.ts"]
+    },
+    {
+      "about": "Main menu: car and free drive",
+      "paths": ["src/ui/choice-tiles.ts", "src/ui/condition-labels.ts", "src/ui/free-drive-panel.ts", "src/ui/menu-pictures.ts", "src/ui/token-list.ts", "src/ui/vehicle-panel.ts", "src/ui/styles/menu-panels.css", "public/assets/menu/**"],
+      "specs": ["device-controls.spec.ts", "main-menu.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-8-assets.spec.ts", "settings.spec.ts", "shell.spec.ts", "weather.spec.ts"]
+    },
+    {
+      "about": "Main menu: header and information",
+      "paths": ["src/guide-files.ts", "src/ui/guide-links.ts", "src/ui/help-popup.ts", "src/ui/info-*.ts", "src/ui/install-button.ts", "src/ui/offline-status.ts", "src/ui/styles/install-button.css", "public/park-core-mark.svg"],
+      "specs": ["main-menu.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts"]
+    },
+    {
+      "about": "The turning car in the menu",
+      "paths": ["src/render/car-preview.ts", "src/render/car-stage.ts", "src/render/prototype.ts"],
+      "specs": ["main-menu.spec.ts", "phase-5.spec.ts", "shell.spec.ts"]
+    },
+    {
+      "about": "First visit",
+      "paths": ["src/ui/onboarding*.ts", "src/ui/styles/onboarding.css", "src/storage/onboarding.ts"],
+      "specs": ["phase-7.spec.ts"]
+    },
+    {
+      "about": "Before a drive: briefing and loading",
+      "paths": ["src/ui/session-prepare.ts", "src/ui/styles/briefing.css", "src/ui/styles/loading.css"],
+      "specs": ["device-controls.spec.ts", "main-menu.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "shell.spec.ts"]
+    },
+    {
+      "about": "Settings",
+      "paths": ["src/ui/settings-popup.ts", "src/ui/view-settings.ts", "src/ui/fullscreen.ts", "src/ui/styles/settings.css"],
+      "specs": ["device-controls.spec.ts", "driver-view.spec.ts", "graphics-offer.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "phase-8-assets.spec.ts", "sensors.spec.ts", "settings.spec.ts", "steering-cues.spec.ts"]
+    },
+    {
+      "about": "Settings on a key or button while driving",
+      "paths": ["src/ui/quick-settings.ts", "src/ui/styles/quick-settings.css"],
+      "specs": ["gamepad.spec.ts", "lesson-pad.spec.ts", "reversing-camera.spec.ts", "settings.spec.ts"]
+    },
+    {
+      "about": "Names and pictures of keys and buttons",
+      "paths": ["src/ui/control-text.ts", "src/ui/controller-illustrations.ts", "src/ui/controls-*.ts", "src/ui/gamepad-guide.ts", "src/ui/styles/{controller-illustration,gamepad-guide}.css"],
+      "specs": ["device-controls.spec.ts", "gamepad.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "secondary-features.spec.ts", "settings.spec.ts"]
+    },
+    {
+      "about": "Setting up a wheel or gamepad",
+      "paths": ["src/ui/calibration.ts", "src/ui/styles/{calibration,calibration-hint,device-setup}.css"],
+      "specs": ["device-controls.spec.ts", "gamepad.spec.ts", "lesson-pad.spec.ts", "maps.spec.ts", "phase-7.spec.ts", "secondary-features.spec.ts"]
+    },
+    {
+      "about": "Driving panels",
+      "paths": ["src/ui/hud.ts", "src/ui/hud-illustrations.ts", "src/ui/styles/{hud,sensors}.css"],
+      "specs": ["bay-practice.spec.ts", "gamepad.spec.ts", "npc-headlights.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "secondary-features.spec.ts", "sensors.spec.ts", "shell.spec.ts", "steering-cues.spec.ts", "weather.spec.ts"]
+    },
+    {
+      "about": "Pause and results",
+      "paths": ["src/ui/attempt-summary.ts", "src/ui/observation-labels.ts", "src/ui/session-popups.ts", "src/ui/side-labels.ts", "src/ui/styles/{pause,recap}.css"],
+      "specs": ["attempt-path.spec.ts", "bay-practice.spec.ts", "graphics-offer.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "maps.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "settings.spec.ts"]
+    },
+    {
+      "about": "History, and the path from above in it and in the results",
+      "paths": ["src/lessons/attempt-path.ts", "src/lessons/failure-place.ts", "src/storage/attempt-history.ts", "src/ui/attempt-path-*.ts", "src/ui/history-popup.ts", "src/ui/styles/{attempt-path,history}.css"],
+      "specs": ["attempt-path.spec.ts", "graphics-offer.spec.ts", "phase-6.spec.ts"]
+    },
+    {
+      "about": "The offer of lower graphics",
+      "paths": ["src/graphics-offer.ts", "src/render/display-pace.ts", "src/render/slow-drive.ts", "src/storage/graphics-offer.ts", "src/ui/graphics-offer.ts", "src/ui/styles/graphics-offer.css"],
+      "specs": ["graphics-offer.spec.ts"]
+    },
+    {
+      "about": "Saved settings and progress",
+      "paths": ["src/storage/persistence.ts"],
+      "specs": ["attempt-path.spec.ts", "gamepad.spec.ts", "graphics-offer.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "settings.spec.ts", "steering-cues.spec.ts"]
+    },
+    {
+      "about": "Benchmark page",
+      "paths": ["benchmark.html", "src/benchmark/**", "src/storage/computer-details.ts"],
+      "specs": ["settings.spec.ts"]
+    },
+
+    {
+      "about": "Sound",
+      "paths": ["src/audio/**", "src/sensors/audio.ts"],
+      "specs": ["secondary-features.spec.ts", "sensors.spec.ts", "weather.spec.ts"]
+    },
+    {
+      "about": "Distance sensors",
+      "paths": ["src/sensors/{actor-rays,proximity,warnings}.ts"],
+      "specs": ["phase-7.spec.ts", "reversing-camera.spec.ts", "secondary-features.spec.ts", "sensors.spec.ts"]
+    },
+    {
+      "about": "Keyboard, wheel and gamepad",
+      "paths": ["src/input/**", "src/haptics/**"],
+      "specs": ["device-controls.spec.ts", "driver-view.spec.ts", "driving.spec.ts", "gamepad.spec.ts", "lesson-completion.spec.ts", "lesson-pad.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "secondary-features.spec.ts", "settings.spec.ts"]
+    },
+
+    {
+      "about": "Lessons: rules and steps",
+      "paths": ["src/lessons/{attempt,checklist,checkpoints,edge-warnings,failure,lesson-direction,observation,observation-looks,parking,parking-hints,region,steering-cues,steering-way}.ts"],
+      "specs": ["@lessons", "first-draws.spec.ts", "reversing-camera.spec.ts"]
+    },
+    {
+      "about": "Lessons: what each one is made of",
+      "paths": ["src/lessons/{scenarios,stage-ids}.ts"],
+      "specs": ["@capture", "@lessons", "first-draws.spec.ts", "phase-5.spec.ts", "reversing-camera.spec.ts"]
+    },
+    {
+      "about": "Limits that the lessons and the pictures share",
+      "paths": ["src/lessons/strictness.ts"],
+      "specs": ["@capture", "@lessons", "@views"]
+    },
+    {
+      "about": "Practising a bay in free drive",
+      "paths": ["src/bay-practice.ts", "src/render/practice-target.ts", "src/world/practice-bays.ts"],
       "specs": ["bay-practice.spec.ts", "first-draws.spec.ts"]
     },
     {
-      "paths": ["src/world/**"],
-      "specs": ["bay-practice.spec.ts", "first-draws.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "environment-review.spec.ts", "lesson-completion.spec.ts", "round-mirrors.spec.ts"]
+      "about": "A contact, and back from it",
+      "paths": ["src/contact-stop.ts", "src/world/put-back.ts"],
+      "specs": ["map-ends.spec.ts", "maps.spec.ts", "sensors.spec.ts"]
+    },
+
+    {
+      "about": "The car: sizes, movement, parts",
+      "paths": ["src/vehicle/{asset-contract,geometry,profiles,rig,shifter,steering,tyre-edges}.ts"],
+      "specs": ["@capture", "@views", "attempt-path.spec.ts", "driver-view.spec.ts", "driving.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "secondary-features.spec.ts", "steering-cues.spec.ts"]
     },
     {
-      "paths": ["src/render/**"],
-      "specs": ["bay-practice.spec.ts", "first-draws.spec.ts", "graphics-offer.spec.ts", "reversing-camera.spec.ts", "main-menu.spec.ts", "maps.spec.ts", "weather.spec.ts", "npc-headlights.spec.ts", "phase-8-assets.spec.ts", "phase-5.spec.ts", "shell.spec.ts", "driving.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "environment-review.spec.ts", "capture-page.spec.ts", "secondary-features.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "surround-camera.spec.ts", "round-mirrors.spec.ts"]
+      "about": "What the scene is drawn from",
+      "paths": ["src/render/{asset-scene,cabin-glass,car-lamps,car-shadows,first-draw,lamp-light,lamp-switch,lesson-scene,light-variants,lighting-presets,lit-materials,merge-shell,parked-vehicle,props-scene}.ts"],
+      "specs": ["@capture", "@views", "npc-headlights.spec.ts", "phase-5.spec.ts", "weather.spec.ts"]
     },
     {
-      "paths": ["src/vehicle/**"],
-      "specs": ["driving.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "phase-8-assets.spec.ts", "asset-review.spec.ts", "secondary-features.spec.ts"]
+      "about": "Rain, and drops on the car",
+      "paths": ["src/render/{bead-layout,bead-mesh,car-rain,rain-scene,weather-scene,windshield-drops}.ts"],
+      "specs": ["bay-practice.spec.ts", "car-shadows.spec.ts", "environment-review.spec.ts", "first-draws.spec.ts", "lamp-light.spec.ts", "phase-8-assets.spec.ts", "rain-review.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "weather.spec.ts"]
     },
     {
-      "paths": ["src/input/**", "src/haptics/**"],
-      "specs": ["driving.spec.ts", "phase-7.spec.ts", "lesson-completion.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts"]
+      "about": "Traffic and people",
+      "paths": ["src/render/{actors-scene,npc-car,part-instances}.ts", "src/world/{actors,npc-speed,pedestrian-gap,route-curve}.ts"],
+      "specs": ["environment-review.spec.ts", "first-draws.spec.ts", "lesson-completion.spec.ts", "maps.spec.ts", "npc-headlights.spec.ts", "phase-6.spec.ts", "phase-8-assets.spec.ts", "rain-review.spec.ts", "steering-cues.spec.ts", "weather.spec.ts"]
     },
     {
-      "paths": ["src/ui/**", "src/views/**"],
-      "specs": ["attempt-path.spec.ts", "bay-practice.spec.ts", "first-draws.spec.ts", "graphics-offer.spec.ts", "main-menu.spec.ts", "phase-7.spec.ts", "shell.spec.ts", "phase-6.spec.ts", "weather.spec.ts", "secondary-features.spec.ts", "device-controls.spec.ts", "steering-cues.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "phase-8-assets.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "round-mirrors.spec.ts"]
+      "about": "Cameras, mirrors and screens in the car",
+      "paths": ["src/views/{auxiliary,cameras,dash-screen,guide-lines,in-picture,layout,lens,lens-picture,mirror-optics,picture-frames,picture-timetable,reversing-camera,round-mirror-optics,round-mirrors,screen-art,still-parts,surround-camera,surround-picture,trajectory}.ts", "src/views/picture-frames.css"],
+      "specs": ["@capture", "@views", "driver-view.spec.ts"]
     },
     {
-      "paths": ["src/storage/**"],
-      "specs": ["attempt-path.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "graphics-offer.spec.ts"]
+      "about": "Where the driver looks",
+      "paths": ["src/views/{head-pose,look,look-targets,mirror-adjust,seat-position}.ts"],
+      "specs": ["@capture", "@views", "driver-view.spec.ts", "gamepad.spec.ts", "lesson-completion.spec.ts", "lesson-pad.spec.ts", "steering-cues.spec.ts"]
     },
     {
-      "paths": ["src/audio/**", "src/sensors/**", "src/test/fake-audio.ts"],
-      "specs": ["driving.spec.ts", "secondary-features.spec.ts"]
+      "about": "Graphics levels",
+      "paths": ["src/views/graphics-settings.ts"],
+      "specs": ["@views", "graphics-offer.spec.ts", "settings.spec.ts"]
+    },
+
+    {
+      "about": "The world: ground, obstacles, models",
+      "paths": ["src/world/{actor-schedules,assets,colliders,environments,floor-profile,footprint,lamps,oriented-box,props,round-mirror-sight,world-elements}.ts", "src/world/maps/{index,layout}.ts", "src/world/weather/{conditions,covered}.ts"],
+      "specs": ["@capture", "@views", "lesson-completion.spec.ts", "map-ends.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "steering-cues.spec.ts", "weather.spec.ts"]
     },
     {
-      "paths": ["src/benchmark/**"],
-      "specs": ["driving.spec.ts"]
+      "about": "Advice for the weather",
+      "paths": ["src/world/weather/hints.ts"],
+      "specs": ["secondary-features.spec.ts", "weather.spec.ts"]
     },
     {
-      "paths": ["public/assets/**", "tools/asset*", "tools/asset-designs/**", "tools/generate-assets*"],
-      "specs": ["first-draws.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "asset-review.spec.ts", "rain-review.spec.ts", "phase-8-assets.spec.ts", "environment-review.spec.ts", "phase-5.spec.ts", "maps.spec.ts", "capture-page.spec.ts", "round-mirrors.spec.ts"]
+      "about": "Maps of the lessons",
+      "paths": ["src/world/maps/{basement,oneWay,sight-lines}.ts", "public/assets/environments/{garage,roadside}.glb"],
+      "specs": ["@capture", "@views", "driver-view.spec.ts", "lesson-completion.spec.ts", "map-ends.spec.ts", "phase-5.spec.ts", "sensors.spec.ts", "weather.spec.ts"]
+    },
+    {
+      "about": "Maps of the free drive only",
+      "paths": ["src/world/maps/{alley,carpark,park,twoWay}.ts", "public/assets/environments/{alley,carpark,park,two-way}.glb"],
+      "specs": ["@capture", "@views", "map-ends.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts"]
+    },
+    {
+      "about": "Models of cars, people and things",
+      "paths": ["public/assets/vehicles/**", "tools/asset-workflow.mjs"],
+      "specs": ["@capture", "@views", "main-menu.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts"]
+    },
+
+    {
+      "about": "Test helpers",
+      "paths": ["tests/browser/capture-page.ts", "tests/browser/fixtures/phase-8.*"],
+      "specs": ["@capture", "capture-page.spec.ts"]
+    },
+    {
+      "paths": ["tests/browser/fixtures/reversing-camera.*"],
+      "specs": ["bay-practice.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "reversing-camera.spec.ts", "round-mirrors.spec.ts", "surround-camera.spec.ts"]
+    },
+    {
+      "paths": ["tests/browser/fixtures/car-shadows.*"],
+      "specs": ["car-shadows.spec.ts", "lamp-light.spec.ts"]
     },
     {
       "paths": ["tests/browser/fixtures/first-draws.*"],
@@ -54,48 +241,24 @@
       "specs": ["npc-headlights.spec.ts"]
     },
     {
-      "paths": ["tests/browser/fixtures/reversing-camera.*"],
-      "specs": ["bay-practice.spec.ts", "reversing-camera.spec.ts", "surround-camera.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "round-mirrors.spec.ts"]
-    },
-    {
-      "paths": ["src/test/round-mirror-spot.ts"],
-      "specs": ["round-mirrors.spec.ts"]
-    },
-    {
       "paths": ["tests/browser/fixtures/hud-layout.*"],
       "specs": ["reversing-camera.spec.ts"]
     },
     {
-      "paths": ["tests/browser/fixtures/car-shadows.*"],
-      "specs": ["car-shadows.spec.ts", "lamp-light.spec.ts"]
+      "paths": ["tests/browser/fixtures/phase-5.*"],
+      "specs": ["phase-5.spec.ts"]
     },
     {
-      "paths": ["src/pwa/**"],
-      "specs": []
+      "paths": ["tests/browser/drive-keys.ts"],
+      "specs": ["driver-view.spec.ts", "driving.spec.ts", "gamepad.spec.ts", "sensors.spec.ts", "settings.spec.ts"]
     },
     {
-      "paths": ["tools/generate-icons.mjs", "public/icons/**"],
-      "specs": []
+      "paths": ["tests/browser/map-drives.ts"],
+      "specs": ["map-ends.spec.ts", "maps.spec.ts"]
     },
     {
-      "paths": ["tools/menu-pictures.*", "src/test/menu-pictures.test.mjs", "tests/browser/fixtures/car-picture.*"],
-      "specs": []
-    },
-    {
-      "paths": ["src/test/affected-tests.test.mjs", "tools/affected-tests.mjs", "tests/browser/affected-map.json"],
-      "specs": []
-    },
-    {
-      "paths": ["src/test/wiki-pages.test.mjs", "tools/wiki-pages.mjs"],
-      "specs": []
-    },
-    {
-      "paths": ["src/test/release-check.test.mjs", "tools/release-check.mjs"],
-      "specs": []
-    },
-    {
-      "paths": ["src/test/full-test-jobs.test.mjs"],
-      "specs": []
+      "paths": ["tests/browser/lesson-start.ts"],
+      "specs": ["lesson-completion.spec.ts", "lesson-pad.spec.ts"]
     },
     {
       "paths": ["tests/browser/paced-frames.ts"],
@@ -106,8 +269,12 @@
       "specs": ["keep-picture.spec.ts", "lesson-completion.spec.ts"]
     },
     {
-      "paths": ["tools/guide/**", "tests/guide/**", "playwright.guide.config.ts", "src/test/guide-*.test.mjs"],
-      "specs": []
+      "paths": ["src/test/round-mirror-spot.ts"],
+      "specs": ["round-mirrors.spec.ts"]
+    },
+    {
+      "paths": ["src/test/wheel-stop-pose.ts"],
+      "specs": ["@capture"]
     }
   ]
 }

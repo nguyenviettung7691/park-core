@@ -1,0 +1,38 @@
+.preview-shell {
+  width: min(100%, 32rem);
+  margin: 0;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  align-self: flex-start;
+}
+
+.preview-shell p {
+  font-size: 0.8rem;
+}
+
+.preview-shell .preview-badge {
+  position: static;
+}
+
+#status-message:not(:empty) {
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+img,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

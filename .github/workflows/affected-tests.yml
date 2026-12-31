@@ -1,0 +1,136 @@
+name: Affected tests
+
+# The browser tests that the change of a pull request can affect, chosen as `npm run test:affected` chooses them
+# (tools/affected-tests.mjs, tests/browser/affected-map.json). They run in the jobs of the full tests, and a job
+# without one of them does not start (#225). A path that the map does not know starts every browser test.
+# pages.yml runs the `@smoke` tests for every pull request, so they are left out here. A pull request with the
+# `full-tests` label runs every test instead (full-tests.yml).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: affected-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  choose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.choose.outputs.jobs }}
+      everything: ${{ steps.label.outputs.everything }}
+    steps:
+      # Asked for now: the event of a new pull request can be older than its labels.
+      - id: label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels
+        run: |
+          if gh api "$LABELS" --jq '.[].name' | grep -qx full-tests; then
+            echo 'The full tests run instead.'
+            echo everything=true >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.label.outputs.everything != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The pull request merged into its target, and that target to compare with.
+          fetch-depth: 2
+      - if: steps.label.outputs.everything != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.15.0
+          cache: npm
+      - if: steps.label.outputs.everything != 'true'
+        run: npm ci
+      - id: choose
+        if: steps.label.outputs.everything != 'true'
+        shell: bash
+        run: |
+          node tools/affected-tests.mjs --matrix --no-fetch --base "$(git rev-parse HEAD^1)" | tee choice.txt
+          { echo '```'; cat choice.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  browser:
+    needs: choose
+    if: needs.choose.outputs.everything != 'true' && needs.choose.outputs.jobs != '[]'
+    name: browser (${{ matrix.job.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # A failing job must not hide the result of the others.
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.choose.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.15.0
+          cache: npm
+      - run: npm ci
+      - id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Run the chosen browser tests
+        shell: bash
+        env:
+          # One argument a line, read as they are: file names of a pull request never reach the shell as code.
+          TESTS: ${{ matrix.job.args }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
+        run: |
+          mapfile -t tests <<< "$TESTS"
+          xvfb-run --auto-servernum -- npm run test:browser -- --headed --reporter=line,json --output=test-results/browser "${tests[@]}"
+      - name: Slowest tests summary
+        if: always()
+        run: |
+          echo "## ${{ matrix.job.name }}" >> "$GITHUB_STEP_SUMMARY"
+          node tools/test-report-summary.mjs test-results/report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: affected-test-results-${{ matrix.job.name }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The unit test sweeps with every case, for the files that the change can affect. `npm test` runs a few cases (#146).
+  sweeps:
+    needs: choose
+    if: needs.choose.outputs.everything != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.15.0
+          cache: npm
+      - run: npm ci
+      - run: npm run test:nightly -- --changed "$(git rev-parse HEAD^1)" --passWithNoTests
+
+  # One result for all of the above, whichever jobs ran.
+  affected-tests:
+    needs: [choose, browser, sweeps]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "choose, browser, sweeps: $RESULTS"
+          case " $RESULTS " in *' failure '*|*' cancelled '*) exit 1 ;; esac

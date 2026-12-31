@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PreviewFrameSample } from '../render/preview';
-import { createMeasurement, summarizeIntervals, type MeasurementTiming } from './metrics';
+import { createMeasurement, framesInTime, summarizeIntervals, type MeasurementTiming } from './metrics';
 
 const timing: MeasurementTiming = { warmupMs: 500, measurementMs: 400, testOnly: true };
 
@@ -28,6 +28,19 @@ describe('summarizeIntervals', () => {
 
   it.each([[[]], [[10, 0]], [[-1]], [[NaN]], [[Infinity]]])('rejects %j', (values) => {
     expect(() => summarizeIntervals(values)).toThrow(RangeError);
+  });
+});
+
+describe('frames that came in time for the screen (#227)', () => {
+  it('counts a frame that was on the very next refresh, and not one that let a refresh go by', () => {
+    // A refresh takes 10 ms at 100 Hz, and a frame's work ends a little sooner or later each time.
+    expect(framesInTime([10, 8.5, 11.5, 14.9, 15.1, 20, 30], 100)).toEqual({ inTime: 4, frames: 7, share: 4 / 7 });
+  });
+
+  it('asks more of the same frames on a faster screen', () => {
+    const intervals = [8, 8, 8, 8];
+    expect(framesInTime(intervals, 120).share).toBe(1);
+    expect(framesInTime(intervals, 240).share).toBe(0);
   });
 });
 

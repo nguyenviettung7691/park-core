@@ -26,10 +26,11 @@ describe('guideLink', () => {
   });
 
   it('gets the border of the buttons beside it in Help when pointed at', () => {
-    const css = readFileSync('src/style.css', 'utf8');
-    const border = (selector: RegExp) => new RegExp(`${selector.source}[^{}]*\\{\\s*border-color: ([^;]+);`).exec(css)?.[1];
-    expect(border(/\bbutton:hover,/)).toBe('var(--color-accent)');
-    expect(border(/\.popup-actions a\.guide-link:hover/)).toBe('var(--color-accent)');
+    const read = (name: string) => readFileSync(`src/ui/styles/${name}.css`, 'utf8');
+    const border = (css: string, selector: RegExp) =>
+      new RegExp(`${selector.source}[^{}]*\\{\\s*border-color: ([^;]+);`).exec(css)?.[1];
+    expect(border(read('screen-layer'), /\bbutton:hover,/)).toBe('var(--color-accent)');
+    expect(border(read('device-setup'), /\.popup-actions a\.guide-link:hover/)).toBe('var(--color-accent)');
   });
 
   it('uses the agreed texts', () => {

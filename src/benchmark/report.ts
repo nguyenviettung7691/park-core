@@ -7,14 +7,18 @@ import {
 } from '../views/graphics-settings';
 import type { Conditions } from '../world/weather/conditions';
 import {
-  TARGET_MEAN_FPS, TARGET_P95_MS, type MeasurementResult, type MeasurementTiming,
+  TARGET_MEAN_FPS, TARGET_P95_MS, framesInTime, type FramesInTime, type MeasurementResult, type MeasurementTiming,
 } from './metrics';
 
-export const REPORT_SCHEMA_VERSION = 4;
+export const REPORT_SCHEMA_VERSION = 5;
 export const WORKLOAD_VERSION = 7;
 /** The drawing size the target is for. Another full screen is measured too, without a verdict. */
 export const TARGET_DRAWING_BUFFER = { width: 2560, height: 1440 } as const;
-export const REQUIRED_REFRESH_HZ = 60;
+/** A slower screen cannot show the 57 frames a second of the target. A faster one has the same target (#227). */
+export const MIN_REFRESH_HZ = 60;
+/** In whole hertz, as the page measures it: many screens of 60 Hz are really at 59.94. */
+export const isSlowScreen = (refreshHz: number): boolean => Math.round(refreshHz) < MIN_REFRESH_HZ;
+export const isFastScreen = (refreshHz: number): boolean => Math.round(refreshHz) > MIN_REFRESH_HZ;
 export const MAX_INVALID_ATTEMPTS = 20;
 
 type CaseSwitch = Extract<InputAction['type'], 'toggle-headlights' | 'toggle-wipers' | 'toggle-hazard'>;
@@ -167,6 +171,8 @@ export interface CaseReport {
   readonly verdictEligible: boolean;
   readonly verdict: boolean | null;
   readonly criteria: { readonly p95Ms: Criterion; readonly meanFps: Criterion; readonly lossS: Criterion };
+  /** Above 60 Hz only, and without a limit: how many frames were in time for the screen's next refresh. */
+  readonly screenFrames: (FramesInTime & { readonly refreshHz: number }) | null;
   readonly metrics: {
     readonly intervalCount: number;
     readonly elapsedMs: number | null;
@@ -222,6 +228,12 @@ export interface BenchmarkReport {
     readonly fullScreen: boolean;
     readonly devicePixelRatio: number;
   };
+  /** A faster screen asks for more frames a second, which is more work: never compare the two kinds. */
+  readonly refresh: {
+    readonly hz: number;
+    readonly kind: 'at-60-hz' | 'above-60-hz';
+    readonly note: string | null;
+  };
   readonly suite: {
     readonly status: 'complete' | 'incomplete';
     readonly completeCases: number;
@@ -257,8 +269,9 @@ export function validateMachine(
     errors.push('Thiếu tần số quét thực tế (Hz).');
   } else if (refreshText !== '' && refreshHz <= 0) {
     errors.push('Tần số quét thực tế phải là số dương.');
-  } else if (!allowNonReference && refreshHz !== REQUIRED_REFRESH_HZ) {
-    errors.push(`Giao thức phiên bản 1 yêu cầu màn hình đặt ở ${REQUIRED_REFRESH_HZ} Hz.`);
+  } else if (!allowNonReference && isSlowScreen(refreshHz)) {
+    errors.push(`Màn hình ở ${refreshText} Hz nên không đo: mục tiêu là ít nhất ${TARGET_MEAN_FPS} khung hình mỗi giây, ` +
+      `màn hình dưới ${MIN_REFRESH_HZ} Hz không hiện kịp. Hãy chọn ${MIN_REFRESH_HZ} Hz trở lên trong cài đặt màn hình.`);
   }
   if (!allowNonReference && !zoomConfirmed) {
     errors.push('Hãy xác nhận trình duyệt đang ở mức thu phóng 100%.');
@@ -279,7 +292,9 @@ export const nearSize = (a: Size, b: Size | null): boolean =>
 
 export const isTargetSize = (drawn: Size | null): boolean => nearSize(TARGET_DRAWING_BUFFER, drawn);
 
-function caseReport(definition: BenchmarkCase, outcome: CaseOutcome, testOnly: boolean): CaseReport {
+function caseReport(
+  definition: BenchmarkCase, outcome: CaseOutcome, testOnly: boolean, refreshHz: number,
+): CaseReport {
   const { result } = outcome;
   const complete = result.phase === 'complete';
   const eligible = !testOnly && (outcome.drawingBuffer === null || isTargetSize(outcome.drawingBuffer));
@@ -308,6 +323,8 @@ function caseReport(definition: BenchmarkCase, outcome: CaseOutcome, testOnly: b
       meanFps: criterion(TARGET_MEAN_FPS, result.meanFps, (v) => v >= TARGET_MEAN_FPS),
       lossS: criterion(0, result.totalLossS, (v) => v === 0),
     },
+    screenFrames: complete && isFastScreen(refreshHz)
+      ? { refreshHz, ...framesInTime(result.samples.map((s) => s.intervalMs), refreshHz) } : null,
     metrics: complete ? {
       intervalCount: result.intervalCount,
       elapsedMs: result.elapsedMs,
@@ -336,9 +353,10 @@ export function buildReport(input: {
   readonly outcomes: readonly CaseOutcome[];
   readonly invalidAttempts: readonly InvalidAttempt[];
 }): BenchmarkReport {
+  const { refreshHz } = input.machine;
   const cases = BENCHMARK_CASES.flatMap((definition) => {
     const outcome = input.outcomes.find((o) => o.caseId === definition.id);
-    return outcome ? [caseReport(definition, outcome, input.timing.testOnly)] : [];
+    return outcome ? [caseReport(definition, outcome, input.timing.testOnly, refreshHz)] : [];
   });
   const completeCases = cases.filter((c) => c.status === 'complete').length;
   const complete = completeCases === BENCHMARK_CASES.length;
@@ -377,6 +395,11 @@ export function buildReport(input: {
       fullScreen: input.environment.fullScreen,
       devicePixelRatio: input.environment.devicePixelRatio,
     },
+    refresh: isFastScreen(refreshHz) ? {
+      hz: refreshHz, kind: 'above-60-hz',
+      note: `Measured at ${refreshHz} Hz. The limits are those for ${MIN_REFRESH_HZ} Hz, but the computer had more ` +
+        'frames a second to draw: compare this report only with others made at the same refresh rate.',
+    } : { hz: refreshHz, kind: 'at-60-hz', note: null },
     suite: {
       status: complete ? 'complete' : 'incomplete',
       completeCases,

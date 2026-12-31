@@ -19,6 +19,12 @@ export interface IntervalSummary {
   readonly maxMs: number;
   readonly meanFps: number;
 }
+/** Frames that a screen could show on its very next refresh. */
+export interface FramesInTime {
+  readonly inTime: number;
+  readonly frames: number;
+  readonly share: number;
+}
 export interface MeasuredFrame extends PreviewFrameSample {
   readonly intervalMs: number;
 }
@@ -74,6 +80,15 @@ export function summarizeIntervals(intervalsMs: readonly number[]): IntervalSumm
     maxMs: sorted[sorted.length - 1]!,
     meanFps: sorted.length / totalMs * 1000,
   };
+}
+
+/** A frame's work ends now a little sooner, now a little later: one that let a refresh go by took about two of them. */
+const ONE_REFRESH = 1.5;
+
+export function framesInTime(intervalsMs: readonly number[], refreshHz: number): FramesInTime {
+  const limitMs = ONE_REFRESH * 1000 / refreshHz;
+  const inTime = intervalsMs.filter((interval) => interval <= limitMs).length;
+  return { inTime, frames: intervalsMs.length, share: intervalsMs.length === 0 ? 0 : inTime / intervalsMs.length };
 }
 
 function sampleProblem(sample: PreviewFrameSample): string | null {
