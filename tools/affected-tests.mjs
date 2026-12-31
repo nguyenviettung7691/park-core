@@ -2,7 +2,8 @@
 // npm run test:affected: runs the unit tests and browser specs a branch's changes can affect,
 // plus the @smoke tests. Deny by default: a path the map does not know runs the full suite (#65).
 // Flags: --dry-run (print the selection only), --base <ref>, --no-fetch, and --matrix, with which the
-// "Affected tests" workflow asks for the jobs that run the chosen browser tests on GitHub (#225).
+// "Affected tests" workflow asks for the jobs that run the chosen browser tests on GitHub (#225). There only commits
+// count as changes.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -138,12 +139,12 @@ export function resolveBase(git, requested, { fetch = true } = {}) {
 /**
  * Committed (since the merge base), staged, unstaged and untracked paths, or null when any git
  * call fails (no merge base, shallow clone, …): the caller then runs everything.
+ * `onlyCommits` is for GitHub, where whatever else is in the checkout comes from the workflow, not from the change.
  */
-export function changedFiles(git, base) {
+export function changedFiles(git, base, { onlyCommits = false } = {}) {
   const calls = [
     ['diff', '--name-only', `${base}...HEAD`],
-    ['diff', '--name-only', 'HEAD'],
-    ['ls-files', '--others', '--exclude-standard'],
+    ...(onlyCommits ? [] : [['diff', '--name-only', 'HEAD'], ['ls-files', '--others', '--exclude-standard']]),
   ].map((args) => git(args));
   if (calls.some((result) => result.status !== 0)) return null;
   return normalizePaths(calls.flatMap((result) => result.stdout.split('\n')));
@@ -246,7 +247,8 @@ async function main(argv) {
   };
   const base = resolveBase(git, baseIndex >= 0 ? argv[baseIndex + 1] : undefined,
     { fetch: !argv.includes('--no-fetch') });
-  const changed = base === null ? null : changedFiles(git, base);
+  const forGitHub = argv.includes('--matrix');
+  const changed = base === null ? null : changedFiles(git, base, { onlyCommits: forGitHub });
   const map = readMap(root);
   const selection = changed === null
     ? {
@@ -262,7 +264,7 @@ async function main(argv) {
       narrowed: await narrowChanges({ git, root, base, changed, map }),
     });
   console.log(describeSelection(selection, base));
-  if (argv.includes('--matrix')) {
+  if (forGitHub) {
     const jobs = await chosenJobs(selection, readJobs(root), (args) => listTests(root, args));
     for (const { name, args } of jobs) console.log(`  job ${name}: ${args.join(' ')}`);
     // One argument a line: the job hands them on without the shell reading them.
