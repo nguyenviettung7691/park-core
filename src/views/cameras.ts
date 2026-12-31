@@ -18,6 +18,7 @@ import {
   Quaternion,
   RepeatWrapping,
   Scene,
+  SRGBColorSpace,
   Vector3,
   WebGLRenderTarget,
 } from 'three';
@@ -306,7 +307,8 @@ export function createViews(
     const [halfWidth, halfHeight] = assets.anchors.mirrors[id].halfSizeM;
     const width = Math.round(MIRROR_TARGET_LONG_PX[id] * mirrorScale);
     const height = Math.max(1, Math.round(width * halfHeight / halfWidth));
-    const target = new WebGLRenderTarget(width, height);
+    // Without it the picture has very few dark shades: at night coloured rings under the lamps, navy blue walls (#226).
+    const target = new WebGLRenderTarget(width, height, { colorSpace: SRGBColorSpace });
     target.texture.wrapS = RepeatWrapping;
     target.texture.repeat.x = -1;
     target.texture.offset.x = 1;

@@ -1627,8 +1627,8 @@ describe('preview lifecycle', () => {
     p.dispose();
     expect(f.deps.exitPointerLock).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    // Twelve pictures, and one pixel of each of their three kinds for the first drawing while loading.
-    expect(new Set(targetDispose.mock.contexts).size).toBe(15);
+    // Twelve pictures, and one pixel of each of their two kinds for the first drawing while loading.
+    expect(new Set(targetDispose.mock.contexts).size).toBe(14);
     expect(add.mock.calls.some(([type]) => type === 'mousemove')).toBe(true);
   });
 
