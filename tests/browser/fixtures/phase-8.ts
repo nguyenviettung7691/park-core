@@ -540,11 +540,20 @@ async function setup() {
     updateRain(0, views.mainCamera());
     views.render(frame, time += 100);
   }
-  /** All three mirrors as they are now, whether or not they are in view. */
-  function renderMirrors() {
+  /**
+   * This mirror as the driver's eye has it now, wherever it looks. A mirror is drawn only while its glass is in view,
+   * and from behind the car it nearly always is. Drawing everything takes four times as long, so that is only for a
+   * wall behind the car, which leaves the camera there too little room.
+   */
+  function renderMirror(id: MirrorId) {
+    const mode = views.mainCamera().name === 'chase-camera' ? 'chase' : 'driver';
     updateRain(0, views.mainCamera());
+    mirrorTargets.clear();
+    views.setCamera('chase');
     views.invalidateMirrors();
-    views.renderEverything(frame, time += 100);
+    views.render(frame, time += 100);
+    views.setCamera(mode);
+    if (!mirrorTargets.has(`mirror-${id}-camera`)) views.renderEverything(frame, time += 100);
   }
   /** The world from a review camera. */
   function renderFrom(view: Camera) {
@@ -674,7 +683,7 @@ async function setup() {
       const markers = new Group();
       // Markers sit in the reflected view: placed through the live mirror camera (virtual eye
       // and off-axis frustum), red on the camera's left and yellow on its right.
-      renderMirrors();
+      renderMirror(id);
       const mirrorView = mirrorCameras.get(`mirror-${id}-camera`);
       if (!mirrorView) throw new Error(`Missing mirror camera ${id}`);
       const at = (x: number, y: number) => new Vector3(x, y, 0.5).unproject(mirrorView);
@@ -694,7 +703,7 @@ async function setup() {
       studioFloor.visible = false;
       alignment.visible = false;
       content.scene.add(markers);
-      renderMirrors();
+      renderMirror(id);
       const target = mirrorTargets.get(`mirror-${id}-camera`)!;
       target.texture.repeat.x = flipFault ? 1 : -1;
       target.texture.offset.x = flipFault ? 0 : 1;
@@ -731,8 +740,9 @@ async function setup() {
       content.scene.background = !studio && weatherBackground
         ? weatherBackground : new Color(studio ? '#b8b0a5' : framing.background);
       if (shot.startsWith('mirror-')) {
-        renderMirrors();
-        showMirror(shot.slice(7) as MirrorId);
+        const id = shot.slice(7) as MirrorId;
+        renderMirror(id);
+        showMirror(id);
         return;
       }
       if (shot === 'overhead-inset') {
