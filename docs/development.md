@@ -251,10 +251,10 @@ badge also show.
 1. Set the version:
 
    ```powershell
-   npm version 0.4.0 --no-git-tag-version
+   npm version 0.5.0 --no-git-tag-version
    ```
 
-2. Write the notes in `docs/releases/v0.4.0.md`. Use full addresses for links, and keep each
+2. Write the notes in `docs/releases/v0.5.0.md`. Use full addresses for links, and keep each
    paragraph and bullet on one line: a release page breaks relative links and shows every line break.
    A reminder left in a `<!-- comment -->` stops the release.
 3. Merge both to `main` in one pull request, and wait for the Pages run to pass.
