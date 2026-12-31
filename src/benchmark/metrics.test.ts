@@ -116,14 +116,20 @@ describe('measurement collection', () => {
 });
 
 describe('target verdict', () => {
-  it('passes at exactly 17.5 ms p95 with unrounded FPS above 57', () => {
-    const r = run(new Array<number>(23).fill(17.5));
-    expect(r).toMatchObject({ phase: 'complete', p95Ms: 17.5, verdict: true });
-    expect(r.meanFps).toBeCloseTo(1000 / 17.5);
+  /** One frame in five is late: enough to set p95, while the mean stays above 57 FPS. */
+  const lateFrames = (lateMs: number) => Array.from({ length: 25 }, (_, i) => (i % 5 === 4 ? lateMs : 16.5));
+
+  it('passes at exactly 18 ms p95 with unrounded FPS above 57', () => {
+    const r = run(lateFrames(18));
+    expect(r).toMatchObject({ phase: 'complete', p95Ms: 18, verdict: true });
+    expect(r.meanFps!).toBeGreaterThan(57);
   });
 
-  it('fails when p95 is just above 17.5 ms', () => {
-    expect(run(new Array<number>(23).fill(17.51)).verdict).toBe(false);
+  it('fails when p95 is just above 18 ms, though the mean FPS passes', () => {
+    const r = run(lateFrames(18.01));
+    expect(r.p95Ms!).toBeCloseTo(18.01);
+    expect(r.meanFps!).toBeGreaterThan(57);
+    expect(r.verdict).toBe(false);
   });
 
   it('fails on mean FPS below 57 even when p95 passes', () => {
