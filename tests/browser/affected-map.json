@@ -30,7 +30,7 @@
     {
       "about": "What every drive goes through",
       "paths": ["src/render/preview.ts", "src/render/fit.ts", "src/clock.ts"],
-      "specs": ["@drives", "@views"],
+      "specs": ["@app", "@views"],
       "everyScreen": true
     },
 
@@ -160,7 +160,7 @@
     {
       "about": "The car: sizes, movement, parts",
       "paths": ["src/vehicle/{asset-contract,geometry,profiles,rig,shifter,steering,tyre-edges}.ts"],
-      "specs": ["@capture", "@views", "driver-view.spec.ts", "driving.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "secondary-features.spec.ts"]
+      "specs": ["@capture", "@views", "attempt-path.spec.ts", "driver-view.spec.ts", "driving.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "secondary-features.spec.ts", "steering-cues.spec.ts"]
     },
     {
       "about": "What the scene is drawn from",
@@ -185,7 +185,7 @@
     {
       "about": "Where the driver looks",
       "paths": ["src/views/{head-pose,look,look-targets,mirror-adjust,seat-position}.ts"],
-      "specs": ["@capture", "@views", "driver-view.spec.ts", "gamepad.spec.ts", "lesson-pad.spec.ts", "steering-cues.spec.ts"]
+      "specs": ["@capture", "@views", "driver-view.spec.ts", "gamepad.spec.ts", "lesson-completion.spec.ts", "lesson-pad.spec.ts", "steering-cues.spec.ts"]
     },
     {
       "about": "Graphics levels",

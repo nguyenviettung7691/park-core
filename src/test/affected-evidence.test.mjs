@@ -69,6 +69,13 @@ describe('the map of the affected browser tests', () => {
       && !matches(path, styles) && !(withDrive.has(path) && matches(path, onlyDriven))))).toEqual([]);
   });
 
+  it('starts each spec that opens the app for what every screen and every drive goes through', () => {
+    const shared = map.entries.filter(({ everyScreen }) => everyScreen).flatMap(({ paths }) => paths);
+    expect(shared).toEqual(expect.arrayContaining(['src/main.ts', 'src/app.ts', 'src/render/preview.ts']));
+    const files = appSources.filter((path) => matches(path, shared));
+    expect(missing(({ opensApp }) => (opensApp ? files : []))).toEqual([]);
+  });
+
   it('starts each spec for the modules it uses itself', () => {
     expect(missing(({ uses }) => [...uses])).toEqual([]);
   });
@@ -103,6 +110,9 @@ describe('the map of the affected browser tests', () => {
 
   it('finds what the specs open at all', () => {
     // Each kind of evidence once, so that a change to how the tests are written cannot empty the proof unseen.
+    expect([...opened].filter(([, { opensApp }]) => opensApp).map(([spec]) => spec))
+      .toEqual(expect.arrayContaining(['driver-view.spec.ts', 'lesson-completion.spec.ts', 'shell.spec.ts']));
+    expect(opened.get('lamp-light.spec.ts').opensApp).toBe(false);
     expect([...opened.get('lamp-light.spec.ts').loads]).toContain('src/render/lamp-light.ts');
     expect([...opened.get('rain-review.spec.ts').uses]).toContain('src/render/windshield-drops.ts');
     expect([...opened.get('settings.spec.ts').helpers]).toContain('tests/browser/drive-keys.ts');
