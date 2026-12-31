@@ -118,6 +118,11 @@
   background: #000;
 }
 
+/* Between two cases the stage is black and has no canvas. The filter of the popup would hold it inside the popup. */
+#screen-layer .app-popup:has(.bm-stage:not([hidden])) {
+  backdrop-filter: none;
+}
+
 .bm-stage canvas {
   display: block;
   width: 100%;

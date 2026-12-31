@@ -4,7 +4,7 @@ import {
   type MeasurementPhase,
 } from './metrics';
 import type { FrameRateCap } from '../views/graphics-settings';
-import { isTargetSize } from './report';
+import { MIN_REFRESH_HZ, isTargetSize } from './report';
 
 export interface ReferenceSetup {
   readonly drawingWidthPx: number | null;
@@ -27,10 +27,11 @@ export type GraphicsSuggestion =
   | 'lower-auxiliary-quality'
   | 'raise-frame-rate-cap';
 
+/** Whether the target is for this setup. It is the same for every screen of 60 Hz or more (#227). */
 export function isReferenceComparable(setup: ReferenceSetup): boolean {
   const { drawingWidthPx: width, drawingHeightPx: height } = setup;
   return width !== null && height !== null && isTargetSize({ width, height }) &&
-    setup.refreshHz === 60 &&
+    setup.refreshHz !== null && setup.refreshHz >= MIN_REFRESH_HZ &&
     setup.browserZoomPercent === 100 &&
     setup.machineDetailsProvided;
 }

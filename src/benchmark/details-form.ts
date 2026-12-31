@@ -4,7 +4,7 @@ import {
 } from '../storage/computer-details';
 import { fillDetail, type ComputerReading } from './computer';
 import { element } from './dom';
-import { REQUIRED_REFRESH_HZ } from './report';
+import { MIN_REFRESH_HZ, isFastScreen } from './report';
 
 const FIELDS: Readonly<Record<DetailKey, { readonly label: string; readonly hint: string; readonly type?: string }>> = {
   cpu: { label: 'CPU thực tế', hint: 'Tên CPU và số nhân' },
@@ -13,7 +13,7 @@ const FIELDS: Readonly<Record<DetailKey, { readonly label: string; readonly hint
   os: { label: 'Hệ điều hành (kèm bản dựng)', hint: 'Ví dụ: Windows 11 build ...' },
   driver: { label: 'Phiên bản driver GPU', hint: 'Xem trong trình quản lý driver' },
   browser: { label: 'Trình duyệt và phiên bản', hint: 'Chrome hoặc Edge bản ổn định mới nhất' },
-  refresh: { label: 'Tần số quét màn hình thực tế (Hz)', hint: 'Phải là 60', type: 'number' },
+  refresh: { label: 'Tần số quét màn hình thực tế (Hz)', hint: `Từ ${MIN_REFRESH_HZ} trở lên`, type: 'number' },
 };
 
 type Source = 'read' | 'remembered' | 'missing' | 'typed';
@@ -68,7 +68,7 @@ export function createDetailsForm(options: DetailsFormOptions): DetailsForm {
       element('p', {
         id: 'benchmark-autofill-about',
         textContent: 'Nút này điền những gì trình duyệt cho biết và những gì bạn đã nhập lần trước. ' +
-          'Thông tin bạn nhập chỉ được nhớ trong trình duyệt này, từ lúc bạn tải một tình huống đo, và không gửi đi đâu' +
+          'Thông tin bạn nhập chỉ được nhớ trong trình duyệt này, từ lúc bạn bắt đầu đo, và không gửi đi đâu' +
           (embedded ? '.' : '. Thông tin chỉ rời máy trong báo cáo mà bạn tự xuất.'),
       }), status));
 
@@ -107,9 +107,12 @@ export function createDetailsForm(options: DetailsFormOptions): DetailsForm {
     }
     if (source === 'read') {
       if (key !== 'refresh') return READ_NOTES[key] ?? 'Đọc từ trình duyệt.';
-      return Number(textOf(key)) === REQUIRED_REFRESH_HZ ? 'Vừa đo trên màn hình này.'
-        : `Vừa đo được ${textOf(key)} Hz, mục tiêu cần ${REQUIRED_REFRESH_HZ} Hz. ` +
-          'Hãy đổi trong cài đặt màn hình rồi nhấn lại nút này.';
+      const hz = Number(textOf(key));
+      return hz < MIN_REFRESH_HZ
+        ? `Vừa đo được ${hz} Hz, mục tiêu cần ít nhất ${MIN_REFRESH_HZ} Hz. ` +
+          'Hãy đổi trong cài đặt màn hình rồi nhấn lại nút này.'
+        : 'Vừa đo trên màn hình này.' +
+          (isFastScreen(hz) && !embedded ? ` Báo cáo sẽ ghi rõ là trên ${MIN_REFRESH_HZ} Hz.` : '');
     }
     const said = key === 'refresh' ? 'Không đo được.'
       : key === 'cpu' && threads !== null ? `Trình duyệt chỉ cho biết CPU có ${threads} luồng, không cho biết tên.`
@@ -154,8 +157,8 @@ export function createDetailsForm(options: DetailsFormOptions): DetailsForm {
       empty.length === 0 ? `Đã điền đủ ${DETAIL_KEYS.length} ô.`
         : `Đã điền ${DETAIL_KEYS.length - empty.length} trên ${DETAIL_KEYS.length} ô. ` +
           `Còn trống: ${empty.map((key) => FIELDS[key].label).join(', ')}.`,
-      ...(refresh !== '' && Number(refresh) !== REQUIRED_REFRESH_HZ
-        ? [`Màn hình ở ${refresh} Hz, mục tiêu cần ${REQUIRED_REFRESH_HZ} Hz.`] : []),
+      ...(refresh !== '' && Number(refresh) < MIN_REFRESH_HZ
+        ? [`Màn hình ở ${refresh} Hz, mục tiêu cần ít nhất ${MIN_REFRESH_HZ} Hz.`] : []),
     ].join(' ');
     // Only from the button: the person may have gone on to a box in the meantime.
     const at = document.activeElement;

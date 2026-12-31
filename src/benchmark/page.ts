@@ -11,11 +11,12 @@ import type { StoragePort } from '../storage/persistence';
 import { measureRefreshHz, readComputer as defaultReadComputer, type ComputerReading } from './computer';
 import { createDetailsForm } from './details-form';
 import { element } from './dom';
-import { DEFAULT_TIMING, createMeasurement, type Measurement, type MeasurementTiming } from './metrics';
+import { DEFAULT_TIMING, createMeasurement, framesInTime, type Measurement, type MeasurementTiming } from './metrics';
+import { lockPointer } from './pointer-lock';
 import { getGraphicsSuggestions, isReferenceComparable } from './results';
 import {
-  BENCHMARK_CASES, MAX_INVALID_ATTEMPTS, TARGET_DRAWING_BUFFER, WORKLOAD_VERSION,
-  buildReport, isTargetSize, nearSize, validateMachine, workloadSettings,
+  BENCHMARK_CASES, MAX_INVALID_ATTEMPTS, MIN_REFRESH_HZ, TARGET_DRAWING_BUFFER, WORKLOAD_VERSION,
+  buildReport, isFastScreen, isTargetSize, nearSize, validateMachine, workloadSettings,
   type BenchmarkCase, type CaseOutcome, type EnvironmentInfo, type InvalidAttempt,
   type MachineMetadata,
 } from './report';
@@ -23,7 +24,15 @@ import {
 declare const __BUILD_REVISION__: string | undefined;
 
 const CASE_TIMES = `mỗi tình huống khởi động ${DEFAULT_TIMING.warmupMs / 1000} giây rồi đo ${DEFAULT_TIMING.measurementMs / 1000} giây`;
+/** What a case takes before its warm-up, until the first one of the run has shown it: loading, first pictures, rest. */
+const PREPARE_GUESS_MS = 4000;
+const RUN_TIME = `Cả lượt mất khoảng ${Math.round(BENCHMARK_CASES.length *
+  (PREPARE_GUESS_MS + DEFAULT_TIMING.warmupMs + DEFAULT_TIMING.measurementMs) / 60000)} phút.`;
+const HANDS_OFF = 'Trong lúc đo, không chạm chuột, phím hay tay lái; nhấn Esc để dừng.';
+const IF_STOPPED = 'Nếu một tình huống bị dừng, bạn đo lại từ tình huống đó; kết quả đã đo vẫn được giữ.';
 const MODIFIER_CODES = /^(Shift|Control|Alt|Meta|CapsLock)/;
+/** Keys that press a button with the focus. */
+const PRESS_CODES = /^(Enter|NumpadEnter|Space)$/;
 const RAIN_SEED = 144;
 
 /** The same numbers from the same seed (Park-Miller), so every run draws the same rain. */
@@ -41,8 +50,10 @@ export interface BenchmarkPageOptions {
   readonly readEnvironment?: () => EnvironmentInfo;
   readonly download?: (filename: string, json: string) => void;
   readonly buildRevision?: string;
-  /** Delay after pointer-lock acquisition before the case starts; default 300 ms. */
+  /** Delay between a case's first picture, with the pointer locked, and its start; default 300 ms. */
   readonly lockSettleMs?: number;
+  /** Quiet time between clearing one case away and loading the next; default 1 s. */
+  readonly restMs?: number;
   /** Enables non-reference measurements for the learner settings panel. */
   readonly embedded?: boolean;
   /** Read when a case starts so a mounted panel uses the latest saved choices. */
@@ -115,6 +126,16 @@ const placeLabel = ({ environmentId, conditions }: BenchmarkCase) =>
 const caseLabel = (c: BenchmarkCase) =>
   `${VEHICLE_LABEL[c.vehicleId]} · ${CAMERA_LABEL[c.cameraMode]} · ${placeLabel(c)}`;
 const CASE_COUNT = BENCHMARK_CASES.length;
+/** "2/6" */
+const caseNumber = (c: BenchmarkCase) => `${BENCHMARK_CASES.indexOf(c) + 1}/${CASE_COUNT}`;
+
+/** In steps of five seconds: the time to load is a guess. */
+function durationLabel(ms: number): string {
+  const seconds = Math.max(5, Math.ceil(ms / 5000) * 5);
+  const minutes = Math.floor(seconds / 60);
+  return [minutes > 0 ? `${minutes} phút` : '', seconds % 60 > 0 ? `${seconds % 60} giây` : '']
+    .filter(Boolean).join(' ');
+}
 
 type Size = EnvironmentInfo['screen'];
 const sizeLabel = ({ width, height }: Size) => `${width}×${height}`;
@@ -131,6 +152,10 @@ const sameShape = (a: Size, b: Size) => Math.abs((a.width * b.height) / (a.heigh
 const fillsScreen = ({ viewport, screen, window: outer, fullScreen }: EnvironmentInfo) =>
   sameShape(viewport, screen) && (fullScreen || sameShape(outer, screen));
 
+/**
+ * One click takes a run through 'loading', 'starting' and 'running' for every case that is not done. It waits in
+ * 'ready' only where the browser gives no lock without another click, and goes back to 'setup' when it stops.
+ */
 type PageState = 'setup' | 'loading' | 'ready' | 'starting' | 'running' | 'closed';
 
 export function createBenchmarkPage(
@@ -152,6 +177,7 @@ export function createBenchmarkPage(
     : DEFAULT_TIMING;
 
   const lockSettleMs = options.lockSettleMs ?? 300;
+  const restMs = options.restMs ?? 1000;
   let state: PageState = 'setup';
   let attempt = 0;
   let machine: MachineMetadata | null = null;
@@ -166,7 +192,12 @@ export function createBenchmarkPage(
   let deadlineMs = 0;
   let announcedMeasuring = false;
   let detachListeners: (() => void) | null = null;
-  let settleTimer: ReturnType<typeof setTimeout> | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  /** The run has the pointer: on the stage between the cases, on the canvas while one is drawn. */
+  let holding = false;
+  let preparingSinceMs = 0;
+  let waitingSinceMs = 0;
+  const preparations: number[] = [];
   const outcomes = new Map<string, CaseOutcome>();
   const invalidAttempts: InvalidAttempt[] = [];
   let suiteSettings: BenchmarkGraphicsSettings | null = null;
@@ -174,7 +205,7 @@ export function createBenchmarkPage(
 
   const status = element('p', { id: 'benchmark-status', className: 'bm-status' });
   status.setAttribute('role', 'status');
-  const cancel = element('button', { id: 'benchmark-cancel', type: 'button', textContent: 'Hủy', className: 'quiet-action' });
+  const cancel = element('button', { id: 'benchmark-cancel', type: 'button', textContent: 'Dừng (Esc)', className: 'quiet-action' });
   const dot = element('span', { className: 'bm-dot' });
   dot.setAttribute('aria-hidden', 'true');
   const bar = element('div', { className: 'bm-bar' }, dot, status, cancel);
@@ -189,7 +220,7 @@ export function createBenchmarkPage(
   const start = element('button', { id: 'benchmark-start', type: 'button', className: 'accent-action' });
   const lock = element('button', {
     id: 'benchmark-lock', type: 'button', hidden: true, className: 'accent-action',
-    textContent: 'Khóa con trỏ và bắt đầu đo',
+    textContent: 'Khóa con trỏ và đo tiếp',
   });
   const exportButton = element('button', {
     id: 'benchmark-export', type: 'button', disabled: true, hidden: embedded, className: 'quiet-action',
@@ -205,25 +236,26 @@ export function createBenchmarkPage(
   const results = element('section', { id: 'benchmark-results', className: 'bm-results' });
   const introduction = embedded
     ? 'Phép đo dùng cài đặt đồ họa hiện đã chọn, không tự thay đổi hay lưu lại gợi ý. ' +
-      `Mỗi lượt gồm ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống; ` +
-      `${CASE_TIMES}.`
+      `Một lần nhấn đo lần lượt ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống; ` +
+      `${CASE_TIMES}. ${RUN_TIME}`
     : 'Công cụ chẩn đoán dùng cùng bộ mô phỏng thật, không lưu tiến độ học viên. ' +
-      `Mỗi lần chạy gồm ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống, với thời điểm, ` +
+      `Một lần nhấn đo lần lượt ${CASE_COUNT} tình huống cố định, mỗi bản đồ một tình huống, với thời điểm, ` +
       'thời tiết, xe và góc nhìn khác nhau. ' +
-      `${CASE_TIMES.replace('m', 'M')}. ` +
+      `${CASE_TIMES.replace('m', 'M')}. ${RUN_TIME} ` +
       'Chỉ đo khung hình đã hiển thị và thời gian ' +
       'vật lý bị bỏ; đây không phải đo hiệu năng GPU.';
   const instructions = embedded
     ? [
       'Bạn có thể xem số đo trên mọi cấu hình; chỉ hiện kết luận mục tiêu khi vùng vẽ đạt 2560×1440, ' +
-        'màn hình 60 Hz, thu phóng 100% và có đủ thông tin máy.',
-      'Trong lúc đo, không chạm chuột, phím hay tay lái; Esc để hủy.',
+        `màn hình từ ${MIN_REFRESH_HZ} Hz trở lên, thu phóng 100% và có đủ thông tin máy.`,
+      HANDS_OFF, IF_STOPPED,
     ]
     : [
-      'Màn hình đặt ở 60 Hz, trình duyệt ở mức thu phóng 100%, âm thanh tắt.',
+      `Màn hình từ ${MIN_REFRESH_HZ} Hz trở lên, trình duyệt ở mức thu phóng 100%, âm thanh tắt. Mục tiêu giống nhau ` +
+        `cho mọi màn hình; trên ${MIN_REFRESH_HZ} Hz, máy phải vẽ nhiều hơn và báo cáo ghi rõ điều đó.`,
       'Mở toàn màn hình (F11). Mục tiêu tính cho vùng vẽ 2560×1440. Màn hình khác vẫn đo được ở kích ' +
         'thước của nó, nhưng không có kết luận đạt hay không đạt.',
-      'Trong lúc đo, không chạm chuột, phím hay tay lái; Esc để hủy.',
+      HANDS_OFF, IF_STOPPED,
     ];
   const intro = element('div', { className: 'bm-intro' },
     element('h1', { textContent: embedded ? 'Đo hiệu năng đồ họa' : 'Park-Core — Kiểm tra hiệu năng' }),
@@ -254,25 +286,55 @@ export function createBenchmarkPage(
     settingsLocked = locked;
     options.onSettingsLockChange?.(locked);
   }
-  function nextCase(): BenchmarkCase | null {
-    return BENCHMARK_CASES.find((c) => outcomes.get(c.id)?.result.phase !== 'complete') ?? null;
+  const isDone = (c: BenchmarkCase) => outcomes.get(c.id)?.result.phase === 'complete';
+  const casesLeft = () => BENCHMARK_CASES.filter((c) => !isDone(c));
+  const nextCase = (): BenchmarkCase | null => casesLeft()[0] ?? null;
+  function startLabel(): string {
+    const next = nextCase();
+    if (!next) return `Đã hoàn tất ${CASE_COUNT} tình huống`;
+    if (outcomes.has(next.id)) {
+      return `Đo lại tình huống ${caseNumber(next)}${casesLeft().length > 1 ? ' và đo tiếp' : ''}`;
+    }
+    return outcomes.size > 0 ? `Đo tiếp từ tình huống ${caseNumber(next)}` : `Đo cả ${CASE_COUNT} tình huống`;
+  }
+  /**
+   * Written once as a phase begins, never in between: a clock that ticks would give the browser something else to
+   * draw in the seconds measured.
+   */
+  function showProgress(definition: BenchmarkCase, phase: 'loading' | 'warmup' | 'measuring') {
+    const { warmupMs, measurementMs } = timing;
+    const prepareMs = preparations.length === 0 ? PREPARE_GUESS_MS
+      : preparations.reduce((sum, ms) => sum + ms, 0) / preparations.length;
+    const [doing, leftHereMs] = {
+      loading: [`Đang tải ${placeLabel(definition)}`, prepareMs + warmupMs + measurementMs],
+      warmup: ['Đang khởi động, giữ yên chuột và phím', warmupMs + measurementMs],
+      measuring: ['Đang đo, giữ yên chuột và phím', measurementMs],
+    }[phase] as [string, number];
+    const leftMs = leftHereMs + (casesLeft().length - 1) * (prepareMs + warmupMs + measurementMs);
+    setStatus(`Tình huống ${caseNumber(definition)} · ${doing} · Còn khoảng ${durationLabel(leftMs)}`);
   }
   function refreshControls() {
     const next = nextCase();
-    const retry = next !== null && outcomes.has(next.id);
+    start.hidden = state === 'ready';
     start.disabled = state !== 'setup' || next === null || details.filling;
-    start.textContent = next === null ? `Đã hoàn tất ${CASE_COUNT} tình huống`
-      : retry ? `Thử lại: ${caseLabel(next)}`
-        : `Tải và chuẩn bị: ${caseLabel(next)}`;
+    start.textContent = startLabel();
     lock.hidden = state !== 'ready';
     cancel.disabled = state === 'setup' || state === 'closed';
     exportButton.disabled = outcomes.size === 0;
+    exportButton.hidden = embedded || outcomes.size === 0;
     editSettings.hidden = !embedded || state !== 'setup' || suiteSettings === null;
-    fieldset.disabled = state !== 'setup' || [...outcomes.values()].some((o) => o.result.phase === 'complete');
-    panel.hidden = state === 'starting' || state === 'running';
+    fieldset.disabled = state !== 'setup' || BENCHMARK_CASES.some(isDone);
+    panel.hidden = state === 'loading' || state === 'starting' || state === 'running';
     stage.hidden = !panel.hidden;
     bar.hidden = embedded && state === 'setup';
     bar.dataset.state = state === 'starting' || state === 'running' ? 'measuring' : state === 'closed' ? 'setup' : state;
+  }
+  /** Above 60 Hz only, as in the report. Frames held back by the learner's own cap say nothing about the screen. */
+  function inTimeText(result: CaseOutcome['result']): string {
+    const refreshHz = machine?.refreshHz ?? 0;
+    if (!isFastScreen(refreshHz) || (suiteSettings && suiteSettings.frameRateCap !== 'display')) return '';
+    const { share } = framesInTime(result.samples.map(({ intervalMs }) => intervalMs), refreshHz);
+    return `, ${(share * 100).toFixed(1)}% khung hình kịp màn hình ${refreshHz} Hz`;
   }
   function renderResults() {
     results.replaceChildren(element('h2', { textContent: 'Kết quả' }));
@@ -313,7 +375,7 @@ export function createBenchmarkPage(
             : result.verdict ? (embedded ? 'đạt mục tiêu tham khảo' : 'đạt mục tiêu')
               : (embedded ? 'không đạt mục tiêu tham khảo' : 'không đạt mục tiêu');
         const metrics = `p95 ${result.p95Ms?.toFixed(2)} ms, ` +
-          `trung bình ${result.meanFps?.toFixed(1)} FPS, ${result.intervalCount} khoảng`;
+          `trung bình ${result.meanFps?.toFixed(1)} FPS, ${result.intervalCount} khoảng${inTimeText(result)}`;
         if (embedded) {
           const losses = `mất catch-up ${result.catchUpLossS.toFixed(3)} s, ` +
             `clamp ${result.clampLossS.toFixed(3)} s`;
@@ -345,53 +407,95 @@ export function createBenchmarkPage(
     }
   }
 
-  function dropPreview() {
-    if (settleTimer !== null) clearTimeout(settleTimer);
-    settleTimer = null;
-    detachListeners?.();
-    detachListeners = null;
+  /** What is asked for next, unless the run stops before. */
+  function later(ms: number, next: () => void) {
+    if (ms <= 0) next();
+    else timer = setTimeout(() => { timer = null; next(); }, ms);
+  }
+  /** Nothing of a case stays: neither its models nor its canvas may cost the next one anything. */
+  function dropCase() {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    controller?.abort();
+    controller = null;
     const current = preview;
     preview = null;
     current?.dispose();
+    assets?.dispose();
+    assets = null;
     canvas?.remove();
     canvas = null;
     measurement = null;
   }
-  function abandon(message: string | null) {
-    attempt++;
-    dropPreview();
-    state = 'setup';
-    refreshControls();
-    if (message) showError(message); else setStatus('Đã hủy.');
+  const hasPointer = () => {
+    const holder = document.pointerLockElement;
+    return holder !== null && (holder === stage || holder === canvas);
+  };
+  function letPointerGo() {
+    holding = false;
+    if (hasPointer()) document.exitPointerLock();
   }
-  function finishRun() {
+  /** For the run that asks. If it was stopped before the browser answered, nobody keeps the pointer. */
+  async function takePointer(target: HTMLElement, id: number): Promise<void> {
+    const locked = await lockPointer(target);
+    if (id === attempt) holding = locked;
+    else if (state === 'setup' || state === 'closed') letPointerGo();
+  }
+  /** The run is over, or waits for a person to start it again. Finished cases stay. */
+  function stopRun() {
+    attempt++;
+    letPointerGo();
+    dropCase();
+    detachListeners?.();
+    detachListeners = null;
+    state = 'setup';
+    clearError();
+    refreshControls();
+  }
+  function stop(message: string | null) {
+    stopRun();
+    const kept = BENCHMARK_CASES.some(isDone) ? ' Kết quả đã đo vẫn được giữ.' : '';
+    if (message) showError(`${message}${kept}`); else setStatus(`Đã dừng.${kept}`);
+    start.focus();
+  }
+  function finishCase() {
     if (state !== 'running' || !measurement || !targetCase) return;
+    const finished = targetCase;
     const snapshot = measurement.snapshot();
     const complete = snapshot.phase === 'complete';
-    const reason = snapshot.invalidReason ?? 'Phép đo chưa hoàn tất.';
-    outcomes.set(targetCase.id, {
-      caseId: targetCase.id,
+    outcomes.set(finished.id, {
+      caseId: finished.id,
       result: complete ? snapshot : { ...snapshot, samples: [] },
       drawingBuffer: complete ? drawnSize(snapshot.samples[snapshot.samples.length - 1]!) : null,
     });
     if (!complete) {
-      invalidAttempts.push({ caseId: targetCase.id, reason });
+      const reason = snapshot.invalidReason ?? 'Phép đo chưa hoàn tất.';
+      invalidAttempts.push({ caseId: finished.id, reason });
       if (invalidAttempts.length > MAX_INVALID_ATTEMPTS) invalidAttempts.shift();
+      renderResults();
+      stopRun();
+      showError([
+        `Tình huống ${caseNumber(finished)} bị dừng: ${reason}`,
+        ...(BENCHMARK_CASES.some(isDone) ? ['Kết quả đã đo vẫn được giữ.'] : []),
+        'Nhấn nút bên dưới để đo lại tình huống này.',
+      ].join(' '));
+      start.focus();
+      return;
     }
-    const label = caseLabel(targetCase);
-    attempt++;
-    dropPreview();
-    state = 'setup';
-    clearError();
     renderResults();
-    refreshControls();
-    if (complete) setStatus(`${label}: hoàn tất.`);
-    else showError(`${label}: không hợp lệ — ${reason} Hãy thử lại và giữ yên chuột, phím.`);
+    const next = nextCase();
+    if (next) {
+      void goOn(next);
+      return;
+    }
+    stopRun();
+    setStatus(`Đã đo xong cả ${CASE_COUNT} tình huống.`);
+    (embedded ? editSettings : exportButton).focus();
   }
   function invalidateRun(reason: string) {
     if (state !== 'running' || !measurement) return;
     measurement.invalidate(reason);
-    finishRun();
+    finishCase();
   }
 
   function sameDisplay(a: EnvironmentInfo, b: EnvironmentInfo) {
@@ -418,17 +522,17 @@ export function createBenchmarkPage(
     }
     measurement.observe(sample);
     if (measurement.phase === 'invalid') {
-      finishRun();
+      finishCase();
       return;
     }
     if (!announcedMeasuring && sample.completedAtMs >= warmupEndMs) {
       announcedMeasuring = true;
-      setStatus('Đang đo… giữ yên chuột và phím.');
+      if (targetCase) showProgress(targetCase, 'measuring');
     }
     // Snapshots sort every sample, so only take them once completion is possible.
     if (sample.completedAtMs >= deadlineMs) {
       const { phase } = measurement.snapshot();
-      if (phase === 'invalid' || phase === 'complete') finishRun();
+      if (phase === 'invalid' || phase === 'complete') finishCase();
     }
   }
   const events: PreviewEvents = {
@@ -440,21 +544,32 @@ export function createBenchmarkPage(
     onNotice: (key) => invalidateRun(`Thông báo bất thường từ mô phỏng (${key}).`),
   };
 
+  /** For the whole run: what spoils a case, and what stops the run between two of them. */
   function attachListeners() {
     const onResize = () => invalidateRun('Cửa sổ đã đổi kích thước.');
     const onBlur = () => invalidateRun('Cửa sổ mất tiêu điểm.');
     const onVisibility = () => { if (document.hidden) invalidateRun('Trang không còn hiển thị.'); };
     const onLockChange = () => {
-      if (document.pointerLockElement === canvas) return;
-      if (state === 'starting') abandon('Con trỏ không còn bị khóa. Hãy thử lại.');
-      else invalidateRun('Con trỏ không còn bị khóa.');
+      if (!holding || hasPointer()) return;
+      holding = false;
+      // Chrome and Edge keep Escape to themselves: this is all the page learns of it.
+      if (state === 'running') invalidateRun('Con trỏ không còn bị khóa.');
+      else stop('Đã dừng, vì con trỏ không còn bị khóa.');
     };
     const onMouse = (event: MouseEvent) => {
       if (event.movementX !== 0 || event.movementY !== 0) invalidateRun('Phát hiện chuyển động chuột.');
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.code === 'Escape') invalidateRun('Đã nhấn Esc.');
-      else if (!MODIFIER_CODES.test(event.code)) invalidateRun('Phát hiện thao tác phím trong lúc đo.');
+      if (event.code === 'Escape') {
+        // Not for the settings around the panel, which it would close.
+        event.preventDefault();
+        event.stopPropagation();
+        if (state === 'running') invalidateRun('Đã nhấn Esc.'); else stop(null);
+      } else if (state === 'running' && !MODIFIER_CODES.test(event.code)) {
+        // The button to go on has the focus next, and would be pressed by the same key.
+        if (PRESS_CODES.test(event.code)) event.preventDefault();
+        invalidateRun('Phát hiện thao tác phím trong lúc đo.');
+      }
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('blur', onBlur);
@@ -504,57 +619,80 @@ export function createBenchmarkPage(
     readEnvironment();
     details.remember();
     clearError();
-    targetCase = next;
-    state = 'loading';
+    attachListeners();
+    void loadCase(next, true);
+  }
+  /** Loads a case and starts it. With `ask`, called by a click, which is when a browser gives the pointer lock. */
+  async function loadCase(definition: BenchmarkCase, ask: boolean) {
     const id = ++attempt;
     const abort = new AbortController();
     controller = abort;
+    targetCase = definition;
+    state = 'loading';
+    if (ask) preparingSinceMs = now();
     refreshControls();
-    setStatus(`Đang tải ${caseLabel(next)}…`);
-    let loading: Promise<SceneAssets>;
+    showProgress(definition, 'loading');
+    const asked = ask ? takePointer(stage, id) : null;
+    let loaded: SceneAssets;
     try {
       const npcModels = npcCarModels(
-        scheduleForMode({ kind: 'sandbox', environmentId: next.environmentId }).schedule);
-      loading = loadSceneAssets(next.environmentId, next.vehicleId, abort.signal, (progress) => {
-        if (id === attempt && state === 'loading') {
-          setStatus(`Đang tải ${progress.resource === 'environment' ? 'bản đồ' : 'mẫu xe'}…`);
-        }
-      }, { npcModels });
-    } catch (error) {
-      loading = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+        scheduleForMode({ kind: 'sandbox', environmentId: definition.environmentId }).schedule);
+      loaded = await loadSceneAssets(
+        definition.environmentId, definition.vehicleId, abort.signal, undefined, { npcModels });
+    } catch {
+      if (id === attempt) stop('Không thể tải tài nguyên. Hãy kiểm tra kết nối rồi thử lại.');
+      return;
     }
-    void loading.then((loaded) => {
-      if (id !== attempt || abort.signal.aborted || state !== 'loading') {
-        loaded.dispose();
-        return;
-      }
-      assets = loaded;
-      state = 'ready';
-      refreshControls();
-      setStatus('Đã tải xong. Nhấn "Khóa con trỏ và bắt đầu đo" rồi giữ yên chuột và phím.');
-      lock.focus();
-    }, () => {
-      if (id !== attempt || abort.signal.aborted) return;
-      state = 'setup';
-      refreshControls();
-      showError('Không thể tải tài nguyên. Hãy kiểm tra kết nối rồi thử lại.');
-    });
+    await asked;
+    if (id !== attempt) {
+      loaded.dispose();
+      return;
+    }
+    controller = null;
+    assets = loaded;
+    if (holding) void startCase(definition); else waitForClick();
+  }
+  /** The browser gives no lock without a click. The case is loaded and stays so, for the one button to go on. */
+  function waitForClick() {
+    attempt++;
+    canvas?.remove();
+    canvas = null;
+    // Nobody could press the button without the pointer.
+    letPointerGo();
+    waitingSinceMs = now();
+    state = 'ready';
+    refreshControls();
+    showError('Trình duyệt chưa cho khóa con trỏ. Nhấn nút bên dưới để đo tiếp; nếu vẫn không được, đợi vài giây rồi nhấn lại.');
+    lock.focus();
   }
   function onLock() {
-    if (state !== 'ready' || !assets || !targetCase) return;
-    const owned = assets;
-    assets = null;
-    const definition = targetCase;
+    if (state !== 'ready' || !targetCase) return;
+    preparingSinceMs += now() - waitingSinceMs;
+    void startCase(targetCase);
+  }
+  async function startCase(definition: BenchmarkCase) {
+    if (!assets) return;
     const id = ++attempt;
     state = 'starting';
+    clearError();
     refreshControls();
+    showProgress(definition, 'loading');
+    const target = element('canvas', { id: 'benchmark-canvas', tabIndex: 0 });
+    target.setAttribute('aria-label', 'Khung mô phỏng đang đo hiệu năng');
+    canvas = target;
+    stage.append(target);
+    await takePointer(target, id);
+    if (id !== attempt || !assets) return;
+    if (!holding) {
+      waitForClick();
+      return;
+    }
+    const owned = assets;
+    assets = null;
     runEnvironment = readEnvironment();
-    canvas = element('canvas', { id: 'benchmark-canvas', tabIndex: 0 });
-    canvas.setAttribute('aria-label', 'Khung mô phỏng đang đo hiệu năng');
-    stage.append(canvas);
     const selectedSettings = embedded ? suiteSettings : undefined;
     try {
-      preview = createPreview(canvas, stage, events, {
+      preview = createPreview(target, stage, events, {
         environmentId: definition.environmentId, vehicleId: definition.vehicleId, sceneAssets: owned,
         conditions: definition.conditions,
         worldElements: DEFAULT_WORLD_ELEMENTS,
@@ -578,56 +716,46 @@ export function createBenchmarkPage(
       }, {}, { kind: 'sandbox' });
     } catch {
       owned.dispose();
-      abandon('Không thể khởi tạo bộ kết xuất WebGL. Hãy bật tăng tốc phần cứng rồi thử lại.');
+      stop('Không thể khởi tạo bộ kết xuất WebGL. Hãy bật tăng tốc phần cứng rồi thử lại.');
       return;
     }
-    attachListeners();
-    canvas.focus();
+    target.focus();
     const current = preview;
-    const begin = () => {
-      if (id !== attempt || current !== preview) return;
+    // Browsers can emit one movement event as the lock is acquired; let it pass before the case.
+    later(lockSettleMs, () => {
       if (!current.resume()) {
-        abandon('Không thể bắt đầu mô phỏng. Hãy thử lại.');
+        stop('Không thể bắt đầu mô phỏng. Hãy thử lại.');
         return;
       }
       // Once running, as a driver would: the switches apply on the first simulation step.
       for (const type of definition.switches) current.enqueue({ type });
       const startMs = now();
+      preparations.push(startMs - preparingSinceMs);
       measurement = createMeasurement(startMs, timing);
       warmupEndMs = startMs + timing.warmupMs;
       deadlineMs = warmupEndMs + timing.measurementMs;
       announcedMeasuring = false;
       state = 'running';
-      setStatus('Đang khởi động… giữ yên chuột và phím.');
-    };
-    void current.requestPointerLock().then((locked) => {
-      if (id !== attempt || current !== preview) return;
-      if (!locked) {
-        abandon('Không thể khóa con trỏ. Hãy cho phép quyền này rồi thử lại.');
-        return;
-      }
-      // Browsers can emit one movement event as the lock is acquired; let it pass before the case.
-      if (lockSettleMs > 0) settleTimer = setTimeout(() => { settleTimer = null; begin(); }, lockSettleMs);
-      else begin();
-    }, () => {
-      if (id === attempt && current === preview) abandon('Không thể khóa con trỏ.');
+      showProgress(definition, 'warmup');
     });
   }
+  /** From a finished case to the next, without a click. */
+  async function goOn(next: BenchmarkCase) {
+    const id = ++attempt;
+    targetCase = next;
+    state = 'loading';
+    preparingSinceMs = now();
+    refreshControls();
+    showProgress(next, 'loading');
+    // The pointer first: it would go with the canvas, and take a click to come back.
+    await takePointer(stage, id);
+    if (id !== attempt) return;
+    dropCase();
+    later(restMs, () => void loadCase(next, false));
+  }
   function onCancel() {
-    switch (state) {
-      case 'loading':
-        controller?.abort();
-        abandon(null);
-        break;
-      case 'ready':
-        assets?.dispose();
-        assets = null;
-        abandon(null);
-        break;
-      case 'starting': abandon(null); break;
-      case 'running': invalidateRun('Người dùng đã hủy.'); break;
-      default: break;
-    }
+    if (state === 'running') invalidateRun('Người dùng đã hủy.');
+    else if (state !== 'setup' && state !== 'closed') stop(null);
   }
   function onEditSettings() {
     if (!embedded || state !== 'setup' || suiteSettings === null) return;
@@ -647,7 +775,9 @@ export function createBenchmarkPage(
       generatedAt: new Date().toISOString(), outcomes: [...outcomes.values()], invalidAttempts,
     });
     const stamp = report.generatedAt.replace(/[:.]/g, '-');
-    download(`park-core-benchmark-v${WORKLOAD_VERSION}-${stamp}.json`, JSON.stringify(report));
+    // The two kinds are not compared, so the names tell them apart too.
+    const rate = report.refresh.kind === 'above-60-hz' ? `${report.refresh.hz}hz-` : '';
+    download(`park-core-benchmark-v${WORKLOAD_VERSION}-${rate}${stamp}.json`, JSON.stringify(report));
   }
 
   start.addEventListener('click', onStart);
@@ -665,10 +795,10 @@ export function createBenchmarkPage(
       details.dispose();
       setSettingsLocked(false);
       attempt++;
-      controller?.abort();
-      assets?.dispose();
-      assets = null;
-      dropPreview();
+      letPointerGo();
+      dropCase();
+      detachListeners?.();
+      detachListeners = null;
       start.removeEventListener('click', onStart);
       lock.removeEventListener('click', onLock);
       cancel.removeEventListener('click', onCancel);

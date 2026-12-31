@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMeasurement } from './metrics';
+import { installLockRules } from './pointer-lock-test-utils';
 import { createBenchmarkPage, createEnvironmentReader, downloadJson, type BenchmarkPageOptions } from './page';
 import { BENCHMARK_CASES, REFERENCE_MACHINE, buildReport, workloadSettings, type CaseOutcome } from './report';
 import type { ComputerReading } from './computer';
@@ -17,6 +18,7 @@ const CASES = [
   ['sedan', 'chase', 'park'], ['cuv', 'driver', 'carpark'], ['sedan', 'chase', 'roadside'],
 ] as const;
 const COUNT = CASES.length;
+const ENVIRONMENTS = CASES.map(([, , environment]) => environment);
 const STREET_START = { x: -1.15, z: 28, yawRad: 0 };
 
 interface Live {
@@ -27,6 +29,7 @@ interface Live {
 }
 
 function harness(extra: Partial<BenchmarkPageOptions> = {}) {
+  const rules = installLockRules();
   const root = document.createElement('div');
   document.body.append(root);
   let nowMs = 1000;
@@ -69,13 +72,15 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     loadGate: null as Promise<void> | null,
     loadError: null as Error | null,
     createError: null as Error | null,
-    lock: true,
   };
+  /** Loading, drawing and clearing away, in the order they came. */
+  const order: string[] = [];
   const loadSceneAssets = vi.fn(async (
     env: string, vehicle: string, signal: AbortSignal, _progress?: unknown,
     options?: { npcModels?: readonly string[] },
   ) => {
     loads.push({ vehicle, environment: env, signal, npcModels: options?.npcModels ?? [] });
+    order.push(`load ${env}`);
     if (state.loadGate) await state.loadGate;
     if (state.loadError) throw state.loadError;
     const dispose = vi.fn();
@@ -89,13 +94,18 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     const proto = prototype as Record<string, unknown>;
     const assets = proto.sceneAssets as SceneAssets;
     let disposed = false;
+    order.push(`draw ${proto.environmentId}`);
     const preview = {
-      resume: vi.fn(() => true),
+      // As the real one: it runs only while its own canvas holds the lock, and lets go of that alone.
+      resume: vi.fn(() => document.pointerLockElement === canvas),
       pause: vi.fn(),
       enqueue: vi.fn(),
-      requestPointerLock: vi.fn(async () => state.lock),
       dispose: vi.fn(() => {
-        if (!disposed) { disposed = true; assets.dispose(); }
+        if (disposed) return;
+        disposed = true;
+        order.push(`clear ${proto.environmentId}`);
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+        assets.dispose();
       }),
     } as unknown as Preview;
     expect(canvas.isConnected).toBe(true);
@@ -114,6 +124,7 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     download: (name, text) => downloads.push({ name, text }),
     buildRevision: 'abc123',
     lockSettleMs: 0,
+    restMs: 0,
     readComputer: async () => computer.reading,
     measureRefresh,
     getStorage: () => storage,
@@ -129,12 +140,16 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
     for (const [id, value] of Object.entries(values)) $<HTMLInputElement>(id).value = value;
     $<HTMLInputElement>('meta-confirm-zoom').checked = true;
   }
+  /** The one click of a run, up to the first case warming up. */
   async function begin() {
     $('benchmark-start').click();
     await flush();
-    $('benchmark-lock').click();
-    await flush();
   }
+  const press = (code: string) => {
+    const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+    return event;
+  };
   const live = () => lives[lives.length - 1]!;
   function frame(offset: number, over: Partial<PreviewFrameSample> = {}) {
     live().events.onFrame?.({
@@ -145,10 +160,12 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
   const finishFrames = (over: Partial<PreviewFrameSample> = {}) => {
     for (const t of [10, 20, 30, 40, 50, 60, 70]) frame(t, over);
   };
+  /** One click, and then so many cases to their end. The next one has begun afterwards, if there is one. */
   async function runCases(count: number, over: Partial<PreviewFrameSample> = {}) {
+    await begin();
     for (let index = 0; index < count; index++) {
-      await begin();
       finishFrames(over);
+      await flush();
     }
   }
   const report = () => {
@@ -157,7 +174,7 @@ function harness(extra: Partial<BenchmarkPageOptions> = {}) {
   };
   return {
     root, page, $, flush, fill, begin, live, lives, frame, finishFrames, runCases, report, downloads, state,
-    environment, assetsMade, loads, loadSceneAssets, createPreview, saved, storage, computer, measureRefresh,
+    rules, order, press, environment, assetsMade, loads, loadSceneAssets, createPreview, saved, storage, computer, measureRefresh,
     setNow: (value: number) => { nowMs = value; },
   };
 }
@@ -171,6 +188,7 @@ function setup(extra: Partial<BenchmarkPageOptions> = {}) {
 beforeEach(() => { document.body.innerHTML = ''; });
 afterEach(() => {
   current?.page.dispose();
+  current?.rules.uninstall();
   current = null;
   vi.restoreAllMocks();
   history.replaceState(null, '', '/');
@@ -199,18 +217,22 @@ describe('setup validation', () => {
     h.$('benchmark-start').click();
     expect(h.loadSceneAssets).not.toHaveBeenCalled();
 
-    h.fill({ 'meta-refresh': '144' });
-    h.$('benchmark-start').click();
-    expect(h.loadSceneAssets).not.toHaveBeenCalled();
-
     h.fill({ 'meta-cpu': '  ' });
     h.$('benchmark-start').click();
     expect(h.loadSceneAssets).not.toHaveBeenCalled();
   });
 
-  it('keeps export disabled until a case result exists', () => {
+  it('says why it does not measure on a screen below 60 Hz', async () => {
     const h = setup();
-    expect(h.$<HTMLButtonElement>('benchmark-export').disabled).toBe(true);
+    h.fill({ 'meta-refresh': '50' });
+    await h.begin();
+    expect(h.loadSceneAssets).not.toHaveBeenCalled();
+    expect(h.root.querySelector('[role="alert"]')!.textContent).toMatch(/50 Hz.*57 khung hình mỗi giây.*60 Hz trở lên/);
+  });
+
+  it('shows no report button before there is a result', () => {
+    const h = setup();
+    expect(h.$<HTMLButtonElement>('benchmark-export')).toMatchObject({ disabled: true, hidden: true });
   });
 
   it('says on both pages how long a case takes', () => {
@@ -351,18 +373,28 @@ describe('filling in the details of the computer (#219)', () => {
     expect(boxes(h).cpu).toBe('Ryzen 7 7800X3D');
   });
 
-  it('fills in another refresh rate as it is, and says that 60 is needed', async () => {
+  it('takes a faster screen as it is, and says that the report tells (#227)', async () => {
     const h = setup();
     h.computer.refreshHz = 144;
     await press(h);
     expect(boxes(h).refresh).toBe('144');
-    expect(source(h, 'refresh').textContent).toMatch(/144 Hz.*60 Hz/);
-    expect(announced(h)).toMatch(/144 Hz.*60 Hz/);
+    expect(source(h, 'refresh').textContent).toBe('Vừa đo trên màn hình này. Báo cáo sẽ ghi rõ là trên 60 Hz.');
+    expect(announced(h)).not.toContain('Hz');
+    expect(h.$('meta-refresh-hint').textContent).toBe('Từ 60 trở lên');
+  });
+
+  it('fills in a slower refresh rate as it is, and says that 60 is needed', async () => {
+    const h = setup();
+    h.computer.refreshHz = 50;
+    await press(h);
+    expect(boxes(h).refresh).toBe('50');
+    expect(source(h, 'refresh').textContent).toMatch(/50 Hz.*60 Hz/);
+    expect(announced(h)).toMatch(/50 Hz.*60 Hz/);
     // Once the screen is set right, another press measures again.
     h.computer.refreshHz = 60;
     await press(h);
     expect(boxes(h).refresh).toBe('60');
-    expect(source(h, 'refresh').textContent).not.toContain('144');
+    expect(source(h, 'refresh').textContent).toBe('Vừa đo trên màn hình này.');
   });
 
   it('leaves a hidden name empty, and a refresh rate that could not be measured', async () => {
@@ -418,9 +450,8 @@ describe('filling in the details of the computer (#219)', () => {
     await press(h);
     expect(announced(h)).toContain('Đã điền 0 trên 7 ô.');
     h.fill();
-    h.$('benchmark-start').click();
-    await h.flush();
-    expect(h.$('benchmark-lock').hidden).toBe(false);
+    await h.begin();
+    expect(h.createPreview).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing more once the page is closed', async () => {
@@ -439,9 +470,9 @@ describe('the suite of cases', () => {
   it('runs the fixed cases in order with the fixed workload and exports a complete test-only report', async () => {
     const h = setup();
     h.fill();
+    await h.begin();
     for (const [vehicle, camera, environment] of CASES) {
-      await h.begin();
-      const { prototype } = h.live();
+      const { prototype, preview } = h.live();
       expect(h.loads.at(-1)).toMatchObject({ environment, vehicle });
       expect(prototype).toMatchObject({
         environmentId: environment, vehicleId: vehicle, source: 'keyboard',
@@ -451,13 +482,14 @@ describe('the suite of cases', () => {
         },
       });
       h.finishFrames();
-      expect(h.live().preview.dispose).toHaveBeenCalledTimes(1);
+      await h.flush();
+      expect(preview.dispose).toHaveBeenCalledTimes(1);
     }
     expect(h.assetsMade).toHaveLength(COUNT);
     for (const asset of h.assetsMade) expect(asset.dispose).toHaveBeenCalledTimes(1);
     const report = h.report();
     expect(report).toMatchObject({
-      schemaVersion: 4, workloadVersion: 7, buildRevision: 'abc123',
+      schemaVersion: 5, workloadVersion: 7, buildRevision: 'abc123',
       timing: { warmupMs: 20, measurementMs: 50, testOnly: true },
       suite: { status: 'complete', completeCases: COUNT, requiredCases: COUNT, measuredVerdict: 'ineligible-test-only' },
       referenceEvidence: 'not-assessed',
@@ -522,10 +554,6 @@ describe('the suite of cases', () => {
     const h = setup();
     h.fill();
     await h.runCases(COUNT - 1);
-    expect(h.$('benchmark-start').textContent)
-      .toBe('Tải và chuẩn bị: Sedan · camera bám xe · Đường 1 chiều, ban đêm, giông bão');
-
-    await h.begin();
     expect(h.live().prototype).toMatchObject({
       environmentId: 'roadside', conditions: { timeOfDay: 'night', weather: 'storm' }, startAt: STREET_START,
       worldElements: { cars: true, pedestrians: true, obstacles: true },
@@ -580,11 +608,11 @@ describe('the suite of cases', () => {
     h.fill({
       'meta-cpu': 'AMD Ryzen 7 7800X3D', 'meta-gpu': 'AMD Radeon RX 7700 XT', 'meta-ram': '32 GB DDR5',
     });
-    await h.begin();
-    h.finishFrames();
+    await h.runCases(1);
+    h.$('benchmark-cancel').click();
     const report = h.report();
     expect(report.suite).toMatchObject({ status: 'incomplete', completeCases: 1 });
-    expect(report.cases).toHaveLength(1);
+    expect(report.cases.map((c: any) => c.status)).toEqual(['complete', 'invalid']);
     expect(report.actualMachine).toMatchObject({ cpu: 'AMD Ryzen 7 7800X3D', refreshHz: 60 });
     expect(report.referenceEvidence).toBe('not-assessed');
     expect(JSON.stringify(report)).not.toMatch(/validated"?:\s*true|reference[- ]hardware validated/i);
@@ -594,8 +622,8 @@ describe('the suite of cases', () => {
     const h = setup();
     h.environment.renderer = null;
     h.fill();
-    await h.begin();
-    h.finishFrames();
+    await h.runCases(1);
+    h.press('Escape');
     expect(h.report().renderer).toEqual({ available: false, vendor: null, renderer: null });
   });
 
@@ -646,6 +674,7 @@ describe('the suite of cases', () => {
       h.environment.fullScreen = true;
       h.environment.screen = { width: 1400, height: 875 };
       await h.runCases(1, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
+      h.press('Escape');
       const report = h.report();
       expect(report.cases[0]).toMatchObject({ status: 'complete', drawingBuffer: { width: 1920, height: 1200 } });
       expect(report.display).toMatchObject({ fullScreen: true, screen: { width: 1400, height: 875 } });
@@ -658,6 +687,7 @@ describe('the suite of cases', () => {
       h.environment.viewport = { width: 1097, height: 686 };
       h.environment.devicePixelRatio = 1.75;
       await h.runCases(1, { drawingWidthPx: 1920, drawingHeightPx: 1200 });
+      h.press('Escape');
       const report = h.report();
       expect(report.cases[0]).toMatchObject({ status: 'complete', drawingBuffer: { width: 1920, height: 1200 } });
       expect(report.display).toMatchObject({ fullScreen: false, window: { width: 1200, height: 750 } });
@@ -718,6 +748,279 @@ describe('the suite of cases', () => {
   });
 });
 
+describe('one click for the whole run (#227)', () => {
+  const status = (h: Harness) => h.$('benchmark-status').textContent!;
+  const alertText = (h: Harness) => h.root.querySelector<HTMLElement>('.bm-alert[role="alert"]')!.textContent;
+  const panel = (h: Harness) => h.root.querySelector<HTMLElement>('.bm-panel')!;
+  const moveMouse = () => {
+    const event = new MouseEvent('mousemove');
+    Object.defineProperty(event, 'movementX', { value: 3 });
+    document.dispatchEvent(event);
+  };
+
+  it('needs no other click: the lock goes from case to case and is let go at the end', async () => {
+    const h = setup();
+    h.fill();
+    await h.runCases(COUNT);
+    expect(h.createPreview).toHaveBeenCalledTimes(COUNT);
+    expect(h.report().suite.status).toBe('complete');
+    expect(h.rules.requests.filter(({ from }) => from !== 'move')).toEqual([{ target: 'benchmark-stage', from: 'click' }]);
+    expect(h.rules.requests.map(({ target }) => target)).toEqual(
+      ENVIRONMENTS.flatMap(() => ['benchmark-stage', 'benchmark-canvas']));
+    expect(document.pointerLockElement).toBeNull();
+    expect(panel(h).hidden).toBe(false);
+  });
+
+  it('clears one case away before it loads the next, and draws nothing before that is loaded', async () => {
+    const h = setup();
+    h.fill();
+    await h.runCases(COUNT);
+    expect(h.order).toEqual(ENVIRONMENTS.flatMap((name) => [`load ${name}`, `draw ${name}`, `clear ${name}`]));
+  });
+
+  it('rests between two cases, and stops there when asked', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = setup({ restMs: undefined });
+      h.fill();
+      h.$('benchmark-start').click();
+      await vi.advanceTimersByTimeAsync(0);
+      h.finishFrames();
+      await vi.advanceTimersByTimeAsync(900);
+      expect(h.order).toEqual(['load garage', 'draw garage', 'clear garage']);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(h.loads).toHaveLength(2);
+      h.finishFrames();
+      await vi.advanceTimersByTimeAsync(500);
+      h.press('Escape');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(h.loads).toHaveLength(2);
+      expect(document.pointerLockElement).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('says which case it is and about how long is left, and does not change that while it measures', async () => {
+    const h = setup({ timing: { warmupMs: 5000, measurementMs: 10000 } });
+    h.fill();
+    let release!: () => void;
+    h.state.loadGate = new Promise<void>((resolve) => { release = resolve; });
+    expect(h.$('benchmark-start').textContent).toBe('Đo cả 6 tình huống');
+    await h.begin();
+    // Six times 5 s and 10 s, and a guess of 4 s to prepare each.
+    expect(status(h)).toBe('Tình huống 1/6 · Đang tải Hầm gửi xe B1, giữa trưa, trời quang · Còn khoảng 1 phút 55 giây');
+    h.setNow(7000);
+    release();
+    await h.flush();
+    // It took 6 s, so the others may as well.
+    expect(status(h)).toBe('Tình huống 1/6 · Đang khởi động, giữ yên chuột và phím · Còn khoảng 2 phút');
+    h.frame(11001);
+    const measuring = 'Tình huống 1/6 · Đang đo, giữ yên chuột và phím · Còn khoảng 1 phút 55 giây';
+    expect(status(h)).toBe(measuring);
+    h.frame(16000);
+    expect(status(h)).toBe(measuring);
+    h.frame(21002);
+    expect(status(h)).toContain('Tình huống 2/6 · Đang tải Đường hai chiều');
+  });
+
+  it('shows the report button when all is done, and nothing is saved by itself', async () => {
+    const h = setup();
+    h.fill();
+    await h.runCases(COUNT);
+    expect(h.downloads).toEqual([]);
+    expect(h.$<HTMLButtonElement>('benchmark-export')).toMatchObject({ hidden: false, disabled: false });
+    expect(document.activeElement).toBe(h.$('benchmark-export'));
+    expect(status(h)).toBe('Đã đo xong cả 6 tình huống.');
+    expect(h.$('benchmark-start').textContent).toBe('Đã hoàn tất 6 tình huống');
+  });
+
+  it('repeats a stopped case and goes on with the rest, and the finished ones stay', async () => {
+    const h = setup();
+    h.fill();
+    await h.runCases(2);
+    h.frame(10);
+    moveMouse();
+    await h.flush();
+    expect(document.pointerLockElement).toBeNull();
+    expect(panel(h).hidden).toBe(false);
+    expect(alertText(h)).toBe('Tình huống 3/6 bị dừng: Phát hiện chuyển động chuột. ' +
+      'Kết quả đã đo vẫn được giữ. Nhấn nút bên dưới để đo lại tình huống này.');
+    const start = h.$<HTMLButtonElement>('benchmark-start');
+    expect(start.textContent).toBe('Đo lại tình huống 3/6 và đo tiếp');
+    expect(document.activeElement).toBe(start);
+
+    await h.runCases(COUNT - 2);
+    expect(h.loads.map(({ environment }) => environment))
+      .toEqual([...ENVIRONMENTS.slice(0, 3), ...ENVIRONMENTS.slice(2)]);
+    const report = h.report();
+    expect(report.suite).toMatchObject({ status: 'complete', completeCases: COUNT });
+    expect(report.invalidAttempts).toEqual([{ caseId: BENCHMARK_CASES[2]!.id, reason: 'Phát hiện chuyển động chuột.' }]);
+  });
+
+  it('does not press the button for a key that was meant for nothing', async () => {
+    const h = setup();
+    h.fill();
+    await h.begin();
+    // The button has the focus next: a browser would press it with the same key.
+    expect(h.press('Enter').defaultPrevented).toBe(true);
+    await h.begin();
+    expect(h.press('Space').defaultPrevented).toBe(true);
+    await h.begin();
+    expect(h.press('F11').defaultPrevented).toBe(false);
+  });
+
+  it('is not disturbed by a touch between two cases', async () => {
+    const h = setup();
+    h.fill();
+    await h.begin();
+    let release!: () => void;
+    h.state.loadGate = new Promise<void>((resolve) => { release = resolve; });
+    h.finishFrames();
+    await h.flush();
+    moveMouse();
+    h.press('KeyA');
+    window.dispatchEvent(new Event('resize'));
+    release();
+    await h.flush();
+    h.finishFrames();
+    await h.flush();
+    h.press('Escape');
+    expect(h.report().cases.map((c: any) => c.status)).toEqual(['complete', 'complete', 'invalid']);
+  });
+
+  it.each([
+    ['Escape', (h: Harness) => { h.press('Escape'); }],
+    // What Chrome and Edge do with Escape: the page sees no key, only that the lock is gone.
+    ['the lock being lost', (h: Harness) => h.rules.takeAway()],
+    ['the stop button', (h: Harness) => h.$('benchmark-cancel').click()],
+  ])('stops while it loads the next case on %s, and goes on from there', async (_what, stop) => {
+    const h = setup();
+    h.fill();
+    await h.begin();
+    let release!: () => void;
+    h.state.loadGate = new Promise<void>((resolve) => { release = resolve; });
+    h.finishFrames();
+    await h.flush();
+    stop(h);
+    expect(h.loads[1]!.signal.aborted).toBe(true);
+    release();
+    await h.flush();
+    expect(h.assetsMade[1]!.dispose).toHaveBeenCalledTimes(1);
+    expect(h.createPreview).toHaveBeenCalledTimes(1);
+    expect(document.pointerLockElement).toBeNull();
+    expect(h.$('benchmark-start').textContent).toBe('Đo tiếp từ tình huống 2/6');
+    // Nothing was measured, so nothing is invalid.
+    expect(h.report()).toMatchObject({ suite: { completeCases: 1 }, invalidAttempts: [] });
+
+    await h.runCases(COUNT - 1);
+    expect(h.report().suite.status).toBe('complete');
+  });
+
+  it('does not keep the pointer when it was stopped before the browser gave it', async () => {
+    const h = setup();
+    h.fill();
+    h.$('benchmark-start').click();
+    h.$('benchmark-cancel').click();
+    await h.flush();
+    expect(h.rules.requests).toHaveLength(1);
+    expect(document.pointerLockElement).toBeNull();
+    expect(h.createPreview).not.toHaveBeenCalled();
+    expect(h.assetsMade[0]!.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Escape from the settings around it, as long as it runs', async () => {
+    const h = setup({ embedded: true });
+    const outside = vi.fn();
+    document.body.addEventListener('keydown', outside);
+    try {
+      await h.begin();
+      h.press('Escape');
+      expect(outside).not.toHaveBeenCalled();
+      expect(panel(h).hidden).toBe(false);
+      h.press('Escape');
+      expect(outside).toHaveBeenCalledTimes(1);
+    } finally { document.body.removeEventListener('keydown', outside); }
+  });
+
+  describe('when the browser refuses the lock', () => {
+    it('waits before the first case with one button, and has it loaded already', async () => {
+      const h = setup();
+      h.rules.allowed = false;
+      h.fill();
+      await h.begin();
+      const lock = h.$<HTMLButtonElement>('benchmark-lock');
+      expect(lock.hidden).toBe(false);
+      expect(h.$('benchmark-start').hidden).toBe(true);
+      expect(document.activeElement).toBe(lock);
+      expect(lock.textContent).toBe('Khóa con trỏ và đo tiếp');
+      expect(alertText(h)).toContain('chưa cho khóa con trỏ');
+      expect(h.createPreview).not.toHaveBeenCalled();
+
+      // Refused again, as Chrome does for a second after Escape.
+      lock.click();
+      await h.flush();
+      expect(lock.hidden).toBe(false);
+      expect(h.assetsMade[0]!.dispose).not.toHaveBeenCalled();
+
+      h.rules.allowed = true;
+      lock.click();
+      await h.flush();
+      expect(h.loads).toHaveLength(1);
+      expect(alertText(h)).toBe('');
+      for (let index = 0; index < COUNT; index++) { h.finishFrames(); await h.flush(); }
+      expect(h.report()).toMatchObject({ suite: { status: 'complete' }, invalidAttempts: [] });
+      expect(h.rules.requests.filter(({ from }) => from === 'click')).toHaveLength(3);
+    });
+
+    it('waits before each case where the lock cannot be moved, and loses nothing', async () => {
+      const h = setup();
+      h.rules.movable = false;
+      h.fill();
+      await h.begin();
+      for (let index = 0; index < COUNT; index++) {
+        // The pointer is free, or nobody could press the button.
+        expect(document.pointerLockElement).toBeNull();
+        expect(h.root.querySelector('#benchmark-canvas')).toBeNull();
+        h.$('benchmark-lock').click();
+        await h.flush();
+        h.finishFrames();
+        await h.flush();
+      }
+      expect(h.loads.map(({ environment }) => environment)).toEqual(ENVIRONMENTS);
+      expect(h.report()).toMatchObject({ suite: { status: 'complete' }, invalidAttempts: [] });
+    });
+  });
+
+  it('says in the results how many frames came in time for a screen above 60 Hz', async () => {
+    for (const embedded of [false, true]) {
+      const h = setup({ embedded, ...(embedded ? { getSettings: () => workloadSettings('driver') } : {}) });
+      h.fill({ 'meta-refresh': '120' });
+      await h.begin();
+      for (const t of [20, 28, 36, 53, 61, 70]) h.frame(t);
+      await h.flush();
+      const text = h.$('benchmark-results').textContent!;
+      expect(text).toContain('80.0% khung hình kịp màn hình 120 Hz');
+      if (!embedded) {
+        h.press('Escape');
+        expect(h.report()).toMatchObject({
+          refresh: { hz: 120, kind: 'above-60-hz' }, cases: [{ screenFrames: { refreshHz: 120, inTime: 4, frames: 5 } }, {}],
+        });
+        expect(h.downloads[0]!.name).toMatch(/^park-core-benchmark-v7-120hz-2.*\.json$/);
+      }
+      h.page.dispose();
+      h.rules.uninstall();
+    }
+  });
+
+  it('gives a verdict in the settings above 60 Hz too, and leaves out the screen where frames are capped', async () => {
+    const h = setup({ embedded: true, getSettings: () => ({ ...workloadSettings('driver'), frameRateCap: 60 }) });
+    h.fill({ 'meta-refresh': '144' });
+    await h.runCases(1);
+    const item = h.$('benchmark-results').querySelector<HTMLElement>('[data-case-id]')!;
+    expect(item.dataset.comparable).toBe('true');
+    expect(item.textContent).not.toContain('kịp màn hình');
+  });
+});
+
 describe('settings benchmark panel', () => {
   it('uses one graphics-settings snapshot for every case in a suite', async () => {
     const selectedSettings = {
@@ -737,8 +1040,8 @@ describe('settings benchmark panel', () => {
     expect(h.$('benchmark-results').textContent).toContain('Cấu hình được đo: 75%');
 
     currentSettings = { ...selectedSettings, resolutionScale: 0.5 };
-    await h.begin();
-
+    await h.flush();
+    expect(h.lives).toHaveLength(2);
     expect(h.live().prototype.settings).toMatchObject({ resolutionScale: 0.75 });
     expect(getSettings).toHaveBeenCalledOnce();
   });
@@ -753,13 +1056,10 @@ describe('settings benchmark panel', () => {
     h.fill({ 'meta-refresh': '144' });
     h.$<HTMLInputElement>('meta-confirm-zoom').checked = false;
 
-    for (let index = 0; index < COUNT; index++) {
-      await h.begin();
-      expect(locks[locks.length - 1]).toBe(true);
-      h.finishFrames({ drawingWidthPx: 1920, drawingHeightPx: 1080 });
-    }
+    await h.runCases(COUNT, { drawingWidthPx: 1920, drawingHeightPx: 1080 });
 
     expect(locks).toEqual([true]);
+    expect(document.activeElement).toBe(h.$('benchmark-edit-settings'));
     h.$('benchmark-edit-settings').click();
     expect(locks).toEqual([true, false]);
     expect(h.$('benchmark-results').textContent).not.toContain('Sedan');
@@ -798,7 +1098,8 @@ describe('settings benchmark panel', () => {
     expect(text).toContain('không so sánh');
     expect(text).toContain('p95 10.00 ms');
     expect(text).not.toMatch(/đạt mục tiêu|không đạt mục tiêu/);
-    expect(h.live().preview.dispose).toHaveBeenCalledOnce();
+    await h.flush();
+    expect(h.lives[0]!.preview.dispose).toHaveBeenCalledOnce();
     expect(selectedSettings).toMatchObject({
       resolutionScale: 0.75, frameRateCap: 30, antialias: false,
       mirrorQuality: 'low', overheadQuality: 'low',
@@ -868,7 +1169,7 @@ describe('invalidation', () => {
     ['viewport change', (h) => { h.environment.viewport = { width: 1280, height: 720 }; h.frame(15); }],
     ['window blur', () => window.dispatchEvent(new Event('blur'))],
     ['visibility hidden', hidden],
-    ['pointer lock loss', () => document.dispatchEvent(new Event('pointerlockchange'))],
+    ['pointer lock loss', (h) => h.rules.takeAway()],
     ['mouse look', mouse],
     ['steering key', () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }))],
     ['shift key', () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }))],
@@ -898,12 +1199,10 @@ describe('invalidation', () => {
     h.fill();
     await h.begin();
     window.dispatchEvent(new Event('resize'));
-    await h.begin();
-    h.finishFrames();
+    await h.runCases(COUNT);
     const report = h.report();
-    expect(h.loads.map((l) => l.vehicle)).toEqual(['sedan', 'sedan']);
-    expect(report.cases).toHaveLength(1);
-    expect(report.cases[0].status).toBe('complete');
+    expect(h.loads.map((l) => l.environment)).toEqual(['garage', ...ENVIRONMENTS]);
+    expect(report.suite.status).toBe('complete');
     expect(report.invalidAttempts).toEqual([
       expect.objectContaining({ caseId: 'basement-noon-clear', reason: expect.any(String) }),
     ]);
@@ -912,10 +1211,7 @@ describe('invalidation', () => {
   it('ignores pointer-lock acquisition movement during the settle delay, before the case starts', async () => {
     const h = setup({ lockSettleMs: 20 });
     h.fill();
-    h.$('benchmark-start').click();
-    await h.flush();
-    h.$('benchmark-lock').click();
-    await h.flush();
+    await h.begin();
     const event = new MouseEvent('mousemove');
     Object.defineProperty(event, 'movementX', { value: 9 });
     document.dispatchEvent(event);
@@ -923,16 +1219,14 @@ describe('invalidation', () => {
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(h.live().preview.resume).toHaveBeenCalledTimes(1);
     h.finishFrames();
+    h.press('Escape');
     expect(h.report().cases[0].status).toBe('complete');
   });
 
   it('cancels the settle delay without starting the simulation', async () => {
     const h = setup({ lockSettleMs: 20 });
     h.fill();
-    h.$('benchmark-start').click();
-    await h.flush();
-    h.$('benchmark-lock').click();
-    await h.flush();
+    await h.begin();
     h.$('benchmark-cancel').click();
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(h.live().preview.resume).not.toHaveBeenCalled();
@@ -944,8 +1238,8 @@ describe('invalidation', () => {
     h.fill();
     document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     window.dispatchEvent(new Event('resize'));
-    await h.begin();
-    h.finishFrames();
+    await h.runCases(1);
+    h.press('Escape');
     expect(h.report().cases[0].status).toBe('complete');
   });
 });
@@ -970,9 +1264,10 @@ describe('loading and ownership', () => {
 
   it('disposes loaded but unused assets when cancelled before the lock click', async () => {
     const h = setup();
+    h.rules.allowed = false;
     h.fill();
-    h.$('benchmark-start').click();
-    await h.flush();
+    await h.begin();
+    expect(h.$('benchmark-lock').hidden).toBe(false);
     h.$('benchmark-cancel').click();
     expect(h.assetsMade[0]!.dispose).toHaveBeenCalledTimes(1);
     expect(h.createPreview).not.toHaveBeenCalled();
@@ -987,9 +1282,10 @@ describe('loading and ownership', () => {
     expect(h.$('benchmark-status').textContent).toMatch(/\S/);
     expect(h.$('benchmark-status').getAttribute('role')).toBe('status');
     expect(h.root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.pointerLockElement).toBeNull();
     h.state.loadError = null;
-    await h.begin();
-    h.finishFrames();
+    await h.runCases(1);
+    h.press('Escape');
     expect(h.report().cases[0].status).toBe('complete');
   });
 
@@ -1001,17 +1297,7 @@ describe('loading and ownership', () => {
     expect(h.assetsMade[0]!.dispose).toHaveBeenCalledTimes(1);
     expect(h.root.querySelector('[role="alert"]')).not.toBeNull();
     expect(h.$<HTMLButtonElement>('benchmark-start').disabled).toBe(false);
-  });
-
-  it('abandons the attempt without a result when pointer lock is denied', async () => {
-    const h = setup();
-    h.fill();
-    h.state.lock = false;
-    await h.begin();
-    expect(h.live().preview.dispose).toHaveBeenCalledTimes(1);
-    expect(h.live().preview.resume).not.toHaveBeenCalled();
-    expect(h.$<HTMLButtonElement>('benchmark-export').disabled).toBe(true);
-    expect(h.$<HTMLButtonElement>('benchmark-start').disabled).toBe(false);
+    expect(document.pointerLockElement).toBeNull();
   });
 
   it('disposes the owned preview once and removes every listener on dispose', async () => {
@@ -1026,6 +1312,7 @@ describe('loading and ownership', () => {
     const { preview } = h.live();
     h.page.dispose();
     h.page.dispose();
+    h.rules.uninstall();
     expect(preview.dispose).toHaveBeenCalledTimes(1);
     expect(h.assetsMade[0]!.dispose).toHaveBeenCalledTimes(1);
     const unmatched = (on: typeof win, off: typeof win) => on.mock.calls.filter(([type, fn]) =>
@@ -1104,6 +1391,38 @@ describe('report building and export', () => {
     expect(partial.suite).toMatchObject({ status: 'incomplete', measuredVerdict: 'incomplete' });
   });
 
+  describe('on a screen above 60 Hz (#227)', () => {
+    const at = (refreshHz: number, intervalMs: number) => buildReport({
+      ...base, machine: { ...base.machine, refreshHz },
+      outcomes: BENCHMARK_CASES.map(({ id }) => ({ ...productionOutcome(intervalMs), caseId: id })), invalidAttempts: [],
+    });
+
+    it('keeps the same limits, says what kind of report it is, and counts the frames in time without a limit', () => {
+      const report = at(144, 14);
+      expect(report.refresh).toMatchObject({ hz: 144, kind: 'above-60-hz', note: expect.stringContaining('60 Hz') });
+      expect(report.targets).toMatchObject({ p95MaxMs: 18, meanFpsMin: 57, totalLossS: 0 });
+      // Every second refresh of 144 Hz: good enough for the target, and never in time for the screen.
+      expect(report.suite.measuredVerdict).toBe('pass');
+      expect(report.cases[0]!.criteria).toEqual({
+        p95Ms: { limit: 18, actual: 14, pass: true }, meanFps: { limit: 57, actual: expect.closeTo(71.4, 1), pass: true },
+        lossS: { limit: 0, actual: 0, pass: true },
+      });
+      const { intervalCount } = report.cases[0]!.metrics!;
+      expect(report.cases[0]!.screenFrames).toEqual({ refreshHz: 144, inTime: 0, frames: intervalCount, share: 0 });
+      expect(at(75, 14).cases[0]!.screenFrames).toMatchObject({ refreshHz: 75, share: 1 });
+    });
+
+    it('fails there for the same reasons as at 60 Hz', () => {
+      expect(at(144, 20).suite.measuredVerdict).toBe('fail');
+    });
+
+    it('leaves a report at 60 Hz as comparable as it was', () => {
+      const report = at(60, 16);
+      expect(report).toMatchObject({ schemaVersion: 5, workloadVersion: 7, refresh: { hz: 60, kind: 'at-60-hz', note: null } });
+      expect(report.cases.every(({ screenFrames }) => screenFrames === null)).toBe(true);
+    });
+  });
+
   it('gives no verdict at another size, but says whether each limit was kept there', () => {
     const outcomes = BENCHMARK_CASES.map(({ id }) => ({
       ...productionOutcome(16), caseId: id, drawingBuffer: { width: 1920, height: 1200 },
@@ -1157,15 +1476,19 @@ describe('benchmark panel styling hooks', () => {
     h.$('benchmark-start').click();
     await h.flush();
     expect(barOf(h).dataset.state).toBe('loading');
+    h.rules.takeAway();
+    h.rules.allowed = false;
+    await h.begin();
     release();
     await h.flush();
     expect(barOf(h).dataset.state).toBe('ready');
+    h.rules.allowed = true;
     h.$('benchmark-lock').click();
     await h.flush();
     expect(barOf(h).dataset.state).toBe('measuring');
-    expect(h.$('benchmark-status').textContent).toBe('Đang khởi động… giữ yên chuột và phím.');
+    expect(h.$('benchmark-status').textContent).toContain('Đang khởi động, giữ yên chuột và phím');
     h.frame(30); // after warm-up end (1020), before the deadline (1070)
-    expect(h.$('benchmark-status').textContent).toBe('Đang đo… giữ yên chuột và phím.');
+    expect(h.$('benchmark-status').textContent).toContain('Đang đo, giữ yên chuột và phím');
     expect(barOf(h).dataset.state).toBe('measuring');
   });
 

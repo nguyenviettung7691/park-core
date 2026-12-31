@@ -31,6 +31,10 @@ describe('reference comparability', () => {
     expect(isReferenceComparable(referenceSetup)).toBe(true);
   });
 
+  it.each([75, 120, 144, 240])('has the same target for a screen of %i Hz (#227)', (refreshHz) => {
+    expect(isReferenceComparable({ ...referenceSetup, refreshHz })).toBe(true);
+  });
+
   it('accepts a drawing that the page rounds to a pixel or two', () => {
     expect(isReferenceComparable({ ...referenceSetup, drawingWidthPx: 2559 })).toBe(true);
     expect(isReferenceComparable({ ...referenceSetup, drawingHeightPx: 1438 })).toBe(true);
@@ -40,7 +44,7 @@ describe('reference comparability', () => {
   it.each([
     ['width', { drawingWidthPx: 1920 }],
     ['height', { drawingHeightPx: 1080 }],
-    ['refresh rate', { refreshHz: 144 }],
+    ['refresh rate', { refreshHz: 59 }],
     ['browser zoom', { browserZoomPercent: 90 }],
     ['machine details', { machineDetailsProvided: false }],
     ['missing drawing size', { drawingWidthPx: null }],
