@@ -52,4 +52,11 @@ describe('benchmark stylesheets', () => {
     expect(rule![1]).toMatch(/position:\s*(sticky|static)/);
     expect(css.match(/\.bm-bar\s*\{([^}]*)\}/)![1]).toMatch(/position:\s*fixed/);
   });
+
+  it('embedded status card is at the top of the page while a run covers it', () => {
+    const css = read('style.css');
+    const rule = css.match(/\.bm-root\[data-embedded='true'\] \.bm-bar:is\(\[data-state='loading'\], \[data-state='measuring'\]\)\s*\{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/position:\s*fixed/);
+  });
 });

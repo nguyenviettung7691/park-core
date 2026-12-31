@@ -34,6 +34,16 @@
   max-width: none;
 }
 
+/* While a run covers the page, the card is where it is on the page of its own. */
+.bm-root[data-embedded='true'] .bm-bar:is([data-state='loading'], [data-state='measuring']) {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
 .bm-dot {
   flex: 0 0 auto;
   width: 10px;
@@ -116,6 +126,11 @@
   inset: 0;
   z-index: 0;
   background: #000;
+}
+
+/* Between two cases the stage is black and has no canvas. The filter of the popup would hold it inside the popup. */
+#screen-layer .app-popup:has(.bm-stage:not([hidden])) {
+  backdrop-filter: none;
 }
 
 .bm-stage canvas {

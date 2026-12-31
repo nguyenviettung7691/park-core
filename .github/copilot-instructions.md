@@ -23,7 +23,7 @@
 
 ### Rendering (Three.js)
 
-- Treat 1440p at 60 Hz as the approved benchmark target (p95 <=18 ms, mean >=57 FPS, zero loss), not a verified compatibility guarantee; 144 Hz remains optional and unverified.
+- Treat 1440p at 60 Hz or more as the approved benchmark target (p95 <=18 ms, mean >=57 FPS, zero loss, the same for every screen), not a verified compatibility guarantee; more than 60 Hz can be measured, but no result exists yet.
 - **Lighting:** Author models unlit; the app lights them at load for the shipped weather and times of day. No dynamic shadows.
 - **Mirrors:** Implement rearview and side mirrors using RenderTargets, but cap their update rate to 15 FPS to conserve draw calls.
 - **360 Camera:** Simulate via a single high-altitude orthographic camera facing downward, composited on top of the UI.
