@@ -20,7 +20,7 @@ Bên trái bảng kết quả là lượt lái của bạn nhìn từ trên xu�
 1. **Chỗ xe bắt đầu.** Lúc đó đầu xe hướng lên trên trong hình.
 2. **Ô đỗ.** Khung màu xanh lá.
 3. **Chỗ dừng.** Mỗi chấm trắng là một lần xe dừng giữa đường.
-4. **Khoảng cách gần nhất.** Hình thoi xanh dương là chỗ cảm biến đo được vật ở gần xe nhất. Khi bạn chưa đạt, hình có dấu X đỏ ở chỗ có lỗi thay cho dấu này.
+4. **Khoảng cách gần nhất.** Hình thoi xanh dương là chỗ cảm biến đo được vật ở gần xe nhất. Khi bạn chưa đạt, hình có dấu X đỏ ở chỗ có lỗi thay cho dấu này. Hình không vẽ người và xe đang chạy, nên cạnh hai dấu này có khi không có gì.
 5. **{ui:pathSlider}.** Kéo thanh trượt, hoặc nhấn phím mũi tên trái và phải, để đưa xe đi lại từng đoạn.
 
 Danh sách bên cạnh hình ghi cùng những điều đó bằng chữ.

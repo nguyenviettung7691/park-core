@@ -20,7 +20,7 @@ On the left of the result panel is your attempt seen from above. A solid violet 
 1. **The start.** The front of the car then points up in the picture.
 2. **The bay.** The green frame.
 3. **A stop.** Each white dot is a place where the car stopped on its way.
-4. **The closest distance.** The blue diamond is where the sensors measured something nearest to the car. If you did not pass, a red X shows the place of the fault instead.
+4. **The closest distance.** The blue diamond is where the sensors measured something nearest to the car. If you did not pass, a red X shows the place of the fault instead. People and moving cars are not drawn, so either mark can stand beside nothing.
 5. **{ui:pathSlider}.** Drag the slider, or press the left and right arrow keys, to move the car along its way again.
 
 The list beside the picture says the same in words.
