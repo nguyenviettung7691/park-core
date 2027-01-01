@@ -25,7 +25,7 @@ You can look to both sides, up, down and behind you.
 
 On a gamepad, use the right stick to look around and press {pad:recenter} to look straight ahead at once. The buttons for quick glances are in [chapter 4](04-controls.md).
 
-> Lost your direction? Press {key:pause}, open {ui:settingsTitle} and choose {ui:recenterView}.
+> Lost your direction? Press {key:pause}, open {ui:settingsTitle} and choose {ui:recenterView}. The picture on the right changes at once.
 
 ## The three mirrors
 

@@ -9,6 +9,8 @@ Phần cài đặt giúp bạn ngồi đúng tầm mắt, hình chạy mượt v
 1. Trên màn hình chính, nhấn {ui:settingsTitle}. Khi đang lái, nhấn {key:pause} rồi chọn {ui:settingsTitle}.
 2. Chọn mục cần đổi, rồi kéo xuống để thấy hết.
 
+Khi đang lái, phần cài đặt mở ở bên trái, đúng chỗ của bảng tạm dừng. Hình lái vẫn hiện ở bên phải, nên bạn thấy ngay thay đổi của mình.
+
 Riêng phần {ui:settingsGroupGraphics} chỉ đổi được khi bạn mở từ màn hình chính. Phần {ui:settingsGroupInput} ở mục {ui:inputTab} được hướng dẫn trong [chương 4](04-controls.md).
 
 ## {ui:settingsGroupView}
@@ -19,8 +21,17 @@ Phần này nằm ở mục {ui:viewTab}. Ghế đúng tầm thì bạn thấy r
 
 1. Kéo {ui:driverFov} sang phải để nhìn được rộng hơn. Mọi vật sẽ trông nhỏ và xa hơn.
 2. Kéo {ui:seatForeAft} để lùi hoặc tiến ghế tối đa 10 cm. Kéo {ui:seatHeight} để nâng hoặc hạ ghế vài xăng-ti-mét.
-3. Chưa ưng ý? Nhấn {ui:resetSeat}. Mỗi xe nhớ vị trí ghế riêng.
+3. Chưa ưng ý? Nhấn một nút đặt lại ở cuối phần này, như bảng dưới đây. Mỗi xe nhớ vị trí ghế và gương riêng.
 4. Muốn tự chọn lúc đánh lái? Tắt {ui:steeringCues}. Thẻ bước sẽ thôi chỉ từng lần đánh lái như ở [chương 8](08-lessons.md).
+
+| Nút | Đưa về như ban đầu |
+|---|---|
+| {ui:recenterView} | Hướng nhìn: thẳng về phía trước. Nút này chỉ có khi đang lái |
+| {ui:resetMirrors} | Cả ba gương của xe |
+| {ui:resetDriverFov} | {ui:driverFov} trong xe |
+| {ui:resetSeat} | Ghế lái |
+
+Nút mờ đi khi không có gì để đặt lại.
 
 Khi đang lái, bạn chỉ chỉnh được ghế nếu xe đã dừng và ở số P hoặc đã kéo phanh tay. {ui:overheadView}, {ui:reversingCameraView}, {ui:trajectoryView} và gương có ở [chương 6](06-views.md).
 

@@ -25,7 +25,7 @@ Bạn nhìn được sang hai bên, lên, xuống và ngoái ra phía sau.
 
 Trên tay cầm, bạn dùng cần analog phải để nhìn quanh và nhấn {pad:recenter} để nhìn thẳng ngay. Các nút liếc nhanh có ở [chương 4](04-controls.md).
 
-> Lạc hướng nhìn? Nhấn {key:pause}, mở {ui:settingsTitle}, chọn {ui:recenterView}.
+> Lạc hướng nhìn? Nhấn {key:pause}, mở {ui:settingsTitle}, chọn {ui:recenterView}. Hình bên phải đổi ngay.
 
 ## Ba chiếc gương
 

@@ -1,4 +1,7 @@
 [
+  { "edition": 36, "date": "2027-01-01", "ticket": 234,
+    "vi": "Khi xe đã lăn bánh, Park-Core hỏi lại trước khi bỏ lượt lái. Phần cài đặt nhỏ hơn và mở ở bên trái khi bạn đang lái. Các nút đặt lại góc nhìn và gương cho thấy kết quả ngay, và có thêm nút đặt lại góc nhìn dọc. Mọi nút của bảng tạm dừng nay thấy được cả trên màn hình nhỏ. Chương 5 và chương 11 giải thích.",
+    "en": "Once the car has moved, Park-Core asks before it gives up your drive. The settings are smaller and open on the left while you are driving. The buttons that reset the view and the mirrors show their result at once, and a new one resets the vertical angle of view. All buttons of the pause panel are now in view on a small screen too. Chapters 5 and 11 explain it." },
   { "edition": 34, "date": "2026-12-31", "ticket": 228,
     "vi": "Gương trên xe và camera lùi nay để máy tính đỡ phải vẽ nhiều. Vì vậy hình camera lùi chuyển động kém mượt hơn một chút, và hình trong gương cũng vậy khi xe đứng yên hoặc chạy rất chậm. Bạn nhìn vào gương lúc nào, gương có hình mới ngay lúc đó.",
     "en": "The mirrors of the car and the reversing camera now give your computer less to draw. So the picture of the reversing camera moves a little less smoothly, and so do the mirrors while the car stands or goes very slowly. A mirror still has a new picture the moment you look at it." },
