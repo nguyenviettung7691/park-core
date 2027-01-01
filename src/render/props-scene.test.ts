@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import {
-  BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Material,
-} from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3, type Material } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { PropPlacement } from '../world/props';
 import { vehicleTemplate } from '../test/vehicle-template';
@@ -38,24 +36,30 @@ describe('props scene', () => {
     expect(parkedCars[0]).toBe(group.getObjectByName('p1'));
   });
 
-  it('draws every placement of one kind as a single instanced mesh at its pose', () => {
-    const props = createPropsScene(bikes, environment(), vehicleTemplate());
-    const instanced: InstancedMesh[] = [];
-    props.group.traverse((node) => { if (node instanceof InstancedMesh) instanced.push(node); });
-    expect(instanced).toHaveLength(1);
-    const mesh = instanced[0]!;
-    expect(mesh.count).toBe(3);
-    bikes.forEach((placement, index) => {
-      const matrix = new Matrix4();
-      mesh.getMatrixAt(index, matrix);
-      const position = new Vector3(), rotation = new Quaternion(), scale = new Vector3();
-      matrix.decompose(position, rotation, scale);
-      expect(position.toArray()).toEqual([placement.x, 0, placement.z].map((v) => expect.closeTo(v, 6)));
-      const expected = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), placement.yawRad);
-      expect(Math.abs(rotation.dot(expected))).toBeCloseTo(1, 6);
-      expect(scale.toArray()).toEqual([1, 1, 1].map((v) => expect.closeTo(v, 6)));
+  it('draws every placement of every kind as one mesh, each where it stands', () => {
+    const placements: PropPlacement[] = [...bikes, { id: 'r1', kind: 'rock', x: 7, y: 0.4, z: 8, yawRad: -1 }];
+    const env = environment();
+    const props = createPropsScene(placements, env, vehicleTemplate());
+    expect(props.group.children).toHaveLength(1);
+    const { geometry, visible } = props.group.children[0] as Mesh;
+    expect(visible).toBe(true);
+    const corners = new BoxGeometry(0.7, 1.1, 1.9).attributes.position!, at = new Vector3(), expected = new Vector3();
+    expect(geometry.attributes.position!.count).toBe(placements.length * corners.count);
+    placements.forEach(({ x, y = 0, z, yawRad }, n) => {
+      for (let i = 0; i < corners.count; i++) {
+        at.fromBufferAttribute(geometry.attributes.position!, n * corners.count + i);
+        expected.fromBufferAttribute(corners, i).applyAxisAngle(new Vector3(0, 1, 0), yawRad).add(new Vector3(x, y, z));
+        expect(at.distanceTo(expected)).toBeLessThan(1e-6);
+      }
     });
-    expect(mesh.visible).toBe(true);
+    props.dispose();
+  });
+
+  it('keeps props of another look in a mesh of their own', () => {
+    const env = environment();
+    ((env.getObjectByName('RockTemplate') as Mesh).material as MeshBasicMaterial).color.set('#808080');
+    const props = createPropsScene([...bikes, { id: 'r1', kind: 'rock', x: 7, z: 8, yawRad: 0 }], env, vehicleTemplate());
+    expect(props.group.children).toHaveLength(2);
     props.dispose();
   });
 
@@ -86,9 +90,9 @@ describe('props scene', () => {
     });
     const ownedSpies = [...new Set(owned)].map((resource) => vi.spyOn(resource, 'dispose'));
     expect(ownedSpies.length).toBeGreaterThan(2);
-    const instanced = props.group.children.find((node) => node instanceof InstancedMesh) as InstancedMesh;
-    expect(instanced.geometry).not.toBe(template.geometry);
-    expect(instanced.material).not.toBe(template.material);
+    const merged = props.group.getObjectByName('props') as Mesh;
+    expect(merged.geometry).not.toBe(template.geometry);
+    expect(merged.material).not.toBe(template.material);
     props.dispose();
     props.dispose();
     for (const spy of ownedSpies) expect(spy).toHaveBeenCalledTimes(1);

@@ -1,5 +1,5 @@
-import { Vector3, Vector4, type Box3, type Camera, type Matrix4, type Scene } from 'three';
-import { boxCanShow } from '../views/in-picture';
+import { Vector3, Vector4, type Box3, type Camera, type Frustum, type Matrix4, type Scene } from 'three';
+import { edgesIn } from '../views/in-picture';
 
 /*
  * A frame has several pictures: the main view, the mirrors, the cameras of the car, the round mirrors of the map. What
@@ -12,6 +12,8 @@ export interface Picture {
   readonly camera: Camera;
   /** False only when nothing in this box can show. `place` says how the box stands in the world. */
   shows(box: Box3, place: Matrix4): boolean;
+  /** Its edges, for asking about many boxes that stand in the same `place`. Good until the next question. */
+  edges(place: Matrix4): Frustum;
   /** How many pixels long a metre is at the nearest point of the box: infinite when it reaches the camera. */
   pxPerM(box: Box3, place: Matrix4): number;
 }
@@ -27,7 +29,8 @@ export function pictureOf(camera: Camera, heightPx: number): Picture {
   const flat = projection[15] === 1;
   return {
     camera,
-    shows: (box, place) => boxCanShow(box, place, camera),
+    shows: (box, place) => edgesIn(place, camera).intersectsBox(box),
+    edges: (place) => edgesIn(place, camera),
     pxPerM(box, place) {
       if (flat) return scale;
       box.getCenter(middle).applyMatrix4(place);

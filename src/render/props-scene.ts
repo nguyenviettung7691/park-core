@@ -1,7 +1,9 @@
 import {
   Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PROP_SPECS, propCollider, type PropPlacement } from '../world/props';
+import { looksAlike } from './merge-shell';
 import { createParkedVehicle } from './parked-vehicle';
 
 export interface PropsScene {
@@ -14,18 +16,18 @@ export interface PropsScene {
 const UP = new Vector3(0, 1, 0);
 
 /** The environment's hidden single-mesh template for one prop kind. */
-function templateMesh(environment: Object3D, name: string): Mesh {
+function templateMesh(environment: Object3D, name: string): Mesh<BufferGeometry, Material> {
   const template = environment.getObjectByName(name);
   if (!template) throw new Error(`Missing environment node: ${name}`);
   if (!(template instanceof Mesh) || Array.isArray(template.material)) {
     throw new Error(`${name} must be a single mesh`);
   }
-  return template;
+  return template as Mesh<BufferGeometry, Material>;
 }
 
 /**
- * The map's static props: one `InstancedMesh` per template kind (owned geometry/material clones,
- * one draw call per kind) and a parked-vehicle clone per `parked-car`. Owns every clone.
+ * The map's static props: one mesh with every prop of every kind (one more for each other look of material) and a
+ * parked-vehicle clone per `parked-car`. Owns every clone.
  */
 export function createPropsScene(
   placements: readonly PropPlacement[],
@@ -55,19 +57,21 @@ export function createPropsScene(
   const rotation = new Quaternion();
   const position = new Vector3();
   const unit = new Vector3(1, 1, 1);
-  for (const [template, list] of templates) {
-    const name = template.name;
-    const geometry: BufferGeometry = template.geometry.clone();
-    const material: Material = (template.material as Material).clone();
-    const mesh = new InstancedMesh(geometry, material, list.length);
-    mesh.name = `props-${name}`;
-    list.forEach((placement, index) => {
+  const looks: { readonly material: Material; readonly copies: BufferGeometry[] }[] = [];
+  for (const [{ geometry, material }, list] of templates) {
+    let look = looks.find((other) => looksAlike(other.material, material));
+    if (!look) looks.push(look = { material, copies: [] });
+    for (const placement of list) {
       rotation.setFromAxisAngle(UP, placement.yawRad);
       position.set(placement.x, placement.y ?? 0, placement.z);
-      mesh.setMatrixAt(index, matrix.compose(position, rotation, unit));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
+      look.copies.push(geometry.clone().applyMatrix4(matrix.compose(position, rotation, unit)));
+    }
+  }
+  for (const { material, copies } of looks) {
+    const geometry = mergeGeometries(copies) as BufferGeometry | null;
+    if (!geometry) throw new Error('The prop templates do not match each other');
+    const mesh = new Mesh(geometry, material.clone());
+    mesh.name = 'props';
     group.add(mesh);
   }
 

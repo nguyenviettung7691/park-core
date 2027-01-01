@@ -82,6 +82,7 @@ import { createLampLight } from './lamp-light';
 import { switchLamps } from './lamp-switch';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPracticeTarget } from './practice-target';
+import { createMapStretches } from './map-stretches';
 import { createPropsScene } from './props-scene';
 import { mountPictureFrames } from '../views/picture-frames';
 import { createScreenArt } from '../views/screen-art';
@@ -484,7 +485,6 @@ export function createPreview(
       random: prototype.random,
     });
     cleanups.push(() => rainScene.dispose());
-    fitEveryPicture(sceneContent.scene, [(picture) => rainScene.fit(picture)]);
     // Weather only reaches a car that is not under cover; checked at the body each physics step.
     let carCovered = false;
     // Undefined until the first step reports, so every drive opens with its hint (or none).
@@ -531,6 +531,10 @@ export function createPreview(
       },
     );
     cleanups.push(() => views.dispose());
+    // After the views, which look through the triangles of the map.
+    fitEveryPicture(sceneContent.scene, [
+      createMapStretches([prototype.sceneAssets.environment, propsScene.group]), (picture) => rainScene.fit(picture),
+    ]);
     // Everything a drive can show is prepared now, for every number of lights, so that NPC cars, their
     // beams and lamps, and the learner's switches never hold up a frame (#171).
     // Programs are also keyed on whether they draw to the screen or into a picture. The driver may finish
