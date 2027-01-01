@@ -60,6 +60,7 @@ describe('the stretch of a map that a picture draws (#229)', () => {
     mesh.rotation.y = 0.3;
     const all = Array.from({ length: 4000 }, (_, t) => [t * 3, t * 3 + 1, t * 3 + 2].join());
     const fit = createMapStretches([rooted(mesh)]);
+    expect(mesh.geometry.index!.count).toBe(4 * 4000 * 3);
     expect(drawn(mesh)).toHaveLength(4000);
     expect([...drawn(mesh)].sort()).toEqual([...all].sort());
     let sum = 0;
@@ -78,11 +79,11 @@ describe('the stretch of a map that a picture draws (#229)', () => {
     map.updateMatrixWorld(true);
     const meshes: { readonly mesh: Mesh<BufferGeometry>; readonly all: readonly string[] }[] = [];
     map.traverse((node) => {
-      if (!(node instanceof Mesh) || node.geometry.index.count < 3000) return;
+      if (!(node instanceof Mesh) || node.geometry.index.count < 12_000) return;
       node.geometry.setDrawRange(0, node.geometry.index.count);
       meshes.push({ mesh: node, all: drawn(node) });
     });
-    expect(meshes.length).toBeGreaterThan(2);
+    expect(meshes.length).toBe(2);
     const above = new OrthographicCamera(-4, 4, 4, -4, 0, 30);
     above.position.set(9, 12, 3);
     above.rotation.x = -Math.PI / 2;
@@ -102,22 +103,34 @@ describe('the stretch of a map that a picture draws (#229)', () => {
   });
 
   it('takes no draw call for a mesh that is out of the picture, and brings it back', () => {
-    const mesh = scattered(600, [20, 3, 20]);
+    const mesh = scattered(4000, [20, 3, 20]);
     const fit = createMapStretches([rooted(mesh)]);
     fit(pictureOf(camera([0, 1, 30], Math.PI), 1080));
     expect(mesh.visible).toBe(false);
     fit(pictureOf(camera([0, 1, 30], 0), 1080));
     expect(mesh.visible).toBe(true);
-    expect(drawn(mesh).length).toBeGreaterThan(300);
+    expect(drawn(mesh).length).toBeGreaterThan(2000);
+  });
+
+  // Far to near, the walls of the alley took a weak graphics card twice as long as the whole map did before.
+  it.each([0, 1, 2, 3])('begins at the near end for a camera turned by %s quarters', (quarters) => {
+    const mesh = scattered(4000, [50, 6, 70]), { position } = mesh.geometry.attributes, at = new Vector3();
+    const from = camera([0, 1, 0], quarters * Math.PI / 2, 80), ahead = from.getWorldDirection(new Vector3());
+    createMapStretches([rooted(mesh)])(pictureOf(from, 1080));
+    const distances = drawn(mesh).map((triangle) =>
+      at.fromBufferAttribute(position!, Number(triangle.split(',')[0])).dot(ahead));
+    const mean = (part: readonly number[]) => part.reduce((sum, distance) => sum + distance, 0) / part.length;
+    const quarter = Math.floor(distances.length / 4);
+    expect(mean(distances.slice(0, quarter))).toBeLessThan(mean(distances.slice(-quarter)) - 10);
   });
 
   it('leaves alone what is small, see-through, hidden, in copies or holds other things', () => {
-    const few = scattered(100, [50, 3, 50]), short = scattered(900, [5, 3, 5]), glass = scattered(900, [50, 3, 50]);
+    const few = scattered(3000, [50, 3, 50]), short = scattered(5000, [5, 3, 5]), glass = scattered(5000, [50, 3, 50]);
     glass.material.transparent = true;
-    const hidden = scattered(900, [50, 3, 50]);
+    const hidden = scattered(5000, [50, 3, 50]);
     hidden.visible = false;
-    const copies = new InstancedMesh(scattered(900, [50, 3, 50]).geometry, new MeshBasicMaterial(), 2);
-    const parent = scattered(900, [50, 3, 50]);
+    const copies = new InstancedMesh(scattered(5000, [50, 3, 50]).geometry, new MeshBasicMaterial(), 2);
+    const parent = scattered(5000, [50, 3, 50]);
     parent.add(new Mesh(new BoxGeometry(), new MeshBasicMaterial()));
     const meshes = [few, short, glass, hidden, copies, parent];
     const before = meshes.map(({ geometry }) => geometry.index);

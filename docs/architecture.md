@@ -240,8 +240,9 @@ device. The HUD, Help and calibration read their labels from it.
   everything that can be drawn with less work what this picture needs. It goes by where the picture looks and by
   how many pixels a thing takes up in it, never by metres alone: what is far away in the main view may fill a mirror.
   - A map has one mesh for all of its walls, one for its signs and so on. `src/render/map-stretches.ts` puts the
-    triangles of each in order from end to end while loading. A picture then draws one stretch of them, still in one
-    draw call.
+    triangles of each large one in order from end to end while loading. A picture then draws one stretch of them, still
+    in one draw call, and the near end first: drawn from far to near, each wall is coloured in and painted over again,
+    which doubles the time of a frame on a weak graphics card.
   - Raindrops (`src/render/car-rain.ts`) on another car are left out under a pixel and have a simpler shape under six.
     The driver's view, the mirrors and the reversing camera draw only those drops of the learner's car that they can show.
   - All shapes are in the same buffers from the start, so no first use can hold up a frame.

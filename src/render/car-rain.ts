@@ -45,7 +45,7 @@ const SLACK_M = 0.02;
 /** A camera on the car that has moved by less than this, in units of its picture, still sees the same beads. */
 const SAME_PLACE = 1e-4;
 
-/** How far to the front of the surface that the bead lies on it is seen from `eye`: 1 for straight on, below 0 from behind. */
+/** From where the bead's surface is seen by this eye: 1 for straight on, 0 for along it, less from behind. */
 function seenFrom({ position: [x, y, z], normal }: Bead, eye: Vector3): number {
   const dx = eye.x - x, dy = eye.y - y, dz = eye.z - z;
   return (dx * normal[0] + dy * normal[1] + dz * normal[2]) / (Math.hypot(dx, dy, dz) || 1);
@@ -71,7 +71,7 @@ export function createCarRain(options: CarRainOptions): CarRain {
   const corners = eyes && [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Vector3(
     eyes[i & 1 ? 'max' : 'min'].x, eyes[i & 2 ? 'max' : 'min'].y, eyes[i & 4 ? 'max' : 'min'].z));
   const fromSeat = (bead: Bead) => !corners || bead.onGlass || corners.some((eye) => seenFrom(bead, eye) > HIDDEN);
-  /** Once all are wet, those that show from the seat come first. Until then any leading part covers the whole car. */
+  /** Once all are wet, those that show from the seat come first. Until then any first part covers the whole car. */
   const seen = mode === 'learner' ? options.layout.filter(fromSeat) : options.layout;
   const arranged = mode === 'learner' ? [...seen, ...options.layout.filter((bead) => !fromSeat(bead))] : options.layout;
   let layout = wet === 1 ? arranged : options.layout;
