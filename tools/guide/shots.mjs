@@ -18,9 +18,10 @@
 /*
  * The guide prints a picture at three quarters of its size, at most 850 wide and 540 high. So the
  * text of a crop stays readable when the crop is no larger than that, and a whole screen is taken in
- * the smallest window the app supports.
+ * the smallest window of this shape that has the sensors where most learners see them, beside the
+ * speed panel.
  */
-const SCREEN = /** @type {const} */ ([1024, 576]);
+const SCREEN = /** @type {const} */ ([1280, 720]);
 /** Holds the whole menu page, and the tallest popup. */
 const PAGE = /** @type {const} */ ([1280, 1700]);
 

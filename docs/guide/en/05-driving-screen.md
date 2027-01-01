@@ -97,7 +97,7 @@ While you drive, the mouse is for looking around, so you turn the driving aids o
 
 Park-Core reminds you when you forget something or when an action is not allowed.
 
-1. When a reminder appears in the bottom left corner, above the car status card, press the key it names. Examples are {ui:headlightsHint} and {ui:wipersHint}. The reminder then goes away by itself.
+1. When a reminder appears above the car status card, press the key it names. Examples are {ui:headlightsHint} and {ui:wipersHint}. The reminder then goes away by itself.
 2. Stop completely and hold {key:brake} before you move the gear stick. Otherwise the middle of the screen shows {ui:gearRejected}.
 3. If the middle of the screen shows {ui:curbTouchWarning}, stop, then steer away from the kerb. The message can stay after the car is clear, so check your mirrors and do not keep steering.
 

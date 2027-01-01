@@ -97,7 +97,7 @@ Khi lái, chuột dùng để nhìn quanh, nên bạn bật và tắt các phầ
 
 Park-Core nhắc khi bạn quên một việc hoặc thao tác chưa đúng.
 
-1. Khi lời nhắc hiện ở góc dưới bên trái, phía trên thẻ trạng thái xe, nhấn phím ghi trong đó. Ví dụ: {ui:headlightsHint} hoặc {ui:wipersHint}. Làm xong, lời nhắc tự ẩn.
+1. Khi lời nhắc hiện phía trên thẻ trạng thái xe, nhấn phím ghi trong đó. Ví dụ: {ui:headlightsHint} hoặc {ui:wipersHint}. Làm xong, lời nhắc tự ẩn.
 2. Hãy dừng hẳn và giữ {key:brake} trước khi gạt cần số. Nếu không, giữa màn hình sẽ hiện {ui:gearRejected}
 3. Nếu giữa màn hình hiện {ui:curbTouchWarning}, hãy dừng lại rồi đánh lái ra xa lề. Dòng chữ có thể còn đó dù xe đã rời lề, nên hãy nhìn gương, đừng đánh lái mãi.
 
