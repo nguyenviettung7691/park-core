@@ -1,10 +1,13 @@
-import { FrontSide, Matrix4, Vector3, type Material } from 'three';
+import { FrontSide, Matrix4, Vector3, type InstancedMesh, type Material } from 'three';
 import { expect, it, vi } from 'vitest';
 import { OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import type { Bead } from './bead-layout';
 import { createBeadMesh } from './bead-mesh';
 
-const bead = (x: number, normal: Bead['normal'] = [0, 1, 0]): Bead => ({ position: [x, 1, 2], normal, radiusM: 0.004 });
+const bead = (x: number, normal: Bead['normal'] = [0, 1, 0]): Bead => ({ position: [x, 1, 2], normal, radiusM: 0.004, onGlass: false });
+
+/** Of one bead, in the shape that is set. */
+const triangles = ({ geometry }: InstancedMesh) => geometry.drawRange.count / 3;
 
 it('sets each bead on its spot with its dome along the normal', () => {
   const { mesh, set } = createBeadMesh('test', 4);
@@ -51,8 +54,7 @@ it('replaces the first beads in place and empties the slots left over', () => {
 it('is a small translucent dome that the overhead view leaves out', () => {
   const { mesh } = createBeadMesh('test', 1);
   expect(mesh.layers.mask).toBe(1 << OVERHEAD_EXCLUDED_LAYER);
-  const triangles = (mesh.geometry.getIndex()?.count ?? mesh.geometry.getAttribute('position').count) / 3;
-  expect(triangles).toBeLessThanOrEqual(24);
+  expect(triangles(mesh)).toBeLessThanOrEqual(24);
   const material = mesh.material as Material;
   expect(material.transparent).toBe(true);
   expect(material.depthWrite).toBe(false);
@@ -67,7 +69,8 @@ it('shows from both sides of the glass in one draw call', () => {
   const position = mesh.geometry.getAttribute('position'), normal = mesh.geometry.getAttribute('normal');
   const index = mesh.geometry.getIndex()!;
   let underside = 0;
-  for (let i = 0; i < index.count; i += 3) {
+  const { start, count } = mesh.geometry.drawRange;
+  for (let i = start; i < start + count; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position, index.getX(i + k)));
     const facing = b!.sub(a!).cross(c!.sub(a!));
     if (facing.y >= -1e-9) continue;
@@ -117,6 +120,37 @@ it.each([[0, 1, 0], [0, 0.995, 0.1], [0, 0.995, -0.1], [0.1, 0.995, 0]] as const
   'points the drops on near-level paint %s, %s, %s to the tail', (x, y, z) => {
     expect(darkEdge(new Vector3(x, y, z).normalize().toArray()).z).toBeGreaterThan(0.99);
   });
+
+it('has simpler shapes of the same width for where its underside or its roundness does not show (#229)', () => {
+  const { mesh, setShape } = createBeadMesh('test', 1);
+  const { geometry } = mesh, index = geometry.getIndex()!, position = geometry.getAttribute('position');
+  const shape = (name: 'whole' | 'outside' | 'small') => {
+    setShape(name);
+    const { start, count } = geometry.drawRange;
+    const faces = Array.from({ length: count / 3 }, (_, i) => [0, 1, 2].map((k) =>
+      new Vector3().fromBufferAttribute(position, index.getX(start + i * 3 + k))));
+    const up = faces.filter(([a, b, c]) => b!.clone().sub(a!).cross(c!.clone().sub(a!)).y > 1e-9);
+    return { triangles: triangles(mesh), facingUp: up.length, widthM: Math.max(...faces.flat().map(({ x }) => x)) };
+  };
+  expect(shape('small')).toEqual({ triangles: 6, facingUp: 6, widthM: shape('whole').widthM });
+  expect(shape('outside')).toEqual({ triangles: 18, facingUp: 18, widthM: shape('whole').widthM });
+  expect(shape('whole')).toMatchObject({ triangles: 24, facingUp: 18 });
+});
+
+it('takes beads over from another mesh, and still uploads what it was given before', () => {
+  const from = createBeadMesh('from', 4), to = createBeadMesh('to', 3);
+  from.set([bead(1), bead(2), bead(3), bead(4)]);
+  to.take(from, [3, 1]);
+  const matrix = new Matrix4();
+  expect(Array.from({ length: to.mesh.count }, (_, i) => {
+    to.mesh.getMatrixAt(i, matrix);
+    return matrix.elements[12];
+  })).toEqual([4, 2]);
+  // Not drawn since: the first two places alone would leave the others as they were.
+  from.set([bead(5), bead(6), bead(7), bead(8)]);
+  from.setFirst([bead(9)], 2);
+  expect(from.mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 4 * 16 }]);
+});
 
 it('frees everything it owns', () => {
   const beads = createBeadMesh('test', 1);

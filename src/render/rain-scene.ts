@@ -1,12 +1,14 @@
-import { Vector3, type Camera, type Object3D } from 'three';
+import { Box3, Vector3, type Camera, type Object3D } from 'three';
 import type { EnvironmentId, VehicleId } from '../contracts';
 import { windshields } from '../vehicle/asset-contract';
 import type { GraphicsPreset } from '../views/graphics-settings';
+import type { HeadClearance } from '../views/head-pose';
 import { rainStrength, type Conditions } from '../world/weather/conditions';
 import { coversWholeMap, isCovered } from '../world/weather/covered';
 import type { ActorsScene } from './actors-scene';
 import { sampleBeads, type Bead } from './bead-layout';
 import { createCarRain, type CarRain } from './car-rain';
+import type { Picture } from './picture-fit';
 
 export interface RainSceneOptions {
   readonly vehicle: Object3D;
@@ -21,6 +23,8 @@ export interface RainSceneOptions {
   readonly preset: GraphicsPreset;
   /** The learner's car has long stood in the rain; it starts dry unless given. */
   readonly startWet?: boolean;
+  /** Everywhere the learner's eye can be, in the frame of `vehicle`. */
+  readonly eyes?: HeadClearance;
   /** Defaults to Math.random. */
   readonly random?: () => number;
 }
@@ -28,6 +32,8 @@ export interface RainSceneOptions {
 export interface RainScene {
   /** Call once per rendered frame, after the cars have moved. */
   update(dtS: number, learner: { readonly wipers: boolean; readonly covered: boolean }, camera: Camera): void;
+  /** Before every picture: see `CarRain.fit`. */
+  fit(picture: Picture): void;
   readonly learner: CarRain['state'];
   dispose(): void;
 }
@@ -86,8 +92,11 @@ export function createRainScene(options: RainSceneOptions): RainScene {
     return !isCovered(environmentId, [at.x, at.y + riseM, at.z]);
   }
 
+  const { eyes } = options;
   const learner = createCarRain({ exterior: exteriorOf(options.vehicle), model: vehicleId, mode: 'learner',
-    layout: layoutFor(vehicleId, options.vehicle, limits.learner), startWet: options.startWet ?? false, random });
+    layout: layoutFor(vehicleId, options.vehicle, limits.learner), startWet: options.startWet ?? false, random,
+    // The exterior has the origin and the axes of its car.
+    ...(eyes ? { eyes: new Box3(new Vector3(...eyes.minM), new Vector3(...eyes.maxM)) } : {}) });
   const npcs = options.npcCars.map(({ model, root, template }, index) => ({
     root,
     rain: createCarRain({ exterior: exteriorOf(root), model, mode: 'npc',
@@ -114,6 +123,10 @@ export function createRainScene(options: RainSceneOptions): RainScene {
       for (const { root, rain } of others) {
         rain.setDetailVisible(root.getWorldPosition(at).distanceTo(eye) <= DRAW_DISTANCE_M);
       }
+    },
+    fit(picture) {
+      learner.fit(picture);
+      for (const { rain } of others) rain.fit(picture);
     },
     get learner() { return learner.state; },
     dispose() {

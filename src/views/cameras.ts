@@ -29,6 +29,7 @@ import { MAIN_VIEW_LAYER, MIRROR_EXCLUDED_LAYER, OVERHEAD_EXCLUDED_LAYER } from 
 import { bottomSurfaceY, rayOrientedBoxDistance, toBoxWorld } from '../world/oriented-box';
 import { sampleTrajectory, trajectoryLines, type TrajectorySample } from './trajectory';
 import { renderAuxiliaryPass, without, type RendererPort } from './auxiliary';
+import { DRIVER_CAMERA, mirrorCamera, REVERSING_CAMERA } from './car-cameras';
 import { createDashScreen, SCREEN_SHOWS, screenShows, type ShownPicture } from './dash-screen';
 import { canShow, plainParts } from './in-picture';
 import { CAMERA_SCREEN_PX, getPictureLayout, type PictureRect } from './layout';
@@ -294,7 +295,7 @@ export function createViews(
 ): ViewSystem {
   const beforeView = options.beforeView ?? (() => {});
   const driverCamera = new PerspectiveCamera(60, 1, 0.1, 100);
-  driverCamera.name = 'driver-camera';
+  driverCamera.name = DRIVER_CAMERA;
   driverCamera.layers.mask = VIEW_LAYERS | 1 << MAIN_VIEW_LAYER;
   const chaseCamera = new PerspectiveCamera(60, 1, 0.1, 100);
   chaseCamera.name = 'chase-camera';
@@ -323,7 +324,7 @@ export function createViews(
 
     // Projection is set per pass from the glass (applyMirrorCamera), never from fov.
     const camera = new PerspectiveCamera(50, width / height, 0.05, MIRROR_FAR_M);
-    camera.name = `mirror-${id}-camera`;
+    camera.name = mirrorCamera(id);
     camera.layers.mask = MIRROR_LAYERS;
     mirrorCameras[id] = camera;
 
@@ -362,7 +363,7 @@ export function createViews(
     // The flat picture is about twice as wide as the bent one cut out of it.
     widthPx: reversingHigh ? 768 : 512, samples: reversingHigh ? 2 : 0, mirrored: true, nearM: 0.04, farM: 100,
   });
-  reversing.camera.name = 'reversing-camera';
+  reversing.camera.name = REVERSING_CAMERA;
   reversing.camera.layers.mask = MIRROR_LAYERS;
   // It sits right behind the car's own lamps, whose glow would cover the corners of its picture.
   const ownLamps = assets.vehicle.getObjectByName('CarLamps');

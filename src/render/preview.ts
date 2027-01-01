@@ -75,6 +75,7 @@ import { gripMultiplier, type Conditions } from '../world/weather/conditions';
 import { isCovered, nearOutside } from '../world/weather/covered';
 import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
+import { fitEveryPicture } from './picture-fit';
 import { createRainScene } from './rain-scene';
 import { fitDrawingBuffer } from './fit';
 import { createLampLight } from './lamp-light';
@@ -479,9 +480,11 @@ export function createPreview(
       conditions: prototype.conditions,
       preset: prototype.settings.preset,
       startWet: mode.kind === 'sandbox' ? prototype.startWet : undefined,
+      eyes: prototype.sceneAssets.anchors.headClearance,
       random: prototype.random,
     });
     cleanups.push(() => rainScene.dispose());
+    fitEveryPicture(sceneContent.scene, [(picture) => rainScene.fit(picture)]);
     // Weather only reaches a car that is not under cover; checked at the body each physics step.
     let carCovered = false;
     // Undefined until the first step reports, so every drive opens with its hint (or none).

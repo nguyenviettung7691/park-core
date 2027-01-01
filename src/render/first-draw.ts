@@ -26,6 +26,10 @@ export function onePixelOfEachKind(targets: readonly WebGLRenderTarget[]): reado
 /** Runs `draw` with every object shown wherever the camera looks; the lights stay as they are. */
 function withAllShown(scene: Scene, draw: () => void): void {
   const restore: (() => void)[] = [];
+  // Nothing is left out for being out of the picture or too small in it (`fitEveryPicture`).
+  const { onBeforeRender } = scene;
+  restore.push(() => { scene.onBeforeRender = onBeforeRender; });
+  scene.onBeforeRender = () => {};
   scene.traverse((object) => {
     if (object instanceof Light) return;
     const { visible, frustumCulled } = object;
