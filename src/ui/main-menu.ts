@@ -1,6 +1,5 @@
 import type { StageId } from '../contracts';
-import { STAGE_IDS } from '../lessons/stage-ids';
-import { menuProgress, vi } from '../messages';
+import { vi } from '../messages';
 import type { ScreenAction, ScreenContext } from '../runtime-types';
 import type { OfflineStatus } from '../pwa/offline';
 import { renderFreeDrivePanel } from './free-drive-panel';
@@ -9,6 +8,7 @@ import { INFO_PAGES, INFO_TOPICS, REPO_URL, type InfoTopic } from './info-conten
 import { externalLink } from './info-popup';
 import { mountInstallButton } from './install-button';
 import { createLessonIllustration } from './lesson-illustrations';
+import { renderLessonPath, spotlightStage } from './lesson-path';
 import { el, icon, type MenuIcon } from './menu-icons';
 import { mountOfflineStatus } from './offline-status';
 import type { InputSetup } from './screens';
@@ -32,26 +32,6 @@ export interface MainMenuDeps {
 const INFO_ICONS: Readonly<Record<InfoTopic, MenuIcon>> = {
   license: 'scale', disclaimer: 'alert', security: 'shield', privacy: 'eye', about: 'info',
 };
-
-const pad = (stageId: StageId) => String(stageId).padStart(2, '0');
-
-/** "Giai đoạn 4 — Đường 1 chiều: …" without the number, for a card that already shows it. */
-export function shortStageTitle(stageId: StageId): string {
-  return vi[`stage${stageId}`].replace(/^Giai đoạn \d+ — /, '');
-}
-
-/** At most this many roadmap cards share a wide-screen row. */
-const MAX_ROADMAP_COLUMNS = 5;
-
-/** Wide-screen roadmap columns: the fewest rows of at most five, filled as evenly as possible (7 → 4 + 3). */
-export function roadmapColumns(count: number): number {
-  return Math.ceil(count / Math.ceil(count / MAX_ROADMAP_COLUMNS));
-}
-
-/** The lesson shown in the spotlight: a previewed (locked) lesson, else the selection. */
-export function spotlightStage(context: ScreenContext): StageId {
-  return context.previewStageId ?? context.selectedStageId;
-}
 
 export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps: MainMenuDeps): void {
   const { onAction, input, signal } = deps;
@@ -134,41 +114,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   if (!unlocked(spotlight)) el('p', 'locked-hint', actions, vi.menuLockedHint);
 
   // 4. Roadmap
-  const roadmap = el('section', 'menu-roadmap', body);
-  const roadmapHead = el('div', 'section-head', roadmap);
-  const roadmapTitle = el('h2', 'section-title', roadmapHead);
-  roadmapTitle.id = 'roadmap-heading';
-  el('span', 'section-bar', roadmapTitle).setAttribute('aria-hidden', 'true');
-  roadmapTitle.append(vi.curriculum);
-  roadmap.setAttribute('aria-labelledby', roadmapTitle.id);
-  el('p', 'section-meta', roadmapHead, menuProgress(STAGE_IDS.filter(completed).length));
-  const list = el('div', 'stage-list', roadmap);
-  list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', vi.stageListLabel);
-  list.style.setProperty('--stage-columns', String(roadmapColumns(STAGE_IDS.length)));
-  for (const stageId of STAGE_IDS) {
-    const card = el('button', 'stage-card', list);
-    card.type = 'button';
-    card.dataset.stageId = String(stageId);
-    card.setAttribute('aria-pressed', String(stageId === spotlight));
-    if (!unlocked(stageId)) card.dataset.locked = 'true';
-    const drawing = createLessonIllustration(stageId, context.selectedVehicleId);
-    drawing.removeAttribute('role');
-    drawing.removeAttribute('aria-label');
-    // The same as the spotlight drawing's, whose ids these would repeat.
-    drawing.querySelector('defs')?.remove();
-    const backdrop = el('span', 'stage-card-art', card);
-    backdrop.setAttribute('aria-hidden', 'true');
-    backdrop.append(drawing);
-    const top = el('span', 'stage-card-top', card);
-    el('span', 'stage-card-code', top, `${vi.menuStagePrefix} ${pad(stageId)}`);
-    el('span', 'stage-card-title', card, shortStageTitle(stageId));
-    const foot = el('span', `stage-card-status stage-card-status--${
-      completed(stageId) ? 'completed' : unlocked(stageId) ? 'ready' : 'locked'}`, card);
-    foot.append(icon(completed(stageId) ? 'check' : unlocked(stageId) ? 'dot' : 'lock', 'pill-icon'),
-      completed(stageId) ? vi.completedStage : unlocked(stageId) ? vi.menuUnlocked : vi.lockedStage);
-    card.addEventListener('click', () => onAction({ type: 'preview-stage', stageId }), { signal });
-  }
+  renderLessonPath(body, context, deps);
 
   // Storage notices sit above the panels.
   const notices = el('div', 'menu-notices', body);

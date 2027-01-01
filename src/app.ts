@@ -20,6 +20,7 @@ import { AssetLoadError, loadSceneAssets, type AssetFailureCategory } from './wo
 import { npcCarModels, scheduleForMode } from './world/actor-schedules';
 import type { AssetLoadProgress, SceneAssets } from './runtime-types';
 import { mountHud } from './ui/hud';
+import { lessonRowPlace, placeLessonRow } from './ui/lesson-path';
 
 import { bindQuickSettingKeys, toggleQuickSetting } from './ui/quick-settings';
 import { toggleFullscreen } from './ui/fullscreen';
@@ -333,6 +334,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     const refocusId = place && focused instanceof HTMLElement &&
       layer.contains(focused) && focused.id && !focused.dataset.stageId ? focused.id : '';
     const menuScroll = layer.querySelector('[data-screen="menu"]') ? layer.scrollTop : 0;
+    const lessonRow = lessonRowPlace(layer);
     unmountScreen?.();
     if (view.calibrating && gamepadIndex !== null) {
       const index = gamepadIndex;
@@ -373,6 +375,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       );
     }
     if (menuScroll > 0 && atMenu()) layer.scrollTop = menuScroll;
+    placeLessonRow(layer, lessonRow);
     if (refocusId && place === controlsPlace()) {
       // A control that disappeared (e.g. verify saved calibration) hands focus to the next device control
       // instead of jumping back to the lesson cards. The pause menu goes on to its main button.

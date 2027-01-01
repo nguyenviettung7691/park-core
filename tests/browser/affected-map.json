@@ -14,7 +14,7 @@
   ],
   "groups": {
     "drives": ["attempt-path.spec.ts", "bay-practice.spec.ts", "driver-view.spec.ts", "driving.spec.ts", "gamepad.spec.ts", "graphics-offer.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "maps.spec.ts", "npc-headlights.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "secondary-features.spec.ts", "sensors.spec.ts", "settings.spec.ts", "shell.spec.ts", "steering-cues.spec.ts", "weather.spec.ts"],
-    "app": ["@drives", "device-controls.spec.ts", "lesson-completion.spec.ts", "main-menu.spec.ts", "phase-8-assets.spec.ts"],
+    "app": ["@drives", "device-controls.spec.ts", "lesson-completion.spec.ts", "lesson-path.spec.ts", "main-menu.spec.ts", "phase-8-assets.spec.ts"],
     "capture": ["asset-review.spec.ts", "environment-review.spec.ts", "maps.spec.ts", "phase-8-assets.spec.ts", "rain-review.spec.ts"],
     "views": ["bay-practice.spec.ts", "car-shadows.spec.ts", "first-draws.spec.ts", "lamp-light.spec.ts", "reversing-camera.spec.ts", "round-mirrors.spec.ts", "surround-camera.spec.ts"],
     "lessons": ["attempt-path.spec.ts", "bay-practice.spec.ts", "lesson-completion.spec.ts", "lesson-driver-timing.spec.ts", "lesson-pad.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "phase-8-assets.spec.ts", "steering-cues.spec.ts"],
@@ -36,8 +36,8 @@
 
     {
       "about": "Main menu: the lessons",
-      "paths": ["src/ui/main-menu.ts", "src/ui/lesson-illustrations.ts", "src/ui/menu-icons.ts", "src/ui/styles/main-menu.css", "src/ui/styles/menu-info.css"],
-      "specs": ["main-menu.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "shell.spec.ts"]
+      "paths": ["src/ui/main-menu.ts", "src/ui/lesson-path.ts", "src/ui/lesson-illustrations.ts", "src/ui/menu-icons.ts", "src/ui/styles/main-menu.css", "src/ui/styles/menu-info.css"],
+      "specs": ["lesson-path.spec.ts", "main-menu.spec.ts", "phase-5.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "shell.spec.ts"]
     },
     {
       "about": "Main menu: car and free drive",
@@ -139,7 +139,7 @@
     {
       "about": "Lessons: what each one is made of",
       "paths": ["src/lessons/{scenarios,stage-ids}.ts"],
-      "specs": ["@capture", "@lessons", "first-draws.spec.ts", "phase-5.spec.ts", "reversing-camera.spec.ts"]
+      "specs": ["@capture", "@lessons", "first-draws.spec.ts", "lesson-path.spec.ts", "phase-5.spec.ts", "reversing-camera.spec.ts"]
     },
     {
       "about": "Limits that the lessons and the pictures share",
