@@ -95,6 +95,11 @@
       "specs": ["attempt-path.spec.ts", "bay-practice.spec.ts", "driving.spec.ts", "graphics-offer.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "maps.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "settings.spec.ts"]
     },
     {
+      "about": "The question before a drive, the history or saved data is thrown away",
+      "paths": ["src/ui/confirm-dialog.ts"],
+      "specs": ["attempt-path.spec.ts", "driving.spec.ts", "graphics-offer.spec.ts", "maps.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "sensors.spec.ts"]
+    },
+    {
       "about": "History, and the path from above in it and in the results",
       "paths": ["src/lessons/attempt-path.ts", "src/lessons/failure-place.ts", "src/storage/attempt-history.ts", "src/ui/attempt-path-*.ts", "src/ui/history-popup.ts", "src/ui/styles/{attempt-path,history}.css"],
       "specs": ["attempt-path.spec.ts", "graphics-offer.spec.ts", "phase-6.spec.ts"]

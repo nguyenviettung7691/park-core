@@ -269,10 +269,9 @@ it('escape cancels a pending record reset', () => {
     recordStatus: { ...context.recordStatus, settings: 'reset-required' },
     resetRequested: 'settings',
   });
-  const confirm = element.querySelector('[data-confirm-reset="settings"]');
-  expect(confirm).not.toBeNull();
-  expect(document.activeElement).toBe(confirm);
-  element.querySelector('main')!.dispatchEvent(
+  expect(element.querySelector('.confirm-dialog h2')?.textContent).toBe(messages.resetSettingsTitle);
+  expect(document.activeElement?.textContent).toBe(messages.cancelReset);
+  document.activeElement!.dispatchEvent(
     new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
   expect(action).toHaveBeenCalledWith({ type: 'cancel-reset' });
   expect(action).not.toHaveBeenCalledWith({ type: 'close-overlay' });
@@ -313,21 +312,6 @@ it('mounts help in the same frame with its own badge', () => {
   expect(document.activeElement?.classList.contains('popup-close')).toBe(false);
   element.querySelector<HTMLButtonElement>('.popup-close')!.click();
   expect(action).toHaveBeenLastCalledWith({ type: 'close-overlay' });
-});
-
-it('escape cancels a pending onboarding reset in help', () => {
-  const element = document.createElement('div');
-  document.body.append(element);
-  const action = vi.fn();
-  const view: ShellView = {
-    state: { kind: 'menu' }, preview: 'closed', overlay: { kind: 'help', origin: 'menu' },
-  };
-  mountScreen(element, view.state, { ...context, onboardingResetRequested: true }, action, view);
-  expect(document.activeElement?.textContent).toBe(messages.tutorialRecordConfirm);
-  element.querySelector('main')!.dispatchEvent(
-    new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
-  expect(action).toHaveBeenCalledWith({ type: 'cancel-onboarding-reset' });
-  expect(action).not.toHaveBeenCalledWith({ type: 'close-overlay' });
 });
 
 it('input tab shows the gamepad guide for the gamepad source', () => {

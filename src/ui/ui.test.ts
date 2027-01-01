@@ -312,9 +312,9 @@ it('requires confirmation for the matching reset record before emitting a reset 
     resetRequested: 'settings' as const,
   };
   mountScreen(element, { kind: 'menu' }, state, action);
-  expect(element.querySelector('[data-confirm-reset="settings"]')).not.toBeNull();
-  expect(element.querySelector('[data-confirm-reset="progress"]')).toBeNull();
-  element.querySelector<HTMLButtonElement>('[data-confirm-reset="settings"]')?.click();
+  const dialog = element.querySelector('.confirm-dialog')!;
+  expect(dialog.querySelector('h2')?.textContent).toBe(messages.resetSettingsTitle);
+  dialog.querySelector<HTMLButtonElement>('.danger-action')!.click();
   expect(action).toHaveBeenCalledWith({ type: 'confirm-reset', record: 'settings' });
 });
 

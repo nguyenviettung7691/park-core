@@ -14,6 +14,7 @@ import { INFO_PAGES } from './info-content';
 import { renderInfoPopup } from './info-popup';
 import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './session-prepare';
 import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, renderParkedPopup, renderRecapPopup, type PauseVariant } from './session-popups';
+import { askOver, pendingQuestion } from './confirm-dialog';
 import { renderControlsFor } from './controls-guide';
 import { renderHistoryPopup } from './history-popup';
 import { renderSettingsPopup, settingsOverDrive } from './settings-popup';
@@ -87,16 +88,9 @@ export function mountScreen(
         const notice = text('p', `${label}: ${vi.unreadableRecord}`, parent);
         notice.className = 'storage-notice';
         notice.setAttribute('role', 'alert');
-        if (context.resetRequested === record) {
-          const confirm = button(vi.confirmResetRecord, () =>
-            onAction({ type: 'confirm-reset', record }), parent);
-          confirm.dataset.confirmReset = record;
-          button(vi.cancelReset, () => onAction({ type: 'cancel-reset' }), parent);
-        } else {
-          const request = button(vi.requestResetRecord, () =>
-            onAction({ type: 'request-reset', record }), parent);
-          request.dataset.resetRecord = record;
-        }
+        const request = button(vi.requestResetRecord, () =>
+          onAction({ type: 'request-reset', record }), parent);
+        request.dataset.resetRecord = record;
       }
     }
   }
@@ -289,12 +283,7 @@ export function mountScreen(
         }
       }
     }
-    // A pending reset card is cancelled by Escape; otherwise Escape closes the popup.
-    trapFocus(screen, () => onAction(
-      overlay.kind === 'settings' && context.resetRequested ? { type: 'cancel-reset' }
-        : overlay.kind === 'help' && context.onboardingResetRequested
-          ? { type: 'cancel-onboarding-reset' } : { type: 'close-overlay' },
-    ), listeners.signal);
+    trapFocus(screen, () => onAction({ type: 'close-overlay' }), listeners.signal);
   } else if (state.kind === 'loading') {
     screen.setAttribute('role', 'dialog');
     screen.setAttribute('aria-modal', 'true');
@@ -356,20 +345,14 @@ export function mountScreen(
     });
   }
   root.append(screen);
-  if (preview !== 'running') {
-    // An information popup's title, else a pending reset confirm, else the active settings tab, else the menu spotlight, else the
-    // pause panel's or the results' primary action, else the first enabled, visible button (never the popup's
-    // header close).
+  const question = pendingQuestion(state, context, view);
+  if (question) askOver(screen, question, onAction, listeners.signal);
+  else if (preview !== 'running') {
+    // An information popup's title, else the active settings tab, else the menu spotlight, else the pause panel's or
+    // the results' primary action, else the first enabled, visible button (never the popup's header close).
     const target = screen.querySelector<HTMLElement>('[data-initial-focus]')
-      ?? (context.resetRequested
-      ? screen.querySelector<HTMLButtonElement>(`[data-confirm-reset="${context.resetRequested}"]`)
-      : null)
-      ?? screen.querySelector<HTMLButtonElement>('[data-confirm-onboarding-reset]')
-      ?? screen.querySelector<HTMLButtonElement>('[data-confirm-history-reset]')
       ?? screen.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
-      ?? (context.resetRequested ? null : screen.querySelector<HTMLButtonElement>(
-        `[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`,
-      ))
+      ?? screen.querySelector<HTMLButtonElement>(`[data-stage-id="${spotlightStage(context)}"]:not(:disabled)`)
       ?? screen.querySelector<HTMLButtonElement>(
         '.pause-dock__actions .primary-action:not(:disabled), .recap-popup .popup-actions .primary-action');
     // The menu opens at its top, where the header and the chosen lesson are.

@@ -6,7 +6,7 @@ import type {
   VehicleId,
 } from './contracts';
 import type {
-  OnboardingStore, ScreenAction, ScreenContext, ShellOrigin, ShellView,
+  LeaveAction, OnboardingStore, ScreenAction, ScreenContext, ShellOrigin, ShellView,
 } from './runtime-types';
 import type {
   AttemptHistorySnapshot, AttemptHistoryStatus, AttemptHistoryStore, PersistenceRecord,
@@ -50,6 +50,8 @@ import {
   type GraphicsSettings,
 } from './views/graphics-settings';
 import { createPauseButtonWatch } from './input/pause-button';
+import { MOVING_SPEED_MPS } from './lessons/observation';
+import { LEAVE_LABELS } from './ui/confirm-dialog';
 import { offsetsFromSaved, savedFromOffsets, ZERO_MIRROR_OFFSETS } from './views/mirror-adjust';
 import { seatFromSaved, savedFromSeat } from './views/seat-position';
 import { ZERO_SEAT } from './views/head-pose';
@@ -305,7 +307,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     } catch {
       return null;
     }
-  }, () => onAction({ type: view.pauseReason === 'contact' ? 'put-back' : 'resume' }));
+  }, () => onAction({
+    type: view.leaving ? 'cancel-leave' : view.pauseReason === 'contact' ? 'put-back' : 'resume',
+  }));
   /** The pause menu itself, or the collision stop, is showing: no popup, calibration or result over it. */
   function atPauseMenu() {
     return view.preview === 'paused' && (view.state.kind === 'menu' || view.state.kind === 'paused')
@@ -321,12 +325,13 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   function drawScreen() {
     pauseButton.setActive(!disposed && context.settings.inputSource === 'gamepad' && atPauseMenu());
     refreshDeviceContext();
+    guardPage();
     hud.setSession(view.calibrating ? 'closed' : view.preview);
     hud.updateLesson(currentLesson);
-    root.querySelector<HTMLElement>('#hud')!.inert = Boolean(view.overlay || view.calibrating);
-    const sessionControls = root.querySelector<HTMLElement>('#session-controls')!;
-    sessionControls.inert = Boolean(view.overlay || view.calibrating);
-    if (canvas) canvas.inert = view.preview !== 'running' || Boolean(view.overlay || view.calibrating);
+    const covered = Boolean(view.overlay || view.calibrating || view.leaving);
+    root.querySelector<HTMLElement>('#hud')!.inert = covered;
+    root.querySelector<HTMLElement>('#session-controls')!.inert = covered;
+    if (canvas) canvas.inert = view.preview !== 'running' || covered;
     // Keep focus on the control that caused this redraw (vehicle, input source, device).
     const focused = document.activeElement;
     const place = controlsPlace();
@@ -395,6 +400,26 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
   function atMenu() {
     return view.state.kind === 'menu' && view.preview === 'closed' && !view.overlay && !view.calibrating;
   }
+  /** The car of the open drive has moved: from then on there is something to lose. */
+  let carMoved = false;
+  /** A drive that has neither ended nor reached its goal, and whose car has moved (#234). */
+  function driveAtStake() {
+    return carMoved && preview !== null && view.pauseReason !== 'contact' && !view.parkedFacts
+      && view.state.kind !== 'success' && view.state.kind !== 'fail';
+  }
+  /** True: the pause menu asks first, and the answer decides. */
+  function asksFirst(action: LeaveAction): boolean {
+    if (!driveAtStake()) return false;
+    view = { ...view, leaving: action };
+    drawScreen();
+    return true;
+  }
+  function beforeUnload(event: BeforeUnloadEvent) { event.preventDefault(); }
+  /** Closing or reloading the page would throw the drive away too: then the browser asks, in its own words. */
+  function guardPage() {
+    if (driveAtStake()) window.addEventListener('beforeunload', beforeUnload);
+    else window.removeEventListener('beforeunload', beforeUnload);
+  }
   let wasAtMenu = false;
   function followOfflineStatus() {
     const offline = deps.offline;
@@ -462,6 +487,8 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     preview = null;
     previewVehicleId = null;
     previewGraphics = null;
+    carMoved = false;
+    guardPage();
     current?.dispose();
     retainedAssets?.dispose();
     retainedAssets = null;
@@ -627,6 +654,10 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         },
         onTelemetry(value) {
           if (!disposed && token === generation && view.preview === 'running') {
+            if (!carMoved && value.totalSpeedMps > MOVING_SPEED_MPS) {
+              carMoved = true;
+              guardPage();
+            }
             hud.update(value, context.settings.inputSource);
             observe(token, { kind: 'telemetry', telemetry: value });
           }
@@ -767,10 +798,22 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       : 'assetLoadFailed';
     showError(messageKey, true);
   }
+  function backToMenu() {
+    closePreview();
+    view = { state: { kind: 'menu' }, preview: 'closed' };
+    setStatus('');
+    drawScreen();
+  }
+  /** The same lesson, or free drive, from its start. */
+  function startOver() {
+    context = { ...context, previewStageId: null };
+    if (activeLessonStageId !== null) openPreview('lesson', activeLessonStageId);
+    else openPreview('sandbox');
+  }
   function openPreview(mode: 'lesson' | 'sandbox', stageId = context.selectedStageId) {
     if (!ready()) return;
     if (outdated()) {
-      onAction({ type: 'menu' });
+      backToMenu();
       return;
     }
     closePreview();
@@ -819,7 +862,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         assetLoadController = null;
         if (outdated()) {
           assets.dispose();
-          onAction({ type: 'menu' });
+          backToMenu();
           return;
         }
         if (mode === 'lesson' && scenario) {
@@ -953,6 +996,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       case 'cancel-onboarding-reset':
         context = { ...context, onboardingResetRequested: action.type === 'request-onboarding-reset' };
         drawScreen();
+        if (!context.onboardingResetRequested) restoreOverlayFocus(vi.tutorialRecordReset);
         break;
       case 'confirm-onboarding-reset':
         if (!context.onboardingResetRequested) return;
@@ -1100,6 +1144,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
             state: { ...view.state, resetRequested: false },
           };
           drawScreen();
+          restoreOverlayFocus(vi.historyReset);
         }
         break;
       case 'confirm-history-reset':
@@ -1111,10 +1156,13 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         context = { ...context, resetRequested: action.record };
         drawScreen();
         break;
-      case 'cancel-reset':
+      case 'cancel-reset': {
+        const record = context.resetRequested;
         context = { ...context, resetRequested: null };
         drawScreen();
+        layer.querySelector<HTMLButtonElement>(`[data-reset-record="${record}"]`)?.focus();
         break;
+      }
       case 'confirm-reset':
         if (context.resetRequested !== action.record ||
             context.recordStatus[action.record] !== 'reset-required') return;
@@ -1148,10 +1196,25 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         break;
       case 'reset-preview':
       case 'retry':
-        context = { ...context, previewStageId: null };
-        if (activeLessonStageId !== null) openPreview('lesson', activeLessonStageId);
-        else openPreview('sandbox');
+        // Without its controller no drive can start: it says so, and there is nothing to ask.
+        if (ready() && !asksFirst(action.type)) startOver();
         break;
+      case 'confirm-leave': {
+        const { leaving } = view;
+        if (!leaving) return;
+        view = { ...view, leaving: undefined };
+        if (leaving === 'menu') backToMenu();
+        else startOver();
+        break;
+      }
+      case 'cancel-leave': {
+        const { leaving } = view;
+        if (!leaving) return;
+        view = { ...view, leaving: undefined };
+        drawScreen();
+        restoreOverlayFocus(LEAVE_LABELS[leaving]);
+        break;
+      }
       case 'continue':
         context = { ...context, previewStageId: null };
         if (view.state.kind === 'success') {
@@ -1164,10 +1227,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         break;
       case 'close-preview':
       case 'menu':
-        closePreview();
-        view = { state: { kind: 'menu' }, preview: 'closed' };
-        setStatus('');
-        drawScreen();
+        if (!asksFirst('menu')) backToMenu();
         break;
       case 'resume':
         if (view.overlay || view.calibrating) return;

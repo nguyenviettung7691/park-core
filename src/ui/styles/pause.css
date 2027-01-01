@@ -107,8 +107,8 @@
 }
 
 /* The HUD sits above the dock while it is shown, so the status pill can overlap it on phones;
-   every other HUD child is hidden while paused. */
-:has(> #screen-layer > .pause-dock) > #hud[data-session='paused'] {
+   every other HUD child is hidden while paused. Under a question it is dimmed like the rest. */
+:has(> #screen-layer > .pause-dock:not([inert])) > #hud[data-session='paused'] {
   z-index: 3;
 }
 

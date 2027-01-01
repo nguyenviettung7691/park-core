@@ -1048,7 +1048,11 @@ it('resets only the record that was explicitly confirmed', () => {
   const app = f.app({ createPersistence: () => persistence.store });
 
   f.root.querySelector<HTMLButtonElement>('[data-reset-record="settings"]')!.click();
-  f.root.querySelector<HTMLButtonElement>('[data-confirm-reset="settings"]')!.click();
+  f.click(messages.cancelReset);
+  expect(persistence.resetRecord).not.toHaveBeenCalled();
+  expect((document.activeElement as HTMLElement).dataset.resetRecord).toBe('settings');
+  f.root.querySelector<HTMLButtonElement>('[data-reset-record="settings"]')!.click();
+  f.click(messages.confirmResetRecord);
 
   expect(persistence.resetRecord).toHaveBeenCalledOnce();
   expect(persistence.resetRecord).toHaveBeenCalledWith('settings');
@@ -2836,6 +2840,192 @@ describe('practising in a bay in free drive (#204)', () => {
   });
 });
 
+describe('asks before a drive is thrown away (#234)', () => {
+  const dialog = (f: ReturnType<typeof fixture>) => f.root.querySelector<HTMLElement>('.confirm-dialog');
+  const answer = (f: ReturnType<typeof fixture>, label: string) => [...dialog(f)!.querySelectorAll('button')]
+    .find((button) => button.textContent === label)!.click();
+  /** Whether the browser would ask before it closes or reloads the page. */
+  const pageAsks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const inMenu = (f: ReturnType<typeof fixture>) =>
+    f.root.querySelector('#start-stage') !== null && f.root.querySelector('#simulation') === null;
+
+  async function drive(mode: 'lesson' | 'free', { moved = true, ...overrides }:
+    { moved?: boolean } & Parameters<typeof createApp>[1] = {}) {
+    const f = fixture();
+    const app = f.app({ createAttemptHistoryStore: () => appHistory(), ...overrides });
+    if (mode === 'lesson') {
+      f.click('Bắt đầu bài học');
+      await f.flush();
+      f.click(messages.startDriving);
+    } else f.click(FREE_DRIVE_START);
+    await f.flush();
+    f.events.onTelemetry({ ...observedTelemetry, signedSpeedMps: 0, totalSpeedMps: 0.02 });
+    if (moved) f.events.onTelemetry(observedTelemetry);
+    return { f, app };
+  }
+
+  it.each([
+    ['lesson', messages.closePreview], ['lesson', messages.retryLesson],
+    ['free', messages.closePreview], ['free', messages.resetPreview],
+  ] as const)('%s: %s waits for the answer', async (mode, label) => {
+    const { f, app } = await drive(mode);
+    f.events.onPaused('user');
+    f.click(label);
+    expect(dialog(f)).not.toBeNull();
+    expect(f.live).toBe(1);
+    expect(f.root.querySelector<HTMLElement>('#hud')!.inert).toBe(true);
+
+    answer(f, messages.stay);
+    expect(dialog(f)).toBeNull();
+    expect(f.root.querySelector('.pause-dock')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe(label);
+    expect(f.live).toBe(1);
+
+    f.click(label);
+    answer(f, label);
+    await f.flush();
+    expect(dialog(f)).toBeNull();
+    expect(f.previews[0]!.dispose).toHaveBeenCalledOnce();
+    if (label === messages.closePreview) expect(inMenu(f)).toBe(true);
+    else if (mode === 'free') expect(f.factory).toHaveBeenCalledTimes(2);
+    else expect(f.root.textContent).toContain(messages.startDriving);
+    app.dispose();
+  });
+
+  it.each(['lesson', 'free'] as const)('%s: leaves a car that has not moved without a question', async (mode) => {
+    const { f, app } = await drive(mode, { moved: false });
+    expect(pageAsks()).toBe(false);
+    f.events.onPaused('user');
+    f.click(messages.closePreview);
+    expect(dialog(f)).toBeNull();
+    expect(inMenu(f)).toBe(true);
+    app.dispose();
+  });
+
+  it('a new drive starts with nothing to lose', async () => {
+    const { f, app } = await drive('free');
+    f.events.onPaused('user');
+    f.click(messages.resetPreview);
+    answer(f, messages.resetPreview);
+    await f.flush();
+    expect(pageAsks()).toBe(false);
+    f.events.onPaused('user');
+    f.click(messages.closePreview);
+    expect(inMenu(f)).toBe(true);
+    app.dispose();
+  });
+
+  it('does not ask after a contact in free drive, but again once the drive goes on from nearby', async () => {
+    const { f, app } = await drive('free');
+    f.events.onPaused('contact');
+    expect(pageAsks()).toBe(false);
+    f.click(messages.putBack);
+    await f.flush();
+    expect(pageAsks()).toBe(true);
+    f.events.onPaused('user');
+    f.click(messages.closePreview);
+    expect(dialog(f)).not.toBeNull();
+    answer(f, messages.stay);
+    f.events.onPaused('contact');
+    f.click(messages.closePreview);
+    expect(inMenu(f)).toBe(true);
+    app.dispose();
+  });
+
+  it('does not ask after a finished lesson', async () => {
+    for (const [outcome, label] of [
+      ['success', messages.closePreview], ['fail', messages.closePreview], ['fail', messages.retryLesson],
+    ] as const) {
+      const { f, app } = await drive('lesson');
+      f.events.onAttemptOutcome!({
+        ...attemptSummary, outcome, failureReason: outcome === 'fail' ? 'collision' : null,
+      });
+      await f.flush();
+      expect(pageAsks()).toBe(false);
+      f.click(label);
+      expect(dialog(f)).toBeNull();
+      expect(f.previews[0]!.dispose).toHaveBeenCalledOnce();
+      app.dispose();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('does not ask on the card after parking in the marked bay, but again once the drive goes on', async () => {
+    const facts = {
+      vehicleId: 'sedan', elapsedSimulationS: 30, closestSampledClearanceM: 0.5, peakSpeedMps: 1,
+      directionChanges: 0, curbTouches: 0, nearMisses: [], usedAids: [],
+    } as const;
+    const { f, app } = await drive('free');
+    f.events.onBayParked!(facts);
+    expect(pageAsks()).toBe(false);
+    f.click(messages.bayDriveOn);
+    await f.flush();
+    expect(pageAsks()).toBe(true);
+    f.events.onBayParked!(facts);
+    f.click(messages.closePreview);
+    expect(dialog(f)).toBeNull();
+    expect(inMenu(f)).toBe(true);
+    app.dispose();
+  });
+
+  it('the browser asks before it closes the page of a drive that has moved, running or paused', async () => {
+    const { f, app } = await drive('lesson', { moved: false });
+    expect(pageAsks()).toBe(false);
+    f.events.onTelemetry(observedTelemetry);
+    expect(pageAsks()).toBe(true);
+    f.events.onPaused('user');
+    expect(pageAsks()).toBe(true);
+    f.click(messages.closePreview);
+    expect(pageAsks()).toBe(true);
+    answer(f, messages.closePreview);
+    expect(pageAsks()).toBe(false);
+    app.dispose();
+
+    const second = await drive('free');
+    expect(pageAsks()).toBe(true);
+    second.app.dispose();
+    expect(pageAsks()).toBe(false);
+  });
+
+  it('the reload for an update does not meet the question of the browser', async () => {
+    const offline = fakeOffline();
+    const asked: boolean[] = [];
+    vi.mocked(offline.controller.reload).mockImplementation(() => { asked.push(pageAsks()); });
+    const { f, app } = await drive('free', { offline: offline.controller });
+    offline.emit({ outdated: true });
+    f.events.onPaused('user');
+    // One question is enough, although a new drive would need the files of the release that is gone.
+    f.click(messages.resetPreview);
+    answer(f, messages.resetPreview);
+    await f.flush();
+    expect(dialog(f)).toBeNull();
+    expect(inMenu(f)).toBe(true);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked).not.toContain(true);
+    app.dispose();
+  });
+
+  it('gives the focus back where it was asked, in the history and in Help', async () => {
+    const f = fixture();
+    const app = f.app({
+      createAttemptHistoryStore: () => appHistory([{
+        id: 'a', completedAt: '2026-11-04T10:00:00.000Z', summary: attemptSummary,
+      }]),
+    });
+    f.click(messages.openHistory);
+    await f.flush();
+    f.click(messages.historyReset);
+    answer(f, messages.cancelHistoryReset);
+    expect(document.activeElement?.textContent).toBe(messages.historyReset);
+    f.click(messages.closePreview);
+    f.click(messages.help);
+    f.click(messages.tutorialRecordReset);
+    answer(f, messages.cancel);
+    expect(document.activeElement?.textContent).toBe(messages.tutorialRecordReset);
+    app.dispose();
+  });
+});
+
 describe('the pause button resumes from the pause menu (#116)', () => {
   async function pausedDrive(open: typeof FREE_DRIVE_START | 'lesson' = FREE_DRIVE_START) {
     const f = fixture();
@@ -2891,6 +3081,35 @@ describe('the pause button resumes from the pause menu (#116)', () => {
     expect(d.resume).toHaveBeenCalledOnce();
     expect(d.running()).toBe(true);
     expect(d.frames.size).toBe(0);
+    d.app.dispose();
+  });
+
+  it('means "stay" while the pause menu asks, and the next fresh press goes back to the drive (#234)', async () => {
+    const d = await pausedDrive();
+    d.f.events.onTelemetry(observedTelemetry);
+    d.pause();
+    d.f.click(messages.closePreview);
+    expect(d.f.root.querySelector('.confirm-dialog')).not.toBeNull();
+    await d.poll(false); await d.poll(true);
+    expect(d.f.root.querySelector('.confirm-dialog')).toBeNull();
+    expect(d.running()).toBe(false);
+    expect(document.activeElement?.textContent).toBe(messages.closePreview);
+    await d.poll(true); // still held
+    expect(d.resume).not.toHaveBeenCalled();
+    await d.poll(false); await d.poll(true);
+    expect(d.resume).toHaveBeenCalledOnce();
+    d.app.dispose();
+  });
+
+  it('a pad that is gone says so at once, without a question that leads nowhere', async () => {
+    const d = await pausedDrive();
+    d.f.events.onTelemetry(observedTelemetry);
+    d.pause();
+    d.f.events.onNotice('controllerDisconnected');
+    d.f.click(messages.resetPreview);
+    expect(d.f.root.querySelector('.confirm-dialog')).toBeNull();
+    expect(d.f.root.querySelector('#status-message')?.textContent).toContain(messages.controllerNeedsSetup);
+    expect(d.f.live).toBe(1);
     d.app.dispose();
   });
 

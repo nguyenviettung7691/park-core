@@ -521,6 +521,10 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - A change in the settings shows at once in the paused picture behind them. A paused drive draws no frames of its own,
   so whatever changes its picture asks `src/render/preview.ts` for one.
 - The pause menu's title and buttons come first and fit a window 720 px high; the list of controls is folded up to 900 px.
+- Whatever cannot be undone asks first, in the one dialog of `src/ui/confirm-dialog.ts`: it says what will be lost, and
+  the focus and `Escape` are on the way back. A drive is at stake once its car has moved, until the lesson ends, the
+  car touches something or it stands in the marked bay (`driveAtStake()` in `src/app.ts`). Only in that time does
+  the browser ask too, before the page closes or reloads.
 - Loading shows no percentage unless the total size is known.
 - Recaps count a change of direction only when the car really moves the other way, above
   0.2 m/s; moving the gear stick alone does not count.
