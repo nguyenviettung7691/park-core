@@ -42,7 +42,7 @@ signalling. Lessons 5 to 8 only remind the learner to look around, and lesson 9 
 From lesson 5, check all three mirrors and the rear window before reversing, or the lesson
 fails. Looks count only in the inside view.
 
-![Driving screen: step card and looking checklist at the top left, quick settings at the top right, sensors, speed and gear at the bottom left](images/app/hud.png)
+![Driving screen: step card and looking checklist at the top left, quick settings at the top right, speed, gear and sensors at the bottom left](images/app/hud.png)
 
 To finish, complete every step and stay inside the bay in P, with the parking brake on and
 the engine off, for two seconds. Correcting the car's position is never penalised. The exact

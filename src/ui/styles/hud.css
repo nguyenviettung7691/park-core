@@ -1,8 +1,9 @@
 /* Session HUD: game-style corners. Top left: lesson step card and observation checklist;
-   bottom left: sensors silhouette and telemetry; bottom right: left clear for the
+   bottom left: telemetry and the sensors silhouette on its right; bottom right: left clear for the
    pictures over the main view (views/picture-frames.css); top right (outside #hud): the status-only
    quick-settings strip. */
 #hud {
+  container: hud / inline-size;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -12,7 +13,7 @@
   grid-template-areas:
     'tl . .'
     '. . .'
-    'bl . .';
+    'bl bl bl';
   gap: var(--space-1);
   padding: var(--space-2);
   pointer-events: none;
@@ -37,10 +38,72 @@
   max-width: 100%;
 }
 
-/* The tip follows the width of the panels below it and wraps, instead of setting the width. */
+/* The tip follows the width of the speed panel below it and wraps, instead of setting the width. */
 #weather-hint {
   width: 0;
   min-width: 100%;
+}
+
+/* On a narrow window the sensors stand on the speed panel. */
+#proximity {
+  order: -1;
+}
+
+#weather-hint {
+  order: -2;
+}
+
+/*
+ * They stand beside the speed panel, as high as it, where both fit to the left of the car's gauges (#236). From the
+ * default seat, with the narrowest viewing angle of the settings (50 degrees), the first lamp begins 26.3% of the
+ * window's height left of its middle (CUV; the sedan's begins later). Both panels and the gap are 276px + 9.9rem wide.
+ */
+@container hud (width >= calc(2 * (276px + 9.9rem + 26.3vh))) {
+  .hud-corner--bl {
+    display: grid;
+    grid-template-areas:
+      'hint .'
+      'speed sensors';
+    gap: 0 var(--space-1);
+  }
+
+  #weather-hint {
+    grid-area: hint;
+    margin-bottom: var(--space-1);
+  }
+
+  #telemetry {
+    grid-area: speed;
+  }
+
+  /* The car above the distance, in the height that the speed panel gives: it never makes the row higher.
+     The drawing of the car has an empty edge of its own. */
+  #proximity {
+    grid-area: sensors;
+    flex-direction: column;
+    gap: 0;
+    padding: 2px 6px 6px;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  #proximity .sensor-car {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 100%;
+    min-height: 0;
+  }
+
+  /* The drawing is smaller here, its lines are not. */
+  #proximity .sensor-arc-zone {
+    stroke-width: 5.5;
+  }
+
+  /* As wide as "2.5m+", the longest reading, so that the card keeps its width. */
+  #proximity .sensor-reading {
+    min-width: 3.15rem;
+    text-align: center;
+  }
 }
 
 #hud[data-session='paused'] > :not(#status-message) {
@@ -415,7 +478,8 @@
   max-width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding-block: 8px;
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }

@@ -143,7 +143,7 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
   };
   for (const [id, parent] of [
     ['lesson-strip', corners.tl], ['observation-checklist', corners.tl],
-    ['weather-hint', corners.bl], ['proximity', corners.bl], ['telemetry', corners.bl],
+    ['weather-hint', corners.bl], ['telemetry', corners.bl], ['proximity', corners.bl],
     ['status-message', hud],
   ] as const) {
     const element = document.createElement('div');
@@ -193,8 +193,8 @@ export function mountHud(root: HTMLElement, _onAction: (action: ScreenAction) =>
     return cell;
   });
   telemetryMain.append(telemetryFields.get('speed')!, lamps);
-  // Its own slot above the sensors card: the corner is bottom-anchored, so showing the hint
-  // grows the stack upwards and leaves every panel below it where it was.
+  // Its own slot above the panels: the corner is bottom-anchored, so showing the hint
+  // grows it upwards and leaves every panel below it where it was.
   const weatherHintNode = nodes.get('weather-hint')!;
   weatherHintNode.className = 'hud-panel hud-hint weather-hint';
   weatherHintNode.setAttribute('role', 'status');

@@ -6,8 +6,8 @@ Thông tin bạn cần nằm gọn ở các góc màn hình, nhường khoảng 
 
 1. **Thẻ bước.** Việc cần làm lúc này. Ngay bên dưới là những chỗ bạn cần quan sát.
 2. **Cài đặt nhanh.** Các phần hỗ trợ lái và phím hoặc nút để bật, tắt.
-3. **Cảm biến.** Khoảng cách từ xe tới vật gần nhất.
-4. **Thẻ trạng thái xe.** Tốc độ, đèn, phanh tay, số, chân ga và chân phanh.
+3. **Thẻ trạng thái xe.** Tốc độ, đèn, phanh tay, số, chân ga và chân phanh.
+4. **Cảm biến.** Khoảng cách từ xe tới vật gần nhất. Thẻ này nằm ngay bên phải thẻ trạng thái xe, hoặc phía trên nếu cửa sổ hẹp.
 
 ## Làm theo thẻ bước
 
@@ -97,7 +97,7 @@ Khi lái, chuột dùng để nhìn quanh, nên bạn bật và tắt các phầ
 
 Park-Core nhắc khi bạn quên một việc hoặc thao tác chưa đúng.
 
-1. Khi lời nhắc hiện ngay trên thẻ cảm biến, nhấn phím ghi trong đó. Ví dụ: {ui:headlightsHint} hoặc {ui:wipersHint}. Làm xong, lời nhắc tự ẩn.
+1. Khi lời nhắc hiện ở góc dưới bên trái, phía trên thẻ trạng thái xe, nhấn phím ghi trong đó. Ví dụ: {ui:headlightsHint} hoặc {ui:wipersHint}. Làm xong, lời nhắc tự ẩn.
 2. Hãy dừng hẳn và giữ {key:brake} trước khi gạt cần số. Nếu không, giữa màn hình sẽ hiện {ui:gearRejected}
 3. Nếu giữa màn hình hiện {ui:curbTouchWarning}, hãy dừng lại rồi đánh lái ra xa lề. Dòng chữ có thể còn đó dù xe đã rời lề, nên hãy nhìn gương, đừng đánh lái mãi.
 

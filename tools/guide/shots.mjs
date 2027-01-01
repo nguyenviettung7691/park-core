@@ -32,8 +32,8 @@ export const SHOTS = [
   },
   {
     id: 'hud-lesson', group: 'drive', state: 'lesson', args: { stage: 1 }, window: [1280, 720], width: 1280,
-    // 1 step card, 2 quick settings, 3 sensors, 4 speed card.
-    markers: ['#lesson-strip', '#session-controls .quick-settings', '#proximity', '#telemetry'],
+    // 1 step card, 2 quick settings, 3 speed card, 4 sensors.
+    markers: ['#lesson-strip', '#session-controls .quick-settings', '#telemetry', '#proximity'],
   },
   { id: 'onboarding-goal', group: 'ui', state: 'onboarding', window: [1024, 720], crop: '.onboarding', width: 800 },
   {
