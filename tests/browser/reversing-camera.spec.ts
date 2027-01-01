@@ -27,12 +27,31 @@ const OPEN: Omit<ReversingPlan, 'vehicleId'> = {
 };
 
 /** Seen from outside, where the pictures are over the main view, unless the plan says otherwise. */
-async function open(page: Page, plan: ReversingPlan): Promise<void> {
+async function start(page: Page, plan: ReversingPlan): Promise<void> {
   await page.goto('/tests/browser/fixtures/reversing-camera.html');
   await page.waitForFunction(() => window.openReversing !== undefined);
+  // The event does not bubble, so it is caught on its way to the canvas.
+  await page.evaluate(() => document.addEventListener('webglcontextlost',
+    () => { document.body.dataset.contextLost = 'true'; }, true));
   await page.evaluate((p) => window.openReversing!(p), { ...plan, settings: { cameraMode: 'chase' as const, ...plan.settings } });
   await page.evaluate(() => window.reversing!.run(0.2));
-  expect(await page.evaluate(() => window.reversing!.stopped())).toBeNull();
+}
+
+/** Opened once more when the browser lost its WebGL context, as in car-shadows.spec.ts. */
+async function open(page: Page, plan: ReversingPlan): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    const failure = await start(page, plan).then(() => null, (error: unknown) => ({ error }));
+    const { lost, stopped } = await page.evaluate(() => ({
+      lost: document.body.dataset.contextLost === 'true', stopped: window.reversing?.stopped() ?? null,
+    }));
+    if (lost && attempt === 0) {
+      test.info().annotations.push({ type: 'webgl-context-lost', description: plan.environmentId });
+      continue;
+    }
+    if (failure) throw failure.error;
+    expect(stopped).toBeNull();
+    return;
+  }
 }
 
 /** The picture itself, inside its border. */
