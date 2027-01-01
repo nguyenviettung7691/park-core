@@ -8,7 +8,7 @@ import { INFO_PAGES, INFO_TOPICS, REPO_URL, type InfoTopic } from './info-conten
 import { externalLink } from './info-popup';
 import { mountInstallButton } from './install-button';
 import { createLessonIllustration } from './lesson-illustrations';
-import { renderLessonPath, spotlightStage } from './lesson-path';
+import { renderLessonPath } from './lesson-path';
 import { el, icon, type MenuIcon } from './menu-icons';
 import { mountOfflineStatus } from './offline-status';
 import type { InputSetup } from './screens';
@@ -32,6 +32,11 @@ export interface MainMenuDeps {
 const INFO_ICONS: Readonly<Record<InfoTopic, MenuIcon>> = {
   license: 'scale', disclaimer: 'alert', security: 'shield', privacy: 'eye', about: 'info',
 };
+
+/** The lesson shown in the spotlight: a previewed (locked) lesson, else the selection. */
+export function spotlightStage(context: ScreenContext): StageId {
+  return context.previewStageId ?? context.selectedStageId;
+}
 
 export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps: MainMenuDeps): void {
   const { onAction, input, signal } = deps;
@@ -114,7 +119,7 @@ export function renderMainMenu(screen: HTMLElement, context: ScreenContext, deps
   if (!unlocked(spotlight)) el('p', 'locked-hint', actions, vi.menuLockedHint);
 
   // 4. Roadmap
-  renderLessonPath(body, context, deps);
+  renderLessonPath(body, context, spotlight, deps);
 
   // Storage notices sit above the panels.
   const notices = el('div', 'menu-notices', body);

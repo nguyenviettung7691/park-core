@@ -376,6 +376,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     }
     if (menuScroll > 0 && atMenu()) layer.scrollTop = menuScroll;
     placeLessonRow(layer, lessonRow);
+    showCar();
     if (refocusId && place === controlsPlace()) {
       // A control that disappeared (e.g. verify saved calibration) hands focus to the next device control
       // instead of jumping back to the lesson cards. The pause menu goes on to its main button.
@@ -387,7 +388,6 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
       target?.focus();
     }
     followOfflineStatus();
-    showCar();
   }
   function showCar() {
     const host = layer.querySelector<HTMLElement>('[data-car-preview]');

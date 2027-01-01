@@ -1,6 +1,6 @@
 import type { StageId } from '../contracts';
 import { STAGE_IDS } from '../lessons/stage-ids';
-import { menuProgress, menuProgressSpoken, vi } from '../messages';
+import { menuProgress, vi } from '../messages';
 import type { ScreenContext } from '../runtime-types';
 import { createLessonIllustration } from './lesson-illustrations';
 import type { MainMenuDeps } from './main-menu';
@@ -15,11 +15,6 @@ export function shortStageTitle(stageId: StageId): string {
   return vi[`stage${stageId}`].replace(/^Giai đoạn \d+ — /, '');
 }
 
-/** The lesson shown in the spotlight: a previewed (locked) lesson, else the selection. */
-export function spotlightStage(context: ScreenContext): StageId {
-  return context.previewStageId ?? context.selectedStageId;
-}
-
 /** A mouse that moves this far sideways with its button down drags the row. Anything less is a click. */
 const DRAG_PX = 6;
 
@@ -29,8 +24,9 @@ const STATES = {
   locked: { icon: 'lock', text: vi.lockedStage },
 } as const;
 
-export function renderLessonPath(body: HTMLElement, context: ScreenContext, { onAction, signal }: MainMenuDeps): void {
-  const spotlight = spotlightStage(context);
+export function renderLessonPath(
+  body: HTMLElement, context: ScreenContext, spotlight: StageId, { onAction, signal }: MainMenuDeps,
+): void {
   const completed = (stageId: StageId) => context.progress.completedStages.includes(stageId);
   const stateOf = (stageId: StageId): keyof typeof STATES => completed(stageId) ? 'completed'
     : context.unlockedStageIds.includes(stageId) ? 'ready' : 'locked';
@@ -47,7 +43,9 @@ export function renderLessonPath(body: HTMLElement, context: ScreenContext, { on
   const bar = el('div', 'lesson-progress', head);
   for (const [name, value] of Object.entries({
     role: 'progressbar', 'aria-labelledby': title.id, 'aria-valuemin': 0, 'aria-valuenow': done,
-    'aria-valuemax': STAGE_IDS.length, 'aria-valuetext': menuProgressSpoken(done),
+    'aria-valuemax': STAGE_IDS.length,
+    // `menuProgress` in words: a screen reader reads its slash out as a sign.
+    'aria-valuetext': `Đã hoàn thành ${done} trên ${STAGE_IDS.length} bài`,
   })) bar.setAttribute(name, String(value));
   for (const stageId of STAGE_IDS) {
     const part = el('span', 'lesson-progress-part', bar);
@@ -164,7 +162,7 @@ function addSlideButtons(head: HTMLElement, list: HTMLElement, signal: AbortSign
     }, { signal });
     return button;
   });
-  // Dimmed at its end of the row, but not disabled: that would take the focus away from under a finger on Enter.
+  // Dimmed at its end of the row, but not disabled: whoever has just pressed it would lose the focus.
   const refresh = () => {
     const end = list.scrollWidth - list.clientWidth;
     buttons[0]!.setAttribute('aria-disabled', String(list.scrollLeft < 1));

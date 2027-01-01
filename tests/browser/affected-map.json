@@ -257,6 +257,11 @@
       "specs": ["map-ends.spec.ts", "maps.spec.ts"]
     },
     {
+      "about": "Test helper: a finger on the page",
+      "paths": ["tests/browser/touch.ts"],
+      "specs": ["lesson-path.spec.ts", "main-menu.spec.ts"]
+    },
+    {
       "paths": ["tests/browser/lesson-start.ts"],
       "specs": ["lesson-completion.spec.ts", "lesson-pad.spec.ts"]
     },

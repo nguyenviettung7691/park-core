@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { vi } from '../../src/messages';
 import { choose, chosen, enterLessonMenu, freeDriveStart, showInHeader, startFreeDrive } from '../ui-journey';
+import { waitForAnimationFrames } from './frames';
+import { swipe } from './touch';
 
 // The main menu's tiles, pictures and turning car (#133).
 
@@ -25,6 +27,7 @@ test('the chosen car turns in the menu and leaves its graphics to the drive', as
   await expect(car(page)).toHaveAttribute('data-live', '');
   await choose(page, 'vehicle', 'cuv');
   await expect(car(page).locator('.car-still')).toHaveAttribute('src', /car-cuv/);
+  await expect(page.getByRole('img', { name: `${vi.cuv}. ${vi.turnCarHint}` })).toBeVisible();
   await expect(car(page)).toHaveAttribute('data-live', '');
   await expect(car(page).locator('canvas')).toHaveCount(1);
   await startFreeDrive(page);
@@ -49,8 +52,106 @@ test('without 3D graphics the menu shows the still picture and stays usable', as
   await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(car(page).locator('canvas')).toHaveCount(0);
   await expect(car(page)).not.toHaveAttribute('data-live');
+  // It does not look as if it could be turned either (#231).
+  await still.hover();
+  expect(await still.evaluate((image) => getComputedStyle(image).cursor)).toBe('auto');
+  await expect(car(page).locator('[tabindex]')).toHaveCount(0);
   await expect(freeDriveStart(page)).toBeEnabled();
   expect(errors).toEqual([]);
+});
+
+test.describe('turning the car by hand (#231)', () => {
+  // The car is below the edge of this window until the page is scrolled.
+  test.use({ viewport: { width: 1280, height: 700 }, hasTouch: true });
+
+  const view = (page: Page) => car(page).locator('canvas');
+  const drawings = (page: Page) => page.evaluate(() => (window as unknown as { drawings: number }).drawings);
+
+  async function openCar(page: Page, reducedMotion: 'reduce' | 'no-preference') {
+    await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => {
+      const counter = window as unknown as { drawings: number };
+      counter.drawings = 0;
+      const { clear } = WebGL2RenderingContext.prototype;
+      WebGL2RenderingContext.prototype.clear = function (mask) { counter.drawings++; clear.call(this, mask); };
+    });
+    await openMenu(page);
+    await car(page).scrollIntoViewIfNeeded();
+    await expect(car(page)).toHaveAttribute('data-live', '');
+    const box = (await car(page).boundingBox())!;
+    return { box, middle: { x: box.x + box.width / 2, y: box.y + box.height / 2 } };
+  }
+
+  /** How many drawings a stretch of frames brings. */
+  async function drawnIn(page: Page, frames: number) {
+    const before = await drawings(page);
+    await waitForAnimationFrames(page, frames);
+    return await drawings(page) - before;
+  }
+
+  test('it follows the mouse out of the picture and back, and is drawn only when it moves', async ({ page }) => {
+    const { box, middle } = await openCar(page, 'reduce');
+    expect(await view(page).evaluate((canvas) => getComputedStyle(canvas).cursor)).toBe('grab');
+    await page.mouse.move(middle.x, middle.y);
+    expect(await drawnIn(page, 20)).toBe(0);
+    const before = await view(page).screenshot();
+    await page.mouse.down();
+    await page.mouse.move(box.x - 60, middle.y - 15, { steps: 5 });
+    await waitForAnimationFrames(page, 2);
+    expect((await view(page).screenshot()).equals(before)).toBe(false);
+    expect(await drawnIn(page, 20)).toBe(0);
+    await page.mouse.move(middle.x, middle.y, { steps: 5 });
+    await waitForAnimationFrames(page, 2);
+    await page.mouse.up();
+    // Where the pointer was before, the car stands as before: it followed every step outside the picture.
+    expect((await view(page).screenshot()).equals(before)).toBe(true);
+    expect(await drawnIn(page, 20)).toBe(0);
+  });
+
+  test('it stands after a drag, goes on turning later, and stops out of view', async ({ page }) => {
+    const { middle } = await openCar(page, 'no-preference');
+    expect(await drawnIn(page, 10)).toBeGreaterThan(5);
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.down();
+    await page.mouse.move(middle.x + 80, middle.y, { steps: 3 });
+    await page.mouse.up();
+    await waitForAnimationFrames(page, 2);
+    expect(await drawnIn(page, 10)).toBe(0);
+    await expect.poll(() => drawnIn(page, 5), { timeout: 15_000 }).toBeGreaterThan(0);
+    await page.locator('#screen-layer').evaluate((layer) => { layer.scrollTop = 0; });
+    await expect(car(page)).not.toBeInViewport();
+    await waitForAnimationFrames(page, 3);
+    expect(await drawnIn(page, 20)).toBe(0);
+  });
+
+  test('a finger sideways turns it, and up or down scrolls the page', async ({ page }) => {
+    const { middle } = await openCar(page, 'reduce');
+    const top = () => page.locator('#screen-layer').evaluate((layer) => layer.scrollTop);
+    const before = await top();
+    const drawn = await drawings(page);
+    await swipe(page, middle, { x: 150, y: 0 });
+    expect(await drawings(page)).toBeGreaterThan(drawn);
+    expect(await top()).toBe(before);
+    await swipe(page, middle, { x: 0, y: -150 });
+    await expect.poll(top).toBeGreaterThan(before + 80);
+  });
+
+  test('the arrow keys turn it, and Tab goes on to the choice of car', async ({ page }) => {
+    await openCar(page, 'reduce');
+    const top = await page.locator('#screen-layer').evaluate((layer) => layer.scrollTop);
+    await view(page).focus();
+    for (const key of ['ArrowRight', 'ArrowDown']) {
+      const before = await view(page).screenshot();
+      await page.keyboard.press(key);
+      await waitForAnimationFrames(page, 2);
+      expect((await view(page).screenshot()).equals(before), key).toBe(false);
+    }
+    expect(await page.locator('#screen-layer').evaluate((layer) => layer.scrollTop)).toBe(top);
+    await page.keyboard.press('Tab');
+    await expect(chosen(page, 'vehicle')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(view(page)).toBeFocused();
+  });
 });
 
 test('arrow keys walk through the maps with focus and place kept', async ({ page }) => {

@@ -71,6 +71,7 @@ export const vi = {
   menuStagePrefix: 'GIAI ĐOẠN',
   earlierLessons: 'Xem các bài trước',
   laterLessons: 'Xem các bài sau',
+  turnCarHint: 'Kéo ngang hoặc nhấn phím mũi tên để xoay xe',
   menuSetupNote: 'Dùng cho cả bài học và lái tự do',
   menuNavLabel: 'Điều hướng chức năng',
   menuStageCaption1: 'Tiến thẳng (D) vào ô giữa hai xe · Dừng, về P, kéo phanh tay',
@@ -822,9 +823,4 @@ export const vi = {
 /** Roadmap progress line in the main menu, e.g. "Tiến độ: 2 / 5 hoàn thành" (total = lesson count). */
 export function menuProgress(done: number): string {
   return `Tiến độ: ${done} / ${STAGE_IDS.length} hoàn thành`;
-}
-
-/** The same for a screen reader, which reads the slash out as a sign. */
-export function menuProgressSpoken(done: number): string {
-  return `Đã hoàn thành ${done} trên ${STAGE_IDS.length} bài`;
 }

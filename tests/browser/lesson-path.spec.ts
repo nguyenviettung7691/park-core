@@ -3,6 +3,7 @@ import { vi } from '../../src/messages';
 import { STAGE_IDS } from '../../src/lessons/stage-ids';
 import { choose, enterLessonMenu } from '../ui-journey';
 import { waitForAnimationFrames } from './frames';
+import { swipe } from './touch';
 
 // The learning path in the main menu: one row that slides, under a bar with the progress (#230).
 
@@ -155,21 +156,9 @@ test.describe('with a finger', () => {
 
   test('a swipe slides the row and opens no lesson, a tap opens one, and up and down scrolls the page', async ({ page }) => {
     await openMenu(page);
-    const client = await page.context().newCDPSession(page);
     const box = (await card(page, 3).boundingBox())!;
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    const swipe = async (byX: number, byY: number) => {
-      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', share: number) => client.send('Input.dispatchTouchEvent', {
-        type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + byX * share, y: y + byY * share }],
-      });
-      await touch('touchStart', 0);
-      for (let step = 1; step <= 10; step++) {
-        await touch('touchMove', step / 10);
-        await waitForAnimationFrames(page, 1);
-      }
-      await touch('touchEnd', 1);
-    };
-    await swipe(-250, 0);
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await swipe(page, middle, { x: -250, y: 0 });
     await untilStill(page);
     expect(await slid(page)).toBeGreaterThan(150);
     await expect(card(page, 1)).toHaveAttribute('aria-pressed', 'true');
@@ -177,7 +166,7 @@ test.describe('with a finger', () => {
     await card(page, 4).tap();
     await expect(card(page, 4)).toHaveAttribute('aria-pressed', 'true');
     const place = await slid(page);
-    await swipe(0, -200);
+    await swipe(page, middle, { x: 0, y: -200 });
     await expect.poll(() => pageTop(page)).toBeGreaterThan(100);
     expect(await slid(page)).toBe(place);
     await expect(card(page, 4)).toHaveAttribute('aria-pressed', 'true');

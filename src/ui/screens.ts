@@ -5,8 +5,7 @@ import type {
   PersistenceRecord, ScreenAction, ScreenContext, SettingsSaveV1, ShellView,
 } from '../runtime-types';
 import { scenarios } from '../lessons/scenarios';
-import { spotlightStage } from './lesson-path';
-import { renderMainMenu } from './main-menu';
+import { renderMainMenu, spotlightStage } from './main-menu';
 import { renderChoices } from './choice-tiles';
 import { icon } from './menu-icons';
 import { createPopupFrame, trapFocus } from './popup-frame';
