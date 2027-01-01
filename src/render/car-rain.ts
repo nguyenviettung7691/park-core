@@ -72,8 +72,9 @@ export function createCarRain(options: CarRainOptions): CarRain {
     eyes[i & 1 ? 'max' : 'min'].x, eyes[i & 2 ? 'max' : 'min'].y, eyes[i & 4 ? 'max' : 'min'].z));
   const fromSeat = (bead: Bead) => !corners || bead.onGlass || corners.some((eye) => seenFrom(bead, eye) > HIDDEN);
   /** Once all are wet, those that show from the seat come first. Until then any first part covers the whole car. */
-  const seen = mode === 'learner' ? options.layout.filter(fromSeat) : options.layout;
-  const arranged = mode === 'learner' ? [...seen, ...options.layout.filter((bead) => !fromSeat(bead))] : options.layout;
+  const seen: Bead[] = [], unseen: Bead[] = [];
+  if (mode === 'learner') for (const bead of options.layout) (fromSeat(bead) ? seen : unseen).push(bead);
+  const arranged = mode === 'learner' ? [...seen, ...unseen] : options.layout;
   let layout = wet === 1 ? arranged : options.layout;
 
   const bodyBeads = () => Math.floor(layout.length * wet + 1e-6);

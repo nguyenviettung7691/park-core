@@ -102,7 +102,14 @@ export function sampleBeads(vehicle: Object3D, glass: WindshieldSpec, count: num
   const random = seededRandom(seed);
   return Array.from({ length: count }, () => {
     const pick = random() * total;
-    const { a, b, c, normal, onGlass } = faces[Math.max(0, cumulative.findIndex((sum) => sum > pick))]!;
+    // The first face whose sum is above it, by halving.
+    let low = 0, high = faces.length - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (cumulative[middle]! > pick) high = middle;
+      else low = middle + 1;
+    }
+    const { a, b, c, normal, onGlass } = faces[low]!;
     let u = random(), v = random();
     if (u + v > 1) { u = 1 - u; v = 1 - v; }
     const position = a.clone().multiplyScalar(1 - u - v).addScaledVector(b, u).addScaledVector(c, v)
