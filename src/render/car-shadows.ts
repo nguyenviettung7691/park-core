@@ -46,14 +46,14 @@ const TEXTURE_PX = { width: 64, height: 128 };
 /** Squares of a patch. Small ones, because the foot and the head of a ramp bend the floor under it. */
 const ACROSS = 8, ALONG = 16;
 const CORNERS = (ACROSS + 1) * (ALONG + 1);
-/** The corners of the triangles of a patch: in all its squares, and as one piece for a level floor or an even slope. */
+/** The corners of the triangles of a patch: in all its squares, and as one piece for a level floor. */
 const SQUARES: readonly number[] = Array.from({ length: ALONG * ACROSS }, (_, i) => {
   const a = Math.floor(i / ACROSS) * (ACROSS + 1) + i % ACROSS, b = a + ACROSS + 1;
   return [a, b, a + 1, a + 1, b, b + 1];
 }).flat();
 const ONE_PIECE: readonly number[] = [0, CORNERS - 1 - ACROSS, ACROSS, ACROSS, CORNERS - 1 - ACROSS, CORNERS - 1];
-/** A floor that rises or drops no more than this under a car is even. */
-const EVEN_M = 0.001;
+/** A floor that rises or drops no more than this under a car is level. */
+const LEVEL_M = 0.001;
 /** What counts for a car's outline: its body and bumpers, not the mirrors that stick out higher up. */
 const OUTLINE_BELOW_M = 0.5;
 /** How far a floor may rise over the line through the tyres (a car astride the head of a ramp) and drop under it. */
@@ -188,14 +188,12 @@ export function createCarShadows(options: CarShadowsOptions): CarShadows {
 
   const at = new Vector3();
   const near: Surface[] = [];
-  /** Whether the floor is even under the patch in this place. */
-  const even = new Uint8Array(places);
-  function isEven(place: number): boolean {
+  /** Whether the floor is level under the patch in this place. */
+  const level = new Uint8Array(places);
+  function isLevel(place: number): boolean {
     const first = place * CORNERS, y = positions.getY(first);
-    const across = (positions.getY(first + ACROSS) - y) / ACROSS, along = (positions.getY(first + CORNERS - 1 - ACROSS) - y) / ALONG;
-    for (let corner = 0; corner < CORNERS; corner++) {
-      const level = y + corner % (ACROSS + 1) * across + Math.floor(corner / (ACROSS + 1)) * along;
-      if (Math.abs(positions.getY(first + corner) - level) > EVEN_M) return false;
+    for (let corner = first + 1; corner < first + CORNERS; corner++) {
+      if (Math.abs(positions.getY(corner) - y) > LEVEL_M) return false;
     }
     return true;
   }
@@ -203,12 +201,12 @@ export function createCarShadows(options: CarShadowsOptions): CarShadows {
   let written: string | null = null;
   /** Seldom has anything to do: when a car comes or goes, or drives on or off a ramp. */
   function writeIndex(count: number) {
-    const wanted = even.subarray(0, count).join();
+    const wanted = level.subarray(0, count).join();
     if (wanted === written) return;
     written = wanted;
     let to = 0;
     for (let place = 0; place < count; place++) {
-      for (const corner of even[place] ? ONE_PIECE : SQUARES) index.setX(to++, place * CORNERS + corner);
+      for (const corner of level[place] ? ONE_PIECE : SQUARES) index.setX(to++, place * CORNERS + corner);
     }
     index.needsUpdate = true;
     geometry.setDrawRange(0, to);
@@ -224,7 +222,7 @@ export function createCarShadows(options: CarShadowsOptions): CarShadows {
       at.set(x + (column / ACROSS * 2 - 1) * reachX, floorY, z + (row / ALONG * 2 - 1) * reachZ).applyMatrix4(root.matrixWorld);
       positions.setXYZ(to, at.x, floorAt(near, at.x, at.y, at.z) + LIFT_M, at.z);
     }
-    even[place] = isEven(place) ? 1 : 0;
+    level[place] = isLevel(place) ? 1 : 0;
   }
   function update() {
     let place = parked.length;

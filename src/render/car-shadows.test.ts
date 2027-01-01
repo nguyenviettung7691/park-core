@@ -203,7 +203,7 @@ describe('car shadows', () => {
     expect(highest).toBeLessThan(0.06);
   }, 60_000);
 
-  it('takes two triangles on an even floor or slope, and many only where the floor bends (#229)', () => {
+  it('takes two triangles on a level floor, and many only on a ramp (#229)', () => {
     const pitchRad = 0.12, lengthM = 10;
     // A ramp whose foot is at z = 0 and that rises towards -z.
     const ramp: ColliderBox = { id: 'ramp', kind: 'ground', halfExtentsM: [4, 0.1, lengthM], yawRad: 0, pitchRad,
@@ -225,7 +225,7 @@ describe('car shadows', () => {
     expect(put(0, pitchRad / 2)).toBe(2 + 256);
     expect(shadeAt(shadows, 0, 0)).toBe(1);
     expect(shadeAt(shadows, 10, 0)).toBe(1);
-    expect(put(-8, pitchRad)).toBe(4);
+    expect(put(-8, pitchRad)).toBe(2 + 256);
     expect(shadeAt(shadows, 0, -8)).toBe(1);
     root.visible = false;
     expect(put(10, 0)).toBe(2);

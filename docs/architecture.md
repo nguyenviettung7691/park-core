@@ -34,7 +34,7 @@ event bus.
 
 The dark patch on the ground under every car is a fixed shape, not a computed shadow.
 `src/render/car-shadows.ts` lays all patches as one mesh, so they take one draw call in each view
-and in each part of the overhead view. Each patch follows the floors, ramps and curbs under its car; on an even floor
+and in each part of the overhead view. Each patch follows the floors, ramps and curbs under its car; on a level floor
 it is two triangles. They lie 3.5 cm over the floor: nothing a map
 paints on a floor may be higher than 3 cm, or it shows through. `src/render/lighting-presets.ts`
 says how dark they are at each time of day and in each weather.
