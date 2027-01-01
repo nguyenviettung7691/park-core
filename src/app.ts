@@ -367,7 +367,7 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
     } else {
       unmountScreen = mountScreen(
         layer, view.state, context, onAction,
-        { ...view, seat: seatView(), offline: deps.offline?.status(),
+        { ...view, seat: seatView(), viewCentred: preview?.viewCentred(), offline: deps.offline?.status(),
           installAvailable: deps.install?.available(), graphicsOffer: graphicsOffer.view() }, inputSetup(),
         () => context.settings,
       );
@@ -1248,6 +1248,9 @@ export function createApp(root: HTMLElement, overrides: Partial<AppDeps> = {}): 
         showGraphicsOffer();
         break;
       }
+      case 'show-controls':
+        view = { ...view, controlsShown: action.shown };
+        break;
       case 'recenter-view':
         preview?.recenterView();
         break;

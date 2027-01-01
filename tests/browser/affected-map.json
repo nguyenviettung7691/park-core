@@ -92,7 +92,7 @@
     {
       "about": "Pause and results",
       "paths": ["src/ui/attempt-summary.ts", "src/ui/observation-labels.ts", "src/ui/session-popups.ts", "src/ui/side-labels.ts", "src/ui/styles/{pause,recap}.css"],
-      "specs": ["attempt-path.spec.ts", "bay-practice.spec.ts", "graphics-offer.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "maps.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "settings.spec.ts"]
+      "specs": ["attempt-path.spec.ts", "bay-practice.spec.ts", "driving.spec.ts", "graphics-offer.spec.ts", "lesson-pad.spec.ts", "map-ends.spec.ts", "maps.spec.ts", "phase-6.spec.ts", "phase-7.spec.ts", "reversing-camera.spec.ts", "settings.spec.ts"]
     },
     {
       "about": "History, and the path from above in it and in the results",

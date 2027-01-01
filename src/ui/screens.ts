@@ -16,7 +16,7 @@ import { renderBriefingPopup, renderErrorPopup, renderLoadingPopup } from './ses
 import { PAUSE_ALERT_ID, PAUSE_TITLE_ID, renderPausePanel, renderParkedPopup, renderRecapPopup, type PauseVariant } from './session-popups';
 import { renderControlsFor } from './controls-guide';
 import { renderHistoryPopup } from './history-popup';
-import { renderSettingsPopup, settingsGraphicsDisabled } from './settings-popup';
+import { renderSettingsPopup, settingsOverDrive } from './settings-popup';
 import type { MountedViewSettings } from './view-settings';
 import type { ControllerProfile, ControllerProfileId } from '../input/profiles';
 export { mountCalibration } from './calibration';
@@ -228,6 +228,7 @@ export function mountScreen(
         renderControlsFor(input?.source ?? context.settings.inputSource, input?.guideKind),
       ),
       resumeDisabled: input ? !input.ready : false,
+      controlsShown: view?.controlsShown,
       graphicsOffer: view?.graphicsOffer,
     });
     // Escape cannot re-acquire pointer lock, so it does nothing while paused.
@@ -257,11 +258,12 @@ export function mountScreen(
         onAction,
         signal: listeners.signal,
         seat: view?.seat ?? { vehicleId: context.selectedVehicleId, adjustable: true },
+        viewCentred: view?.viewCentred,
         inputControls,
         persistenceNotices,
         input,
       });
-      if (overlay.tab !== 'input' && !settingsGraphicsDisabled(overlay.returnTo)) {
+      if (overlay.tab !== 'input' && !settingsOverDrive(overlay.returnTo)) {
         const benchmarkRoot = screen.querySelector<HTMLElement>('#graphics-benchmark-root');
         const benchmarkToggle = screen.querySelector<HTMLButtonElement>('#graphics-benchmark-toggle');
         if (benchmarkRoot && benchmarkToggle) {

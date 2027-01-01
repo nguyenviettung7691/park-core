@@ -102,6 +102,9 @@ test('real contact stops the prototype until Reset or Menu', async ({ page }) =>
   await page.keyboard.up('w');
   await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Đặt lại xe', exact: true })).toBeVisible();
+  for (const part of await page.locator('.pause-dock__actions button, #pause-dock-title').all()) {
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
   await page.getByRole('button', { name: 'Đặt lại xe', exact: true }).click();
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="gear"]')).toHaveText('P');

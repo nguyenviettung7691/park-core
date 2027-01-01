@@ -516,8 +516,11 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
   is no live region: `#lesson-announcement` reads a new step with what it asks, then each requirement the first
   time it is met. Lesson 9 reads only step titles. The steering cue and the parking messages on the card have
   live regions of their own, which stay in place when the card is rebuilt.
-- Reduced-motion settings are respected. Main controls are at least 44 px; a few
-  compact switches are smaller.
+- Reduced-motion settings are respected. Main controls are at least 44 px. The settings are smaller, at least 24 px,
+  because over a paused drive they stay on the left, where the pause menu is, and leave most of the picture free.
+- A change in the settings shows at once in the paused picture behind them. A paused drive draws no frames of its own,
+  so whatever changes its picture asks `src/render/preview.ts` for one.
+- The pause menu's title and buttons come first and fit a window 720 px high; the list of controls is folded up to 900 px.
 - Loading shows no percentage unless the total size is known.
 - Recaps count a change of direction only when the car really moves the other way, above
   0.2 m/s; moving the gear stick alone does not count.

@@ -1,5 +1,5 @@
 /* ---------- Pause panel (UI batch 06): docked left so the paused scene stays visible ---------- */
-#screen-layer:has(> .pause-dock) {
+#screen-layer:has(> :is(.pause-dock, .settings-dock)) {
   background: linear-gradient(90deg, color-mix(in srgb, var(--obsidian-950) 55%, transparent), transparent 70%);
 }
 

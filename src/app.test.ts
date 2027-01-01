@@ -45,6 +45,7 @@ afterEach(() => {
   document.body.replaceChildren();
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function fixture() {
@@ -77,6 +78,7 @@ function fixture() {
       requestPointerLock: vi.fn(() => lockRequest()),
       updateSettings: vi.fn(),
       recenterView: vi.fn(),
+      viewCentred: vi.fn(() => false),
       setSeatOffset: vi.fn(),
       seatAdjustAllowed: vi.fn(() => true),
       setMirrorOffsets: vi.fn(),
@@ -1997,12 +1999,59 @@ it('resets mirrors through the open preview', async () => {
   const f = fixture();
   const app = f.app();
   await f.openPreview();
+  f.events.onMirrorOffsets!('sedan', {
+    rear: { yawRad: 0, pitchRad: 0 }, left: { yawRad: -0.1, pitchRad: 0 },
+    right: { yawRad: 0, pitchRad: 0 },
+  });
   f.events.onPaused('focus');
   f.click('Cài đặt');
   const reset = f.root.querySelector<HTMLButtonElement>('#reset-mirrors');
   expect(reset).not.toBeNull();
   reset!.click();
   expect(f.previews[0]!.resetMirrors).toHaveBeenCalledTimes(1);
+  app.dispose();
+});
+
+it('keeps the controls guide as the learner left it for the rest of the drive (#235)', async () => {
+  vi.stubGlobal('innerHeight', 1080);
+  const f = fixture();
+  const app = f.app();
+  await f.openPreview();
+  const guide = () => f.root.querySelector<HTMLElement>('.pause-dock__guide')!;
+  f.events.onPaused('focus');
+  expect(guide().hidden).toBe(false);
+  f.click('Ẩn hướng dẫn điều khiển');
+  f.click('Cài đặt');
+  f.click('Quay lại');
+  expect(guide().hidden).toBe(true);
+  f.click('Tiếp tục lái thử');
+  await f.flush();
+  f.events.onPaused('focus');
+  expect(guide().hidden).toBe(true);
+  f.click('Quay lại menu');
+  await f.openPreview();
+  f.events.onPaused('focus');
+  expect(guide().hidden).toBe(false);
+  app.dispose();
+});
+
+it('offers to recenter the camera over a drive only, and only when the view has turned (#233)', async () => {
+  const f = fixture();
+  const app = f.app();
+  const recenter = () => f.root.querySelector<HTMLButtonElement>('#recenter-view');
+  f.click('Cài đặt');
+  expect(recenter()).toBeNull();
+  f.click('Quay lại');
+  await f.openPreview();
+  f.events.onPaused('focus');
+  f.click('Cài đặt');
+  expect(recenter()!.getAttribute('aria-disabled')).toBe('false');
+  f.click('Quay lại');
+  vi.mocked(f.previews[0]!.viewCentred).mockReturnValue(true);
+  f.click('Cài đặt');
+  expect(recenter()!.getAttribute('aria-disabled')).toBe('true');
+  recenter()!.click();
+  expect(f.previews[0]!.recenterView).not.toHaveBeenCalled();
   app.dispose();
 });
 

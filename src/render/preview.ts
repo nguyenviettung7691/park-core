@@ -185,8 +185,10 @@ export interface Preview {
   setCalibration(value: ControllerCalibration): void;
   requestPointerLock(): Promise<boolean>;
   updateSettings(settings: SettingsSaveV1): void;
-  /** Eases the free look pose back to straight ahead on the next fixed step. */
+  /** Turns the view back to straight ahead: eased during the drive, at once while it is paused. */
   recenterView(): void;
+  /** True while the view is straight ahead, so that there is nothing to recenter. */
+  viewCentred(): boolean;
   /** Moves the driver eye and seat, clamped to this vehicle's seat range. */
   setSeatOffset(seat: SeatOffset): void;
   /** True while the car is held (stopped, in P or with the parking brake on). */
@@ -197,6 +199,8 @@ export interface Preview {
   resetMirrors(): void;
   dispose(): void;
 }
+/** Less than the mouse turns the view by in one pixel. */
+const CENTRED_RAD = 0.001;
 export class PreviewStartError extends Error {
   constructor(
     readonly reason: 'webgl-unsupported' | 'renderer-failed' | 'simulation-failed',
@@ -596,7 +600,7 @@ export function createPreview(
     }
     let mouseDx = 0;
     let mouseDy = 0;
-    /** Latched recenter request (button edge or recenterView), fed to exactly one fixed step. */
+    /** Latched recenter request (button edge, or recenterView during the drive), fed to exactly one fixed step. */
     let recenterPending = false;
     /** Mirrors and seat are adjusted only in a held, stopped car, never while it is still rolling. */
     function carHeld() {
@@ -773,8 +777,10 @@ export function createPreview(
     }
     function onResize() {
       if (disposed || faulted) return;
-      try { resize(); }
-      catch (error) { fault('runtime-error', error); }
+      try {
+        resize();
+        redrawPaused();
+      } catch (error) { fault('runtime-error', error); }
     }
     function draw(alpha: number, renderDtS: number, time: number) {
       sceneContent.apply({ previous, current, alpha });
@@ -785,6 +791,12 @@ export function createPreview(
       rainScene.update(renderDtS,
         { wipers: current.telemetry.wipers, covered: carCovered }, views.mainCamera());
       views.render({ previous, current, alpha }, time);
+    }
+    /** A paused preview draws no frames: what changed has to show under the open settings all the same. */
+    function redrawPaused() {
+      if (running) return;
+      views.setLookPose(look.pose());
+      views.render({ previous, current, alpha: 0 }, lastTime);
     }
     function tick() {
       frameId = null;
@@ -1285,14 +1297,28 @@ export function createPreview(
           audio?.setDrivingVolume(value.drivingVolume ?? DEFAULT_DRIVING_VOLUME);
           rumble.setSettings(rumbleSettingsOf(value));
           resize();
-          // A paused preview draws no frames: redraw so the change shows under the open overlay.
-          if (!running) {
-            views.setLookPose(look.pose());
-            views.render({ previous, current, alpha: 0 }, lastTime);
-          }
+          redrawPaused();
         } catch (error) { fault('runtime-error', error); }
       },
-      recenterView() { recenterPending = true; },
+      recenterView() {
+        if (disposed || faulted) return;
+        if (running) {
+          recenterPending = true;
+          return;
+        }
+        try {
+          // No step follows to ease the head back in, and it has to be straight when the drive goes on too.
+          look.reset();
+          lookPrevious = look.pose();
+          lookCurrent = lookPrevious;
+          views.invalidateMirrors();
+          redrawPaused();
+        } catch (error) { fault('runtime-error', error); }
+      },
+      viewCentred() {
+        const { yawRad, pitchRad } = look.pose();
+        return Math.abs(yawRad) < CENTRED_RAD && Math.abs(pitchRad) < CENTRED_RAD;
+      },
       setSeatOffset(seat) {
         if (disposed || faulted) return;
         try {
@@ -1306,11 +1332,8 @@ export function createPreview(
           seatOffset = clamped;
           views.setSeatOffset(clamped);
           sceneContent.setSeatOffset(clamped);
-          if (!running) {
-            views.setLookPose(look.pose());
-            views.invalidateMirrors();
-            views.render({ previous, current, alpha: 0 }, lastTime);
-          }
+          if (!running) views.invalidateMirrors();
+          redrawPaused();
         } catch (error) { fault('runtime-error', error); }
       },
       // Read from the latest stepped snapshot so it is never a frame behind the hold state.
@@ -1328,6 +1351,8 @@ export function createPreview(
           mirrorOffsets = ZERO_MIRROR_OFFSETS;
           views.setMirrorOffsets(mirrorOffsets);
           events.onMirrorOffsets?.(prototype.vehicleId, mirrorOffsets);
+          views.invalidateMirrors();
+          redrawPaused();
         } catch (error) { fault('runtime-error', error); }
       },
       dispose,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { formatControls } from './control-text';
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountScreen, type InputSetup } from './screens';
 import type { ScreenContext, SettingsTab, ShellView } from '../runtime-types';
 import { vi as messages } from '../messages';
@@ -36,13 +36,16 @@ const keyboardSetup = {
 
 function mountSettings(
   tab: SettingsTab, screenContext: ScreenContext = context, input: InputSetup = keyboardSetup,
+  drive?: Pick<ShellView, 'viewCentred' | 'pauseReason'>,
 ) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
+  const origin = drive ? 'paused' : 'menu';
   const view: ShellView = {
-    state: { kind: 'menu' }, preview: 'closed',
-    overlay: { kind: 'settings', tab, returnTo: { kind: 'menu' } },
+    state: { kind: 'menu' }, preview: drive ? 'paused' : 'closed',
+    overlay: { kind: 'settings', tab, returnTo: { kind: origin } },
+    seat: { vehicleId: 'sedan', adjustable: true }, ...drive,
   };
   const unmount = mountScreen(element, view.state, screenContext, action, view, input);
   return { element, action, unmount };
@@ -140,6 +143,96 @@ it('formats seat readouts with a sign and follows reset', () => {
   element.querySelector<HTMLButtonElement>('#reset-seat')!.click();
   expect(foreAft.textContent).toBe('0 cm');
   expect(height.textContent).toBe('0 cm');
+});
+
+it.each([
+  ['the pause menu', { viewCentred: true }, { kind: 'paused' }, true],
+  ['a contact stop', { viewCentred: true, pauseReason: 'contact' }, { kind: 'paused' }, true],
+  ['the help during a pause', { viewCentred: true }, { kind: 'onboarding', step: 1, origin: 'paused' }, true],
+  ['the main menu', undefined, { kind: 'menu' }, false],
+  ['the tutorial in the menu', undefined, { kind: 'onboarding', step: 1, origin: 'menu' }, false],
+] as const)('stands at the left edge over a drive only (#232): from %s', (_, drive, returnTo, docked) => {
+  const element = document.createElement('div');
+  document.body.append(element);
+  const view: ShellView = {
+    state: { kind: 'menu' }, preview: drive ? 'paused' : 'closed', overlay: { kind: 'settings', tab: 'view', returnTo }, ...drive,
+  };
+  mountScreen(element, view.state, context, vi.fn(), view, keyboardSetup);
+  const screen = element.querySelector('main')!;
+  expect(screen.classList.contains('settings-popup')).toBe(true);
+  expect(screen.classList.contains('settings-dock')).toBe(docked);
+  expect(element.querySelector<HTMLSelectElement>('#graphics-preset')!.disabled).toBe(docked);
+});
+
+describe('the reset buttons of the view tab (#233)', () => {
+  const turned = { yawDeg: -5, pitchDeg: 0 }, straight = { yawDeg: 0, pitchDeg: 0 };
+  const moved: ScreenContext = { ...context, settings: {
+    ...context.settings, driverFovDeg: 72,
+    mirrorAdjustments: { sedan: { rear: straight, left: turned, right: straight } },
+    seatPositions: { sedan: { foreAftCm: 4, heightCm: 0 } },
+  } };
+  const IDS = ['recenter-view', 'reset-driver-fov', 'reset-mirrors', 'reset-seat'] as const;
+  const button = (element: HTMLElement, id: string) => element.querySelector<HTMLButtonElement>(`#${id}`)!;
+  const off = (element: HTMLElement) => IDS.filter((id) => button(element, id)?.getAttribute('aria-disabled') === 'true');
+  const line = (element: HTMLElement) => element.querySelector('#view-reset-status')!;
+
+  it('offers all four over a drive, and no camera to recenter in the menu', () => {
+    expect(button(mountSettings('view', moved, keyboardSetup, { viewCentred: false }).element, 'recenter-view').textContent)
+      .toBe(messages.recenterView);
+    document.body.replaceChildren();
+    const { element } = mountSettings('view', moved);
+    expect(button(element, 'recenter-view')).toBeNull();
+    expect(button(element, 'reset-driver-fov').textContent).toBe('Đặt lại góc nhìn dọc');
+  });
+
+  it('switches each one off while there is nothing to reset', () => {
+    expect(off(mountSettings('view', moved, keyboardSetup, { viewCentred: false }).element)).toEqual([]);
+    document.body.replaceChildren();
+    const { element, action } = mountSettings('view', context, keyboardSetup, { viewCentred: true });
+    expect(off(element)).toEqual(IDS);
+    action.mockClear();
+    for (const id of IDS) button(element, id).click();
+    expect(action).not.toHaveBeenCalled();
+    expect(line(element).textContent).toBe('');
+  });
+
+  it.each([
+    ['recenter-view', { type: 'recenter-view' }, messages.recenterViewDone],
+    ['reset-driver-fov', { type: 'update-settings', settings: expect.objectContaining({ driverFovDeg: 60 }) },
+      'Đã đặt lại góc nhìn dọc trong xe.'],
+    ['reset-mirrors', { type: 'reset-mirrors' }, messages.resetMirrorsDone],
+    ['reset-seat', { type: 'reset-seat' }, messages.resetSeatDone],
+  ] as const)('%s acts once, says what it did, switches off and keeps the focus', (id, expected, done) => {
+    const { element, action } = mountSettings('view', moved, keyboardSetup, { viewCentred: false });
+    expect(line(element).getAttribute('role')).toBe('status');
+    action.mockClear();
+    button(element, id).focus();
+    button(element, id).click();
+    expect(action.mock.calls).toEqual([[expected]]);
+    expect(line(element).textContent).toBe(done);
+    expect(off(element)).toEqual([id]);
+    expect(button(element, id).disabled).toBe(false);
+    expect(document.activeElement).toBe(button(element, id));
+    button(element, id).click();
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves the slider back to 60° with its readout', () => {
+    const { element } = mountSettings('view', moved);
+    button(element, 'reset-driver-fov').click();
+    expect(element.querySelector<HTMLInputElement>('#driver-fov')!.value).toBe('60');
+    expect(element.querySelector('output[for="driver-fov"]')!.textContent).toBe('60°');
+  });
+
+  it('comes on again with the next change, and takes back the line that is no longer true', () => {
+    const { element } = mountSettings('view', moved);
+    button(element, 'reset-driver-fov').click();
+    const fov = element.querySelector<HTMLInputElement>('#driver-fov')!;
+    fov.value = '65';
+    fov.dispatchEvent(new Event('change'));
+    expect(off(element)).toEqual([]);
+    expect(line(element).textContent).toBe('');
+  });
 });
 
 it('shows percent readouts and dims the audio card when muted', () => {
