@@ -131,7 +131,8 @@ async function openLayout(page: Page, width: number, height: number): Promise<vo
   await page.setViewportSize({ width, height });
   await page.goto('/tests/browser/fixtures/hud-layout.html');
   await page.waitForFunction(() => window.hudLayout !== undefined);
-  await page.evaluate(() => document.fonts.ready);
+  // Every font, not only those asked for so far: the first bold text comes with the panels, and a fallback is wider.
+  await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())).then(() => undefined));
 }
 
 for (const [width, height] of SIZES) {
