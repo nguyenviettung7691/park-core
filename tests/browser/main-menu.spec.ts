@@ -94,18 +94,31 @@ test.describe('turning the car by hand (#231)', () => {
     expect(await view(page).evaluate((canvas) => getComputedStyle(canvas).cursor)).toBe('grab');
     await page.mouse.move(middle.x, middle.y);
     expect(await drawnIn(page, 20)).toBe(0);
+    // Pictures are taken only between the drags: in a browser with a window, taking one ends the drag.
     const before = await view(page).screenshot();
     await page.mouse.down();
     await page.mouse.move(box.x - 60, middle.y - 15, { steps: 5 });
     await waitForAnimationFrames(page, 2);
-    expect((await view(page).screenshot()).equals(before)).toBe(false);
     expect(await drawnIn(page, 20)).toBe(0);
+    const held = await drawings(page);
+    await page.mouse.move(box.x - 100, middle.y - 15);
+    await waitForAnimationFrames(page, 2);
+    expect(await drawings(page), 'a move outside the picture').toBeGreaterThan(held);
     await page.mouse.move(middle.x, middle.y, { steps: 5 });
     await waitForAnimationFrames(page, 2);
     await page.mouse.up();
-    // Where the pointer was before, the car stands as before: it followed every step outside the picture.
+    // Where the pointer was before, the car stands as before.
     expect((await view(page).screenshot()).equals(before)).toBe(true);
-    expect(await drawnIn(page, 20)).toBe(0);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 60, middle.y - 15, { steps: 5 });
+    await page.mouse.up();
+    await waitForAnimationFrames(page, 2);
+    expect((await view(page).screenshot()).equals(before)).toBe(false);
+    // Let go outside the picture, the car no longer follows.
+    const letGo = await drawings(page);
+    await page.mouse.move(middle.x, middle.y, { steps: 5 });
+    await waitForAnimationFrames(page, 20);
+    expect(await drawings(page)).toBe(letGo);
   });
 
   test('it stands after a drag, goes on turning later, and stops out of view', async ({ page }) => {

@@ -446,3 +446,31 @@ it('focuses the lesson without scrolling the header out of view', () => {
   expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   focus.mockRestore();
 });
+
+it('a drag of the row opens no lesson, and the very next key or click does', () => {
+  const { element, action } = mount();
+  const row = element.querySelector<HTMLElement>('.stage-list')!;
+  const card = element.querySelector<HTMLElement>('[data-stage-id="3"]')!;
+  row.setPointerCapture = () => {};
+  const mouse = (target: EventTarget, type: string, clientX: number, buttons: number) => target.dispatchEvent(
+    new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, buttons }));
+  // A browser gives a mouse's click the number 1, and the click of a key 0.
+  const click = (detail: number) => card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+  const drag = () => {
+    mouse(card, 'pointerdown', 300, 1);
+    mouse(window, 'pointermove', 200, 1);
+    mouse(row, 'pointerup', 200, 0);
+  };
+  drag();
+  click(1);
+  expect(action).not.toHaveBeenCalled();
+  click(0);
+  expect(action).toHaveBeenCalledTimes(1);
+  // Let go outside the window, a drag brings no click that could end it.
+  drag();
+  mouse(card, 'pointerdown', 300, 1);
+  mouse(row, 'pointerup', 300, 0);
+  click(1);
+  expect(action).toHaveBeenCalledTimes(2);
+  expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 3 });
+});

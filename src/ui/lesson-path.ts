@@ -179,8 +179,10 @@ function addSlideButtons(head: HTMLElement, list: HTMLElement, signal: AbortSign
 /** A finger, a touchpad and a wheel slide the row by the browser's own means. A mouse needs this. */
 function slideWithMouse(list: HTMLElement, signal: AbortSignal): void {
   let from: { readonly x: number; readonly place: number } | null = null;
+  /** Until the next press, because a drag that ends outside the window brings no click. */
   let dragged = false;
   list.addEventListener('pointerdown', (event) => {
+    dragged = false;
     if (event.pointerType === 'mouse' && event.button === 0) from = { x: event.clientX, place: list.scrollLeft };
   }, { signal });
   // On the window: a fast hand can leave the row with its first move.
@@ -202,9 +204,10 @@ function slideWithMouse(list: HTMLElement, signal: AbortSignal): void {
     list.addEventListener(end, () => {
       from = null;
       delete list.dataset.dragging;
-      // The click that ends a drag comes before this.
-      setTimeout(() => { dragged = false; });
     }, { signal });
   }
-  list.addEventListener('click', (event) => { if (dragged) event.stopPropagation(); }, { capture: true, signal });
+  // The click that ends a drag opens nothing. A key's click, whose `detail` is 0, always does.
+  list.addEventListener('click', (event) => {
+    if (dragged && event.detail > 0) event.stopPropagation();
+  }, { capture: true, signal });
 }
