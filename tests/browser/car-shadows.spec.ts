@@ -20,7 +20,7 @@ const RAMP: Place = { environmentId: 'garage', startAt: { x: 22.9, y: 1.5, z: -1
 const RAMP_FOOT: Place = { environmentId: 'garage', startAt: { x: 22.9, y: 0.15, z: -1.2, yawRad: Math.PI } };
 
 /** From outside, after a moment in the driver's seat. */
-const open = (page: Page, place: Place, conditions = NOON) => openDrive(page, {
+const open = (page: Page, place: Place, conditions = NOON) => openDrive(page, '/tests/browser/fixtures/car-shadows.html', {
   // The path estimate lies on the ground too.
   ...place, conditions, vehicleId: 'sedan', worldElements: STILL, settings: { trajectory: true },
 }, () => page.evaluate(() => {
@@ -28,7 +28,7 @@ const open = (page: Page, place: Place, conditions = NOON) => openDrive(page, {
   drive.run(0.4);
   drive.settings({ cameraMode: 'chase' });
   drive.run(0.2);
-}), 'car-shadows');
+}));
 
 for (const { name, place, conditions, views, sloping } of [
   { name: 'across painted lines', place: BAY, conditions: NOON,

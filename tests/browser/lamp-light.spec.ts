@@ -21,13 +21,13 @@ const DRIVES: readonly LampDrive[] = [
 ];
 
 /** From outside, after a moment in the driver's seat. */
-const open = (page: Page, plan: Omit<ReversingPlan, 'vehicleId'>) => openDrive(page, { ...plan, vehicleId: 'sedan' },
-  () => page.evaluate(() => {
+const open = (page: Page, plan: Omit<ReversingPlan, 'vehicleId'>) =>
+  openDrive(page, '/tests/browser/fixtures/car-shadows.html', { ...plan, vehicleId: 'sedan' }, () => page.evaluate(() => {
     const drive = window.reversing!;
     drive.run(0.4);
     drive.settings({ cameraMode: 'chase' });
     drive.run(0.2);
-  }), 'car-shadows');
+  }));
 
 for (const { name, ...plan } of DRIVES) {
   test(`the light ${name} shows in every view without flicker, for one draw call`, async ({ page }) => {

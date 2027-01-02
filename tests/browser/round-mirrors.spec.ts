@@ -42,7 +42,7 @@ const BLOCK_M = 1.2;
 /** In the driver's seat, looking at the mirror. */
 async function open(page: Page, { environmentId, startAt, conditions, mouse }: Place): Promise<void> {
   await page.setViewportSize(SIZE);
-  await openDrive(page, {
+  await openDrive(page, '/tests/browser/fixtures/reversing-camera.html', {
     environmentId, startAt, conditions, vehicleId: 'sedan', startGear: 'P',
     settings: { cameraMode: 'driver', overhead: false, reversingCamera: false },
   }, () => page.evaluate(([x, y]) => {

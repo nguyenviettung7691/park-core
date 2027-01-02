@@ -28,7 +28,7 @@ const OPEN: Omit<ReversingPlan, 'vehicleId'> = {
 };
 
 /** Seen from outside, where the pictures are over the main view, unless the plan says otherwise. */
-const open = (page: Page, plan: ReversingPlan) => openDrive(page,
+const open = (page: Page, plan: ReversingPlan) => openDrive(page, '/tests/browser/fixtures/reversing-camera.html',
   { ...plan, settings: { cameraMode: 'chase', ...plan.settings } }, () => page.evaluate(() => window.reversing!.run(0.2)));
 
 /** The picture itself, inside its border. */

@@ -25,7 +25,7 @@ const RAMP: Place = { environmentId: 'carpark', conditions: NOON, startAt: { x: 
 
 async function open(page: Page, plan: ReversingPlan): Promise<Box> {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await openDrive(page, {
+  await openDrive(page, '/tests/browser/fixtures/reversing-camera.html', {
     // From outside, where the picture is over the main view.
     ...plan, settings: { cameraMode: 'chase', reversingCamera: false, ...plan.settings },
   }, () => page.evaluate(() => window.reversing!.run(0.5)));

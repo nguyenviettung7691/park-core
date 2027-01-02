@@ -16,7 +16,7 @@ const PLAN: ReversingPlan = {
 
 test('the marked bay is violet in the main view and in the 360° picture, for one draw call in each', async ({ page }) => {
   test.setTimeout(4 * 60_000);
-  await openDrive(page, PLAN, () => page.evaluate(() => {
+  await openDrive(page, '/tests/browser/fixtures/reversing-camera.html', PLAN, () => page.evaluate(() => {
     window.reversing!.settings({ cameraMode: 'chase' });
     window.reversing!.run(0.4);
   }));
