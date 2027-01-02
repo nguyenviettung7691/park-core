@@ -704,9 +704,9 @@ describe('batch 06 HUD corners', () => {
       expect(corner(id).classList.contains(`hud-corner--${name}`), id).toBe(true);
       expect(corner(id).parentElement).toBe(hudNode);
     }
-    // The sensors card stacks above the control panel.
+    // Read in the order they stand in: the hint on top, then the speed panel and the sensors on its right.
     expect([...element.querySelector('.hud-corner--bl')!.children].map((child) => child.id))
-      .toEqual(['weather-hint', 'proximity', 'telemetry']);
+      .toEqual(['weather-hint', 'telemetry', 'proximity']);
     expect(corner('status-message')).toBe(hudNode);
     expect(corner('sensor-announcement')).toBe(hudNode);
     expect(corner('session-controls')).toBe(element);
