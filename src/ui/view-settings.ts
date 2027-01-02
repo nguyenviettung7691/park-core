@@ -3,6 +3,7 @@ import { reversingCameraOn, steeringCuesOn } from './quick-settings';
 import { vi } from '../messages';
 import { DEFAULT_DRIVING_VOLUME } from '../audio/mix';
 import { DEFAULT_RUMBLE_INTENSITY } from '../haptics/rumble-model';
+import { DEFAULT_DRIVER_FOV_DEG } from '../storage/persistence';
 import { deriveVehicleAssetContract } from '../vehicle/asset-contract';
 import { profiles } from '../vehicle/profiles';
 import type { ScreenAction, SettingsSaveV1 } from '../runtime-types';
@@ -111,6 +112,27 @@ function settingSlider(
   wrapper.append(head, input);
   parent.append(wrapper);
   return sync;
+}
+
+interface ResetButton {
+  readonly button: HTMLButtonElement;
+  /** Whether there is something to reset now. */
+  readonly needed: () => boolean;
+}
+
+/**
+ * A button that puts one setting back. It is off while there is nothing to put back, but stays in the keyboard's way:
+ * a focused button that is `disabled` loses the focus, and with it the popup (#233).
+ */
+function resetButton(
+  parent: HTMLElement, id: string, text: string, needed: () => boolean, reset: () => void, signal: AbortSignal,
+): ResetButton {
+  const button = document.createElement('button');
+  button.type = 'button'; button.id = id; button.textContent = text;
+  button.className = 'quiet-action';
+  button.addEventListener('click', () => { if (needed()) reset(); }, { signal });
+  parent.append(button);
+  return { button, needed };
 }
 
 /** One settings copy shared by the view and graphics cards, so each sends the other's edits too. */
@@ -267,6 +289,8 @@ export function mountViewSettings(
     readonly graphicsDisabled?: boolean;
     /** Driver seat controls for this vehicle; adjustable only while the car is held. */
     readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
+    /** Whether the paused drive's view is straight ahead; without it there is no drive, and no view to recenter. */
+    readonly viewCentred?: boolean;
   } = {},
 ): MountedViewSettings {
   const shared: SharedSettings = { current: { ...initial } };
@@ -277,8 +301,18 @@ export function mountViewSettings(
   group.className = 'settings-controls';
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', vi.viewSettings);
+  const resets: ResetButton[] = [];
+  const resetStatus = document.createElement('p');
+  resetStatus.id = 'view-reset-status';
+  resetStatus.setAttribute('role', 'status');
+  /** `done` says what was reset. Any other change takes the line back: it may not be true any more. */
+  function syncResets(done = '') {
+    for (const { button, needed } of resets) button.setAttribute('aria-disabled', String(!needed()));
+    resetStatus.textContent = done;
+  }
   function change(patch: Partial<SettingsSaveV1>) {
     shared.current = { ...shared.current, ...patch };
+    syncResets();
     onAction({ type: 'update-settings', settings: shared.current });
   }
   function checkbox(id: string, text: string, checked: boolean, update: (value: boolean) => void) {
@@ -318,25 +352,59 @@ export function mountViewSettings(
       return { input, sync: settingSlider(group, id, text, input, centimetres, listeners.signal) };
     }
     function commit() {
+      syncResets();
       onAction({ type: 'set-seat', seat: {
         foreAftCm: foreAft.input.valueAsNumber, heightCm: height.input.valueAsNumber,
       } });
     }
     const foreAft = slider('seat-fore-aft', vi.seatForeAft, rangeM.foreAft, saved?.foreAftCm ?? 0);
     const height = slider('seat-height', vi.seatHeight, rangeM.height, saved?.heightCm ?? 0);
-    const reset = document.createElement('button');
-    reset.type = 'button'; reset.id = 'reset-seat'; reset.textContent = vi.resetSeat;
-    reset.className = 'quiet-action';
-    reset.disabled = !adjustable;
-    reset.setAttribute('aria-describedby', hint.id);
-    reset.addEventListener('click', () => {
-      foreAft.input.value = '0';
-      height.input.value = '0';
-      foreAft.sync();
-      height.sync();
-      onAction({ type: 'reset-seat' });
-    }, { signal: listeners.signal });
-    group.append(reset, hint);
+    group.append(hint);
+    return (parent: HTMLElement) => {
+      const reset = resetButton(parent, 'reset-seat', vi.resetSeat,
+        () => foreAft.input.valueAsNumber !== 0 || height.input.valueAsNumber !== 0, () => {
+          foreAft.input.value = '0';
+          height.input.value = '0';
+          foreAft.sync();
+          height.sync();
+          onAction({ type: 'reset-seat' });
+          syncResets(vi.resetSeatDone);
+        }, listeners.signal);
+      reset.button.disabled = !adjustable;
+      reset.button.setAttribute('aria-describedby', hint.id);
+      resets.push(reset);
+    };
+  }
+  /** What puts the view, the angle, the mirrors and the seat back, with one line that says what was done. */
+  function resetControls(fov: HTMLInputElement, seatReset?: (parent: HTMLElement) => void) {
+    const row = document.createElement('div');
+    row.className = 'setting-actions';
+    if (options.viewCentred !== undefined) {
+      let centred = options.viewCentred;
+      resets.push(resetButton(row, 'recenter-view', vi.recenterView, () => !centred, () => {
+        centred = true;
+        onAction({ type: 'recenter-view' });
+        syncResets(vi.recenterViewDone);
+      }, listeners.signal));
+    }
+    const offsets = options.seat && initial.mirrorAdjustments?.[options.seat.vehicleId];
+    let tilted = Object.values(offsets ?? {}).some(({ yawDeg, pitchDeg }) => yawDeg !== 0 || pitchDeg !== 0);
+    resets.push(resetButton(row, 'reset-mirrors', vi.resetMirrors, () => tilted, () => {
+      tilted = false;
+      onAction({ type: 'reset-mirrors' });
+      syncResets(vi.resetMirrorsDone);
+    }, listeners.signal));
+    resets.push(resetButton(row, 'reset-driver-fov', vi.resetDriverFov,
+      () => shared.current.driverFovDeg !== DEFAULT_DRIVER_FOV_DEG, () => {
+        // As if moved by hand: the readout follows the one event, the picture and the saved settings the other.
+        fov.value = String(DEFAULT_DRIVER_FOV_DEG);
+        fov.dispatchEvent(new Event('input'));
+        fov.dispatchEvent(new Event('change'));
+        syncResets(vi.resetDriverFovDone);
+      }, listeners.signal));
+    seatReset?.(row);
+    group.append(row, resetStatus);
+    syncResets();
   }
   if (tab === 'view') {
     const camera = document.createElement('select');
@@ -355,21 +423,9 @@ export function mountViewSettings(
     checkbox('reversing-camera', vi.reversingCameraView, reversingCameraOn(initial), (reversingCamera) => change({ reversingCamera }));
     checkbox('trajectory-view', vi.trajectoryView, initial.trajectory, (trajectory) => change({ trajectory }));
     checkbox('steering-cues', vi.steeringCues, steeringCuesOn(initial), (steeringCues) => change({ steeringCues }));
-    range('driver-fov', vi.driverFov, initial.driverFovDeg, 50, 80, 1, degrees,
+    const fov = range('driver-fov', vi.driverFov, initial.driverFovDeg, 50, 80, 1, degrees,
       (driverFovDeg) => change({ driverFovDeg }));
-    const viewActions = document.createElement('div');
-    viewActions.className = 'setting-actions';
-    const recenter = document.createElement('button');
-    recenter.type = 'button'; recenter.id = 'recenter-view'; recenter.textContent = vi.recenterView;
-    recenter.className = 'quiet-action';
-    recenter.addEventListener('click', () => onAction({ type: 'recenter-view' }), { signal: listeners.signal });
-    const resetMirrors = document.createElement('button');
-    resetMirrors.type = 'button'; resetMirrors.id = 'reset-mirrors'; resetMirrors.textContent = vi.resetMirrors;
-    resetMirrors.className = 'quiet-action';
-    resetMirrors.addEventListener('click', () => onAction({ type: 'reset-mirrors' }), { signal: listeners.signal });
-    viewActions.append(recenter, resetMirrors);
-    group.append(viewActions);
-    if (options.seat) seatControls(options.seat.vehicleId, options.seat.adjustable);
+    resetControls(fov, options.seat && seatControls(options.seat.vehicleId, options.seat.adjustable));
   } else {
     range('volume', vi.masterVolume, initial.volume, 0, 1, 0.05, percent, (volume) => change({ volume }));
     // Muted keeps the volume sliders usable; the card only dims them.

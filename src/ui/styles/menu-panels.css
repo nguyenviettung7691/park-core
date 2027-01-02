@@ -209,6 +209,20 @@
 /* The turning car replaces the picture once it is drawn (render/car-preview.ts). */
 .car-preview canvas {
   visibility: hidden;
+  border-radius: inherit;
+  cursor: grab;
+  /* A finger that moves up or down scrolls the page (#231). */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.car-preview canvas:active {
+  cursor: grabbing;
+}
+
+/* Inside the edge: the preview clips anything drawn around it. */
+.car-preview canvas:focus-visible {
+  outline-offset: -3px;
 }
 
 .car-preview[data-live] canvas {

@@ -26,11 +26,12 @@ const DEFAULT_PROGRESS: ProgressSave = {
   lastTimeOfDay: 'noon', lastWeather: 'clear',
   lastWorldElements: DEFAULT_WORLD_ELEMENTS,
 };
+export const DEFAULT_DRIVER_FOV_DEG = 60;
 const DEFAULT_SETTINGS: SettingsSaveV1 = {
   version: 1,
   volume: 0.5,
   muted: false,
-  driverFovDeg: 60,
+  driverFovDeg: DEFAULT_DRIVER_FOV_DEG,
   cameraMode: 'driver',
   overhead: false,
   trajectory: false,

@@ -61,7 +61,6 @@ it('renders help', () => {
     expect(byLabel(element, label)).toBeDefined();
   }
   expect(byLabel(element, messages.replayTutorial)!.classList.contains('accent-action')).toBe(true);
-  expect(element.querySelector('.confirm-card')).toBeNull();
 });
 
 it('shows the onboarding record status when not persistent', () => {
@@ -70,40 +69,13 @@ it('shows the onboarding record status when not persistent', () => {
     .toBe(`${messages.tutorialRecord}: ${messages.sessionOnlyRecord}`);
 });
 
-it('reset card replaces the reset button', () => {
-  const { element, action } = mountHelp({ ...context, onboardingResetRequested: true });
-  expect(byLabel(element, messages.tutorialRecordReset)).toBeUndefined();
-  const card = element.querySelector('.confirm-card')!;
-  expect(card.tagName).toBe('SECTION');
-  expect(card.getAttribute('role')).toBeNull();
-  expect(card.querySelector('.eyebrow')?.textContent).toBe(messages.confirmEyebrow);
-  const title = card.querySelector('h2')!;
-  expect(title.textContent).toBe(messages.onboardingResetTitle);
-  expect(card.getAttribute('aria-labelledby')).toBe(title.id);
-  expect(card.textContent).toContain(messages.onboardingResetBody);
-  const confirm = byLabel(element, messages.tutorialRecordConfirm)!;
-  expect(document.activeElement).toBe(confirm);
-  expect(confirm.classList.contains('accent-action')).toBe(true);
-  expect(confirm.classList.contains('danger-action')).toBe(false);
-  confirm.click();
-  expect(action).toHaveBeenCalledWith({ type: 'confirm-onboarding-reset' });
-  byLabel(element, messages.cancel)!.click();
-  expect(action).toHaveBeenCalledWith({ type: 'cancel-onboarding-reset' });
-});
-
 it('request button asks for the reset', () => {
   const { element, action } = mountHelp();
   byLabel(element, messages.tutorialRecordReset)!.click();
   expect(action).toHaveBeenCalledWith({ type: 'request-onboarding-reset' });
 });
 
-it('escape cancels the onboarding reset card', () => {
-  const { element, action } = mountHelp({ ...context, onboardingResetRequested: true });
-  element.querySelector('main')!.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
-  expect(action).toHaveBeenCalledWith({ type: 'cancel-onboarding-reset' });
-});
-
-it('escape closes help without a pending card', () => {
+it('escape closes help', () => {
   const { element, action } = mountHelp();
   element.querySelector('main')!.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
   expect(action).toHaveBeenCalledWith({ type: 'close-overlay' });

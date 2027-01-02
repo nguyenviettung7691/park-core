@@ -200,20 +200,17 @@ it('detail of a success has no near-miss warning', () => {
 it.each([
   { kind: 'history-list', records: [record('a', success)], status: 'persistent', resetRequested: true },
   { kind: 'history-detail', record: record('a', success), status: 'persistent', resetRequested: true },
-] as const)('reset card on $kind', (state) => {
-  const { element, action } = mount(state);
-  expect(byLabel(element, messages.historyReset)).toBeUndefined();
-  const card = element.querySelector('.confirm-card')!;
-  expect(card.querySelector('h2')?.textContent).toBe(messages.historyResetTitle);
-  expect(card.textContent).toContain(messages.historyResetBody);
-  const confirm = byLabel(element, messages.confirmHistoryReset)!;
-  expect(document.activeElement).toBe(confirm);
-  expect(confirm.classList.contains('danger-action')).toBe(true);
-  expect(confirm.classList.contains('accent-action')).toBe(false);
-  confirm.click();
+] as const)('asks before the history is deleted, over the $kind it stays on', (state) => {
+  const { element, action, screen } = mount(state);
+  const ask = mount({ ...state, resetRequested: false });
+  byLabel(ask.element, messages.historyReset)!.click();
+  expect(ask.action).toHaveBeenLastCalledWith({ type: 'request-history-reset' });
+  expect(ask.element.querySelector('.confirm-dialog')).toBeNull();
+
+  expect(screen.dataset.screen).toBe(state.kind);
+  expect(element.querySelector('.confirm-dialog h2')?.textContent).toBe(messages.historyResetTitle);
+  byLabel(element, messages.confirmHistoryReset)!.click();
   expect(action).toHaveBeenLastCalledWith({ type: 'confirm-history-reset' });
-  byLabel(element, messages.cancelHistoryReset)!.click();
-  expect(action).toHaveBeenLastCalledWith({ type: 'cancel-history-reset' });
 });
 
 it('loading', () => {

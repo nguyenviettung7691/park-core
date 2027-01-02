@@ -12,6 +12,8 @@ export interface SettingsPopupDeps {
   onAction(action: ScreenAction): void;
   readonly signal: AbortSignal;
   readonly seat: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
+  /** Whether the paused drive's view is straight ahead; absent without a drive. */
+  readonly viewCentred?: boolean;
   inputControls(parent: HTMLElement): void;
   persistenceNotices(parent: HTMLElement): void;
   readonly input?: InputSetup;
@@ -21,8 +23,11 @@ const TABS = ['view', 'audio', 'input'] as const satisfies readonly SettingsTab[
 const TAB_LABELS = { view: vi.viewTab, audio: vi.audioTab, input: vi.inputTab } as const;
 const PANEL_ID = 'settings-panel';
 
-/** Settings opened over the paused preview (directly or via onboarding) keep graphics locked. */
-export function settingsGraphicsDisabled(returnTo: OverlayReturn): boolean {
+/**
+ * Settings opened over a paused drive, directly or through the tutorial in the help. They take the place of the pause
+ * menu, so that the picture they change stays in view (#232), and the graphics wait for the next drive.
+ */
+export function settingsOverDrive(returnTo: OverlayReturn): boolean {
   return returnTo.kind === 'paused' || (returnTo.kind === 'onboarding' && returnTo.origin === 'paused');
 }
 
@@ -68,6 +73,9 @@ export function renderSettingsPopup(
   deps: SettingsPopupDeps,
 ): MountedViewSettings | undefined {
   const close = () => deps.onAction({ type: 'close-overlay' });
+  const overDrive = settingsOverDrive(overlay.returnTo);
+  screen.classList.add('settings-popup');
+  screen.classList.toggle('settings-dock', overDrive);
   const { body } = createPopupFrame(screen, {
     context: `${vi.settingsTitle} · ${TAB_LABELS[overlay.tab]}`, onClose: close, signal: deps.signal,
   });
@@ -89,8 +97,9 @@ export function renderSettingsPopup(
     guide.append(renderControlsFor(deps.input?.source ?? context.settings.inputSource, deps.input?.guideKind));
   } else {
     mounted = mountViewSettings(panel, context.settings, overlay.tab, deps.onAction, {
-      graphicsDisabled: settingsGraphicsDisabled(overlay.returnTo),
+      graphicsDisabled: overDrive,
       seat: deps.seat,
+      viewCentred: deps.viewCentred,
     });
   }
 

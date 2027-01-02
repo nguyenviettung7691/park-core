@@ -141,9 +141,9 @@ function gamepadOptions() {
 
 function createPreview(
   canvas: HTMLCanvasElement, container: HTMLElement,
-  events: Parameters<typeof startPreview>[2], deps: Partial<PreviewDeps>,
+  events: Parameters<typeof startPreview>[2], deps: Partial<PreviewDeps>, prototype: PrototypeOptions = options(),
 ) {
-  const preview = startPreview(canvas, container, events, options(), deps);
+  const preview = startPreview(canvas, container, events, prototype, deps);
   canvas.focus();
   void preview.requestPointerLock();
   preview.resume();
@@ -2675,6 +2675,64 @@ describe('preview look and seat wiring', () => {
     p.dispose();
   });
 
+  it.each(['driver', 'chase'] as const)('straightens the %s view at once while paused (#233)', (cameraMode) => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps, { ...options(), settings: { ...settings, cameraMode } });
+    const view = () => f.renderer.render.mock.calls.filter(([, camera]) =>
+      camera.name === `${cameraMode}-camera`).at(-1)![1].getWorldDirection(new Vector3());
+    f.frame(20);
+    const straight = view();
+    f.mouseMove(-400, 60);
+    f.frame(40);
+    f.key('Escape');
+    expect(view().distanceTo(straight)).toBeGreaterThan(0.3);
+    expect(p.viewCentred()).toBe(false);
+    f.renderer.render.mockClear();
+    p.recenterView();
+    expect(view().distanceTo(straight)).toBeLessThan(1e-6);
+    expect(p.viewCentred()).toBe(true);
+    // The head leans when it turns, so a mirror that was in view before shows something else now.
+    expect(f.renderer.render.mock.calls.some(([, camera]) => camera.name === 'mirror-rear-camera')).toBe(true);
+    p.dispose();
+  });
+
+  it('keeps the straight view when the drive goes on after a reset while paused (#233)', async () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.frame(20);
+    f.mouseMove(-400, 0);
+    f.frame(40);
+    f.key('Escape');
+    p.recenterView();
+    await p.requestPointerLock();
+    expect(p.resume()).toBe(true);
+    f.frame(60);
+    f.frame(80);
+    expect(driverYaw(f)).toBeCloseTo(0, 6);
+    p.dispose();
+  });
+
+  it.each(['driver', 'chase'] as const)('reflects the reset aim at once while paused, %s view (#233)', (cameraMode) => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps, { ...options(), settings: { ...settings, cameraMode } });
+    const rear = () => {
+      const call = f.renderer.render.mock.calls.filter(([, camera]) => camera.name === 'mirror-rear-camera').at(-1);
+      return call?.[1].getWorldDirection(new Vector3());
+    };
+    f.frame(20);
+    const aimed = rear()!;
+    const tilt = { yawRad: 0.1, pitchRad: 0.05 };
+    p.setMirrorOffsets({ rear: tilt, left: tilt, right: tilt });
+    for (let t = 1; t <= 40; t++) f.frame(20 + t * 1000 / 60);
+    f.key('Escape');
+    expect(rear()!.distanceTo(aimed)).toBeGreaterThan(0.05);
+    f.renderer.render.mockClear();
+    p.resetMirrors();
+    expect(rear()?.distanceTo(aimed)).toBeLessThan(1e-6);
+    expect(f.renderer.render.mock.calls.some(([, camera]) => camera.name === `${cameraMode}-camera`)).toBe(true);
+    p.dispose();
+  });
+
   it('moves the driver camera and DriverSeat with the seat offset, clamped to the vehicle range', () => {
     const f = fixture();
     const previewOptions = options();
@@ -2731,6 +2789,23 @@ describe('preview look and seat wiring', () => {
     p.setSeatOffset({ foreAftM: 0.1, heightM: 0 });
     expect(f.renderer.render.mock.calls.length).toBeGreaterThan(renders);
     expect(cameraAt().distanceTo(before)).toBeCloseTo(0.1, 3);
+    p.dispose();
+  });
+
+  it('draws the paused picture again when the window changes its size, which clears the canvas (#232)', () => {
+    const f = fixture();
+    const p = createPreview(f.canvas, f.container, f.events, f.deps);
+    f.frame(20);
+    const pictures = () => f.renderer.render.mock.calls.filter(([, camera]) => camera.name === 'driver-camera').length;
+    const running = pictures();
+    f.setSize(1024, 600);
+    window.dispatchEvent(new Event('resize'));
+    expect(pictures()).toBe(running);
+    f.key('Escape');
+    f.setSize(1366, 768);
+    window.dispatchEvent(new Event('resize'));
+    expect(pictures()).toBe(running + 1);
+    expect(f.renderer.setSize).toHaveBeenLastCalledWith(1366, 768, false);
     p.dispose();
   });
 

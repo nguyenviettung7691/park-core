@@ -193,6 +193,8 @@ export interface ScreenContext {
   readonly resetRequested: PersistenceRecord | null;
 }
 
+/** What in the pause menu throws the drive away. */
+export type LeaveAction = 'menu' | 'retry' | 'reset-preview';
 export type ScreenAction =
   | { readonly type: 'tutorial-next' | 'tutorial-back' | 'dismiss-tutorial' |
       'replay-tutorial' | 'open-help' | 'close-overlay' |
@@ -230,6 +232,11 @@ export type ScreenAction =
   | { readonly type: 'answer-graphics-offer'; readonly accept: boolean }
   | { readonly type: 'recenter-view' }
   | { readonly type: 'reset-mirrors' }
+  /** The answer to "throw the drive away?" (#234). */
+  | { readonly type: 'confirm-leave' }
+  | { readonly type: 'cancel-leave' }
+  /** The controls guide of the pause menu, opened or closed by the learner. */
+  | { readonly type: 'show-controls'; readonly shown: boolean }
   | { readonly type: 'set-seat'; readonly seat: SavedSeatPosition }
   | { readonly type: 'reset-seat' }
   | { readonly type: 'open-preview' }
@@ -268,6 +275,12 @@ export interface ShellView {
   readonly parkedFacts?: DriveFacts | null;
   /** Driver seat the settings panel adjusts: the open session's vehicle, movable only while held. */
   readonly seat?: { readonly vehicleId: VehicleId; readonly adjustable: boolean };
+  /** The pause menu asks whether to throw the drive away for this (#234). */
+  readonly leaving?: LeaveAction;
+  /** The controls guide of the pause menu as the learner left it in this drive (#235). */
+  readonly controlsShown?: boolean;
+  /** Whether the view of the open session is straight ahead; absent without a session. */
+  readonly viewCentred?: boolean;
   readonly assetLoadProgress?: AssetLoadProgress | null;
   /** The offer of lower graphics for the pause panel and the results (#174). */
   readonly graphicsOffer?: GraphicsOfferView | null;

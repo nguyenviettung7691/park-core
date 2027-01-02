@@ -5,7 +5,6 @@ import {
   failureText, historyStatusText, metricRows, observationChecks, recordLabel,
 } from './attempt-summary';
 import { besidePath, createPathView } from './attempt-path-view';
-import { renderConfirmCard } from './help-popup';
 import { createPopupFrame } from './popup-frame';
 
 /* Game-style History popup (UI batch 03, #39). Not a dialog: an ordinary screen in the frame. */
@@ -85,26 +84,12 @@ function renderCard(list: HTMLElement, record: CompletedAttemptRecord, deps: His
   detail.append(chevronIcon());
 }
 
-/** Reset button, or the confirm card in its place, followed by the remaining actions. */
-function resetAndActions(
-  body: HTMLElement, resetRequested: boolean, disabled: boolean, deps: HistoryPopupDeps,
-): HTMLDivElement {
+/** The reset button; the remaining actions follow it. */
+function resetAndActions(body: HTMLElement, disabled: boolean, deps: HistoryPopupDeps): HTMLDivElement {
   const { onAction, signal } = deps;
-  if (resetRequested) {
-    const confirm = renderConfirmCard(body, {
-      title: vi.historyResetTitle, body: vi.historyResetBody,
-      confirm: vi.confirmHistoryReset, cancel: vi.cancelHistoryReset, tone: 'danger',
-      onConfirm: () => onAction({ type: 'confirm-history-reset' }),
-      onCancel: () => onAction({ type: 'cancel-history-reset' }),
-      signal,
-    });
-    confirm.dataset.confirmHistoryReset = '';
-  }
   const actions = el('div', 'popup-actions', body);
-  if (!resetRequested) {
-    actionButton(actions, 'quiet-action history-reset-action', vi.historyReset,
-      () => onAction({ type: 'request-history-reset' }), signal).disabled = disabled;
-  }
+  actionButton(actions, 'quiet-action history-reset-action', vi.historyReset,
+    () => onAction({ type: 'request-history-reset' }), signal).disabled = disabled;
   return actions;
 }
 
@@ -139,7 +124,7 @@ function renderList(body: HTMLElement, state: Extract<HistoryState, { kind: 'his
 
   // An unreadable store lists nothing but still needs the reset it asks for.
   const nothingToReset = records.length === 0 && state.status !== 'reset-required';
-  const actions = resetAndActions(body, state.resetRequested, nothingToReset, deps);
+  const actions = resetAndActions(body, nothingToReset, deps);
   actionButton(actions, 'primary-action', vi.closePreview, () => deps.onAction({ type: 'menu' }), deps.signal);
 }
 
@@ -183,7 +168,7 @@ function renderDetail(popup: HTMLElement, state: Extract<HistoryState, { kind: '
   }
 
   const { onAction, signal } = deps;
-  const actions = resetAndActions(body, state.resetRequested, false, deps);
+  const actions = resetAndActions(body, false, deps);
   actions.prepend(actionButton(actions, 'accent-action', vi.backToHistory,
     () => onAction({ type: 'back-to-history' }), signal));
   actionButton(actions, 'quiet-action', vi.closePreview, () => onAction({ type: 'menu' }), signal);

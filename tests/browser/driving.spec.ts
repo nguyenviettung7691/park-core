@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { AppObservation } from '../../src/app-observation';
 import type { VehicleTelemetry } from '../../src/contracts';
-import { enterLessonMenu, startFreeDrive } from '../ui-journey';
+import { vi } from '../../src/messages';
+import { enterLessonMenu, leaveDrive, startFreeDrive } from '../ui-journey';
 import { installAudioMock, keyboardDrive, open, untilText, waitForPointerLock } from './drive-keys';
 
 declare global {
@@ -43,12 +44,35 @@ test('real keyboard drivetrain, brake, invalid shift, pause, stale key and reset
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBe(null);
-  await page.getByRole('button', { name: 'Đặt lại xe', exact: true }).click();
+
+  // One click does not throw the drive away (#234): the focus is on the way back, and Escape means the same.
+  const reset = page.getByRole('button', { name: 'Đặt lại xe', exact: true });
+  await reset.click();
+  const question = page.getByRole('alertdialog', { name: 'Đặt lại xe?', exact: true });
+  await expect(question).toBeInViewport({ ratio: 1 });
+  await expect(question.getByRole('button', { name: vi.stay, exact: true })).toBeFocused();
+  for (let stop = 0; stop < 3; stop++) {
+    await page.keyboard.press('Tab');
+    await expect(question.locator(':focus')).toHaveCount(1);
+  }
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(reset).toBeFocused();
+  // Nor does a reload of the page: there the browser asks.
+  const asked = page.waitForEvent('dialog');
+  await page.evaluate(() => { setTimeout(() => location.reload()); });
+  const browserQuestion = await asked;
+  expect(browserQuestion.type()).toBe('beforeunload');
+  await browserQuestion.dismiss();
+  await expect(reset).toBeVisible();
+
+  await leaveDrive(page, 'Đặt lại xe');
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="gear"]')).toHaveText('P');
   await expect(page.locator('[data-telemetry="parking-brake"]')).toHaveAttribute('aria-label', 'Phanh tay: Bật');
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
+  // The car has not moved again: nothing to ask.
   await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
   await expect(canvas).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -102,6 +126,9 @@ test('real contact stops the prototype until Reset or Menu', async ({ page }) =>
   await page.keyboard.up('w');
   await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Đặt lại xe', exact: true })).toBeVisible();
+  for (const part of await page.locator('.pause-dock__actions button, #pause-dock-title').all()) {
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
   await page.getByRole('button', { name: 'Đặt lại xe', exact: true }).click();
   await expect(page.locator('[data-telemetry="speed"]')).toHaveText('0 km/h');
   await expect(page.locator('[data-telemetry="gear"]')).toHaveText('P');

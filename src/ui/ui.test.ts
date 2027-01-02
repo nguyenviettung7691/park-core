@@ -312,9 +312,9 @@ it('requires confirmation for the matching reset record before emitting a reset 
     resetRequested: 'settings' as const,
   };
   mountScreen(element, { kind: 'menu' }, state, action);
-  expect(element.querySelector('[data-confirm-reset="settings"]')).not.toBeNull();
-  expect(element.querySelector('[data-confirm-reset="progress"]')).toBeNull();
-  element.querySelector<HTMLButtonElement>('[data-confirm-reset="settings"]')?.click();
+  const dialog = element.querySelector('.confirm-dialog')!;
+  expect(dialog.querySelector('h2')?.textContent).toBe(messages.resetSettingsTitle);
+  dialog.querySelector<HTMLButtonElement>('.danger-action')!.click();
   expect(action).toHaveBeenCalledWith({ type: 'confirm-reset', record: 'settings' });
 });
 
@@ -1265,10 +1265,6 @@ it('keeps moved settings labeled and preserves edits across view and audio tabs'
     settings: { ...context.settings, cameraMode: 'chase', overhead: true, trajectory: true, driverFovDeg: 75 },
   });
 
-  element.querySelector<HTMLButtonElement>('#recenter-view')!.click();
-  expect(action).toHaveBeenLastCalledWith({ type: 'recenter-view' });
-  element.querySelector<HTMLButtonElement>('#reset-mirrors')!.click();
-  expect(action).toHaveBeenLastCalledWith({ type: 'reset-mirrors' });
   unmountView.dispose();
   const unmountAudio = mountViewSettings(element, { ...context.settings, cameraMode: 'chase',
     overhead: true, trajectory: true, driverFovDeg: 75 }, 'audio', action);

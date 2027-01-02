@@ -4,7 +4,9 @@ Mọi thứ bắt đầu từ đây. Từ trên xuống là các nút, bài họ
 
 ## Chọn bài học
 
-Mục {ui:curriculum} xếp chín bài theo thứ tự, kèm số bài bạn đã hoàn thành.
+Mục {ui:curriculum} xếp chín bài thành một hàng theo thứ tự. Thanh tiến độ phía trên có chín phần, mỗi phần là một bài: bài đã xong có dấu tích, bài tiếp theo có dấu chấm, bài chưa mở có gạch chéo. Cạnh thanh là số bài bạn đã hoàn thành.
+
+Khi mở màn hình chính, bạn thấy ngay bài tiếp theo. Muốn xem các bài khác, kéo hàng sang ngang bằng chuột hoặc ngón tay, hay nhấn hai nút mũi tên ở bên phải. Nếu dùng bàn phím, nhấn phím Tab hoặc các phím mũi tên trái, phải để đi từ bài này sang bài kia.
 
 1. Nhấn vào thẻ của một bài. Hình vẽ, tên và mục tiêu của bài hiện ở phía trên, cùng xe và thiết bị bạn sẽ dùng. Từng bài được hướng dẫn ở [chương 8](08-lessons.md).
 2. Nhấn {ui:startStage} để mở trang chuẩn bị.
@@ -38,7 +40,7 @@ Có hai xe để tập. Xe bạn chọn được dùng cho cả bài học lẫn
 - {ui:sedan}: dài 4,6 m, cao 1,45 m.
 - {ui:cuv}: dài 4,35 m, cao 1,62 m. Tầm mắt cao hơn khoảng 18 cm.
 
-1. Kéo xuống mục {ui:setupLabel} và nhấn tên xe. Chiếc xe quay chậm để bạn ngắm từ mọi phía.
+1. Kéo xuống mục {ui:setupLabel} và nhấn tên xe. Chiếc xe quay chậm để bạn ngắm từ mọi phía. Bạn cũng xoay được xe bằng tay: kéo xe sang ngang bằng chuột hoặc ngón tay, hay nhấn vào xe rồi dùng các phím mũi tên. Kéo chuột lên hoặc xuống để nhìn xe từ thấp hay từ cao. Vài giây sau khi bạn buông ra, xe lại tự quay.
 2. Lái bằng tay cầm hoặc vô lăng? Chọn {ui:gamepad} ở phần {ui:inputSource}, rồi thiết lập theo [chương 4](04-controls.md). Khi chưa thiết lập xong, {ui:startStage} và {ui:startFreeDrive} còn bị mờ.
 
 ## Chuẩn bị cho lái tự do
