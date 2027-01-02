@@ -5,6 +5,7 @@ import { spotShowing } from '../../src/test/round-mirror-spot';
 import { mapLayouts } from '../../src/world/maps/index';
 import type { Conditions } from '../../src/world/weather/conditions';
 import type { ReversingPlan } from './fixtures/reversing-camera';
+import { openDrive } from './open-drive';
 
 /*
  * The round mirrors of the maps in the app's own drive (#202): a painted block stands round the corner, out of the
@@ -38,39 +39,17 @@ const PLACES: readonly Place[] = [
 /** A block is this wide and high. */
 const BLOCK_M = 1.2;
 
-async function start(page: Page, { environmentId, startAt, conditions, mouse }: Place): Promise<void> {
-  await page.goto('/tests/browser/fixtures/reversing-camera.html');
-  await page.waitForFunction(() => window.openReversing !== undefined);
-  // The event does not bubble, so it is caught on its way to the canvas.
-  await page.evaluate(() => document.addEventListener('webglcontextlost',
-    () => { document.body.dataset.contextLost = 'true'; }, true));
-  await page.evaluate((plan) => window.openReversing!(plan), {
+/** In the driver's seat, looking at the mirror. */
+async function open(page: Page, { environmentId, startAt, conditions, mouse }: Place): Promise<void> {
+  await page.setViewportSize(SIZE);
+  await openDrive(page, '/tests/browser/fixtures/reversing-camera.html', {
     environmentId, startAt, conditions, vehicleId: 'sedan', startGear: 'P',
     settings: { cameraMode: 'driver', overhead: false, reversingCamera: false },
-  } satisfies ReversingPlan);
-  await page.evaluate(([x, y]) => {
+  }, () => page.evaluate(([x, y]) => {
     window.reversing!.run(0.05);
     document.dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y }));
     window.reversing!.run(1);
-  }, mouse);
-}
-
-/** Opened once more if the browser drops the first 3D page of a job while software GL compiles its shaders (car-shadows.spec.ts). */
-async function open(page: Page, place: Place): Promise<void> {
-  await page.setViewportSize(SIZE);
-  for (let attempt = 0; ; attempt++) {
-    const failure = await start(page, place).then(() => null, (error: unknown) => ({ error }));
-    const { lost, stopped } = await page.evaluate(() => ({
-      lost: document.body.dataset.contextLost === 'true', stopped: window.reversing?.stopped() ?? null,
-    }));
-    if (lost && attempt === 0) {
-      test.info().annotations.push({ type: 'webgl-context-lost', description: place.environmentId });
-      continue;
-    }
-    if (failure) throw failure.error;
-    expect(stopped).toBeNull();
-    return;
-  }
+  }, mouse));
 }
 
 /** The driver's eye, and where the window shows a place of the world. */

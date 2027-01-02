@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { vi } from '../../src/messages';
 import { choose, enterLessonMenu, startFreeDrive } from '../ui-journey';
 import type { ReversingPlan } from './fixtures/reversing-camera';
 import { untilSimulated, WALL_MS_PER_SIMULATED_S } from './frames';
 import { installObservationAndPad, useLightGraphics, type ObservationSnapshot } from './lesson-driver';
+import { openDrive } from './open-drive';
 
 /* Practising in a bay in free drive (#204): that the violet bay is on the screen, and one whole practice in the app. */
 
@@ -13,28 +14,12 @@ const PLAN: ReversingPlan = {
   startAt: { x: 9.7, y: 5.6, z: 0, yawRad: Math.PI }, worldElements: { cars: false, pedestrians: false, obstacles: true },
 };
 
-/** Opened once more when the browser lost its WebGL context, as in car-shadows.spec.ts. */
-async function open(page: Page): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    await page.goto('/tests/browser/fixtures/reversing-camera.html');
-    await page.waitForFunction(() => window.openReversing !== undefined);
-    // The event does not bubble, so it is caught on its way to the canvas.
-    await page.evaluate(() => document.addEventListener('webglcontextlost',
-      () => { document.body.dataset.contextLost = 'true'; }, true));
-    const failure = await page.evaluate(async (plan) => {
-      await window.openReversing!(plan);
-      window.reversing!.settings({ cameraMode: 'chase' });
-      window.reversing!.run(0.4);
-    }, PLAN).then(() => null, (error: unknown) => ({ error }));
-    if (await page.evaluate(() => document.body.dataset.contextLost === 'true') && attempt === 0) continue;
-    if (failure) throw failure.error;
-    return;
-  }
-}
-
 test('the marked bay is violet in the main view and in the 360° picture, for one draw call in each', async ({ page }) => {
   test.setTimeout(4 * 60_000);
-  await open(page);
+  await openDrive(page, '/tests/browser/fixtures/reversing-camera.html', PLAN, () => page.evaluate(() => {
+    window.reversing!.settings({ cameraMode: 'chase' });
+    window.reversing!.run(0.4);
+  }));
   const { before, marked, after, colours, stopped } = await page.evaluate(() => {
     const drive = window.reversing!;
     const press = () => { drive.act({ type: 'acknowledge-step' }); drive.run(0.1); };
