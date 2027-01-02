@@ -1,4 +1,7 @@
 [
+  { "edition": 37, "date": "2027-01-01", "ticket": 236,
+    "vi": "Thẻ cảm biến nay nằm bên phải thẻ trạng thái xe thay vì phía trên, nên không còn che gương trái. Nếu cửa sổ hẹp, thẻ vẫn nằm phía trên như trước.",
+    "en": "The sensor card is now to the right of the car status card instead of above it, so it no longer covers the left mirror. In a narrow window it stays above it, as before." },
   { "edition": 35, "date": "2027-01-01", "ticket": 230,
     "vi": "Trên màn hình chính, chín bài học nay nằm trên một hàng mà bạn kéo sang ngang được, với thanh tiến độ ở phía trên. Bạn cũng xoay được chiếc xe đang chọn bằng chuột, ngón tay hoặc các phím mũi tên. Chương 3 giải thích.",
     "en": "In the main menu the nine lessons now stand in one row that you can drag sideways, with a progress bar above it. You can also turn the chosen car with the mouse, a finger or the arrow keys. Chapter 3 explains it." },

@@ -38,7 +38,7 @@ from the main menu and from Help.
 
 | Chase view with the overhead picture | Inside view during a lesson |
 |---|---|
-| ![CUV from behind in the basement car park, with a view from above in the corner](docs/images/app/driving.png) | ![Lesson from the driver's seat, with the step card, sensors, speed and gear](docs/images/app/hud.png) |
+| ![CUV from behind in the basement car park, with a view from above in the corner](docs/images/app/driving.png) | ![Lesson from the driver's seat, with the step card, speed, gear and sensors](docs/images/app/hud.png) |
 
 See [all features](docs/features.md).
 

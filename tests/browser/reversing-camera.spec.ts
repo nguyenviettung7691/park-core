@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { vi } from '../../src/messages';
 import { enterLessonMenu, startFreeDrive } from '../ui-journey';
+import type { PageBox } from './fixtures/hud-layout';
 import type { ReversingPlan } from './fixtures/reversing-camera';
 import { waitForSimulation } from './frames';
 
@@ -26,12 +27,31 @@ const OPEN: Omit<ReversingPlan, 'vehicleId'> = {
 };
 
 /** Seen from outside, where the pictures are over the main view, unless the plan says otherwise. */
-async function open(page: Page, plan: ReversingPlan): Promise<void> {
+async function start(page: Page, plan: ReversingPlan): Promise<void> {
   await page.goto('/tests/browser/fixtures/reversing-camera.html');
   await page.waitForFunction(() => window.openReversing !== undefined);
+  // The event does not bubble, so it is caught on its way to the canvas.
+  await page.evaluate(() => document.addEventListener('webglcontextlost',
+    () => { document.body.dataset.contextLost = 'true'; }, true));
   await page.evaluate((p) => window.openReversing!(p), { ...plan, settings: { cameraMode: 'chase' as const, ...plan.settings } });
   await page.evaluate(() => window.reversing!.run(0.2));
-  expect(await page.evaluate(() => window.reversing!.stopped())).toBeNull();
+}
+
+/** Opened once more when the browser lost its WebGL context, as in car-shadows.spec.ts. */
+async function open(page: Page, plan: ReversingPlan): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    const failure = await start(page, plan).then(() => null, (error: unknown) => ({ error }));
+    const { lost, stopped } = await page.evaluate(() => ({
+      lost: document.body.dataset.contextLost === 'true', stopped: window.reversing?.stopped() ?? null,
+    }));
+    if (lost && attempt === 0) {
+      test.info().annotations.push({ type: 'webgl-context-lost', description: plan.environmentId });
+      continue;
+    }
+    if (failure) throw failure.error;
+    expect(stopped).toBeNull();
+    return;
+  }
 }
 
 /** The picture itself, inside its border. */
@@ -126,16 +146,22 @@ for (const [name, plan, darkest] of [
   });
 }
 
+async function openLayout(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.goto('/tests/browser/fixtures/hud-layout.html');
+  await page.waitForFunction(() => window.hudLayout !== undefined);
+  // Every font, not only those asked for so far: the first bold text comes with the panels, and a fallback is wider.
+  await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())).then(() => undefined));
+}
+
 for (const [width, height] of SIZES) {
   test(`covers nothing else at ${width}x${height}, in any lesson step with its longest texts`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/tests/browser/fixtures/hud-layout.html');
-    await page.waitForFunction(() => window.hudLayout !== undefined);
-    await page.evaluate(() => document.fonts.ready);
+    await openLayout(page, width, height);
     for (const on of SHOWN) {
-      const { screens, covered, pictures } = await page.evaluate((shown) => window.hudLayout!.check(shown), on);
+      const { screens, covered, misplaced, pictures } = await page.evaluate((shown) => window.hudLayout!.check(shown), on);
       expect(screens).toBeGreaterThan(1000);
       expect(covered).toEqual([]);
+      expect(misplaced).toEqual([]);
       for (const box of Object.values(pictures)) {
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.y).toBeGreaterThanOrEqual(0);
@@ -144,6 +170,91 @@ for (const [width, height] of SIZES) {
       }
       if (on.overhead && on.reversing) expect(pictures.reversing!.right).toBeLessThan(pictures.overhead!.x);
     }
+  });
+}
+
+const panelsOf = (page: Page, sensors: 'off' | 'clear' | 'near' = 'clear', hint = true) =>
+  page.evaluate((on) => window.hudLayout!.panels(on), { sensors, hint });
+const inTheCar = (page: Page, fovDeg: number) => page.evaluate((fov) => window.hudLayout!.inTheCar(fov), fovDeg);
+/** Whether one covers more of the other than the edge of a pixel. */
+const overlap = (a: PageBox, b: PageBox) =>
+  Math.min(a.right, b.right) - Math.max(a.x, b.x) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 1;
+/** The narrowest viewing angle that the settings allow makes the mirror and the gauges largest. */
+const VIEWING_ANGLES = [50, 60, 80] as const;
+
+for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080]] as const) {
+  test(`puts the distance sensors beside the speed panel at ${width}x${height} (#236)`, async ({ page }) => {
+    await openLayout(page, width, height);
+    const { speed, sensors, hint, clipped } = await panelsOf(page);
+    expect(clipped).toEqual([]);
+    expect(sensors!.x).toBeGreaterThan(speed.right);
+    expect(sensors!.x - speed.right).toBeLessThan(16);
+    expect([sensors!.y, sensors!.bottom]).toEqual([speed.y, speed.bottom]);
+    expect(height - speed.y).toBeLessThanOrEqual(120);
+    // The hint about the weather stands on the speed panel, as wide as it.
+    expect([hint!.x, hint!.right]).toEqual([speed.x, speed.right]);
+    expect(hint!.bottom).toBeLessThan(speed.y);
+
+    // Nothing moves when the sensors or the hint come and go, or with what the sensors read.
+    expect(await panelsOf(page, 'near', true)).toMatchObject({ speed, sensors, hint });
+    expect(await panelsOf(page, 'off', true)).toMatchObject({ speed, sensors: null, hint });
+    expect(await panelsOf(page, 'clear', false)).toMatchObject({ speed, sensors, hint: null });
+    expect(await panelsOf(page, 'off', false)).toMatchObject({ speed, sensors: null, hint: null });
+
+    for (const fovDeg of VIEWING_ANGLES) for (const { car, mirror, gauges } of await inTheCar(page, fovDeg)) {
+      for (const [name, panel] of Object.entries({ speed, sensors: sensors! })) {
+        expect(overlap(panel, mirror), `${name} over the left mirror of the ${car} at ${fovDeg} degrees`).toBe(false);
+        expect(overlap(panel, gauges), `${name} over the gauges of the ${car} at ${fovDeg} degrees`).toBe(false);
+      }
+    }
+  });
+}
+
+for (const height of [600, 768, 900, 1080]) {
+  test(`puts the sensors above the speed panel where the gauges leave no room, ${height} high (#236)`, async ({ page }) => {
+    const look = async (width: number) => {
+      await page.setViewportSize({ width, height });
+      const found = await panelsOf(page);
+      return { ...found, sensors: found.sensors!, beside: found.sensors!.x >= found.speed.right };
+    };
+    await openLayout(page, 1024, height);
+    let [above, beside] = [1024, 2560];
+    expect((await look(above)).beside).toBe(false);
+    expect((await look(beside)).beside).toBe(true);
+    while (beside - above > 1) {
+      const middle = Math.floor((above + beside) / 2);
+      if ((await look(middle)).beside) beside = middle; else above = middle;
+    }
+    test.info().annotations.push({ type: 'beside from', description: `${beside}x${height}` });
+
+    const narrow = await look(above);
+    expect(narrow.sensors.x).toBe(narrow.speed.x);
+    expect(narrow.sensors.bottom).toBeLessThan(narrow.speed.y);
+    expect(narrow.hint!.bottom).toBeLessThan(narrow.sensors.y);
+    expect(narrow.clipped).toEqual([]);
+    expect(await panelsOf(page, 'off')).toMatchObject({ speed: narrow.speed });
+
+    const wide = await look(beside);
+    expect(wide.clipped).toEqual([]);
+    const gaugesFrom = Math.min(...(await inTheCar(page, VIEWING_ANGLES[0])).map(({ gauges }) => gauges.x));
+    // They stand beside each other as soon as they fit, and no sooner.
+    expect(gaugesFrom - wide.sensors.right).toBeGreaterThanOrEqual(0);
+    expect(gaugesFrom - wide.sensors.right).toBeLessThan(4);
+  });
+}
+
+for (const [width, height, beside] of [[1366, 768, false], [1920, 1080, true]] as const) {
+  test(`keeps the panels apart at ${width}x${height} with letters twice as large (#236)`, async ({ page }) => {
+    await openLayout(page, width, height);
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    const { speed, sensors, hint, clipped } = await panelsOf(page);
+    expect(clipped).toEqual([]);
+    expect(sensors!.x > speed.right).toBe(beside);
+    expect(overlap(speed, sensors!)).toBe(false);
+    expect(hint!.bottom).toBeLessThan(Math.min(speed.y, sensors!.y));
+    expect(hint!.y).toBeGreaterThanOrEqual(0);
+    expect(speed.bottom).toBeLessThanOrEqual(height);
+    expect(await panelsOf(page, 'off')).toMatchObject({ speed });
   });
 }
 
