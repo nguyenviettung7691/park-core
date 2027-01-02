@@ -68,10 +68,13 @@ test('a slow drive offers a lower level in the pause panel; a yes counts from th
   await expect(resume).toBeFocused();
   expect(await movedPx()).toBeLessThanOrEqual(1);
 
-  await page.keyboard.press('Shift+Tab');
+  // Below the last of the panel's buttons.
+  await button(page, vi.closePreview).focus();
+  await page.keyboard.press('Tab');
+  await expect(button(page, vi.graphicsOfferAccept)).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(button(page, vi.graphicsOfferDecline)).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(button(page, vi.graphicsOfferAccept)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(offer(page)).toContainText(`“${vi.resetPreview}”`);
   await expect(offer(page).getByRole('button')).toHaveCount(0);

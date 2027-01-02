@@ -1,5 +1,8 @@
 [
-  { "edition": 37, "date": "2027-01-01", "ticket": 236,
+  { "edition": 36, "date": "2027-01-01", "ticket": 234,
+    "vi": "Khi xe đã lăn bánh, Park-Core hỏi lại trước khi bỏ lượt lái. Phần cài đặt nhỏ hơn và mở ở bên trái khi bạn đang lái. Các nút đặt lại góc nhìn và gương cho thấy kết quả ngay, và có thêm nút đặt lại góc nhìn dọc. Mọi nút của bảng tạm dừng nay thấy được cả trên màn hình nhỏ. Chương 5 và chương 11 giải thích.",
+    "en": "Once the car has moved, Park-Core asks before it gives up your drive. The settings are smaller and open on the left while you are driving. The buttons that reset the view and the mirrors show their result at once, and a new one resets the vertical angle of view. All buttons of the pause panel are now in view on a small screen too. Chapters 5 and 11 explain it." },
+  { "edition": 35, "date": "2027-01-01", "ticket": 236,
     "vi": "Thẻ cảm biến nay nằm bên phải thẻ trạng thái xe thay vì phía trên, nên không còn che gương trái. Nếu cửa sổ hẹp, thẻ vẫn nằm phía trên như trước.",
     "en": "The sensor card is now to the right of the car status card instead of above it, so it no longer covers the left mirror. In a narrow window it stays above it, as before." },
   { "edition": 34, "date": "2026-12-31", "ticket": 228,

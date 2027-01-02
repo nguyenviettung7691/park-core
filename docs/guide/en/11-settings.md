@@ -9,6 +9,8 @@ The settings help you sit at the right height, keep the picture smooth and make 
 1. On the main menu, press {ui:settingsTitle}. While you are driving, press {key:pause}, then choose {ui:settingsTitle}.
 2. Choose the tab you need, then scroll down to see all of it.
 
+While you are driving, the settings open on the left, in the place of the pause panel. The driving picture stays in view on the right, so you see each change at once.
+
 You can change the section {ui:settingsGroupGraphics} only when you open the settings from the main menu. The section {ui:settingsGroupInput}, in the tab {ui:inputTab}, is explained in [chapter 4](04-controls.md).
 
 ## {ui:settingsGroupView}
@@ -19,8 +21,17 @@ This section is in the tab {ui:viewTab}. With the seat at the right height, you 
 
 1. Drag {ui:driverFov} to the right to see a wider area. Everything will look smaller and further away.
 2. Drag {ui:seatForeAft} to move the seat back or forward by up to 10 cm. Drag {ui:seatHeight} to raise or lower it by a few centimetres.
-3. Not happy with it? Press {ui:resetSeat}. Each car remembers its own seat position.
+3. Not happy with it? Press one of the reset buttons at the end of this section, as in the table below. Each car remembers its own seat and mirrors.
 4. Want to choose for yourself when to steer? Turn off {ui:steeringCues}. The step card then no longer tells you each time, as it does in [chapter 8](08-lessons.md).
+
+| Button | Puts back |
+|---|---|
+| {ui:recenterView} | The direction you look: straight ahead. This button is there only while you are driving |
+| {ui:resetMirrors} | All three mirrors of the car |
+| {ui:resetDriverFov} | {ui:driverFov} inside the car |
+| {ui:resetSeat} | The driver’s seat |
+
+A button is faded when there is nothing to reset.
 
 While you are driving, you can adjust the seat only if the car is stopped and in P or has the parking brake set. {ui:overheadView}, {ui:reversingCameraView}, {ui:trajectoryView} and the mirrors are in [chapter 6](06-views.md).
 

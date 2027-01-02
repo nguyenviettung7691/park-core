@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Mesh, Scene } from 'three';
 import { vi } from '../../src/messages';
 import { basement, basementLayout } from '../../src/world/maps/basement';
-import { choose, chosen, enterLessonMenu, startFreeDrive } from '../ui-journey';
+import { choose, chosen, enterLessonMenu, leaveDrive, startFreeDrive } from '../ui-journey';
 import type {} from './fixtures/phase-8';
 import { openCapture } from './capture-page';
 import { waitForFrames } from './frames';
@@ -103,7 +103,14 @@ test('the obstacles switch takes the basement\'s parked cars out of the way', as
   await tapPad(page, [PAUSE_BUTTON]);
   await expect(page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
+  // The menu asks first (#234). There the pause button means "stay", and the next press would go back to the drive.
+  const toMenu = page.getByRole('button', { name: 'Quay lại menu', exact: true });
+  await toMenu.click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await tapPad(page, [PAUSE_BUTTON]);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(toMenu).toBeFocused();
+  await leaveDrive(page, 'Quay lại menu');
   await page.locator('label[for="world-obstacles"]').click();
   await expect(obstacles).not.toBeChecked();
   // Observations count from 0 in each drive, and the pad's listener wants them rising: a fresh page.

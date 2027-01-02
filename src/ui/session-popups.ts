@@ -22,6 +22,8 @@ export interface PauseDeps {
   /** Controls guide for the selected input source. */
   controlsHelp(parent: HTMLElement): void;
   readonly resumeDisabled: boolean;
+  /** The controls guide as the learner left it in this drive; until then it is closed on a low window. */
+  readonly controlsShown?: boolean;
   readonly graphicsOffer?: GraphicsOfferView | null;
 }
 
@@ -50,6 +52,15 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** Up to this height a window shows only a few lines of the controls guide under the buttons (#235). */
+const LOW_WINDOW_PX = 900;
+
+function showGuide(toggle: HTMLButtonElement, guide: HTMLElement, show: boolean) {
+  guide.hidden = !show;
+  toggle.textContent = show ? vi.controlsToggleHide : vi.controlsToggleShow;
+  toggle.setAttribute('aria-expanded', String(show));
+}
+
 export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, deps: PauseDeps): void {
   const { onAction, signal } = deps;
   const contact = variant.kind === 'drive' && variant.contact;
@@ -63,23 +74,17 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
   function controls() {
     const section = el('section', 'pause-dock__controls', screen);
     deps.inputControls(section);
-    // The guide is long: it can be folded away. Shown by default; not saved.
-    const toggle = el('button', 'quiet-action pause-dock__controls-toggle', section, vi.controlsToggleHide);
+    const toggle = el('button', 'quiet-action pause-dock__controls-toggle', section);
     toggle.type = 'button';
-    toggle.setAttribute('aria-expanded', 'true');
     toggle.setAttribute('aria-controls', PAUSE_GUIDE_ID);
     const guide = el('div', 'pause-dock__guide', section);
     guide.id = PAUSE_GUIDE_ID;
     deps.controlsHelp(guide);
+    showGuide(toggle, guide, deps.controlsShown ?? window.innerHeight > LOW_WINDOW_PX);
     toggle.addEventListener('click', () => {
-      const show = guide.hidden;
-      guide.hidden = !show;
-      toggle.textContent = show ? vi.controlsToggleHide : vi.controlsToggleShow;
-      toggle.setAttribute('aria-expanded', String(show));
+      showGuide(toggle, guide, Boolean(guide.hidden));
+      onAction({ type: 'show-controls', shown: !guide.hidden });
     }, { signal });
-  }
-  function actions() {
-    return el('div', 'pause-dock__actions', screen);
   }
 
   el('p', contact ? 'eyebrow pause-dock__eyebrow--danger' : 'eyebrow',
@@ -89,27 +94,16 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
     variant.kind === 'lesson' ? vi[scenarios[variant.stageId].titleKey] : vi.previewBadge);
   title.id = PAUSE_TITLE_ID;
 
-  if (variant.kind === 'lesson') {
-    const top = actions();
-    action(top, vi.resumeLesson, { type: 'resume' }, true).disabled = deps.resumeDisabled;
-    action(top, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
-    action(top, vi.help, { type: 'open-help' });
-    renderGraphicsOffer(screen, deps.graphicsOffer ?? null, onAction, vi.retryLesson);
-    controls();
-    const bottom = actions();
-    action(bottom, vi.retryLesson, { type: 'retry' });
-    action(bottom, vi.closePreview, { type: 'menu' });
-    return;
+  if (variant.kind === 'drive') {
+    el('span', 'vehicle-chip', screen)
+      .append(prepareIcon('car'), variant.vehicleId === 'sedan' ? vi.sedan : vi.cuv);
   }
 
-  el('span', 'vehicle-chip', screen)
-    .append(prepareIcon('car'), variant.vehicleId === 'sedan' ? vi.sedan : vi.cuv);
-
-  if (variant.contact) {
+  if (variant.kind === 'drive' && variant.contact) {
     const callout = el('div', 'popup-callout popup-callout--danger pause-dock__alert', screen);
     callout.append(prepareIcon('warning'));
     el('p', '', callout, vi[contactStopKey(variant.contactWith)]).id = PAUSE_ALERT_ID;
-    const list = actions();
+    const list = el('div', 'pause-dock__actions', screen);
     action(list, vi.putBack, { type: 'put-back' }, true);
     action(list, vi.resetPreview, { type: 'reset-preview' });
     action(list, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
@@ -118,14 +112,17 @@ export function renderPausePanel(screen: HTMLElement, variant: PauseVariant, dep
     return;
   }
 
-  controls();
-  renderGraphicsOffer(screen, deps.graphicsOffer ?? null, onAction, vi.resetPreview);
-  const list = actions();
-  action(list, vi.resumePreview, { type: 'resume' }, true).disabled = deps.resumeDisabled;
+  // The buttons come first, whatever the window's height: the guide below them is long.
+  const lesson = variant.kind === 'lesson';
+  const startOver = lesson ? vi.retryLesson : vi.resetPreview;
+  const list = el('div', 'pause-dock__actions', screen);
+  action(list, lesson ? vi.resumeLesson : vi.resumePreview, { type: 'resume' }, true).disabled = deps.resumeDisabled;
   action(list, vi.settingsTitle, { type: 'open-settings', tab: 'view' });
   action(list, vi.help, { type: 'open-help' });
-  action(list, vi.resetPreview, { type: 'reset-preview' });
+  action(list, startOver, { type: lesson ? 'retry' : 'reset-preview' });
   action(list, vi.closePreview, { type: 'menu' });
+  renderGraphicsOffer(screen, deps.graphicsOffer ?? null, onAction, startOver);
+  controls();
 }
 
 const PRACTICE_MESSAGES: Readonly<Record<FailureReason, keyof typeof vi>> = {

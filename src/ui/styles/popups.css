@@ -115,14 +115,76 @@
   gap: var(--space-1);
 }
 
-.confirm-card {
+/* The dialog that asks before something is thrown away (#234), over the whole window. */
+.confirm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
   display: grid;
-  gap: var(--space-2);
+  place-items: center;
   padding: var(--space-2);
+  background: rgb(6 6 12 / 0.58);
+  pointer-events: auto;
+}
+
+.confirm-dialog {
+  display: grid;
+  gap: 12px;
+  /* As wide as its text is large. */
+  width: min(26.25rem, 100%);
+  max-height: calc(100dvh - 2 * var(--space-2));
+  padding: 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid rgb(251 191 36 / 0.45);
-  border-radius: var(--radius);
-  background: rgb(251 191 36 / 0.08);
-  color: var(--text);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(rgb(251 191 36 / 0.07), rgb(251 191 36 / 0.03)), var(--obsidian-800);
+  box-shadow: var(--shadow-popup);
+  color: var(--text-body);
+}
+
+.confirm-dialog :is(p, h2) {
+  margin: 0;
+}
+
+.confirm-dialog .eyebrow {
+  font-family: var(--font-mono);
+  color: var(--accent-300);
+}
+
+.confirm-dialog h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.confirm-dialog__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.confirm-dialog__actions button {
+  width: 100%;
+  min-height: 44px;
+}
+
+.danger-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  font-weight: 600;
+  background: rgb(251 113 133 / 0.22);
+  border: 1px solid rgb(251 113 133 / 0.6);
+  transition: background-color 0.2s ease;
+}
+
+.danger-action:hover {
+  background: rgb(251 113 133 / 0.35);
 }
 
 .outcome-badge {
