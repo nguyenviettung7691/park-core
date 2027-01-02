@@ -197,7 +197,7 @@ Rules that go with them:
 Prop templates: a map's GLB may carry a `PropTemplates` group under `WallsAndCurbs`. The loader
 (`src\world\assets.ts`) hides every template and requires only those that
 `templatesFor(layout.props)` uses; each is a single-material Mesh authored at the identity
-transform, which `src\render\props-scene.ts` instances for the layout's props.
+transform. `src\render\props-scene.ts` joins copies of them, one for each of the layout's props, into one mesh.
 
 Use your session workspace in place of `C:\asset-work`. Choose an empty output
 directory for each review: existing evidence is never overwritten or mixed with

@@ -34,7 +34,8 @@ event bus.
 
 The dark patch on the ground under every car is a fixed shape, not a computed shadow.
 `src/render/car-shadows.ts` lays all patches as one mesh, so they take one draw call in each view
-and in each part of the overhead view. Each patch follows the floors, ramps and curbs under its car. They lie 3.5 cm over the floor: nothing a map
+and in each part of the overhead view. Each patch follows the floors, ramps and curbs under its car; on a level floor
+it is two triangles. They lie 3.5 cm over the floor: nothing a map
 paints on a floor may be higher than 3 cm, or it shows through. `src/render/lighting-presets.ts`
 says how dark they are at each time of day and in each weather.
 `tests/browser/car-shadows.spec.ts` measures that they never flicker.
@@ -235,6 +236,17 @@ device. The HUD, Help and calibration read their labels from it.
     and the dashboard (`src/views/in-picture.ts`). three.js goes by a ball round each part, which is often far larger.
   - A lesson counts a look into a mirror by where the eyes point (`src/lessons/observation-looks.ts`), whether or not
     the mirror was drawn.
+- **What a picture leaves out** (#229): before every picture of a frame, `src/render/picture-fit.ts` asks
+  everything that can be drawn with less work what this picture needs. It goes by where the picture looks and by
+  how many pixels a thing takes up in it, never by metres alone: what is far away in the main view may fill a mirror.
+  - A map has one mesh for all of its walls, one for its signs and so on. On a map much longer than wide, which is a
+    street, `src/render/map-stretches.ts` cuts the large ones into slices of 4 m while loading. A picture then draws
+    only the slices that it can show, still in one draw call, and the near end first. From far to near each wall would
+    be coloured in and painted over again, and that doubled the time of a frame on a weak graphics card.
+  - Raindrops (`src/render/car-rain.ts`) on another car are left out under a pixel and have a simpler shape under six.
+    The driver's view, the mirrors and the reversing camera draw only those drops of the learner's car that they can show.
+  - All shapes are in the same buffers from the start, so no first use can hold up a frame.
+  - `drawAllOnce` (`src/render/first-draw.ts`) draws everything whole, whatever a picture would leave out.
 - **Colour space:** every small picture is stored with `SRGBColorSpace`. Without it a picture has very few dark
   shades: at night the light under a lamp gets coloured rings, and dark walls turn navy blue. `src/views/views.test.ts`
   checks all of them.

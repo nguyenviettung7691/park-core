@@ -203,6 +203,35 @@ describe('car shadows', () => {
     expect(highest).toBeLessThan(0.06);
   }, 60_000);
 
+  it('takes two triangles on a level floor, and many only on a ramp (#229)', () => {
+    const pitchRad = 0.12, lengthM = 10;
+    // A ramp whose foot is at z = 0 and that rises towards -z.
+    const ramp: ColliderBox = { id: 'ramp', kind: 'ground', halfExtentsM: [4, 0.1, lengthM], yawRad: 0, pitchRad,
+      centerM: [0, Math.sin(pitchRad) * lengthM - 0.1 * Math.cos(pitchRad), -Math.cos(pitchRad) * lengthM] };
+    const learner = learnerAt(0, 0, 10), { root } = createNpcCar(templates.cuv, 'cuv');
+    root.position.set(10, 0, 0);
+    const shadows = shadowsOf({ boxes: [...FLAT, ramp], learner, npcCars: [{ root }] });
+    const put = (z: number, pitch: number) => {
+      const posed = learnerAt(0, Math.max(0, -z * Math.tan(pitchRad)), z, 0, pitch);
+      learner.position.copy(posed.position);
+      learner.quaternion.copy(posed.quaternion);
+      shadows.update();
+      return triangles(shadows).length;
+    };
+    expect(put(10, 0)).toBe(4);
+    const uploads = shadows.mesh.geometry.index!.version;
+    expect(put(6, 0)).toBe(4);
+    expect(shadows.mesh.geometry.index!.version).toBe(uploads);
+    expect(put(0, pitchRad / 2)).toBe(2 + 256);
+    expect(shadeAt(shadows, 0, 0)).toBe(1);
+    expect(shadeAt(shadows, 10, 0)).toBe(1);
+    expect(put(-8, pitchRad)).toBe(2 + 256);
+    expect(shadeAt(shadows, 0, -8)).toBe(1);
+    root.visible = false;
+    expect(put(10, 0)).toBe(2);
+    expect(shadeAt(shadows, 10, 0)).toBe(0);
+  });
+
   it('keeps out of the void beside a floor', () => {
     const ledge: ColliderBox = { id: 'deck', kind: 'ground', centerM: [0, 2.7, 0], halfExtentsM: [1, 0.1, 40], yawRad: 0 };
     const heights = triangles(shadowsOf({ boxes: [...FLAT, ledge], learner: learnerAt(0, 2.8, 0) })).flat().map(({ at }) => at.y);

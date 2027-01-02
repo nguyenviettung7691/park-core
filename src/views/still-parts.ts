@@ -44,25 +44,25 @@ export function createStillParts(roots: readonly Object3D[]): StillParts {
   const cells = new Map<number, Map<number, Boxes>>();
   const corners = [new Vector3(), new Vector3(), new Vector3()] as const;
   const [a, b, c] = corners;
-  const direction = new Vector3(), edge = new Vector3(), low = new Vector3(), high = new Vector3();
-  const face = new Box3(), copy = new Matrix4();
+  const direction = new Vector3(), edge = new Vector3();
+  const face = new Box3(), onSquare = new Box3(), copy = new Matrix4();
 
   function addFace(id: number, onTop: boolean) {
-    face.makeEmpty();
-    for (const corner of corners) face.expandByPoint(corner);
-    face.expandByScalar(SLACK_M);
+    face.min.copy(a).min(b).min(c).subScalar(SLACK_M);
+    face.max.copy(a).max(b).max(c).addScalar(SLACK_M);
     const layer = Math.floor((face.min.y + face.max.y) / 2 / LAYER_M) + HIGH / 2;
-    for (let x = cellAt(face.min.x); x <= cellAt(face.max.x); x++) {
-      for (let z = cellAt(face.min.z); z <= cellAt(face.max.z); z++) {
+    const lastX = cellAt(face.max.x), firstZ = cellAt(face.min.z), lastZ = cellAt(face.max.z);
+    for (let x = cellAt(face.min.x); x <= lastX; x++) {
+      for (let z = firstZ; z <= lastZ; z++) {
         let cell = cells.get(x * ACROSS + z);
         if (!cell) cells.set(x * ACROSS + z, cell = new Map());
         let boxes = cell.get(id * HIGH + layer);
         if (!boxes) cell.set(id * HIGH + layer, boxes = { all: new Box3(), tops: new Box3() });
         // Only as much of a large face as lies on this square.
-        low.set(Math.max(face.min.x, cellFrom(x) - SLACK_M), face.min.y, Math.max(face.min.z, cellFrom(z) - SLACK_M));
-        high.set(Math.min(face.max.x, cellFrom(x + 1) + SLACK_M), face.max.y, Math.min(face.max.z, cellFrom(z + 1) + SLACK_M));
-        boxes.all.expandByPoint(low).expandByPoint(high);
-        if (onTop) boxes.tops.expandByPoint(low).expandByPoint(high);
+        onSquare.min.set(Math.max(face.min.x, cellFrom(x) - SLACK_M), face.min.y, Math.max(face.min.z, cellFrom(z) - SLACK_M));
+        onSquare.max.set(Math.min(face.max.x, cellFrom(x + 1) + SLACK_M), face.max.y, Math.min(face.max.z, cellFrom(z + 1) + SLACK_M));
+        boxes.all.union(onSquare);
+        if (onTop) boxes.tops.union(onSquare);
       }
     }
   }
@@ -79,9 +79,9 @@ export function createStillParts(roots: readonly Object3D[]): StillParts {
       copy.premultiply(mesh.matrixWorld);
       const mirrored = copy.determinant() < 0 ? -1 : 1;
       for (let i = 0; i + 2 < count; i += 3) {
-        corners.forEach((corner, n) => {
-          corner.fromBufferAttribute(position, index ? index.getX(i + n) : i + n).applyMatrix4(copy);
-        });
+        for (let n = 0; n < 3; n++) {
+          corners[n]!.fromBufferAttribute(position, index ? index.getX(i + n) : i + n).applyMatrix4(copy);
+        }
         direction.subVectors(c, b).cross(edge.subVectors(a, b));
         addFace(id, bothSides || direction.y * mirrored > UPRIGHT * direction.length());
       }

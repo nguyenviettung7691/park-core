@@ -9,12 +9,19 @@ import { Frustum, InstancedMesh, LOD, Matrix4, Mesh, type Camera, type Object3D 
 
 const picture = new Frustum(), toPicture = new Matrix4();
 
+/**
+ * The picture's edges as planes in the space of a thing, where its box is upright. `place` says how the thing stands in
+ * the world. Good until the next call.
+ */
+export function edgesIn(place: Matrix4, camera: Camera): Frustum {
+  toPicture.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(place);
+  return picture.setFromProjectionMatrix(toPicture);
+}
+
 /** False only when nothing of the mesh can show, where it and the camera stood when their matrices were last updated. */
 export function canShow(mesh: Mesh, camera: Camera): boolean {
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-  // The picture's edges as planes in the space of the mesh, where its box is upright.
-  toPicture.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
-  return picture.setFromProjectionMatrix(toPicture).intersectsBox(mesh.geometry.boundingBox!);
+  return edgesIn(mesh.matrixWorld, camera).intersectsBox(mesh.geometry.boundingBox!);
 }
 
 /** The meshes of a car that stand within their boxes: not its raindrops, nor its lamps, whose glow is drawn past them. */

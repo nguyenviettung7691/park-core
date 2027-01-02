@@ -75,12 +75,14 @@ import { gripMultiplier, type Conditions } from '../world/weather/conditions';
 import { isCovered, nearOutside } from '../world/weather/covered';
 import { weatherSpeedScale } from '../world/npc-speed';
 import { weatherHint } from '../world/weather/hints';
+import { fitEveryPicture } from './picture-fit';
 import { createRainScene } from './rain-scene';
 import { fitDrawingBuffer } from './fit';
 import { createLampLight } from './lamp-light';
 import { switchLamps } from './lamp-switch';
 import { createLessonScene, type LessonScene } from './lesson-scene';
 import { createPracticeTarget } from './practice-target';
+import { createMapStretches } from './map-stretches';
 import { createPropsScene } from './props-scene';
 import { mountPictureFrames } from '../views/picture-frames';
 import { createScreenArt } from '../views/screen-art';
@@ -483,6 +485,7 @@ export function createPreview(
       conditions: prototype.conditions,
       preset: prototype.settings.preset,
       startWet: mode.kind === 'sandbox' ? prototype.startWet : undefined,
+      eyes: prototype.sceneAssets.anchors.headClearance,
       random: prototype.random,
     });
     cleanups.push(() => rainScene.dispose());
@@ -532,6 +535,10 @@ export function createPreview(
       },
     );
     cleanups.push(() => views.dispose());
+    // After the views, which look through the triangles of the map.
+    fitEveryPicture(sceneContent.scene, [
+      createMapStretches(prototype.sceneAssets.environment), (picture) => rainScene.fit(picture),
+    ]);
     // Everything a drive can show is prepared now, for every number of lights, so that NPC cars, their
     // beams and lamps, and the learner's switches never hold up a frame (#171).
     // Programs are also keyed on whether they draw to the screen or into a picture. The driver may finish

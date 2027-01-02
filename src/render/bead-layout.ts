@@ -9,10 +9,16 @@ export interface Bead {
   /** Unit normal out of the surface. */
   readonly normal: Vec3Data;
   readonly radiusM: number;
+  /** On a window, through which its underside shows. */
+  readonly onGlass: boolean;
 }
 
+/** No drop is larger than this from side to side. */
+export const LARGEST_BEAD_M = 0.012;
+
 const GLASS_MESH = 'StaticWindowFaces';
-const SURFACES = ['Body', 'Hood', 'Cabin', 'Windshield', 'RearWindow', GLASS_MESH];
+const PAINTED = ['Body', 'Hood'];
+const SURFACES = [...PAINTED, 'Cabin', 'Windshield', 'RearWindow', GLASS_MESH];
 /** Wheel wells are the only surfaces this dark in every channel (besides trim). */
 const DARK = 0.15;
 /** Steeper overhangs than this stay dry. */
@@ -34,7 +40,10 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-interface Face { readonly a: Vector3; readonly b: Vector3; readonly c: Vector3; readonly normal: Vector3; readonly area: number }
+interface Face {
+  readonly a: Vector3; readonly b: Vector3; readonly c: Vector3; readonly normal: Vector3; readonly area: number;
+  readonly onGlass: boolean;
+}
 
 function onWindshieldPlane(points: readonly Vector3[], glass: WindshieldSpec): boolean {
   const s = Math.sin(glass.slopeRad), c = Math.cos(glass.slopeRad);
@@ -69,7 +78,7 @@ function wettableFaces(body: Object3D, glass: WindshieldSpec): Face[] {
       outward.y -= CENTRE_Y_M;
       if (normal.dot(outward) < 0) normal.negate();
       if (normal.y < MIN_NORMAL_Y) continue;
-      faces.push({ a, b, c, normal, area });
+      faces.push({ a, b, c, normal, area, onGlass: !PAINTED.includes(node.name) });
     }
   });
   return faces;
@@ -93,13 +102,20 @@ export function sampleBeads(vehicle: Object3D, glass: WindshieldSpec, count: num
   const random = seededRandom(seed);
   return Array.from({ length: count }, () => {
     const pick = random() * total;
-    const { a, b, c, normal } = faces[Math.max(0, cumulative.findIndex((sum) => sum > pick))]!;
+    // The first face whose sum is above it, by halving.
+    let low = 0, high = faces.length - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (cumulative[middle]! > pick) high = middle;
+      else low = middle + 1;
+    }
+    const { a, b, c, normal, onGlass } = faces[low]!;
     let u = random(), v = random();
     if (u + v > 1) { u = 1 - u; v = 1 - v; }
     const position = a.clone().multiplyScalar(1 - u - v).addScaledVector(b, u).addScaledVector(c, v)
       .applyMatrix4(toExterior);
     const out = normal.clone().transformDirection(toExterior);
-    return { position: position.toArray(), normal: out.toArray(), radiusM: 0.002 + random() * 0.004 };
+    return { position: position.toArray(), normal: out.toArray(), radiusM: 0.002 + random() * 0.004, onGlass };
   });
 }
 
@@ -110,5 +126,6 @@ export function windshieldBead(drop: Drop, glass: WindshieldSpec, comHeightM: nu
     position: [glass.footM[0] + drop.xM, glass.footM[1] - comHeightM + drop.yM * s, glass.footM[2] + drop.yM * c],
     normal: [0, c, -s],
     radiusM: drop.radiusM,
+    onGlass: true,
   };
 }

@@ -46,6 +46,8 @@ function beads(root: Object3D): InstancedMesh[] {
   root.traverse((node) => { if (node instanceof InstancedMesh && node.name.startsWith('rain-')) found.push(node); });
   return found;
 }
+/** The learner's mirrors have small meshes of their own, hidden until one of them is drawn (#229). */
+const shownBeads = (root: Object3D) => beads(root).filter((mesh) => mesh.visible);
 const count = (root: Object3D) => beads(root).reduce((sum, mesh) => sum + mesh.count, 0);
 const armX = (root: Object3D) => root.getObjectByName('WiperArmLeft')!.quaternion.toArray();
 
@@ -91,7 +93,7 @@ describe('rain on every car', () => {
 
   it('draws the beads of every car in one call', () => {
     const { vehicle, npcCars, parked } = setup('roadside', 'storm');
-    for (const root of [vehicle, parked, ...npcCars.map((car) => car.root)]) expect(beads(root)).toHaveLength(1);
+    for (const root of [vehicle, parked, ...npcCars.map((car) => car.root)]) expect(shownBeads(root)).toHaveLength(1);
   });
 
   it('wets the paint and glass of an NPC car of the other model, whatever its meshes', () => {
@@ -154,7 +156,7 @@ describe('rain on every car', () => {
     camera.position.set(0, 0.8, 6);
     step(1 / 60);
     for (const root of [parked, npcCars[0]!.root]) expect(beads(root).every((mesh) => !mesh.visible)).toBe(true);
-    expect(beads(vehicle).every((mesh) => mesh.visible)).toBe(true);
+    expect(shownBeads(vehicle)).toHaveLength(1);
   });
 
   it('draws the wiper arms of other cars only that close too, dry or wet', () => {

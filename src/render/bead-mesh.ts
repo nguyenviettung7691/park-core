@@ -4,14 +4,21 @@ import {
 import { OVERHEAD_EXCLUDED_LAYER } from '../runtime-types';
 import type { Bead } from './bead-layout';
 
+/** `whole` also shows from behind, through the glass it lies on. `small` is for a drop a few pixels wide. */
+export type BeadShape = 'whole' | 'outside' | 'small';
+
 export interface BeadMesh {
   readonly mesh: InstancedMesh;
+  /** They are whole unless told otherwise. */
+  setShape(shape: BeadShape): void;
   /** Places these beads (up to the capacity) and shows them all. */
   set(beads: readonly Bead[]): void;
   /** Replaces the beads in the first `slots` places, uploading only those; places left over show nothing. */
   setFirst(beads: readonly Bead[], slots: number): void;
   /** Shows only the first `count` of the placed beads. */
   setCount(count: number): void;
+  /** Places the beads that another mesh has in these places, and shows them all. */
+  take(from: BeadMesh, places: readonly number[]): void;
   dispose(): void;
 }
 
@@ -27,7 +34,14 @@ const EMPTY = new Matrix4().makeScale(0, 0, 0);
 /** A drop shows the scene upside down: dark where the ground would be at its top, sky at its bottom. */
 const SHADE_TOP = 0.25;
 const SHADE_BOTTOM = 2;
+const SHADE_MIDDLE = (SHADE_TOP + SHADE_BOTTOM) / 2;
 const SIDES = 6;
+/** The small dome is a cone: this high, and with its rim turned up this much, it looks as large and is lit as much. */
+const SMALL_HEIGHT = 0.55, SMALL_RIM_UP = 1;
+/** Where each shape is in the index of the geometry: first the dome, then its underside, then a dome of one piece. */
+const SHAPES: Readonly<Record<BeadShape, readonly [start: number, count: number]>> = {
+  whole: [0, 12 * SIDES], outside: [0, 9 * SIDES], small: [12 * SIDES, 3 * SIDES],
+};
 
 /**
  * A unit dome on y = 0 with an underside for looking through the glass. Every normal points out of
@@ -35,10 +49,10 @@ const SIDES = 6;
  */
 function dropGeometry(): BufferGeometry {
   const positions: number[] = [], normals: number[] = [], colors: number[] = [], index: number[] = [];
-  const vertex = (x: number, y: number, z: number, normal: Vector3) => {
+  const shadeAt = (z: number) => z > 0.2 ? SHADE_TOP : z < -0.2 ? SHADE_BOTTOM : SHADE_MIDDLE;
+  const vertex = (x: number, y: number, z: number, normal: Vector3, shade = shadeAt(z)) => {
     positions.push(x, y, z);
     normals.push(...normal.normalize().toArray());
-    const shade = z > 0.2 ? SHADE_TOP : z < -0.2 ? SHADE_BOTTOM : (SHADE_TOP + SHADE_BOTTOM) / 2;
     colors.push(shade, shade, shade);
     return positions.length / 3 - 1;
   };
@@ -52,16 +66,24 @@ function dropGeometry(): BufferGeometry {
   const under = Array.from({ length: SIDES }, (_, i) =>
     vertex(positions[rim[i]! * 3]!, 0, positions[rim[i]! * 3 + 2]!, UP.clone()));
   const centre = vertex(0, 0, 0, UP.clone());
-  for (let i = 0; i < SIDES; i++) {
-    const j = (i + 1) % SIDES;
+  const sides = Array.from({ length: SIDES }, (_, i) => [i, (i + 1) % SIDES] as const);
+  for (const [i, j] of sides) {
     index.push(rim[i]!, shoulder[i]!, rim[j]!, rim[j]!, shoulder[i]!, shoulder[j]!, shoulder[i]!, top, shoulder[j]!);
-    index.push(centre, under[i]!, under[j]!);
   }
-  return new BufferGeometry()
+  for (const [i, j] of sides) index.push(centre, under[i]!, under[j]!);
+  // Of the whole dome's light as much comes from its steep sides as from its flat middle: so much of each in the tips.
+  const smallRim = ring(1, 0, SMALL_RIM_UP);
+  for (const [i, j] of sides) {
+    const [one, other] = [i, j].map((n) => shadeAt(positions[smallRim[n]! * 3 + 2]!)) as [number, number];
+    index.push(smallRim[i]!, vertex(0, SMALL_HEIGHT, 0, UP.clone(), ((one + other) / 2 + SHADE_MIDDLE) / 2), smallRim[j]!);
+  }
+  const geometry = new BufferGeometry()
     .setAttribute('position', new Float32BufferAttribute(positions, 3))
     .setAttribute('normal', new Float32BufferAttribute(normals, 3))
     .setAttribute('color', new Float32BufferAttribute(colors, 3))
     .setIndex(index);
+  geometry.setDrawRange(...SHAPES.whole);
+  return geometry;
 }
 
 /** Raindrops as one draw call: flattened domes, lit like the car, left out of the overhead view. */
@@ -93,12 +115,21 @@ export function createBeadMesh(name: string, capacity: number): BeadMesh {
     rotation.setFromRotationMatrix(basis.makeBasis(across, normal, up));
     mesh.setMatrixAt(i, matrix.compose(position, rotation, scale.setScalar(bead.radiusM)));
   }
+  /** Only these places are new. Ranges pile up on a mesh that is not drawn, so there is one at most. */
+  function upload(places: number) {
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0, places * 16);
+  }
   return {
     mesh,
+    setShape(shape) { geometry.setDrawRange(...SHAPES[shape]); },
     set(beads) {
+      const again = placed > 0;
       placed = Math.min(beads.length, capacity);
       for (let i = 0; i < placed; i++) place(i, beads[i]!);
       mesh.count = placed;
+      // The first upload is always the whole buffer.
+      if (again) upload(placed);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
     },
@@ -108,12 +139,19 @@ export function createBeadMesh(name: string, capacity: number): BeadMesh {
         if (bead) place(i, bead);
         else mesh.setMatrixAt(i, EMPTY);
       }
-      // Ranges pile up on a mesh that is not drawn. The first upload is always the whole buffer.
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, slots * 16);
+      // All of them may still be waiting, on a mesh that was not drawn since.
+      if (!mesh.instanceMatrix.updateRanges.some(({ count }) => count > slots * 16)) upload(slots);
       mesh.instanceMatrix.needsUpdate = true;
     },
     setCount(count) { mesh.count = Math.max(0, Math.min(placed, Math.floor(count))); },
+    take({ mesh: { instanceMatrix: from } }, places) {
+      placed = mesh.count = Math.min(places.length, capacity);
+      for (let i = 0; i < placed; i++) {
+        mesh.instanceMatrix.array.set(from.array.subarray(places[i]! * 16, (places[i]! + 1) * 16), i * 16);
+      }
+      upload(placed);
+      mesh.instanceMatrix.needsUpdate = true;
+    },
     dispose() {
       geometry.dispose();
       material.dispose();
