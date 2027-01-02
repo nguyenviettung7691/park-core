@@ -6,8 +6,8 @@ The information you need sits in the corners of the screen, so the middle stays 
 
 1. **Step card.** What to do now. Just below it are the places you need to look.
 2. **Quick settings.** The driving aids and the keys or buttons that turn them on and off.
-3. **Sensors.** The distance from the car to the nearest object.
-4. **Car status card.** Speed, lamps, parking brake, gear, accelerator and brake pedal.
+3. **Car status card.** Speed, lamps, parking brake, gear, accelerator and brake pedal.
+4. **Sensors.** The distance from the car to the nearest object. This card is just to the right of the car status card, or above it if the window is narrow.
 
 ## Follow the step card
 
@@ -97,7 +97,7 @@ While you drive, the mouse is for looking around, so you turn the driving aids o
 
 Park-Core reminds you when you forget something or when an action is not allowed.
 
-1. When a reminder appears just above the sensor card, press the key it names. Examples are {ui:headlightsHint} and {ui:wipersHint}. The reminder then goes away by itself.
+1. When a reminder appears above the car status card, press the key it names. Examples are {ui:headlightsHint} and {ui:wipersHint}. The reminder then goes away by itself.
 2. Stop completely and hold {key:brake} before you move the gear stick. Otherwise the middle of the screen shows {ui:gearRejected}.
 3. If the middle of the screen shows {ui:curbTouchWarning}, stop, then steer away from the kerb. The message can stay after the car is clear, so check your mirrors and do not keep steering.
 
