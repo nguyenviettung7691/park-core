@@ -1,4 +1,7 @@
 [
+  { "edition": 37, "date": "2027-01-02", "ticket": 230,
+    "vi": "Trên màn hình chính, chín bài học nay nằm trên một hàng mà bạn kéo sang ngang được, với thanh tiến độ ở phía trên. Bạn cũng xoay được chiếc xe đang chọn bằng chuột, ngón tay hoặc các phím mũi tên. Chương 3 giải thích.",
+    "en": "In the main menu the nine lessons now stand in one row that you can drag sideways, with a progress bar above it. You can also turn the chosen car with the mouse, a finger or the arrow keys. Chapter 3 explains it." },
   { "edition": 36, "date": "2027-01-01", "ticket": 234,
     "vi": "Khi xe đã lăn bánh, Park-Core hỏi lại trước khi bỏ lượt lái. Phần cài đặt nhỏ hơn và mở ở bên trái khi bạn đang lái. Các nút đặt lại góc nhìn và gương cho thấy kết quả ngay, và có thêm nút đặt lại góc nhìn dọc. Mọi nút của bảng tạm dừng nay thấy được cả trên màn hình nhỏ. Chương 5 và chương 11 giải thích.",
     "en": "Once the car has moved, Park-Core asks before it gives up your drive. The settings are smaller and open on the left while you are driving. The buttons that reset the view and the mirrors show their result at once, and a new one resets the vertical angle of view. All buttons of the pause panel are now in view on a small screen too. Chapters 5 and 11 explain it." },

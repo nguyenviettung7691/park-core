@@ -4,6 +4,8 @@ const ICONS = {
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  left: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  right: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
   dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
   wheel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M4.5 15.5l5.5-2.5M19.5 15.5L14 13"/>',
   map: '<path d="M9 20l-5.5-2.7V4.5L9 7.2m0 12.8 6-3m-6 3V7.2m6 9.8 5.5 2.7V6.8L15 4m0 13V4m0 0L9 7.2"/>',

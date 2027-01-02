@@ -75,9 +75,10 @@ test('measures selected graphics on a non-reference setup and keeps tuning manua
   expect(await benchmarkRoot.locator('#benchmark-stage').boundingBox()).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
   const canvas = benchmarkRoot.locator('#benchmark-canvas');
   await expect(canvas).toBeVisible({ timeout: 60000 });
-  await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.width))
+  // One answer of the page takes about 8 pictures, and without a graphics card a picture can take 0.7 s.
+  await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.width), { timeout: 60000 })
     .toBe(640);
-  await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.height))
+  await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.height), { timeout: 60000 })
     .toBe(360);
 
   const result = benchmarkRoot.locator('[data-case-id="basement-noon-clear"][data-status="complete"]');

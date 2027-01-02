@@ -449,6 +449,21 @@ describe('menu lesson preview', () => {
       return { f, app, calls };
     }
 
+    it('keeps the focus on the car when the menu is drawn again around it (#231)', () => {
+      const canvas = Object.assign(document.createElement('canvas'), { id: 'menu-car', tabIndex: 0 });
+      const { f, app } = turningCar({
+        carPreview: { show: (host) => { host.append(canvas); }, hide: () => { canvas.remove(); }, release() {} },
+      });
+      // With the keyboard chosen, a controller that is plugged in draws nothing anew.
+      choose(f.root, 'input-source', 'gamepad');
+      canvas.focus();
+      const menu = f.root.querySelector('.menu-shell');
+      window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: { index: 0, id: 'pad' } }));
+      expect(f.root.querySelector('.menu-shell')).not.toBe(menu);
+      expect(document.activeElement).toBe(canvas);
+      app.dispose();
+    });
+
     it('shows the chosen car in every menu it draws', () => {
       const { f, app, calls } = turningCar();
       expect(calls).toEqual(['show sedan']);

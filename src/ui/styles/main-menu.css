@@ -199,7 +199,8 @@
   display: flex;
   flex-direction: column;
   gap: clamp(20px, 3vw, 32px);
-  padding: clamp(16px, 3vw, 32px);
+  --menu-edge: clamp(16px, 3vw, 32px);
+  padding: var(--menu-edge);
 }
 
 .lesson-spotlight {
@@ -347,13 +348,88 @@
   gap: 14px;
 }
 
-.stage-list {
+/* One part per lesson (#230). A check, a dot and hatching tell them apart without their colours. */
+.lesson-progress {
+  display: flex;
+  flex: 1 1 12rem;
+  gap: 4px;
+  margin-inline: 12px 8px;
+}
+
+.lesson-progress-part {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  place-items: center;
+  height: 1rem;
+  border: 1px solid;
+  border-radius: 4px;
+}
+
+.lesson-progress-part[data-state='completed'] {
+  border-color: rgb(52 211 153 / 0.6);
+  background: rgb(16 185 129 / 0.45);
+  color: #fff;
+}
+
+.lesson-progress-part[data-state='completed'] .pill-icon {
+  stroke-width: 3.5;
+}
+
+.lesson-progress-part[data-state='ready'] {
+  border: 2px solid var(--accent-300);
+  color: #fff;
+}
+
+.lesson-progress-part[data-state='locked'] {
+  border-color: rgb(255 255 255 / 0.2);
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.16) 0 2px, transparent 2px 7px);
+}
+
+.row-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.row-button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-color: var(--line-strong);
+  background: none;
+}
+
+.row-button .action-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.row-button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--text-faint);
+  cursor: default;
+}
+
+/* One row that slides, up to both edges of the menu, so that a cut-off card shows that there is more (#230).
+   The space above and below is for the focus ring and the shadow of a card, and adds no height. */
+.stage-list {
+  position: relative;
+  display: flex;
   gap: 12px;
+  margin: -6px calc(-1 * var(--menu-edge)) -20px;
+  padding: 6px var(--menu-edge) 20px;
+  scroll-padding-inline: var(--menu-edge);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  user-select: none;
+}
+
+.stage-list[data-dragging] * {
+  cursor: grabbing;
 }
 
 .stage-list .stage-card {
+  flex: 0 0 12rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;

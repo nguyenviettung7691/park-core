@@ -7,11 +7,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-/* --stage-columns balances the rows (main-menu.ts roadmapColumns): 7 cards → 4 + 3. */
-.stage-list {
-  grid-template-columns: repeat(var(--stage-columns, 5), minmax(0, 1fr));
-}
-
 @media (prefers-reduced-motion: reduce) {
   .stage-list .stage-card {
     transition: none;

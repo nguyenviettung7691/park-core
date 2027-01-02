@@ -3,7 +3,7 @@ import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
 import { afterEach, expect, it, vi } from 'vitest';
 import pkg from '../../package.json';
 import { mountScreen, type InputSetup } from './screens';
-import { roadmapColumns, shortStageTitle } from './main-menu';
+import { shortStageTitle } from './lesson-path';
 import { choicesOf, choose, chosen } from '../test/menu-choices';
 import { INFO_PAGES, INFO_TOPICS, REPO_URL } from './info-content';
 import type { ScreenContext } from '../runtime-types';
@@ -153,6 +153,67 @@ it('progress counts completed stages', () => {
   });
   expect(element.textContent).toContain(menuProgress(2));
   expect(menuProgress(2)).toBe(`Tiến độ: 2 / ${STAGE_IDS.length} hoàn thành`);
+});
+
+it('the progress bar has one part per lesson, and done, next and locked differ by more than colour (#230)', () => {
+  const { element } = mount({
+    progress: { ...context.progress, completedStages: [1, 2] }, unlockedStageIds: [1, 2, 3],
+  });
+  const bar = element.querySelector<HTMLElement>('.menu-roadmap [role="progressbar"]')!;
+  const parts = [...bar.children] as HTMLElement[];
+  expect(parts.map((part) => part.dataset.state))
+    .toEqual(['completed', 'completed', 'ready', ...Array.from({ length: 6 }, () => 'locked')]);
+  const marks = ['completed', 'ready', 'locked'].map((state) =>
+    parts.find((part) => part.dataset.state === state)!.innerHTML);
+  expect(new Set(marks).size).toBe(3);
+  expect(follows(bar, element.querySelector('.stage-list')!)).toBe(true);
+});
+
+it('a screen reader hears the progress once, as a number (#230)', () => {
+  const { element } = mount({
+    progress: { ...context.progress, completedStages: [1, 2] }, unlockedStageIds: [1, 2, 3],
+  });
+  const bar = element.querySelector('.menu-roadmap [role="progressbar"]')!;
+  expect(['aria-valuemin', 'aria-valuenow', 'aria-valuemax'].map((name) => bar.getAttribute(name)))
+    .toEqual(['0', '2', String(STAGE_IDS.length)]);
+  expect(bar.getAttribute('aria-valuetext')).toBe(`Đã hoàn thành 2 trên ${STAGE_IDS.length} bài`);
+  expect(bar.getAttribute('aria-labelledby')).toBe(element.querySelector('.menu-roadmap h2')!.id);
+  const text = [...element.querySelectorAll('.menu-roadmap p')].find((node) => node.textContent === menuProgress(2))!;
+  expect(text.getAttribute('aria-hidden')).toBe('true');
+});
+
+it('two named buttons slide the row, and the lessons keep their order (#230)', () => {
+  const { element } = mount();
+  const list = element.querySelector('.stage-list')!;
+  const buttons = [...element.querySelectorAll<HTMLButtonElement>('.menu-roadmap .section-head button')];
+  expect(buttons.map((button) => button.getAttribute('aria-label')))
+    .toEqual([messages.earlierLessons, messages.laterLessons]);
+  for (const button of buttons) expect(button.getAttribute('aria-controls')).toBe(list.id);
+  expect([...list.children].map((card) => (card as HTMLElement).dataset.stageId)).toEqual(STAGE_IDS.map(String));
+});
+
+it('the left and right arrow keys move the focus from card to card and stop at both ends (#230)', () => {
+  const { element, action } = mount();
+  const card = (stageId: number) => element.querySelector<HTMLElement>(`[data-stage-id="${stageId}"]`)!;
+  const press = (key: string, more: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  card(1).focus();
+  expect(press('ArrowRight')).toBe(true);
+  expect(document.activeElement).toBe(card(2));
+  press('ArrowLeft');
+  press('ArrowLeft');
+  expect(document.activeElement).toBe(card(1));
+  // Alt with an arrow goes back a page in the browser, and up and down scroll the menu.
+  expect(press('ArrowRight', { altKey: true })).toBe(false);
+  expect(press('ArrowDown')).toBe(false);
+  expect(document.activeElement).toBe(card(1));
+  card(9).focus();
+  press('ArrowRight');
+  expect(document.activeElement).toBe(card(9));
+  expect(action).not.toHaveBeenCalled();
 });
 
 it('the bar under the header opens history, help, settings and the Vietnamese guide', () => {
@@ -347,16 +408,6 @@ it('the obstacle switch works on the garage and keeps its saved value', () => {
   });
 });
 
-it.each([[5, 5], [6, 3], [7, 4], [8, 4], [9, 5], [10, 5]])('lays %i roadmap cards out in balanced rows of %i', (count, columns) => {
-  expect(roadmapColumns(count)).toBe(columns);
-});
-
-it('the roadmap carries its wide-screen column count', () => {
-  const { element } = mount();
-  const list = element.querySelector<HTMLElement>('.stage-list')!;
-  expect(list.style.getPropertyValue('--stage-columns')).toBe(String(roadmapColumns(STAGE_IDS.length)));
-});
-
 it('the header holds everything about the installed version, before the install button (#198)', () => {
   const element = document.createElement('div');
   document.body.append(element);
@@ -394,4 +445,32 @@ it('focuses the lesson without scrolling the header out of view', () => {
   expect(document.activeElement).toBe(element.querySelector('[data-stage-id="1"]'));
   expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   focus.mockRestore();
+});
+
+it('a drag of the row opens no lesson, and the very next key or click does', () => {
+  const { element, action } = mount();
+  const row = element.querySelector<HTMLElement>('.stage-list')!;
+  const card = element.querySelector<HTMLElement>('[data-stage-id="3"]')!;
+  row.setPointerCapture = () => {};
+  const mouse = (target: EventTarget, type: string, clientX: number, buttons: number) => target.dispatchEvent(
+    new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, buttons }));
+  // A browser gives a mouse's click the number 1, and the click of a key 0.
+  const click = (detail: number) => card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+  const drag = () => {
+    mouse(card, 'pointerdown', 300, 1);
+    mouse(window, 'pointermove', 200, 1);
+    mouse(row, 'pointerup', 200, 0);
+  };
+  drag();
+  click(1);
+  expect(action).not.toHaveBeenCalled();
+  click(0);
+  expect(action).toHaveBeenCalledTimes(1);
+  // Let go outside the window, a drag brings no click that could end it.
+  drag();
+  mouse(card, 'pointerdown', 300, 1);
+  mouse(row, 'pointerup', 300, 0);
+  click(1);
+  expect(action).toHaveBeenCalledTimes(2);
+  expect(action).toHaveBeenLastCalledWith({ type: 'preview-stage', stageId: 3 });
 });

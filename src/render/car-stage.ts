@@ -14,13 +14,24 @@ export const START_ANGLE_RAD = 0.75;
 // Far enough back for the whole turntable.
 const CAMERA_DISTANCE_M = 10.4;
 const CAMERA_HEIGHT_M = 3.9;
+/** The height that the camera looks at, in the middle of the car. */
+const LOOK_AT_M = 0.35;
+const CAMERA_RADIUS_M = Math.hypot(CAMERA_DISTANCE_M, CAMERA_HEIGHT_M - LOOK_AT_M);
+
+/** How far the camera looks down on the car in the still pictures, and at least and at most (#231). */
+export const START_TILT_RAD = Math.atan2(CAMERA_HEIGHT_M - LOOK_AT_M, CAMERA_DISTANCE_M);
+/** Just above the ground. */
+export const MIN_TILT_RAD = 0.06;
+/** From higher up, the picture would cut off much of the turntable in front of the car. */
+export const MAX_TILT_RAD = 0.45;
 
 export interface CarStage {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
   /** Puts a freshly loaded car in the bay in place of the last one, which stays the caller's to free. */
   setCar(root: Group | null): void;
-  turn(angleRad: number): void;
+  /** Looks at the car from `angleRad` around it, and from `tiltRad` above. */
+  turn(angleRad: number, tiltRad?: number): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -70,10 +81,11 @@ export function createCarStage(): CarStage {
       root.position.set(-centre.x, -box.min.y, -centre.z);
       scene.add(root);
     },
-    turn(angleRad) {
-      camera.position.set(
-        Math.sin(angleRad) * CAMERA_DISTANCE_M, CAMERA_HEIGHT_M, Math.cos(angleRad) * CAMERA_DISTANCE_M);
-      camera.lookAt(0, 0.35, 0);
+    turn(angleRad, tiltRad = START_TILT_RAD) {
+      const across = Math.cos(tiltRad) * CAMERA_RADIUS_M;
+      camera.position.set(Math.sin(angleRad) * across,
+        LOOK_AT_M + Math.sin(tiltRad) * CAMERA_RADIUS_M, Math.cos(angleRad) * across);
+      camera.lookAt(0, LOOK_AT_M, 0);
     },
     resize(width, height) {
       camera.aspect = width / height;

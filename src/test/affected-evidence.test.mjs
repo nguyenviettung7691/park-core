@@ -98,7 +98,7 @@ describe('the map of the affected browser tests', () => {
 
   it('starts at most a third of the specs for a menu panel, the driving panels or the settings', () => {
     const files = [
-      'main-menu.ts', 'vehicle-panel.ts', 'free-drive-panel.ts', 'session-prepare.ts', 'history-popup.ts', 'help-popup.ts',
+      'main-menu.ts', 'lesson-path.ts', 'vehicle-panel.ts', 'free-drive-panel.ts', 'session-prepare.ts', 'history-popup.ts', 'help-popup.ts',
       'info-popup.ts', 'calibration.ts', 'hud.ts', 'quick-settings.ts', 'settings-popup.ts', 'view-settings.ts',
       'styles/main-menu.css', 'styles/menu-panels.css', 'styles/menu-info.css', 'styles/briefing.css', 'styles/history.css',
       'styles/calibration.css', 'styles/hud.css', 'styles/sensors.css', 'styles/quick-settings.css', 'styles/settings.css',
