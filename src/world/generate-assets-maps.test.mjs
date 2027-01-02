@@ -212,7 +212,7 @@ describe('layout maps (issues #52, #117) and the carpark (issue #53)', () => {
       alley: 'ccb2aec9b10409350d383b924d3c551c3b0b5c0edc22a22be0e82137a62a0e7c',
       'two-way': 'ee774a9b4a8a32901a60939aa084e9320360abcea60f5dfd7494b299bd514275',
       park: '3f55045e051d235e1acf507f1c27c4b6d4d1eec2091a102244f15c4655dc0287',
-      carpark: '84c7a37933953ba8427838db9528d9887db2c5d42f57bfeb35b3a6e79ee7acfb',
+      carpark: 'd1c256edd85ecbda12653a2d83b96d105e0741632d7f265a84edce30d06fe512',
     };
     for (const [id, sha256] of Object.entries(approved)) {
       expect(createHash('sha256').update(builtGlb(id)).digest('hex'), id).toBe(sha256);

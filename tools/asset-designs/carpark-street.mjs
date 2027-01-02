@@ -83,10 +83,21 @@ function facade(frame, [s0, s1], [fromY, topY], variant, out, storeys = STOREYS_
   return faces;
 }
 
-/** A blind side wall, with the marks of rain and the small windows of its stairs. */
-function blindWall(frame, topM, variant) {
+/** The opening of a ticket window, along the wall from its middle and over the ground. */
+const TICKET_WINDOW = { s: [-0.62, 0.62], y: [1, 1.8] };
+
+/** A wall round one opening, in four pieces that meet only at their corners: no light shows through a seam. */
+function wallRound({ at }, [s0, s1], [y0, y1], { s: [a, b], y: [c, d] }, color) {
+  const outer = [[s0, y0], [s1, y0], [s1, y1], [s0, y1]], inner = [[a, c], [b, c], [b, d], [a, d]];
+  return outer.map((corner, i) => ({ color,
+    points: [corner, outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i]].map(([s, y]) => at(s, y, 0)) }));
+}
+
+/** A blind side wall, with the marks of rain and the small windows of its stairs, and an `opening` if it has one. */
+function blindWall(frame, topM, variant, opening) {
   const plaster = PLASTER[(variant * 2 + 1) % PLASTER.length].map((c) => c * 0.93), { half } = frame;
-  const faces = [rect(frame, [-half, half], [0, topM], 0, plaster),
+  const wall = [[-half, half], [0, topM]];
+  const faces = [...opening ? wallRound(frame, ...wall, opening, plaster) : [rect(frame, ...wall, 0, plaster)],
     ...block(frame, [-half, half], [topM - 0.18, topM], [0, 0.04], palette.coping)];
   for (const t of [-0.7, -0.15, 0.4, 0.8]) {
     const s = t * half, h = 0.8 + ((variant + Math.round(t * 10)) & 3) * 0.35;
@@ -136,7 +147,11 @@ export function house(solid, out) {
       ...facade(frame, whole, [0, topM], n, out), ...roofTop(ranges, facing, n, 9, id.startsWith('west') && n % 2 === 0)];
   }
   if (id.startsWith('east')) {
-    return [...shell(solid, facing, palette.coping, palette.coping, [[0, 1]]), ...blindWall(frame, topM, Number(number)),
+    // The last one stands right behind the street front, and the room of the ticket window there reaches into it.
+    // The opening is 2 cm larger than that all round, so that its edges end behind the faces of the room.
+    const middle = frame.sOf((frontZ[0] + frontZ[1]) / 2), { s: [s0, s1], y: [y0, y1] } = TICKET_WINDOW;
+    const opening = middle < frame.half ? { s: [middle + s0 - 0.02, middle + s1 + 0.02], y: [y0 - 0.02, y1 + 0.02] } : null;
+    return [...shell(solid, facing, palette.coping, palette.coping, [[0, 1]]), ...blindWall(frame, topM, Number(number), opening),
       ...(WALL_ADS[number] ?? []).flatMap(([text, y, capM, color]) =>
         write(out, frame, text, [0, y], capM, 2 * frame.half - 0.8, 0.012, color))];
   }
@@ -206,7 +221,7 @@ const vents = (frame, s, y, columns) => {
 
 /** A ticket window in the side of a gateway, at the height of a driver's arm, with someone behind it. */
 function ticketWindow(frame, out) {
-  const window = { s: [-0.62, 0.62], y: [1, 1.8] }, { half } = frame;
+  const window = TICKET_WINDOW, { half } = frame;
   const [back, ...sides] = recess(frame, window, 0.5, palette.lobbyWall);
   out.lit.push({ ...back, color: palette.windowWarm },
     ...block(frame, [-0.75, 0.75], [1.9, 2.2], [0, 0.03], palette.flagYellow),
@@ -236,7 +251,8 @@ export function streetFront(solid, out) {
       { color: palette.edgeStone, points: ground(xs, zs, y0 - 0.002, palette.edgeStone).points.reverse() }];
   }
   const window = { west: [0, 1], east: [0, -1] }[id], booth = window && wallFrame(solid, ...window);
-  const faces = [...shell(solid, window ?? [1, 1], palette.plasterCream, palette.roofGrey),
+  // The one in the east is thinner than its ticket window is deep: the wall of the house behind it closes it.
+  const faces = [...shell(solid, window ?? [1, 1], palette.plasterCream, palette.roofGrey, id === 'east' ? [[0, 1]] : []),
     ...booth ? ticketWindow(booth, out) : []];
   // A painted foot on both decks, seen over the parapets.
   for (const [y, color] of [[1.05, palette.bandGreen], [3.85, palette.bandBlue]]) {

@@ -273,6 +273,25 @@ describe('the detail of the car park (issue #117)', () => {
     }
   });
 
+  it('lets a driver see into both ticket windows, as far as the lit wall behind the cashier', () => {
+    const windows = carparkWords.filter(({ text }) => text === 'VÉ XE');
+    expect(windows).toHaveLength(2);
+    const triangles = drawn.flatMap((name) => meshTriangles(json, bytes, name));
+    for (const { at: [plane, , z], sign } of windows) {
+      /** How far behind the wall a level look at the window, `s` along it and `y` up, first meets something. */
+      const depthAt = (s, y) => Math.min(...triangles.flatMap(([a, b, c]) => {
+        const [u, v, w] = [[b, c], [c, a], [a, b]].map(([p, q]) => (p[2] - z - s) * (q[1] - y) - (p[1] - y) * (q[2] - z - s));
+        const area = u + v + w;
+        if (Math.abs(area) < 1e-9 || [u, v, w].some((part) => part / area < 0)) return [];
+        const depth = (plane - (u * a[0] + v * b[0] + w * c[0]) / area) * sign;
+        return depth > -1 ? [depth] : [];
+      }));
+      const depths = [-0.55, -0.3, -0.07, 0.13, 0.41, 0.57].flatMap((s) => [1.07, 1.21, 1.43, 1.71].map((y) => depthAt(s, y)));
+      expect(Math.min(...depths), `the nearest thing in the window at ${plane}`).toBeGreaterThan(0.3);
+      expect(Math.max(...depths), `the back of the window at ${plane}`).toBeCloseTo(0.5, 3);
+    }
+  });
+
   it('paints the ground of each row of motorbikes in the mode that has the bikes', () => {
     const rows = carparkLayout.props.filter(({ kind }) => kind === 'motorbike');
     const pads = { true: meshTriangles(json, bytes, 'FreeDriveArt'), false: meshTriangles(json, bytes, 'FloorPaint') };
