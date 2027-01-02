@@ -230,7 +230,7 @@
       "specs": ["@capture", "capture-page.spec.ts"]
     },
     {
-      "paths": ["tests/browser/fixtures/reversing-camera.*"],
+      "paths": ["tests/browser/fixtures/reversing-camera.*", "tests/browser/open-drive.ts"],
       "specs": ["bay-practice.spec.ts", "car-shadows.spec.ts", "lamp-light.spec.ts", "reversing-camera.spec.ts", "round-mirrors.spec.ts", "surround-camera.spec.ts"]
     },
     {

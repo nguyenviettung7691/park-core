@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from './fixtures/car-shadows';
 import type { ReversingPlan } from './fixtures/reversing-camera';
+import { openDrive } from './open-drive';
 
 /*
  * The faint light under the lamps of a map (#200), measured in the app's own drive as the car shadows are: every
@@ -19,37 +20,14 @@ const DRIVES: readonly LampDrive[] = [
     startAt: { x: 9.7, y: 2.8, z: 0, yawRad: 0 }, conditions: { timeOfDay: 'noon', weather: 'clear' } },
 ];
 
-async function start(page: Page, plan: Omit<ReversingPlan, 'vehicleId'>): Promise<void> {
-  await page.goto('/tests/browser/fixtures/car-shadows.html');
-  await page.waitForFunction(() => window.carShadows !== undefined && window.openReversing !== undefined);
-  // The event does not bubble, so it is caught on its way to the canvas.
-  await page.evaluate(() => document.addEventListener('webglcontextlost',
-    () => { document.body.dataset.contextLost = 'true'; }, true));
-  await page.evaluate((plan) => window.openReversing!(plan), { ...plan, vehicleId: 'sedan' } satisfies ReversingPlan);
-  await page.evaluate(() => {
+/** From outside, after a moment in the driver's seat. */
+const open = (page: Page, plan: Omit<ReversingPlan, 'vehicleId'>) => openDrive(page, { ...plan, vehicleId: 'sedan' },
+  () => page.evaluate(() => {
     const drive = window.reversing!;
     drive.run(0.4);
     drive.settings({ cameraMode: 'chase' });
     drive.run(0.2);
-  });
-}
-
-/** Opened once more when the browser lost its WebGL context, as in car-shadows.spec.ts. */
-async function open(page: Page, plan: Omit<ReversingPlan, 'vehicleId'>): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    const failure = await start(page, plan).then(() => null, (error: unknown) => ({ error }));
-    const { lost, stopped } = await page.evaluate(() => ({
-      lost: document.body.dataset.contextLost === 'true', stopped: window.reversing?.stopped() ?? null,
-    }));
-    if (lost && attempt === 0) {
-      test.info().annotations.push({ type: 'webgl-context-lost', description: plan.environmentId });
-      continue;
-    }
-    if (failure) throw failure.error;
-    expect(stopped).toBeNull();
-    return;
-  }
-}
+  }), 'car-shadows');
 
 for (const { name, ...plan } of DRIVES) {
   test(`the light ${name} shows in every view without flicker, for one draw call`, async ({ page }) => {

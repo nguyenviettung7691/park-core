@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Conditions } from '../../src/world/weather/conditions';
 import type {} from './fixtures/car-shadows';
 import type { ReversingPlan } from './fixtures/reversing-camera';
+import { openDrive } from './open-drive';
 
 /*
  * The soft dark patch on the ground under every car (#173), measured in the app's own drive: every picture is
@@ -18,43 +19,16 @@ const ZEBRA: Place = { environmentId: 'two-way', startAt: { x: 17, z: 0, yawRad:
 const RAMP: Place = { environmentId: 'garage', startAt: { x: 22.9, y: 1.5, z: -12, yawRad: Math.PI } };
 const RAMP_FOOT: Place = { environmentId: 'garage', startAt: { x: 22.9, y: 0.15, z: -1.2, yawRad: Math.PI } };
 
-async function start(page: Page, place: Place, conditions: Conditions): Promise<void> {
-  await page.goto('/tests/browser/fixtures/car-shadows.html');
-  await page.waitForFunction(() => window.carShadows !== undefined && window.openReversing !== undefined);
-  // The event does not bubble, so it is caught on its way to the canvas.
-  await page.evaluate(() => document.addEventListener('webglcontextlost',
-    () => { document.body.dataset.contextLost = 'true'; }, true));
+/** From outside, after a moment in the driver's seat. */
+const open = (page: Page, place: Place, conditions = NOON) => openDrive(page, {
   // The path estimate lies on the ground too.
-  await page.evaluate((plan) => window.openReversing!(plan), {
-    ...place, conditions, vehicleId: 'sedan', worldElements: STILL, settings: { trajectory: true },
-  } satisfies ReversingPlan);
-  await page.evaluate(() => {
-    const drive = window.reversing!;
-    drive.run(0.4);
-    drive.settings({ cameraMode: 'chase' });
-    drive.run(0.2);
-  });
-}
-
-/**
- * The first drive a job opens can lose its WebGL context while software GL compiles the shaders
- * (capture-page.ts). That is the browser, not the shadows, so it is opened once more; a second loss fails.
- */
-async function open(page: Page, place: Place, conditions = NOON): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    const failure = await start(page, place, conditions).then(() => null, (error: unknown) => ({ error }));
-    const { lost, stopped } = await page.evaluate(() => ({
-      lost: document.body.dataset.contextLost === 'true', stopped: window.reversing?.stopped() ?? null,
-    }));
-    if (lost && attempt === 0) {
-      test.info().annotations.push({ type: 'webgl-context-lost', description: place.environmentId });
-      continue;
-    }
-    if (failure) throw failure.error;
-    expect(stopped).toBeNull();
-    return;
-  }
-}
+  ...place, conditions, vehicleId: 'sedan', worldElements: STILL, settings: { trajectory: true },
+}, () => page.evaluate(() => {
+  const drive = window.reversing!;
+  drive.run(0.4);
+  drive.settings({ cameraMode: 'chase' });
+  drive.run(0.2);
+}), 'car-shadows');
 
 for (const { name, place, conditions, views, sloping } of [
   { name: 'across painted lines', place: BAY, conditions: NOON,

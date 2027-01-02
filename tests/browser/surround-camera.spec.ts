@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Block, Box, ReversingPlan } from './fixtures/reversing-camera';
+import { openDrive } from './open-drive';
 
 /*
  * The 360° camera (#165), measured in the picture the app draws: painted blocks stand round the car,
@@ -24,14 +25,10 @@ const RAMP: Place = { environmentId: 'carpark', conditions: NOON, startAt: { x: 
 
 async function open(page: Page, plan: ReversingPlan): Promise<Box> {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('/tests/browser/fixtures/reversing-camera.html');
-  await page.waitForFunction(() => window.openReversing !== undefined);
-  await page.evaluate((p) => window.openReversing!(p), {
+  await openDrive(page, {
     // From outside, where the picture is over the main view.
-    ...plan, settings: { cameraMode: 'chase' as const, reversingCamera: false, ...plan.settings },
-  });
-  await page.evaluate(() => window.reversing!.run(0.5));
-  expect(await page.evaluate(() => window.reversing!.stopped())).toBeNull();
+    ...plan, settings: { cameraMode: 'chase', reversingCamera: false, ...plan.settings },
+  }, () => page.evaluate(() => window.reversing!.run(0.5)));
   return page.locator('#overhead-frame').evaluate((node: HTMLElement) => ({
     x: node.offsetLeft + node.clientLeft, y: node.offsetTop + node.clientTop,
     width: node.clientWidth, height: node.clientHeight,

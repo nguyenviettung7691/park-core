@@ -4,6 +4,7 @@ import { enterLessonMenu, startFreeDrive } from '../ui-journey';
 import type { PageBox } from './fixtures/hud-layout';
 import type { ReversingPlan } from './fixtures/reversing-camera';
 import { waitForSimulation } from './frames';
+import { openDrive } from './open-drive';
 
 /*
  * The reversing camera and the two pictures over the main view (#164), and the screen in the dashboard that shows
@@ -27,32 +28,8 @@ const OPEN: Omit<ReversingPlan, 'vehicleId'> = {
 };
 
 /** Seen from outside, where the pictures are over the main view, unless the plan says otherwise. */
-async function start(page: Page, plan: ReversingPlan): Promise<void> {
-  await page.goto('/tests/browser/fixtures/reversing-camera.html');
-  await page.waitForFunction(() => window.openReversing !== undefined);
-  // The event does not bubble, so it is caught on its way to the canvas.
-  await page.evaluate(() => document.addEventListener('webglcontextlost',
-    () => { document.body.dataset.contextLost = 'true'; }, true));
-  await page.evaluate((p) => window.openReversing!(p), { ...plan, settings: { cameraMode: 'chase' as const, ...plan.settings } });
-  await page.evaluate(() => window.reversing!.run(0.2));
-}
-
-/** Opened once more when the browser lost its WebGL context, as in car-shadows.spec.ts. */
-async function open(page: Page, plan: ReversingPlan): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    const failure = await start(page, plan).then(() => null, (error: unknown) => ({ error }));
-    const { lost, stopped } = await page.evaluate(() => ({
-      lost: document.body.dataset.contextLost === 'true', stopped: window.reversing?.stopped() ?? null,
-    }));
-    if (lost && attempt === 0) {
-      test.info().annotations.push({ type: 'webgl-context-lost', description: plan.environmentId });
-      continue;
-    }
-    if (failure) throw failure.error;
-    expect(stopped).toBeNull();
-    return;
-  }
-}
+const open = (page: Page, plan: ReversingPlan) => openDrive(page,
+  { ...plan, settings: { cameraMode: 'chase', ...plan.settings } }, () => page.evaluate(() => window.reversing!.run(0.2)));
 
 /** The picture itself, inside its border. */
 const pictureBox = (page: Page) => page.locator('#reversing-frame').evaluate((node: HTMLElement) => ({
