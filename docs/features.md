@@ -189,6 +189,13 @@ weather, the road users and the car's switches carry on as they were. *Đặt l�
 at the start, and the learner can also return to the menu. The first choice has the focus, so Enter takes
 it, and so does the pause button of a gamepad or steering wheel. Lessons always begin again.
 
+**Leaving a drive.** Once the car has moved, *Quay lại menu*, *Thử lại bài học* and *Đặt lại xe* in the pause
+menu say what will be lost and ask first. The focus is on *Ở lại*, and `Escape` and the pause button of a gamepad
+or steering wheel mean the same. Closing or reloading the page asks too, in the browser's own words. Nothing is
+asked after a finished lesson, after a contact, or once the car stands in the marked bay.
+
+![A paused lesson behind the question whether to go back to the menu: the lesson will stop and not count](images/app/leave-question.png)
+
 ## Controls
 
 The first visit opens a three-step introduction to the goal, the controls and the pace. It
@@ -317,7 +324,11 @@ a beep. They can miss objects and do not confirm that the way is clear.
 - *Âm thanh*: overall volume, driving sounds, and rumble strength.
 - *Điều khiển*: keyboard or controller, and calibration.
 
-![Settings, view tab: camera, field of view and seat position](images/app/settings.png)
+Over a paused drive the settings stand on the left, in the place of the pause menu, and each change shows at
+once in the picture beside them. Four buttons put the view, the mirrors, the field of view and the seat back.
+Each is off while there is nothing to put back.
+
+![Settings over a paused drive, view tab: the road and the mirrors stay in view on the right](images/app/settings.png)
 
 Graphics has three presets, for quality, balance and performance, and separate controls for
 resolution, frame rate, edge smoothing, mirrors and the overhead view (the reversing camera follows the overhead view's). *Đo hiệu năng*

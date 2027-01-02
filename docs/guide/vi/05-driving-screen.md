@@ -109,7 +109,7 @@ Bạn có thể tạm dừng bất cứ lúc nào để nghỉ, xem lại phím 
 
 1. Nhấn {key:pause}. Bảng tạm dừng mở ra ở bên trái.
 
-   {shot:pause | Phần trên của bảng tạm dừng.}
+   {shot:pause | Phần trên của bảng tạm dừng. Danh sách phím nằm ở dưới cùng.}
 
 2. Chọn việc bạn cần:
    - {ui:settingsTitle}: đổi góc nhìn, âm thanh hoặc điều khiển.
@@ -117,6 +117,8 @@ Bạn có thể tạm dừng bất cứ lúc nào để nghỉ, xem lại phím 
    - {ui:retryLesson}: làm lại bài từ đầu.
    - {ui:closePreview}: bỏ lượt này và về màn hình chính.
 3. Để lái tiếp, nhả hết phím và bàn đạp, rồi chọn {ui:resumeLesson}.
+
+Nhấn nhầm cũng không mất lượt lái. Khi xe đã lăn bánh, {ui:retryLesson} và {ui:closePreview} hỏi lại trước khi bỏ lượt này. Chọn {ui:stay} để trở lại bảng tạm dừng. Nếu bạn đóng hoặc tải lại trang, trình duyệt cũng hỏi.
 
 Khi lái tự do, nút lái tiếp là {ui:resumePreview}. Nếu xe va chạm, bạn không lái tiếp từ chỗ cũ được. [Chương 10](10-free-drive.md) chỉ cách đưa xe về chỗ an toàn.
 

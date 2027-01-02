@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSettings, enterLessonMenu, openSettings, startFreeDrive } from '../ui-journey';
+import { closeSettings, enterLessonMenu, leaveDrive, openSettings, startFreeDrive } from '../ui-journey';
 import { installAudioMock, keyboardDrive, open, untilText, waitForPointerLock } from './drive-keys';
 import { untilSimulated } from './frames';
 
@@ -90,7 +90,7 @@ test('unlocks audio on start, pauses silently, and requires explicit pointer-loc
   await expect.poll(() => page.evaluate(() => window.testAudioStats.resumes)).toBeGreaterThan(1);
   await page.keyboard.press('Escape');
   await expect(resume).toBeVisible();
-  await page.getByRole('button', { name: 'Quay lại menu', exact: true }).click();
+  await leaveDrive(page, 'Quay lại menu');
   await expect(page.locator('#simulation')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

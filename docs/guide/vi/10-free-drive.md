@@ -11,6 +11,8 @@ Bạn chọn bản đồ, thời điểm, thời tiết và những gì xuất h
 3. Muốn về chỗ xuất phát, nhấn {key:pause} rồi chọn {ui:resetPreview}.
 4. Muốn đổi bản đồ, nhấn {key:pause}, chọn {ui:closePreview} rồi chọn lại.
 
+Khi xe đã lăn bánh, {ui:resetPreview} và {ui:closePreview} hỏi lại trước, như trong bài học. Sau va chạm thì không hỏi.
+
 ## Người, xe và vật cản
 
 Ba công tắc ở phần {ui:worldElementsLabel} quyết định trên đường có những gì. Muốn tập yên tĩnh, hãy tắt cả ba.

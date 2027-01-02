@@ -109,7 +109,7 @@ You can pause at any time to take a break, look up a key or change a setting. Ev
 
 1. Press {key:pause}. The pause panel opens on the left.
 
-   {shot:pause | The top of the pause panel: resume lesson, settings, help.}
+   {shot:pause | The top of the pause panel: resume lesson, settings, help, retry lesson, back to menu. The list of keys is at the bottom.}
 
 2. Choose what you need:
    - {ui:settingsTitle}: change the view, the sound or the controls.
@@ -117,6 +117,8 @@ You can pause at any time to take a break, look up a key or change a setting. Ev
    - {ui:retryLesson}: do the lesson again from the beginning.
    - {ui:closePreview}: give up this attempt and go to the main menu.
 3. To carry on, release every key and pedal, then choose {ui:resumeLesson}.
+
+A wrong click does not cost you the drive. Once the car has moved, {ui:retryLesson} and {ui:closePreview} ask before they give up the attempt. Choose {ui:stay} to return to the pause panel. If you close or reload the page, the browser asks too.
 
 In free drive the button to carry on is {ui:resumePreview}. After a collision you cannot carry on from the same spot. [Chapter 10](10-free-drive.md) shows how to put the car back in a safe place.
 

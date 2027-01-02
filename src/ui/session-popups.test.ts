@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { DEFAULT_WORLD_ELEMENTS } from '../world/world-elements';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppState, AttemptSummary, DriveFacts } from '../contracts';
 import { pathOf } from '../lessons/attempt-path-test-utils';
 import { factRows, summaryRows } from './attempt-summary';
@@ -13,7 +13,10 @@ import { controllerProfiles } from '../input/profiles';
 import { vi as messages } from '../messages';
 import { scenarios } from '../lessons/scenarios';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
 
 const context: ScreenContext = {
   onboarding: { dismissed: true, status: 'persistent' },
@@ -45,13 +48,14 @@ const lesson = { stageId: 2 as const, stepIndex: 0, stepDwellS: 0, parkingDwellS
   acknowledgedStepIds: [] };
 
 const GUIDE_TOGGLE = messages.controlsToggleHide;
+beforeEach(() => vi.stubGlobal('innerHeight', 1080));
 
-function mountLessonPause(input: InputSetup | undefined = keyboard) {
+function mountLessonPause(input: InputSetup | undefined = keyboard, more: Partial<ShellView> = {}) {
   const element = document.createElement('div');
   document.body.append(element);
   const action = vi.fn();
   const state = { kind: 'paused', lesson, reason: 'user' } as const;
-  mountScreen(element, state, context, action, { state, preview: 'paused' }, input);
+  mountScreen(element, state, context, action, { state, preview: 'paused', ...more }, input);
   return { element, action, screen: element.querySelector<HTMLElement>('main')! };
 }
 
@@ -71,17 +75,16 @@ const buttonNames = (element: HTMLElement) =>
   [...element.querySelectorAll<HTMLButtonElement>('button')]
     .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 
-it('lesson pause: eyebrow, lesson title, actions and controls in order', () => {
+it('lesson pause: eyebrow, lesson title, all the actions, then the controls', () => {
   const { screen } = mountLessonPause();
   expect(screen.dataset.screen).toBe('paused');
   expect(screen.classList.contains('pause-dock')).toBe(true);
   expect(screen.querySelector('.eyebrow')?.textContent).toBe(messages.pauseLessonEyebrow);
   expect(screen.querySelector('h1')?.textContent).toBe(messages[scenarios[2].titleKey]);
   expect(buttonNames(screen)).toEqual([
-    messages.resumeLesson, messages.settingsTitle, messages.help, GUIDE_TOGGLE,
-    messages.retryLesson, messages.closePreview,
+    messages.resumeLesson, messages.settingsTitle, messages.help,
+    messages.retryLesson, messages.closePreview, GUIDE_TOGGLE,
   ]);
-  // The input controls and guide come before retry.
   const source = screen.querySelector('#input-source')!;
   const guide = screen.querySelector('.controls-guide-list')!;
   expect(source.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -89,7 +92,7 @@ it('lesson pause: eyebrow, lesson title, actions and controls in order', () => {
   expect(document.activeElement?.textContent).toBe(messages.resumeLesson);
 });
 
-it('free-drive pause: badge title, vehicle chip, controls before resume', () => {
+it('free-drive pause: badge title, vehicle chip, all the actions, then the controls', () => {
   const { screen } = mountDrivePause();
   expect(screen.dataset.screen).toBe('menu');
   expect(screen.classList.contains('preview-paused')).toBe(true);
@@ -98,14 +101,14 @@ it('free-drive pause: badge title, vehicle chip, controls before resume', () => 
   expect(screen.querySelector('h1')?.textContent).toBe(messages.previewBadge);
   expect(screen.querySelector('.vehicle-chip')?.textContent).toBe(messages.cuv);
   expect(buttonNames(screen)).toEqual([
-    GUIDE_TOGGLE, messages.resumePreview, messages.settingsTitle, messages.help, messages.resetPreview,
-    messages.closePreview,
+    messages.resumePreview, messages.settingsTitle, messages.help, messages.resetPreview,
+    messages.closePreview, GUIDE_TOGGLE,
   ]);
   expect(screen.querySelector('[data-car-lamp]')).toBeNull();
   expect(screen.querySelector('.quick-settings')).toBeNull();
   const source = screen.querySelector('#input-source')!;
   const resume = [...screen.querySelectorAll('button')].find((b) => b.textContent === messages.resumePreview)!;
-  expect(source.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(resume.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.textContent).not.toContain(messages.pausedNotice);
   expect(document.activeElement).toBe(resume);
 });
@@ -213,12 +216,38 @@ it('the controls guide toggles shown and hidden while the input source stays vis
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(guide.hidden).toBe(true);
     expect(mounted.screen.querySelector<HTMLElement>('#input-source')!.closest('[hidden]')).toBeNull();
-    expect(mounted.action).not.toHaveBeenCalled();
     toggle.click();
     expect(guide.hidden).toBe(false);
+    // The app keeps the choice for the next pause of this drive.
+    expect(mounted.action.mock.calls.map(([value]) => value)).toEqual([
+      { type: 'show-controls', shown: false }, { type: 'show-controls', shown: true },
+    ]);
     expect(mounted.screen.contains(toggle)).toBe(true);
     document.body.replaceChildren();
   }
+});
+
+describe('the controls guide when the pause menu opens (#235)', () => {
+  const guideShown = (screen: HTMLElement) => {
+    const toggle = screen.querySelector<HTMLButtonElement>('[aria-controls]')!;
+    const guide = screen.querySelector<HTMLElement>(`#${toggle.getAttribute('aria-controls')}`)!;
+    expect(toggle.getAttribute('aria-expanded')).toBe(String(!guide.hidden));
+    expect(toggle.textContent).toBe(guide.hidden ? messages.controlsToggleShow : messages.controlsToggleHide);
+    return !guide.hidden;
+  };
+  it.each([[720, false], [768, false], [1080, true]])('in a window %i px high: open %s', (heightPx, open) => {
+    vi.stubGlobal('innerHeight', heightPx);
+    expect(guideShown(mountLessonPause().screen)).toBe(open);
+    document.body.replaceChildren();
+    const drive = mountDrivePause();
+    expect(guideShown(drive.screen)).toBe(open);
+    expect(drive.action).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('stays as the learner left it, whatever the window: %s', (controlsShown) => {
+    vi.stubGlobal('innerHeight', controlsShown ? 720 : 1080);
+    expect(guideShown(mountLessonPause(keyboard, { controlsShown }).screen)).toBe(controlsShown);
+  });
 });
 
 it('renders the controls through the deps', () => {

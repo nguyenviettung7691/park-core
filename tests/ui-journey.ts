@@ -24,6 +24,13 @@ export async function closeSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: vi.tutorialBack, exact: true }).click();
 }
 
+/** Leaves a drive whose car has moved by this button of the pause menu, which asks first (#234). */
+export async function leaveDrive(page: Page, label: string): Promise<void> {
+  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.getByRole('alertdialog', { name: `${label}?`, exact: true })
+    .getByRole('button', { name: label, exact: true }).click();
+}
+
 type MenuChoice = 'vehicle' | 'input-source' | 'input-device' | 'free-drive-map' | 'free-drive-time' | 'free-drive-weather';
 
 /** The chosen tile of a group in the menu (#133). */

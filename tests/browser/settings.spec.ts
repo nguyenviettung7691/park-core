@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { vi } from '../../src/messages';
 import { closeSettings, enterLessonMenu, openSettings } from '../ui-journey';
 import { open, waitForPointerLock } from './drive-keys';
+import { waitForFrames } from './frames';
 
 // A hang guard, not a speed check: on CI's software GL, drives in the basement took 44 to 63 s,
 // depending on the runner. The waits inside the tests are bound by simulated time.
@@ -98,13 +100,18 @@ test('measures selected graphics on a non-reference setup and keeps tuning manua
   await expect(page.locator('#screen-layer > main')).toHaveAttribute('data-screen', 'settings');
 });
 
-test('keeps graphics settings read-only from a paused free-drive preview', async ({ page }) => {
+test('settings over a paused drive: small, on the left, and graphics stay read-only', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await open(page);
   await waitForPointerLock(page);
   await page.keyboard.press('Escape');
   const resume = page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true });
   await expect(resume).toBeVisible();
   await openSettings(page, 'view');
+  // The learner sees what a change does: at least 65 % of the picture stays free (#232).
+  const popup = (await page.getByRole('dialog').boundingBox())!;
+  expect(popup.x).toBeLessThan(40);
+  expect(popup.x + popup.width).toBeLessThanOrEqual(0.35 * 1366);
 
   for (const id of [
     'graphics-preset',
@@ -119,6 +126,7 @@ test('keeps graphics settings read-only from a paused free-drive preview', async
   expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
   await closeSettings(page);
   await expect(resume).toBeVisible();
+  await expect(page.getByRole('button', { name: vi.settingsTitle, exact: true })).toBeFocused();
 });
 
 test('quick-setting key O toggles Cam 360° and persists it; the pause panel has no chips', async ({ page }) => {
@@ -142,11 +150,58 @@ test('quick-setting key O toggles Cam 360° and persists it; the pause panel has
   await expect(page.locator('.pause-dock')).toBeVisible();
   await expect(page.locator('.pause-dock [data-quick-setting]')).toHaveCount(0);
   await expect(page.locator('.pause-dock [data-car-lamp]')).toHaveCount(0);
-  const toggle = page.getByRole('button', { name: 'Ẩn hướng dẫn điều khiển', exact: true });
-  await expect(page.locator('.pause-dock .controls-guide-list')).toBeVisible();
-  await toggle.click();
-  await expect(page.locator('.pause-dock .controls-guide-list')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Hiện hướng dẫn điều khiển', exact: true })).toBeVisible();
+  // On a screen this low the list of controls is folded, so that title and buttons are all in view (#235).
+  const guide = page.locator('.pause-dock .controls-guide-list');
+  await expect(guide).toBeHidden();
+  await expect(page.locator('#pause-dock-title')).toBeInViewport({ ratio: 1 });
+  for (const button of await page.locator('.pause-dock__actions button').all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole('button', { name: 'Hiện hướng dẫn điều khiển', exact: true }).click();
+  await expect(guide).toBeVisible();
+  // It stays open for the rest of the drive.
+  await page.getByRole('button', { name: 'Tiếp tục lái thử', exact: true }).click();
+  await waitForPointerLock(page);
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeVisible();
+  await page.getByRole('button', { name: 'Ẩn hướng dẫn điều khiển', exact: true }).click();
+  await expect(guide).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('each reset button changes the picture behind the open settings at once (#233)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const turned = { yawDeg: 8, pitchDeg: 5 };
+  await page.addInitScript((mirror) => localStorage.setItem('park-core.settings.v1', JSON.stringify({
+    version: 1, volume: 0.5, muted: false, driverFovDeg: 75, cameraMode: 'driver', overhead: false, trajectory: false,
+    inputSource: 'keyboard', mirrorAdjustments: { sedan: { left: mirror, right: mirror, rear: mirror } },
+  })), turned);
+  await open(page);
+  await waitForPointerLock(page);
+  await page.mouse.move(640, 360);
+  await page.mouse.move(800, 300);
+  await waitForFrames(page, 5);
+  await page.keyboard.press('Escape');
+  await openSettings(page, 'view');
+  const scene = () => page.locator('#simulation')
+    .screenshot({ mask: [page.getByRole('dialog')], animations: 'disabled' });
+  for (const [id, done] of [
+    ['recenter-view', vi.recenterViewDone],
+    ['reset-mirrors', vi.resetMirrorsDone],
+    ['reset-driver-fov', vi.resetDriverFovDone],
+  ] as const) {
+    const button = page.locator(`#${id}`);
+    const before = await scene();
+    expect((await scene()).equals(before), 'a paused drive keeps its picture').toBe(true);
+    await button.click();
+    await expect(page.locator('#view-reset-status')).toHaveText(done);
+    expect((await scene()).equals(before), id).toBe(false);
+    // Nothing left to reset: off, but the focus stays where it is.
+    await expect(button).toBeDisabled();
+    await expect(button).toBeFocused();
+  }
+  await expect(page.locator('#driver-fov')).toHaveValue('60');
   expect(errors).toEqual([]);
 });
 

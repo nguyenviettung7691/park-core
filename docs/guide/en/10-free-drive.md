@@ -11,6 +11,8 @@ You choose the map, the time of day, the weather and what is on the road under {
 3. To go back to where you started, press {key:pause} and choose {ui:resetPreview}.
 4. To change the map, press {key:pause}, choose {ui:closePreview}, then choose again.
 
+Once the car has moved, {ui:resetPreview} and {ui:closePreview} ask first, as in a lesson. After a collision they do not ask.
+
 ## People, cars and obstacles
 
 Three switches under {ui:worldElementsLabel} decide what is on the road. For quiet practice, turn all three off.
