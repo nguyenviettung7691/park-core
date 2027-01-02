@@ -509,6 +509,9 @@ Everything stays in the browser. There are no accounts and nothing is uploaded.
 - Each screen has one main action and a clear way back.
 - While driving, guidance never opens a dialog, takes focus or pauses. Settings stay in
   popups.
+- The distance sensors stand beside the speed panel where both fit left of the car's gauges, and on top of it in a
+  narrower window. The condition in `src/ui/styles/hud.css` holds the place of the gauges and the width of both
+  panels. `reversing-camera.spec.ts` measures them against the models of both cars.
 - While the pointer is locked, `Escape` is the reliable way to pause.
 - No instruction depends only on colour, sound or hovering.
 - Popups hold keyboard focus and give it back. Closing one never resumes the drive.

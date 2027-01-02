@@ -18,9 +18,10 @@
 /*
  * The guide prints a picture at three quarters of its size, at most 850 wide and 540 high. So the
  * text of a crop stays readable when the crop is no larger than that, and a whole screen is taken in
- * the smallest window the app supports.
+ * the smallest window of this shape that has the sensors where most learners see them, beside the
+ * speed panel.
  */
-const SCREEN = /** @type {const} */ ([1024, 576]);
+const SCREEN = /** @type {const} */ ([1280, 720]);
 /** Holds the whole menu page, and the tallest popup. */
 const PAGE = /** @type {const} */ ([1280, 1700]);
 
@@ -32,8 +33,8 @@ export const SHOTS = [
   },
   {
     id: 'hud-lesson', group: 'drive', state: 'lesson', args: { stage: 1 }, window: [1280, 720], width: 1280,
-    // 1 step card, 2 quick settings, 3 sensors, 4 speed card.
-    markers: ['#lesson-strip', '#session-controls .quick-settings', '#proximity', '#telemetry'],
+    // 1 step card, 2 quick settings, 3 speed card, 4 sensors.
+    markers: ['#lesson-strip', '#session-controls .quick-settings', '#telemetry', '#proximity'],
   },
   { id: 'onboarding-goal', group: 'ui', state: 'onboarding', window: [1024, 720], crop: '.onboarding', width: 800 },
   {
